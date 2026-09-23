@@ -797,7 +797,7 @@ fn remote_sound_reaches_the_audio_handler() {
     assert_eq!((format.n_channels, format.n_samples_per_sec), (2, 44100));
     let heard = bytes.lock().unwrap();
     assert!(
-        heard.chunks_exact(2).all(|s| s == [0x34, 0x12]),
+        heard.as_chunks::<2>().0.iter().all(|s| *s == [0x34, 0x12]),
         "samples were altered"
     );
 }
