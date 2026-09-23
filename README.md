@@ -6,8 +6,8 @@ doing.
 
 ## Status
 
-Early. SSH, VNC and Wake-on-LAN work; RDP is scaffolded but not yet
-implemented.
+Early. SSH, VNC and Wake-on-LAN work. RDP connects and negotiates the graphics
+pipeline but has not yet been verified against a real credential.
 
 | Area | State |
 |---|---|
@@ -15,7 +15,7 @@ implemented.
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
-| RDP | Not implemented |
+| RDP | Connects, authenticates, EGFX negotiated; needs a live credential test |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 
@@ -75,6 +75,29 @@ it can be read, diffed and backed up. Secrets live in the platform keychain.
 **Connected is not the same as working.** A session can complete a handshake,
 report success and never deliver a frame, so the session layer signals the first
 frame separately from connection state.
+
+## Testing a session without the UI
+
+Both protocols can be exercised from a script, which is how the pipeline and
+protocol work was verified:
+
+```bash
+# Frame pipeline throughput
+PERISCOPE_PIPELINE_TEST=1 PERISCOPE_TEST_WIDTH=1920 PERISCOPE_TEST_HEIGHT=1080 \
+  ./build/linux/x64/release/bundle/periscope   # grep PIPELINE
+
+# A real VNC or RDP session
+PERISCOPE_VNC_TEST=127.0.0.1:5901 PERISCOPE_TEST_PASSWORD=secret \
+  ./build/linux/x64/debug/bundle/periscope     # grep SESSIONEVENT
+
+PERISCOPE_RDP_TEST=host:3389 PERISCOPE_TEST_USER=user \
+  PERISCOPE_TEST_PASSWORD=secret PERISCOPE_TEST_AUTH=tls \
+  ./build/linux/x64/debug/bundle/periscope
+```
+
+`SESSIONEVENT BridgeEvent_FirstFrame` is the one that matters: it only fires
+after pixels have actually been decoded and committed, so it distinguishes a
+working session from a handshake that succeeded and delivered nothing.
 
 ## Building
 
