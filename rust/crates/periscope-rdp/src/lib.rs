@@ -98,7 +98,12 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         pointer_software_rendering: true,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
         desktop_scale_factor: 0,
-        autologon: false,
+        // Sets ClientInfoFlags::AUTOLOGON in the Client Info PDU, telling the
+        // server to use the credentials we supplied rather than prompting.
+        // krdp reads those credentials out of the FreeRDP settings and sets
+        // AutoLogonEnabled itself, so without this flag the password it
+        // compares against is not the one we sent.
+        autologon: true,
         // No audio or clipboard yet; asking for channels we cannot service
         // wastes bandwidth and confuses servers.
         enable_audio_playback: false,
