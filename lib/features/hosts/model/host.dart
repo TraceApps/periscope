@@ -1,0 +1,173 @@
+import 'package:flutter/foundation.dart';
+
+/// Protocols Periscope can open a session with.
+///
+/// Ordered by how much of the app they exercise, which is also the build
+/// order: SSH needs no Rust core, VNC proves the texture pipeline, RDP is the
+/// hardest.
+enum Protocol {
+  ssh(label: 'SSH', defaultPort: 22),
+  vnc(label: 'VNC', defaultPort: 5900),
+  rdp(label: 'RDP', defaultPort: 3389);
+
+  const Protocol({required this.label, required this.defaultPort});
+
+  final String label;
+  final int defaultPort;
+
+  static Protocol fromName(String name) =>
+      Protocol.values.firstWhere((p) => p.name == name, orElse: () => Protocol.ssh);
+}
+
+/// How a backend should authenticate.
+///
+/// Deliberately per host rather than a global default. KDE's krdp rejects
+/// NLA-only clients because it compares a cleartext password that NLA never
+/// supplies, while most Windows hosts expect NLA. One setting cannot serve
+/// both, and guessing wrong looks like an unexplained instant disconnect.
+enum AuthMode {
+  auto(label: 'Automatic'),
+  tlsOnly(label: 'TLS only'),
+  nla(label: 'NLA / CredSSP');
+
+  const AuthMode({required this.label});
+
+  final String label;
+
+  static AuthMode fromName(String name) =>
+      AuthMode.values.firstWhere((m) => m.name == name, orElse: () => AuthMode.auto);
+}
+
+/// Last known reachability, used to decide what the host tile offers.
+enum Reachability {
+  /// Port answered.
+  reachable,
+
+  /// Host did not answer but we hold a MAC, so it can probably be woken.
+  sleeping,
+
+  /// No answer and nothing to wake.
+  unreachable,
+
+  /// Not probed yet this session.
+  unknown,
+}
+
+@immutable
+class Host {
+  const Host({
+    required this.id,
+    required this.label,
+    required this.address,
+    required this.protocol,
+    required this.port,
+    this.username,
+    this.macAddress,
+    this.authMode = AuthMode.auto,
+    this.tags = const <String>[],
+    this.lastConnected,
+  });
+
+  final String id;
+  final String label;
+
+  /// Hostname or IP. Kept as typed; resolution happens at connect time.
+  final String address;
+
+  final Protocol protocol;
+  final int port;
+  final String? username;
+
+  /// Needed for Wake-on-LAN. Stored normalised as lowercase colon-separated.
+  final String? macAddress;
+
+  final AuthMode authMode;
+  final List<String> tags;
+  final DateTime? lastConnected;
+
+  bool get canWake => macAddress != null && macAddress!.isNotEmpty;
+
+  /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
+  /// The port is shown whenever it is not the protocol default, because a
+  /// non-default port is exactly the detail people forget.
+  String get endpoint =>
+      port == protocol.defaultPort ? address : '$address:$port';
+
+  Host copyWith({
+    String? label,
+    String? address,
+    Protocol? protocol,
+    int? port,
+    String? username,
+    String? macAddress,
+    AuthMode? authMode,
+    List<String>? tags,
+    DateTime? lastConnected,
+    bool clearMac = false,
+    bool clearUsername = false,
+  }) {
+    return Host(
+      id: id,
+      label: label ?? this.label,
+      address: address ?? this.address,
+      protocol: protocol ?? this.protocol,
+      port: port ?? this.port,
+      username: clearUsername ? null : (username ?? this.username),
+      macAddress: clearMac ? null : (macAddress ?? this.macAddress),
+      authMode: authMode ?? this.authMode,
+      tags: tags ?? this.tags,
+      lastConnected: lastConnected ?? this.lastConnected,
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'label': label,
+    'address': address,
+    'protocol': protocol.name,
+    'port': port,
+    'username': username,
+    'macAddress': macAddress,
+    'authMode': authMode.name,
+    'tags': tags,
+    'lastConnected': lastConnected?.toIso8601String(),
+  };
+
+  factory Host.fromJson(Map<String, Object?> json) {
+    return Host(
+      id: json['id']! as String,
+      label: json['label']! as String,
+      address: json['address']! as String,
+      protocol: Protocol.fromName(json['protocol']! as String),
+      port: json['port']! as int,
+      username: json['username'] as String?,
+      macAddress: json['macAddress'] as String?,
+      authMode: AuthMode.fromName((json['authMode'] as String?) ?? 'auto'),
+      tags:
+          (json['tags'] as List<Object?>?)?.cast<String>() ?? const <String>[],
+      lastConnected: switch (json['lastConnected']) {
+        final String s => DateTime.tryParse(s),
+        _ => null,
+      },
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is Host && other.id == id);
+
+  @override
+  int get hashCode => id.hashCode;
+}
+
+/// Normalises the many ways people write a MAC address into
+/// `aa:bb:cc:dd:ee:ff`. Accepts colons, hyphens, dots or nothing at all.
+/// Returns null when the input is not twelve hex digits.
+String? normaliseMac(String input) {
+  final hex = input.replaceAll(RegExp(r'[^0-9a-fA-F]'), '').toLowerCase();
+  if (hex.length != 12) return null;
+  final parts = <String>[
+    for (var i = 0; i < 12; i += 2) hex.substring(i, i + 2),
+  ];
+  return parts.join(':');
+}

@@ -1,0 +1,59 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Stores per-host secrets in the platform keychain.
+///
+/// Passwords never go in `hosts.json`. That file is plain text by design so it
+/// can be read, diffed and backed up; secrets live in KWallet, libsecret,
+/// Windows Credential Manager or the Android Keystore instead, keyed by host id.
+class Vault {
+  Vault({FlutterSecureStorage? storage})
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(encryptedSharedPreferences: true),
+          );
+
+  final FlutterSecureStorage _storage;
+
+  static String _passwordKey(String hostId) => 'host.$hostId.password';
+  static String _passphraseKey(String hostId) => 'host.$hostId.passphrase';
+
+  Future<String?> password(String hostId) =>
+      _readOrNull(_passwordKey(hostId));
+
+  Future<void> setPassword(String hostId, String? value) =>
+      _writeOrDelete(_passwordKey(hostId), value);
+
+  Future<String?> keyPassphrase(String hostId) =>
+      _readOrNull(_passphraseKey(hostId));
+
+  Future<void> setKeyPassphrase(String hostId, String? value) =>
+      _writeOrDelete(_passphraseKey(hostId), value);
+
+  /// Called when a host is deleted so secrets do not outlive their host.
+  Future<void> forget(String hostId) async {
+    await _storage.delete(key: _passwordKey(hostId));
+    await _storage.delete(key: _passphraseKey(hostId));
+  }
+
+  /// A locked or unavailable keychain must not crash the app; the caller is
+  /// expected to prompt for the secret instead. This mirrors a real failure we
+  /// hit with krdp, where an empty password read produced an unexplained
+  /// authentication rejection rather than a prompt.
+  Future<String?> _readOrNull(String key) async {
+    try {
+      final v = await _storage.read(key: key);
+      return (v == null || v.isEmpty) ? null : v;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeOrDelete(String key, String? value) async {
+    if (value == null || value.isEmpty) {
+      await _storage.delete(key: key);
+    } else {
+      await _storage.write(key: key, value: value);
+    }
+  }
+}
