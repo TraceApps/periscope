@@ -66,6 +66,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         auth_mode: AuthMode::Auto,
         desktop_size: (640, 480),
         certificate_pin: None,
+        play_audio: false,
     };
 
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -140,6 +141,7 @@ async fn clipboard_text_travels_both_ways() {
         auth_mode: AuthMode::Auto,
         desktop_size: (640, 480),
         certificate_pin: None,
+        play_audio: false,
     };
     let sink: Arc<dyn FrameSink> = Arc::new(Capture::default());
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

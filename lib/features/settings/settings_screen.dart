@@ -71,6 +71,17 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(),
                     SwitchListTile(
+                      value: settings.playAudio,
+                      onChanged: settings.setPlayAudio,
+                      title: const Text('Play Remote Audio'),
+                      subtitle: const Text(
+                        'Sound from RDP hosts plays on this device. Takes '
+                        'effect on the next connection.',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
                       value: settings.shareClipboard,
                       onChanged: settings.setShareClipboard,
                       title: const Text('Share Clipboard'),

@@ -29,3 +29,10 @@ tokio = { version = "1", features = ["rt", "net", "sync", "time"] }
 # flutter_rust_bridge's attribute macro emits cfgs that belong to the
 # generated crate, not this one. Known and harmless.
 unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# cpal's Android audio backend asks Java for device properties through
+# ndk-context, which panics unless something has initialised it; nothing in a
+# Flutter app does. Versions match what irondash already links.
+jni = "0.21"
+ndk-context = "0.1"

@@ -252,6 +252,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         width: remote.width.toInt(),
         height: remote.height.toInt(),
         certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
+        playAudio: !_isVnc && scope.settings.playAudio,
       );
 
       final stream = _isVnc

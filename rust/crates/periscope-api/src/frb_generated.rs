@@ -1130,6 +1130,7 @@ impl SseDecode for crate::api::session::SessionRequest {
         let mut var_width = <u16>::sse_decode(deserializer);
         let mut var_height = <u16>::sse_decode(deserializer);
         let mut var_certificatePin = <Option<String>>::sse_decode(deserializer);
+        let mut var_playAudio = <bool>::sse_decode(deserializer);
         return crate::api::session::SessionRequest {
             protocol: var_protocol,
             host: var_host,
@@ -1140,6 +1141,7 @@ impl SseDecode for crate::api::session::SessionRequest {
             width: var_width,
             height: var_height,
             certificate_pin: var_certificatePin,
+            play_audio: var_playAudio,
         };
     }
 }
@@ -1415,6 +1417,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
             self.width.into_into_dart().into_dart(),
             self.height.into_into_dart().into_dart(),
             self.certificate_pin.into_into_dart().into_dart(),
+            self.play_audio.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1679,6 +1682,7 @@ impl SseEncode for crate::api::session::SessionRequest {
         <u16>::sse_encode(self.width, serializer);
         <u16>::sse_encode(self.height, serializer);
         <Option<String>>::sse_encode(self.certificate_pin, serializer);
+        <bool>::sse_encode(self.play_audio, serializer);
     }
 }
 

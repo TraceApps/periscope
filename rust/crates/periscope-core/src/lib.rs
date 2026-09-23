@@ -115,6 +115,8 @@ pub struct ConnectionConfig {
     /// SHA-256 of the server certificate the user has already trusted, as
     /// lowercase hex. Only meaningful for protocols that run over TLS.
     pub certificate_pin: Option<String>,
+    /// Play the remote machine's sound here. Only RDP carries audio.
+    pub play_audio: bool,
 }
 
 /// A live connection to one host.

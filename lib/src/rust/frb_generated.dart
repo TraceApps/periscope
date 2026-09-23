@@ -1182,8 +1182,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1194,6 +1194,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       width: dco_decode_u_16(arr[6]),
       height: dco_decode_u_16(arr[7]),
       certificatePin: dco_decode_opt_String(arr[8]),
+      playAudio: dco_decode_bool(arr[9]),
     );
   }
 
@@ -1443,6 +1444,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_width = sse_decode_u_16(deserializer);
     var var_height = sse_decode_u_16(deserializer);
     var var_certificatePin = sse_decode_opt_String(deserializer);
+    var var_playAudio = sse_decode_bool(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -1453,6 +1455,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       width: var_width,
       height: var_height,
       certificatePin: var_certificatePin,
+      playAudio: var_playAudio,
     );
   }
 
@@ -1726,6 +1729,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_16(self.width, serializer);
     sse_encode_u_16(self.height, serializer);
     sse_encode_opt_String(self.certificatePin, serializer);
+    sse_encode_bool(self.playAudio, serializer);
   }
 
   @protected

@@ -128,6 +128,9 @@ class SessionRequest {
   /// SHA-256 of the certificate the user trusted before, if any.
   final String? certificatePin;
 
+  /// Play the remote machine's sound on this device.
+  final bool playAudio;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -138,6 +141,7 @@ class SessionRequest {
     required this.width,
     required this.height,
     this.certificatePin,
+    required this.playAudio,
   });
 
   @override
@@ -150,7 +154,8 @@ class SessionRequest {
       authMode.hashCode ^
       width.hashCode ^
       height.hashCode ^
-      certificatePin.hashCode;
+      certificatePin.hashCode ^
+      playAudio.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -165,5 +170,6 @@ class SessionRequest {
           authMode == other.authMode &&
           width == other.width &&
           height == other.height &&
-          certificatePin == other.certificatePin;
+          certificatePin == other.certificatePin &&
+          playAudio == other.playAudio;
 }

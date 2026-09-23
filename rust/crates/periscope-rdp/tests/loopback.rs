@@ -18,15 +18,24 @@ use ironrdp::server::{
     DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat, RdpServer,
     RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult, TlsIdentityCtx,
 };
-use ironrdp::server::{CliprdrServerFactory, RGBAPointer, ServerEvent, ServerEventSender};
+use ironrdp::server::{
+    CliprdrServerFactory, RGBAPointer, ServerEvent, ServerEventSender, SoundServerFactory,
+};
 use ironrdp_cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
     FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
     OwnedFormatDataResponse,
 };
+use ironrdp_rdpsnd::client::RdpsndClientHandler;
+use ironrdp_rdpsnd::pdu::{AudioFormat, PitchPdu, VolumePdu, WaveFormat};
+use ironrdp_rdpsnd::server::{
+    NegotiatedFormat, RdpsndError, RdpsndServerHandler, RdpsndServerMessage,
+};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
-use periscope_rdp::{CERTIFICATE_REJECTED, RdpInput, RdpUpdate, ServerCertificate, run_session};
+use periscope_rdp::{
+    CERTIFICATE_REJECTED, RdpInput, RdpUpdate, ServerCertificate, run_session_with_audio,
+};
 
 const WIDTH: u16 = 640;
 const HEIGHT: u16 = 480;
@@ -332,6 +341,109 @@ impl CliprdrBackend for ServerClipboardBackend {
     fn on_unlock(&mut self, _: LockDataId) {}
 }
 
+/// 44.1 kHz stereo 16-bit PCM, the format every RDP client and server share.
+const PCM: AudioFormat = AudioFormat {
+    format: WaveFormat::PCM,
+    n_channels: 2,
+    n_samples_per_sec: 44100,
+    n_avg_bytes_per_sec: 176_400,
+    n_block_align: 4,
+    bits_per_sample: 16,
+    data: None,
+};
+
+/// A server sound source: a steady tone in 20 ms blocks.
+#[derive(Clone, Default)]
+struct ToneFactory {
+    sender: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<ServerEvent>>>>,
+}
+
+impl ServerEventSender for ToneFactory {
+    fn set_sender(&mut self, sender: tokio::sync::mpsc::UnboundedSender<ServerEvent>) {
+        *self.sender.lock().unwrap() = Some(sender);
+    }
+}
+
+impl SoundServerFactory for ToneFactory {
+    fn build_backend(&self) -> Box<dyn RdpsndServerHandler> {
+        Box::new(Tone {
+            sender: self.sender.clone(),
+        })
+    }
+}
+
+struct Tone {
+    sender: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<ServerEvent>>>>,
+}
+
+impl std::fmt::Debug for Tone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Tone")
+    }
+}
+
+impl RdpsndServerHandler for Tone {
+    fn get_formats(&self) -> &[AudioFormat] {
+        std::slice::from_ref(&PCM)
+    }
+
+    fn choose_format<'a>(
+        &mut self,
+        common: &'a [NegotiatedFormat],
+    ) -> Option<&'a NegotiatedFormat> {
+        common.first()
+    }
+
+    fn start(&mut self, _: &NegotiatedFormat) -> Result<(), Box<dyn RdpsndError>> {
+        let sender = self.sender.clone();
+        tokio::task::spawn_local(async move {
+            let mut ts = 0u32;
+            // 20 ms of stereo 16-bit at 44.1 kHz: 882 frames, every sample
+            // 0x1234 so the client side can recognise it.
+            let block: Vec<u8> = std::iter::repeat_n([0x34u8, 0x12], 882 * 2)
+                .flatten()
+                .collect();
+            for _ in 0..25 {
+                if let Some(tx) = sender.lock().unwrap().as_ref() {
+                    let _ = tx.send(ServerEvent::Rdpsnd(RdpsndServerMessage::Wave(
+                        block.clone(),
+                        ts,
+                    )));
+                }
+                ts = ts.wrapping_add(20);
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        });
+        Ok(())
+    }
+
+    fn stop(&mut self) {}
+}
+
+/// A client sound sink that records instead of playing.
+#[derive(Clone, Debug, Default)]
+struct AudioCapture {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    format: Arc<Mutex<Option<AudioFormat>>>,
+}
+
+impl RdpsndClientHandler for AudioCapture {
+    fn get_formats(&self) -> &[AudioFormat] {
+        std::slice::from_ref(&PCM)
+    }
+
+    fn wave(&mut self, format: &AudioFormat, _ts: u32, data: std::borrow::Cow<'_, [u8]>) {
+        *self.format.lock().unwrap() = Some(format.clone());
+        self.bytes.lock().unwrap().extend_from_slice(&data);
+    }
+
+    fn set_volume(&mut self, _: VolumePdu) {}
+
+    fn set_pitch(&mut self, _: PitchPdu) {}
+
+    fn close(&mut self) {}
+}
+
 struct TestServer {
     clipboard: ServerClipboard,
     addr: SocketAddr,
@@ -380,6 +492,7 @@ fn start_server(tag: &str) -> TestServer {
                 .with_display_handler(RedDesktop)
                 .with_credential_validator(Some(Arc::new(validator)))
                 .with_cliprdr_factory(Some(Box::new(server_clipboard)))
+                .with_sound_factory(Some(Box::new(ToneFactory::default())))
                 .build();
             let _ = server.run().await;
         });
@@ -405,6 +518,7 @@ fn start_server(tag: &str) -> TestServer {
 }
 
 struct Client {
+    audio: AudioCapture,
     capture: Arc<Capture>,
     updates: Arc<Mutex<Vec<String>>>,
     prompts: Arc<Mutex<Vec<ServerCertificate>>>,
@@ -431,6 +545,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         auth_mode: AuthMode::TlsOnly,
         desktop_size: (WIDTH, HEIGHT),
         certificate_pin: pin,
+        play_audio: true,
     };
 
     let capture = Arc::new(Capture::default());
@@ -438,11 +553,13 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
     let updates = Arc::new(Mutex::new(Vec::<String>::new()));
     let prompts = Arc::new(Mutex::new(Vec::<ServerCertificate>::new()));
     let (tx, rx) = channel::<RdpInput>();
+    let audio = AudioCapture::default();
+    let heard = audio.clone();
 
     let log = updates.clone();
     let asked = prompts.clone();
     let thread = std::thread::spawn(move || {
-        run_session(
+        run_session_with_audio(
             &config,
             sink,
             |u| log.lock().unwrap().push(format!("{u:?}")),
@@ -451,10 +568,12 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
                 accept
             },
             rx,
+            Some(Box::new(audio)),
         );
     });
 
     Client {
+        audio: heard,
         capture,
         updates,
         prompts,
@@ -648,7 +767,37 @@ fn the_server_pointer_arrives_as_an_rgba_shape() {
         client.updates.lock().unwrap()
     );
     let shape = shape().unwrap();
-    assert!(shape.contains("width: 32, height: 32, hot_x: 5, hot_y: 7"), "{shape}");
+    assert!(
+        shape.contains("width: 32, height: 32, hot_x: 5, hot_y: 7"),
+        "{shape}"
+    );
     // Every pixel opaque blue, in RGBA order.
-    assert!(shape.contains("rgba: [0, 0, 255, 255, 0, 0, 255, 255"), "{shape}");
+    assert!(
+        shape.contains("rgba: [0, 0, 255, 255, 0, 0, 255, 255"),
+        "{shape}"
+    );
+}
+
+#[test]
+fn remote_sound_reaches_the_audio_handler() {
+    let server = start_server("audio");
+    let client = connect(&server, None, true);
+    let bytes = client.audio.bytes.clone();
+    // Half a second of tone is 88,200 bytes; a quarter of it proves the
+    // stream is flowing rather than a single stray block.
+    assert!(
+        wait_for(Duration::from_secs(15), || bytes.lock().unwrap().len()
+            >= 22_050),
+        "heard {} bytes; updates: {:?}",
+        bytes.lock().unwrap().len(),
+        client.updates.lock().unwrap()
+    );
+    let format = client.audio.format.lock().unwrap().clone().unwrap();
+    assert_eq!(format.format, WaveFormat::PCM);
+    assert_eq!((format.n_channels, format.n_samples_per_sec), (2, 44100));
+    let heard = bytes.lock().unwrap();
+    assert!(
+        heard.chunks_exact(2).all(|s| s == [0x34, 0x12]),
+        "samples were altered"
+    );
 }

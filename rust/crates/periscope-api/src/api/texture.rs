@@ -111,6 +111,10 @@ pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Resu
     let result = RunLoop::sender_for_main_thread()
         .map_err(|e| format!("no main thread run loop: {e:?}"))?
         .send_and_wait(move || -> Result<(i64, SharedTexture), String> {
+            // Here because this is the first time Rust is on the platform
+            // thread with an engine handle, which the setup needs.
+            #[cfg(target_os = "android")]
+            crate::android::init_ndk_context(engine_handle);
             let texture = Texture::new_with_provider(engine_handle, provider_for_thread)
                 .map_err(|e| format!("could not create texture: {e:?}"))?;
             let id = texture.id();

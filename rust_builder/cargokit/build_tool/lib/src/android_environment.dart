@@ -163,6 +163,12 @@ class AndroidEnvironment {
       '_CARGOKIT_NDK_LINK_TARGET': targetArg,
       '_CARGOKIT_NDK_LINK_CLANG': ccValue,
       'CARGOKIT_TOOL_TEMP_DIR': toolTempDir,
+      // Periscope: C dependencies built with CMake (libopus, via the cmake
+      // crate) cross-compile through CMake's own Android support, which
+      // finds the NDK only from these. Without them the build stops with
+      // "Neither the NDK or a standalone toolchain was found".
+      'ANDROID_NDK_ROOT': ndkPath,
+      'ANDROID_NDK': ndkPath,
     };
   }
 

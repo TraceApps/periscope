@@ -17,6 +17,8 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
+| Remote pointer shapes (VNC and RDP) | Working |
+| RDP audio playback (PCM and Opus) | Working; krdp sends none |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 
@@ -135,6 +137,17 @@ then sends a move, a click and a key and checks the server received them in
 order. It is what caught the handshake running under the 8ms input polling
 timeout, which would have failed every RDP connection with more than 8ms of
 round trip, meaning every connection over a VPN.
+
+## Android notes
+
+The minimum is Android 8.0 (API 26). Remote audio plays through AAudio, which
+the NDK only ships from that level, so the Rust library does not link below it.
+Two further fixes live in the build rather than the code: cpal reaches Java
+through `ndk-context`, which nothing in a Flutter app initialises, so the
+bridge does it the first time it has an engine handle
+(`crates/periscope-api/src/android.rs`); and the vendored cargokit exports
+`ANDROID_NDK_ROOT` so CMake-built C dependencies such as libopus can find the
+NDK.
 
 ## Building
 

@@ -45,6 +45,8 @@ pub struct SessionRequest {
     pub height: u16,
     /// SHA-256 of the certificate the user trusted before, if any.
     pub certificate_pin: Option<String>,
+    /// Play the remote machine's sound on this device.
+    pub play_audio: bool,
 }
 
 impl SessionRequest {
@@ -60,6 +62,7 @@ impl SessionRequest {
             auth_mode: self.auth_mode.into(),
             desktop_size: (self.width, self.height),
             certificate_pin: self.certificate_pin.clone(),
+            play_audio: self.play_audio,
         }
     }
 }
@@ -193,6 +196,7 @@ mod tests {
             width: 1920,
             height: 1080,
             certificate_pin: None,
+            play_audio: false,
         }
     }
 

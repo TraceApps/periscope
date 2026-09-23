@@ -23,6 +23,7 @@ class SettingsStore extends ChangeNotifier {
   bool _confirmBeforeWake = false;
   bool _wakeOnConnect = true;
   bool _shareClipboard = true;
+  bool _playAudio = true;
   TouchMode _touchMode = TouchMode.trackpad;
   bool _loaded = false;
 
@@ -36,6 +37,9 @@ class SettingsStore extends ChangeNotifier {
 
   /// Copying on either side makes the text available on the other.
   bool get shareClipboard => _shareClipboard;
+
+  /// Remote sound plays here. RDP only; VNC has no audio.
+  bool get playAudio => _playAudio;
 
   /// Trackpad by default: a desktop fitted onto a phone makes targets far
   /// smaller than a fingertip, and a relative cursor is how to hit them.
@@ -63,6 +67,7 @@ class SettingsStore extends ChangeNotifier {
           _confirmBeforeWake = raw['confirmBeforeWake'] as bool? ?? false;
           _wakeOnConnect = raw['wakeOnConnect'] as bool? ?? true;
           _shareClipboard = raw['shareClipboard'] as bool? ?? true;
+          _playAudio = raw['playAudio'] as bool? ?? true;
           _touchMode = raw['touchMode'] == 'direct'
               ? TouchMode.direct
               : TouchMode.trackpad;
@@ -86,11 +91,19 @@ class SettingsStore extends ChangeNotifier {
         'confirmBeforeWake': _confirmBeforeWake,
         'wakeOnConnect': _wakeOnConnect,
         'shareClipboard': _shareClipboard,
+        'playAudio': _playAudio,
         'touchMode': _touchMode.name,
       }),
       flush: true,
     );
     await tmp.rename(file.path);
+  }
+
+  Future<void> setPlayAudio(bool value) async {
+    if (value == _playAudio) return;
+    _playAudio = value;
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> setShareClipboard(bool value) async {

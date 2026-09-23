@@ -223,9 +223,11 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // AutoLogonEnabled itself, so without this flag the password it
         // compares against is not the one we sent.
         autologon: true,
-        // No audio or clipboard yet; asking for channels we cannot service
-        // wastes bandwidth and confuses servers.
-        enable_audio_playback: false,
+        // Asks the server to send its sound here rather than play it at the
+        // remote end. Only set when there is a playback channel to receive it.
+        enable_audio_playback: config.play_audio,
+        // Microphone redirection is a separate channel this client does not
+        // offer.
         enable_audio_capture: false,
         timezone_info: ironrdp_pdu::rdp::client_info::TimezoneInfo::default(),
         compression_type: None,
@@ -253,6 +255,9 @@ pub struct ServerCertificate {
 /// The error a session ends with when the user declines a certificate.
 pub const CERTIFICATE_REJECTED: &str = "certificate not trusted";
 
+/// Where remote sound goes. Replaceable so tests can capture it.
+pub type AudioHandler = Box<dyn ironrdp_rdpsnd::client::RdpsndClientHandler>;
+
 /// Runs one RDP session to completion on the calling thread.
 ///
 /// `trust` is asked about the server certificate whenever it is not the one
@@ -261,9 +266,29 @@ pub const CERTIFICATE_REJECTED: &str = "certificate not trusted";
 pub fn run_session<F, T>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,
+    on_update: F,
+    trust: T,
+    input: std::sync::mpsc::Receiver<RdpInput>,
+) where
+    F: FnMut(RdpUpdate),
+    T: FnMut(&ServerCertificate) -> bool,
+{
+    let audio: Option<AudioHandler> = if config.play_audio {
+        Some(Box::new(ironrdp_rdpsnd_native::cpal::RdpsndBackend::new()))
+    } else {
+        None
+    };
+    run_session_with_audio(config, sink, on_update, trust, input, audio);
+}
+
+/// [`run_session`] with the audio destination chosen by the caller.
+pub fn run_session_with_audio<F, T>(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
     mut on_update: F,
     mut trust: T,
     input: std::sync::mpsc::Receiver<RdpInput>,
+    audio: Option<AudioHandler>,
 ) where
     F: FnMut(RdpUpdate),
     T: FnMut(&ServerCertificate) -> bool,
@@ -272,7 +297,7 @@ pub fn run_session<F, T>(
 
     let clip = Arc::new(Mutex::new(ClipShared::default()));
 
-    match connect(config, &mut on_update, &mut trust, clip.clone()) {
+    match connect(config, &mut on_update, &mut trust, clip.clone(), audio) {
         Ok((result, framed)) => {
             let width = result.desktop_size.width;
             let height = result.desktop_size.height;
@@ -301,6 +326,7 @@ fn connect<F, T>(
     on_update: &mut F,
     trust: &mut T,
     clip: Arc<Mutex<ClipShared>>,
+    audio: Option<AudioHandler>,
 ) -> Result<(ConnectionResult, UpgradedFramed), String>
 where
     F: FnMut(RdpUpdate),
@@ -343,6 +369,9 @@ where
             .with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
                 TextClipboard::new(clip),
             )));
+    if let Some(handler) = audio {
+        connector.attach_static_channel(ironrdp_rdpsnd::client::Rdpsnd::new(handler));
+    }
 
     on_update(RdpUpdate::Authenticating);
 
@@ -739,6 +768,7 @@ mod tests {
             auth_mode: auth,
             desktop_size: (1920, 1080),
             certificate_pin: None,
+            play_audio: false,
         }
     }
 

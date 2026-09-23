@@ -23,6 +23,10 @@ ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f
 ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
 ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
 ironrdp-core = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+# Playback through cpal, with Opus so remote sound costs roughly a tenth of
+# the bandwidth of PCM over a VPN. libopus is built from source.
+ironrdp-rdpsnd-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
 sspi = { version = "0.21", features = ["network_client"] }
 rustls = "0.23"
 tokio-rustls = "0.26"
@@ -33,7 +37,7 @@ aws-lc-rs = "1"
 [dev-dependencies]
 # A real in-process RDP server for the loopback test, pinned to the same
 # IronRDP revision as the client so the two always speak the same dialect.
-ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["server", "cliprdr"] }
+ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["server", "cliprdr", "rdpsnd"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 async-trait = "0.1"
 rcgen = "0.14"
