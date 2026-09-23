@@ -116,8 +116,9 @@ pub trait FrameSink: Send + Sync {
     /// The remote desktop size changed. Invalidates the framebuffer.
     fn resize(&self, width: u16, height: u16);
 
-    /// Copies a decoded rectangle in. `data` is BGRA, `width * height * 4`
-    /// bytes, in row order.
+    /// Copies a decoded rectangle in. `data` is RGBA, `width * height * 4`
+    /// bytes, in row order. RGBA because that is what the texture layer
+    /// consumes on every platform, so no backend should need to swizzle.
     fn blit(&self, x: u16, y: u16, width: u16, height: u16, data: &[u8]);
 
     /// Moves a rectangle within the framebuffer, for protocols that send a

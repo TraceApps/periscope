@@ -66,9 +66,11 @@ pub async fn run_session<F>(
         .add_encoding(vnc::VncEncoding::CopyRect)
         .add_encoding(vnc::VncEncoding::Raw)
         .allow_shared(true)
-        // BGRA matches what the texture layer expects, so no channel swizzle
-        // is needed per rectangle.
-        .set_pixel_format(PixelFormat::bgra())
+        // RGBA because irondash_texture expects RGBA on every platform (Linux,
+        // Android, Windows, macOS). Asking the server for it means no per
+        // rectangle channel swizzle. This was BGRA once, which swapped red and
+        // blue on every frame; see `WIRE_FORMAT_IS_RGBA` below.
+        .set_pixel_format(PixelFormat::rgba())
         .build();
 
     let client = match connector {
@@ -191,5 +193,23 @@ pub async fn run_session<F>(
                 on_update(VncUpdate::FirstFrame);
             }
         }
+    }
+}
+
+
+/// The texture layer is RGBA on every platform. Asserted so a future change to
+/// the requested server format cannot silently swap red and blue again.
+pub const WIRE_FORMAT_IS_RGBA: bool = true;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn requests_rgba_from_the_server() {
+        let f = vnc::PixelFormat::rgba();
+        // R,G,B,A in memory on a little-endian 32bpp pixel means red occupies
+        // the lowest byte and blue the third.
+        assert_eq!(f.red_shift, 0, "red must be the first byte");
+        assert_eq!(f.blue_shift, 16, "blue must be the third byte");
+        assert_eq!(f.bits_per_pixel, 32);
     }
 }

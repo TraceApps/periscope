@@ -266,9 +266,9 @@ fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
             } else {
                 (gx, gy, 0x80)
             };
-            // Channel order follows the platform's PixelData::FORMAT; the
-            // pattern is symmetric enough that a swapped R/B still reads
-            // correctly as a moving gradient.
+            // RGBA, which is PixelData::FORMAT on every platform irondash
+            // supports. (An earlier comment here argued the order did not
+            // matter; that is how a red/blue swap went unnoticed.)
             data[i] = r;
             data[i + 1] = g;
             data[i + 2] = b;

@@ -31,6 +31,13 @@ use ironrdp::session::image::DecodedImage;
 use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
+/// Decode straight into the byte order the texture layer wants.
+///
+/// irondash_texture is RGBA on every platform. This was `BgrA32` once, which
+/// rendered every RDP frame with red and blue swapped.
+pub const DECODE_FORMAT: ironrdp_graphics::image_processing::PixelFormat =
+    ironrdp_graphics::image_processing::PixelFormat::RgbA32;
+
 /// What the session reports back while it runs.
 #[derive(Debug, Clone)]
 pub enum RdpUpdate {
@@ -220,11 +227,7 @@ where
     let width = result.desktop_size.width;
     let height = result.desktop_size.height;
 
-    let mut image = DecodedImage::new(
-        ironrdp_graphics::image_processing::PixelFormat::BgrA32,
-        width,
-        height,
-    );
+    let mut image = DecodedImage::new(DECODE_FORMAT, width, height);
 
     let mut active_stage = ActiveStageBuilder {
         static_channels: result.static_channels,
@@ -453,6 +456,14 @@ mod tests {
     fn auto_and_nla_use_credssp() {
         assert!(build_connector_config(&config(AuthMode::Auto)).enable_credssp);
         assert!(build_connector_config(&config(AuthMode::Nla)).enable_credssp);
+    }
+
+    #[test]
+    fn decodes_to_rgba_to_match_the_texture() {
+        assert_eq!(
+            DECODE_FORMAT,
+            ironrdp_graphics::image_processing::PixelFormat::RgbA32
+        );
     }
 
     #[test]
