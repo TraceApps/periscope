@@ -17,8 +17,7 @@ class Vault {
   static String _passwordKey(String hostId) => 'host.$hostId.password';
   static String _passphraseKey(String hostId) => 'host.$hostId.passphrase';
 
-  Future<String?> password(String hostId) =>
-      _readOrNull(_passwordKey(hostId));
+  Future<String?> password(String hostId) => _readOrNull(_passwordKey(hostId));
 
   Future<void> setPassword(String hostId, String? value) =>
       _writeOrDelete(_passwordKey(hostId), value);

@@ -17,11 +17,7 @@ class ReachabilityProbe {
   Future<Reachability> probe(Host host) async {
     Socket? socket;
     try {
-      socket = await Socket.connect(
-        host.address,
-        host.port,
-        timeout: timeout,
-      );
+      socket = await Socket.connect(host.address, host.port, timeout: timeout);
       return Reachability.reachable;
     } on SocketException {
       // No answer. If we hold a MAC the host can probably be woken, which is a

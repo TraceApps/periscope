@@ -130,9 +130,8 @@ class _HostsScreenState extends State<HostsScreen> {
           );
         return;
       }
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => SshScreen(host: host)),
-      );
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => SshScreen(host: host)));
       return;
     }
 
@@ -218,13 +217,16 @@ class _HostsScreenState extends State<HostsScreen> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Filter by name, address or tag',
-                    prefixIcon: Icon(Icons.search, size: 18, color: c.textFaint),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      size: 18,
+                      color: c.textFaint,
+                    ),
                     suffixIcon: _search.text.isEmpty
                         ? null
                         : IconButton(
                             icon: const Icon(Icons.close, size: 16),
-                            onPressed: () =>
-                                setState(() => _search.clear()),
+                            onPressed: () => setState(() => _search.clear()),
                           ),
                   ),
                 ),
@@ -244,8 +246,9 @@ class _HostsScreenState extends State<HostsScreen> {
                             // One column on a phone, more as width allows.
                             // ~340px per tile keeps the endpoint readable
                             // without wrapping.
-                            final columns =
-                                (constraints.maxWidth / 340).floor().clamp(1, 4);
+                            final columns = (constraints.maxWidth / 340)
+                                .floor()
+                                .clamp(1, 4);
                             return GridView.builder(
                               padding: const EdgeInsets.fromLTRB(
                                 Tk.s4,
@@ -255,11 +258,11 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                               gridDelegate:
                                   SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: columns,
-                                mainAxisSpacing: Tk.s3,
-                                crossAxisSpacing: Tk.s3,
-                                mainAxisExtent: 104,
-                              ),
+                                    crossAxisCount: columns,
+                                    mainAxisSpacing: Tk.s3,
+                                    crossAxisSpacing: Tk.s3,
+                                    mainAxisExtent: 104,
+                                  ),
                               itemCount: hosts.length,
                               itemBuilder: (context, i) {
                                 final host = hosts[i];

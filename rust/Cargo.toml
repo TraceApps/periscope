@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "crates/periscope-api",
     "crates/periscope-core",
     "crates/periscope-rdp",
     "crates/periscope-vnc",

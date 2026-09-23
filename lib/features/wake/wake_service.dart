@@ -60,7 +60,8 @@ class WakeService {
       bytes[i] = 0xFF;
     }
     final macBytes = <int>[
-      for (var i = 0; i < 12; i += 2) int.parse(hex.substring(i, i + 2), radix: 16),
+      for (var i = 0; i < 12; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16),
     ];
     for (var rep = 0; rep < 16; rep++) {
       for (var b = 0; b < 6; b++) {

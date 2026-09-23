@@ -12,16 +12,47 @@ void main() {
   // Lowercase in title case: articles, coordinating conjunctions, prepositions
   // and infinitive "to". Never first or last word.
   const minorWords = <String>{
-    'a', 'an', 'the',
-    'and', 'but', 'or', 'for', 'nor', 'so', 'yet',
-    'of', 'on', 'in', 'to', 'at', 'by', 'from', 'with', 'as', 'per', 'via',
+    'a',
+    'an',
+    'the',
+    'and',
+    'but',
+    'or',
+    'for',
+    'nor',
+    'so',
+    'yet',
+    'of',
+    'on',
+    'in',
+    'to',
+    'at',
+    'by',
+    'from',
+    'with',
+    'as',
+    'per',
+    'via',
   };
 
   /// Acronyms and product names keep their own stylisation.
-  const preserved = <String>{'SSH', 'VNC', 'RDP', 'TLS', 'NLA', 'CredSSP', 'IP', 'MAC', 'LAN'};
+  const preserved = <String>{
+    'SSH',
+    'VNC',
+    'RDP',
+    'TLS',
+    'NLA',
+    'CredSSP',
+    'IP',
+    'MAC',
+    'LAN',
+  };
 
   void expectTitleCase(String label, {String? reason}) {
-    final words = label.split(RegExp(r'[\s/]+')).where((w) => w.isNotEmpty).toList();
+    final words = label
+        .split(RegExp(r'[\s/]+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
     for (var i = 0; i < words.length; i++) {
       final word = words[i];
       final bare = word.replaceAll(RegExp(r'[^A-Za-z-]'), '');
@@ -31,11 +62,17 @@ void main() {
       final isEdge = i == 0 || i == words.length - 1;
 
       if (isMinor && !isEdge) {
-        expect(bare[0], equals(bare[0].toLowerCase()),
-            reason: reason ?? '"$label": minor word "$bare" should be lowercase');
+        expect(
+          bare[0],
+          equals(bare[0].toLowerCase()),
+          reason: reason ?? '"$label": minor word "$bare" should be lowercase',
+        );
       } else {
-        expect(bare[0], equals(bare[0].toUpperCase()),
-            reason: reason ?? '"$label": "$bare" should be capitalised');
+        expect(
+          bare[0],
+          equals(bare[0].toUpperCase()),
+          reason: reason ?? '"$label": "$bare" should be capitalised',
+        );
       }
     }
   }
@@ -75,7 +112,10 @@ void main() {
     });
 
     test('rejects a capitalised minor word in the middle', () {
-      expect(() => expectTitleCase('Back To Sign In'), throwsA(isA<TestFailure>()));
+      expect(
+        () => expectTitleCase('Back To Sign In'),
+        throwsA(isA<TestFailure>()),
+      );
     });
   });
 }

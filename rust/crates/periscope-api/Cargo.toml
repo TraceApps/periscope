@@ -1,0 +1,27 @@
+[package]
+# Underscored on purpose. cargokit looks for the artifact using the package
+# name verbatim (artifacts_provider.dart), while Rust converts hyphens to
+# underscores in the library filename, so a hyphenated name is never found
+# and the .so is silently never copied to where CMake links from.
+name = "periscope_api"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+# cdylib for Android/Linux/Windows, staticlib for iOS, rlib so tests can link it.
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+periscope-core = { path = "../periscope-core" }
+periscope-rdp = { path = "../periscope-rdp" }
+periscope-vnc = { path = "../periscope-vnc" }
+anyhow.workspace = true
+tracing.workspace = true
+flutter_rust_bridge = "=2.13.0"
+
+[lints.rust]
+# flutter_rust_bridge's attribute macro emits cfgs that belong to the
+# generated crate, not this one. Known and harmless.
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }

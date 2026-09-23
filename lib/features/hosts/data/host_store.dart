@@ -66,9 +66,8 @@ class HostStore extends ChangeNotifier {
     final file = await _file();
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(
-        _hosts.map((h) => h.toJson()).toList(growable: false),
-      ),
+      const JsonEncoder.withIndent('  ')
+          .convert(_hosts.map((h) => h.toJson()).toList(growable: false)),
       flush: true,
     );
     await tmp.rename(file.path);

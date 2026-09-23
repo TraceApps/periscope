@@ -57,8 +57,11 @@ void main() {
 
       expect(store.isLoaded, isTrue);
       expect(store.hosts, isEmpty);
-      expect(store.loadError, isNotNull,
-          reason: 'the failure should be surfaced, not swallowed');
+      expect(
+        store.loadError,
+        isNotNull,
+        reason: 'the failure should be surfaced, not swallowed',
+      );
     });
 
     test('removing a host persists the removal', () async {
@@ -112,15 +115,18 @@ void main() {
       expect(b.fingerprintFor('example.test:22'), 'SHA256:abc');
     });
 
-    test('a damaged file fails closed, treating every host as unknown', () async {
-      File('${tmp.path}${Platform.pathSeparator}known_hosts.json')
-          .writeAsStringSync('garbage');
+    test(
+      'a damaged file fails closed, treating every host as unknown',
+      () async {
+        File('${tmp.path}${Platform.pathSeparator}known_hosts.json')
+            .writeAsStringSync('garbage');
 
-      final kh = KnownHosts(directoryOverride: tmp);
-      await kh.load();
-      // Fails closed: unknown means prompt, never means trust silently.
-      expect(kh.fingerprintFor('example.test:22'), isNull);
-    });
+        final kh = KnownHosts(directoryOverride: tmp);
+        await kh.load();
+        // Fails closed: unknown means prompt, never means trust silently.
+        expect(kh.fingerprintFor('example.test:22'), isNull);
+      },
+    );
 
     test('forgetting a key removes it', () async {
       final kh = KnownHosts(directoryOverride: tmp);

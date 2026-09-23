@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../src/rust/api/session.dart' as rust;
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -76,6 +78,8 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              const _Section(title: 'Protocol Engine'),
+              const _Card(child: _EngineStatus()),
               const _Section(title: 'About'),
               _Card(
                 child: Column(
@@ -177,6 +181,113 @@ class _RowLabel extends StatelessWidget {
           child: label,
         ),
         trailing!,
+      ],
+    );
+  }
+}
+
+
+/// Live status of the Rust protocol core.
+///
+/// Reports what the engine itself says it can do rather than what the UI
+/// assumes, so a backend that failed to compile in shows as unavailable
+/// instead of failing later at connect time.
+class _EngineStatus extends StatefulWidget {
+  const _EngineStatus();
+
+  @override
+  State<_EngineStatus> createState() => _EngineStatusState();
+}
+
+class _EngineStatusState extends State<_EngineStatus> {
+  late final Future<(String, rust.BackendSupport)> _future = _load();
+
+  Future<(String, rust.BackendSupport)> _load() async {
+    final pong = await rust.bridgePing(message: 'ready');
+    final support = await rust.backendSupport();
+    return (pong, support);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final text = Theme.of(context).textTheme;
+
+    return FutureBuilder<(String, rust.BackendSupport)>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const _RowLabel(
+            title: 'Rust Core',
+            subtitle: 'Checking...',
+          );
+        }
+        if (snap.hasError) {
+          return _RowLabel(
+            title: 'Rust Core',
+            subtitle: 'Unavailable: ${snap.error}',
+          );
+        }
+        final (pong, support) = snap.data!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _RowLabel(
+              title: 'Rust Core',
+              subtitle: 'Loaded and responding',
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: c.accentMuted.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text('OK', style: monoStyle(context, size: 11,
+                    color: c.accent)),
+              ),
+            ),
+            const SizedBox(height: Tk.s3),
+            Text(pong, style: monoStyle(context, size: 11)),
+            const Divider(height: Tk.s5),
+            _BackendRow(label: 'VNC', available: support.vnc),
+            const SizedBox(height: Tk.s2),
+            _BackendRow(label: 'RDP', available: support.rdp),
+            if (support.rdpCodecs.isNotEmpty) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Text(
+                'RDP codecs: ${support.rdpCodecs.join(", ")}',
+                style: text.bodySmall,
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _BackendRow extends StatelessWidget {
+  const _BackendRow({required this.label, required this.available});
+
+  final String label;
+  final bool available;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Row(
+      children: <Widget>[
+        Icon(
+          available ? Icons.check_circle_outline : Icons.pending_outlined,
+          size: 15,
+          color: available ? c.reachable : c.textFaint,
+        ),
+        const SizedBox(width: Tk.s2),
+        Text(label, style: Theme.of(context).textTheme.bodyLarge),
+        const Spacer(),
+        Text(
+          available ? 'Available' : 'Not Built Yet',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     );
   }

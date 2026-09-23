@@ -39,6 +39,9 @@ dependencies:
   uuid: ^4.6.0
   dartssh2: ^4.1.0
   xterm: ^4.0.0
+  periscope_api:
+    path: rust_builder
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
   flutter_test:

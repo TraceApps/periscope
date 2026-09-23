@@ -15,8 +15,10 @@ enum Protocol {
   final String label;
   final int defaultPort;
 
-  static Protocol fromName(String name) =>
-      Protocol.values.firstWhere((p) => p.name == name, orElse: () => Protocol.ssh);
+  static Protocol fromName(String name) => Protocol.values.firstWhere(
+    (p) => p.name == name,
+    orElse: () => Protocol.ssh,
+  );
 }
 
 /// How a backend should authenticate.
@@ -34,8 +36,10 @@ enum AuthMode {
 
   final String label;
 
-  static AuthMode fromName(String name) =>
-      AuthMode.values.firstWhere((m) => m.name == name, orElse: () => AuthMode.auto);
+  static AuthMode fromName(String name) => AuthMode.values.firstWhere(
+    (m) => m.name == name,
+    orElse: () => AuthMode.auto,
+  );
 }
 
 /// Last known reachability, used to decide what the host tile offers.

@@ -67,8 +67,7 @@ class _SshScreenState extends State<SshScreen> {
     }
 
     _status('Connecting');
-    final password =
-        passwordOverride ?? await scope.vault.password(host.id);
+    final password = passwordOverride ?? await scope.vault.password(host.id);
 
     final result = await _ssh.connect(
       host: host.address,
@@ -94,8 +93,7 @@ class _SshScreenState extends State<SshScreen> {
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
         final accept = await _confirmHostKey(
           title: 'Unknown Host Key',
-          body:
-              'Periscope has not connected to $ep before. Accept this key?',
+          body: 'Periscope has not connected to $ep before. Accept this key?',
           fingerprint: fp,
         );
         if (accept == true) {
@@ -143,10 +141,12 @@ class _SshScreenState extends State<SshScreen> {
     _terminal.onOutput = (data) => shell.write(utf8.encode(data));
     _terminal.onResize = (w, h, _, _) => shell.resizeTerminal(w, h);
 
-    _stdoutSub = shell.stdout
-        .listen((data) => _terminal.write(terminalDecoder.convert(data)));
-    _stderrSub = shell.stderr
-        .listen((data) => _terminal.write(terminalDecoder.convert(data)));
+    _stdoutSub = shell.stdout.listen(
+      (data) => _terminal.write(terminalDecoder.convert(data)),
+    );
+    _stderrSub = shell.stderr.listen(
+      (data) => _terminal.write(terminalDecoder.convert(data)),
+    );
 
     shell.done.then((_) {
       if (!mounted) return;

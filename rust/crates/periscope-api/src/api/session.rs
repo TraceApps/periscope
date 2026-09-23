@@ -1,0 +1,184 @@
+//! The surface Dart calls.
+//!
+//! Kept deliberately narrow. Everything crossing the bridge is either a small
+//! value or a stream of events; decoded frames never cross as byte arrays,
+//! because copying a multi-megabyte buffer per frame is the difference between
+//! a remote desktop and a slideshow. Frames go to a platform texture instead.
+
+use periscope_core::{AuthMode, ConnectionConfig, Credentials};
+
+/// Mirrors `periscope_core::AuthMode` across the bridge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeAuthMode {
+    Auto,
+    TlsOnly,
+    Nla,
+}
+
+impl From<BridgeAuthMode> for AuthMode {
+    fn from(m: BridgeAuthMode) -> Self {
+        match m {
+            BridgeAuthMode::Auto => AuthMode::Auto,
+            BridgeAuthMode::TlsOnly => AuthMode::TlsOnly,
+            BridgeAuthMode::Nla => AuthMode::Nla,
+        }
+    }
+}
+
+/// Which backend to open a session with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeProtocol {
+    Vnc,
+    Rdp,
+}
+
+/// What Dart sends to open a session.
+#[derive(Debug, Clone)]
+pub struct SessionRequest {
+    pub protocol: BridgeProtocol,
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub password: String,
+    pub auth_mode: BridgeAuthMode,
+    pub width: u16,
+    pub height: u16,
+}
+
+impl SessionRequest {
+    fn to_config(&self) -> ConnectionConfig {
+        ConnectionConfig {
+            host: self.host.clone(),
+            port: self.port,
+            credentials: Credentials {
+                username: self.username.clone(),
+                password: self.password.clone(),
+                domain: None,
+            },
+            auth_mode: self.auth_mode.into(),
+            desktop_size: (self.width, self.height),
+        }
+    }
+}
+
+/// Lifecycle updates streamed back to Dart.
+///
+/// `FirstFrame` is separate from `Connected` on purpose: a session can finish
+/// its handshake, report success and still never decode anything, so the UI
+/// must wait on pixels rather than on connection state.
+#[derive(Debug, Clone)]
+pub enum BridgeEvent {
+    Connecting,
+    Authenticating,
+    Connected { width: u16, height: u16 },
+    FirstFrame,
+    Resized { width: u16, height: u16 },
+    Clipboard { text: String },
+    Disconnected { reason: Option<String> },
+    Error { message: String },
+}
+
+/// Which protocol backends are compiled in and usable.
+///
+/// Lets the UI disable a protocol honestly instead of offering it and failing
+/// at connect time.
+#[derive(Debug, Clone)]
+pub struct BackendSupport {
+    pub vnc: bool,
+    pub rdp: bool,
+    /// Codecs the RDP backend can decode, for diagnostics.
+    pub rdp_codecs: Vec<String>,
+}
+
+pub fn backend_support() -> BackendSupport {
+    BackendSupport {
+        vnc: false,
+        rdp: false,
+        // krdp negotiates RemoteFX Progressive unless the client advertises
+        // AVC, so Progressive is what matters first. H.264 comes later for
+        // Windows and AVD hosts.
+        rdp_codecs: vec!["remotefx-progressive".to_owned()],
+    }
+}
+
+/// Round-trips a value to prove the bridge is wired end to end.
+pub fn bridge_ping(message: String) -> String {
+    format!("periscope-rust: {message}")
+}
+
+/// Validates a session request without connecting, so the UI can surface a
+/// configuration problem before it opens a socket.
+pub fn validate_session_request(request: SessionRequest) -> Option<String> {
+    let cfg = request.to_config();
+    if cfg.host.trim().is_empty() {
+        return Some("Host is empty".to_owned());
+    }
+    if cfg.port == 0 {
+        return Some("Port must be between 1 and 65535".to_owned());
+    }
+    if cfg.credentials.username.trim().is_empty() {
+        return Some("Username is empty".to_owned());
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> SessionRequest {
+        SessionRequest {
+            protocol: BridgeProtocol::Rdp,
+            host: "198.51.100.159".to_owned(),
+            port: 33892,
+            username: "rdpuser".to_owned(),
+            password: "secret".to_owned(),
+            auth_mode: BridgeAuthMode::TlsOnly,
+            width: 1920,
+            height: 1080,
+        }
+    }
+
+    #[test]
+    fn a_complete_request_validates() {
+        assert_eq!(validate_session_request(request()), None);
+    }
+
+    #[test]
+    fn an_empty_host_is_rejected() {
+        let mut r = request();
+        r.host = "   ".to_owned();
+        assert!(validate_session_request(r).is_some());
+    }
+
+    #[test]
+    fn port_zero_is_rejected() {
+        let mut r = request();
+        r.port = 0;
+        assert!(validate_session_request(r).is_some());
+    }
+
+    #[test]
+    fn an_empty_username_is_rejected() {
+        let mut r = request();
+        r.username = String::new();
+        assert!(validate_session_request(r).is_some());
+    }
+
+    #[test]
+    fn auth_mode_maps_across_the_bridge() {
+        assert_eq!(AuthMode::from(BridgeAuthMode::Auto), AuthMode::Auto);
+        assert_eq!(AuthMode::from(BridgeAuthMode::TlsOnly), AuthMode::TlsOnly);
+        assert_eq!(AuthMode::from(BridgeAuthMode::Nla), AuthMode::Nla);
+    }
+
+    #[test]
+    fn backends_report_honestly_while_unimplemented() {
+        let s = backend_support();
+        assert!(!s.vnc, "VNC must not claim availability before it exists");
+        assert!(!s.rdp, "RDP must not claim availability before it exists");
+        // Progressive is what krdp negotiates without AVC, so it is the codec
+        // that matters first.
+        assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));
+    }
+}

@@ -32,7 +32,9 @@ class StatusDot extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(painter: _DotPainter(color: color, shape: shape)),
+      child: CustomPaint(
+        painter: _DotPainter(color: color, shape: shape),
+      ),
     );
   }
 }

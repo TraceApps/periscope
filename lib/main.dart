@@ -8,9 +8,14 @@ import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/vault/vault.dart';
 import 'features/wake/wake_service.dart';
+import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Brings up the Rust core. Everything protocol-related lives behind this,
+  // so it has to succeed before the first screen builds.
+  await RustLib.init();
 
   final hosts = HostStore();
   final settings = SettingsStore();

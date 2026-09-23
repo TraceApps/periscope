@@ -38,8 +38,8 @@ class _HostTileState extends State<HostTile> {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final text = Theme.of(context).textTheme;
-    final showWake = widget.host.canWake &&
-        widget.status != Reachability.reachable;
+    final showWake =
+        widget.host.canWake && widget.status != Reachability.reachable;
 
     return Semantics(
       button: true,

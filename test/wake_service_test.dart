@@ -11,8 +11,11 @@ void main() {
 
       const mac = <int>[0x2c, 0xf0, 0x5d, 0x0e, 0x37, 0x16];
       for (var rep = 0; rep < 16; rep++) {
-        expect(p.sublist(6 + rep * 6, 6 + rep * 6 + 6), mac,
-            reason: 'repetition $rep');
+        expect(
+          p.sublist(6 + rep * 6, 6 + rep * 6 + 6),
+          mac,
+          reason: 'repetition $rep',
+        );
       }
     });
 
@@ -29,10 +32,14 @@ void main() {
     });
 
     test('rejects anything that is not twelve hex digits', () {
-      expect(() => WakeService.buildMagicPacket('2c:f0:5d:0e:37'),
-          throwsArgumentError);
-      expect(() => WakeService.buildMagicPacket('zz:f0:5d:0e:37:16'),
-          throwsArgumentError);
+      expect(
+        () => WakeService.buildMagicPacket('2c:f0:5d:0e:37'),
+        throwsArgumentError,
+      );
+      expect(
+        () => WakeService.buildMagicPacket('zz:f0:5d:0e:37:16'),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -74,8 +81,11 @@ void main() {
       expect(base.endpoint, '198.51.100.159');
     });
 
-    test('shows the port when it is not, because that is what gets forgotten', () {
-      expect(base.copyWith(port: 33892).endpoint, '198.51.100.159:33892');
-    });
+    test(
+      'shows the port when it is not, because that is what gets forgotten',
+      () {
+        expect(base.copyWith(port: 33892).endpoint, '198.51.100.159:33892');
+      },
+    );
   });
 }

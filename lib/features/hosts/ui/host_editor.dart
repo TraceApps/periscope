@@ -200,7 +200,11 @@ class _HostEditorState extends State<_HostEditor> {
                       flex: 3,
                       child: TextFormField(
                         controller: _address,
-                        style: monoStyle(context, size: 14, color: c.textPrimary),
+                        style: monoStyle(
+                          context,
+                          size: 14,
+                          color: c.textPrimary,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Host or IP',
                           hintText: '198.51.100.159',
@@ -218,7 +222,11 @@ class _HostEditorState extends State<_HostEditor> {
                         inputFormatters: <TextInputFormatter>[
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        style: monoStyle(context, size: 14, color: c.textPrimary),
+                        style: monoStyle(
+                          context,
+                          size: 14,
+                          color: c.textPrimary,
+                        ),
                         decoration: const InputDecoration(labelText: 'Port'),
                         validator: (v) {
                           final n = int.tryParse(v ?? '');
@@ -336,8 +344,6 @@ class _Label extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: Theme.of(context).textTheme.labelSmall,
-  );
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: Theme.of(context).textTheme.labelSmall);
 }
