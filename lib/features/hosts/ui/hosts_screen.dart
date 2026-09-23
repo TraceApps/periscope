@@ -149,7 +149,7 @@ class _HostsScreenState extends State<HostsScreen> {
         title: const Text('Periscope'),
         actions: <Widget>[
           IconButton(
-            tooltip: 'Recheck all hosts',
+            tooltip: 'Recheck All Hosts',
             onPressed: _probing ? null : _refresh,
             icon: _probing
                 ? SizedBox(
@@ -170,7 +170,7 @@ class _HostsScreenState extends State<HostsScreen> {
                 if (await showHostEditor(context)) _refresh();
               },
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add host'),
+              label: const Text('Add Host'),
             ),
           ),
         ],
@@ -285,7 +285,7 @@ class _EmptyState extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.travel_explore_outlined, size: 40, color: c.textFaint),
               const SizedBox(height: Tk.s4),
-              Text('No hosts yet', style: text.titleLarge),
+              Text('No Hosts Yet', style: text.titleLarge),
               const SizedBox(height: Tk.s2),
               Text(
                 'Add a machine to connect to. Give it a MAC address and '
@@ -297,7 +297,7 @@ class _EmptyState extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => showHostEditor(context),
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add your first host'),
+                label: const Text('Add Your First Host'),
               ),
             ],
           ),

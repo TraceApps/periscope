@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/password_field.dart';
 import '../model/host.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
@@ -140,7 +141,7 @@ class _HostEditorState extends State<_HostEditor> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete host?'),
+        title: const Text('Delete Host?'),
         content: Text(
           '${host.label} will be removed, along with any saved password.',
         ),
@@ -173,7 +174,7 @@ class _HostEditorState extends State<_HostEditor> {
     final isEdit = widget.existing != null;
 
     return AlertDialog(
-      title: Text(isEdit ? 'Edit host' : 'Add host'),
+      title: Text(isEdit ? 'Edit Host' : 'Add Host'),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -248,22 +249,18 @@ class _HostEditorState extends State<_HostEditor> {
                   decoration: const InputDecoration(labelText: 'Username'),
                 ),
                 const SizedBox(height: Tk.s3),
-                TextFormField(
+                PasswordField(
                   controller: _password,
-                  obscureText: true,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    hintText: isEdit ? 'Unchanged' : null,
-                    helperText: 'Stored in the system keychain, not in hosts.json',
-                    helperMaxLines: 2,
-                  ),
+                  hintText: isEdit ? 'Unchanged' : null,
+                  helperText:
+                      'Stored in the system keychain, not in hosts.json',
                 ),
                 const SizedBox(height: Tk.s3),
                 TextFormField(
                   controller: _mac,
                   style: monoStyle(context, size: 14, color: c.textPrimary),
                   decoration: const InputDecoration(
-                    labelText: 'MAC address',
+                    labelText: 'MAC Address',
                     hintText: '00:00:5e:00:53:11',
                     helperText: 'Enables Wake-on-LAN. Any separator works.',
                     helperMaxLines: 2,

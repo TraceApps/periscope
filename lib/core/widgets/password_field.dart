@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart';
+
+import '../theme/tokens.dart';
+
+/// Password input with a reveal toggle.
+///
+/// Typing a password blind is the main cause of "authentication failed" on a
+/// credential that was correct all along, so revealing it must always be one
+/// tap away. The toggle starts hidden, and the state is per field rather than
+/// global so revealing one does not reveal another.
+class PasswordField extends StatefulWidget {
+  const PasswordField({
+    required this.controller,
+    this.labelText = 'Password',
+    this.hintText,
+    this.helperText,
+    this.autofocus = false,
+    this.onSubmitted,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final String labelText;
+  final String? hintText;
+  final String? helperText;
+  final bool autofocus;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool _obscured = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return TextFormField(
+      controller: widget.controller,
+      obscureText: _obscured,
+      autofocus: widget.autofocus,
+      onFieldSubmitted: widget.onSubmitted,
+      // Password managers should not try to autofill or autocorrect this.
+      autocorrect: false,
+      enableSuggestions: false,
+      decoration: InputDecoration(
+        labelText: widget.labelText,
+        hintText: widget.hintText,
+        helperText: widget.helperText,
+        helperMaxLines: 2,
+        suffixIcon: IconButton(
+          onPressed: () => setState(() => _obscured = !_obscured),
+          iconSize: 18,
+          splashRadius: Tk.minTap / 2,
+          tooltip: _obscured ? 'Show Password' : 'Hide Password',
+          color: c.textFaint,
+          icon: Icon(
+            _obscured
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -27,7 +27,7 @@ enum Protocol {
 /// both, and guessing wrong looks like an unexplained instant disconnect.
 enum AuthMode {
   auto(label: 'Automatic'),
-  tlsOnly(label: 'TLS only'),
+  tlsOnly(label: 'TLS Only'),
   nla(label: 'NLA / CredSSP');
 
   const AuthMode({required this.label});

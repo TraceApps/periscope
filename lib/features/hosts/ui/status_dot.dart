@@ -88,6 +88,6 @@ extension ReachabilityLabel on Reachability {
     Reachability.reachable => 'Reachable',
     Reachability.sleeping => 'Asleep',
     Reachability.unreachable => 'Unreachable',
-    Reachability.unknown => 'Not checked',
+    Reachability.unknown => 'Not Checked',
   };
 }

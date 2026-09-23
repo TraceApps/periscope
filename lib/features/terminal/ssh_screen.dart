@@ -8,6 +8,7 @@ import 'package:xterm/xterm.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/password_field.dart';
 import '../hosts/model/host.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
@@ -92,7 +93,7 @@ class _SshScreenState extends State<SshScreen> {
 
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
         final accept = await _confirmHostKey(
-          title: 'Unknown host key',
+          title: 'Unknown Host Key',
           body:
               'Periscope has not connected to $ep before. Accept this key?',
           fingerprint: fp,
@@ -101,7 +102,7 @@ class _SshScreenState extends State<SshScreen> {
           await _knownHosts.trust(ep, fp);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status('Host key rejected');
+          _status('Host Key Rejected');
         }
 
       case SshHostKeyChanged(
@@ -110,7 +111,7 @@ class _SshScreenState extends State<SshScreen> {
         actual: final now,
       ):
         final accept = await _confirmHostKey(
-          title: 'Host key CHANGED',
+          title: 'Host Key Changed',
           body:
               'The key for $ep is not the one previously accepted. This can '
               'mean the server was rebuilt, or that the connection is being '
@@ -122,7 +123,7 @@ class _SshScreenState extends State<SshScreen> {
           await _knownHosts.trust(ep, now);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status('Host key rejected');
+          _status('Host Key Rejected');
         }
 
       case SshNeedsPassword():
@@ -151,7 +152,7 @@ class _SshScreenState extends State<SshScreen> {
       if (!mounted) return;
       setState(() {
         _connected = false;
-        _state = 'Session closed';
+        _state = 'Session Closed';
       });
     });
   }
@@ -208,7 +209,7 @@ class _SshScreenState extends State<SshScreen> {
                 ? FilledButton.styleFrom(backgroundColor: c.danger)
                 : null,
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(danger ? 'Accept new key' : 'Accept'),
+            child: Text(danger ? 'Accept New Key' : 'Accept'),
           ),
         ],
       ),
@@ -221,11 +222,9 @@ class _SshScreenState extends State<SshScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Password for ${widget.host.username}'),
-        content: TextField(
+        content: PasswordField(
           controller: controller,
-          obscureText: true,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Password'),
           onSubmitted: (v) => Navigator.of(ctx).pop(v),
         ),
         actions: <Widget>[
