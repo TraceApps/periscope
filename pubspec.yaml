@@ -99,3 +99,9 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# See third_party/README.md. The published irondash_engine_context bundles a
+# cargokit gradle plugin that calls Project.exec(), removed in Gradle 9.
+dependency_overrides:
+  irondash_engine_context:
+    path: third_party/irondash_engine_context

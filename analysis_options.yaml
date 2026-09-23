@@ -17,6 +17,9 @@ analyzer:
     - linux/**
 
     - rust_builder/cargokit/**
+
+    # Vendored third-party source; not ours to lint. See third_party/README.md.
+    - third_party/**
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
