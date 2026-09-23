@@ -56,6 +56,7 @@ pub enum RdpUpdate {
     Error(String),
     /// The remote clipboard now holds this text.
     Clipboard(String),
+    Cursor(periscope_core::CursorUpdate),
 }
 
 /// Input travelling from the UI to the server.
@@ -204,11 +205,16 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
             not(target_os = "android")
         ))]
         platform: MajorPlatformType::UNIX,
-        enable_server_pointer: false,
+        // Pointer shapes come to the client to draw. Off, the server's
+        // pointer updates are dropped and the session has no cursor at all.
+        enable_server_pointer: true,
         // Required by krdp, and useless without the processor registered below.
         support_dyn_vc_gfx_protocol: true,
         request_data: None,
-        pointer_software_rendering: true,
+        // Drawn by the UI at the local pointer position rather than painted
+        // into the frame, where it would lag behind the mouse by a round trip
+        // and sit under a second, local cursor.
+        pointer_software_rendering: false,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
         desktop_scale_factor: 0,
         // Sets ClientInfoFlags::AUTOLOGON in the Client Info PDU, telling the
@@ -526,10 +532,38 @@ where
                 ActiveStageOutput::Terminate(reason) => {
                     return Err(format!("server ended the session: {reason}"));
                 }
+                ActiveStageOutput::PointerDefault => {
+                    on_update(RdpUpdate::Cursor(periscope_core::CursorUpdate::Default));
+                }
+                ActiveStageOutput::PointerHidden => {
+                    on_update(RdpUpdate::Cursor(periscope_core::CursorUpdate::Hidden));
+                }
+                ActiveStageOutput::PointerBitmap(pointer) => {
+                    on_update(RdpUpdate::Cursor(cursor_from_pointer(&pointer)));
+                }
                 _ => {}
             }
         }
     }
+}
+
+/// Converts IronRDP's decoded pointer. The accelerated target is straight
+/// RGBA; pixels the server wants inverted come out as a checker pattern, the
+/// nearest thing a plain image can show.
+pub fn cursor_from_pointer(
+    pointer: &ironrdp_graphics::pointer::DecodedPointer,
+) -> periscope_core::CursorUpdate {
+    let expected = usize::from(pointer.width) * usize::from(pointer.height) * 4;
+    if pointer.width == 0 || pointer.height == 0 || pointer.bitmap_data.len() != expected {
+        return periscope_core::CursorUpdate::Hidden;
+    }
+    periscope_core::CursorUpdate::Shape(periscope_core::CursorShape {
+        width: pointer.width,
+        height: pointer.height,
+        hot_x: pointer.hotspot_x.min(pointer.width - 1),
+        hot_y: pointer.hotspot_y.min(pointer.height - 1),
+        rgba: pointer.bitmap_data.clone(),
+    })
 }
 
 /// Copies the decoded framebuffer into the sink.

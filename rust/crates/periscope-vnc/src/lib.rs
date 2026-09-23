@@ -19,6 +19,7 @@ pub enum VncUpdate {
     FirstFrame,
     Resized { width: u16, height: u16 },
     Clipboard(String),
+    Cursor(periscope_core::CursorUpdate),
     Bell,
     Disconnected(Option<String>),
     Error(String),
@@ -39,6 +40,23 @@ pub enum VncInput {
     /// The local clipboard now holds this text. RFB's cut text is Latin-1
     /// only; characters outside it cannot be carried and are replaced.
     Clipboard(String),
+}
+
+/// Turns an RFB cursor pseudo-rectangle into a cursor update. In that
+/// rectangle x and y are the hotspot, not a position, and an empty one means
+/// the server wants no pointer shown.
+fn cursor_from_rfb(rect: vnc::Rect, rgba: Vec<u8>) -> periscope_core::CursorUpdate {
+    let expected = usize::from(rect.width) * usize::from(rect.height) * 4;
+    if rect.width == 0 || rect.height == 0 || rgba.len() != expected {
+        return periscope_core::CursorUpdate::Hidden;
+    }
+    periscope_core::CursorUpdate::Shape(periscope_core::CursorShape {
+        width: rect.width,
+        height: rect.height,
+        hot_x: rect.x.min(rect.width - 1),
+        hot_y: rect.y.min(rect.height - 1),
+        rgba,
+    })
 }
 
 /// Runs one VNC session to completion.
@@ -77,6 +95,9 @@ pub async fn run_session<F>(
         .add_encoding(vnc::VncEncoding::Zrle)
         .add_encoding(vnc::VncEncoding::CopyRect)
         .add_encoding(vnc::VncEncoding::Raw)
+        // Pointer shapes sent separately, so the pointer is drawn locally and
+        // moves without waiting for the server to redraw it.
+        .add_encoding(vnc::VncEncoding::CursorPseudo)
         .allow_shared(true)
         // RGBA because irondash_texture expects RGBA on every platform (Linux,
         // Android, Windows, macOS). Asking the server for it means no per
@@ -175,12 +196,7 @@ pub async fn run_session<F>(
                     dirty = true;
                 }
                 VncEvent::SetCursor(rect, data) => {
-                    // Drawn into the framebuffer for now. A real cursor layer
-                    // belongs with the input work, not here.
-                    if rect.width != 0 {
-                        sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
-                        dirty = true;
-                    }
+                    on_update(VncUpdate::Cursor(cursor_from_rfb(rect, data)));
                 }
                 VncEvent::Text(text) => on_update(VncUpdate::Clipboard(text)),
                 VncEvent::Bell => on_update(VncUpdate::Bell),

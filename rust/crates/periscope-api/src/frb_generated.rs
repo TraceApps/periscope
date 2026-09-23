@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -1000,6 +1000,29 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 };
             }
             8 => {
+                let mut var_width = <u16>::sse_decode(deserializer);
+                let mut var_height = <u16>::sse_decode(deserializer);
+                let mut var_hotX = <u16>::sse_decode(deserializer);
+                let mut var_hotY = <u16>::sse_decode(deserializer);
+                let mut var_rgba = <Vec<u8>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::CursorShape {
+                    width: var_width,
+                    height: var_height,
+                    hot_x: var_hotX,
+                    hot_y: var_hotY,
+                    rgba: var_rgba,
+                };
+            }
+            9 => {
+                return crate::api::session::BridgeEvent::CursorDefault;
+            }
+            10 => {
+                return crate::api::session::BridgeEvent::CursorHidden;
+            }
+            11 => {
+                return crate::api::session::BridgeEvent::Bell;
+            }
+            12 => {
                 let mut var_sha256 = <String>::sse_decode(deserializer);
                 let mut var_subject = <String>::sse_decode(deserializer);
                 let mut var_issuer = <String>::sse_decode(deserializer);
@@ -1308,6 +1331,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::Error { message } => {
                 [7.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::CursorShape {
+                width,
+                height,
+                hot_x,
+                hot_y,
+                rgba,
+            } => [
+                8.into_dart(),
+                width.into_into_dart().into_dart(),
+                height.into_into_dart().into_dart(),
+                hot_x.into_into_dart().into_dart(),
+                hot_y.into_into_dart().into_dart(),
+                rgba.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::api::session::BridgeEvent::CursorDefault => [9.into_dart()].into_dart(),
+            crate::api::session::BridgeEvent::CursorHidden => [10.into_dart()].into_dart(),
+            crate::api::session::BridgeEvent::Bell => [11.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
                 subject,
@@ -1315,7 +1356,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => [
-                8.into_dart(),
+                12.into_dart(),
                 sha256.into_into_dart().into_dart(),
                 subject.into_into_dart().into_dart(),
                 issuer.into_into_dart().into_dart(),
@@ -1508,6 +1549,29 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(7, serializer);
                 <String>::sse_encode(message, serializer);
             }
+            crate::api::session::BridgeEvent::CursorShape {
+                width,
+                height,
+                hot_x,
+                hot_y,
+                rgba,
+            } => {
+                <i32>::sse_encode(8, serializer);
+                <u16>::sse_encode(width, serializer);
+                <u16>::sse_encode(height, serializer);
+                <u16>::sse_encode(hot_x, serializer);
+                <u16>::sse_encode(hot_y, serializer);
+                <Vec<u8>>::sse_encode(rgba, serializer);
+            }
+            crate::api::session::BridgeEvent::CursorDefault => {
+                <i32>::sse_encode(9, serializer);
+            }
+            crate::api::session::BridgeEvent::CursorHidden => {
+                <i32>::sse_encode(10, serializer);
+            }
+            crate::api::session::BridgeEvent::Bell => {
+                <i32>::sse_encode(11, serializer);
+            }
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
                 subject,
@@ -1515,7 +1579,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => {
-                <i32>::sse_encode(8, serializer);
+                <i32>::sse_encode(12, serializer);
                 <String>::sse_encode(sha256, serializer);
                 <String>::sse_encode(subject, serializer);
                 <String>::sse_encode(issuer, serializer);
@@ -1676,7 +1740,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -1700,7 +1764,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

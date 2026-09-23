@@ -18,7 +18,7 @@ use ironrdp::server::{
     DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat, RdpServer,
     RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult, TlsIdentityCtx,
 };
-use ironrdp::server::{CliprdrServerFactory, ServerEvent, ServerEventSender};
+use ironrdp::server::{CliprdrServerFactory, RGBAPointer, ServerEvent, ServerEventSender};
 use ironrdp_cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp_cliprdr::pdu::{
     ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
@@ -72,37 +72,62 @@ impl RdpServerInputHandler for Recorder {
 struct RedDesktop;
 
 struct OneFrame {
-    sent: bool,
+    step: u8,
 }
+
+/// The pointer the test server shows: 32x32, hotspot (5, 7), solid opaque
+/// blue sent as B, G, R, A. The client must report it as RGBA blue.
+const CURSOR_SIZE: u16 = 32;
+const CURSOR_HOT: (u16, u16) = (5, 7);
 
 #[async_trait::async_trait]
 impl RdpServerDisplayUpdates for OneFrame {
     async fn next_update(&mut self) -> ServerResult<Option<DisplayUpdate>> {
-        if self.sent {
-            // Nothing more to draw; park rather than end the stream, which
-            // the server would read as the display going away.
-            std::future::pending::<()>().await;
+        self.step += 1;
+        match self.step {
+            1 => {
+                // BgrA32 lays bytes out as B, G, R, A, so red is [0, 0, 255, 255].
+                let pixel = [0u8, 0, 255, 255];
+                let data: Vec<u8> = pixel
+                    .iter()
+                    .copied()
+                    .cycle()
+                    .take(usize::from(WIDTH) * usize::from(HEIGHT) * 4)
+                    .collect();
+
+                Ok(Some(DisplayUpdate::Bitmap(BitmapUpdate {
+                    x: 0,
+                    y: 0,
+                    width: NonZeroU16::new(WIDTH).unwrap(),
+                    height: NonZeroU16::new(HEIGHT).unwrap(),
+                    format: PixelFormat::BgrA32,
+                    data: Bytes::from(data),
+                    stride: NonZeroUsize::new(usize::from(WIDTH) * 4).unwrap(),
+                })))
+            }
+            2 => {
+                let blue = [255u8, 0, 0, 255];
+                Ok(Some(DisplayUpdate::RGBAPointer(RGBAPointer {
+                    cache_index: 0,
+                    width: CURSOR_SIZE,
+                    height: CURSOR_SIZE,
+                    hot_x: CURSOR_HOT.0,
+                    hot_y: CURSOR_HOT.1,
+                    data: blue
+                        .iter()
+                        .copied()
+                        .cycle()
+                        .take(usize::from(CURSOR_SIZE) * usize::from(CURSOR_SIZE) * 4)
+                        .collect(),
+                })))
+            }
+            _ => {
+                // Nothing more to draw; park rather than end the stream, which
+                // the server would read as the display going away.
+                std::future::pending::<()>().await;
+                unreachable!()
+            }
         }
-        self.sent = true;
-
-        // BgrA32 lays bytes out as B, G, R, A, so red is [0, 0, 255, 255].
-        let pixel = [0u8, 0, 255, 255];
-        let data: Vec<u8> = pixel
-            .iter()
-            .copied()
-            .cycle()
-            .take(usize::from(WIDTH) * usize::from(HEIGHT) * 4)
-            .collect();
-
-        Ok(Some(DisplayUpdate::Bitmap(BitmapUpdate {
-            x: 0,
-            y: 0,
-            width: NonZeroU16::new(WIDTH).unwrap(),
-            height: NonZeroU16::new(HEIGHT).unwrap(),
-            format: PixelFormat::BgrA32,
-            data: Bytes::from(data),
-            stride: NonZeroUsize::new(usize::from(WIDTH) * 4).unwrap(),
-        })))
     }
 }
 
@@ -116,7 +141,7 @@ impl RdpServerDisplay for RedDesktop {
     }
 
     async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
-        Ok(Box::new(OneFrame { sent: false }))
+        Ok(Box::new(OneFrame { step: 0 }))
     }
 }
 
@@ -602,4 +627,28 @@ fn clipboard_text_travels_both_ways() {
         "updates: {:?}",
         client.updates.lock().unwrap()
     );
+}
+
+#[test]
+fn the_server_pointer_arrives_as_an_rgba_shape() {
+    let server = start_server("cursor");
+    let client = connect(&server, None, true);
+    let shape = || {
+        client
+            .updates
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|u| u.starts_with("Cursor(Shape"))
+            .cloned()
+    };
+    assert!(
+        wait_for(Duration::from_secs(15), || shape().is_some()),
+        "updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    let shape = shape().unwrap();
+    assert!(shape.contains("width: 32, height: 32, hot_x: 5, hot_y: 7"), "{shape}");
+    // Every pixel opaque blue, in RGBA order.
+    assert!(shape.contains("rgba: [0, 0, 255, 255, 0, 0, 255, 255"), "{shape}");
 }

@@ -31,9 +31,8 @@ fn to_bridge(update: VncUpdate) -> BridgeEvent {
         VncUpdate::FirstFrame => BridgeEvent::FirstFrame,
         VncUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
         VncUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
-        // A bell is not a lifecycle change; surfacing it as an error would be
-        // worse than dropping it until there is somewhere to put it.
-        VncUpdate::Bell => BridgeEvent::FirstFrame,
+        VncUpdate::Cursor(cursor) => cursor.into(),
+        VncUpdate::Bell => BridgeEvent::Bell,
         VncUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         VncUpdate::Error(message) => BridgeEvent::Error { message },
     }

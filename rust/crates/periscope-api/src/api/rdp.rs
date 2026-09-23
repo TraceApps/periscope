@@ -40,6 +40,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
         RdpUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         RdpUpdate::Error(message) => BridgeEvent::Error { message },
         RdpUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
+        RdpUpdate::Cursor(cursor) => cursor.into(),
     }
 }
 

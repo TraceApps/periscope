@@ -23,6 +23,7 @@ import 'input/touch_interpreter.dart';
 import 'keysym.dart';
 import 'view/desktop_view.dart';
 import 'widgets/key_bar.dart';
+import 'widgets/remote_cursor.dart';
 import 'widgets/soft_keyboard.dart';
 
 /// A live remote desktop session, VNC or RDP.
@@ -96,6 +97,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   late final AppLifecycleListener _lifecycle;
   Timer? _clipPoll;
 
+  final RemoteCursor _remoteCursor = RemoteCursor();
+
+  /// Where the mouse is over the desktop, or null when it is elsewhere. A
+  /// notifier rather than state, so moving the mouse repaints the pointer
+  /// and nothing else.
+  final ValueNotifier<Offset?> _mouseAt = ValueNotifier<Offset?>(null);
+
   static bool get _isTouchPlatform => Platform.isAndroid || Platform.isIOS;
 
   bool get _isVnc => widget.host.protocol == Protocol.vnc;
@@ -153,6 +161,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void dispose() {
     _clipPoll?.cancel();
     _lifecycle.dispose();
+    _remoteCursor.dispose();
+    _mouseAt.dispose();
     _touch.dispose();
     _teardown();
     _latch.dispose();
@@ -380,12 +390,33 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         });
       case final rust.BridgeEvent_Certificate cert:
         unawaited(_onCertificate(cert));
+      case rust.BridgeEvent_CursorShape(
+        :final width,
+        :final height,
+        :final hotX,
+        :final hotY,
+        :final rgba,
+      ):
+        _remoteCursor.showShape(
+          width: width,
+          height: height,
+          hotX: hotX,
+          hotY: hotY,
+          rgba: rgba,
+        );
+      case rust.BridgeEvent_CursorDefault():
+        _remoteCursor.showSystem();
+      case rust.BridgeEvent_CursorHidden():
+        _remoteCursor.hide();
+      case rust.BridgeEvent_Bell():
+        unawaited(SystemSound.play(SystemSoundType.alert));
     }
   }
 
   // Mouse --------------------------------------------------------------------
 
   void _mouseMove(Offset local) {
+    _mouseAt.value = local;
     final input = _input;
     if (input == null) return;
     if (!_viewport.isFitted) {
@@ -396,6 +427,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   void _mouseButtons(PointerEvent e) {
+    _mouseAt.value = e.localPosition;
     final input = _input;
     if (input == null) return;
     final mask = _maskFor(e.buttons);
@@ -778,111 +810,136 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           focusNode: _focus,
           autofocus: true,
           onKeyEvent: _onKey,
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) {
-              if (!_imeFocus.hasFocus) _focus.requestFocus();
-              if (_isTouch(e)) {
-                _touchDown(e);
-              } else {
-                _mouseButtons(e);
-              }
-            },
-            onPointerMove: (e) {
-              if (_isTouch(e)) {
-                _touch.move(e.pointer, e.localPosition);
-              } else {
-                _mouseMove(e.localPosition);
-              }
-            },
-            onPointerUp: (e) {
-              if (_isTouch(e)) {
-                _touch.up(e.pointer);
-              } else {
-                _mouseButtons(e);
-              }
-            },
-            onPointerCancel: (e) {
-              if (_isTouch(e)) _touch.cancel(e.pointer);
-            },
-            onPointerHover: (e) => _mouseMove(e.localPosition),
-            onPointerSignal: (e) {
-              if (e is PointerScrollEvent) _onScroll(e);
-            },
-            onPointerPanZoomStart: _onPanZoomStart,
-            onPointerPanZoomUpdate: _onPanZoomUpdate,
-            child: ClipRect(
-              child: Stack(
-                children: <Widget>[
-                  Positioned.fromRect(
-                    rect: rect,
-                    child: Texture(
-                      textureId: id,
-                      // Smooth when scaled, sharp at actual size.
-                      filterQuality: unscaled
-                          ? FilterQuality.none
-                          : FilterQuality.medium,
+          child: ListenableBuilder(
+            listenable: _remoteCursor,
+            builder: (context, child) => MouseRegion(
+              // The remote pointer is drawn by us; showing the system one as
+              // well would put two pointers on screen.
+              cursor: _remoteCursor.mode == RemoteCursorMode.system
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.none,
+              onExit: (_) => _mouseAt.value = null,
+              child: child,
+            ),
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) {
+                if (!_imeFocus.hasFocus) _focus.requestFocus();
+                if (_isTouch(e)) {
+                  _touchDown(e);
+                } else {
+                  _mouseButtons(e);
+                }
+              },
+              onPointerMove: (e) {
+                if (_isTouch(e)) {
+                  _touch.move(e.pointer, e.localPosition);
+                } else {
+                  _mouseMove(e.localPosition);
+                }
+              },
+              onPointerUp: (e) {
+                if (_isTouch(e)) {
+                  _touch.up(e.pointer);
+                } else {
+                  _mouseButtons(e);
+                }
+              },
+              onPointerCancel: (e) {
+                if (_isTouch(e)) _touch.cancel(e.pointer);
+              },
+              onPointerHover: (e) => _mouseMove(e.localPosition),
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent) _onScroll(e);
+              },
+              onPointerPanZoomStart: _onPanZoomStart,
+              onPointerPanZoomUpdate: _onPanZoomUpdate,
+              child: ClipRect(
+                child: Stack(
+                  children: <Widget>[
+                    Positioned.fromRect(
+                      rect: rect,
+                      child: Texture(
+                        textureId: id,
+                        // Smooth when scaled, sharp at actual size.
+                        filterQuality: unscaled
+                            ? FilterQuality.none
+                            : FilterQuality.medium,
+                      ),
                     ),
-                  ),
-                  if (showCursor)
-                    Positioned(
-                      left: cursorAt.dx,
-                      top: cursorAt.dy,
-                      child: const IgnorePointer(child: _TrackpadCursor()),
-                    ),
-                  if (!_hasFrame)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.75),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(Tk.s5),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Text(
-                                  _status,
-                                  textAlign: TextAlign.center,
-                                  style: monoStyle(context, size: 13),
-                                ),
-                                if (_ended) ...<Widget>[
-                                  const SizedBox(height: Tk.s4),
-                                  Wrap(
-                                    spacing: Tk.s2,
-                                    children: <Widget>[
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(context).maybePop(),
-                                        child: const Text('Close'),
-                                      ),
-                                      FilledButton.icon(
-                                        onPressed: _reconnect,
-                                        icon: const Icon(
-                                          Icons.refresh,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Reconnect'),
-                                      ),
-                                    ],
+                    if (showCursor)
+                      Positioned.fill(
+                        child: RemoteCursorView.at(
+                          cursor: _remoteCursor,
+                          at: cursorAt,
+                          // A touch cursor has to be seen from arm's length.
+                          scale: 1,
+                          fallback: const _TrackpadCursor(),
+                        ),
+                      )
+                    else if (_hasFrame)
+                      Positioned.fill(
+                        child: RemoteCursorView(
+                          cursor: _remoteCursor,
+                          position: _mouseAt,
+                          // Physical size, like any other pointer on screen.
+                          scale: 1 / MediaQuery.devicePixelRatioOf(context),
+                        ),
+                      ),
+                    if (!_hasFrame)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(Tk.s5),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    _status,
+                                    textAlign: TextAlign.center,
+                                    style: monoStyle(context, size: 13),
                                   ),
+                                  if (_ended) ...<Widget>[
+                                    const SizedBox(height: Tk.s4),
+                                    Wrap(
+                                      spacing: Tk.s2,
+                                      children: <Widget>[
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(context).maybePop(),
+                                          child: const Text('Close'),
+                                        ),
+                                        FilledButton.icon(
+                                          onPressed: _reconnect,
+                                          icon: const Icon(
+                                            Icons.refresh,
+                                            size: 18,
+                                          ),
+                                          label: const Text('Reconnect'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
+                    Positioned(
+                      left: 0,
+                      bottom: 0,
+                      child: SoftKeyboardCapture(
+                        focusNode: _imeFocus,
+                        onText: _sendText,
+                        onBackspace: () => _sendKey(RemoteKey.backspace),
+                        onEnter: () => _sendKey(RemoteKey.enter),
+                      ),
                     ),
-                  Positioned(
-                    left: 0,
-                    bottom: 0,
-                    child: SoftKeyboardCapture(
-                      focusNode: _imeFocus,
-                      onText: _sendText,
-                      onBackspace: () => _sendKey(RemoteKey.backspace),
-                      onEnter: () => _sendKey(RemoteKey.enter),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

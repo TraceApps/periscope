@@ -91,6 +91,20 @@ pub enum BridgeEvent {
     Error {
         message: String,
     },
+    /// The pointer should look like this image. `rgba` is straight alpha.
+    CursorShape {
+        width: u16,
+        height: u16,
+        hot_x: u16,
+        hot_y: u16,
+        rgba: Vec<u8>,
+    },
+    /// The pointer should be the system arrow.
+    CursorDefault,
+    /// The pointer should not be drawn.
+    CursorHidden,
+    /// The server rang the bell.
+    Bell,
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
     /// `answer_rdp_certificate`.
@@ -146,6 +160,22 @@ pub fn validate_session_request(request: SessionRequest) -> Option<String> {
         return Some("Username is empty".to_owned());
     }
     None
+}
+
+impl From<periscope_core::CursorUpdate> for BridgeEvent {
+    fn from(update: periscope_core::CursorUpdate) -> Self {
+        match update {
+            periscope_core::CursorUpdate::Default => BridgeEvent::CursorDefault,
+            periscope_core::CursorUpdate::Hidden => BridgeEvent::CursorHidden,
+            periscope_core::CursorUpdate::Shape(c) => BridgeEvent::CursorShape {
+                width: c.width,
+                height: c.height,
+                hot_x: c.hot_x,
+                hot_y: c.hot_y,
+                rgba: c.rgba,
+            },
+        }
+    }
 }
 
 #[cfg(test)]

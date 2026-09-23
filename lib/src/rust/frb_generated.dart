@@ -1098,6 +1098,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 7:
         return BridgeEvent_Error(message: dco_decode_String(raw[1]));
       case 8:
+        return BridgeEvent_CursorShape(
+          width: dco_decode_u_16(raw[1]),
+          height: dco_decode_u_16(raw[2]),
+          hotX: dco_decode_u_16(raw[3]),
+          hotY: dco_decode_u_16(raw[4]),
+          rgba: dco_decode_list_prim_u_8_strict(raw[5]),
+        );
+      case 9:
+        return BridgeEvent_CursorDefault();
+      case 10:
+        return BridgeEvent_CursorHidden();
+      case 11:
+        return BridgeEvent_Bell();
+      case 12:
         return BridgeEvent_Certificate(
           sha256: dco_decode_String(raw[1]),
           subject: dco_decode_String(raw[2]),
@@ -1313,6 +1327,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_message = sse_decode_String(deserializer);
         return BridgeEvent_Error(message: var_message);
       case 8:
+        var var_width = sse_decode_u_16(deserializer);
+        var var_height = sse_decode_u_16(deserializer);
+        var var_hotX = sse_decode_u_16(deserializer);
+        var var_hotY = sse_decode_u_16(deserializer);
+        var var_rgba = sse_decode_list_prim_u_8_strict(deserializer);
+        return BridgeEvent_CursorShape(
+          width: var_width,
+          height: var_height,
+          hotX: var_hotX,
+          hotY: var_hotY,
+          rgba: var_rgba,
+        );
+      case 9:
+        return BridgeEvent_CursorDefault();
+      case 10:
+        return BridgeEvent_CursorHidden();
+      case 11:
+        return BridgeEvent_Bell();
+      case 12:
         var var_sha256 = sse_decode_String(deserializer);
         var var_subject = sse_decode_String(deserializer);
         var var_issuer = sse_decode_String(deserializer);
@@ -1569,6 +1602,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_Error(message: final message):
         sse_encode_i_32(7, serializer);
         sse_encode_String(message, serializer);
+      case BridgeEvent_CursorShape(
+        width: final width,
+        height: final height,
+        hotX: final hotX,
+        hotY: final hotY,
+        rgba: final rgba,
+      ):
+        sse_encode_i_32(8, serializer);
+        sse_encode_u_16(width, serializer);
+        sse_encode_u_16(height, serializer);
+        sse_encode_u_16(hotX, serializer);
+        sse_encode_u_16(hotY, serializer);
+        sse_encode_list_prim_u_8_strict(rgba, serializer);
+      case BridgeEvent_CursorDefault():
+        sse_encode_i_32(9, serializer);
+      case BridgeEvent_CursorHidden():
+        sse_encode_i_32(10, serializer);
+      case BridgeEvent_Bell():
+        sse_encode_i_32(11, serializer);
       case BridgeEvent_Certificate(
         sha256: final sha256,
         subject: final subject,
@@ -1576,7 +1628,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         notAfter: final notAfter,
         previous: final previous,
       ):
-        sse_encode_i_32(8, serializer);
+        sse_encode_i_32(12, serializer);
         sse_encode_String(sha256, serializer);
         sse_encode_String(subject, serializer);
         sse_encode_String(issuer, serializer);

@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -78,6 +78,24 @@ sealed class BridgeEvent with _$BridgeEvent {
       BridgeEvent_Disconnected;
   const factory BridgeEvent.error({required String message}) =
       BridgeEvent_Error;
+
+  /// The pointer should look like this image. `rgba` is straight alpha.
+  const factory BridgeEvent.cursorShape({
+    required int width,
+    required int height,
+    required int hotX,
+    required int hotY,
+    required Uint8List rgba,
+  }) = BridgeEvent_CursorShape;
+
+  /// The pointer should be the system arrow.
+  const factory BridgeEvent.cursorDefault() = BridgeEvent_CursorDefault;
+
+  /// The pointer should not be drawn.
+  const factory BridgeEvent.cursorHidden() = BridgeEvent_CursorHidden;
+
+  /// The server rang the bell.
+  const factory BridgeEvent.bell() = BridgeEvent_Bell;
 
   /// The server's certificate is not the pinned one. The session is paused
   /// before sending credentials until Dart answers with

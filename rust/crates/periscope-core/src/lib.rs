@@ -57,6 +57,31 @@ pub enum SessionEvent {
     Error(String),
 }
 
+/// A pointer image from the server, drawn by the client over the desktop.
+///
+/// Servers that send these leave the pointer out of the framebuffer, so the
+/// client can draw it at the local pointer position with no round trip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CursorShape {
+    pub width: u16,
+    pub height: u16,
+    /// The pixel within the image that is the actual pointer position.
+    pub hot_x: u16,
+    pub hot_y: u16,
+    /// RGBA, straight (not premultiplied) alpha, row order.
+    pub rgba: Vec<u8>,
+}
+
+/// What the client should draw as the pointer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CursorUpdate {
+    /// The system's ordinary arrow.
+    Default,
+    /// No pointer at all, as over a video or a game.
+    Hidden,
+    Shape(CursorShape),
+}
+
 /// How a backend should authenticate.
 ///
 /// Not an implementation detail: krdp 6.7.5 rejects NLA-only clients because it
