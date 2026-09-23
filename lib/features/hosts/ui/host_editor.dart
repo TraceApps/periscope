@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../model/host.dart';
+
+/// Add or edit a host. Returns true when something was saved or deleted.
+Future<bool> showHostEditor(BuildContext context, {Host? existing}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (_) => _HostEditor(existing: existing),
+  );
+  return result ?? false;
+}
+
+class _HostEditor extends StatefulWidget {
+  const _HostEditor({this.existing});
+
+  final Host? existing;
+
+  @override
+  State<_HostEditor> createState() => _HostEditorState();
+}
+
+class _HostEditorState extends State<_HostEditor> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _label;
+  late final TextEditingController _address;
+  late final TextEditingController _port;
+  late final TextEditingController _username;
+  late final TextEditingController _password;
+  late final TextEditingController _mac;
+  late final TextEditingController _tags;
+
+  late Protocol _protocol;
+  late AuthMode _authMode;
+  bool _saving = false;
+
+  /// Tracks whether the user has hand-edited the port. Until they do, changing
+  /// protocol retargets the port to that protocol's default, which is what
+  /// people expect; after they do, we never overwrite their value.
+  bool _portTouched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final h = widget.existing;
+    _protocol = h?.protocol ?? Protocol.ssh;
+    _authMode = h?.authMode ?? AuthMode.auto;
+    _label = TextEditingController(text: h?.label ?? '');
+    _address = TextEditingController(text: h?.address ?? '');
+    _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
+    _username = TextEditingController(text: h?.username ?? '');
+    _password = TextEditingController();
+    _mac = TextEditingController(text: h?.macAddress ?? '');
+    _tags = TextEditingController(text: h?.tags.join(', ') ?? '');
+    _portTouched = h != null && h.port != h.protocol.defaultPort;
+  }
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[
+      _label,
+      _address,
+      _port,
+      _username,
+      _password,
+      _mac,
+      _tags,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onProtocolChanged(Protocol p) {
+    setState(() {
+      _protocol = p;
+      if (!_portTouched) _port.text = '${p.defaultPort}';
+    });
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+
+    final scope = AppScope.of(context);
+    final tags = _tags.text
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList(growable: false);
+
+    final existing = widget.existing;
+    final String id;
+    if (existing == null) {
+      final created = await scope.hosts.add(
+        label: _label.text,
+        address: _address.text,
+        protocol: _protocol,
+        port: int.parse(_port.text),
+        username: _username.text,
+        macAddress: _mac.text.trim().isEmpty ? null : _mac.text,
+        authMode: _authMode,
+        tags: tags,
+      );
+      id = created.id;
+    } else {
+      id = existing.id;
+      await scope.hosts.update(
+        existing.copyWith(
+          label: _label.text.trim(),
+          address: _address.text.trim(),
+          protocol: _protocol,
+          port: int.parse(_port.text),
+          username: _username.text.trim(),
+          clearUsername: _username.text.trim().isEmpty,
+          macAddress: normaliseMac(_mac.text),
+          clearMac: _mac.text.trim().isEmpty,
+          authMode: _authMode,
+          tags: tags,
+        ),
+      );
+    }
+
+    // Only overwrite the stored secret when the field was actually filled in,
+    // so editing a host without retyping the password does not wipe it.
+    if (_password.text.isNotEmpty) {
+      await scope.vault.setPassword(id, _password.text);
+    }
+
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  Future<void> _delete() async {
+    final host = widget.existing;
+    if (host == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete host?'),
+        content: Text(
+          '${host.label} will be removed, along with any saved password.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: PsColors.of(ctx).danger,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final scope = AppScope.of(context);
+    await scope.vault.forget(host.id);
+    await scope.hosts.remove(host.id);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final isEdit = widget.existing != null;
+
+    return AlertDialog(
+      title: Text(isEdit ? 'Edit host' : 'Add host'),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                TextFormField(
+                  controller: _label,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                const SizedBox(height: Tk.s3),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        controller: _address,
+                        style: monoStyle(context, size: 14, color: c.textPrimary),
+                        decoration: const InputDecoration(
+                          labelText: 'Host or IP',
+                          hintText: '198.51.100.159',
+                        ),
+                        validator: (v) =>
+                            (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _port,
+                        onChanged: (_) => _portTouched = true,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: monoStyle(context, size: 14, color: c.textPrimary),
+                        decoration: const InputDecoration(labelText: 'Port'),
+                        validator: (v) {
+                          final n = int.tryParse(v ?? '');
+                          if (n == null || n < 1 || n > 65535) {
+                            return '1-65535';
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Tk.s4),
+                _Label(text: 'Protocol'),
+                const SizedBox(height: Tk.s2),
+                SegmentedButton<Protocol>(
+                  segments: <ButtonSegment<Protocol>>[
+                    for (final p in Protocol.values)
+                      ButtonSegment<Protocol>(value: p, label: Text(p.label)),
+                  ],
+                  selected: <Protocol>{_protocol},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => _onProtocolChanged(s.first),
+                ),
+                const SizedBox(height: Tk.s4),
+                TextFormField(
+                  controller: _username,
+                  decoration: const InputDecoration(labelText: 'Username'),
+                ),
+                const SizedBox(height: Tk.s3),
+                TextFormField(
+                  controller: _password,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    hintText: isEdit ? 'Unchanged' : null,
+                    helperText: 'Stored in the system keychain, not in hosts.json',
+                    helperMaxLines: 2,
+                  ),
+                ),
+                const SizedBox(height: Tk.s3),
+                TextFormField(
+                  controller: _mac,
+                  style: monoStyle(context, size: 14, color: c.textPrimary),
+                  decoration: const InputDecoration(
+                    labelText: 'MAC address',
+                    hintText: '00:00:5e:00:53:11',
+                    helperText: 'Enables Wake-on-LAN. Any separator works.',
+                    helperMaxLines: 2,
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null;
+                    return normaliseMac(v) == null
+                        ? 'Needs 12 hex digits'
+                        : null;
+                  },
+                ),
+                if (_protocol == Protocol.rdp) ...<Widget>[
+                  const SizedBox(height: Tk.s4),
+                  _Label(text: 'Authentication'),
+                  const SizedBox(height: Tk.s2),
+                  DropdownButtonFormField<AuthMode>(
+                    initialValue: _authMode,
+                    items: <DropdownMenuItem<AuthMode>>[
+                      for (final m in AuthMode.values)
+                        DropdownMenuItem<AuthMode>(
+                          value: m,
+                          child: Text(m.label),
+                        ),
+                    ],
+                    onChanged: (m) =>
+                        setState(() => _authMode = m ?? AuthMode.auto),
+                  ),
+                  const SizedBox(height: Tk.s1),
+                  Text(
+                    'Leave on Automatic unless the server refuses. KDE hosts '
+                    'need TLS only; most Windows hosts need NLA.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: Tk.s3),
+                TextFormField(
+                  controller: _tags,
+                  decoration: const InputDecoration(
+                    labelText: 'Tags',
+                    hintText: 'homelab, work',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        if (isEdit)
+          TextButton(
+            onPressed: _saving ? null : _delete,
+            style: TextButton.styleFrom(foregroundColor: c.danger),
+            child: const Text('Delete'),
+          ),
+        const Spacer(),
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(isEdit ? 'Save' : 'Add'),
+        ),
+      ],
+      actionsPadding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s3),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: Theme.of(context).textTheme.labelSmall,
+  );
+}

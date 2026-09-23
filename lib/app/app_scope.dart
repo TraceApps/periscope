@@ -1,0 +1,41 @@
+import 'package:flutter/widgets.dart';
+
+import '../features/hosts/data/host_store.dart';
+import '../features/hosts/data/reachability_probe.dart';
+import '../features/vault/vault.dart';
+import '../features/wake/wake_service.dart';
+
+/// Carries the app's services down the tree.
+///
+/// Deliberately plain Flutter rather than a state-management package. The
+/// service graph is four objects wide and the only mutable one already exposes
+/// [Listenable], so a container plus [ListenableBuilder] covers it without
+/// adding a dependency or a code-generation step.
+class AppScope extends InheritedWidget {
+  const AppScope({
+    required this.hosts,
+    required this.vault,
+    required this.probe,
+    required this.wake,
+    required super.child,
+    super.key,
+  });
+
+  final HostStore hosts;
+  final Vault vault;
+  final ReachabilityProbe probe;
+  final WakeService wake;
+
+  static AppScope of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    assert(scope != null, 'No AppScope above this widget');
+    return scope!;
+  }
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) =>
+      hosts != oldWidget.hosts ||
+      vault != oldWidget.vault ||
+      probe != oldWidget.probe ||
+      wake != oldWidget.wake;
+}

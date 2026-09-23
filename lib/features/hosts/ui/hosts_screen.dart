@@ -1,0 +1,291 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../model/host.dart';
+import 'host_editor.dart';
+import 'host_tile.dart';
+
+class HostsScreen extends StatefulWidget {
+  const HostsScreen({super.key});
+
+  @override
+  State<HostsScreen> createState() => _HostsScreenState();
+}
+
+class _HostsScreenState extends State<HostsScreen> {
+  final Map<String, Reachability> _status = <String, Reachability>{};
+  final TextEditingController _search = TextEditingController();
+  bool _probing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final scope = AppScope.of(context);
+    if (scope.hosts.hosts.isEmpty) return;
+    setState(() => _probing = true);
+    final results = await scope.probe.probeAll(scope.hosts.hosts);
+    if (!mounted) return;
+    setState(() {
+      _status
+        ..clear()
+        ..addAll(results);
+      _probing = false;
+    });
+  }
+
+  Future<void> _wake(Host host) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    final result = await scope.wake.wake(
+      mac: host.macAddress!,
+      address: host.address,
+      // We cannot know the remote prefix, so assume a router is in the path.
+      // Being honest about the ARP caveat is better than a false green tick.
+      sameSubnet: false,
+    );
+
+    if (!mounted) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              result.sent
+                  ? 'Magic packet sent to ${host.label}'
+                  : 'Could not send: ${result.error}',
+            ),
+            if (result.sent) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                result.targets.join('  '),
+                style: monoStyle(context, size: 11),
+              ),
+              if (result.arpCaveat) ...<Widget>[
+                const SizedBox(height: Tk.s1),
+                Text(
+                  'If nothing happens, the router\'s ARP entry has expired. '
+                  'A static ARP entry for this host makes it reliable.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ],
+        ),
+        action: result.sent
+            ? SnackBarAction(label: 'Recheck', onPressed: _refresh)
+            : null,
+      ),
+    );
+  }
+
+  void _connect(Host host) {
+    // Sessions arrive with the protocol backends. Until then be explicit
+    // rather than opening a screen that cannot do anything.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            '${host.protocol.label} sessions are not implemented yet',
+          ),
+        ),
+      );
+  }
+
+  List<Host> _filtered(List<Host> hosts) {
+    final q = _search.text.trim().toLowerCase();
+    if (q.isEmpty) return hosts;
+    return hosts
+        .where(
+          (h) =>
+              h.label.toLowerCase().contains(q) ||
+              h.address.toLowerCase().contains(q) ||
+              h.tags.any((t) => t.toLowerCase().contains(q)),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final c = PsColors.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Periscope'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'Recheck all hosts',
+            onPressed: _probing ? null : _refresh,
+            icon: _probing
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.textSecondary,
+                    ),
+                  )
+                : const Icon(Icons.refresh),
+          ),
+          const SizedBox(width: Tk.s1),
+          Padding(
+            padding: const EdgeInsets.only(right: Tk.s4),
+            child: FilledButton.icon(
+              onPressed: () async {
+                if (await showHostEditor(context)) _refresh();
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add host'),
+            ),
+          ),
+        ],
+      ),
+      body: ListenableBuilder(
+        listenable: scope.hosts,
+        builder: (context, _) {
+          if (!scope.hosts.isLoaded) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final all = scope.hosts.hosts;
+          if (all.isEmpty) return const _EmptyState();
+
+          final hosts = _filtered(all);
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s4, Tk.s3),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Filter by name, address or tag',
+                    prefixIcon: Icon(Icons.search, size: 18, color: c.textFaint),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close, size: 16),
+                            onPressed: () =>
+                                setState(() => _search.clear()),
+                          ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: hosts.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No host matches "${_search.text.trim()}"',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            // One column on a phone, more as width allows.
+                            // ~340px per tile keeps the endpoint readable
+                            // without wrapping.
+                            final columns =
+                                (constraints.maxWidth / 340).floor().clamp(1, 4);
+                            return GridView.builder(
+                              padding: const EdgeInsets.fromLTRB(
+                                Tk.s4,
+                                0,
+                                Tk.s4,
+                                Tk.s6,
+                              ),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisSpacing: Tk.s3,
+                                crossAxisSpacing: Tk.s3,
+                                mainAxisExtent: 104,
+                              ),
+                              itemCount: hosts.length,
+                              itemBuilder: (context, i) {
+                                final host = hosts[i];
+                                return HostTile(
+                                  host: host,
+                                  status:
+                                      _status[host.id] ?? Reachability.unknown,
+                                  onConnect: () => _connect(host),
+                                  onWake: () => _wake(host),
+                                  onEdit: () async {
+                                    if (await showHostEditor(
+                                      context,
+                                      existing: host,
+                                    )) {
+                                      _refresh();
+                                    }
+                                  },
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(Tk.s6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.travel_explore_outlined, size: 40, color: c.textFaint),
+              const SizedBox(height: Tk.s4),
+              Text('No hosts yet', style: text.titleLarge),
+              const SizedBox(height: Tk.s2),
+              Text(
+                'Add a machine to connect to. Give it a MAC address and '
+                'Periscope can wake it before connecting.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: Tk.s5),
+              FilledButton.icon(
+                onPressed: () => showHostEditor(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add your first host'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
