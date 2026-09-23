@@ -1,0 +1,651 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'session.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
+T _$identity<T>(T value) => value;
+/// @nodoc
+mixin _$BridgeEvent {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'BridgeEvent()';
+}
+
+
+}
+
+/// @nodoc
+class $BridgeEventCopyWith<$Res>  {
+$BridgeEventCopyWith(BridgeEvent _, $Res Function(BridgeEvent) __);
+}
+
+
+/// Adds pattern-matching-related methods to [BridgeEvent].
+extension BridgeEventPatterns on BridgeEvent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting() when connecting != null:
+return connecting(_that);case BridgeEvent_Authenticating() when authenticating != null:
+return authenticating(_that);case BridgeEvent_Connected() when connected != null:
+return connected(_that);case BridgeEvent_FirstFrame() when firstFrame != null:
+return firstFrame(_that);case BridgeEvent_Resized() when resized != null:
+return resized(_that);case BridgeEvent_Clipboard() when clipboard != null:
+return clipboard(_that);case BridgeEvent_Disconnected() when disconnected != null:
+return disconnected(_that);case BridgeEvent_Error() when error != null:
+return error(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,}){
+final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting():
+return connecting(_that);case BridgeEvent_Authenticating():
+return authenticating(_that);case BridgeEvent_Connected():
+return connected(_that);case BridgeEvent_FirstFrame():
+return firstFrame(_that);case BridgeEvent_Resized():
+return resized(_that);case BridgeEvent_Clipboard():
+return clipboard(_that);case BridgeEvent_Disconnected():
+return disconnected(_that);case BridgeEvent_Error():
+return error(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,}){
+final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting() when connecting != null:
+return connecting(_that);case BridgeEvent_Authenticating() when authenticating != null:
+return authenticating(_that);case BridgeEvent_Connected() when connected != null:
+return connected(_that);case BridgeEvent_FirstFrame() when firstFrame != null:
+return firstFrame(_that);case BridgeEvent_Resized() when resized != null:
+return resized(_that);case BridgeEvent_Clipboard() when clipboard != null:
+return clipboard(_that);case BridgeEvent_Disconnected() when disconnected != null:
+return disconnected(_that);case BridgeEvent_Error() when error != null:
+return error(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting() when connecting != null:
+return connecting();case BridgeEvent_Authenticating() when authenticating != null:
+return authenticating();case BridgeEvent_Connected() when connected != null:
+return connected(_that.width,_that.height);case BridgeEvent_FirstFrame() when firstFrame != null:
+return firstFrame();case BridgeEvent_Resized() when resized != null:
+return resized(_that.width,_that.height);case BridgeEvent_Clipboard() when clipboard != null:
+return clipboard(_that.text);case BridgeEvent_Disconnected() when disconnected != null:
+return disconnected(_that.reason);case BridgeEvent_Error() when error != null:
+return error(_that.message);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,}) {final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting():
+return connecting();case BridgeEvent_Authenticating():
+return authenticating();case BridgeEvent_Connected():
+return connected(_that.width,_that.height);case BridgeEvent_FirstFrame():
+return firstFrame();case BridgeEvent_Resized():
+return resized(_that.width,_that.height);case BridgeEvent_Clipboard():
+return clipboard(_that.text);case BridgeEvent_Disconnected():
+return disconnected(_that.reason);case BridgeEvent_Error():
+return error(_that.message);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,}) {final _that = this;
+switch (_that) {
+case BridgeEvent_Connecting() when connecting != null:
+return connecting();case BridgeEvent_Authenticating() when authenticating != null:
+return authenticating();case BridgeEvent_Connected() when connected != null:
+return connected(_that.width,_that.height);case BridgeEvent_FirstFrame() when firstFrame != null:
+return firstFrame();case BridgeEvent_Resized() when resized != null:
+return resized(_that.width,_that.height);case BridgeEvent_Clipboard() when clipboard != null:
+return clipboard(_that.text);case BridgeEvent_Disconnected() when disconnected != null:
+return disconnected(_that.reason);case BridgeEvent_Error() when error != null:
+return error(_that.message);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Connecting extends BridgeEvent {
+  const BridgeEvent_Connecting(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Connecting);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'BridgeEvent.connecting()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class BridgeEvent_Authenticating extends BridgeEvent {
+  const BridgeEvent_Authenticating(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Authenticating);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'BridgeEvent.authenticating()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class BridgeEvent_Connected extends BridgeEvent {
+  const BridgeEvent_Connected({required this.width, required this.height}): super._();
+  
+
+ final  int width;
+ final  int height;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_ConnectedCopyWith<BridgeEvent_Connected> get copyWith => _$BridgeEvent_ConnectedCopyWithImpl<BridgeEvent_Connected>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Connected&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,width,height);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.connected(width: $width, height: $height)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_ConnectedCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_ConnectedCopyWith(BridgeEvent_Connected value, $Res Function(BridgeEvent_Connected) _then) = _$BridgeEvent_ConnectedCopyWithImpl;
+@useResult
+$Res call({
+ int width, int height
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_ConnectedCopyWithImpl<$Res>
+    implements $BridgeEvent_ConnectedCopyWith<$Res> {
+  _$BridgeEvent_ConnectedCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Connected _self;
+  final $Res Function(BridgeEvent_Connected) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? width = null,Object? height = null,}) {
+  return _then(BridgeEvent_Connected(
+width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as int,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_FirstFrame extends BridgeEvent {
+  const BridgeEvent_FirstFrame(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_FirstFrame);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'BridgeEvent.firstFrame()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class BridgeEvent_Resized extends BridgeEvent {
+  const BridgeEvent_Resized({required this.width, required this.height}): super._();
+  
+
+ final  int width;
+ final  int height;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_ResizedCopyWith<BridgeEvent_Resized> get copyWith => _$BridgeEvent_ResizedCopyWithImpl<BridgeEvent_Resized>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Resized&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,width,height);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.resized(width: $width, height: $height)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_ResizedCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_ResizedCopyWith(BridgeEvent_Resized value, $Res Function(BridgeEvent_Resized) _then) = _$BridgeEvent_ResizedCopyWithImpl;
+@useResult
+$Res call({
+ int width, int height
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_ResizedCopyWithImpl<$Res>
+    implements $BridgeEvent_ResizedCopyWith<$Res> {
+  _$BridgeEvent_ResizedCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Resized _self;
+  final $Res Function(BridgeEvent_Resized) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? width = null,Object? height = null,}) {
+  return _then(BridgeEvent_Resized(
+width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as int,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Clipboard extends BridgeEvent {
+  const BridgeEvent_Clipboard({required this.text}): super._();
+  
+
+ final  String text;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_ClipboardCopyWith<BridgeEvent_Clipboard> get copyWith => _$BridgeEvent_ClipboardCopyWithImpl<BridgeEvent_Clipboard>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Clipboard&&(identical(other.text, text) || other.text == text));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,text);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.clipboard(text: $text)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_ClipboardCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_ClipboardCopyWith(BridgeEvent_Clipboard value, $Res Function(BridgeEvent_Clipboard) _then) = _$BridgeEvent_ClipboardCopyWithImpl;
+@useResult
+$Res call({
+ String text
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_ClipboardCopyWithImpl<$Res>
+    implements $BridgeEvent_ClipboardCopyWith<$Res> {
+  _$BridgeEvent_ClipboardCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Clipboard _self;
+  final $Res Function(BridgeEvent_Clipboard) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? text = null,}) {
+  return _then(BridgeEvent_Clipboard(
+text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Disconnected extends BridgeEvent {
+  const BridgeEvent_Disconnected({this.reason}): super._();
+  
+
+ final  String? reason;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_DisconnectedCopyWith<BridgeEvent_Disconnected> get copyWith => _$BridgeEvent_DisconnectedCopyWithImpl<BridgeEvent_Disconnected>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Disconnected&&(identical(other.reason, reason) || other.reason == reason));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,reason);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.disconnected(reason: $reason)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_DisconnectedCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_DisconnectedCopyWith(BridgeEvent_Disconnected value, $Res Function(BridgeEvent_Disconnected) _then) = _$BridgeEvent_DisconnectedCopyWithImpl;
+@useResult
+$Res call({
+ String? reason
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_DisconnectedCopyWithImpl<$Res>
+    implements $BridgeEvent_DisconnectedCopyWith<$Res> {
+  _$BridgeEvent_DisconnectedCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Disconnected _self;
+  final $Res Function(BridgeEvent_Disconnected) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? reason = freezed,}) {
+  return _then(BridgeEvent_Disconnected(
+reason: freezed == reason ? _self.reason : reason // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Error extends BridgeEvent {
+  const BridgeEvent_Error({required this.message}): super._();
+  
+
+ final  String message;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_ErrorCopyWith<BridgeEvent_Error> get copyWith => _$BridgeEvent_ErrorCopyWithImpl<BridgeEvent_Error>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Error&&(identical(other.message, message) || other.message == message));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,message);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.error(message: $message)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_ErrorCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_ErrorCopyWith(BridgeEvent_Error value, $Res Function(BridgeEvent_Error) _then) = _$BridgeEvent_ErrorCopyWithImpl;
+@useResult
+$Res call({
+ String message
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_ErrorCopyWithImpl<$Res>
+    implements $BridgeEvent_ErrorCopyWith<$Res> {
+  _$BridgeEvent_ErrorCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Error _self;
+  final $Res Function(BridgeEvent_Error) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? message = null,}) {
+  return _then(BridgeEvent_Error(
+message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+// dart format on

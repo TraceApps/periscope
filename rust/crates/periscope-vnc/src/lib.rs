@@ -1,38 +1,195 @@
-//! VNC backend (`vnc-rs`).
+//! VNC backend, built on `vnc-rs`.
 //!
-//! Built before RDP deliberately: RFB is far simpler, so it proves the texture
-//! upload and input pipeline on an easier protocol before IronRDP lands.
+//! Built before RDP deliberately: RFB is simple enough that any problem here is
+//! almost certainly in our pipeline rather than the protocol, which makes it
+//! the right place to prove the frame and input path.
 
-#![allow(dead_code)]
+use std::sync::Arc;
 
-use periscope_core::{ConnectionConfig, Session, SessionEvent};
+use periscope_core::{ConnectionConfig, FrameSink};
+use tokio::net::TcpStream;
+use vnc::{ClientKeyEvent, ClientMouseEvent, PixelFormat, VncConnector, VncEvent, X11Event};
 
-pub struct VncSession {
-    events: Vec<SessionEvent>,
+/// What the session reports back while it runs.
+#[derive(Debug, Clone)]
+pub enum VncUpdate {
+    Connecting,
+    Authenticating,
+    Connected { width: u16, height: u16 },
+    FirstFrame,
+    Resized { width: u16, height: u16 },
+    Clipboard(String),
+    Bell,
+    Disconnected(Option<String>),
+    Error(String),
 }
 
-impl Default for VncSession {
-    fn default() -> Self {
-        Self::new()
-    }
+/// Input travelling the other way, from the UI to the server.
+#[derive(Debug, Clone, Copy)]
+pub enum VncInput {
+    PointerMove { x: u16, y: u16, buttons: u8 },
+    Key { keysym: u32, down: bool },
 }
 
-impl VncSession {
-    pub fn new() -> Self {
-        Self { events: Vec::new() }
-    }
-}
+/// Runs one VNC session to completion.
+///
+/// Drives the protocol, writes pixels into `sink`, and reports lifecycle
+/// changes through `on_update`. Returns when the session ends.
+pub async fn run_session<F>(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
+    mut on_update: F,
+    mut input: tokio::sync::mpsc::UnboundedReceiver<VncInput>,
+) where
+    F: FnMut(VncUpdate) + Send,
+{
+    on_update(VncUpdate::Connecting);
 
-impl Session for VncSession {
-    fn connect(&mut self, _config: &ConnectionConfig) -> anyhow::Result<()> {
-        anyhow::bail!("not implemented: Phase 2")
-    }
+    let addr = format!("{}:{}", config.host, config.port);
+    let tcp = match TcpStream::connect(&addr).await {
+        Ok(t) => t,
+        Err(e) => {
+            on_update(VncUpdate::Error(format!("could not connect to {addr}: {e}")));
+            return;
+        }
+    };
 
-    fn poll_event(&mut self) -> Option<SessionEvent> {
-        self.events.pop()
-    }
+    on_update(VncUpdate::Authenticating);
 
-    fn disconnect(&mut self) -> anyhow::Result<()> {
-        Ok(())
+    let password = config.credentials.password.clone();
+    let connector = VncConnector::new(tcp)
+        .set_auth_method(async move { Ok(password) })
+        // Ordered by preference. Tight and ZRLE are the ones worth having on a
+        // slow link; Raw is mandatory per RFC 6143 and is the fallback.
+        .add_encoding(vnc::VncEncoding::Tight)
+        .add_encoding(vnc::VncEncoding::Zrle)
+        .add_encoding(vnc::VncEncoding::CopyRect)
+        .add_encoding(vnc::VncEncoding::Raw)
+        .allow_shared(true)
+        // BGRA matches what the texture layer expects, so no channel swizzle
+        // is needed per rectangle.
+        .set_pixel_format(PixelFormat::bgra())
+        .build();
+
+    let client = match connector {
+        Ok(c) => match c.try_start().await {
+            Ok(started) => match started.finish() {
+                Ok(client) => client,
+                Err(e) => {
+                    on_update(VncUpdate::Error(format!("handshake failed: {e}")));
+                    return;
+                }
+            },
+            Err(e) => {
+                // Authentication failures surface here, and they are the most
+                // common thing a user will hit.
+                on_update(VncUpdate::Error(format!("could not start session: {e}")));
+                return;
+            }
+        },
+        Err(e) => {
+            on_update(VncUpdate::Error(format!("could not build connection: {e}")));
+            return;
+        }
+    };
+
+    // RFB only sends updates the client asks for, so prime the pump before
+    // entering the loop or nothing ever arrives.
+    if let Err(e) = client.input(X11Event::Refresh).await {
+        on_update(VncUpdate::Error(format!("could not request first frame: {e}")));
+        return;
+    }
+    let mut last_refresh = std::time::Instant::now();
+
+    let mut announced_first_frame = false;
+    let mut dirty = false;
+    let mut size: Option<(u16, u16)> = None;
+    let mut last_commit = std::time::Instant::now();
+
+    loop {
+        // Forward any pending input before waiting on the server, so typing
+        // stays responsive even while frames are arriving.
+        while let Ok(event) = input.try_recv() {
+            let x11 = match event {
+                VncInput::PointerMove { x, y, buttons } => {
+                    // `bottons` is the crate's spelling, not ours.
+                    X11Event::PointerEvent(ClientMouseEvent {
+                        position_x: x,
+                        position_y: y,
+                        bottons: buttons,
+                    })
+                }
+                VncInput::Key { keysym, down } => {
+                    X11Event::KeyEvent(ClientKeyEvent { keycode: keysym, down })
+                }
+            };
+            if let Err(e) = client.input(x11).await {
+                on_update(VncUpdate::Error(format!("input failed: {e}")));
+                break;
+            }
+        }
+
+        match client.poll_event().await {
+            Ok(Some(event)) => match event {
+                VncEvent::SetResolution(screen) => {
+                    let (w, h) = (screen.width, screen.height);
+                    sink.resize(w, h);
+                    if size.is_none() {
+                        on_update(VncUpdate::Connected { width: w, height: h });
+                    } else {
+                        on_update(VncUpdate::Resized { width: w, height: h });
+                    }
+                    size = Some((w, h));
+                    dirty = true;
+                }
+                VncEvent::RawImage(rect, data) => {
+                    sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
+                    dirty = true;
+                }
+                VncEvent::Copy(dst, src) => {
+                    sink.copy_rect(src.x, src.y, dst.x, dst.y, src.width, src.height);
+                    dirty = true;
+                }
+                VncEvent::SetCursor(rect, data) => {
+                    // Drawn into the framebuffer for now. A real cursor layer
+                    // belongs with the input work, not here.
+                    if rect.width != 0 {
+                        sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
+                        dirty = true;
+                    }
+                }
+                VncEvent::Text(text) => on_update(VncUpdate::Clipboard(text)),
+                VncEvent::Bell => on_update(VncUpdate::Bell),
+                other => {
+                    tracing::debug!("unhandled vnc event: {other:?}");
+                }
+            },
+            Ok(None) => {}
+            Err(e) => {
+                on_update(VncUpdate::Disconnected(Some(e.to_string())));
+                break;
+            }
+        }
+
+        // RFB yields one update per request, so keep asking.
+        if last_refresh.elapsed().as_millis() >= 16 {
+            if client.input(X11Event::Refresh).await.is_err() {
+                on_update(VncUpdate::Disconnected(None));
+                break;
+            }
+            last_refresh = std::time::Instant::now();
+        }
+
+        // Present at most once per display interval. Committing per rectangle
+        // would tear and burn vsyncs on partial updates.
+        if dirty && last_commit.elapsed().as_millis() >= 16 {
+            sink.commit();
+            last_commit = std::time::Instant::now();
+            dirty = false;
+            if !announced_first_frame {
+                announced_first_frame = true;
+                on_update(VncUpdate::FirstFrame);
+            }
+        }
     }
 }

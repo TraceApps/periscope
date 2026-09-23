@@ -1,0 +1,131 @@
+//! Opening and driving VNC sessions from Dart.
+//!
+//! Each session owns a thread with its own single-threaded tokio runtime.
+//! Sessions are independent and few, so a runtime per session is simpler than
+//! a shared executor and keeps one stalled connection from affecting another.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use periscope_vnc::{VncInput, VncUpdate, run_session};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+use super::session::{BridgeEvent, SessionRequest};
+use super::texture::sink_for;
+use crate::frb_generated::StreamSink;
+
+struct LiveSession {
+    input: UnboundedSender<VncInput>,
+}
+
+fn sessions() -> &'static Mutex<HashMap<i64, Arc<LiveSession>>> {
+    static SESSIONS: OnceLock<Mutex<HashMap<i64, Arc<LiveSession>>>> = OnceLock::new();
+    SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn to_bridge(update: VncUpdate) -> BridgeEvent {
+    match update {
+        VncUpdate::Connecting => BridgeEvent::Connecting,
+        VncUpdate::Authenticating => BridgeEvent::Authenticating,
+        VncUpdate::Connected { width, height } => BridgeEvent::Connected { width, height },
+        VncUpdate::FirstFrame => BridgeEvent::FirstFrame,
+        VncUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
+        VncUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
+        // A bell is not a lifecycle change; surfacing it as an error would be
+        // worse than dropping it until there is somewhere to put it.
+        VncUpdate::Bell => BridgeEvent::FirstFrame,
+        VncUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
+        VncUpdate::Error(message) => BridgeEvent::Error { message },
+    }
+}
+
+/// Opens a VNC session, rendering into `texture_id` and streaming lifecycle
+/// events back to Dart.
+///
+/// Returns once the session has been started; the stream stays open until the
+/// session ends.
+pub fn open_vnc_session(
+    request: SessionRequest,
+    texture_id: i64,
+    sink: StreamSink<BridgeEvent>,
+) -> Result<(), String> {
+    if let Some(problem) = super::session::validate_session_request(request.clone()) {
+        return Err(problem);
+    }
+
+    let frame_sink = sink_for(texture_id)?;
+    let config = request.to_config();
+
+    let (tx, rx) = unbounded_channel::<VncInput>();
+    sessions()
+        .lock()
+        .unwrap()
+        .insert(texture_id, Arc::new(LiveSession { input: tx }));
+
+    std::thread::Builder::new()
+        .name(format!("periscope-vnc-{texture_id}"))
+        .spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = sink.add(BridgeEvent::Error {
+                        message: format!("could not start runtime: {e}"),
+                    });
+                    return;
+                }
+            };
+
+            runtime.block_on(async move {
+                run_session(
+                    &config,
+                    frame_sink,
+                    |update| {
+                        // A closed stream means Dart dropped the session, so
+                        // there is nobody left to tell.
+                        let _ = sink.add(to_bridge(update));
+                    },
+                    rx,
+                )
+                .await;
+            });
+
+            sessions().lock().unwrap().remove(&texture_id);
+        })
+        .map_err(|e| format!("could not spawn session thread: {e}"))?;
+
+    Ok(())
+}
+
+fn live(texture_id: i64) -> Result<Arc<LiveSession>, String> {
+    sessions()
+        .lock()
+        .unwrap()
+        .get(&texture_id)
+        .cloned()
+        .ok_or_else(|| format!("no live session for texture {texture_id}"))
+}
+
+/// Pointer position and button mask, in remote framebuffer coordinates.
+pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u8) -> Result<(), String> {
+    live(texture_id)?
+        .input
+        .send(VncInput::PointerMove { x, y, buttons })
+        .map_err(|_| "session has ended".to_owned())
+}
+
+/// A key press or release, as an X11 keysym.
+pub fn send_key(texture_id: i64, keysym: u32, down: bool) -> Result<(), String> {
+    live(texture_id)?
+        .input
+        .send(VncInput::Key { keysym, down })
+        .map_err(|_| "session has ended".to_owned())
+}
+
+/// Ends a session. Dropping the input channel unblocks the session loop.
+pub fn close_vnc_session(texture_id: i64) -> Result<(), String> {
+    sessions().lock().unwrap().remove(&texture_id);
+    Ok(())
+}

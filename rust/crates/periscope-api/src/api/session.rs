@@ -46,7 +46,7 @@ pub struct SessionRequest {
 }
 
 impl SessionRequest {
-    fn to_config(&self) -> ConnectionConfig {
+    pub(crate) fn to_config(&self) -> ConnectionConfig {
         ConnectionConfig {
             host: self.host.clone(),
             port: self.port,

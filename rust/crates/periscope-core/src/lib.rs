@@ -104,3 +104,27 @@ pub trait VideoDecoder: Send {
     fn decode(&mut self, payload: &[u8]) -> anyhow::Result<Option<Frame>>;
     fn codec_name(&self) -> &'static str;
 }
+
+/// Where a protocol backend writes decoded pixels.
+///
+/// Backends deal in rectangles because every remote desktop protocol sends
+/// partial updates; sending whole frames would throw away the main reason
+/// these protocols are usable over a slow link. The implementation behind this
+/// owns the actual framebuffer and decides when to present it, so a backend
+/// never needs to know a texture exists.
+pub trait FrameSink: Send + Sync {
+    /// The remote desktop size changed. Invalidates the framebuffer.
+    fn resize(&self, width: u16, height: u16);
+
+    /// Copies a decoded rectangle in. `data` is BGRA, `width * height * 4`
+    /// bytes, in row order.
+    fn blit(&self, x: u16, y: u16, width: u16, height: u16, data: &[u8]);
+
+    /// Moves a rectangle within the framebuffer, for protocols that send a
+    /// copy instruction rather than pixels (VNC CopyRect, RDP scroll).
+    fn copy_rect(&self, src_x: u16, src_y: u16, dst_x: u16, dst_y: u16, width: u16, height: u16);
+
+    /// Everything since the last commit forms one frame. Presenting per
+    /// rectangle instead would tear and waste vsyncs.
+    fn commit(&self);
+}

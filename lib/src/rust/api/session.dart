@@ -6,9 +6,10 @@
 import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeEvent`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 Future<BackendSupport> backendSupport() =>
@@ -57,6 +58,27 @@ class BackendSupport {
 
 /// Mirrors `periscope_core::AuthMode` across the bridge.
 enum BridgeAuthMode { auto, tlsOnly, nla }
+
+@freezed
+sealed class BridgeEvent with _$BridgeEvent {
+  const BridgeEvent._();
+
+  const factory BridgeEvent.connecting() = BridgeEvent_Connecting;
+  const factory BridgeEvent.authenticating() = BridgeEvent_Authenticating;
+  const factory BridgeEvent.connected({
+    required int width,
+    required int height,
+  }) = BridgeEvent_Connected;
+  const factory BridgeEvent.firstFrame() = BridgeEvent_FirstFrame;
+  const factory BridgeEvent.resized({required int width, required int height}) =
+      BridgeEvent_Resized;
+  const factory BridgeEvent.clipboard({required String text}) =
+      BridgeEvent_Clipboard;
+  const factory BridgeEvent.disconnected({String? reason}) =
+      BridgeEvent_Disconnected;
+  const factory BridgeEvent.error({required String message}) =
+      BridgeEvent_Error;
+}
 
 /// Which backend to open a session with.
 enum BridgeProtocol { vnc, rdp }

@@ -314,3 +314,107 @@ mod tests {
         assert!(err.contains("expected"), "unexpected error: {err}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// FrameSink: how a protocol backend writes into a texture.
+// ---------------------------------------------------------------------------
+
+/// Adapts a registered texture to the protocol-agnostic [`FrameSink`] trait.
+///
+/// Every write is clamped to the framebuffer. A remote server is untrusted
+/// input, and a rectangle that overruns the buffer would be a memory-safety
+/// bug in any language that allowed it and a panic in this one, so the bounds
+/// are enforced here rather than trusted from the wire.
+pub(crate) struct TextureSink {
+    entry: Arc<TextureEntry>,
+}
+
+impl periscope_core::FrameSink for TextureSink {
+    fn resize(&self, width: u16, height: u16) {
+        let mut frame = self.entry.provider.frame.lock().unwrap();
+        *frame = FrameBuffer::blank(width as i32, height as i32);
+    }
+
+    fn blit(&self, x: u16, y: u16, width: u16, height: u16, data: &[u8]) {
+        let mut frame = self.entry.provider.frame.lock().unwrap();
+        let fb_w = frame.width as usize;
+        let fb_h = frame.height as usize;
+        let (x, y, w, h) = (x as usize, y as usize, width as usize, height as usize);
+
+        if x >= fb_w || y >= fb_h {
+            return;
+        }
+        let copy_w = w.min(fb_w - x);
+        let copy_h = h.min(fb_h - y);
+
+        for row in 0..copy_h {
+            let src = row * w * 4;
+            let dst = ((y + row) * fb_w + x) * 4;
+            let len = copy_w * 4;
+            if src + len > data.len() || dst + len > frame.data.len() {
+                break;
+            }
+            frame.data[dst..dst + len].copy_from_slice(&data[src..src + len]);
+        }
+    }
+
+    fn copy_rect(
+        &self,
+        src_x: u16,
+        src_y: u16,
+        dst_x: u16,
+        dst_y: u16,
+        width: u16,
+        height: u16,
+    ) {
+        let mut frame = self.entry.provider.frame.lock().unwrap();
+        let fb_w = frame.width as usize;
+        let fb_h = frame.height as usize;
+        let (sx, sy, dx, dy) = (
+            src_x as usize,
+            src_y as usize,
+            dst_x as usize,
+            dst_y as usize,
+        );
+        let mut w = width as usize;
+        let mut h = height as usize;
+
+        if sx >= fb_w || sy >= fb_h || dx >= fb_w || dy >= fb_h {
+            return;
+        }
+        w = w.min(fb_w - sx).min(fb_w - dx);
+        h = h.min(fb_h - sy).min(fb_h - dy);
+        if w == 0 || h == 0 {
+            return;
+        }
+
+        // Rows are copied through a scratch buffer because source and
+        // destination may overlap, which is the whole point of CopyRect (it is
+        // how servers express scrolling).
+        let mut scratch = vec![0u8; w * 4];
+        let rows: Box<dyn Iterator<Item = usize>> = if dy > sy {
+            Box::new((0..h).rev())
+        } else {
+            Box::new(0..h)
+        };
+        for row in rows {
+            let s = ((sy + row) * fb_w + sx) * 4;
+            let d = ((dy + row) * fb_w + dx) * 4;
+            let len = w * 4;
+            scratch.copy_from_slice(&frame.data[s..s + len]);
+            frame.data[d..d + len].copy_from_slice(&scratch);
+        }
+    }
+
+    fn commit(&self) {
+        self.entry.produced.fetch_add(1, Ordering::Relaxed);
+        self.entry.texture.mark_frame_available();
+    }
+}
+
+/// A sink for an already-registered texture.
+pub(crate) fn sink_for(texture_id: i64) -> Result<Arc<dyn periscope_core::FrameSink>, String> {
+    Ok(Arc::new(TextureSink {
+        entry: entry(texture_id)?,
+    }))
+}

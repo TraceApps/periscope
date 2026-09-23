@@ -5,6 +5,7 @@
 
 import 'api/session.dart';
 import 'api/texture.dart';
+import 'api/vnc.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -70,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1695668818;
+  int get rustContentHash => 1721473926;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -86,6 +87,8 @@ abstract class RustLibApi extends BaseApi {
 
   Future<String> crateApiSessionBridgePing({required String message});
 
+  Future<void> crateApiVncCloseVncSession({required PlatformInt64 textureId});
+
   Future<PlatformInt64> crateApiTextureCreateFrameTexture({
     required PlatformInt64 engineHandle,
     required int width,
@@ -98,11 +101,29 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiInitInitApp();
 
+  Stream<BridgeEvent> crateApiVncOpenVncSession({
+    required SessionRequest request,
+    required PlatformInt64 textureId,
+  });
+
   Future<void> crateApiTexturePushFrame({
     required PlatformInt64 textureId,
     required int width,
     required int height,
     required List<int> data,
+  });
+
+  Future<void> crateApiVncSendKey({
+    required PlatformInt64 textureId,
+    required int keysym,
+    required bool down,
+  });
+
+  Future<void> crateApiVncSendPointer({
+    required PlatformInt64 textureId,
+    required int x,
+    required int y,
+    required int buttons,
   });
 
   Future<void> crateApiTextureStartTestPattern({
@@ -186,6 +207,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "bridge_ping", argNames: ["message"]);
 
   @override
+  Future<void> crateApiVncCloseVncSession({required PlatformInt64 textureId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiVncCloseVncSessionConstMeta,
+        argValues: [textureId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiVncCloseVncSessionConstMeta => const TaskConstMeta(
+    debugName: "close_vnc_session",
+    argNames: ["textureId"],
+  );
+
+  @override
   Future<PlatformInt64> crateApiTextureCreateFrameTexture({
     required PlatformInt64 engineHandle,
     required int width,
@@ -201,7 +252,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 4,
             port: port_,
           );
         },
@@ -234,7 +285,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -264,7 +315,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -281,6 +332,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiInitInitAppConstMeta =>
       const TaskConstMeta(debugName: "init_app", argNames: []);
+
+  @override
+  Stream<BridgeEvent> crateApiVncOpenVncSession({
+    required SessionRequest request,
+    required PlatformInt64 textureId,
+  }) {
+    final sink = RustStreamSink<BridgeEvent>();
+    unawaited(
+      handler.executeNormal(
+        NormalTask(
+          callFfi: (port_) {
+            final serializer = SseSerializer(generalizedFrbRustBinding);
+            sse_encode_box_autoadd_session_request(request, serializer);
+            sse_encode_i_64(textureId, serializer);
+            sse_encode_StreamSink_bridge_event_Sse(sink, serializer);
+            pdeCallFfi(
+              generalizedFrbRustBinding,
+              serializer,
+              funcId: 7,
+              port: port_,
+            );
+          },
+          codec: SseCodec(
+            decodeSuccessData: sse_decode_unit,
+            decodeErrorData: sse_decode_String,
+          ),
+          constMeta: kCrateApiVncOpenVncSessionConstMeta,
+          argValues: [request, textureId, sink],
+          apiImpl: this,
+        ),
+      ),
+    );
+    return sink.stream;
+  }
+
+  TaskConstMeta get kCrateApiVncOpenVncSessionConstMeta => const TaskConstMeta(
+    debugName: "open_vnc_session",
+    argNames: ["request", "textureId", "sink"],
+  );
 
   @override
   Future<void> crateApiTexturePushFrame({
@@ -300,7 +390,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 8,
             port: port_,
           );
         },
@@ -321,6 +411,80 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiVncSendKey({
+    required PlatformInt64 textureId,
+    required int keysym,
+    required bool down,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_32(keysym, serializer);
+          sse_encode_bool(down, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiVncSendKeyConstMeta,
+        argValues: [textureId, keysym, down],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiVncSendKeyConstMeta => const TaskConstMeta(
+    debugName: "send_key",
+    argNames: ["textureId", "keysym", "down"],
+  );
+
+  @override
+  Future<void> crateApiVncSendPointer({
+    required PlatformInt64 textureId,
+    required int x,
+    required int y,
+    required int buttons,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_16(x, serializer);
+          sse_encode_u_16(y, serializer);
+          sse_encode_u_8(buttons, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 10,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiVncSendPointerConstMeta,
+        argValues: [textureId, x, y, buttons],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiVncSendPointerConstMeta => const TaskConstMeta(
+    debugName: "send_pointer",
+    argNames: ["textureId", "x", "y", "buttons"],
+  );
+
+  @override
   Future<void> crateApiTextureStartTestPattern({
     required PlatformInt64 textureId,
   }) {
@@ -332,7 +496,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 11,
             port: port_,
           );
         },
@@ -365,7 +529,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 12,
             port: port_,
           );
         },
@@ -398,7 +562,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 13,
             port: port_,
           );
         },
@@ -428,7 +592,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 14,
             port: port_,
           );
         },
@@ -448,6 +612,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         debugName: "validate_session_request",
         argNames: ["request"],
       );
+
+  @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return AnyhowException(raw as String);
+  }
+
+  @protected
+  RustStreamSink<BridgeEvent> dco_decode_StreamSink_bridge_event_Sse(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError();
+  }
 
   @protected
   String dco_decode_String(dynamic raw) {
@@ -484,6 +662,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeAuthMode dco_decode_bridge_auth_mode(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeAuthMode.values[raw as int];
+  }
+
+  @protected
+  BridgeEvent dco_decode_bridge_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return BridgeEvent_Connecting();
+      case 1:
+        return BridgeEvent_Authenticating();
+      case 2:
+        return BridgeEvent_Connected(
+          width: dco_decode_u_16(raw[1]),
+          height: dco_decode_u_16(raw[2]),
+        );
+      case 3:
+        return BridgeEvent_FirstFrame();
+      case 4:
+        return BridgeEvent_Resized(
+          width: dco_decode_u_16(raw[1]),
+          height: dco_decode_u_16(raw[2]),
+        );
+      case 5:
+        return BridgeEvent_Clipboard(text: dco_decode_String(raw[1]));
+      case 6:
+        return BridgeEvent_Disconnected(reason: dco_decode_opt_String(raw[1]));
+      case 7:
+        return BridgeEvent_Error(message: dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -577,6 +786,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   BigInt dco_decode_u_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeU64(raw);
@@ -592,6 +807,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void dco_decode_unit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return;
+  }
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_String(deserializer);
+    return AnyhowException(inner);
+  }
+
+  @protected
+  RustStreamSink<BridgeEvent> sse_decode_StreamSink_bridge_event_Sse(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    throw UnimplementedError('Unreachable ()');
   }
 
   @protected
@@ -629,6 +859,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeAuthMode.values[inner];
+  }
+
+  @protected
+  BridgeEvent sse_decode_bridge_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return BridgeEvent_Connecting();
+      case 1:
+        return BridgeEvent_Authenticating();
+      case 2:
+        var var_width = sse_decode_u_16(deserializer);
+        var var_height = sse_decode_u_16(deserializer);
+        return BridgeEvent_Connected(width: var_width, height: var_height);
+      case 3:
+        return BridgeEvent_FirstFrame();
+      case 4:
+        var var_width = sse_decode_u_16(deserializer);
+        var var_height = sse_decode_u_16(deserializer);
+        return BridgeEvent_Resized(width: var_width, height: var_height);
+      case 5:
+        var var_text = sse_decode_String(deserializer);
+        return BridgeEvent_Clipboard(text: var_text);
+      case 6:
+        var var_reason = sse_decode_opt_String(deserializer);
+        return BridgeEvent_Disconnected(reason: var_reason);
+      case 7:
+        var var_message = sse_decode_String(deserializer);
+        return BridgeEvent_Error(message: var_message);
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -746,6 +1010,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
+  }
+
+  @protected
   BigInt sse_decode_u_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getBigUint64();
@@ -760,6 +1030,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.message, serializer);
+  }
+
+  @protected
+  void sse_encode_StreamSink_bridge_event_Sse(
+    RustStreamSink<BridgeEvent> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(
+      self.setupAndSerialize(
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_event,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+      ),
+      serializer,
+    );
   }
 
   @protected
@@ -801,6 +1097,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_event(BridgeEvent self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case BridgeEvent_Connecting():
+        sse_encode_i_32(0, serializer);
+      case BridgeEvent_Authenticating():
+        sse_encode_i_32(1, serializer);
+      case BridgeEvent_Connected(width: final width, height: final height):
+        sse_encode_i_32(2, serializer);
+        sse_encode_u_16(width, serializer);
+        sse_encode_u_16(height, serializer);
+      case BridgeEvent_FirstFrame():
+        sse_encode_i_32(3, serializer);
+      case BridgeEvent_Resized(width: final width, height: final height):
+        sse_encode_i_32(4, serializer);
+        sse_encode_u_16(width, serializer);
+        sse_encode_u_16(height, serializer);
+      case BridgeEvent_Clipboard(text: final text):
+        sse_encode_i_32(5, serializer);
+        sse_encode_String(text, serializer);
+      case BridgeEvent_Disconnected(reason: final reason):
+        sse_encode_i_32(6, serializer);
+        sse_encode_opt_String(reason, serializer);
+      case BridgeEvent_Error(message: final message):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(message, serializer);
+    }
   }
 
   @protected
@@ -904,6 +1230,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_16(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint16(self);
+  }
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
   }
 
   @protected
