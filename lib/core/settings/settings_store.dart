@@ -22,6 +22,7 @@ class SettingsStore extends ChangeNotifier {
   bool _probeOnLaunch = true;
   bool _confirmBeforeWake = false;
   bool _wakeOnConnect = true;
+  bool _shareClipboard = true;
   TouchMode _touchMode = TouchMode.trackpad;
   bool _loaded = false;
 
@@ -32,6 +33,9 @@ class SettingsStore extends ChangeNotifier {
   /// Connecting to a sleeping host with a MAC address wakes it first and
   /// waits for it, instead of failing and leaving the user to wake it.
   bool get wakeOnConnect => _wakeOnConnect;
+
+  /// Copying on either side makes the text available on the other.
+  bool get shareClipboard => _shareClipboard;
 
   /// Trackpad by default: a desktop fitted onto a phone makes targets far
   /// smaller than a fingertip, and a relative cursor is how to hit them.
@@ -58,6 +62,7 @@ class SettingsStore extends ChangeNotifier {
           _probeOnLaunch = raw['probeOnLaunch'] as bool? ?? true;
           _confirmBeforeWake = raw['confirmBeforeWake'] as bool? ?? false;
           _wakeOnConnect = raw['wakeOnConnect'] as bool? ?? true;
+          _shareClipboard = raw['shareClipboard'] as bool? ?? true;
           _touchMode = raw['touchMode'] == 'direct'
               ? TouchMode.direct
               : TouchMode.trackpad;
@@ -80,11 +85,19 @@ class SettingsStore extends ChangeNotifier {
         'probeOnLaunch': _probeOnLaunch,
         'confirmBeforeWake': _confirmBeforeWake,
         'wakeOnConnect': _wakeOnConnect,
+        'shareClipboard': _shareClipboard,
         'touchMode': _touchMode.name,
       }),
       flush: true,
     );
     await tmp.rename(file.path);
+  }
+
+  Future<void> setShareClipboard(bool value) async {
+    if (value == _shareClipboard) return;
+    _shareClipboard = value;
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> setWakeOnConnect(bool value) async {

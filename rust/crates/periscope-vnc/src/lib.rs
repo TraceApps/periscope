@@ -25,10 +25,20 @@ pub enum VncUpdate {
 }
 
 /// Input travelling the other way, from the UI to the server.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum VncInput {
-    PointerMove { x: u16, y: u16, buttons: u8 },
-    Key { keysym: u32, down: bool },
+    PointerMove {
+        x: u16,
+        y: u16,
+        buttons: u8,
+    },
+    Key {
+        keysym: u32,
+        down: bool,
+    },
+    /// The local clipboard now holds this text. RFB's cut text is Latin-1
+    /// only; characters outside it cannot be carried and are replaced.
+    Clipboard(String),
 }
 
 /// Runs one VNC session to completion.
@@ -49,7 +59,9 @@ pub async fn run_session<F>(
     let tcp = match TcpStream::connect(&addr).await {
         Ok(t) => t,
         Err(e) => {
-            on_update(VncUpdate::Error(format!("could not connect to {addr}: {e}")));
+            on_update(VncUpdate::Error(format!(
+                "could not connect to {addr}: {e}"
+            )));
             return;
         }
     };
@@ -98,7 +110,9 @@ pub async fn run_session<F>(
     // RFB only sends updates the client asks for, so prime the pump before
     // entering the loop or nothing ever arrives.
     if let Err(e) = client.input(X11Event::Refresh).await {
-        on_update(VncUpdate::Error(format!("could not request first frame: {e}")));
+        on_update(VncUpdate::Error(format!(
+            "could not request first frame: {e}"
+        )));
         return;
     }
     let mut last_refresh = std::time::Instant::now();
@@ -121,9 +135,11 @@ pub async fn run_session<F>(
                         bottons: buttons,
                     })
                 }
-                VncInput::Key { keysym, down } => {
-                    X11Event::KeyEvent(ClientKeyEvent { keycode: keysym, down })
-                }
+                VncInput::Key { keysym, down } => X11Event::KeyEvent(ClientKeyEvent {
+                    keycode: keysym,
+                    down,
+                }),
+                VncInput::Clipboard(text) => X11Event::CopyText(text),
             };
             if let Err(e) = client.input(x11).await {
                 on_update(VncUpdate::Error(format!("input failed: {e}")));
@@ -137,9 +153,15 @@ pub async fn run_session<F>(
                     let (w, h) = (screen.width, screen.height);
                     sink.resize(w, h);
                     if size.is_none() {
-                        on_update(VncUpdate::Connected { width: w, height: h });
+                        on_update(VncUpdate::Connected {
+                            width: w,
+                            height: h,
+                        });
                     } else {
-                        on_update(VncUpdate::Resized { width: w, height: h });
+                        on_update(VncUpdate::Resized {
+                            width: w,
+                            height: h,
+                        });
                     }
                     size = Some((w, h));
                     dirty = true;
@@ -195,7 +217,6 @@ pub async fn run_session<F>(
         }
     }
 }
-
 
 /// The texture layer is RGBA on every platform. Asserted so a future change to
 /// the requested server format cannot silently swap red and blue again.

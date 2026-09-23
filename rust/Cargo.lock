@@ -1697,6 +1697,7 @@ name = "ironrdp"
 version = "0.17.0"
 source = "git+https://github.com/Devolutions/IronRDP.git?rev=b149f500b85124c513646494335fb6cee525d897#b149f500b85124c513646494335fb6cee525d897"
 dependencies = [
+ "ironrdp-cliprdr",
  "ironrdp-connector",
  "ironrdp-core",
  "ironrdp-dvc",
@@ -2545,6 +2546,8 @@ dependencies = [
  "bytes",
  "ironrdp",
  "ironrdp-blocking",
+ "ironrdp-cliprdr",
+ "ironrdp-core",
  "ironrdp-dvc",
  "ironrdp-egfx",
  "ironrdp-graphics",

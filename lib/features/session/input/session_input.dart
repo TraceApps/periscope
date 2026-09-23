@@ -262,6 +262,9 @@ abstract class SessionInput {
   /// Typed text with no key behind it, such as a soft keyboard produces.
   void text(String text);
 
+  /// Offers text to the remote clipboard.
+  void clipboard(String text);
+
   void tap(RemoteKey k) {
     key(k, down: true);
     key(k, down: false);
@@ -375,6 +378,10 @@ class _VncInput extends SessionInput {
   }
 
   @override
+  void clipboard(String text) =>
+      unawaited(vnc.sendVncClipboard(textureId: textureId, text: text));
+
+  @override
   void text(String text) {
     for (final rune in text.runes) {
       final keysym = Keysym.forCodepoint(rune);
@@ -469,6 +476,10 @@ class _RdpInput extends SessionInput {
     }
     return false;
   }
+
+  @override
+  void clipboard(String text) =>
+      unawaited(rdp.sendRdpClipboard(textureId: textureId, text: text));
 
   @override
   void text(String text) {

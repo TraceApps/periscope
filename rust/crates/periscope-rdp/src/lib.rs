@@ -31,6 +31,10 @@ use ironrdp::session::image::DecodedImage;
 use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
+mod clipboard;
+use clipboard::{ClipAction, ClipShared, TextClipboard};
+use std::sync::Mutex;
+
 /// Decode straight into the byte order the texture layer wants.
 ///
 /// irondash_texture is RGBA on every platform. This was `BgrA32` once, which
@@ -43,10 +47,15 @@ pub const DECODE_FORMAT: ironrdp_graphics::image_processing::PixelFormat =
 pub enum RdpUpdate {
     Connecting,
     Authenticating,
-    Connected { width: u16, height: u16 },
+    Connected {
+        width: u16,
+        height: u16,
+    },
     FirstFrame,
     Disconnected(Option<String>),
     Error(String),
+    /// The remote clipboard now holds this text.
+    Clipboard(String),
 }
 
 /// Input travelling from the UI to the server.
@@ -55,7 +64,7 @@ pub enum RdpUpdate {
 /// keys encoded as `0xE0xx` (the form `ironrdp_input::Scancode::from_u16`
 /// expects). Text that has no physical key, such as a phone's soft keyboard,
 /// goes as `Unicode` instead.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RdpInput {
     PointerMove {
         x: u16,
@@ -79,6 +88,8 @@ pub enum RdpInput {
         codepoint: u32,
         down: bool,
     },
+    /// The local clipboard now holds this text; offer it to the server.
+    Clipboard(String),
 }
 
 /// Turns queued input into IronRDP operations.
@@ -91,8 +102,8 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
 
     let mut ops = Vec::with_capacity(inputs.len());
     for (i, input) in inputs.iter().enumerate() {
-        match *input {
-            RdpInput::PointerMove { x, y } => {
+        match input {
+            &RdpInput::PointerMove { x, y } => {
                 let superseded = inputs[i + 1..]
                     .iter()
                     .take_while(|n| matches!(n, RdpInput::PointerMove { .. }))
@@ -102,7 +113,7 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     ops.push(Operation::MouseMove(MousePosition { x, y }));
                 }
             }
-            RdpInput::Button { button, down } => {
+            &RdpInput::Button { button, down } => {
                 let b = match button {
                     1 => MouseButton::Middle,
                     2 => MouseButton::Right,
@@ -114,13 +125,13 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     Operation::MouseButtonReleased(b)
                 });
             }
-            RdpInput::Wheel { vertical, units } => {
+            &RdpInput::Wheel { vertical, units } => {
                 ops.push(Operation::WheelRotations(WheelRotations {
                     is_vertical: vertical,
                     rotation_units: units,
                 }));
             }
-            RdpInput::Key { scancode, down } => {
+            &RdpInput::Key { scancode, down } => {
                 let sc = Scancode::from_u16(scancode);
                 ops.push(if down {
                     Operation::KeyPressed(sc)
@@ -128,7 +139,7 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     Operation::KeyReleased(sc)
                 });
             }
-            RdpInput::Unicode { codepoint, down } => {
+            &RdpInput::Unicode { codepoint, down } => {
                 if let Some(ch) = char::from_u32(codepoint) {
                     ops.push(if down {
                         Operation::UnicodeKeyPressed(ch)
@@ -137,6 +148,8 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     });
                 }
             }
+            // Not a fast-path input; the session loop routes it to cliprdr.
+            RdpInput::Clipboard(_) => {}
         }
     }
     ops
@@ -251,14 +264,16 @@ pub fn run_session<F, T>(
 {
     on_update(RdpUpdate::Connecting);
 
-    match connect(config, &mut on_update, &mut trust) {
+    let clip = Arc::new(Mutex::new(ClipShared::default()));
+
+    match connect(config, &mut on_update, &mut trust, clip.clone()) {
         Ok((result, framed)) => {
             let width = result.desktop_size.width;
             let height = result.desktop_size.height;
             sink.resize(width, height);
             on_update(RdpUpdate::Connected { width, height });
 
-            if let Err(e) = pump(result, framed, sink, &mut on_update, input) {
+            if let Err(e) = pump(result, framed, sink, &mut on_update, input, &clip) {
                 on_update(RdpUpdate::Disconnected(Some(e)));
             } else {
                 on_update(RdpUpdate::Disconnected(None));
@@ -279,6 +294,7 @@ fn connect<F, T>(
     config: &ConnectionConfig,
     on_update: &mut F,
     trust: &mut T,
+    clip: Arc<Mutex<ClipShared>>,
 ) -> Result<(ConnectionResult, UpgradedFramed), String>
 where
     F: FnMut(RdpUpdate),
@@ -317,7 +333,10 @@ where
 
     let mut connector =
         connector::ClientConnector::new(build_connector_config(config), client_addr)
-            .with_static_channel(drdynvc);
+            .with_static_channel(drdynvc)
+            .with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
+                TextClipboard::new(clip),
+            )));
 
     on_update(RdpUpdate::Authenticating);
 
@@ -370,6 +389,7 @@ fn pump<F>(
     sink: Arc<dyn FrameSink>,
     on_update: &mut F,
     input: std::sync::mpsc::Receiver<RdpInput>,
+    clip: &Arc<Mutex<ClipShared>>,
 ) -> Result<(), String>
 where
     F: FnMut(RdpUpdate),
@@ -428,6 +448,7 @@ where
         pending.clear();
         loop {
             match input.try_recv() {
+                Ok(RdpInput::Clipboard(text)) => clip.lock().unwrap().set_local(text),
                 Ok(event) => pending.push(event),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
@@ -448,6 +469,40 @@ where
                     _ => {}
                 }
             }
+        }
+
+        // Clipboard work queued by the channel backend, or by a local copy.
+        let (actions, received, formats) = {
+            let mut shared = clip.lock().unwrap();
+            (
+                shared.actions.drain(..).collect::<Vec<_>>(),
+                shared.received.drain(..).collect::<Vec<_>>(),
+                shared.local_formats(),
+            )
+        };
+        for text in received {
+            on_update(RdpUpdate::Clipboard(text));
+        }
+        for action in actions {
+            let Some(cliprdr) =
+                active_stage.get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+            else {
+                break;
+            };
+            let messages = match action {
+                ClipAction::Advertise => cliprdr.initiate_copy(&formats),
+                ClipAction::Fetch(format) => cliprdr.initiate_paste(format),
+                ClipAction::Respond(text) => {
+                    cliprdr.submit_format_data(ClipShared::response_for(text))
+                }
+            }
+            .map_err(|e| format!("clipboard error: {e}"))?;
+            let frame = active_stage
+                .process_svc_processor_messages(messages)
+                .map_err(|e| format!("clipboard error: {e}"))?;
+            framed
+                .write_all(&frame)
+                .map_err(|e| format!("write failed: {e}"))?;
         }
 
         let (action, payload) = match framed.read_pdu() {
@@ -781,5 +836,4 @@ mod tests {
         // Nor is an empty pin, even though it has no wrong digits.
         assert!(!certificate_matches(Some(""), &cert("abcd12")));
     }
-
 }

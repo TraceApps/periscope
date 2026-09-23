@@ -18,6 +18,13 @@ use ironrdp::server::{
     DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat, RdpServer,
     RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult, TlsIdentityCtx,
 };
+use ironrdp::server::{CliprdrServerFactory, ServerEvent, ServerEventSender};
+use ironrdp_cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
+use ironrdp_cliprdr::pdu::{
+    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
+    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
+    OwnedFormatDataResponse,
+};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 use periscope_rdp::{CERTIFICATE_REJECTED, RdpInput, RdpUpdate, ServerCertificate, run_session};
 
@@ -208,7 +215,100 @@ impl CredentialValidator for CountingValidator {
     }
 }
 
+/// The server end of the clipboard: pastes whatever the client offers, and
+/// hands over [`SERVER_TEXT`] when the client asks.
+#[derive(Clone, Default)]
+struct ServerClipboard {
+    sender: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<ServerEvent>>>>,
+    received: Arc<Mutex<Vec<String>>>,
+}
+
+const SERVER_TEXT: &str = "copied on the server ✓";
+
+impl ServerClipboard {
+    fn send(&self, message: ClipboardMessage) {
+        if let Some(tx) = self.sender.lock().unwrap().as_ref() {
+            let _ = tx.send(ServerEvent::Clipboard(message));
+        }
+    }
+
+    /// Acts as if someone copied text on the server.
+    fn copy(&self) {
+        self.send(ClipboardMessage::SendInitiateCopy(vec![
+            ClipboardFormat::new(ClipboardFormatId::CF_UNICODETEXT),
+        ]));
+    }
+}
+
+impl CliprdrBackendFactory for ServerClipboard {
+    fn build_cliprdr_backend(&self) -> Box<dyn CliprdrBackend> {
+        Box::new(ServerClipboardBackend(self.clone()))
+    }
+}
+
+impl ServerEventSender for ServerClipboard {
+    fn set_sender(&mut self, sender: tokio::sync::mpsc::UnboundedSender<ServerEvent>) {
+        *self.sender.lock().unwrap() = Some(sender);
+    }
+}
+
+impl CliprdrServerFactory for ServerClipboard {}
+
+struct ServerClipboardBackend(ServerClipboard);
+
+impl std::fmt::Debug for ServerClipboardBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ServerClipboardBackend")
+    }
+}
+
+impl ironrdp_core::AsAny for ServerClipboardBackend {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+impl CliprdrBackend for ServerClipboardBackend {
+    fn temporary_directory(&self) -> &str {
+        ""
+    }
+    fn client_capabilities(&self) -> ClipboardGeneralCapabilityFlags {
+        ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
+    }
+    fn on_ready(&mut self) {}
+    fn on_request_format_list(&mut self) {}
+    fn on_process_negotiated_capabilities(&mut self, _: ClipboardGeneralCapabilityFlags) {}
+    fn on_remote_copy(&mut self, formats: &[ClipboardFormat]) {
+        if formats
+            .iter()
+            .any(|f| f.id() == ClipboardFormatId::CF_UNICODETEXT)
+        {
+            self.0.send(ClipboardMessage::SendInitiatePaste(
+                ClipboardFormatId::CF_UNICODETEXT,
+            ));
+        }
+    }
+    fn on_format_data_request(&mut self, _: FormatDataRequest) {
+        self.0.send(ClipboardMessage::SendFormatData(
+            OwnedFormatDataResponse::new_unicode_string(SERVER_TEXT),
+        ));
+    }
+    fn on_format_data_response(&mut self, response: FormatDataResponse<'_>) {
+        if let Ok(text) = response.to_unicode_string() {
+            self.0.received.lock().unwrap().push(text);
+        }
+    }
+    fn on_file_contents_request(&mut self, _: FileContentsRequest) {}
+    fn on_file_contents_response(&mut self, _: FileContentsResponse<'_>) {}
+    fn on_lock(&mut self, _: LockDataId) {}
+    fn on_unlock(&mut self, _: LockDataId) {}
+}
+
 struct TestServer {
+    clipboard: ServerClipboard,
     addr: SocketAddr,
     sha256: String,
     seen: Arc<Mutex<Vec<Seen>>>,
@@ -237,6 +337,8 @@ fn start_server(tag: &str) -> TestServer {
     let seen = recorder.0.clone();
     let credential_checks = Arc::new(AtomicUsize::new(0));
     let validator = CountingValidator(credential_checks.clone());
+    let clipboard = ServerClipboard::default();
+    let server_clipboard = clipboard.clone();
 
     // The server future holds an Rc, so it runs on a thread of its own with a
     // single-threaded runtime rather than on a shared pool.
@@ -252,6 +354,7 @@ fn start_server(tag: &str) -> TestServer {
                 .with_input_handler(recorder)
                 .with_display_handler(RedDesktop)
                 .with_credential_validator(Some(Arc::new(validator)))
+                .with_cliprdr_factory(Some(Box::new(server_clipboard)))
                 .build();
             let _ = server.run().await;
         });
@@ -267,6 +370,7 @@ fn start_server(tag: &str) -> TestServer {
     );
 
     TestServer {
+        clipboard,
         addr,
         sha256,
         seen,
@@ -460,4 +564,42 @@ fn a_rejected_certificate_never_receives_credentials() {
     // Give a misbehaving client time to have sent them anyway.
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(server.credential_checks.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn clipboard_text_travels_both_ways() {
+    let server = start_server("clipboard");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+
+    // Local copy, remote paste.
+    let local = "copied here, pasted there: naïve 日本";
+    client
+        .tx
+        .send(RdpInput::Clipboard(local.to_owned()))
+        .unwrap();
+    let received = server.clipboard.received.clone();
+    assert!(
+        wait_for(Duration::from_secs(5), || received
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|t| t == local)),
+        "server received {:?}",
+        received.lock().unwrap()
+    );
+
+    // Remote copy arrives locally without anyone pasting.
+    server.clipboard.copy();
+    assert!(
+        wait_for(Duration::from_secs(5), || client
+            .has(&RdpUpdate::Clipboard(SERVER_TEXT.to_owned()))),
+        "updates: {:?}",
+        client.updates.lock().unwrap()
+    );
 }

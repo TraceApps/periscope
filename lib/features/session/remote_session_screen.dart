@@ -16,6 +16,7 @@ import '../../src/rust/api/texture.dart' as tex;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
+import 'clipboard_sync.dart';
 import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
@@ -88,6 +89,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _keysVisible = _isTouchPlatform;
   double _lastPanZoomScale = 1;
 
+  late final ClipboardSync _clip = ClipboardSync(
+    read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
+    send: (text) => _input?.clipboard(text),
+  );
+  late final AppLifecycleListener _lifecycle;
+  Timer? _clipPoll;
+
   static bool get _isTouchPlatform => Platform.isAndroid || Platform.isIOS;
 
   bool get _isVnc => widget.host.protocol == Protocol.vnc;
@@ -96,7 +104,43 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void initState() {
     super.initState();
     _imeFocus.addListener(() => setState(() {}));
+    _lifecycle = AppLifecycleListener(
+      onResume: _checkClipboard,
+      onStateChange: (_) => _updateClipboardPolling(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+  }
+
+  bool get _sharingClipboard => AppScope.of(context).settings.shareClipboard;
+
+  void _checkClipboard() {
+    if (!mounted || !_hasFrame || !_sharingClipboard) return;
+    unawaited(_clip.check());
+  }
+
+  /// Desktop platforms get no notice when the clipboard changes, so it is
+  /// checked every couple of seconds while this window is in front, and not
+  /// at all otherwise. Android is only checked on resume: it announces every
+  /// clipboard read to the user, so polling there would be both noisy and
+  /// rude.
+  void _updateClipboardPolling() {
+    final active =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final want =
+        !_isTouchPlatform &&
+        active &&
+        _hasFrame &&
+        mounted &&
+        _sharingClipboard;
+    if (want && _clipPoll == null) {
+      _clipPoll = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => _checkClipboard(),
+      );
+    } else if (!want) {
+      _clipPoll?.cancel();
+      _clipPoll = null;
+    }
   }
 
   @override
@@ -107,6 +151,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    _clipPoll?.cancel();
+    _lifecycle.dispose();
     _touch.dispose();
     _teardown();
     _latch.dispose();
@@ -298,11 +344,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _hasFrame = true;
           _status = 'Connected';
         });
+        // Offer whatever is already copied, so pasting on the remote works
+        // straight away.
+        _checkClipboard();
+        _updateClipboardPolling();
       case rust.BridgeEvent_Resized(:final width, :final height):
         setState(() => _setRemoteSize(width, height));
       case rust.BridgeEvent_Clipboard(:final text):
-        unawaited(Clipboard.setData(ClipboardData(text: text)));
+        // Some servers announce an empty clipboard on connect; writing that
+        // locally would wipe whatever the user had copied.
+        if (_sharingClipboard && text.isNotEmpty) {
+          _clip.remoteChanged(text);
+          unawaited(Clipboard.setData(ClipboardData(text: text)));
+        }
       case rust.BridgeEvent_Disconnected(:final reason):
+        _clipPoll?.cancel();
+        _clipPoll = null;
         setState(() {
           _hasFrame = false;
           _ended = true;
@@ -519,6 +576,56 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!_keysVisible) setState(() => _keysVisible = true);
   }
 
+  Future<void> _onAction(_SessionAction action) async {
+    switch (action) {
+      case _SessionAction.ctrlAltDel:
+        _sendChord(const <RemoteKey>[
+          RemoteKey.control,
+          RemoteKey.alt,
+        ], RemoteKey.delete);
+      case _SessionAction.typeClipboard:
+        // For places the clipboard cannot reach, such as a login screen or
+        // a password prompt: the text is typed rather than pasted.
+        final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+        if (!mounted) return;
+        if (text == null || text.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('The clipboard has no text to type.')),
+          );
+          return;
+        }
+        _typeText(text);
+      case _SessionAction.disconnect:
+        await Navigator.of(context).maybePop();
+    }
+  }
+
+  /// Types [text], turning line breaks and tabs into their keys so multi-line
+  /// text lands as it would if typed.
+  void _typeText(String text) {
+    final input = _input;
+    if (input == null) return;
+    final buffer = StringBuffer();
+    void flush() {
+      if (buffer.isEmpty) return;
+      input.text(buffer.toString());
+      buffer.clear();
+    }
+
+    for (final rune in text.runes) {
+      if (rune == 0x0A) {
+        flush();
+        input.tap(RemoteKey.enter);
+      } else if (rune == 0x09) {
+        flush();
+        input.tap(RemoteKey.tab);
+      } else if (rune != 0x0D) {
+        buffer.writeCharCode(rune);
+      }
+    }
+    flush();
+  }
+
   // View ---------------------------------------------------------------------
 
   void _toggleZoom() {
@@ -612,7 +719,27 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             icon: const Icon(Icons.keyboard_command_key),
             onPressed: () => setState(() => _keysVisible = !_keysVisible),
           ),
-          const SizedBox(width: Tk.s2),
+          PopupMenuButton<_SessionAction>(
+            tooltip: 'More',
+            enabled: _hasFrame,
+            onSelected: _onAction,
+            itemBuilder: (_) => const <PopupMenuEntry<_SessionAction>>[
+              PopupMenuItem(
+                value: _SessionAction.ctrlAltDel,
+                child: Text('Send Ctrl+Alt+Del'),
+              ),
+              PopupMenuItem(
+                value: _SessionAction.typeClipboard,
+                child: Text('Type Clipboard Text'),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: _SessionAction.disconnect,
+                child: Text('Disconnect'),
+              ),
+            ],
+          ),
+          const SizedBox(width: Tk.s1),
         ],
       ),
       body: id == null
@@ -813,3 +940,5 @@ class _ArrowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ArrowPainter oldDelegate) => false;
 }
+
+enum _SessionAction { ctrlAltDel, typeClipboard, disconnect }

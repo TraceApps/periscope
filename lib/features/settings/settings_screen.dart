@@ -71,6 +71,18 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(),
                     SwitchListTile(
+                      value: settings.shareClipboard,
+                      onChanged: settings.setShareClipboard,
+                      title: const Text('Share Clipboard'),
+                      subtitle: const Text(
+                        'Text copied on either side can be pasted on the '
+                        'other. Turn off to keep this device\'s clipboard '
+                        'private from remote hosts.',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
                       value: settings.wakeOnConnect,
                       onChanged: settings.setWakeOnConnect,
                       title: const Text('Wake Before Connecting'),

@@ -124,6 +124,14 @@ pub fn send_key(texture_id: i64, keysym: u32, down: bool) -> Result<(), String> 
         .map_err(|_| "session has ended".to_owned())
 }
 
+/// Offers local clipboard text to the server.
+pub fn send_vnc_clipboard(texture_id: i64, text: String) -> Result<(), String> {
+    live(texture_id)?
+        .input
+        .send(VncInput::Clipboard(text))
+        .map_err(|_| "session has ended".to_owned())
+}
+
 /// Ends a session. Dropping the input channel unblocks the session loop.
 pub fn close_vnc_session(texture_id: i64) -> Result<(), String> {
     sessions().lock().unwrap().remove(&texture_id);

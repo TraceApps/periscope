@@ -27,7 +27,8 @@ struct Capture {
 
 impl FrameSink for Capture {
     fn resize(&self, width: u16, height: u16) {
-        *self.frame.lock().unwrap() = (width, height, vec![0; width as usize * height as usize * 4]);
+        *self.frame.lock().unwrap() =
+            (width, height, vec![0; width as usize * height as usize * 4]);
     }
 
     fn blit(&self, x: u16, y: u16, width: u16, height: u16, data: &[u8]) {
@@ -78,7 +79,10 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
     )
     .await;
 
-    assert!(*sink.commits.lock().unwrap() > 0, "no frame was ever committed");
+    assert!(
+        *sink.commits.lock().unwrap() > 0,
+        "no frame was ever committed"
+    );
 
     let (w, h, data) = sink.frame.lock().unwrap().clone();
     assert_eq!((w, h), (640, 480), "unexpected framebuffer size");
@@ -90,7 +94,9 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         for gx in 1..10 {
             let (x, y) = (w as usize * gx / 10, h as usize * gy / 10);
             let i = (y * w as usize + x) * 4;
-            *counts.entry([data[i], data[i + 1], data[i + 2]]).or_default() += 1;
+            *counts
+                .entry([data[i], data[i + 1], data[i + 2]])
+                .or_default() += 1;
         }
     }
     let (dominant, _) = counts.iter().max_by_key(|(_, n)| **n).unwrap();
@@ -101,4 +107,100 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         &[255, 0, 0],
         "expected RGBA red, got {px:?} (a value like [0, 0, 255] means red and blue are swapped)"
     );
+}
+
+/// Runs `sh -c` inside the fixture container with the X display set.
+fn in_fixture(script: &str) -> String {
+    let out = std::process::Command::new("docker")
+        .args([
+            "exec",
+            "-e",
+            "DISPLAY=:0",
+            "periscope-vnc-colour",
+            "sh",
+            "-c",
+            script,
+        ])
+        .output()
+        .expect("docker exec");
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-colour docker server on 127.0.0.1:5902"]
+async fn clipboard_text_travels_both_ways() {
+    let config = ConnectionConfig {
+        host: "127.0.0.1".to_owned(),
+        port: 5902,
+        credentials: Credentials {
+            username: "vnc".to_owned(),
+            password: "periscope".to_owned(),
+            domain: None,
+        },
+        auth_mode: AuthMode::Auto,
+        desktop_size: (640, 480),
+        certificate_pin: None,
+    };
+    let sink: Arc<dyn FrameSink> = Arc::new(Capture::default());
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let received = Arc::new(Mutex::new(Vec::<String>::new()));
+    let log = received.clone();
+
+    let session = tokio::spawn(async move {
+        periscope_vnc::run_session(
+            &config,
+            sink,
+            move |u| {
+                if let periscope_vnc::VncUpdate::Clipboard(t) = u {
+                    log.lock().unwrap().push(t);
+                }
+            },
+            rx,
+        )
+        .await;
+    });
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    // Client to server. RFB cut text is Latin-1, so keep to that here.
+    tx.send(periscope_vnc::VncInput::Clipboard(
+        "from the client".to_owned(),
+    ))
+    .unwrap();
+    let mut on_server = String::new();
+    for _ in 0..30 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        // x11vnc keeps client cut text in the X cut buffer, which is what
+        // X applications paste from when no selection owner answers.
+        on_server = in_fixture("xprop -root CUT_BUFFER0");
+        if on_server.contains("\"from the client\"") {
+            break;
+        }
+    }
+    assert!(
+        on_server.contains("\"from the client\""),
+        "server cut buffer: {on_server}"
+    );
+
+    // Server to client.
+    // Setting the root cut buffer is what x11vnc watches for changes and
+    // forwards to viewers.
+    in_fixture("xprop -root -f CUT_BUFFER0 8s -set CUT_BUFFER0 'from the server'");
+    let mut arrived = false;
+    // x11vnc polls the selection rather than being told, so allow a while.
+    for _ in 0..100 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        if received
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|t| t == "from the server")
+        {
+            arrived = true;
+            break;
+        }
+    }
+    assert!(arrived, "client received {:?}", received.lock().unwrap());
+
+    drop(tx);
+    session.abort();
 }

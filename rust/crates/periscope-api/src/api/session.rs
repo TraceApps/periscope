@@ -73,12 +73,24 @@ impl SessionRequest {
 pub enum BridgeEvent {
     Connecting,
     Authenticating,
-    Connected { width: u16, height: u16 },
+    Connected {
+        width: u16,
+        height: u16,
+    },
     FirstFrame,
-    Resized { width: u16, height: u16 },
-    Clipboard { text: String },
-    Disconnected { reason: Option<String> },
-    Error { message: String },
+    Resized {
+        width: u16,
+        height: u16,
+    },
+    Clipboard {
+        text: String,
+    },
+    Disconnected {
+        reason: Option<String>,
+    },
+    Error {
+        message: String,
+    },
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
     /// `answer_rdp_certificate`.

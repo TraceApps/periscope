@@ -39,6 +39,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
         RdpUpdate::FirstFrame => BridgeEvent::FirstFrame,
         RdpUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         RdpUpdate::Error(message) => BridgeEvent::Error { message },
+        RdpUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
     }
 }
 
@@ -129,6 +130,11 @@ pub fn send_rdp_key(texture_id: i64, scancode: u16, down: bool) -> Result<(), St
 /// A character with no physical key behind it, such as soft-keyboard text.
 pub fn send_rdp_unicode(texture_id: i64, codepoint: u32, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Unicode { codepoint, down })
+}
+
+/// Offers local clipboard text to the server.
+pub fn send_rdp_clipboard(texture_id: i64, text: String) -> Result<(), String> {
+    send(texture_id, RdpInput::Clipboard(text))
 }
 
 /// Answers a `BridgeEvent::Certificate` question.

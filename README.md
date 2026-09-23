@@ -16,6 +16,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | SSH keys: generate, import, install on host | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
+| Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 

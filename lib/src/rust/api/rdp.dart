@@ -75,6 +75,15 @@ Future<void> sendRdpUnicode({
   down: down,
 );
 
+/// Offers local clipboard text to the server.
+Future<void> sendRdpClipboard({
+  required PlatformInt64 textureId,
+  required String text,
+}) => RustLib.instance.api.crateApiRdpSendRdpClipboard(
+  textureId: textureId,
+  text: text,
+);
+
 /// Answers a `BridgeEvent::Certificate` question.
 Future<void> answerRdpCertificate({
   required PlatformInt64 textureId,

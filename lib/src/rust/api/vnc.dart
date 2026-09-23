@@ -49,6 +49,15 @@ Future<void> sendKey({
   down: down,
 );
 
+/// Offers local clipboard text to the server.
+Future<void> sendVncClipboard({
+  required PlatformInt64 textureId,
+  required String text,
+}) => RustLib.instance.api.crateApiVncSendVncClipboard(
+  textureId: textureId,
+  text: text,
+);
+
 /// Ends a session. Dropping the input channel unblocks the session loop.
 Future<void> closeVncSession({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiVncCloseVncSession(textureId: textureId);
