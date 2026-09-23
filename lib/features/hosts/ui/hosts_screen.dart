@@ -23,7 +23,10 @@ class _HostsScreenState extends State<HostsScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (AppScope.of(context).settings.probeOnLaunch) _refresh();
+    });
   }
 
   @override
@@ -49,6 +52,27 @@ class _HostsScreenState extends State<HostsScreen> {
   Future<void> _wake(Host host) async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+
+    if (scope.settings.confirmBeforeWake) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Wake Host?'),
+          content: Text('Send a magic packet to ${host.label}?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Wake'),
+            ),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
 
     final result = await scope.wake.wake(
       mac: host.macAddress!,

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../core/settings/settings_store.dart';
 import '../features/hosts/data/host_store.dart';
 import '../features/hosts/data/reachability_probe.dart';
 import '../features/vault/vault.dart';
@@ -14,6 +15,7 @@ import '../features/wake/wake_service.dart';
 class AppScope extends InheritedWidget {
   const AppScope({
     required this.hosts,
+    required this.settings,
     required this.vault,
     required this.probe,
     required this.wake,
@@ -22,6 +24,7 @@ class AppScope extends InheritedWidget {
   });
 
   final HostStore hosts;
+  final SettingsStore settings;
   final Vault vault;
   final ReachabilityProbe probe;
   final WakeService wake;
@@ -35,6 +38,7 @@ class AppScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
       hosts != oldWidget.hosts ||
+      settings != oldWidget.settings ||
       vault != oldWidget.vault ||
       probe != oldWidget.probe ||
       wake != oldWidget.wake;
