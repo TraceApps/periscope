@@ -82,6 +82,7 @@ class HostStore extends ChangeNotifier {
     String? macAddress,
     AuthMode authMode = AuthMode.auto,
     List<String> tags = const <String>[],
+    String? sshKeyId,
   }) async {
     final host = Host(
       id: _uuid.v4(),
@@ -93,6 +94,7 @@ class HostStore extends ChangeNotifier {
       macAddress: macAddress == null ? null : normaliseMac(macAddress),
       authMode: authMode,
       tags: tags,
+      sshKeyId: sshKeyId,
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();

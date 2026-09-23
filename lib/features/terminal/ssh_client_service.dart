@@ -11,6 +11,14 @@ sealed class SshConnectResult {
   const SshConnectResult();
 }
 
+/// Authenticated, with no shell open. What [SshClientService.openClient]
+/// returns for one-off commands.
+class SshClientOpen extends SshConnectResult {
+  const SshClientOpen(this.client);
+
+  final SSHClient client;
+}
+
 class SshConnected extends SshConnectResult {
   const SshConnected(this.client, this.shell);
 
@@ -43,7 +51,11 @@ class SshHostKeyChanged extends SshConnectResult {
 }
 
 class SshNeedsPassword extends SshConnectResult {
-  const SshNeedsPassword();
+  const SshNeedsPassword({this.keyRejected = false});
+
+  /// A key was offered and the server turned it down, which is worth saying:
+  /// it usually means the key was never added to authorized_keys.
+  final bool keyRejected;
 }
 
 class SshFailed extends SshConnectResult {
@@ -61,14 +73,77 @@ class SshFailed extends SshConnectResult {
 class SshClientService {
   const SshClientService();
 
+  /// Opens an interactive shell.
   Future<SshConnectResult> connect({
     required String host,
     required int port,
     required String username,
     required KnownHosts knownHosts,
     String? password,
+    List<SSHKeyPair>? identities,
     int columns = 80,
     int rows = 24,
+  }) async {
+    final opened = await openClient(
+      host: host,
+      port: port,
+      username: username,
+      knownHosts: knownHosts,
+      password: password,
+      identities: identities,
+    );
+    if (opened is! SshClientOpen) return opened;
+    try {
+      final shell = await opened.client.shell(
+        pty: SSHPtyConfig(width: columns, height: rows),
+      );
+      return SshConnected(opened.client, shell);
+    } catch (e) {
+      opened.client.close();
+      return SshFailed('Could not open a shell: $e');
+    }
+  }
+
+  /// Appends [publicKey] to the account's authorized_keys, unless it is
+  /// already there. Returns null on success, or what went wrong.
+  ///
+  /// The permissions matter: OpenSSH ignores an authorized_keys file, or a
+  /// .ssh directory, that others can write to, and says nothing about why.
+  Future<String?> installKey(SSHClient client, String publicKey) async {
+    if (publicKey.contains("'") || publicKey.contains('\n')) {
+      return 'The public key contains characters that cannot be installed safely.';
+    }
+    final command =
+        "umask 077; mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && "
+        "chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys && "
+        "(grep -qxF '$publicKey' ~/.ssh/authorized_keys || "
+        "printf '%s\\n' '$publicKey' >> ~/.ssh/authorized_keys)";
+    try {
+      final session = await client.execute(command);
+      final stderr = StringBuffer();
+      final errSub = session.stderr.listen(
+        (d) => stderr.write(terminalDecoder.convert(d)),
+      );
+      await session.stdout.drain<void>();
+      await session.done;
+      await errSub.cancel();
+      final code = session.exitCode;
+      if (code == 0) return null;
+      final detail = stderr.toString().trim();
+      return detail.isEmpty ? 'The host reported exit status $code.' : detail;
+    } catch (e) {
+      return 'Could not run the install command: $e';
+    }
+  }
+
+  /// Connects and authenticates without opening a shell.
+  Future<SshConnectResult> openClient({
+    required String host,
+    required int port,
+    required String username,
+    required KnownHosts knownHosts,
+    String? password,
+    List<SSHKeyPair>? identities,
   }) async {
     await knownHosts.load();
     final endpoint = '$host:$port';
@@ -88,6 +163,9 @@ class SshClientService {
       client = SSHClient(
         socket,
         username: username,
+        // Keys are tried first; the server moves on to password only if it
+        // declines them all.
+        identities: identities,
         onPasswordRequest: () => password ?? '',
         onVerifyHostKey: (type, fingerprint) {
           // dartssh2 hands over the OpenSSH-style fingerprint as UTF-8 bytes
@@ -103,11 +181,7 @@ class SshClientService {
       );
 
       await client.authenticated;
-
-      final shell = await client.shell(
-        pty: SSHPtyConfig(width: columns, height: rows),
-      );
-      return SshConnected(client, shell);
+      return SshClientOpen(client);
     } catch (e) {
       client?.close();
 
@@ -129,7 +203,7 @@ class SshClientService {
 
       if (e is SSHAuthFailError || e is SSHAuthAbortError) {
         return (password == null || password.isEmpty)
-            ? const SshNeedsPassword()
+            ? SshNeedsPassword(keyRejected: identities?.isNotEmpty ?? false)
             : const SshFailed('Authentication failed');
       }
       return SshFailed(e.toString());

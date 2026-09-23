@@ -8,8 +8,8 @@ import 'package:xterm/xterm.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/password_prompt.dart';
 import '../../core/widgets/trust_dialog.dart';
-import '../../core/widgets/password_field.dart';
 import '../hosts/model/host.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
@@ -69,6 +69,19 @@ class _SshScreenState extends State<SshScreen> {
 
     _status('Connecting');
     final password = passwordOverride ?? await scope.vault.password(host.id);
+    final identities = await scope.keys.identities(host.sshKeyId);
+    if (!mounted) return;
+    if (host.sshKeyId != null && identities == null) {
+      // Deleted, or the keychain would not give it up. Say so rather than
+      // failing over to a password prompt that looks unexplained.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The key for this host could not be loaded, so only the password will be tried.',
+          ),
+        ),
+      );
+    }
 
     final result = await _ssh.connect(
       host: host.address,
@@ -76,6 +89,7 @@ class _SshScreenState extends State<SshScreen> {
       username: username,
       knownHosts: _knownHosts,
       password: password,
+      identities: identities,
       columns: _terminal.viewWidth,
       rows: _terminal.viewHeight,
     );
@@ -131,13 +145,28 @@ class _SshScreenState extends State<SshScreen> {
           _status('Host Key Rejected');
         }
 
-      case SshNeedsPassword():
+      case SshNeedsPassword(:final keyRejected):
+        if (keyRejected) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'The server did not accept the key. Install it on the host '
+                'from Settings, SSH Keys, or sign in with the password.',
+              ),
+            ),
+          );
+        }
         final entered = await _promptPassword();
         if (entered == null) {
           _status('Cancelled');
           return;
         }
         if (mounted) await _connect(passwordOverride: entered);
+
+      case SshClientOpen(:final client):
+        // connect() always opens a shell; this is here for exhaustiveness.
+        client.close();
+        _status('Could not open a shell');
 
       case SshFailed(message: final m):
         _status(m);
@@ -164,30 +193,8 @@ class _SshScreenState extends State<SshScreen> {
     });
   }
 
-  Future<String?> _promptPassword() {
-    final controller = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Password for ${widget.host.username}'),
-        content: PasswordField(
-          controller: controller,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.of(ctx).pop(v),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: const Text('Connect'),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<String?> _promptPassword() =>
+      promptPassword(context, title: 'Password for ${widget.host.username}');
 
   @override
   Widget build(BuildContext context) {

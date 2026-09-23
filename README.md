@@ -13,6 +13,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | Host manager, tags, search, reachability | Working |
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
+| SSH keys: generate, import, install on host | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Credential storage in the system keychain | Working |
@@ -78,6 +79,14 @@ means the server never sees the password, and a test proves it. The handshake
 signatures are verified properly: a pin is only meaningful if the server has to
 hold the certificate's private key. For krdp, compare against
 `openssl x509 -in ~/.local/share/krdpserver/krdp.crt -noout -fingerprint -sha256`.
+
+**SSH keys stay in the keychain.** Private keys live beside passwords in the
+system keychain; `keys.json` holds only public keys and fingerprints. An
+encrypted key is unlocked once at import. Install on Host appends the public key
+to `authorized_keys` and sets the permissions OpenSSH insists on (it silently
+ignores a group-writable file, which is the usual reason a key "does not work").
+Keys are tested against the real `ssh-keygen` and an OpenSSH server, not only
+against the library that made them.
 
 **Passwords are not in the config file.** `hosts.json` is plain text by design so
 it can be read, diffed and backed up. Secrets live in the platform keychain.

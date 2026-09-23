@@ -8,6 +8,7 @@ import 'core/settings/settings_store.dart';
 import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
+import 'features/keys/key_store.dart';
 import 'features/vault/vault.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
@@ -24,15 +25,18 @@ Future<void> main() async {
 
   final hosts = HostStore();
   final settings = SettingsStore();
-  await Future.wait(<Future<void>>[hosts.load(), settings.load()]);
+  final vault = Vault();
+  final keys = KeyStore(vault: vault);
+  await Future.wait(<Future<void>>[hosts.load(), settings.load(), keys.load()]);
 
   runApp(
     AppScope(
       hosts: hosts,
       settings: settings,
-      vault: Vault(),
+      vault: vault,
       probe: const ReachabilityProbe(),
       wake: const WakeService(),
+      keys: keys,
       child: const PeriscopeApp(),
     ),
   );

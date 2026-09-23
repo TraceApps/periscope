@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../core/settings/settings_store.dart';
 import '../features/hosts/data/host_store.dart';
 import '../features/hosts/data/reachability_probe.dart';
+import '../features/keys/key_store.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 
@@ -19,6 +20,7 @@ class AppScope extends InheritedWidget {
     required this.vault,
     required this.probe,
     required this.wake,
+    required this.keys,
     required super.child,
     super.key,
   });
@@ -28,6 +30,7 @@ class AppScope extends InheritedWidget {
   final Vault vault;
   final ReachabilityProbe probe;
   final WakeService wake;
+  final KeyStore keys;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -41,5 +44,6 @@ class AppScope extends InheritedWidget {
       settings != oldWidget.settings ||
       vault != oldWidget.vault ||
       probe != oldWidget.probe ||
-      wake != oldWidget.wake;
+      wake != oldWidget.wake ||
+      keys != oldWidget.keys;
 }

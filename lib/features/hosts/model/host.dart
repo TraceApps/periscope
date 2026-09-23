@@ -70,6 +70,7 @@ class Host {
     this.authMode = AuthMode.auto,
     this.tags = const <String>[],
     this.lastConnected,
+    this.sshKeyId,
   });
 
   final String id;
@@ -89,6 +90,9 @@ class Host {
   final List<String> tags;
   final DateTime? lastConnected;
 
+  /// The SSH key to offer before falling back to a password.
+  final String? sshKeyId;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -107,8 +111,10 @@ class Host {
     AuthMode? authMode,
     List<String>? tags,
     DateTime? lastConnected,
+    String? sshKeyId,
     bool clearMac = false,
     bool clearUsername = false,
+    bool clearSshKey = false,
   }) {
     return Host(
       id: id,
@@ -121,6 +127,7 @@ class Host {
       authMode: authMode ?? this.authMode,
       tags: tags ?? this.tags,
       lastConnected: lastConnected ?? this.lastConnected,
+      sshKeyId: clearSshKey ? null : (sshKeyId ?? this.sshKeyId),
     );
   }
 
@@ -135,6 +142,7 @@ class Host {
     'authMode': authMode.name,
     'tags': tags,
     'lastConnected': lastConnected?.toIso8601String(),
+    'sshKeyId': sshKeyId,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -153,6 +161,7 @@ class Host {
         final String s => DateTime.tryParse(s),
         _ => null,
       },
+      sshKeyId: json['sshKeyId'] as String?,
     );
   }
 

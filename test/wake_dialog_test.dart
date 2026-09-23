@@ -8,6 +8,7 @@ import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_dialog.dart';
 import 'package:periscope/features/wake/wake_service.dart';
@@ -61,6 +62,7 @@ void main() {
         vault: Vault(),
         probe: probe,
         wake: wake,
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
         child: MaterialApp(
           theme: buildTheme(Brightness.dark),
           home: Builder(

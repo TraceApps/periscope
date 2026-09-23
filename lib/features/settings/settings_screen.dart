@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../keys/keys_screen.dart';
 import '../session/input/touch_interpreter.dart';
 import '../../src/rust/api/session.dart' as rust;
 import '../diagnostics/pipeline_test_screen.dart';
@@ -12,12 +13,13 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = AppScope.of(context).settings;
+    final scope = AppScope.of(context);
+    final settings = scope.settings;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListenableBuilder(
-        listenable: settings,
+        listenable: Listenable.merge(<Listenable>[settings, scope.keys]),
         builder: (context, _) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s6),
@@ -89,6 +91,23 @@ class SettingsScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                     ),
                   ],
+                ),
+              ),
+              const _Section(title: 'Security'),
+              _Card(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.vpn_key_outlined),
+                  title: const Text('SSH Keys'),
+                  subtitle: Text(switch (scope.keys.keys.length) {
+                    0 => 'Sign in without passwords',
+                    1 => '1 key',
+                    final n => '$n keys',
+                  }),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const KeysScreen()),
+                  ),
                 ),
               ),
               const _Section(title: 'Touch'),

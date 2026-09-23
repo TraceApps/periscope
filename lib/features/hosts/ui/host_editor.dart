@@ -6,6 +6,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../model/host.dart';
+import '../../keys/keys_screen.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 Future<bool> showHostEditor(BuildContext context, {Host? existing}) async {
@@ -37,6 +38,7 @@ class _HostEditorState extends State<_HostEditor> {
 
   late Protocol _protocol;
   late AuthMode _authMode;
+  String? _sshKeyId;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -50,6 +52,7 @@ class _HostEditorState extends State<_HostEditor> {
     final h = widget.existing;
     _protocol = h?.protocol ?? Protocol.ssh;
     _authMode = h?.authMode ?? AuthMode.auto;
+    _sshKeyId = h?.sshKeyId;
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
@@ -106,6 +109,7 @@ class _HostEditorState extends State<_HostEditor> {
         macAddress: _mac.text.trim().isEmpty ? null : _mac.text,
         authMode: _authMode,
         tags: tags,
+        sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
       );
       id = created.id;
     } else {
@@ -122,6 +126,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearMac: _mac.text.trim().isEmpty,
           authMode: _authMode,
           tags: tags,
+          sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
+          clearSshKey: _protocol != Protocol.ssh || _sshKeyId == null,
         ),
       );
     }
@@ -280,6 +286,15 @@ class _HostEditorState extends State<_HostEditor> {
                         : null;
                   },
                 ),
+                if (_protocol == Protocol.ssh) ...<Widget>[
+                  const SizedBox(height: Tk.s4),
+                  _Label(text: 'Key'),
+                  const SizedBox(height: Tk.s2),
+                  _KeyPicker(
+                    value: _sshKeyId,
+                    onChanged: (id) => setState(() => _sshKeyId = id),
+                  ),
+                ],
                 if (_protocol == Protocol.rdp) ...<Widget>[
                   const SizedBox(height: Tk.s4),
                   _Label(text: 'Authentication'),
@@ -346,4 +361,61 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(text.toUpperCase(), style: Theme.of(context).textTheme.labelSmall);
+}
+
+/// Chooses the SSH key a host signs in with, with a way to go and make one.
+class _KeyPicker extends StatelessWidget {
+  const _KeyPicker({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = AppScope.of(context).keys;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final keys = store.keys;
+        // A key deleted elsewhere must not leave the dropdown pointing at
+        // nothing, which Flutter treats as an error.
+        final current = keys.any((k) => k.id == value) ? value : null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            DropdownButtonFormField<String?>(
+              initialValue: current,
+              items: <DropdownMenuItem<String?>>[
+                const DropdownMenuItem<String?>(
+                  child: Text('None, Password Only'),
+                ),
+                for (final k in keys)
+                  DropdownMenuItem<String?>(value: k.id, child: Text(k.label)),
+              ],
+              onChanged: onChanged,
+            ),
+            const SizedBox(height: Tk.s1),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    keys.isEmpty
+                        ? 'No keys yet. A key signs in without a password.'
+                        : 'The key is tried first, then the password.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const KeysScreen()),
+                  ),
+                  child: const Text('Manage Keys'),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

@@ -16,6 +16,7 @@ class Vault {
 
   static String _passwordKey(String hostId) => 'host.$hostId.password';
   static String _passphraseKey(String hostId) => 'host.$hostId.passphrase';
+  static String _sshKeyKey(String keyId) => 'sshkey.$keyId.private';
 
   Future<String?> password(String hostId) => _readOrNull(_passwordKey(hostId));
 
@@ -27,6 +28,12 @@ class Vault {
 
   Future<void> setKeyPassphrase(String hostId, String? value) =>
       _writeOrDelete(_passphraseKey(hostId), value);
+
+  /// An SSH private key in OpenSSH PEM form.
+  Future<String?> sshKey(String keyId) => _readOrNull(_sshKeyKey(keyId));
+
+  Future<void> setSshKey(String keyId, String? pem) =>
+      _writeOrDelete(_sshKeyKey(keyId), pem);
 
   /// Called when a host is deleted so secrets do not outlive their host.
   Future<void> forget(String hostId) async {
