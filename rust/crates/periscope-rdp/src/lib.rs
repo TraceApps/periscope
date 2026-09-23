@@ -216,8 +216,7 @@ fn pump<F>(
 where
     F: FnMut(RdpUpdate),
 {
-    use std::io::Write as _;
-
+    // `Framed::write_all` is inherent, so no io::Write import is needed here.
     let width = result.desktop_size.width;
     let height = result.desktop_size.height;
 
@@ -242,25 +241,36 @@ where
     let mut announced_first_frame = false;
     let mut last_commit = std::time::Instant::now();
     let mut dirty = false;
+    // Size the sink was last told about. EGFX can reset the image to a size
+    // the connect sequence never mentioned (krdp always dictates its own), so
+    // this tracks the image rather than trusting the negotiated value.
+    let mut presented_size = (width, height);
 
     loop {
+        // Presentation is checked on every iteration, not only when a read
+        // times out. Under continuous traffic reads never time out, so a
+        // timeout-only check would never present anything on a busy desktop.
+        if dirty && last_commit.elapsed().as_millis() >= 16 {
+            let size = (image.width(), image.height());
+            if size != presented_size {
+                sink.resize(size.0, size.1);
+                presented_size = size;
+            }
+            present(&image, &sink);
+            sink.commit();
+            last_commit = std::time::Instant::now();
+            dirty = false;
+            if !announced_first_frame {
+                announced_first_frame = true;
+                on_update(RdpUpdate::FirstFrame);
+            }
+        }
+
         let (action, payload) = match framed.read_pdu() {
             Ok(v) => v,
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                // A read timeout is how we get a chance to present; it is not
-                // an error.
-                if dirty && last_commit.elapsed().as_millis() >= 16 {
-                    present(&image, &sink, width, height);
-                    sink.commit();
-                    last_commit = std::time::Instant::now();
-                    dirty = false;
-                    if !announced_first_frame {
-                        announced_first_frame = true;
-                        on_update(RdpUpdate::FirstFrame);
-                    }
-                }
-                continue;
-            }
+            // A read timeout just gives the loop a chance to present.
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
             Err(e) => return Err(format!("read failed: {e}")),
         };
 
@@ -288,8 +298,10 @@ where
 /// IronRDP decodes into one contiguous image, so this is a whole-frame blit
 /// rather than per-rectangle. Tracking damage rectangles is the obvious
 /// optimisation once correctness is established.
-fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>, width: u16, height: u16) {
-    sink.blit(0, 0, width, height, image.data());
+fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>) {
+    // Always the image's own dimensions: the stride of `data()` is derived
+    // from them, so passing any other width would shear every row.
+    sink.blit(0, 0, image.width(), image.height(), image.data());
 }
 
 fn tls_upgrade(
