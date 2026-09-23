@@ -21,12 +21,17 @@ class SettingsStore extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   bool _probeOnLaunch = true;
   bool _confirmBeforeWake = false;
+  bool _wakeOnConnect = true;
   TouchMode _touchMode = TouchMode.trackpad;
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
   bool get probeOnLaunch => _probeOnLaunch;
   bool get confirmBeforeWake => _confirmBeforeWake;
+
+  /// Connecting to a sleeping host with a MAC address wakes it first and
+  /// waits for it, instead of failing and leaving the user to wake it.
+  bool get wakeOnConnect => _wakeOnConnect;
 
   /// Trackpad by default: a desktop fitted onto a phone makes targets far
   /// smaller than a fingertip, and a relative cursor is how to hit them.
@@ -52,6 +57,7 @@ class SettingsStore extends ChangeNotifier {
           };
           _probeOnLaunch = raw['probeOnLaunch'] as bool? ?? true;
           _confirmBeforeWake = raw['confirmBeforeWake'] as bool? ?? false;
+          _wakeOnConnect = raw['wakeOnConnect'] as bool? ?? true;
           _touchMode = raw['touchMode'] == 'direct'
               ? TouchMode.direct
               : TouchMode.trackpad;
@@ -73,11 +79,19 @@ class SettingsStore extends ChangeNotifier {
         'themeMode': _themeMode.name,
         'probeOnLaunch': _probeOnLaunch,
         'confirmBeforeWake': _confirmBeforeWake,
+        'wakeOnConnect': _wakeOnConnect,
         'touchMode': _touchMode.name,
       }),
       flush: true,
     );
     await tmp.rename(file.path);
+  }
+
+  Future<void> setWakeOnConnect(bool value) async {
+    if (value == _wakeOnConnect) return;
+    _wakeOnConnect = value;
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> setTouchMode(TouchMode mode) async {

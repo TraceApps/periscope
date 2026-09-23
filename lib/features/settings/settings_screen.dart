@@ -69,6 +69,17 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const Divider(),
                     SwitchListTile(
+                      value: settings.wakeOnConnect,
+                      onChanged: settings.setWakeOnConnect,
+                      title: const Text('Wake Before Connecting'),
+                      subtitle: const Text(
+                        'Connecting to a sleeping host with a MAC address '
+                        'wakes it and waits until it answers.',
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    const Divider(),
+                    SwitchListTile(
                       value: settings.confirmBeforeWake,
                       onChanged: settings.setConfirmBeforeWake,
                       title: const Text('Confirm Before Waking'),

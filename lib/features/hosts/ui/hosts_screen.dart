@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
@@ -6,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
 import '../../session/remote_session_screen.dart';
 import '../../terminal/ssh_screen.dart';
+import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
 import 'host_tile.dart';
 
@@ -50,30 +53,40 @@ class _HostsScreenState extends State<HostsScreen> {
     });
   }
 
+  /// Asks first when the user has turned that on. A machine waking on its own
+  /// is surprising enough that some people want every wake to be deliberate.
+  Future<bool> _confirmWake(Host host, {required bool thenConnect}) async {
+    if (!AppScope.of(context).settings.confirmBeforeWake) return true;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(thenConnect ? 'Wake and Connect?' : 'Wake Host?'),
+        content: Text(
+          thenConnect
+              ? '${host.label} is not answering. Send a magic packet and '
+                    'connect when it is up?'
+              : 'Send a magic packet to ${host.label}?',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(thenConnect ? 'Wake and Connect' : 'Wake'),
+          ),
+        ],
+      ),
+    );
+    return go == true && mounted;
+  }
+
   Future<void> _wake(Host host) async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
-    if (scope.settings.confirmBeforeWake) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Wake Host?'),
-          content: Text('Send a magic packet to ${host.label}?'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Wake'),
-            ),
-          ],
-        ),
-      );
-      if (go != true || !mounted) return;
-    }
+    if (!await _confirmWake(host, thenConnect: false)) return;
 
     final result = await scope.wake.wake(
       mac: host.macAddress!,
@@ -121,16 +134,46 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
+  /// Makes sure a wakeable host is up before connecting to it. Returns false
+  /// if the user gave up waiting.
+  Future<bool> _ensureAwake(Host host) async {
+    final scope = AppScope.of(context);
+    if (!host.canWake || !scope.settings.wakeOnConnect) return true;
+    // Trust a fresh "reachable"; anything else is worth a quick look, since
+    // a probe of a host that is up returns in milliseconds.
+    if (_status[host.id] == Reachability.reachable) return true;
+    final state = await scope.probe.probe(host);
+    if (!mounted) return false;
+    setState(() => _status[host.id] = state);
+    if (state == Reachability.reachable) return true;
+
+    if (!await _confirmWake(host, thenConnect: true)) return false;
+    if (!mounted) return false;
+    final go = await wakeAndWaitFor(context, host);
+    if (!mounted) return false;
+    if (go) unawaited(_refreshOne(host));
+    return go;
+  }
+
+  Future<void> _refreshOne(Host host) async {
+    final state = await AppScope.of(context).probe.probe(host);
+    if (mounted) setState(() => _status[host.id] = state);
+  }
+
   Future<void> _connect(Host host) async {
+    if (host.protocol == Protocol.ssh &&
+        (host.username == null || host.username!.isEmpty)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Set a username on this host first')),
+        );
+      return;
+    }
+
+    if (!await _ensureAwake(host) || !mounted) return;
+
     if (host.protocol == Protocol.ssh) {
-      if (host.username == null || host.username!.isEmpty) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Set a username on this host first')),
-          );
-        return;
-      }
       await Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => SshScreen(host: host)));
       return;
