@@ -17,6 +17,7 @@ implemented.
 | VNC | Not implemented |
 | RDP | Not implemented |
 | Credential storage in the system keychain | Working |
+| Frame pipeline (Rust to platform texture) | Working, benchmarked |
 
 ## Architecture
 
@@ -28,9 +29,22 @@ implementation in Dart, while Rust has maintained ones.
 lib/                  Flutter: UI, host management, SSH, Wake-on-LAN
 rust/crates/
   periscope-core      protocol-agnostic session types
+  periscope-api       the bridge surface Dart calls, plus the texture pipeline
   periscope-rdp       IronRDP backend
   periscope-vnc       vnc-rs backend
 ```
+
+Decoded frames never cross the Dart FFI boundary. Rust writes them into a
+platform texture (`irondash_texture`) that Flutter composites directly, because
+copying 1080p frames across the bridge at 60fps would mean pushing roughly half
+a gigabyte a second through it. Settings has a **Frame Pipeline Test** that
+renders an animated pattern from a Rust thread and reports produced versus
+rasterized frame counts, so the path can be measured rather than assumed.
+
+The crate is named `periscope_api` with an underscore on purpose: cargokit
+looks for the built library using the package name verbatim, while Rust
+converts hyphens to underscores in the filename, so a hyphenated crate name
+means the `.so` is silently never copied and the link fails.
 
 SSH is handled in Dart rather than Rust on purpose. A terminal emulator widget
 is needed either way, so routing SSH through Rust would add a bridge hop and
