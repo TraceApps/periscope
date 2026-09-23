@@ -6,12 +6,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// can be read, diffed and backed up; secrets live in KWallet, libsecret,
 /// Windows Credential Manager or the Android Keystore instead, keyed by host id.
 class Vault {
+  // flutter_secure_storage 11's default AndroidOptions already uses AES-GCM
+  // with RSA-OAEP key wrapping, so no explicit options are needed. The old
+  // `encryptedSharedPreferences` flag was removed in that release.
   Vault({FlutterSecureStorage? storage})
-    : _storage =
-          storage ??
-          const FlutterSecureStorage(
-            aOptions: AndroidOptions(encryptedSharedPreferences: true),
-          );
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 

@@ -15,13 +15,13 @@ import '../model/host.dart';
 /// temporary file and are then renamed, so a crash mid-write cannot leave a
 /// truncated list behind.
 class HostStore extends ChangeNotifier {
-  HostStore({@visibleForTesting Directory? directoryOverride})
-    : _directoryOverride = directoryOverride;
+  HostStore({@visibleForTesting this.directoryOverride});
 
   static const _fileName = 'hosts.json';
   static const _uuid = Uuid();
 
-  final Directory? _directoryOverride;
+  @visibleForTesting
+  final Directory? directoryOverride;
 
   List<Host> _hosts = const <Host>[];
   bool _loaded = false;
@@ -32,7 +32,7 @@ class HostStore extends ChangeNotifier {
   Object? get loadError => _loadError;
 
   Future<File> _file() async {
-    final dir = _directoryOverride ?? await getApplicationSupportDirectory();
+    final dir = directoryOverride ?? await getApplicationSupportDirectory();
     if (!dir.existsSync()) dir.createSync(recursive: true);
     return File('${dir.path}${Platform.pathSeparator}$_fileName');
   }
