@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
@@ -21,8 +22,12 @@ class PipelineTestScreen extends StatefulWidget {
 }
 
 class _PipelineTestScreenState extends State<PipelineTestScreen> {
-  static const _width = 1280;
-  static const _height = 720;
+  // Overridable so throughput can be measured at the resolution that matters
+  // for a given host rather than one hardcoded size.
+  static final int _width =
+      int.tryParse(Platform.environment['PERISCOPE_TEST_WIDTH'] ?? '') ?? 1280;
+  static final int _height =
+      int.tryParse(Platform.environment['PERISCOPE_TEST_HEIGHT'] ?? '') ?? 720;
 
   int? _textureId;
   String? _error;
