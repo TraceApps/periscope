@@ -15,7 +15,7 @@ crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
 periscope-core = { path = "../periscope-core" }
-periscope-rdp = { path = "../periscope-rdp" }
+periscope-rdp = { version = "0.1.0", path = "../periscope-rdp" }
 periscope-vnc = { version = "0.1.0", path = "../periscope-vnc" }
 anyhow.workspace = true
 tracing.workspace = true

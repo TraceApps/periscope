@@ -1,47 +1,447 @@
-//! RDP backend (IronRDP).
+//! RDP backend, built on IronRDP.
 //!
-//! Phase 0 findings that must survive into the real implementation:
+//! Four things were learned the hard way against a real server and are load
+//! bearing:
 //!
-//! 1. krdp refuses any client that does not advertise EGFX
-//!    ("Client does not support graphics pipeline which is required").
-//!    Set `connector::Config.support_dyn_vc_gfx_protocol = true` AND register a
-//!    `GraphicsPipelineClient` on a `DrdynvcClient` via `with_static_channel`.
-//!    Advertising the flag without a processor yields a blank desktop.
-//! 2. `enable_tls` must be true; krdp rejects standard RDP security outright.
-//! 3. Auth mode must be selectable per host. See `AuthMode` in periscope-core.
-//! 4. krdp negotiates RemoteFX Progressive unless the client advertises AVC,
-//!    so no H.264 decoder is needed to support KDE hosts.
+//! 1. **EGFX must be advertised *and* backed by a processor.** KDE's krdp
+//!    refuses any client that does not ("Client does not support graphics
+//!    pipeline which is required"), and IronRDP's own docs warn that setting
+//!    the flag without registering a `GraphicsPipelineClient` leaves the
+//!    desktop blank because graphics are routed to an unhandled channel.
+//! 2. **TLS is mandatory.** With `enable_tls: false` the server answers
+//!    "requires Enhanced RDP Security" and drops the connection at
+//!    negotiation.
+//! 3. **Authentication mode has to be selectable per host.** krdp 6.7.5
+//!    compares a cleartext password out of the FreeRDP settings, which NLA
+//!    never supplies, while most Windows hosts expect NLA. Guessing wrong
+//!    looks like an instant unexplained disconnect.
+//! 4. **The codec that matters first is RemoteFX Progressive, not H.264.**
+//!    krdp only picks AVC when the client advertises it, and IronRDP ships a
+//!    complete Progressive decoder, so no external decoder is needed to talk
+//!    to KDE hosts.
 
-#![allow(dead_code)]
+use std::net::TcpStream;
+use std::sync::Arc;
+use std::time::Duration;
 
-use periscope_core::{ConnectionConfig, Session, SessionEvent};
+use ironrdp::connector::{self, ConnectionResult, Credentials};
+use ironrdp::pdu::gcc::{ConnectionType, KeyboardType};
+use ironrdp::pdu::rdp::capability_sets::MajorPlatformType;
+use ironrdp::session::image::DecodedImage;
+use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
+use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
-pub struct RdpSession {
-    events: Vec<SessionEvent>,
+/// What the session reports back while it runs.
+#[derive(Debug, Clone)]
+pub enum RdpUpdate {
+    Connecting,
+    Authenticating,
+    Connected { width: u16, height: u16 },
+    FirstFrame,
+    Disconnected(Option<String>),
+    Error(String),
 }
 
-impl Default for RdpSession {
-    fn default() -> Self {
-        Self::new()
+/// Builds the connector configuration for a host.
+///
+/// Split out and public so the settings it encodes can be asserted in tests
+/// rather than only discovered by connecting to something.
+pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
+    connector::Config {
+        credentials: Credentials::UsernamePassword {
+            username: config.credentials.username.clone(),
+            password: config.credentials.password.clone(),
+        },
+        domain: config.credentials.domain.clone(),
+        // Always on. A server that wants Enhanced RDP Security rejects the
+        // connection outright otherwise.
+        enable_tls: true,
+        // The per-host decision. `Auto` prefers NLA because that is what most
+        // servers expect; `TlsOnly` is what a KDE host needs.
+        enable_credssp: !matches!(config.auth_mode, AuthMode::TlsOnly),
+        enable_standard_rdp_security: false,
+        keyboard_type: KeyboardType::IBM_ENHANCED,
+        keyboard_subtype: 0,
+        keyboard_layout: 0,
+        keyboard_functional_keys_count: 12,
+        connection_type: ConnectionType::Lan,
+        ime_file_name: String::new(),
+        dig_product_id: String::new(),
+        desktop_size: connector::DesktopSize {
+            width: config.desktop_size.0,
+            height: config.desktop_size.1,
+        },
+        monitor_layout: None,
+        bitmap: None,
+        client_build: 0,
+        client_name: "Periscope".to_owned(),
+        client_dir: "C:\\Windows\\System32\\mstscax.dll".to_owned(),
+        #[cfg(windows)]
+        platform: MajorPlatformType::WINDOWS,
+        #[cfg(target_os = "macos")]
+        platform: MajorPlatformType::MACINTOSH,
+        #[cfg(target_os = "ios")]
+        platform: MajorPlatformType::IOS,
+        #[cfg(target_os = "android")]
+        platform: MajorPlatformType::ANDROID,
+        #[cfg(all(
+            unix,
+            not(target_os = "macos"),
+            not(target_os = "ios"),
+            not(target_os = "android")
+        ))]
+        platform: MajorPlatformType::UNIX,
+        enable_server_pointer: false,
+        // Required by krdp, and useless without the processor registered below.
+        support_dyn_vc_gfx_protocol: true,
+        request_data: None,
+        pointer_software_rendering: true,
+        performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
+        desktop_scale_factor: 0,
+        autologon: false,
+        // No audio or clipboard yet; asking for channels we cannot service
+        // wastes bandwidth and confuses servers.
+        enable_audio_playback: false,
+        enable_audio_capture: false,
+        timezone_info: ironrdp_pdu::rdp::client_info::TimezoneInfo::default(),
+        compression_type: None,
+        license_cache: None,
+        multitransport_flags: None,
+        hardware_id: None,
+        alternate_shell: String::new(),
+        work_dir: String::new(),
+        remote_application_mode: false,
+        rail_support_level: ironrdp_pdu::rdp::capability_sets::RailSupportLevel::empty(),
     }
 }
 
-impl RdpSession {
-    pub fn new() -> Self {
-        Self { events: Vec::new() }
+/// Runs one RDP session to completion on the calling thread.
+pub fn run_session<F>(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
+    mut on_update: F,
+) where
+    F: FnMut(RdpUpdate),
+{
+    on_update(RdpUpdate::Connecting);
+
+    match connect(config, &mut on_update) {
+        Ok((result, framed)) => {
+            let width = result.desktop_size.width;
+            let height = result.desktop_size.height;
+            sink.resize(width, height);
+            on_update(RdpUpdate::Connected { width, height });
+
+            if let Err(e) = pump(result, framed, sink, &mut on_update) {
+                on_update(RdpUpdate::Disconnected(Some(e)));
+            } else {
+                on_update(RdpUpdate::Disconnected(None));
+            }
+        }
+        Err(e) => on_update(RdpUpdate::Error(e)),
     }
 }
 
-impl Session for RdpSession {
-    fn connect(&mut self, _config: &ConnectionConfig) -> anyhow::Result<()> {
-        anyhow::bail!("not implemented: Phase 3")
+type UpgradedFramed =
+    ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
+
+fn connect<F>(
+    config: &ConnectionConfig,
+    on_update: &mut F,
+) -> Result<(ConnectionResult, UpgradedFramed), String>
+where
+    F: FnMut(RdpUpdate),
+{
+    let addr = format!("{}:{}", config.host, config.port);
+    let stream = TcpStream::connect(&addr).map_err(|e| format!("could not connect to {addr}: {e}"))?;
+    stream
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .map_err(|e| format!("could not set read timeout: {e}"))?;
+
+    let client_addr = stream
+        .local_addr()
+        .map_err(|e| format!("no local address: {e}"))?;
+
+    let mut framed = ironrdp_blocking::Framed::new(stream);
+
+    // EGFX: advertise the flag and back it with a processor. Doing only the
+    // first gives a blank desktop; doing neither is refused by krdp.
+    struct EgfxHandler;
+    impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {}
+    let drdynvc = ironrdp_dvc::DrdynvcClient::new().with_dynamic_channel(
+        ironrdp_egfx::client::GraphicsPipelineClient::new(Box::new(EgfxHandler), None),
+    );
+
+    let mut connector = connector::ClientConnector::new(build_connector_config(config), client_addr)
+        .with_static_channel(drdynvc);
+
+    on_update(RdpUpdate::Authenticating);
+
+    let should_upgrade = ironrdp_blocking::connect_begin(&mut framed, &mut connector)
+        .map_err(|e| format!("negotiation failed: {e}"))?;
+
+    let initial = framed.into_inner_no_leftover();
+    let (upgraded_stream, server_public_key) =
+        tls_upgrade(initial, config.host.clone()).map_err(|e| format!("TLS failed: {e}"))?;
+
+    let upgraded = ironrdp_blocking::mark_as_upgraded(should_upgrade, &mut connector);
+    let mut upgraded_framed = ironrdp_blocking::Framed::new(upgraded_stream);
+
+    let mut network_client = sspi::network_client::reqwest_network_client::ReqwestNetworkClient;
+    let result = ironrdp_blocking::connect_finalize(
+        upgraded,
+        connector,
+        &mut upgraded_framed,
+        &mut network_client,
+        config.host.clone().into(),
+        server_public_key,
+        None,
+    )
+    .map_err(|e| format!("could not finalize connection: {e}"))?;
+
+    Ok((result, upgraded_framed))
+}
+
+fn pump<F>(
+    result: ConnectionResult,
+    mut framed: UpgradedFramed,
+    sink: Arc<dyn FrameSink>,
+    on_update: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(RdpUpdate),
+{
+    use std::io::Write as _;
+
+    let width = result.desktop_size.width;
+    let height = result.desktop_size.height;
+
+    let mut image = DecodedImage::new(
+        ironrdp_graphics::image_processing::PixelFormat::BgrA32,
+        width,
+        height,
+    );
+
+    let mut active_stage = ActiveStageBuilder {
+        static_channels: result.static_channels,
+        user_channel_id: result.user_channel_id,
+        io_channel_id: result.io_channel_id,
+        message_channel_id: result.message_channel_id,
+        share_id: result.share_id,
+        compression_type: result.compression_type,
+        enable_server_pointer: result.enable_server_pointer,
+        pointer_software_rendering: result.pointer_software_rendering,
+    }
+    .build();
+
+    let mut announced_first_frame = false;
+    let mut last_commit = std::time::Instant::now();
+    let mut dirty = false;
+
+    loop {
+        let (action, payload) = match framed.read_pdu() {
+            Ok(v) => v,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                // A read timeout is how we get a chance to present; it is not
+                // an error.
+                if dirty && last_commit.elapsed().as_millis() >= 16 {
+                    present(&image, &sink, width, height);
+                    sink.commit();
+                    last_commit = std::time::Instant::now();
+                    dirty = false;
+                    if !announced_first_frame {
+                        announced_first_frame = true;
+                        on_update(RdpUpdate::FirstFrame);
+                    }
+                }
+                continue;
+            }
+            Err(e) => return Err(format!("read failed: {e}")),
+        };
+
+        let outputs = active_stage
+            .process(&mut image, action, &payload)
+            .map_err(|e| format!("session error: {e}"))?;
+
+        for out in outputs {
+            match out {
+                ActiveStageOutput::ResponseFrame(frame) => framed
+                    .write_all(&frame)
+                    .map_err(|e| format!("write failed: {e}"))?,
+                ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
+                ActiveStageOutput::Terminate(reason) => {
+                    return Err(format!("server ended the session: {reason}"));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Copies the decoded framebuffer into the sink.
+///
+/// IronRDP decodes into one contiguous image, so this is a whole-frame blit
+/// rather than per-rectangle. Tracking damage rectangles is the obvious
+/// optimisation once correctness is established.
+fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>, width: u16, height: u16) {
+    sink.blit(0, 0, width, height, image.data());
+}
+
+fn tls_upgrade(
+    stream: TcpStream,
+    server_name: String,
+) -> Result<(rustls::StreamOwned<rustls::ClientConnection, TcpStream>, Vec<u8>), String> {
+    // RDP servers routinely present self-signed certificates, and there is no
+    // trust anchor to check them against. The transport is still encrypted;
+    // identity has to be pinned separately, the way SSH known-hosts does it.
+    // That is tracked work, not an oversight.
+    #[derive(Debug)]
+    struct AcceptAll;
+    impl rustls::client::danger::ServerCertVerifier for AcceptAll {
+        fn verify_server_cert(
+            &self,
+            _end_entity: &rustls::pki_types::CertificateDer<'_>,
+            _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+            _server_name: &rustls::pki_types::ServerName<'_>,
+            _ocsp: &[u8],
+            _now: rustls::pki_types::UnixTime,
+        ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+            Ok(rustls::client::danger::ServerCertVerified::assertion())
+        }
+
+        fn verify_tls12_signature(
+            &self,
+            _message: &[u8],
+            _cert: &rustls::pki_types::CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+        }
+
+        fn verify_tls13_signature(
+            &self,
+            _message: &[u8],
+            _cert: &rustls::pki_types::CertificateDer<'_>,
+            _dss: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+        }
+
+        fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+            use rustls::SignatureScheme as S;
+            vec![
+                S::RSA_PKCS1_SHA1,
+                S::ECDSA_SHA1_Legacy,
+                S::RSA_PKCS1_SHA256,
+                S::ECDSA_NISTP256_SHA256,
+                S::RSA_PKCS1_SHA384,
+                S::ECDSA_NISTP384_SHA384,
+                S::RSA_PKCS1_SHA512,
+                S::ECDSA_NISTP521_SHA512,
+                S::RSA_PSS_SHA256,
+                S::RSA_PSS_SHA384,
+                S::RSA_PSS_SHA512,
+                S::ED25519,
+                S::ED448,
+            ]
+        }
     }
 
-    fn poll_event(&mut self) -> Option<SessionEvent> {
-        self.events.pop()
+    use std::io::Write as _;
+
+    let mut config = rustls::ClientConfig::builder()
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AcceptAll))
+        .with_no_client_auth();
+    // CredSSP explicitly does not support TLS session resumption, and leaving
+    // it on breaks NLA against some servers.
+    config.resumption = rustls::client::Resumption::disabled();
+
+    let server_name = rustls::pki_types::ServerName::try_from(server_name)
+        .map_err(|e| format!("invalid server name: {e}"))?
+        .to_owned();
+
+    let connection = rustls::ClientConnection::new(Arc::new(config), server_name)
+        .map_err(|e| format!("could not start TLS: {e}"))?;
+
+    let mut tls = rustls::StreamOwned::new(connection, stream);
+    // Drive the handshake so the peer certificate is available.
+    tls.flush().map_err(|e| format!("TLS handshake failed: {e}"))?;
+
+    let cert = tls
+        .conn
+        .peer_certificates()
+        .and_then(|c| c.first().cloned())
+        .ok_or_else(|| "server presented no certificate".to_owned())?;
+
+    let public_key = extract_public_key(&cert)?;
+    Ok((tls, public_key))
+}
+
+fn extract_public_key(cert: &rustls::pki_types::CertificateDer<'_>) -> Result<Vec<u8>, String> {
+    use x509_cert::der::Decode as _;
+    let cert = x509_cert::Certificate::from_der(cert.as_ref())
+        .map_err(|e| format!("could not parse certificate: {e}"))?;
+    Ok(cert
+        .tbs_certificate()
+        .subject_public_key_info()
+        .subject_public_key
+        .as_bytes()
+        .ok_or_else(|| "certificate public key is not byte aligned".to_owned())?
+        .to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use periscope_core::Credentials as CoreCredentials;
+
+    fn config(auth: AuthMode) -> ConnectionConfig {
+        ConnectionConfig {
+            host: "198.51.100.159".to_owned(),
+            port: 33892,
+            credentials: CoreCredentials {
+                username: "rdpuser".to_owned(),
+                password: "secret".to_owned(),
+                domain: None,
+            },
+            auth_mode: auth,
+            desktop_size: (1920, 1080),
+        }
     }
 
-    fn disconnect(&mut self) -> anyhow::Result<()> {
-        Ok(())
+    #[test]
+    fn tls_is_always_enabled() {
+        // A server wanting Enhanced RDP Security refuses the connection
+        // outright otherwise, which was the first failure the spike hit.
+        for mode in [AuthMode::Auto, AuthMode::TlsOnly, AuthMode::Nla] {
+            assert!(build_connector_config(&config(mode)).enable_tls);
+        }
+    }
+
+    #[test]
+    fn egfx_is_always_advertised() {
+        // krdp refuses clients that do not advertise the graphics pipeline.
+        assert!(build_connector_config(&config(AuthMode::Auto)).support_dyn_vc_gfx_protocol);
+    }
+
+    #[test]
+    fn tls_only_disables_credssp() {
+        // This is the KDE case: krdp compares a cleartext password that NLA
+        // never supplies.
+        assert!(!build_connector_config(&config(AuthMode::TlsOnly)).enable_credssp);
+    }
+
+    #[test]
+    fn auto_and_nla_use_credssp() {
+        assert!(build_connector_config(&config(AuthMode::Auto)).enable_credssp);
+        assert!(build_connector_config(&config(AuthMode::Nla)).enable_credssp);
+    }
+
+    #[test]
+    fn the_requested_desktop_size_is_carried_through() {
+        let c = build_connector_config(&config(AuthMode::Auto));
+        assert_eq!(c.desktop_size.width, 1920);
+        assert_eq!(c.desktop_size.height, 1080);
     }
 }

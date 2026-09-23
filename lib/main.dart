@@ -11,7 +11,7 @@ import 'features/hosts/data/reachability_probe.dart';
 import 'features/vault/vault.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
-import 'features/session/vnc_session_screen.dart';
+import 'features/session/remote_session_screen.dart';
 import 'features/wake/wake_service.dart';
 import 'src/rust/frb_generated.dart';
 
@@ -73,7 +73,7 @@ Widget _startupScreen() {
   final vncHost = env['PERISCOPE_VNC_TEST'];
   if (vncHost != null && vncHost.isNotEmpty) {
     final parts = vncHost.split(':');
-    return VncSessionScreen(
+    return RemoteSessionScreen(
       host: Host(
         id: 'vnc-test',
         label: 'VNC Test',

@@ -92,8 +92,8 @@ pub struct BackendSupport {
 
 pub fn backend_support() -> BackendSupport {
     BackendSupport {
-        vnc: false,
-        rdp: false,
+        vnc: true,
+        rdp: true,
         // krdp negotiates RemoteFX Progressive unless the client advertises
         // AVC, so Progressive is what matters first. H.264 comes later for
         // Windows and AVD hosts.
@@ -173,10 +173,10 @@ mod tests {
     }
 
     #[test]
-    fn backends_report_honestly_while_unimplemented() {
+    fn backends_report_what_is_actually_built() {
         let s = backend_support();
-        assert!(!s.vnc, "VNC must not claim availability before it exists");
-        assert!(!s.rdp, "RDP must not claim availability before it exists");
+        assert!(s.vnc, "VNC backend is implemented");
+        assert!(s.rdp, "RDP backend is implemented");
         // Progressive is what krdp negotiates without AVC, so it is the codec
         // that matters first.
         assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));

@@ -10,17 +10,22 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
+import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
 import 'keysym.dart';
 
-/// A live VNC session.
+/// A live remote desktop session, VNC or RDP.
 ///
 /// Pixels arrive in a platform texture written by Rust, so nothing about the
 /// framebuffer crosses the bridge. Only lifecycle events come back on a stream,
 /// and only input goes the other way.
-class VncSessionScreen extends StatefulWidget {
-  const VncSessionScreen({required this.host, this.passwordOverride, super.key});
+class RemoteSessionScreen extends StatefulWidget {
+  const RemoteSessionScreen({
+    required this.host,
+    this.passwordOverride,
+    super.key,
+  });
 
   final Host host;
 
@@ -29,10 +34,10 @@ class VncSessionScreen extends StatefulWidget {
   final String? passwordOverride;
 
   @override
-  State<VncSessionScreen> createState() => _VncSessionScreenState();
+  State<RemoteSessionScreen> createState() => _RemoteSessionScreenState();
 }
 
-class _VncSessionScreenState extends State<VncSessionScreen> {
+class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
   final FocusNode _focus = FocusNode();
 
   int? _textureId;
@@ -53,7 +58,9 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
     _events?.cancel();
     final id = _textureId;
     if (id != null) {
-      unawaited(vnc.closeVncSession(textureId: id));
+      if (widget.host.protocol == Protocol.vnc) {
+        unawaited(vnc.closeVncSession(textureId: id));
+      }
       unawaited(tex.disposeTexture(textureId: id));
     }
     _focus.dispose();
@@ -78,23 +85,34 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
 
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
+      final isVnc = widget.host.protocol == Protocol.vnc;
       final request = rust.SessionRequest(
-        protocol: rust.BridgeProtocol.vnc,
+        protocol: isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
         host: host.address,
         port: host.port,
         // VNC authentication is password-only in the common case, but the
         // engine requires a username, so fall back to a placeholder rather
         // than failing validation for a field the protocol ignores.
-        username: (host.username?.isNotEmpty ?? false) ? host.username! : 'vnc',
+        username: (host.username?.isNotEmpty ?? false)
+            ? host.username!
+            : (isVnc ? 'vnc' : ''),
         password: password,
-        authMode: rust.BridgeAuthMode.auto,
+        authMode: switch (host.authMode) {
+          AuthMode.auto => rust.BridgeAuthMode.auto,
+          AuthMode.tlsOnly => rust.BridgeAuthMode.tlsOnly,
+          AuthMode.nla => rust.BridgeAuthMode.nla,
+        },
         width: _remote.width.toInt(),
         height: _remote.height.toInt(),
       );
 
-      _events = vnc
-          .openVncSession(request: request, textureId: id)
-          .listen(_onEvent, onError: (Object e) => _setStatus('$e'));
+      final stream = isVnc
+          ? vnc.openVncSession(request: request, textureId: id)
+          : rdp.openRdpSession(request: request, textureId: id);
+      _events = stream.listen(
+        _onEvent,
+        onError: (Object e) => _setStatus('$e'),
+      );
     } catch (e) {
       _setStatus('$e');
     }
@@ -155,7 +173,9 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
 
   void _sendPointer(Offset local, Size widgetSize) {
     final id = _textureId;
-    if (id == null) return;
+    // RDP input needs its own channel; sending VNC input to an RDP session
+    // would be silently wrong, so it is simply not sent yet.
+    if (id == null || widget.host.protocol != Protocol.vnc) return;
     final p = _toRemote(local, widgetSize);
     unawaited(
       vnc.sendPointer(
@@ -169,7 +189,9 @@ class _VncSessionScreenState extends State<VncSessionScreen> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final id = _textureId;
-    if (id == null) return KeyEventResult.ignored;
+    if (id == null || widget.host.protocol != Protocol.vnc) {
+      return KeyEventResult.ignored;
+    }
     if (event is KeyRepeatEvent) return KeyEventResult.handled;
 
     final keysym = Keysym.forKey(event.logicalKey);

@@ -5,7 +5,23 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+
+# Pinned to IronRDP master rather than crates.io on purpose.
+# The published ironrdp-connector 0.10.0 has no `support_dyn_vc_gfx_protocol`
+# field, so it cannot advertise EGFX, and KDE's krdp refuses any client that
+# does not. Revision b149f500b85124c513646494335fb6cee525d897 is the one the Phase 0 spike validated against a
+# real server.
 [dependencies]
 periscope-core = { path = "../periscope-core" }
 anyhow.workspace = true
 tracing.workspace = true
+ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["connector", "session", "graphics", "pdu", "dvc", "svc", "input"] }
+ironrdp-blocking = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-egfx = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+sspi = { version = "0.21", features = ["network_client"] }
+rustls = "0.23"
+tokio-rustls = "0.26"
+x509-cert = { version = "0.3", features = ["std"] }
