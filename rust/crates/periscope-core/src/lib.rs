@@ -1,0 +1,106 @@
+//! Protocol-agnostic session types shared by every Periscope backend.
+//!
+//! The UI never talks to a protocol crate directly. It drives a [`Session`]
+//! and consumes [`SessionEvent`]s, so RDP, VNC and anything added later are
+//! interchangeable behind one surface.
+
+use std::fmt;
+
+/// Pixel layout of a decoded frame. Backends decode into one of these and the
+/// renderer uploads it to a platform texture without a further copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PixelFormat {
+    Bgra8,
+    Rgba8,
+}
+
+impl PixelFormat {
+    pub const fn bytes_per_pixel(self) -> usize {
+        4
+    }
+}
+
+/// A decoded frame, owned by the backend until handed to the renderer.
+pub struct Frame {
+    pub width: u16,
+    pub height: u16,
+    pub format: PixelFormat,
+    pub data: Vec<u8>,
+}
+
+impl fmt::Debug for Frame {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Frame")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("format", &self.format)
+            .field("bytes", &self.data.len())
+            .finish()
+    }
+}
+
+/// Everything the UI needs to render a connection's lifecycle.
+///
+/// `FirstFrame` exists as its own event deliberately. The Phase 0 spike showed
+/// that a client can complete a handshake, report success and still never
+/// decode anything, so "connected" is not the signal the UI should wait on.
+#[derive(Debug)]
+pub enum SessionEvent {
+    Connecting,
+    Authenticating,
+    Connected { width: u16, height: u16 },
+    FirstFrame,
+    Frame(Frame),
+    Resized { width: u16, height: u16 },
+    Clipboard(String),
+    Disconnected { reason: Option<String> },
+    Error(String),
+}
+
+/// How a backend should authenticate.
+///
+/// Not an implementation detail: krdp 6.7.5 rejects NLA-only clients because it
+/// compares a cleartext password that NLA never supplies, while most servers
+/// expect NLA. The mode therefore has to be per host, not a global default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuthMode {
+    /// Let the backend pick the strongest the server offers.
+    Auto,
+    /// TLS transport, credentials in the client info PDU.
+    TlsOnly,
+    /// CredSSP / NLA.
+    Nla,
+}
+
+#[derive(Debug, Clone)]
+pub struct Credentials {
+    pub username: String,
+    pub password: String,
+    pub domain: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ConnectionConfig {
+    pub host: String,
+    pub port: u16,
+    pub credentials: Credentials,
+    pub auth_mode: AuthMode,
+    /// Requested size. Servers may override it; krdp always does.
+    pub desktop_size: (u16, u16),
+}
+
+/// A live connection to one host.
+pub trait Session: Send {
+    fn connect(&mut self, config: &ConnectionConfig) -> anyhow::Result<()>;
+    fn poll_event(&mut self) -> Option<SessionEvent>;
+    fn disconnect(&mut self) -> anyhow::Result<()>;
+}
+
+/// Pluggable video decode, so H.264 can be added per platform later without
+/// touching the protocol crates. krdp negotiates RemoteFX Progressive by
+/// default, so AVC is an optimisation for Windows and AVD hosts, not a
+/// prerequisite.
+pub trait VideoDecoder: Send {
+    fn decode(&mut self, payload: &[u8]) -> anyhow::Result<Option<Frame>>;
+    fn codec_name(&self) -> &'static str;
+}
