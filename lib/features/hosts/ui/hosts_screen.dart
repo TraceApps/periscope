@@ -4,6 +4,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
+import '../../terminal/ssh_screen.dart';
 import 'host_editor.dart';
 import 'host_tile.dart';
 
@@ -95,9 +96,25 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
-  void _connect(Host host) {
-    // Sessions arrive with the protocol backends. Until then be explicit
-    // rather than opening a screen that cannot do anything.
+  Future<void> _connect(Host host) async {
+    if (host.protocol == Protocol.ssh) {
+      if (host.username == null || host.username!.isEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Set a username on this host first')),
+          );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => SshScreen(host: host)),
+      );
+      return;
+    }
+
+    // VNC and RDP arrive with the Rust protocol core. Say so rather than
+    // opening a screen that cannot do anything.
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

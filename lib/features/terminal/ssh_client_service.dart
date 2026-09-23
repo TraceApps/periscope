@@ -1,0 +1,142 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dartssh2/dartssh2.dart';
+
+import 'known_hosts.dart';
+
+/// Outcome of trying to open an SSH shell, so the UI can explain itself rather
+/// than surfacing a raw exception.
+sealed class SshConnectResult {
+  const SshConnectResult();
+}
+
+class SshConnected extends SshConnectResult {
+  const SshConnected(this.client, this.shell);
+
+  final SSHClient client;
+  final SSHSession shell;
+}
+
+/// First time we have seen this endpoint. The user must accept the fingerprint
+/// before we will connect.
+class SshHostKeyUnknown extends SshConnectResult {
+  const SshHostKeyUnknown({required this.endpoint, required this.fingerprint});
+
+  final String endpoint;
+  final String fingerprint;
+}
+
+/// The key changed since we last connected. This is either a rebuilt server or
+/// an attack, and the two are indistinguishable from here, so it is never
+/// resolved silently.
+class SshHostKeyChanged extends SshConnectResult {
+  const SshHostKeyChanged({
+    required this.endpoint,
+    required this.expected,
+    required this.actual,
+  });
+
+  final String endpoint;
+  final String expected;
+  final String actual;
+}
+
+class SshNeedsPassword extends SshConnectResult {
+  const SshNeedsPassword();
+}
+
+class SshFailed extends SshConnectResult {
+  const SshFailed(this.message);
+
+  final String message;
+}
+
+/// Opens interactive SSH shells with real host key verification.
+///
+/// `onVerifyHostKey` must answer synchronously, so the trust decision cannot be
+/// made mid-handshake. Instead the known-hosts file is consulted synchronously
+/// during the handshake; an unknown or changed key aborts the connection and is
+/// reported back, and the UI re-attempts once the user has accepted it.
+class SshClientService {
+  const SshClientService();
+
+  Future<SshConnectResult> connect({
+    required String host,
+    required int port,
+    required String username,
+    required KnownHosts knownHosts,
+    String? password,
+    int columns = 80,
+    int rows = 24,
+  }) async {
+    await knownHosts.load();
+    final endpoint = '$host:$port';
+    final expected = knownHosts.fingerprintFor(endpoint);
+
+    String? seenFingerprint;
+    var rejected = false;
+
+    SSHClient? client;
+    try {
+      final socket = await SSHSocket.connect(
+        host,
+        port,
+        timeout: const Duration(seconds: 12),
+      );
+
+      client = SSHClient(
+        socket,
+        username: username,
+        onPasswordRequest: () => password ?? '',
+        onVerifyHostKey: (type, fingerprint) {
+          // dartssh2 hands over the OpenSSH-style fingerprint as UTF-8 bytes
+          // of `SHA256:<base64>`, not a String.
+          final printable = utf8.decode(fingerprint, allowMalformed: true);
+          seenFingerprint = printable;
+          if (expected == null || expected != printable) {
+            rejected = true;
+            return false;
+          }
+          return true;
+        },
+      );
+
+      await client.authenticated;
+
+      final shell = await client.shell(
+        pty: SSHPtyConfig(width: columns, height: rows),
+      );
+      return SshConnected(client, shell);
+    } catch (e) {
+      client?.close();
+
+      // A rejected host key surfaces as a generic handshake error, so classify
+      // it from what the callback recorded rather than from the exception.
+      if (rejected && seenFingerprint != null) {
+        if (expected == null) {
+          return SshHostKeyUnknown(
+            endpoint: endpoint,
+            fingerprint: seenFingerprint!,
+          );
+        }
+        return SshHostKeyChanged(
+          endpoint: endpoint,
+          expected: expected,
+          actual: seenFingerprint!,
+        );
+      }
+
+      if (e is SSHAuthFailError || e is SSHAuthAbortError) {
+        return (password == null || password.isEmpty)
+            ? const SshNeedsPassword()
+            : const SshFailed('Authentication failed');
+      }
+      return SshFailed(e.toString());
+    }
+  }
+}
+
+/// Decodes shell output without throwing on partial sequences, which happen
+/// routinely when a multi-byte character straddles a packet boundary.
+const Utf8Decoder terminalDecoder = Utf8Decoder(allowMalformed: true);
