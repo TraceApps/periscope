@@ -68,6 +68,17 @@ otherwise, which leaves the connection encrypted but unauthenticated. Periscope
 keeps its own known-hosts file, prompts on first contact, and refuses to
 silently accept a changed key. A damaged known-hosts file fails closed.
 
+**RDP certificates are pinned.** Remote desktop servers nearly always sign
+their own certificates, so there is no authority to check them against, and
+most clients either accept anything or nag on every connection. Periscope asks
+once, shows the SHA-256 fingerprint, and remembers the answer per host and
+port; a different certificate later is called out as a change. The question is
+asked after the TLS handshake and before any credentials are sent, so declining
+means the server never sees the password, and a test proves it. The handshake
+signatures are verified properly: a pin is only meaningful if the server has to
+hold the certificate's private key. For krdp, compare against
+`openssl x509 -in ~/.local/share/krdpserver/krdp.crt -noout -fingerprint -sha256`.
+
 **Passwords are not in the config file.** `hosts.json` is plain text by design so
 it can be read, diffed and backed up. Secrets live in the platform keychain.
 

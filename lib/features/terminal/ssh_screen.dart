@@ -8,6 +8,7 @@ import 'package:xterm/xterm.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/trust_dialog.dart';
 import '../../core/widgets/password_field.dart';
 import '../hosts/model/host.dart';
 import 'known_hosts.dart';
@@ -91,12 +92,16 @@ class _SshScreenState extends State<SshScreen> {
         if (mounted) setState(() => _connected = true);
 
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
-        final accept = await _confirmHostKey(
+        final accept = await showTrustDialog(
+          context,
           title: 'Unknown Host Key',
-          body: 'Periscope has not connected to $ep before. Accept this key?',
-          fingerprint: fp,
+          body:
+              'Periscope has not connected to $ep before. Check that this '
+              'matches the host\'s key before accepting it.',
+          details: <(String, String)>[('Fingerprint', fp)],
+          acceptLabel: 'Accept',
         );
-        if (accept == true) {
+        if (accept) {
           await _knownHosts.trust(ep, fp);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
@@ -108,16 +113,18 @@ class _SshScreenState extends State<SshScreen> {
         expected: final was,
         actual: final now,
       ):
-        final accept = await _confirmHostKey(
+        final accept = await showTrustDialog(
+          context,
           title: 'Host Key Changed',
           body:
               'The key for $ep is not the one previously accepted. This can '
               'mean the server was rebuilt, or that the connection is being '
               'intercepted. Only continue if you know why it changed.',
-          fingerprint: 'was  $was\nnow  $now',
+          details: <(String, String)>[('Previous', was), ('Now', now)],
+          acceptLabel: 'Accept New Key',
           danger: true,
         );
-        if (accept == true) {
+        if (accept) {
           await _knownHosts.trust(ep, now);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
@@ -155,65 +162,6 @@ class _SshScreenState extends State<SshScreen> {
         _state = 'Session Closed';
       });
     });
-  }
-
-  Future<bool?> _confirmHostKey({
-    required String title,
-    required String body,
-    required String fingerprint,
-    bool danger = false,
-  }) {
-    final c = PsColors.of(context);
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: <Widget>[
-            Icon(
-              danger ? Icons.warning_amber_rounded : Icons.key_outlined,
-              color: danger ? c.danger : c.textSecondary,
-              size: 20,
-            ),
-            const SizedBox(width: Tk.s2),
-            Expanded(child: Text(title)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(body, style: Theme.of(ctx).textTheme.bodyMedium),
-            const SizedBox(height: Tk.s3),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(Tk.s3),
-              decoration: BoxDecoration(
-                color: c.mono,
-                borderRadius: BorderRadius.circular(Tk.radius),
-                border: Border.all(color: c.border),
-              ),
-              child: SelectableText(
-                fingerprint,
-                style: monoStyle(ctx, size: 11.5),
-              ),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: danger
-                ? FilledButton.styleFrom(backgroundColor: c.danger)
-                : null,
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(danger ? 'Accept New Key' : 'Accept'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<String?> _promptPassword() {

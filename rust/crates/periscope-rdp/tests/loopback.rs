@@ -7,18 +7,19 @@
 
 use std::net::{SocketAddr, TcpListener};
 use std::num::{NonZeroU16, NonZeroUsize};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use ironrdp::server::{
-    BitmapUpdate, Credentials, DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat,
-    RdpServer, RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult,
-    TlsIdentityCtx,
+    BitmapUpdate, CredentialDecision, CredentialValidationError, CredentialValidator, Credentials,
+    DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat, RdpServer,
+    RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult, TlsIdentityCtx,
 };
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
-use periscope_rdp::{RdpInput, RdpUpdate, run_session};
+use periscope_rdp::{CERTIFICATE_REJECTED, RdpInput, RdpUpdate, ServerCertificate, run_session};
 
 const WIDTH: u16 = 640;
 const HEIGHT: u16 = 480;
@@ -162,13 +163,18 @@ fn free_port() -> u16 {
         .port()
 }
 
-fn write_identity(dir: &std::path::Path) -> TlsIdentityCtx {
+fn write_identity(dir: &std::path::Path) -> (TlsIdentityCtx, String) {
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
     let cert_path = dir.join("cert.pem");
     let key_path = dir.join("key.pem");
     std::fs::write(&cert_path, cert.cert.pem()).unwrap();
     std::fs::write(&key_path, cert.signing_key.serialize_pem()).unwrap();
-    TlsIdentityCtx::init_from_paths(&cert_path, &key_path).unwrap()
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, cert.cert.der());
+    let sha256 = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    (
+        TlsIdentityCtx::init_from_paths(&cert_path, &key_path).unwrap(),
+        sha256,
+    )
 }
 
 fn wait_for(deadline: Duration, mut done: impl FnMut() -> bool) -> bool {
@@ -182,21 +188,55 @@ fn wait_for(deadline: Duration, mut done: impl FnMut() -> bool) -> bool {
     done()
 }
 
-#[test]
-fn renders_red_and_delivers_input() {
-    // RUST_LOG=debug shows both ends of the handshake when this fails.
+/// Counts every credential check, so a test can prove none happened.
+struct CountingValidator(Arc<AtomicUsize>);
+
+#[async_trait::async_trait]
+impl CredentialValidator for CountingValidator {
+    async fn validate(
+        &self,
+        credentials: &Credentials,
+    ) -> Result<CredentialDecision, CredentialValidationError> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(
+            if credentials.username == USER && credentials.password == PASSWORD {
+                CredentialDecision::Accept
+            } else {
+                CredentialDecision::Reject
+            },
+        )
+    }
+}
+
+struct TestServer {
+    addr: SocketAddr,
+    sha256: String,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    credential_checks: Arc<AtomicUsize>,
+    dir: std::path::PathBuf,
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn start_server(tag: &str) -> TestServer {
+    // RUST_LOG=debug shows both ends of the handshake when a test fails.
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .with_test_writer()
         .try_init();
-    let dir = std::env::temp_dir().join(format!("periscope-loopback-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("periscope-loopback-{}-{tag}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let identity = write_identity(&dir);
+    let (identity, sha256) = write_identity(&dir);
 
-    let port = free_port();
-    let addr: SocketAddr = ([127, 0, 0, 1], port).into();
+    let addr: SocketAddr = ([127, 0, 0, 1], free_port()).into();
     let recorder = Recorder::default();
     let seen = recorder.0.clone();
+    let credential_checks = Arc::new(AtomicUsize::new(0));
+    let validator = CountingValidator(credential_checks.clone());
 
     // The server future holds an Rc, so it runs on a thread of its own with a
     // single-threaded runtime rather than on a shared pool.
@@ -211,12 +251,8 @@ fn renders_red_and_delivers_input() {
                 .with_tls(identity.make_acceptor().unwrap())
                 .with_input_handler(recorder)
                 .with_display_handler(RedDesktop)
+                .with_credential_validator(Some(Arc::new(validator)))
                 .build();
-            server.set_credentials(Some(Credentials {
-                username: USER.to_owned(),
-                password: PASSWORD.to_owned(),
-                domain: None,
-            }));
             let _ = server.run().await;
         });
     });
@@ -230,9 +266,34 @@ fn renders_red_and_delivers_input() {
         "server never started listening"
     );
 
+    TestServer {
+        addr,
+        sha256,
+        seen,
+        credential_checks,
+        dir,
+    }
+}
+
+struct Client {
+    capture: Arc<Capture>,
+    updates: Arc<Mutex<Vec<String>>>,
+    prompts: Arc<Mutex<Vec<ServerCertificate>>>,
+    tx: std::sync::mpsc::Sender<RdpInput>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Client {
+    fn has(&self, update: &RdpUpdate) -> bool {
+        let want = format!("{update:?}");
+        self.updates.lock().unwrap().contains(&want)
+    }
+}
+
+fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
     let config = ConnectionConfig {
         host: "127.0.0.1".to_owned(),
-        port,
+        port: server.addr.port(),
         credentials: periscope_core::Credentials {
             username: USER.to_owned(),
             password: PASSWORD.to_owned(),
@@ -240,37 +301,68 @@ fn renders_red_and_delivers_input() {
         },
         auth_mode: AuthMode::TlsOnly,
         desktop_size: (WIDTH, HEIGHT),
+        certificate_pin: pin,
     };
 
     let capture = Arc::new(Capture::default());
     let sink: Arc<dyn FrameSink> = capture.clone();
     let updates = Arc::new(Mutex::new(Vec::<String>::new()));
-    let log = updates.clone();
+    let prompts = Arc::new(Mutex::new(Vec::<ServerCertificate>::new()));
     let (tx, rx) = channel::<RdpInput>();
 
-    let client = std::thread::spawn(move || {
+    let log = updates.clone();
+    let asked = prompts.clone();
+    let thread = std::thread::spawn(move || {
         run_session(
             &config,
             sink,
             |u| log.lock().unwrap().push(format!("{u:?}")),
+            |cert| {
+                asked.lock().unwrap().push(cert.clone());
+                accept
+            },
             rx,
         );
     });
 
-    let first_frame = || {
-        updates
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|u| u == &format!("{:?}", RdpUpdate::FirstFrame))
-    };
+    Client {
+        capture,
+        updates,
+        prompts,
+        tx,
+        thread,
+    }
+}
+
+fn wait_for_exit(client: &Client) -> bool {
+    wait_for(Duration::from_secs(10), || client.thread.is_finished())
+}
+
+#[test]
+fn renders_red_and_delivers_input() {
+    let server = start_server("input");
+    let client = connect(&server, None, true);
+    let seen = server.seen.clone();
+    let tx = client.tx.clone();
     assert!(
-        wait_for(Duration::from_secs(15), first_frame),
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
         "no first frame; updates: {:?}",
-        updates.lock().unwrap()
+        client.updates.lock().unwrap()
     );
 
-    let centre = capture.centre_pixel();
+    // An unpinned server is asked about once, with the certificate it
+    // actually presented.
+    let prompts = client.prompts.lock().unwrap().clone();
+    assert_eq!(prompts.len(), 1);
+    assert_eq!(prompts[0].sha256, server.sha256);
+    assert!(
+        prompts[0].subject.contains("rcgen"),
+        "subject {}",
+        prompts[0].subject
+    );
+
+    let centre = client.capture.centre_pixel();
     assert_eq!(&centre[..3], &[255, 0, 0], "expected red, got {centre:?}");
 
     tx.send(RdpInput::PointerMove { x: 100, y: 50 }).unwrap();
@@ -327,14 +419,45 @@ fn renders_red_and_delivers_input() {
 
     // Dropping the sender is how the UI closes a session.
     drop(tx);
-    let start = Instant::now();
-    while !client.is_finished() && start.elapsed() < Duration::from_secs(5) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    assert!(
-        client.is_finished(),
-        "session did not exit after the input channel closed"
-    );
+    drop(client.tx);
+    let done = wait_for(Duration::from_secs(5), || client.thread.is_finished());
+    assert!(done, "session did not exit after the input channel closed");
+}
 
-    let _ = std::fs::remove_dir_all(&dir);
+#[test]
+fn a_pinned_certificate_connects_without_asking() {
+    let server = start_server("pinned");
+    // Upper case and colons, as `openssl x509 -fingerprint` prints it.
+    let pasted = server
+        .sha256
+        .as_bytes()
+        .chunks(2)
+        .map(|p| std::str::from_utf8(p).unwrap().to_ascii_uppercase())
+        .collect::<Vec<_>>()
+        .join(":");
+    let client = connect(&server, Some(pasted), false);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    assert!(client.prompts.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_rejected_certificate_never_receives_credentials() {
+    let server = start_server("rejected");
+    // A pin that does not match, as after a certificate change.
+    let client = connect(&server, Some("00".repeat(32)), false);
+    assert!(wait_for_exit(&client), "session did not end");
+    assert!(
+        client.has(&RdpUpdate::Error(CERTIFICATE_REJECTED.to_owned())),
+        "updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    assert_eq!(client.prompts.lock().unwrap().len(), 1);
+    // Give a misbehaving client time to have sent them anyway.
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(server.credential_checks.load(Ordering::SeqCst), 0);
 }

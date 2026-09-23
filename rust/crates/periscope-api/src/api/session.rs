@@ -43,6 +43,8 @@ pub struct SessionRequest {
     pub auth_mode: BridgeAuthMode,
     pub width: u16,
     pub height: u16,
+    /// SHA-256 of the certificate the user trusted before, if any.
+    pub certificate_pin: Option<String>,
 }
 
 impl SessionRequest {
@@ -57,6 +59,7 @@ impl SessionRequest {
             },
             auth_mode: self.auth_mode.into(),
             desktop_size: (self.width, self.height),
+            certificate_pin: self.certificate_pin.clone(),
         }
     }
 }
@@ -76,6 +79,17 @@ pub enum BridgeEvent {
     Clipboard { text: String },
     Disconnected { reason: Option<String> },
     Error { message: String },
+    /// The server's certificate is not the pinned one. The session is paused
+    /// before sending credentials until Dart answers with
+    /// `answer_rdp_certificate`.
+    Certificate {
+        sha256: String,
+        subject: String,
+        issuer: String,
+        not_after: String,
+        /// What was pinned before; `None` on first contact.
+        previous: Option<String>,
+    },
 }
 
 /// Which protocol backends are compiled in and usable.
@@ -136,6 +150,7 @@ mod tests {
             auth_mode: BridgeAuthMode::TlsOnly,
             width: 1920,
             height: 1080,
+            certificate_pin: None,
         }
     }
 

@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 use periscope_rdp::{RdpInput, RdpUpdate, run_session};
 
@@ -19,6 +20,16 @@ fn sessions() -> &'static Mutex<HashMap<i64, Sender<RdpInput>>> {
     static SESSIONS: OnceLock<Mutex<HashMap<i64, Sender<RdpInput>>>> = OnceLock::new();
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
+
+/// Sessions paused on a certificate question, waiting for Dart's answer.
+fn prompts() -> &'static Mutex<HashMap<i64, Sender<bool>>> {
+    static PROMPTS: OnceLock<Mutex<HashMap<i64, Sender<bool>>>> = OnceLock::new();
+    PROMPTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// How long a session waits for the user to decide about a certificate.
+/// Long enough to go and compare the fingerprint on the host itself.
+const CERTIFICATE_DECISION_TIMEOUT: Duration = Duration::from_secs(300);
 
 fn to_bridge(update: RdpUpdate) -> BridgeEvent {
     match update {
@@ -46,20 +57,41 @@ pub fn open_rdp_session(
 
     let (tx, rx) = channel::<RdpInput>();
     sessions().lock().unwrap().insert(texture_id, tx);
+    let previous = request.certificate_pin.clone();
 
     std::thread::Builder::new()
         .name(format!("periscope-rdp-{texture_id}"))
         .spawn(move || {
+            let events = sink.clone();
             run_session(
                 &config,
                 frame_sink,
                 |update| {
                     // A closed stream means Dart dropped the session.
-                    let _ = sink.add(to_bridge(update));
+                    let _ = events.add(to_bridge(update));
+                },
+                |certificate| {
+                    let (answer_tx, answer_rx) = channel::<bool>();
+                    prompts().lock().unwrap().insert(texture_id, answer_tx);
+                    let asked = sink.add(BridgeEvent::Certificate {
+                        sha256: certificate.sha256.clone(),
+                        subject: certificate.subject.clone(),
+                        issuer: certificate.issuer.clone(),
+                        not_after: certificate.not_after.clone(),
+                        previous: previous.clone(),
+                    });
+                    // No answer, a closed session or a timeout all mean no.
+                    let trusted = asked.is_ok()
+                        && answer_rx
+                            .recv_timeout(CERTIFICATE_DECISION_TIMEOUT)
+                            .unwrap_or(false);
+                    prompts().lock().unwrap().remove(&texture_id);
+                    trusted
                 },
                 rx,
             );
             sessions().lock().unwrap().remove(&texture_id);
+            prompts().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
 
@@ -99,8 +131,20 @@ pub fn send_rdp_unicode(texture_id: i64, codepoint: u32, down: bool) -> Result<(
     send(texture_id, RdpInput::Unicode { codepoint, down })
 }
 
-/// Ends a session. Dropping the sender is what stops the session thread.
+/// Answers a `BridgeEvent::Certificate` question.
+pub fn answer_rdp_certificate(texture_id: i64, trust: bool) -> Result<(), String> {
+    let tx = prompts()
+        .lock()
+        .unwrap()
+        .remove(&texture_id)
+        .ok_or_else(|| "no certificate question is waiting".to_owned())?;
+    tx.send(trust).map_err(|_| "session has ended".to_owned())
+}
+
+/// Ends a session. Dropping the senders is what stops the session thread,
+/// including one paused on a certificate question.
 pub fn close_rdp_session(texture_id: i64) -> Result<(), String> {
     sessions().lock().unwrap().remove(&texture_id);
+    prompts().lock().unwrap().remove(&texture_id);
     Ok(())
 }

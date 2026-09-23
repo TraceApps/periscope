@@ -95,6 +95,9 @@ Widget _startupScreen() {
       ),
       passwordOverride:
           env['PERISCOPE_TEST_PASSWORD'] ?? env['PERISCOPE_VNC_PASSWORD'] ?? '',
+      // A scripted run has nobody to answer the certificate question. It
+      // trusts only when told to, and prints what it trusted.
+      autoTrustCertificate: env['PERISCOPE_TEST_TRUST_CERT'] == '1',
     );
   }
 

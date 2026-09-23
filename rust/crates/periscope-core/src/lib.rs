@@ -87,6 +87,9 @@ pub struct ConnectionConfig {
     pub auth_mode: AuthMode,
     /// Requested size. Servers may override it; krdp always does.
     pub desktop_size: (u16, u16),
+    /// SHA-256 of the server certificate the user has already trusted, as
+    /// lowercase hex. Only meaningful for protocols that run over TLS.
+    pub certificate_pin: Option<String>,
 }
 
 /// A live connection to one host.

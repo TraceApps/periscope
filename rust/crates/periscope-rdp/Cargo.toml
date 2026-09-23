@@ -25,6 +25,8 @@ sspi = { version = "0.21", features = ["network_client"] }
 rustls = "0.23"
 tokio-rustls = "0.26"
 x509-cert = { version = "0.3", features = ["std"] }
+# Already the rustls crypto provider; used directly for certificate fingerprints.
+aws-lc-rs = "1"
 
 [dev-dependencies]
 # A real in-process RDP server for the loopback test, pinned to the same

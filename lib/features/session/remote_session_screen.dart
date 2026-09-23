@@ -9,11 +9,13 @@ import 'package:irondash_engine_context/irondash_engine_context.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/trust_dialog.dart';
 import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
+import '../terminal/known_hosts.dart';
 import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
@@ -31,6 +33,7 @@ class RemoteSessionScreen extends StatefulWidget {
   const RemoteSessionScreen({
     required this.host,
     this.passwordOverride,
+    this.autoTrustCertificate = false,
     super.key,
   });
 
@@ -39,6 +42,9 @@ class RemoteSessionScreen extends StatefulWidget {
   /// Bypasses the keychain. Only used by the scripted connectivity test, where
   /// there is no keychain to read from.
   final String? passwordOverride;
+
+  /// Trusts any certificate without asking. Only for the scripted test run.
+  final bool autoTrustCertificate;
 
   @override
   State<RemoteSessionScreen> createState() => _RemoteSessionScreenState();
@@ -56,6 +62,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   StreamSubscription<rust.BridgeEvent>? _events;
   String _status = 'Connecting';
   bool _hasFrame = false;
+
+  /// The session has ended, one way or another, and can be reconnected.
+  bool _ended = false;
+
+  final KnownHosts _certificates = KnownHosts.certificates();
+
+  /// Set when the user has just trusted a certificate. Some servers give up
+  /// on a client that takes a while to decide, so a failure right after is
+  /// retried once, this time with the certificate already pinned.
+  bool _retryAfterTrust = false;
 
   final DesktopView _viewport = DesktopView(
     remote: const Size(1024, 768),
@@ -92,12 +108,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _touch.dispose();
+    _teardown();
+    _latch.dispose();
+    _focus.dispose();
+    _imeFocus.dispose();
+    super.dispose();
+  }
+
+  // Connection ---------------------------------------------------------------
+
+  String get _endpoint => '${widget.host.address}:${widget.host.port}';
+
+  /// Ends the current session and releases its texture.
+  void _teardown() {
     // Let go of latched modifiers before the session goes, or a reconnect
     // would find Ctrl still held on the remote.
-    _latch
-      ..clear()
-      ..dispose();
+    _latch.sender = null;
     _events?.cancel();
+    _events = null;
     final id = _textureId;
     if (id != null) {
       // Closing drops the input channel, which is what ends the session
@@ -109,12 +137,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       }
       unawaited(tex.disposeTexture(textureId: id));
     }
-    _focus.dispose();
-    _imeFocus.dispose();
-    super.dispose();
+    _textureId = null;
+    _input = null;
   }
 
-  // Connection ---------------------------------------------------------------
+  void _reconnect() {
+    _teardown();
+    setState(() {
+      _hasFrame = false;
+      _ended = false;
+      _status = 'Connecting';
+    });
+    unawaited(_connect());
+  }
 
   Future<void> _connect() async {
     final host = widget.host;
@@ -140,6 +175,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
+      await _certificates.load();
+      if (!mounted) return;
       final request = rust.SessionRequest(
         protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
         host: host.address,
@@ -158,6 +195,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         },
         width: remote.width.toInt(),
         height: remote.height.toInt(),
+        certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
       );
 
       final stream = _isVnc
@@ -169,6 +207,60 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       );
     } catch (e) {
       _setStatus('$e');
+      if (mounted) setState(() => _ended = true);
+    }
+  }
+
+  Future<void> _onCertificate(rust.BridgeEvent_Certificate cert) async {
+    final id = _textureId;
+    if (id == null) return;
+    _setStatus('Verifying certificate');
+    if (widget.autoTrustCertificate) {
+      debugPrint('SESSIONCERT trusted ${cert.sha256} ${cert.subject}');
+      await rdp.answerRdpCertificate(textureId: id, trust: true);
+      return;
+    }
+    final previous = cert.previous;
+    final details = <(String, String)>[
+      if (previous != null)
+        ('Previous Fingerprint', formatFingerprint(previous)),
+      (
+        previous == null ? 'SHA-256 Fingerprint' : 'New Fingerprint',
+        formatFingerprint(cert.sha256),
+      ),
+      ('Subject', cert.subject),
+      if (cert.issuer != cert.subject) ('Issuer', cert.issuer),
+      ('Expires', cert.notAfter),
+    ];
+    final trusted = await showTrustDialog(
+      context,
+      title: previous == null ? 'Verify Certificate' : 'Certificate Changed',
+      body: previous == null
+          ? 'This is the first connection to $_endpoint. Remote desktop '
+                'servers usually sign their own certificates, so check this '
+                'fingerprint against the one on the host before trusting it. '
+                'Nothing has been sent to the server yet.'
+          : 'The certificate for $_endpoint is not the one trusted before. '
+                'Servers sometimes renew their certificates, and someone '
+                'intercepting the connection would also present a different '
+                'one. Only trust it if you know why it changed.',
+      details: details,
+      acceptLabel: previous == null
+          ? 'Trust and Connect'
+          : 'Trust New Certificate',
+      danger: previous != null,
+    );
+    if (!mounted || _textureId != id) return;
+    if (trusted) {
+      await _certificates.trust(_endpoint, cert.sha256);
+      _retryAfterTrust = true;
+      _setStatus('Authenticating');
+    }
+    try {
+      await rdp.answerRdpCertificate(textureId: id, trust: trusted);
+    } catch (_) {
+      // The session gave up waiting; the error event explains it, and a
+      // trusted certificate is retried from there.
     }
   }
 
@@ -201,6 +293,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_FirstFrame():
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
+        _retryAfterTrust = false;
         setState(() {
           _hasFrame = true;
           _status = 'Connected';
@@ -212,13 +305,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         setState(() {
           _hasFrame = false;
+          _ended = true;
           _status = reason == null ? 'Disconnected' : 'Disconnected: $reason';
         });
       case rust.BridgeEvent_Error(:final message):
+        if (_retryAfterTrust) {
+          _retryAfterTrust = false;
+          _reconnect();
+          return;
+        }
         setState(() {
           _hasFrame = false;
-          _status = message;
+          _ended = true;
+          _status = message == 'certificate not trusted'
+              ? 'Certificate not trusted. Nothing was sent to the server.'
+              : message;
         });
+      case final rust.BridgeEvent_Certificate cert:
+        unawaited(_onCertificate(cert));
     }
   }
 
@@ -606,10 +710,36 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.all(Tk.s5),
-                            child: Text(
-                              _status,
-                              textAlign: TextAlign.center,
-                              style: monoStyle(context, size: 13),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  _status,
+                                  textAlign: TextAlign.center,
+                                  style: monoStyle(context, size: 13),
+                                ),
+                                if (_ended) ...<Widget>[
+                                  const SizedBox(height: Tk.s4),
+                                  Wrap(
+                                    spacing: Tk.s2,
+                                    children: <Widget>[
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(context).maybePop(),
+                                        child: const Text('Close'),
+                                      ),
+                                      FilledButton.icon(
+                                        onPressed: _reconnect,
+                                        icon: const Icon(
+                                          Icons.refresh,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Reconnect'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ),

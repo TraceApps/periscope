@@ -4,15 +4,26 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Remembers which host key we have accepted for each endpoint.
+/// Remembers which server identity we have accepted for each endpoint: SSH
+/// host keys, and (in a separate file) RDP certificate fingerprints.
 ///
 /// This is what makes SSH meaningful. `dartssh2` accepts any key unless told
 /// otherwise, so without this the connection is encrypted but unauthenticated
 /// and a machine-in-the-middle is undetectable.
 class KnownHosts {
-  KnownHosts({@visibleForTesting this.directoryOverride});
+  KnownHosts({
+    @visibleForTesting this.directoryOverride,
+    this.fileName = 'known_hosts.json',
+  });
 
-  static const _fileName = 'known_hosts.json';
+  /// RDP certificates live apart from SSH keys: the same host:port never
+  /// serves both, but mixing them would make either file harder to audit.
+  factory KnownHosts.certificates({Directory? directoryOverride}) => KnownHosts(
+    directoryOverride: directoryOverride,
+    fileName: 'known_certificates.json',
+  );
+
+  final String fileName;
 
   @visibleForTesting
   final Directory? directoryOverride;
@@ -23,7 +34,7 @@ class KnownHosts {
   Future<File> _file() async {
     final dir = directoryOverride ?? await getApplicationSupportDirectory();
     if (!dir.existsSync()) dir.createSync(recursive: true);
-    return File('${dir.path}${Platform.pathSeparator}$_fileName');
+    return File('${dir.path}${Platform.pathSeparator}$fileName');
   }
 
   Future<void> load() async {

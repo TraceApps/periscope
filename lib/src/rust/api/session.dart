@@ -78,6 +78,19 @@ sealed class BridgeEvent with _$BridgeEvent {
       BridgeEvent_Disconnected;
   const factory BridgeEvent.error({required String message}) =
       BridgeEvent_Error;
+
+  /// The server's certificate is not the pinned one. The session is paused
+  /// before sending credentials until Dart answers with
+  /// `answer_rdp_certificate`.
+  const factory BridgeEvent.certificate({
+    required String sha256,
+    required String subject,
+    required String issuer,
+    required String notAfter,
+
+    /// What was pinned before; `None` on first contact.
+    String? previous,
+  }) = BridgeEvent_Certificate;
 }
 
 /// Which backend to open a session with.
@@ -94,6 +107,9 @@ class SessionRequest {
   final int width;
   final int height;
 
+  /// SHA-256 of the certificate the user trusted before, if any.
+  final String? certificatePin;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -103,6 +119,7 @@ class SessionRequest {
     required this.authMode,
     required this.width,
     required this.height,
+    this.certificatePin,
   });
 
   @override
@@ -114,7 +131,8 @@ class SessionRequest {
       password.hashCode ^
       authMode.hashCode ^
       width.hashCode ^
-      height.hashCode;
+      height.hashCode ^
+      certificatePin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -128,5 +146,6 @@ class SessionRequest {
           password == other.password &&
           authMode == other.authMode &&
           width == other.width &&
-          height == other.height;
+          height == other.height &&
+          certificatePin == other.certificatePin;
 }

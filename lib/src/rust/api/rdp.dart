@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `send`, `sessions`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `prompts`, `send`, `sessions`, `to_bridge`
 
 /// Opens an RDP session rendering into `texture_id`.
 Stream<BridgeEvent> openRdpSession({
@@ -75,6 +75,16 @@ Future<void> sendRdpUnicode({
   down: down,
 );
 
-/// Ends a session. Dropping the sender is what stops the session thread.
+/// Answers a `BridgeEvent::Certificate` question.
+Future<void> answerRdpCertificate({
+  required PlatformInt64 textureId,
+  required bool trust,
+}) => RustLib.instance.api.crateApiRdpAnswerRdpCertificate(
+  textureId: textureId,
+  trust: trust,
+);
+
+/// Ends a session. Dropping the senders is what stops the session thread,
+/// including one paused on a certificate question.
 Future<void> closeRdpSession({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiRdpCloseRdpSession(textureId: textureId);

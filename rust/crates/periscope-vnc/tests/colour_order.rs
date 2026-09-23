@@ -64,6 +64,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         },
         auth_mode: AuthMode::Auto,
         desktop_size: (640, 480),
+        certificate_pin: None,
     };
 
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();

@@ -56,7 +56,7 @@ extension BridgeEventPatterns on BridgeEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,TResult Function( BridgeEvent_Certificate value)?  certificate,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -67,7 +67,8 @@ return firstFrame(_that);case BridgeEvent_Resized() when resized != null:
 return resized(_that);case BridgeEvent_Clipboard() when clipboard != null:
 return clipboard(_that);case BridgeEvent_Disconnected() when disconnected != null:
 return disconnected(_that);case BridgeEvent_Error() when error != null:
-return error(_that);case _:
+return error(_that);case BridgeEvent_Certificate() when certificate != null:
+return certificate(_that);case _:
   return orElse();
 
 }
@@ -85,7 +86,7 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,required TResult Function( BridgeEvent_Certificate value)  certificate,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
@@ -96,7 +97,8 @@ return firstFrame(_that);case BridgeEvent_Resized():
 return resized(_that);case BridgeEvent_Clipboard():
 return clipboard(_that);case BridgeEvent_Disconnected():
 return disconnected(_that);case BridgeEvent_Error():
-return error(_that);}
+return error(_that);case BridgeEvent_Certificate():
+return certificate(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -110,7 +112,7 @@ return error(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,TResult? Function( BridgeEvent_Certificate value)?  certificate,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -121,7 +123,8 @@ return firstFrame(_that);case BridgeEvent_Resized() when resized != null:
 return resized(_that);case BridgeEvent_Clipboard() when clipboard != null:
 return clipboard(_that);case BridgeEvent_Disconnected() when disconnected != null:
 return disconnected(_that);case BridgeEvent_Error() when error != null:
-return error(_that);case _:
+return error(_that);case BridgeEvent_Certificate() when certificate != null:
+return certificate(_that);case _:
   return null;
 
 }
@@ -138,7 +141,7 @@ return error(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -148,7 +151,8 @@ return firstFrame();case BridgeEvent_Resized() when resized != null:
 return resized(_that.width,_that.height);case BridgeEvent_Clipboard() when clipboard != null:
 return clipboard(_that.text);case BridgeEvent_Disconnected() when disconnected != null:
 return disconnected(_that.reason);case BridgeEvent_Error() when error != null:
-return error(_that.message);case _:
+return error(_that.message);case BridgeEvent_Certificate() when certificate != null:
+return certificate(_that.sha256,_that.subject,_that.issuer,_that.notAfter,_that.previous);case _:
   return orElse();
 
 }
@@ -166,7 +170,7 @@ return error(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,required TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)  certificate,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
 return connecting();case BridgeEvent_Authenticating():
@@ -176,7 +180,8 @@ return firstFrame();case BridgeEvent_Resized():
 return resized(_that.width,_that.height);case BridgeEvent_Clipboard():
 return clipboard(_that.text);case BridgeEvent_Disconnected():
 return disconnected(_that.reason);case BridgeEvent_Error():
-return error(_that.message);}
+return error(_that.message);case BridgeEvent_Certificate():
+return certificate(_that.sha256,_that.subject,_that.issuer,_that.notAfter,_that.previous);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -190,7 +195,7 @@ return error(_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,TResult? Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -200,7 +205,8 @@ return firstFrame();case BridgeEvent_Resized() when resized != null:
 return resized(_that.width,_that.height);case BridgeEvent_Clipboard() when clipboard != null:
 return clipboard(_that.text);case BridgeEvent_Disconnected() when disconnected != null:
 return disconnected(_that.reason);case BridgeEvent_Error() when error != null:
-return error(_that.message);case _:
+return error(_that.message);case BridgeEvent_Certificate() when certificate != null:
+return certificate(_that.sha256,_that.subject,_that.issuer,_that.notAfter,_that.previous);case _:
   return null;
 
 }
@@ -642,6 +648,83 @@ class _$BridgeEvent_ErrorCopyWithImpl<$Res>
   return _then(BridgeEvent_Error(
 message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Certificate extends BridgeEvent {
+  const BridgeEvent_Certificate({required this.sha256, required this.subject, required this.issuer, required this.notAfter, this.previous}): super._();
+  
+
+ final  String sha256;
+ final  String subject;
+ final  String issuer;
+ final  String notAfter;
+/// What was pinned before; `None` on first contact.
+ final  String? previous;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_CertificateCopyWith<BridgeEvent_Certificate> get copyWith => _$BridgeEvent_CertificateCopyWithImpl<BridgeEvent_Certificate>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Certificate&&(identical(other.sha256, sha256) || other.sha256 == sha256)&&(identical(other.subject, subject) || other.subject == subject)&&(identical(other.issuer, issuer) || other.issuer == issuer)&&(identical(other.notAfter, notAfter) || other.notAfter == notAfter)&&(identical(other.previous, previous) || other.previous == previous));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sha256,subject,issuer,notAfter,previous);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.certificate(sha256: $sha256, subject: $subject, issuer: $issuer, notAfter: $notAfter, previous: $previous)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_CertificateCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_CertificateCopyWith(BridgeEvent_Certificate value, $Res Function(BridgeEvent_Certificate) _then) = _$BridgeEvent_CertificateCopyWithImpl;
+@useResult
+$Res call({
+ String sha256, String subject, String issuer, String notAfter, String? previous
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_CertificateCopyWithImpl<$Res>
+    implements $BridgeEvent_CertificateCopyWith<$Res> {
+  _$BridgeEvent_CertificateCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Certificate _self;
+  final $Res Function(BridgeEvent_Certificate) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? sha256 = null,Object? subject = null,Object? issuer = null,Object? notAfter = null,Object? previous = freezed,}) {
+  return _then(BridgeEvent_Certificate(
+sha256: null == sha256 ? _self.sha256 : sha256 // ignore: cast_nullable_to_non_nullable
+as String,subject: null == subject ? _self.subject : subject // ignore: cast_nullable_to_non_nullable
+as String,issuer: null == issuer ? _self.issuer : issuer // ignore: cast_nullable_to_non_nullable
+as String,notAfter: null == notAfter ? _self.notAfter : notAfter // ignore: cast_nullable_to_non_nullable
+as String,previous: freezed == previous ? _self.previous : previous // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

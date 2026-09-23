@@ -220,18 +220,38 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
     }
 }
 
+/// The certificate a server presented, for the user to decide on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerCertificate {
+    /// SHA-256 of the DER certificate, lowercase hex. This is the identity
+    /// that gets pinned.
+    pub sha256: String,
+    pub subject: String,
+    pub issuer: String,
+    pub not_after: String,
+}
+
+/// The error a session ends with when the user declines a certificate.
+pub const CERTIFICATE_REJECTED: &str = "certificate not trusted";
+
 /// Runs one RDP session to completion on the calling thread.
-pub fn run_session<F>(
+///
+/// `trust` is asked about the server certificate whenever it is not the one
+/// pinned in `config`, after the TLS handshake and before any credentials are
+/// sent. Returning false ends the session with [`CERTIFICATE_REJECTED`].
+pub fn run_session<F, T>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,
     mut on_update: F,
+    mut trust: T,
     input: std::sync::mpsc::Receiver<RdpInput>,
 ) where
     F: FnMut(RdpUpdate),
+    T: FnMut(&ServerCertificate) -> bool,
 {
     on_update(RdpUpdate::Connecting);
 
-    match connect(config, &mut on_update) {
+    match connect(config, &mut on_update, &mut trust) {
         Ok((result, framed)) => {
             let width = result.desktop_size.width;
             let height = result.desktop_size.height;
@@ -255,12 +275,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(8);
 type UpgradedFramed =
     ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
 
-fn connect<F>(
+fn connect<F, T>(
     config: &ConnectionConfig,
     on_update: &mut F,
+    trust: &mut T,
 ) -> Result<(ConnectionResult, UpgradedFramed), String>
 where
     F: FnMut(RdpUpdate),
+    T: FnMut(&ServerCertificate) -> bool,
 {
     let addr = format!("{}:{}", config.host, config.port);
     let resolved = addr
@@ -303,8 +325,16 @@ where
         .map_err(|e| format!("negotiation failed: {e}"))?;
 
     let initial = framed.into_inner_no_leftover();
-    let (upgraded_stream, server_public_key) =
+    let (upgraded_stream, server_public_key, certificate) =
         tls_upgrade(initial, config.host.clone()).map_err(|e| format!("TLS failed: {e}"))?;
+
+    // Identity check. Everything after this point (the TLS-only credentials
+    // PDU, or CredSSP) hands the server a password, so an unverified server
+    // must be stopped here and not one step later.
+    if !certificate_matches(config.certificate_pin.as_deref(), &certificate) && !trust(&certificate)
+    {
+        return Err(CERTIFICATE_REJECTED.to_owned());
+    }
 
     let upgraded = ironrdp_blocking::mark_as_upgraded(should_upgrade, &mut connector);
     let mut upgraded_framed = ironrdp_blocking::Framed::new(upgraded_stream);
@@ -458,77 +488,87 @@ fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>) {
     sink.blit(0, 0, image.width(), image.height(), image.data());
 }
 
-fn tls_upgrade(
-    stream: TcpStream,
-    server_name: String,
-) -> Result<
-    (
-        rustls::StreamOwned<rustls::ClientConnection, TcpStream>,
-        Vec<u8>,
-    ),
-    String,
-> {
-    // RDP servers routinely present self-signed certificates, and there is no
-    // trust anchor to check them against. The transport is still encrypted;
-    // identity has to be pinned separately, the way SSH known-hosts does it.
-    // That is tracked work, not an oversight.
-    #[derive(Debug)]
-    struct AcceptAll;
-    impl rustls::client::danger::ServerCertVerifier for AcceptAll {
-        fn verify_server_cert(
-            &self,
-            _end_entity: &rustls::pki_types::CertificateDer<'_>,
-            _intermediates: &[rustls::pki_types::CertificateDer<'_>],
-            _server_name: &rustls::pki_types::ServerName<'_>,
-            _ocsp: &[u8],
-            _now: rustls::pki_types::UnixTime,
-        ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
-            Ok(rustls::client::danger::ServerCertVerified::assertion())
-        }
+/// Whether `certificate` is the one the user pinned. Case-insensitive, and
+/// tolerant of the colon-separated form people paste from `openssl`.
+pub fn certificate_matches(pin: Option<&str>, certificate: &ServerCertificate) -> bool {
+    let Some(pin) = pin else { return false };
+    let normalised: String = pin
+        .chars()
+        .filter(char::is_ascii_hexdigit)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    normalised == certificate.sha256
+}
 
-        fn verify_tls12_signature(
-            &self,
-            _message: &[u8],
-            _cert: &rustls::pki_types::CertificateDer<'_>,
-            _dss: &rustls::DigitallySignedStruct,
-        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
-        }
+/// Accepts whichever certificate the server presents, because identity is
+/// decided afterwards by pinning, but verifies the handshake signatures
+/// properly. Skipping those as well would let anyone replay a pinned
+/// certificate without holding its private key, making the pin worthless.
+#[derive(Debug)]
+struct PinnedLater(Arc<rustls::crypto::CryptoProvider>);
 
-        fn verify_tls13_signature(
-            &self,
-            _message: &[u8],
-            _cert: &rustls::pki_types::CertificateDer<'_>,
-            _dss: &rustls::DigitallySignedStruct,
-        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
-            Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
-        }
-
-        fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-            use rustls::SignatureScheme as S;
-            vec![
-                S::RSA_PKCS1_SHA1,
-                S::ECDSA_SHA1_Legacy,
-                S::RSA_PKCS1_SHA256,
-                S::ECDSA_NISTP256_SHA256,
-                S::RSA_PKCS1_SHA384,
-                S::ECDSA_NISTP384_SHA384,
-                S::RSA_PKCS1_SHA512,
-                S::ECDSA_NISTP521_SHA512,
-                S::RSA_PSS_SHA256,
-                S::RSA_PSS_SHA384,
-                S::RSA_PSS_SHA512,
-                S::ED25519,
-                S::ED448,
-            ]
-        }
+impl rustls::client::danger::ServerCertVerifier for PinnedLater {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &rustls::pki_types::CertificateDer<'_>,
+        _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+        _server_name: &rustls::pki_types::ServerName<'_>,
+        _ocsp: &[u8],
+        _now: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        // RDP servers routinely present self-signed certificates with no
+        // trust anchor to check against; see `certificate_matches`.
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
     }
 
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+type TlsUpgrade = (
+    rustls::StreamOwned<rustls::ClientConnection, TcpStream>,
+    Vec<u8>,
+    ServerCertificate,
+);
+
+fn tls_upgrade(stream: TcpStream, server_name: String) -> Result<TlsUpgrade, String> {
     use std::io::Write as _;
 
-    let mut config = rustls::ClientConfig::builder()
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut config = rustls::ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS configuration: {e}"))?
         .dangerous()
-        .with_custom_certificate_verifier(Arc::new(AcceptAll))
+        .with_custom_certificate_verifier(Arc::new(PinnedLater(provider)))
         .with_no_client_auth();
     // CredSSP explicitly does not support TLS session resumption, and leaving
     // it on breaks NLA against some servers.
@@ -553,7 +593,31 @@ fn tls_upgrade(
         .ok_or_else(|| "server presented no certificate".to_owned())?;
 
     let public_key = extract_public_key(&cert)?;
-    Ok((tls, public_key))
+    let described = describe_certificate(&cert)?;
+    Ok((tls, public_key, described))
+}
+
+fn describe_certificate(
+    der: &rustls::pki_types::CertificateDer<'_>,
+) -> Result<ServerCertificate, String> {
+    use std::fmt::Write as _;
+    use x509_cert::der::Decode as _;
+
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, der.as_ref());
+    let mut sha256 = String::with_capacity(64);
+    for byte in digest.as_ref() {
+        let _ = write!(sha256, "{byte:02x}");
+    }
+
+    let cert = x509_cert::Certificate::from_der(der.as_ref())
+        .map_err(|e| format!("could not parse certificate: {e}"))?;
+    let tbs = cert.tbs_certificate();
+    Ok(ServerCertificate {
+        sha256,
+        subject: tbs.subject().to_string(),
+        issuer: tbs.issuer().to_string(),
+        not_after: tbs.validity().not_after.to_string(),
+    })
 }
 
 fn extract_public_key(cert: &rustls::pki_types::CertificateDer<'_>) -> Result<Vec<u8>, String> {
@@ -585,6 +649,7 @@ mod tests {
             },
             auth_mode: auth,
             desktop_size: (1920, 1080),
+            certificate_pin: None,
         }
     }
 
@@ -685,4 +750,36 @@ mod tests {
         assert_eq!(c.desktop_size.width, 1920);
         assert_eq!(c.desktop_size.height, 1080);
     }
+
+    fn cert(sha256: &str) -> ServerCertificate {
+        ServerCertificate {
+            sha256: sha256.to_owned(),
+            subject: String::new(),
+            issuer: String::new(),
+            not_after: String::new(),
+        }
+    }
+
+    #[test]
+    fn no_pin_never_matches() {
+        assert!(!certificate_matches(None, &cert("ab")));
+    }
+
+    #[test]
+    fn pins_match_in_any_case_and_with_colons() {
+        let c = cert("abcd12");
+        assert!(certificate_matches(Some("abcd12"), &c));
+        assert!(certificate_matches(Some("AB:CD:12"), &c));
+        assert!(certificate_matches(Some(" ab cd 12 "), &c));
+    }
+
+    #[test]
+    fn a_different_pin_does_not_match() {
+        assert!(!certificate_matches(Some("abcd13"), &cert("abcd12")));
+        // A prefix is not the certificate.
+        assert!(!certificate_matches(Some("abcd"), &cert("abcd12")));
+        // Nor is an empty pin, even though it has no wrong digits.
+        assert!(!certificate_matches(Some(""), &cert("abcd12")));
+    }
+
 }
