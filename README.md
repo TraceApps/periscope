@@ -6,8 +6,7 @@ doing.
 
 ## Status
 
-Early, but every protocol works end to end. VNC has keyboard and mouse input;
-RDP renders but does not send input yet.
+Early, but every protocol works end to end with keyboard and mouse input.
 
 | Area | State |
 |---|---|
@@ -15,7 +14,7 @@ RDP renders but does not send input yet.
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
-| RDP | Working (EGFX, RemoteFX Progressive); input not yet implemented |
+| RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 
@@ -107,6 +106,14 @@ it. They once produced BGRA, which swapped red and blue on every frame and was
 invisible to every unit test. `crates/periscope-vnc/tests/colour_order.rs`
 guards it against a solid-red VNC server and is verified to fail under the old
 format.
+
+RDP has the same guard without needing anything external:
+`crates/periscope-rdp/tests/loopback.rs` starts IronRDP's own server in the test
+process with a red desktop, connects the real client to it, checks the pixels,
+then sends a move, a click and a key and checks the server received them in
+order. It is what caught the handshake running under the 8ms input polling
+timeout, which would have failed every RDP connection with more than 8ms of
+round trip, meaning every connection over a VPN.
 
 ## Building
 

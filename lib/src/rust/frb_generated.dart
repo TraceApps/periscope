@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1798889824;
+  int get rustContentHash => 873693637;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -87,6 +87,8 @@ abstract class RustLibApi extends BaseApi {
   Future<BackendSupport> crateApiSessionBackendSupport();
 
   Future<String> crateApiSessionBridgePing({required String message});
+
+  Future<void> crateApiRdpCloseRdpSession({required PlatformInt64 textureId});
 
   Future<void> crateApiVncCloseVncSession({required PlatformInt64 textureId});
 
@@ -130,6 +132,36 @@ abstract class RustLibApi extends BaseApi {
     required int x,
     required int y,
     required int buttons,
+  });
+
+  Future<void> crateApiRdpSendRdpButton({
+    required PlatformInt64 textureId,
+    required int button,
+    required bool down,
+  });
+
+  Future<void> crateApiRdpSendRdpKey({
+    required PlatformInt64 textureId,
+    required int scancode,
+    required bool down,
+  });
+
+  Future<void> crateApiRdpSendRdpPointer({
+    required PlatformInt64 textureId,
+    required int x,
+    required int y,
+  });
+
+  Future<void> crateApiRdpSendRdpUnicode({
+    required PlatformInt64 textureId,
+    required int codepoint,
+    required bool down,
+  });
+
+  Future<void> crateApiRdpSendRdpWheel({
+    required PlatformInt64 textureId,
+    required bool vertical,
+    required int units,
   });
 
   Future<void> crateApiTextureStartTestPattern({
@@ -213,7 +245,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "bridge_ping", argNames: ["message"]);
 
   @override
-  Future<void> crateApiVncCloseVncSession({required PlatformInt64 textureId}) {
+  Future<void> crateApiRdpCloseRdpSession({required PlatformInt64 textureId}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -223,6 +255,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             generalizedFrbRustBinding,
             serializer,
             funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpCloseRdpSessionConstMeta,
+        argValues: [textureId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpCloseRdpSessionConstMeta => const TaskConstMeta(
+    debugName: "close_rdp_session",
+    argNames: ["textureId"],
+  );
+
+  @override
+  Future<void> crateApiVncCloseVncSession({required PlatformInt64 textureId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
             port: port_,
           );
         },
@@ -258,7 +320,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -291,7 +353,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -321,7 +383,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -356,7 +418,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 7,
+              funcId: 8,
               port: port_,
             );
           },
@@ -395,7 +457,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 8,
+              funcId: 9,
               port: port_,
             );
           },
@@ -435,7 +497,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -471,7 +533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -509,7 +571,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -530,6 +592,186 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiRdpSendRdpButton({
+    required PlatformInt64 textureId,
+    required int button,
+    required bool down,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_8(button, serializer);
+          sse_encode_bool(down, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpSendRdpButtonConstMeta,
+        argValues: [textureId, button, down],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpSendRdpButtonConstMeta => const TaskConstMeta(
+    debugName: "send_rdp_button",
+    argNames: ["textureId", "button", "down"],
+  );
+
+  @override
+  Future<void> crateApiRdpSendRdpKey({
+    required PlatformInt64 textureId,
+    required int scancode,
+    required bool down,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_16(scancode, serializer);
+          sse_encode_bool(down, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpSendRdpKeyConstMeta,
+        argValues: [textureId, scancode, down],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpSendRdpKeyConstMeta => const TaskConstMeta(
+    debugName: "send_rdp_key",
+    argNames: ["textureId", "scancode", "down"],
+  );
+
+  @override
+  Future<void> crateApiRdpSendRdpPointer({
+    required PlatformInt64 textureId,
+    required int x,
+    required int y,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_16(x, serializer);
+          sse_encode_u_16(y, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpSendRdpPointerConstMeta,
+        argValues: [textureId, x, y],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpSendRdpPointerConstMeta => const TaskConstMeta(
+    debugName: "send_rdp_pointer",
+    argNames: ["textureId", "x", "y"],
+  );
+
+  @override
+  Future<void> crateApiRdpSendRdpUnicode({
+    required PlatformInt64 textureId,
+    required int codepoint,
+    required bool down,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_32(codepoint, serializer);
+          sse_encode_bool(down, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpSendRdpUnicodeConstMeta,
+        argValues: [textureId, codepoint, down],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpSendRdpUnicodeConstMeta => const TaskConstMeta(
+    debugName: "send_rdp_unicode",
+    argNames: ["textureId", "codepoint", "down"],
+  );
+
+  @override
+  Future<void> crateApiRdpSendRdpWheel({
+    required PlatformInt64 textureId,
+    required bool vertical,
+    required int units,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_bool(vertical, serializer);
+          sse_encode_i_16(units, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRdpSendRdpWheelConstMeta,
+        argValues: [textureId, vertical, units],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRdpSendRdpWheelConstMeta => const TaskConstMeta(
+    debugName: "send_rdp_wheel",
+    argNames: ["textureId", "vertical", "units"],
+  );
+
+  @override
   Future<void> crateApiTextureStartTestPattern({
     required PlatformInt64 textureId,
   }) {
@@ -541,7 +783,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 18,
             port: port_,
           );
         },
@@ -574,7 +816,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 19,
             port: port_,
           );
         },
@@ -607,7 +849,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 20,
             port: port_,
           );
         },
@@ -637,7 +879,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 21,
             port: port_,
           );
         },
@@ -750,6 +992,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
+  }
+
+  @protected
+  int dco_decode_i_16(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -951,6 +1199,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   double sse_decode_f_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  int sse_decode_i_16(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt16();
   }
 
   @protected
@@ -1187,6 +1441,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_f_64(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_i_16(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt16(self);
   }
 
   @protected

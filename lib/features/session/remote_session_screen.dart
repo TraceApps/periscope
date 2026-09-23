@@ -14,6 +14,7 @@ import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
 import 'keysym.dart';
+import 'scancode.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -58,8 +59,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
     _events?.cancel();
     final id = _textureId;
     if (id != null) {
+      // Closing drops the input channel, which is what ends the session
+      // thread on the Rust side for both protocols.
       if (widget.host.protocol == Protocol.vnc) {
         unawaited(vnc.closeVncSession(textureId: id));
+      } else {
+        unawaited(rdp.closeRdpSession(textureId: id));
       }
       unawaited(tex.disposeTexture(textureId: id));
     }
@@ -173,40 +178,113 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
     );
   }
 
-  void _sendPointer(Offset local, Size widgetSize) {
+  bool get _isVnc => widget.host.protocol == Protocol.vnc;
+
+  /// Sends the pointer position, in remote coordinates, to whichever protocol
+  /// this session speaks.
+  void _sendPointer(Offset local, Size box) {
     final id = _textureId;
-    // RDP input needs its own channel; sending VNC input to an RDP session
-    // would be silently wrong, so it is simply not sent yet.
-    if (id == null || widget.host.protocol != Protocol.vnc) return;
-    final p = _toRemote(local, widgetSize);
-    unawaited(
-      vnc.sendPointer(
-        textureId: id,
-        x: p.dx.toInt(),
-        y: p.dy.toInt(),
-        buttons: _buttons,
-      ),
-    );
+    if (id == null) return;
+    final p = _toRemote(local, box);
+    final x = p.dx.toInt();
+    final y = p.dy.toInt();
+    if (_isVnc) {
+      unawaited(vnc.sendPointer(textureId: id, x: x, y: y, buttons: _buttons));
+    } else {
+      unawaited(rdp.sendRdpPointer(textureId: id, x: x, y: y));
+    }
+  }
+
+  /// Applies a new button mask. VNC takes the whole mask with every pointer
+  /// event; RDP wants an explicit press or release per button, so only the
+  /// buttons that actually changed are sent.
+  void _setButtons(int mask, Offset local, Size box) {
+    final id = _textureId;
+    final previous = _buttons;
+    _buttons = mask;
+    if (id == null) return;
+    if (_isVnc) {
+      _sendPointer(local, box);
+      return;
+    }
+    _sendPointer(local, box);
+    for (var bit = 0; bit < 3; bit++) {
+      final was = previous & (1 << bit) != 0;
+      final now = mask & (1 << bit) != 0;
+      if (was != now) {
+        unawaited(rdp.sendRdpButton(textureId: id, button: bit, down: now));
+      }
+    }
+  }
+
+  void _onScroll(PointerScrollEvent e, Size box) {
+    final id = _textureId;
+    if (id == null) return;
+    final dy = e.scrollDelta.dy;
+    final dx = e.scrollDelta.dx;
+    if (_isVnc) {
+      // RFB has no wheel message: a notch is a click of button 4 (up),
+      // 5 (down), 6 (left) or 7 (right).
+      final bit = dy < 0 ? 3 : dy > 0 ? 4 : dx < 0 ? 5 : dx > 0 ? 6 : -1;
+      if (bit < 0) return;
+      final p = _toRemote(e.localPosition, box);
+      for (final pressed in <bool>[true, false]) {
+        unawaited(
+          vnc.sendPointer(
+            textureId: id,
+            x: p.dx.toInt(),
+            y: p.dy.toInt(),
+            buttons: pressed ? _buttons | (1 << bit) : _buttons,
+          ),
+        );
+      }
+      return;
+    }
+    // RDP: 120 units is one notch, positive is away from the user.
+    if (dy != 0) {
+      unawaited(
+        rdp.sendRdpWheel(textureId: id, vertical: true, units: dy < 0 ? 120 : -120),
+      );
+    }
+    if (dx != 0) {
+      unawaited(
+        rdp.sendRdpWheel(textureId: id, vertical: false, units: dx < 0 ? -120 : 120),
+      );
+    }
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final id = _textureId;
-    if (id == null || widget.host.protocol != Protocol.vnc) {
-      return KeyEventResult.ignored;
+    if (id == null) return KeyEventResult.ignored;
+    final down = event is! KeyUpEvent;
+
+    if (_isVnc) {
+      // RFB has no autorepeat of its own; the server repeats held keys.
+      if (event is KeyRepeatEvent) return KeyEventResult.handled;
+      final keysym = Keysym.forKey(event.logicalKey);
+      if (keysym == null) return KeyEventResult.ignored;
+      unawaited(vnc.sendKey(textureId: id, keysym: keysym, down: down));
+      return KeyEventResult.handled;
     }
-    if (event is KeyRepeatEvent) return KeyEventResult.handled;
 
-    final keysym = Keysym.forKey(event.logicalKey);
-    if (keysym == null) return KeyEventResult.ignored;
-
-    unawaited(
-      vnc.sendKey(
-        textureId: id,
-        keysym: keysym,
-        down: event is KeyDownEvent,
-      ),
-    );
-    return KeyEventResult.handled;
+    // RDP carries physical key positions and lets the remote apply its own
+    // layout. Repeats are forwarded as further key-downs, which is what a real
+    // keyboard sends.
+    final scancode = Scancode.forKey(event.physicalKey);
+    if (scancode != null) {
+      unawaited(rdp.sendRdpKey(textureId: id, scancode: scancode, down: down));
+      return KeyEventResult.handled;
+    }
+    // No physical position (an unusual key, or synthesized text): fall back
+    // to sending the character itself.
+    final text = event.character;
+    if (text != null && text.isNotEmpty) {
+      for (final rune in text.runes) {
+        unawaited(rdp.sendRdpUnicode(textureId: id, codepoint: rune, down: down));
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -263,29 +341,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
               focusNode: _focus,
               autofocus: true,
               onKeyEvent: _onKey,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final size = Size(constraints.maxWidth, constraints.maxHeight);
-                  return MouseRegion(
-                    onHover: (e) => _sendPointer(e.localPosition, size),
-                    child: Listener(
-                      onPointerDown: (e) {
-                        _focus.requestFocus();
-                        _buttons = Keysym.buttonMask(
-                          left: e.buttons & kPrimaryMouseButton != 0,
-                          middle: e.buttons & kMiddleMouseButton != 0,
-                          right: e.buttons & kSecondaryMouseButton != 0,
-                        );
-                        _sendPointer(e.localPosition, size);
-                      },
-                      onPointerMove: (e) => _sendPointer(e.localPosition, size),
-                      onPointerUp: (e) {
-                        _buttons = 0;
-                        _sendPointer(e.localPosition, size);
-                      },
-                      child: Center(
-                        child: AspectRatio(
-                          aspectRatio: _remote.width / _remote.height,
+              // The listener sits inside the AspectRatio so pointer positions
+              // are measured against the desktop as drawn, not the letterboxed
+              // area around it. Outside it, every click lands offset whenever
+              // the window and remote aspect ratios differ.
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: _remote.width / _remote.height,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final box = Size(constraints.maxWidth, constraints.maxHeight);
+                      return MouseRegion(
+                        onHover: (e) => _sendPointer(e.localPosition, box),
+                        child: Listener(
+                          onPointerDown: (e) {
+                            _focus.requestFocus();
+                            _setButtons(_maskFor(e.buttons), e.localPosition, box);
+                          },
+                          onPointerMove: (e) => _sendPointer(e.localPosition, box),
+                          onPointerUp: (e) =>
+                              _setButtons(_maskFor(e.buttons), e.localPosition, box),
+                          onPointerSignal: (e) {
+                            if (e is PointerScrollEvent) _onScroll(e, box);
+                          },
                           child: Stack(
                             fit: StackFit.expand,
                             children: <Widget>[
@@ -303,12 +381,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
     );
   }
+
+  /// Converts Flutter's pointer button bits to the RFB/RDP convention:
+  /// bit 0 left, bit 1 middle, bit 2 right.
+  static int _maskFor(int flutterButtons) => Keysym.buttonMask(
+    left: flutterButtons & kPrimaryMouseButton != 0,
+    middle: flutterButtons & kMiddleMouseButton != 0,
+    right: flutterButtons & kSecondaryMouseButton != 0,
+  );
 }

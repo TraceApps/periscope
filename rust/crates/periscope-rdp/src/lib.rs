@@ -20,7 +20,7 @@
 //!    complete Progressive decoder, so no external decoder is needed to talk
 //!    to KDE hosts.
 
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -47,6 +47,99 @@ pub enum RdpUpdate {
     FirstFrame,
     Disconnected(Option<String>),
     Error(String),
+}
+
+/// Input travelling from the UI to the server.
+///
+/// Keys are PS/2 set 1 scancodes, which is what RDP carries, with extended
+/// keys encoded as `0xE0xx` (the form `ironrdp_input::Scancode::from_u16`
+/// expects). Text that has no physical key, such as a phone's soft keyboard,
+/// goes as `Unicode` instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RdpInput {
+    PointerMove {
+        x: u16,
+        y: u16,
+    },
+    /// 0 left, 1 middle, 2 right.
+    Button {
+        button: u8,
+        down: bool,
+    },
+    /// Positive is away from the user. 120 units is one wheel notch.
+    Wheel {
+        vertical: bool,
+        units: i16,
+    },
+    Key {
+        scancode: u16,
+        down: bool,
+    },
+    Unicode {
+        codepoint: u32,
+        down: bool,
+    },
+}
+
+/// Turns queued input into IronRDP operations.
+///
+/// Consecutive pointer moves are collapsed to the last one. A mouse reports
+/// far faster than a remote desktop can use, and forwarding every sample only
+/// queues latency.
+pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
+    use ironrdp::input::{MouseButton, MousePosition, Operation, Scancode, WheelRotations};
+
+    let mut ops = Vec::with_capacity(inputs.len());
+    for (i, input) in inputs.iter().enumerate() {
+        match *input {
+            RdpInput::PointerMove { x, y } => {
+                let superseded = inputs[i + 1..]
+                    .iter()
+                    .take_while(|n| matches!(n, RdpInput::PointerMove { .. }))
+                    .next()
+                    .is_some();
+                if !superseded {
+                    ops.push(Operation::MouseMove(MousePosition { x, y }));
+                }
+            }
+            RdpInput::Button { button, down } => {
+                let b = match button {
+                    1 => MouseButton::Middle,
+                    2 => MouseButton::Right,
+                    _ => MouseButton::Left,
+                };
+                ops.push(if down {
+                    Operation::MouseButtonPressed(b)
+                } else {
+                    Operation::MouseButtonReleased(b)
+                });
+            }
+            RdpInput::Wheel { vertical, units } => {
+                ops.push(Operation::WheelRotations(WheelRotations {
+                    is_vertical: vertical,
+                    rotation_units: units,
+                }));
+            }
+            RdpInput::Key { scancode, down } => {
+                let sc = Scancode::from_u16(scancode);
+                ops.push(if down {
+                    Operation::KeyPressed(sc)
+                } else {
+                    Operation::KeyReleased(sc)
+                });
+            }
+            RdpInput::Unicode { codepoint, down } => {
+                if let Some(ch) = char::from_u32(codepoint) {
+                    ops.push(if down {
+                        Operation::UnicodeKeyPressed(ch)
+                    } else {
+                        Operation::UnicodeKeyReleased(ch)
+                    });
+                }
+            }
+        }
+    }
+    ops
 }
 
 /// Builds the connector configuration for a host.
@@ -132,6 +225,7 @@ pub fn run_session<F>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,
     mut on_update: F,
+    input: std::sync::mpsc::Receiver<RdpInput>,
 ) where
     F: FnMut(RdpUpdate),
 {
@@ -144,7 +238,7 @@ pub fn run_session<F>(
             sink.resize(width, height);
             on_update(RdpUpdate::Connected { width, height });
 
-            if let Err(e) = pump(result, framed, sink, &mut on_update) {
+            if let Err(e) = pump(result, framed, sink, &mut on_update, input) {
                 on_update(RdpUpdate::Disconnected(Some(e)));
             } else {
                 on_update(RdpUpdate::Disconnected(None));
@@ -153,6 +247,10 @@ pub fn run_session<F>(
         Err(e) => on_update(RdpUpdate::Error(e)),
     }
 }
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+const POLL_INTERVAL: Duration = Duration::from_millis(8);
 
 type UpgradedFramed =
     ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
@@ -165,10 +263,21 @@ where
     F: FnMut(RdpUpdate),
 {
     let addr = format!("{}:{}", config.host, config.port);
-    let stream = TcpStream::connect(&addr).map_err(|e| format!("could not connect to {addr}: {e}"))?;
+    let resolved = addr
+        .to_socket_addrs()
+        .map_err(|e| format!("could not resolve {addr}: {e}"))?
+        .next()
+        .ok_or_else(|| format!("{addr} did not resolve to an address"))?;
+    let stream = TcpStream::connect_timeout(&resolved, CONNECT_TIMEOUT)
+        .map_err(|e| format!("could not connect to {addr}: {e}"))?;
+    // Generous during the handshake, where every read is a blocking wait for
+    // the server's next step. The short polling timeout is applied only once
+    // the session is live; applied here it fails any handshake whose round
+    // trip exceeds it, which is every connection over a VPN.
     stream
-        .set_read_timeout(Some(Duration::from_millis(100)))
+        .set_read_timeout(Some(HANDSHAKE_TIMEOUT))
         .map_err(|e| format!("could not set read timeout: {e}"))?;
+    let _ = stream.set_nodelay(true);
 
     let client_addr = stream
         .local_addr()
@@ -184,8 +293,9 @@ where
         ironrdp_egfx::client::GraphicsPipelineClient::new(Box::new(EgfxHandler), None),
     );
 
-    let mut connector = connector::ClientConnector::new(build_connector_config(config), client_addr)
-        .with_static_channel(drdynvc);
+    let mut connector =
+        connector::ClientConnector::new(build_connector_config(config), client_addr)
+            .with_static_channel(drdynvc);
 
     on_update(RdpUpdate::Authenticating);
 
@@ -211,6 +321,16 @@ where
     )
     .map_err(|e| format!("could not finalize connection: {e}"))?;
 
+    // The read timeout now bounds input latency, since input is forwarded
+    // between reads. 8ms keeps typing and pointer movement immediate without
+    // spinning.
+    upgraded_framed
+        .get_inner()
+        .0
+        .get_ref()
+        .set_read_timeout(Some(POLL_INTERVAL))
+        .map_err(|e| format!("could not set read timeout: {e}"))?;
+
     Ok((result, upgraded_framed))
 }
 
@@ -219,10 +339,14 @@ fn pump<F>(
     mut framed: UpgradedFramed,
     sink: Arc<dyn FrameSink>,
     on_update: &mut F,
+    input: std::sync::mpsc::Receiver<RdpInput>,
 ) -> Result<(), String>
 where
     F: FnMut(RdpUpdate),
 {
+    let mut input_db = ironrdp::input::Database::new();
+    let mut pending: Vec<RdpInput> = Vec::new();
+
     // `Framed::write_all` is inherent, so no io::Write import is needed here.
     let width = result.desktop_size.width;
     let height = result.desktop_size.height;
@@ -269,6 +393,33 @@ where
             }
         }
 
+        // Forward everything queued since the last read. A closed channel
+        // means the UI has let go of the session, which is a clean exit.
+        pending.clear();
+        loop {
+            match input.try_recv() {
+                Ok(event) => pending.push(event),
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
+            }
+        }
+        if !pending.is_empty() {
+            let events = input_db.apply(to_operations(&pending));
+            let outputs = active_stage
+                .process_fastpath_input(&mut image, &events)
+                .map_err(|e| format!("input error: {e}"))?;
+            for out in outputs {
+                match out {
+                    ActiveStageOutput::ResponseFrame(frame) => framed
+                        .write_all(&frame)
+                        .map_err(|e| format!("write failed: {e}"))?,
+                    // Client-side pointer rendering can change the image.
+                    ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
+                    _ => {}
+                }
+            }
+        }
+
         let (action, payload) = match framed.read_pdu() {
             Ok(v) => v,
             // A read timeout just gives the loop a chance to present.
@@ -310,7 +461,13 @@ fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>) {
 fn tls_upgrade(
     stream: TcpStream,
     server_name: String,
-) -> Result<(rustls::StreamOwned<rustls::ClientConnection, TcpStream>, Vec<u8>), String> {
+) -> Result<
+    (
+        rustls::StreamOwned<rustls::ClientConnection, TcpStream>,
+        Vec<u8>,
+    ),
+    String,
+> {
     // RDP servers routinely present self-signed certificates, and there is no
     // trust anchor to check them against. The transport is still encrypted;
     // identity has to be pinned separately, the way SSH known-hosts does it.
@@ -386,7 +543,8 @@ fn tls_upgrade(
 
     let mut tls = rustls::StreamOwned::new(connection, stream);
     // Drive the handshake so the peer certificate is available.
-    tls.flush().map_err(|e| format!("TLS handshake failed: {e}"))?;
+    tls.flush()
+        .map_err(|e| format!("TLS handshake failed: {e}"))?;
 
     let cert = tls
         .conn
@@ -456,6 +614,61 @@ mod tests {
     fn auto_and_nla_use_credssp() {
         assert!(build_connector_config(&config(AuthMode::Auto)).enable_credssp);
         assert!(build_connector_config(&config(AuthMode::Nla)).enable_credssp);
+    }
+
+    #[test]
+    fn consecutive_pointer_moves_collapse_to_the_last() {
+        use ironrdp::input::Operation;
+        let ops = to_operations(&[
+            RdpInput::PointerMove { x: 1, y: 1 },
+            RdpInput::PointerMove { x: 2, y: 2 },
+            RdpInput::PointerMove { x: 3, y: 3 },
+        ]);
+        assert_eq!(ops.len(), 1);
+        assert!(matches!(ops[0], Operation::MouseMove(p) if p.x == 3 && p.y == 3));
+    }
+
+    #[test]
+    fn a_click_between_moves_keeps_the_move_before_it() {
+        // The pointer must be where the user clicked, so the move preceding a
+        // button press cannot be dropped as redundant.
+        use ironrdp::input::Operation;
+        let ops = to_operations(&[
+            RdpInput::PointerMove { x: 10, y: 20 },
+            RdpInput::Button {
+                button: 0,
+                down: true,
+            },
+            RdpInput::PointerMove { x: 11, y: 21 },
+        ]);
+        assert_eq!(ops.len(), 3);
+        assert!(matches!(ops[0], Operation::MouseMove(p) if p.x == 10));
+        assert!(matches!(ops[1], Operation::MouseButtonPressed(_)));
+    }
+
+    #[test]
+    fn right_button_maps_to_right() {
+        use ironrdp::input::{MouseButton, Operation};
+        let ops = to_operations(&[RdpInput::Button {
+            button: 2,
+            down: true,
+        }]);
+        assert!(matches!(
+            ops[0],
+            Operation::MouseButtonPressed(MouseButton::Right)
+        ));
+    }
+
+    #[test]
+    fn an_invalid_codepoint_is_dropped_not_sent() {
+        // 0xD800 is a lone surrogate, not a character.
+        assert!(
+            to_operations(&[RdpInput::Unicode {
+                codepoint: 0xD800,
+                down: true
+            }])
+            .is_empty()
+        );
     }
 
     #[test]

@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `send`, `sessions`, `to_bridge`
 
 /// Opens an RDP session rendering into `texture_id`.
 Stream<BridgeEvent> openRdpSession({
@@ -19,3 +19,62 @@ Stream<BridgeEvent> openRdpSession({
   request: request,
   textureId: textureId,
 );
+
+/// Pointer position in remote desktop coordinates.
+Future<void> sendRdpPointer({
+  required PlatformInt64 textureId,
+  required int x,
+  required int y,
+}) => RustLib.instance.api.crateApiRdpSendRdpPointer(
+  textureId: textureId,
+  x: x,
+  y: y,
+);
+
+/// Mouse button: 0 left, 1 middle, 2 right.
+Future<void> sendRdpButton({
+  required PlatformInt64 textureId,
+  required int button,
+  required bool down,
+}) => RustLib.instance.api.crateApiRdpSendRdpButton(
+  textureId: textureId,
+  button: button,
+  down: down,
+);
+
+/// Wheel rotation. 120 units is one notch; positive is away from the user.
+Future<void> sendRdpWheel({
+  required PlatformInt64 textureId,
+  required bool vertical,
+  required int units,
+}) => RustLib.instance.api.crateApiRdpSendRdpWheel(
+  textureId: textureId,
+  vertical: vertical,
+  units: units,
+);
+
+/// A physical key as a PS/2 set 1 scancode, extended keys as `0xE0xx`.
+Future<void> sendRdpKey({
+  required PlatformInt64 textureId,
+  required int scancode,
+  required bool down,
+}) => RustLib.instance.api.crateApiRdpSendRdpKey(
+  textureId: textureId,
+  scancode: scancode,
+  down: down,
+);
+
+/// A character with no physical key behind it, such as soft-keyboard text.
+Future<void> sendRdpUnicode({
+  required PlatformInt64 textureId,
+  required int codepoint,
+  required bool down,
+}) => RustLib.instance.api.crateApiRdpSendRdpUnicode(
+  textureId: textureId,
+  codepoint: codepoint,
+  down: down,
+);
+
+/// Ends a session. Dropping the sender is what stops the session thread.
+Future<void> closeRdpSession({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiRdpCloseRdpSession(textureId: textureId);
