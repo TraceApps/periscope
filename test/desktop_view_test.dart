@@ -1,0 +1,139 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/features/session/view/desktop_view.dart';
+
+void main() {
+  group('DesktopView', () {
+    test('fits and letterboxes a wide desktop into a square area', () {
+      final v = DesktopView(
+        remote: const Size(1920, 1080),
+        area: const Size(960, 960),
+      );
+      expect(v.fitScale, 0.5);
+      expect(v.contentRect, const Rect.fromLTWH(0, 210, 960, 540));
+    });
+
+    test('maps screen to remote through the letterbox', () {
+      final v = DesktopView(
+        remote: const Size(1920, 1080),
+        area: const Size(960, 960),
+      );
+      expect(v.toRemote(const Offset(0, 210)), Offset.zero);
+      expect(v.toRemote(const Offset(480, 480)), const Offset(960, 540));
+      // Taps in the letterbox clamp to the nearest edge rather than escaping.
+      expect(v.toRemote(const Offset(10, 0)).dy, 0);
+    });
+
+    test('toScreen inverts toRemote', () {
+      final v = DesktopView(
+        remote: const Size(1280, 800),
+        area: const Size(700, 500),
+      )..zoomAt(2.5, const Offset(300, 200));
+      const r = Offset(640, 400);
+      final back = v.toRemote(v.toScreen(r));
+      expect((back - r).distance, lessThan(0.001));
+    });
+
+    test('zooming keeps the point under the fingers fixed', () {
+      final v = DesktopView(
+        remote: const Size(1000, 1000),
+        area: const Size(500, 500),
+      );
+      const focal = Offset(200, 300);
+      final before = v.toRemote(focal);
+      v.zoomAt(3, focal);
+      expect((v.toRemote(focal) - before).distance, lessThan(0.001));
+    });
+
+    test('zoom is clamped to fit and the maximum', () {
+      final v = DesktopView(
+        remote: const Size(800, 600),
+        area: const Size(800, 600),
+      )..zoomAt(0.2, Offset.zero);
+      expect(v.zoom, 1);
+      v.zoomAt(100, Offset.zero);
+      expect(v.zoom, DesktopView.maxZoom);
+    });
+
+    test('cannot be panned past the desktop edge', () {
+      final v =
+          DesktopView(
+              remote: const Size(1000, 1000),
+              area: const Size(500, 500),
+            )
+            ..setZoom(2)
+            ..panBy(const Offset(10000, 10000));
+      expect(v.origin, Offset.zero);
+      v.panBy(const Offset(-10000, -10000));
+      expect(v.origin, const Offset(-500, -500));
+    });
+
+    test('a fitted desktop cannot be panned at all', () {
+      final v = DesktopView(
+        remote: const Size(1600, 900),
+        area: const Size(800, 800),
+      )..panBy(const Offset(50, 50));
+      expect(v.contentRect.left, 0);
+      expect(v.contentRect.top, (800 - 450) / 2);
+    });
+
+    test('ensureVisible brings an off-screen point back inside the margin', () {
+      final v = DesktopView(
+        remote: const Size(1000, 1000),
+        area: const Size(500, 500),
+      )..setZoom(4, focal: Offset.zero);
+      v.ensureVisible(const Offset(900, 900), margin: 40);
+      final p = v.toScreen(const Offset(900, 900));
+      expect(p.dx, lessThanOrEqualTo(460.001));
+      expect(p.dy, lessThanOrEqualTo(460.001));
+    });
+
+    test('followPointer shows the far edge when the pointer is at it', () {
+      final v =
+          DesktopView(
+              remote: const Size(1000, 1000),
+              area: const Size(500, 500),
+            )
+            ..setZoom(2)
+            ..followPointer(const Offset(500, 500));
+      expect(v.contentRect.right, 500);
+      expect(v.contentRect.bottom, 500);
+      v.followPointer(Offset.zero);
+      expect(v.origin, Offset.zero);
+    });
+
+    test('actual size maps one remote pixel to one physical pixel', () {
+      final v = DesktopView(
+        remote: const Size(1920, 1080),
+        area: const Size(960, 540),
+      );
+      final z = v.actualSizeZoom(2);
+      v.setZoom(z);
+      expect(v.scale * 2, closeTo(1, 1e-9));
+    });
+
+    test('a small desktop may shrink to actual size on a large window', () {
+      final v = DesktopView(
+        remote: const Size(640, 480),
+        area: const Size(1920, 1440),
+      );
+      final z = v.actualSizeZoom(1);
+      expect(z, lessThan(1));
+      v
+        ..setMinZoom(z)
+        ..setZoom(z);
+      expect(v.scale, closeTo(1, 1e-9));
+      expect(v.contentRect.center, const Offset(960, 720));
+    });
+
+    test('resizing the remote keeps the zoom and re-fits the origin', () {
+      final v = DesktopView(
+        remote: const Size(800, 600),
+        area: const Size(800, 600),
+      )..resize(remote: const Size(1600, 900));
+      expect(v.zoom, 1);
+      expect(v.contentRect.width, 800);
+    });
+  });
+}

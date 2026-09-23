@@ -201,9 +201,19 @@ class _StatsPanel extends StatelessWidget {
           if (s == null)
             Text('Waiting for frames', style: monoStyle(context))
           else ...<Widget>[
-            _Stat(label: 'Produced', value: '${s.producedFps.toStringAsFixed(1)} fps'),
-            _Stat(label: 'Rasterized', value: '${s.rasterizedFps.toStringAsFixed(1)} fps'),
-            _Stat(label: 'Frames', value: '${s.framesProduced} produced, ${s.framesRasterized} drawn'),
+            _Stat(
+              label: 'Produced',
+              value: '${s.producedFps.toStringAsFixed(1)} fps',
+            ),
+            _Stat(
+              label: 'Rasterized',
+              value: '${s.rasterizedFps.toStringAsFixed(1)} fps',
+            ),
+            _Stat(
+              label: 'Frames',
+              value:
+                  '${s.framesProduced} produced, ${s.framesRasterized} drawn',
+            ),
             _Stat(label: 'Surface', value: '${s.width}x${s.height}'),
             _Stat(
               label: 'Not copied over FFI',

@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../input/modifier_latch.dart';
+import '../input/session_input.dart';
+
+/// The keys a phone keyboard does not have, in one scrollable row.
+///
+/// Modifiers are sticky (see [ModifierLatch]); everything else is a single
+/// tap. Grouped by what people reach for together, most used first, so the
+/// common case needs no scrolling.
+class KeyBar extends StatelessWidget {
+  const KeyBar({
+    required this.latch,
+    required this.onKey,
+    required this.onChord,
+    required this.onToggleKeyboard,
+    required this.keyboardVisible,
+    required this.metaLabel,
+    super.key,
+  });
+
+  final ModifierLatch latch;
+  final ValueChanged<RemoteKey> onKey;
+
+  /// A fixed combination such as Ctrl+Alt+Del, sent as one gesture regardless
+  /// of what is latched.
+  final void Function(List<RemoteKey> modifiers, RemoteKey key) onChord;
+
+  final VoidCallback onToggleKeyboard;
+  final bool keyboardVisible;
+
+  /// "Win" for Windows-style hosts, "Super" otherwise.
+  final String metaLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 52,
+          child: ListenableBuilder(
+            listenable: latch,
+            builder: (context, _) => ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: Tk.s2,
+                vertical: Tk.s2,
+              ),
+              children: <Widget>[
+                _Cap(
+                  tooltip: keyboardVisible ? 'Hide Keyboard' : 'Show Keyboard',
+                  icon: keyboardVisible
+                      ? Icons.keyboard_hide_outlined
+                      : Icons.keyboard_outlined,
+                  onTap: onToggleKeyboard,
+                ),
+                const _Gap(),
+                _Cap(label: 'Esc', onTap: () => onKey(RemoteKey.escape)),
+                _Cap(label: 'Tab', onTap: () => onKey(RemoteKey.tab)),
+                const _Gap(),
+                for (final (key, label) in <(RemoteKey, String)>[
+                  (RemoteKey.control, 'Ctrl'),
+                  (RemoteKey.alt, 'Alt'),
+                  (RemoteKey.shift, 'Shift'),
+                  (RemoteKey.meta, metaLabel),
+                ])
+                  _Cap(
+                    label: label,
+                    latch: latch.stateOf(key),
+                    isModifier: true,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      latch.cycle(key);
+                    },
+                  ),
+                const _Gap(),
+                _Cap(
+                  tooltip: 'Left',
+                  icon: Icons.keyboard_arrow_left,
+                  onTap: () => onKey(RemoteKey.arrowLeft),
+                ),
+                _Cap(
+                  tooltip: 'Up',
+                  icon: Icons.keyboard_arrow_up,
+                  onTap: () => onKey(RemoteKey.arrowUp),
+                ),
+                _Cap(
+                  tooltip: 'Down',
+                  icon: Icons.keyboard_arrow_down,
+                  onTap: () => onKey(RemoteKey.arrowDown),
+                ),
+                _Cap(
+                  tooltip: 'Right',
+                  icon: Icons.keyboard_arrow_right,
+                  onTap: () => onKey(RemoteKey.arrowRight),
+                ),
+                const _Gap(),
+                _Cap(label: 'Home', onTap: () => onKey(RemoteKey.home)),
+                _Cap(label: 'End', onTap: () => onKey(RemoteKey.end)),
+                _Cap(label: 'PgUp', onTap: () => onKey(RemoteKey.pageUp)),
+                _Cap(label: 'PgDn', onTap: () => onKey(RemoteKey.pageDown)),
+                _Cap(label: 'Ins', onTap: () => onKey(RemoteKey.insert)),
+                _Cap(label: 'Del', onTap: () => onKey(RemoteKey.delete)),
+                const _Gap(),
+                for (var i = 0; i < RemoteKey.functionKeys.length; i++)
+                  _Cap(
+                    label: 'F${i + 1}',
+                    onTap: () => onKey(RemoteKey.functionKeys[i]),
+                  ),
+                const _Gap(),
+                _Cap(label: 'PrtSc', onTap: () => onKey(RemoteKey.printScreen)),
+                _Cap(
+                  label: 'Ctrl+Alt+Del',
+                  onTap: () => onChord(const <RemoteKey>[
+                    RemoteKey.control,
+                    RemoteKey.alt,
+                  ], RemoteKey.delete),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Gap extends StatelessWidget {
+  const _Gap();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s2, vertical: Tk.s2),
+      child: VerticalDivider(width: 1, thickness: 1, color: c.border),
+    );
+  }
+}
+
+class _Cap extends StatelessWidget {
+  const _Cap({
+    required this.onTap,
+    this.label,
+    this.icon,
+    this.tooltip,
+    this.latch = LatchState.off,
+    this.isModifier = false,
+  });
+
+  final VoidCallback onTap;
+  final String? label;
+  final IconData? icon;
+  final String? tooltip;
+  final LatchState latch;
+  final bool isModifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final locked = latch == LatchState.locked;
+    final once = latch == LatchState.once;
+    final fg = locked ? c.canvas : (once ? c.accent : c.textPrimary);
+    final bg = locked ? c.accent : c.surfaceRaised;
+    final border = latch == LatchState.off ? c.border : c.accent;
+
+    final cap = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: Tk.minTap - 4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Tk.s3),
+              child: Center(
+                child: icon != null
+                    ? Icon(icon, size: 20, color: fg)
+                    : Text(
+                        label!,
+                        style: monoStyle(
+                          context,
+                          size: 13,
+                          weight: FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final semantic = Semantics(
+      button: true,
+      toggled: isModifier ? latch != LatchState.off : null,
+      label: label ?? tooltip,
+      child: cap,
+    );
+    final tip = tooltip;
+    return tip == null ? semantic : Tooltip(message: tip, child: semantic);
+  }
+}

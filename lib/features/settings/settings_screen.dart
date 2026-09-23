@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../session/input/touch_interpreter.dart';
 import '../../src/rust/api/session.dart' as rust;
 import '../diagnostics/pipeline_test_screen.dart';
 
@@ -75,6 +76,35 @@ class SettingsScreen extends StatelessWidget {
                         'Asks before sending a magic packet.',
                       ),
                       contentPadding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
+              ),
+              const _Section(title: 'Touch'),
+              _Card(
+                child: Column(
+                  children: <Widget>[
+                    _RowLabel(
+                      title: 'Touch Mode',
+                      subtitle: settings.touchMode == TouchMode.trackpad
+                          ? 'Drag to move a cursor, tap to click where it is.'
+                          : 'Tap exactly where you want to click.',
+                      trailing: SegmentedButton<TouchMode>(
+                        segments: const <ButtonSegment<TouchMode>>[
+                          ButtonSegment<TouchMode>(
+                            value: TouchMode.trackpad,
+                            label: Text('Trackpad'),
+                          ),
+                          ButtonSegment<TouchMode>(
+                            value: TouchMode.direct,
+                            label: Text('Direct'),
+                          ),
+                        ],
+                        selected: <TouchMode>{settings.touchMode},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (s) =>
+                            settings.setTouchMode(s.first),
+                      ),
                     ),
                   ],
                 ),
@@ -187,7 +217,6 @@ class _RowLabel extends StatelessWidget {
   }
 }
 
-
 /// Live status of the Rust protocol core.
 ///
 /// Reports what the engine itself says it can do rather than what the UI
@@ -218,10 +247,7 @@ class _EngineStatusState extends State<_EngineStatus> {
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const _RowLabel(
-            title: 'Rust Core',
-            subtitle: 'Checking...',
-          );
+          return const _RowLabel(title: 'Rust Core', subtitle: 'Checking...');
         }
         if (snap.hasError) {
           return _RowLabel(
@@ -242,8 +268,10 @@ class _EngineStatusState extends State<_EngineStatus> {
                   color: c.accentMuted.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: Text('OK', style: monoStyle(context, size: 11,
-                    color: c.accent)),
+                child: Text(
+                  'OK',
+                  style: monoStyle(context, size: 11, color: c.accent),
+                ),
               ),
             ),
             const SizedBox(height: Tk.s3),

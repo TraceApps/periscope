@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../features/session/input/touch_interpreter.dart';
+
 /// App preferences, kept beside the host list as plain JSON.
 ///
 /// Small enough that a file beats a database, and readable so a setting can be
@@ -19,11 +21,16 @@ class SettingsStore extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   bool _probeOnLaunch = true;
   bool _confirmBeforeWake = false;
+  TouchMode _touchMode = TouchMode.trackpad;
   bool _loaded = false;
 
   ThemeMode get themeMode => _themeMode;
   bool get probeOnLaunch => _probeOnLaunch;
   bool get confirmBeforeWake => _confirmBeforeWake;
+
+  /// Trackpad by default: a desktop fitted onto a phone makes targets far
+  /// smaller than a fingertip, and a relative cursor is how to hit them.
+  TouchMode get touchMode => _touchMode;
   bool get isLoaded => _loaded;
 
   Future<File> _file() async {
@@ -45,6 +52,9 @@ class SettingsStore extends ChangeNotifier {
           };
           _probeOnLaunch = raw['probeOnLaunch'] as bool? ?? true;
           _confirmBeforeWake = raw['confirmBeforeWake'] as bool? ?? false;
+          _touchMode = raw['touchMode'] == 'direct'
+              ? TouchMode.direct
+              : TouchMode.trackpad;
         }
       }
     } catch (_) {
@@ -63,10 +73,18 @@ class SettingsStore extends ChangeNotifier {
         'themeMode': _themeMode.name,
         'probeOnLaunch': _probeOnLaunch,
         'confirmBeforeWake': _confirmBeforeWake,
+        'touchMode': _touchMode.name,
       }),
       flush: true,
     );
     await tmp.rename(file.path);
+  }
+
+  Future<void> setTouchMode(TouchMode mode) async {
+    if (mode == _touchMode) return;
+    _touchMode = mode;
+    notifyListeners();
+    await _persist();
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {

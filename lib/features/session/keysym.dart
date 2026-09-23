@@ -79,13 +79,26 @@ abstract final class Keysym {
     if (named != null) return named;
 
     final label = key.keyLabel;
-    if (label.length == 1) {
-      final code = label.codeUnitAt(0);
-      // Latin-1 maps one to one; everything else uses the Unicode form.
-      if (code >= 0x20 && code <= 0xFF) return code;
-      return 0x01000000 + code;
+    if (label.runes.length == 1) {
+      // A letter key's label is its capital, but the keysym for the unshifted
+      // key is the small letter. Sending the capital types one whether or not
+      // shift is held.
+      return forCodepoint(label.toLowerCase().runes.first);
     }
     return null;
+  }
+
+  /// The keysym that types [codepoint]. Latin-1 maps one to one; everything
+  /// else uses the 0x01000000 + codepoint form.
+  static int forCodepoint(int codepoint) {
+    if (codepoint >= 0x20 && codepoint <= 0xFF) return codepoint;
+    return switch (codepoint) {
+      0x08 => 0xFF08, // BackSpace
+      0x09 => 0xFF09, // Tab
+      0x0A || 0x0D => 0xFF0D, // Return
+      0x1B => 0xFF1B, // Escape
+      _ => 0x01000000 + codepoint,
+    };
   }
 
   /// RFB button mask: bit 0 left, bit 1 middle, bit 2 right, bits 3 and 4 are

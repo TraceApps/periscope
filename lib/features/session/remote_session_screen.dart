@@ -1,20 +1,26 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
-import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
+import 'input/modifier_latch.dart';
+import 'input/session_input.dart';
+import 'input/touch_interpreter.dart';
 import 'keysym.dart';
-import 'scancode.dart';
+import 'view/desktop_view.dart';
+import 'widgets/key_bar.dart';
+import 'widgets/soft_keyboard.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -38,30 +44,65 @@ class RemoteSessionScreen extends StatefulWidget {
   State<RemoteSessionScreen> createState() => _RemoteSessionScreenState();
 }
 
-class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
-  final FocusNode _focus = FocusNode();
+class _RemoteSessionScreenState extends State<RemoteSessionScreen>
+    implements TouchActions {
+  final FocusNode _focus = FocusNode(debugLabel: 'session');
+  final FocusNode _imeFocus = FocusNode(debugLabel: 'soft keyboard');
+  final ModifierLatch _latch = ModifierLatch();
+  late final TouchInterpreter _touch = TouchInterpreter(this);
 
   int? _textureId;
+  SessionInput? _input;
   StreamSubscription<rust.BridgeEvent>? _events;
   String _status = 'Connecting';
   bool _hasFrame = false;
-  Size _remote = const Size(1024, 768);
-  int _buttons = 0;
+
+  final DesktopView _viewport = DesktopView(
+    remote: const Size(1024, 768),
+    area: const Size(1, 1),
+  );
+
+  /// The trackpad cursor, in remote pixels.
+  Offset _cursor = const Offset(512, 384);
+
+  /// Shown once touch has been used in trackpad mode, so a mouse user on a
+  /// tablet does not get a second, stray cursor.
+  bool _cursorShown = false;
+
+  bool _keysVisible = _isTouchPlatform;
+  double _lastPanZoomScale = 1;
+
+  static bool get _isTouchPlatform => Platform.isAndroid || Platform.isIOS;
+
+  bool get _isVnc => widget.host.protocol == Protocol.vnc;
 
   @override
   void initState() {
     super.initState();
+    _imeFocus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _touch.mode = AppScope.of(context).settings.touchMode;
+  }
+
+  @override
   void dispose() {
+    _touch.dispose();
+    // Let go of latched modifiers before the session goes, or a reconnect
+    // would find Ctrl still held on the remote.
+    _latch
+      ..clear()
+      ..dispose();
     _events?.cancel();
     final id = _textureId;
     if (id != null) {
       // Closing drops the input channel, which is what ends the session
       // thread on the Rust side for both protocols.
-      if (widget.host.protocol == Protocol.vnc) {
+      if (_isVnc) {
         unawaited(vnc.closeVncSession(textureId: id));
       } else {
         unawaited(rdp.closeRdpSession(textureId: id));
@@ -69,30 +110,38 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
       unawaited(tex.disposeTexture(textureId: id));
     }
     _focus.dispose();
+    _imeFocus.dispose();
     super.dispose();
   }
+
+  // Connection ---------------------------------------------------------------
 
   Future<void> _connect() async {
     final host = widget.host;
     final scope = AppScope.of(context);
+    final remote = _viewport.remote;
 
     try {
       final handle = await EngineContext.instance.getEngineHandle();
       // The texture starts at a provisional size; the server tells us the real
-      // one and the sink reallocates on SetResolution.
+      // one and the sink reallocates.
       final id = await tex.createFrameTexture(
         engineHandle: handle,
-        width: _remote.width.toInt(),
-        height: _remote.height.toInt(),
+        width: remote.width.toInt(),
+        height: remote.height.toInt(),
       );
       if (!mounted) return;
-      setState(() => _textureId = id);
+      final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
+      _latch.sender = input.key;
+      setState(() {
+        _textureId = id;
+        _input = input;
+      });
 
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
-      final isVnc = widget.host.protocol == Protocol.vnc;
       final request = rust.SessionRequest(
-        protocol: isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
+        protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
         host: host.address,
         port: host.port,
         // VNC authentication is password-only in the common case, but the
@@ -100,18 +149,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
         // than failing validation for a field the protocol ignores.
         username: (host.username?.isNotEmpty ?? false)
             ? host.username!
-            : (isVnc ? 'vnc' : ''),
+            : (_isVnc ? 'vnc' : ''),
         password: password,
         authMode: switch (host.authMode) {
           AuthMode.auto => rust.BridgeAuthMode.auto,
           AuthMode.tlsOnly => rust.BridgeAuthMode.tlsOnly,
           AuthMode.nla => rust.BridgeAuthMode.nla,
         },
-        width: _remote.width.toInt(),
-        height: _remote.height.toInt(),
+        width: remote.width.toInt(),
+        height: remote.height.toInt(),
       );
 
-      final stream = isVnc
+      final stream = _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
           : rdp.openRdpSession(request: request, textureId: id);
       _events = stream.listen(
@@ -128,6 +177,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
     if (mounted) setState(() => _status = s);
   }
 
+  void _setRemoteSize(int width, int height) {
+    final size = Size(width.toDouble(), height.toDouble());
+    _viewport.resize(remote: size);
+    _cursor = size.center(Offset.zero);
+  }
+
   void _onEvent(rust.BridgeEvent event) {
     // Printed so a scripted run can assert on the lifecycle without a UI.
     debugPrint('SESSIONEVENT ${event.runtimeType}');
@@ -140,7 +195,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
       case rust.BridgeEvent_Connected(:final width, :final height):
         setState(() {
           _status = 'Connected';
-          _remote = Size(width.toDouble(), height.toDouble());
+          _setRemoteSize(width, height);
         });
         unawaited(AppScope.of(context).hosts.markConnected(widget.host.id));
       case rust.BridgeEvent_FirstFrame():
@@ -151,7 +206,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
           _status = 'Connected';
         });
       case rust.BridgeEvent_Resized(:final width, :final height):
-        setState(() => _remote = Size(width.toDouble(), height.toDouble()));
+        setState(() => _setRemoteSize(width, height));
       case rust.BridgeEvent_Clipboard(:final text):
         unawaited(Clipboard.setData(ClipboardData(text: text)));
       case rust.BridgeEvent_Disconnected(:final reason):
@@ -167,149 +222,243 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
     }
   }
 
-  /// Converts a local pointer position into remote framebuffer coordinates.
-  Offset _toRemote(Offset local, Size widgetSize) {
-    if (widgetSize.width <= 0 || widgetSize.height <= 0) return Offset.zero;
-    final scale = (_remote.width / widgetSize.width).clamp(0.0001, double.infinity);
-    final scaleY = (_remote.height / widgetSize.height).clamp(0.0001, double.infinity);
-    return Offset(
-      (local.dx * scale).clamp(0, _remote.width - 1),
-      (local.dy * scaleY).clamp(0, _remote.height - 1),
-    );
-  }
+  // Mouse --------------------------------------------------------------------
 
-  bool get _isVnc => widget.host.protocol == Protocol.vnc;
-
-  /// Sends the pointer position, in remote coordinates, to whichever protocol
-  /// this session speaks.
-  void _sendPointer(Offset local, Size box) {
-    final id = _textureId;
-    if (id == null) return;
-    final p = _toRemote(local, box);
-    final x = p.dx.toInt();
-    final y = p.dy.toInt();
-    if (_isVnc) {
-      unawaited(vnc.sendPointer(textureId: id, x: x, y: y, buttons: _buttons));
-    } else {
-      unawaited(rdp.sendRdpPointer(textureId: id, x: x, y: y));
+  void _mouseMove(Offset local) {
+    final input = _input;
+    if (input == null) return;
+    if (!_viewport.isFitted) {
+      // A zoomed desktop pans with the pointer; see DesktopView.followPointer.
+      setState(() => _viewport.followPointer(local));
     }
+    input.moveTo(_viewport.toRemote(local));
   }
 
-  /// Applies a new button mask. VNC takes the whole mask with every pointer
-  /// event; RDP wants an explicit press or release per button, so only the
-  /// buttons that actually changed are sent.
-  void _setButtons(int mask, Offset local, Size box) {
-    final id = _textureId;
-    final previous = _buttons;
-    _buttons = mask;
-    if (id == null) return;
-    if (_isVnc) {
-      _sendPointer(local, box);
+  void _mouseButtons(PointerEvent e) {
+    final input = _input;
+    if (input == null) return;
+    final mask = _maskFor(e.buttons);
+    final released = mask & input.buttons != input.buttons;
+    input
+      ..moveTo(_viewport.toRemote(e.localPosition))
+      ..setButtons(mask);
+    if (released) _latch.consumeOnce();
+  }
+
+  void _onScroll(PointerScrollEvent e) {
+    // Flutter reports roughly 50 logical pixels per wheel notch across
+    // platforms; positive dy is downward, which is a negative (towards the
+    // user) wheel rotation.
+    _input?.wheel(dy: -e.scrollDelta.dy / 50, dx: e.scrollDelta.dx / 50);
+  }
+
+  void _onPanZoomStart(PointerPanZoomStartEvent e) => _lastPanZoomScale = 1;
+
+  /// Laptop trackpads send gestures, not wheel events: two-finger movement
+  /// scrolls the remote and a pinch zooms the view, as on touch.
+  void _onPanZoomUpdate(PointerPanZoomUpdateEvent e) {
+    final factor = e.scale / _lastPanZoomScale;
+    _lastPanZoomScale = e.scale;
+    if ((factor - 1).abs() > 0.001) {
+      setState(() => _viewport.zoomAt(factor, e.localPosition));
       return;
     }
-    _sendPointer(local, box);
-    for (var bit = 0; bit < 3; bit++) {
-      final was = previous & (1 << bit) != 0;
-      final now = mask & (1 << bit) != 0;
-      if (was != now) {
-        unawaited(rdp.sendRdpButton(textureId: id, button: bit, down: now));
-      }
-    }
+    _input?.wheel(dy: e.localPanDelta.dy / 40, dx: -e.localPanDelta.dx / 40);
   }
 
-  void _onScroll(PointerScrollEvent e, Size box) {
-    final id = _textureId;
-    if (id == null) return;
-    final dy = e.scrollDelta.dy;
-    final dx = e.scrollDelta.dx;
-    if (_isVnc) {
-      // RFB has no wheel message: a notch is a click of button 4 (up),
-      // 5 (down), 6 (left) or 7 (right).
-      final bit = dy < 0 ? 3 : dy > 0 ? 4 : dx < 0 ? 5 : dx > 0 ? 6 : -1;
-      if (bit < 0) return;
-      final p = _toRemote(e.localPosition, box);
-      for (final pressed in <bool>[true, false]) {
-        unawaited(
-          vnc.sendPointer(
-            textureId: id,
-            x: p.dx.toInt(),
-            y: p.dy.toInt(),
-            buttons: pressed ? _buttons | (1 << bit) : _buttons,
-          ),
-        );
-      }
+  // Touch --------------------------------------------------------------------
+
+  bool _isTouch(PointerEvent e) =>
+      e.kind == PointerDeviceKind.touch || e.kind == PointerDeviceKind.stylus;
+
+  void _touchDown(PointerDownEvent e) {
+    // A stylus is precise enough to point directly whatever the setting.
+    _touch.mode = e.kind == PointerDeviceKind.stylus
+        ? TouchMode.direct
+        : AppScope.of(context).settings.touchMode;
+    if (_touch.mode == TouchMode.trackpad && !_cursorShown) {
+      setState(() => _cursorShown = true);
+    }
+    _touch.down(e.pointer, e.localPosition);
+  }
+
+  @override
+  void pointerAt(Offset local) {
+    final remote = _viewport.toRemote(local);
+    _cursor = remote;
+    _input?.moveTo(remote);
+  }
+
+  @override
+  void pointerBy(Offset delta) {
+    // One-to-one with what is on screen, plus acceleration for fast strokes
+    // so crossing a large desktop does not take several swipes.
+    final accel = 1 + (delta.distance / 18).clamp(0.0, 2.0);
+    final moved = _cursor + delta / _viewport.scale * accel;
+    final r = _viewport.remote;
+    setState(() {
+      _cursor = Offset(
+        moved.dx.clamp(0, r.width - 1),
+        moved.dy.clamp(0, r.height - 1),
+      );
+      if (!_viewport.isFitted) _viewport.ensureVisible(_cursor);
+    });
+    _input?.moveTo(_cursor);
+  }
+
+  @override
+  void press(int button) => _input?.press(button);
+
+  @override
+  void release(int button) {
+    _input?.release(button);
+    _latch.consumeOnce();
+  }
+
+  @override
+  void click(int button, {Offset? at}) {
+    if (at != null) pointerAt(at);
+    _input?.click(button);
+    _latch.consumeOnce();
+  }
+
+  @override
+  void twoFingerDrag(Offset delta) {
+    // Pointing directly at a zoomed desktop, two fingers pan the view, as in
+    // any other zoomed thing on a phone. Otherwise they scroll the remote,
+    // with the content following the fingers.
+    if (_touch.mode == TouchMode.direct && !_viewport.isFitted) {
+      setState(() => _viewport.panBy(delta));
       return;
     }
-    // RDP: 120 units is one notch, positive is away from the user.
-    if (dy != 0) {
-      unawaited(
-        rdp.sendRdpWheel(textureId: id, vertical: true, units: dy < 0 ? 120 : -120),
-      );
-    }
-    if (dx != 0) {
-      unawaited(
-        rdp.sendRdpWheel(textureId: id, vertical: false, units: dx < 0 ? -120 : 120),
-      );
-    }
+    _input?.wheel(dy: delta.dy / 40, dx: -delta.dx / 40);
   }
+
+  @override
+  void pinch(double scale, Offset focal, Offset focalDelta) {
+    setState(() {
+      _viewport
+        ..zoomAt(scale, focal)
+        ..panBy(focalDelta);
+    });
+  }
+
+  @override
+  void longPressArmed() => unawaited(HapticFeedback.mediumImpact());
+
+  @override
+  void threeFingerTap() => _toggleSoftKeyboard();
+
+  // Keyboard -----------------------------------------------------------------
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    final id = _textureId;
-    if (id == null) return KeyEventResult.ignored;
-    final down = event is! KeyUpEvent;
-
-    if (_isVnc) {
-      // RFB has no autorepeat of its own; the server repeats held keys.
-      if (event is KeyRepeatEvent) return KeyEventResult.handled;
-      final keysym = Keysym.forKey(event.logicalKey);
-      if (keysym == null) return KeyEventResult.ignored;
-      unawaited(vnc.sendKey(textureId: id, keysym: keysym, down: down));
-      return KeyEventResult.handled;
+    final input = _input;
+    if (input == null) return KeyEventResult.ignored;
+    final handled = input.keyEvent(event);
+    if (handled && event is KeyDownEvent && !_isModifier(event.logicalKey)) {
+      _latch.consumeOnce();
     }
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
 
-    // RDP carries physical key positions and lets the remote apply its own
-    // layout. Repeats are forwarded as further key-downs, which is what a real
-    // keyboard sends.
-    final scancode = Scancode.forKey(event.physicalKey);
-    if (scancode != null) {
-      unawaited(rdp.sendRdpKey(textureId: id, scancode: scancode, down: down));
-      return KeyEventResult.handled;
-    }
-    // No physical position (an unusual key, or synthesized text): fall back
-    // to sending the character itself.
-    final text = event.character;
-    if (text != null && text.isNotEmpty) {
-      for (final rune in text.runes) {
-        unawaited(rdp.sendRdpUnicode(textureId: id, codepoint: rune, down: down));
+  static final Set<LogicalKeyboardKey> _modifierKeys = <LogicalKeyboardKey>{
+    LogicalKeyboardKey.control,
+    LogicalKeyboardKey.shift,
+    LogicalKeyboardKey.alt,
+    LogicalKeyboardKey.meta,
+  };
+
+  static bool _isModifier(LogicalKeyboardKey k) =>
+      LogicalKeyboardKey.collapseSynonyms(<LogicalKeyboardKey>{k})
+          .any(_modifierKeys.contains);
+
+  void _sendKey(RemoteKey key) {
+    _input?.tap(key);
+    _latch.consumeOnce();
+  }
+
+  void _sendChord(List<RemoteKey> modifiers, RemoteKey key) {
+    _input?.chord(modifiers, key);
+  }
+
+  void _sendText(String text) {
+    final input = _input;
+    if (input == null) return;
+    for (final char in text.split('')) {
+      // With a modifier latched the character is a shortcut, and shortcuts
+      // are keys, not text: Ctrl plus a Unicode "c" does nothing on Windows.
+      final key = _latch.any ? RemoteKey.forShortcutChar(char) : null;
+      if (key != null) {
+        input.tap(key);
+        _latch.consumeOnce();
+      } else {
+        input.text(char);
       }
-      return KeyEventResult.handled;
     }
-    return KeyEventResult.ignored;
+  }
+
+  bool get _softKeyboardUp =>
+      _imeFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0;
+
+  void _toggleSoftKeyboard() {
+    if (_softKeyboardUp) {
+      _imeFocus.unfocus();
+      _focus.requestFocus();
+      return;
+    }
+    if (_imeFocus.hasFocus) {
+      // Focused but dismissed with the system back gesture: ask again.
+      unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
+    } else {
+      _imeFocus.requestFocus();
+    }
+    if (!_keysVisible) setState(() => _keysVisible = true);
+  }
+
+  // View ---------------------------------------------------------------------
+
+  void _toggleZoom() {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    setState(() {
+      if (_viewport.isFitted) {
+        final actual = _viewport.actualSizeZoom(dpr);
+        _viewport
+          ..setMinZoom(actual)
+          ..setZoom(actual);
+      } else {
+        _viewport.setZoom(1);
+      }
+    });
+  }
+
+  void _toggleTouchMode() {
+    final settings = AppScope.of(context).settings;
+    final next = settings.touchMode == TouchMode.trackpad
+        ? TouchMode.direct
+        : TouchMode.trackpad;
+    unawaited(settings.setTouchMode(next));
+    setState(() {
+      _touch.mode = next;
+      _cursorShown = next == TouchMode.trackpad;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final id = _textureId;
+    final touchMode = AppScope.of(context).settings.touchMode;
 
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: c.canvas,
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(widget.host.label),
-            Text(
-              widget.host.endpoint,
-              style: monoStyle(context, size: 11, color: c.textFaint),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(right: Tk.s4),
-            child: Row(
+            Text(widget.host.label, overflow: TextOverflow.ellipsis),
+            Row(
               children: <Widget>[
                 Container(
                   width: 7,
@@ -320,73 +469,168 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
                   ),
                 ),
                 const SizedBox(width: Tk.s2),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
+                Flexible(
                   child: Text(
-                    _status,
+                    _hasFrame ? widget.host.endpoint : _status,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: monoStyle(context, size: 11, color: c.textFaint),
                   ),
                 ),
               ],
             ),
+          ],
+        ),
+        actions: <Widget>[
+          if (_isTouchPlatform)
+            IconButton(
+              tooltip: touchMode == TouchMode.trackpad
+                  ? 'Touch Mode: Trackpad'
+                  : 'Touch Mode: Direct',
+              icon: Icon(
+                touchMode == TouchMode.trackpad
+                    ? Icons.mouse_outlined
+                    : Icons.touch_app_outlined,
+              ),
+              onPressed: _toggleTouchMode,
+            ),
+          IconButton(
+            tooltip: _viewport.isFitted ? 'Actual Size' : 'Fit to Window',
+            icon: Icon(
+              _viewport.isFitted
+                  ? Icons.zoom_in_map_outlined
+                  : Icons.fit_screen_outlined,
+            ),
+            onPressed: _hasFrame ? _toggleZoom : null,
           ),
+          IconButton(
+            tooltip: _keysVisible ? 'Hide Special Keys' : 'Show Special Keys',
+            isSelected: _keysVisible,
+            icon: const Icon(Icons.keyboard_command_key),
+            onPressed: () => setState(() => _keysVisible = !_keysVisible),
+          ),
+          const SizedBox(width: Tk.s2),
         ],
       ),
       body: id == null
-          ? Center(
-              child: Text(_status, style: monoStyle(context)),
-            )
-          : Focus(
-              focusNode: _focus,
-              autofocus: true,
-              onKeyEvent: _onKey,
-              // The listener sits inside the AspectRatio so pointer positions
-              // are measured against the desktop as drawn, not the letterboxed
-              // area around it. Outside it, every click lands offset whenever
-              // the window and remote aspect ratios differ.
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: _remote.width / _remote.height,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final box = Size(constraints.maxWidth, constraints.maxHeight);
-                      return MouseRegion(
-                        onHover: (e) => _sendPointer(e.localPosition, box),
-                        child: Listener(
-                          onPointerDown: (e) {
-                            _focus.requestFocus();
-                            _setButtons(_maskFor(e.buttons), e.localPosition, box);
-                          },
-                          onPointerMove: (e) => _sendPointer(e.localPosition, box),
-                          onPointerUp: (e) =>
-                              _setButtons(_maskFor(e.buttons), e.localPosition, box),
-                          onPointerSignal: (e) {
-                            if (e is PointerScrollEvent) _onScroll(e, box);
-                          },
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: <Widget>[
-                              Texture(textureId: id),
-                              if (!_hasFrame)
-                                ColoredBox(
-                                  color: Colors.black.withValues(alpha: 0.75),
-                                  child: Center(
-                                    child: Text(
-                                      _status,
-                                      style: monoStyle(context, size: 13),
-                                    ),
-                                  ),
-                                ),
-                            ],
+          ? Center(child: Text(_status, style: monoStyle(context)))
+          : Column(
+              children: <Widget>[
+                Expanded(child: _desktop(context, id, touchMode)),
+                if (_keysVisible)
+                  KeyBar(
+                    latch: _latch,
+                    onKey: _sendKey,
+                    onChord: _sendChord,
+                    onToggleKeyboard: _toggleSoftKeyboard,
+                    keyboardVisible: _softKeyboardUp,
+                    metaLabel: _isVnc ? 'Super' : 'Win',
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _desktop(BuildContext context, int id, TouchMode touchMode) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _viewport.resize(area: constraints.biggest);
+        final rect = _viewport.contentRect;
+        final showCursor =
+            _hasFrame &&
+            _cursorShown &&
+            touchMode == TouchMode.trackpad &&
+            _isTouchPlatform;
+        final cursorAt = _viewport.toScreen(_cursor);
+        final unscaled = (_viewport.scale - 1).abs() < 0.001;
+
+        return Focus(
+          focusNode: _focus,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) {
+              if (!_imeFocus.hasFocus) _focus.requestFocus();
+              if (_isTouch(e)) {
+                _touchDown(e);
+              } else {
+                _mouseButtons(e);
+              }
+            },
+            onPointerMove: (e) {
+              if (_isTouch(e)) {
+                _touch.move(e.pointer, e.localPosition);
+              } else {
+                _mouseMove(e.localPosition);
+              }
+            },
+            onPointerUp: (e) {
+              if (_isTouch(e)) {
+                _touch.up(e.pointer);
+              } else {
+                _mouseButtons(e);
+              }
+            },
+            onPointerCancel: (e) {
+              if (_isTouch(e)) _touch.cancel(e.pointer);
+            },
+            onPointerHover: (e) => _mouseMove(e.localPosition),
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent) _onScroll(e);
+            },
+            onPointerPanZoomStart: _onPanZoomStart,
+            onPointerPanZoomUpdate: _onPanZoomUpdate,
+            child: ClipRect(
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fromRect(
+                    rect: rect,
+                    child: Texture(
+                      textureId: id,
+                      // Smooth when scaled, sharp at actual size.
+                      filterQuality: unscaled
+                          ? FilterQuality.none
+                          : FilterQuality.medium,
+                    ),
+                  ),
+                  if (showCursor)
+                    Positioned(
+                      left: cursorAt.dx,
+                      top: cursorAt.dy,
+                      child: const IgnorePointer(child: _TrackpadCursor()),
+                    ),
+                  if (!_hasFrame)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.75),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(Tk.s5),
+                            child: Text(
+                              _status,
+                              textAlign: TextAlign.center,
+                              style: monoStyle(context, size: 13),
+                            ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
+                  Positioned(
+                    left: 0,
+                    bottom: 0,
+                    child: SoftKeyboardCapture(
+                      focusNode: _imeFocus,
+                      onText: _sendText,
+                      onBackspace: () => _sendKey(RemoteKey.backspace),
+                      onEnter: () => _sendKey(RemoteKey.enter),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
+          ),
+        );
+      },
     );
   }
 
@@ -397,4 +641,45 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
     middle: flutterButtons & kMiddleMouseButton != 0,
     right: flutterButtons & kSecondaryMouseButton != 0,
   );
+}
+
+/// The arrow drawn for trackpad mode, tip at the widget origin.
+class _TrackpadCursor extends StatelessWidget {
+  const _TrackpadCursor();
+
+  @override
+  Widget build(BuildContext context) {
+    return const CustomPaint(size: Size(18, 26), painter: _ArrowPainter());
+  }
+}
+
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(0, 20)
+      ..lineTo(5, 15.5)
+      ..lineTo(8.5, 23.5)
+      ..lineTo(11.5, 22.2)
+      ..lineTo(8, 14.5)
+      ..lineTo(14.5, 14.5)
+      ..close();
+    canvas
+      ..drawShadow(path, Colors.black, 2, false)
+      ..drawPath(path, Paint()..color = Colors.white)
+      ..drawPath(
+        path,
+        Paint()
+          ..color = Colors.black
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter oldDelegate) => false;
 }

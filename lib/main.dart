@@ -60,7 +60,6 @@ class PeriscopeApp extends StatelessWidget {
   }
 }
 
-
 /// Chooses the first screen.
 ///
 /// The two environment overrides exist so the frame pipeline and a real VNC
