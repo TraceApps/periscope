@@ -70,18 +70,32 @@ Widget _startupScreen() {
   final env = Platform.environment;
   if (env['PERISCOPE_PIPELINE_TEST'] == '1') return const PipelineTestScreen();
 
-  final vncHost = env['PERISCOPE_VNC_TEST'];
-  if (vncHost != null && vncHost.isNotEmpty) {
-    final parts = vncHost.split(':');
+  for (final entry in <(String, Protocol, int)>[
+    ('PERISCOPE_VNC_TEST', Protocol.vnc, 5900),
+    ('PERISCOPE_RDP_TEST', Protocol.rdp, 3389),
+  ]) {
+    final (key, protocol, fallbackPort) = entry;
+    final target = env[key];
+    if (target == null || target.isEmpty) continue;
+    final parts = target.split(':');
     return RemoteSessionScreen(
       host: Host(
-        id: 'vnc-test',
-        label: 'VNC Test',
+        id: '${protocol.name}-test',
+        label: '${protocol.label} Test',
         address: parts.first,
-        protocol: Protocol.vnc,
-        port: parts.length > 1 ? int.tryParse(parts[1]) ?? 5900 : 5900,
+        protocol: protocol,
+        port: parts.length > 1
+            ? int.tryParse(parts[1]) ?? fallbackPort
+            : fallbackPort,
+        username: env['PERISCOPE_TEST_USER'],
+        authMode: switch (env['PERISCOPE_TEST_AUTH']) {
+          'tls' => AuthMode.tlsOnly,
+          'nla' => AuthMode.nla,
+          _ => AuthMode.auto,
+        },
       ),
-      passwordOverride: env['PERISCOPE_VNC_PASSWORD'] ?? '',
+      passwordOverride:
+          env['PERISCOPE_TEST_PASSWORD'] ?? env['PERISCOPE_VNC_PASSWORD'] ?? '',
     );
   }
 

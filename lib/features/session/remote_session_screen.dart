@@ -119,11 +119,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen> {
   }
 
   void _setStatus(String s) {
+    debugPrint('SESSIONSTATUS $s');
     if (mounted) setState(() => _status = s);
   }
 
   void _onEvent(rust.BridgeEvent event) {
-    debugPrint('VNCEVENT ${event.runtimeType}');
+    // Printed so a scripted run can assert on the lifecycle without a UI.
+    debugPrint('SESSIONEVENT ${event.runtimeType}');
     if (!mounted) return;
     switch (event) {
       case rust.BridgeEvent_Connecting():
