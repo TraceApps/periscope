@@ -47,6 +47,8 @@ pub struct SessionRequest {
     pub certificate_pin: Option<String>,
     /// Play the remote machine's sound on this device.
     pub play_audio: bool,
+    /// Remote desktop scaling in percent, 100 to 500.
+    pub scale_factor: Option<u32>,
 }
 
 impl SessionRequest {
@@ -63,6 +65,7 @@ impl SessionRequest {
             desktop_size: (self.width, self.height),
             certificate_pin: self.certificate_pin.clone(),
             play_audio: self.play_audio,
+            scale_factor: self.scale_factor,
         }
     }
 }
@@ -197,6 +200,7 @@ mod tests {
             height: 1080,
             certificate_pin: None,
             play_audio: false,
+            scale_factor: None,
         }
     }
 

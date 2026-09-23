@@ -71,6 +71,7 @@ class Host {
     this.tags = const <String>[],
     this.lastConnected,
     this.sshKeyId,
+    this.resolution,
   });
 
   final String id;
@@ -93,6 +94,10 @@ class Host {
   /// The SSH key to offer before falling back to a password.
   final String? sshKeyId;
 
+  /// A fixed RDP desktop size, or null to match this device's window and
+  /// follow it as it changes.
+  final Resolution? resolution;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -112,6 +117,8 @@ class Host {
     List<String>? tags,
     DateTime? lastConnected,
     String? sshKeyId,
+    Resolution? resolution,
+    bool clearResolution = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -128,6 +135,7 @@ class Host {
       tags: tags ?? this.tags,
       lastConnected: lastConnected ?? this.lastConnected,
       sshKeyId: clearSshKey ? null : (sshKeyId ?? this.sshKeyId),
+      resolution: clearResolution ? null : (resolution ?? this.resolution),
     );
   }
 
@@ -143,6 +151,7 @@ class Host {
     'tags': tags,
     'lastConnected': lastConnected?.toIso8601String(),
     'sshKeyId': sshKeyId,
+    'resolution': resolution?.toString(),
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -162,6 +171,7 @@ class Host {
         _ => null,
       },
       sshKeyId: json['sshKeyId'] as String?,
+      resolution: Resolution.tryParse(json['resolution'] as String?),
     );
   }
 
@@ -171,6 +181,43 @@ class Host {
 
   @override
   int get hashCode => id.hashCode;
+}
+
+/// A fixed desktop size.
+@immutable
+class Resolution {
+  const Resolution(this.width, this.height);
+
+  final int width;
+  final int height;
+
+  /// Common sizes offered in the host editor.
+  static const List<Resolution> presets = <Resolution>[
+    Resolution(1280, 720),
+    Resolution(1600, 900),
+    Resolution(1920, 1080),
+    Resolution(2560, 1440),
+    Resolution(3840, 2160),
+  ];
+
+  static Resolution? tryParse(String? text) {
+    final m = RegExp(r'^(\d{3,4})x(\d{3,4})$').firstMatch(text ?? '');
+    if (m == null) return null;
+    return Resolution(int.parse(m.group(1)!), int.parse(m.group(2)!));
+  }
+
+  /// Shown in the editor, e.g. `1920 × 1080`.
+  String get label => '$width × $height';
+
+  @override
+  String toString() => '${width}x$height';
+
+  @override
+  bool operator ==(Object other) =>
+      other is Resolution && other.width == width && other.height == height;
+
+  @override
+  int get hashCode => Object.hash(width, height);
 }
 
 /// Normalises the many ways people write a MAC address into

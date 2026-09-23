@@ -19,6 +19,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Remote pointer shapes (VNC and RDP) | Working |
 | RDP audio playback (PCM and Opus) | Working; krdp sends none |
+| RDP desktop sized to the window, resized live | Working where the server allows; krdp keeps its own size |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 

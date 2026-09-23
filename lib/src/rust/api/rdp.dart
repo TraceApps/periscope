@@ -75,6 +75,20 @@ Future<void> sendRdpUnicode({
   down: down,
 );
 
+/// Asks the server to resize the desktop to `width` x `height` pixels at
+/// `scale` percent. Servers without dynamic resize ignore it.
+Future<void> resizeRdpDesktop({
+  required PlatformInt64 textureId,
+  required int width,
+  required int height,
+  int? scale,
+}) => RustLib.instance.api.crateApiRdpResizeRdpDesktop(
+  textureId: textureId,
+  width: width,
+  height: height,
+  scale: scale,
+);
+
 /// Offers local clipboard text to the server.
 Future<void> sendRdpClipboard({
   required PlatformInt64 textureId,

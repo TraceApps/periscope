@@ -117,6 +117,9 @@ pub struct ConnectionConfig {
     pub certificate_pin: Option<String>,
     /// Play the remote machine's sound here. Only RDP carries audio.
     pub play_audio: bool,
+    /// Desktop scaling for the remote session, in percent (100 to 500), so
+    /// text is readable on a dense screen. `None` leaves it to the server.
+    pub scale_factor: Option<u32>,
 }
 
 /// A live connection to one host.

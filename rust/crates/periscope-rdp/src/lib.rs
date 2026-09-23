@@ -57,6 +57,11 @@ pub enum RdpUpdate {
     /// The remote clipboard now holds this text.
     Clipboard(String),
     Cursor(periscope_core::CursorUpdate),
+    /// The desktop is now this size.
+    Resized {
+        width: u16,
+        height: u16,
+    },
 }
 
 /// Input travelling from the UI to the server.
@@ -91,6 +96,13 @@ pub enum RdpInput {
     },
     /// The local clipboard now holds this text; offer it to the server.
     Clipboard(String),
+    /// Ask the server for a desktop this size, in pixels, at this scale in
+    /// percent. Servers that cannot resize ignore it.
+    Resize {
+        width: u32,
+        height: u32,
+        scale: Option<u32>,
+    },
 }
 
 /// Turns queued input into IronRDP operations.
@@ -149,8 +161,8 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                     });
                 }
             }
-            // Not a fast-path input; the session loop routes it to cliprdr.
-            RdpInput::Clipboard(_) => {}
+            // Not fast-path input; the session loop handles these itself.
+            RdpInput::Clipboard(_) | RdpInput::Resize { .. } => {}
         }
     }
     ops
@@ -216,7 +228,10 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // and sit under a second, local cursor.
         pointer_software_rendering: false,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
-        desktop_scale_factor: 0,
+        desktop_scale_factor: config
+            .scale_factor
+            .filter(|s| (100..=500).contains(s))
+            .unwrap_or(0),
         // Sets ClientInfoFlags::AUTOLOGON in the Client Info PDU, telling the
         // server to use the credentials we supplied rather than prompting.
         // krdp reads those credentials out of the FreeRDP settings and sets
@@ -359,9 +374,15 @@ where
     // first gives a blank desktop; doing neither is refused by krdp.
     struct EgfxHandler;
     impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {}
-    let drdynvc = ironrdp_dvc::DrdynvcClient::new().with_dynamic_channel(
-        ironrdp_egfx::client::GraphicsPipelineClient::new(Box::new(EgfxHandler), None),
-    );
+    let drdynvc = ironrdp_dvc::DrdynvcClient::new()
+        .with_dynamic_channel(ironrdp_egfx::client::GraphicsPipelineClient::new(
+            Box::new(EgfxHandler),
+            None,
+        ))
+        // Lets the desktop follow the window: resize requests go over this.
+        .with_dynamic_channel(ironrdp_displaycontrol::client::DisplayControlClient::new(
+            |_| Ok(Vec::new()),
+        ));
 
     let mut connector =
         connector::ClientConnector::new(build_connector_config(config), client_addr)
@@ -450,6 +471,12 @@ where
     }
     .build();
 
+    let activation = result.activation_factory;
+    // Latest size asked for. Held until the Display Control channel is ready,
+    // and replaced by any newer request, so a burst of window resizes sends
+    // one request rather than one per frame.
+    let mut pending_resize: Option<(u32, u32, Option<u32>)> = None;
+
     let mut announced_first_frame = false;
     let mut last_commit = std::time::Instant::now();
     let mut dirty = false;
@@ -467,6 +494,10 @@ where
             if size != presented_size {
                 sink.resize(size.0, size.1);
                 presented_size = size;
+                on_update(RdpUpdate::Resized {
+                    width: size.0,
+                    height: size.1,
+                });
             }
             present(&image, &sink);
             sink.commit();
@@ -484,6 +515,17 @@ where
         loop {
             match input.try_recv() {
                 Ok(RdpInput::Clipboard(text)) => clip.lock().unwrap().set_local(text),
+                Ok(RdpInput::Resize {
+                    width,
+                    height,
+                    scale,
+                }) => {
+                    let (w, h) =
+                        ironrdp_displaycontrol::pdu::MonitorLayoutEntry::adjust_display_size(
+                            width, height,
+                        );
+                    pending_resize = Some((w, h, scale));
+                }
                 Ok(event) => pending.push(event),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
@@ -503,6 +545,23 @@ where
                     ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
                     _ => {}
                 }
+            }
+        }
+
+        if let Some((w, h, scale)) = pending_resize {
+            match active_stage.encode_resize(w, h, scale, None) {
+                Some(Ok(frame)) => {
+                    framed
+                        .write_all(&frame)
+                        .map_err(|e| format!("write failed: {e}"))?;
+                    pending_resize = None;
+                }
+                Some(Err(e)) => {
+                    tracing::warn!("resize request failed: {e}");
+                    pending_resize = None;
+                }
+                // Channel not ready yet, or the server has none: keep it.
+                None => {}
             }
         }
 
@@ -561,6 +620,13 @@ where
                 ActiveStageOutput::Terminate(reason) => {
                     return Err(format!("server ended the session: {reason}"));
                 }
+                ActiveStageOutput::DeactivateAll => {
+                    // Servers without the graphics pipeline resize by tearing
+                    // the session's graphics down and bringing them back at the
+                    // new size, on the same connection.
+                    image = reactivate(&mut framed, &mut active_stage, &activation)?;
+                    dirty = true;
+                }
                 ActiveStageOutput::PointerDefault => {
                     on_update(RdpUpdate::Cursor(periscope_core::CursorUpdate::Default));
                 }
@@ -572,6 +638,80 @@ where
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// Runs the Deactivation-Reactivation Sequence and returns a fresh image at
+/// the new desktop size.
+fn reactivate(
+    framed: &mut UpgradedFramed,
+    active_stage: &mut ironrdp::session::ActiveStage,
+    factory: &ironrdp_connector::connection_activation::ConnectionActivationFactory,
+) -> Result<DecodedImage, String> {
+    use ironrdp_connector::Sequence as _;
+    use ironrdp_connector::connection_activation::ConnectionActivationState;
+
+    let mut sequence = factory.create();
+    let mut buf = ironrdp_core::WriteBuf::new();
+    let deadline = std::time::Instant::now() + HANDSHAKE_TIMEOUT;
+    loop {
+        buf.clear();
+        let written = match sequence.next_pdu_hint() {
+            Some(hint) => {
+                let pdu = loop {
+                    match framed.read_by_hint(hint) {
+                        Ok(pdu) => break pdu,
+                        // The short session read timeout still applies here.
+                        Err(e)
+                            if matches!(
+                                e.kind(),
+                                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                            ) =>
+                        {
+                            if std::time::Instant::now() > deadline {
+                                return Err("the server did not finish resizing".to_owned());
+                            }
+                        }
+                        Err(e) => return Err(format!("read failed while resizing: {e}")),
+                    }
+                };
+                sequence.step(&pdu, None, &mut buf)
+            }
+            None => sequence.step_no_input(&mut buf),
+        }
+        .map_err(|e| format!("resize failed: {e}"))?;
+        if written.size().is_some() {
+            framed
+                .write_all(buf.filled())
+                .map_err(|e| format!("write failed: {e}"))?;
+        }
+        if let ConnectionActivationState::Finalized {
+            desktop_size,
+            share_id,
+            enable_server_pointer,
+            pointer_software_rendering,
+            static_channel_chunk_size,
+            window_support_level,
+            ..
+        } = sequence.connection_activation_state()
+        {
+            if !active_stage.reactivate(
+                sequence.io_channel_id(),
+                sequence.user_channel_id(),
+                share_id,
+                enable_server_pointer,
+                pointer_software_rendering,
+                static_channel_chunk_size,
+            ) {
+                return Err("the server sent an invalid channel chunk size".to_owned());
+            }
+            active_stage.set_window_support_level(window_support_level);
+            return Ok(DecodedImage::new(
+                DECODE_FORMAT,
+                desktop_size.width,
+                desktop_size.height,
+            ));
         }
     }
 }
@@ -769,6 +909,7 @@ mod tests {
             desktop_size: (1920, 1080),
             certificate_pin: None,
             play_audio: false,
+            scale_factor: None,
         }
     }
 

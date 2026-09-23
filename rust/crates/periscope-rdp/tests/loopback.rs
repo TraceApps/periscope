@@ -78,10 +78,53 @@ impl RdpServerInputHandler for Recorder {
     }
 }
 
-struct RedDesktop;
+/// A desktop that starts red and, when asked for a new layout, resizes and
+/// repaints itself green, as a server supporting dynamic resize does.
+struct RedDesktop {
+    size: (u16, u16),
+    layouts: Arc<Mutex<Vec<String>>>,
+    resize_tx: tokio::sync::mpsc::UnboundedSender<(u16, u16)>,
+    // Shared because the server asks for a new update stream after every
+    // reactivation, and each must still hear about later resizes.
+    resize_rx: Arc<tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<(u16, u16)>>>,
+}
+
+impl RedDesktop {
+    fn new(layouts: Arc<Mutex<Vec<String>>>) -> Self {
+        let (resize_tx, resize_rx) = tokio::sync::mpsc::unbounded_channel();
+        Self {
+            size: (WIDTH, HEIGHT),
+            layouts,
+            resize_tx,
+            resize_rx: Arc::new(tokio::sync::Mutex::new(resize_rx)),
+        }
+    }
+}
 
 struct OneFrame {
     step: u8,
+    /// The desktop size this stream paints: red at the original size, green
+    /// after a resize, so the test can tell which one it is looking at.
+    size: (u16, u16),
+    resizes: Arc<tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<(u16, u16)>>>,
+}
+
+fn solid(width: u16, height: u16, bgra: [u8; 4]) -> DisplayUpdate {
+    let data: Vec<u8> = bgra
+        .iter()
+        .copied()
+        .cycle()
+        .take(usize::from(width) * usize::from(height) * 4)
+        .collect();
+    DisplayUpdate::Bitmap(BitmapUpdate {
+        x: 0,
+        y: 0,
+        width: NonZeroU16::new(width).unwrap(),
+        height: NonZeroU16::new(height).unwrap(),
+        format: PixelFormat::BgrA32,
+        data: Bytes::from(data),
+        stride: NonZeroUsize::new(usize::from(width) * 4).unwrap(),
+    })
 }
 
 /// The pointer the test server shows: 32x32, hotspot (5, 7), solid opaque
@@ -95,24 +138,14 @@ impl RdpServerDisplayUpdates for OneFrame {
         self.step += 1;
         match self.step {
             1 => {
-                // BgrA32 lays bytes out as B, G, R, A, so red is [0, 0, 255, 255].
-                let pixel = [0u8, 0, 255, 255];
-                let data: Vec<u8> = pixel
-                    .iter()
-                    .copied()
-                    .cycle()
-                    .take(usize::from(WIDTH) * usize::from(HEIGHT) * 4)
-                    .collect();
-
-                Ok(Some(DisplayUpdate::Bitmap(BitmapUpdate {
-                    x: 0,
-                    y: 0,
-                    width: NonZeroU16::new(WIDTH).unwrap(),
-                    height: NonZeroU16::new(HEIGHT).unwrap(),
-                    format: PixelFormat::BgrA32,
-                    data: Bytes::from(data),
-                    stride: NonZeroUsize::new(usize::from(WIDTH) * 4).unwrap(),
-                })))
+                let (w, h) = self.size;
+                // BgrA32 lays bytes out as B, G, R, A: red is [0, 0, 255, 255].
+                let colour = if self.size == (WIDTH, HEIGHT) {
+                    [0, 0, 255, 255]
+                } else {
+                    [0, 255, 0, 255]
+                };
+                Ok(Some(solid(w, h, colour)))
             }
             2 => {
                 let blue = [255u8, 0, 0, 255];
@@ -131,10 +164,20 @@ impl RdpServerDisplayUpdates for OneFrame {
                 })))
             }
             _ => {
-                // Nothing more to draw; park rather than end the stream, which
-                // the server would read as the display going away.
-                std::future::pending::<()>().await;
-                unreachable!()
+                // Wait for a resize; the stream must not end, which the
+                // server would read as the display going away. The server
+                // then reactivates and asks for a new stream, which paints.
+                let next = self.resizes.lock().await.recv().await;
+                match next {
+                    Some((w, h)) => Ok(Some(DisplayUpdate::Resize(DesktopSize {
+                        width: w,
+                        height: h,
+                    }))),
+                    None => {
+                        std::future::pending::<()>().await;
+                        unreachable!()
+                    }
+                }
             }
         }
     }
@@ -144,13 +187,37 @@ impl RdpServerDisplayUpdates for OneFrame {
 impl RdpServerDisplay for RedDesktop {
     async fn size(&mut self) -> DesktopSize {
         DesktopSize {
-            width: WIDTH,
-            height: HEIGHT,
+            width: self.size.0,
+            height: self.size.1,
         }
     }
 
     async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
-        Ok(Box::new(OneFrame { step: 0 }))
+        Ok(Box::new(OneFrame {
+            step: 0,
+            size: self.size,
+            resizes: self.resize_rx.clone(),
+        }))
+    }
+
+    fn request_layout(&mut self, layout: ironrdp_displaycontrol::pdu::DisplayControlMonitorLayout) {
+        self.layouts.lock().unwrap().push(format!("{layout:?}"));
+        if let Some(primary) = layout.monitors().first() {
+            let text = format!("{primary:?}");
+            // The entry's fields are private; its Debug output is not.
+            let field = |name: &str| -> Option<u16> {
+                let at = text.find(&format!("{name}: "))? + name.len() + 2;
+                text[at..]
+                    .split(|c: char| !c.is_ascii_digit())
+                    .next()?
+                    .parse()
+                    .ok()
+            };
+            if let (Some(w), Some(h)) = (field("width"), field("height")) {
+                self.size = (w, h);
+                let _ = self.resize_tx.send((w, h));
+            }
+        }
     }
 }
 
@@ -445,6 +512,7 @@ impl RdpsndClientHandler for AudioCapture {
 }
 
 struct TestServer {
+    layouts: Arc<Mutex<Vec<String>>>,
     clipboard: ServerClipboard,
     addr: SocketAddr,
     sha256: String,
@@ -476,6 +544,8 @@ fn start_server(tag: &str) -> TestServer {
     let validator = CountingValidator(credential_checks.clone());
     let clipboard = ServerClipboard::default();
     let server_clipboard = clipboard.clone();
+    let layouts = Arc::new(Mutex::new(Vec::<String>::new()));
+    let layouts_for_server = layouts.clone();
 
     // The server future holds an Rc, so it runs on a thread of its own with a
     // single-threaded runtime rather than on a shared pool.
@@ -489,7 +559,7 @@ fn start_server(tag: &str) -> TestServer {
                 .with_addr(addr)
                 .with_tls(identity.make_acceptor().unwrap())
                 .with_input_handler(recorder)
-                .with_display_handler(RedDesktop)
+                .with_display_handler(RedDesktop::new(layouts_for_server))
                 .with_credential_validator(Some(Arc::new(validator)))
                 .with_cliprdr_factory(Some(Box::new(server_clipboard)))
                 .with_sound_factory(Some(Box::new(ToneFactory::default())))
@@ -508,6 +578,7 @@ fn start_server(tag: &str) -> TestServer {
     );
 
     TestServer {
+        layouts,
         clipboard,
         addr,
         sha256,
@@ -546,6 +617,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         desktop_size: (WIDTH, HEIGHT),
         certificate_pin: pin,
         play_audio: true,
+        scale_factor: None,
     };
 
     let capture = Arc::new(Capture::default());
@@ -799,5 +871,62 @@ fn remote_sound_reaches_the_audio_handler() {
     assert!(
         heard.as_chunks::<2>().0.iter().all(|s| *s == [0x34, 0x12]),
         "samples were altered"
+    );
+}
+
+#[test]
+fn a_resize_request_reaches_the_server_and_the_desktop_follows() {
+    let server = start_server("resize");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+
+    // An odd width is not allowed by the protocol; the client must even it.
+    client
+        .tx
+        .send(RdpInput::Resize {
+            width: 801,
+            height: 600,
+            scale: Some(150),
+        })
+        .unwrap();
+
+    let layouts = server.layouts.clone();
+    assert!(
+        wait_for(Duration::from_secs(10), || !layouts
+            .lock()
+            .unwrap()
+            .is_empty()),
+        "the server never received a layout"
+    );
+    let layout = layouts.lock().unwrap()[0].clone();
+    assert!(layout.contains("width: 800"), "{layout}");
+    assert!(layout.contains("height: 600"), "{layout}");
+
+    // The server resized by deactivation-reactivation; the client must come
+    // back at the new size and keep drawing.
+    assert!(
+        wait_for(Duration::from_secs(10), || client.has(
+            &RdpUpdate::Resized {
+                width: 800,
+                height: 600
+            }
+        )),
+        "updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    assert!(
+        wait_for(Duration::from_secs(10), || {
+            let (w, _) = *client.capture.size.lock().unwrap();
+            w == 800 && client.capture.centre_pixel()[..3] == [0, 255, 0]
+        }),
+        "no green frame at the new size; centre {:?}, size {:?}, commits {}",
+        client.capture.centre_pixel(),
+        client.capture.size.lock().unwrap(),
+        client.capture.commits.lock().unwrap()
     );
 }

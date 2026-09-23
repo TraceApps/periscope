@@ -131,6 +131,9 @@ class SessionRequest {
   /// Play the remote machine's sound on this device.
   final bool playAudio;
 
+  /// Remote desktop scaling in percent, 100 to 500.
+  final int? scaleFactor;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -142,6 +145,7 @@ class SessionRequest {
     required this.height,
     this.certificatePin,
     required this.playAudio,
+    this.scaleFactor,
   });
 
   @override
@@ -155,7 +159,8 @@ class SessionRequest {
       width.hashCode ^
       height.hashCode ^
       certificatePin.hashCode ^
-      playAudio.hashCode;
+      playAudio.hashCode ^
+      scaleFactor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -171,5 +176,6 @@ class SessionRequest {
           width == other.width &&
           height == other.height &&
           certificatePin == other.certificatePin &&
-          playAudio == other.playAudio;
+          playAudio == other.playAudio &&
+          scaleFactor == other.scaleFactor;
 }

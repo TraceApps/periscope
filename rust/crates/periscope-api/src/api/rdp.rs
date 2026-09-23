@@ -41,6 +41,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
         RdpUpdate::Error(message) => BridgeEvent::Error { message },
         RdpUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
         RdpUpdate::Cursor(cursor) => cursor.into(),
+        RdpUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
     }
 }
 
@@ -131,6 +132,24 @@ pub fn send_rdp_key(texture_id: i64, scancode: u16, down: bool) -> Result<(), St
 /// A character with no physical key behind it, such as soft-keyboard text.
 pub fn send_rdp_unicode(texture_id: i64, codepoint: u32, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Unicode { codepoint, down })
+}
+
+/// Asks the server to resize the desktop to `width` x `height` pixels at
+/// `scale` percent. Servers without dynamic resize ignore it.
+pub fn resize_rdp_desktop(
+    texture_id: i64,
+    width: u32,
+    height: u32,
+    scale: Option<u32>,
+) -> Result<(), String> {
+    send(
+        texture_id,
+        RdpInput::Resize {
+            width,
+            height,
+            scale,
+        },
+    )
 }
 
 /// Offers local clipboard text to the server.

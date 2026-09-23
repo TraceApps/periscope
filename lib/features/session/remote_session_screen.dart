@@ -99,6 +99,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   final RemoteCursor _remoteCursor = RemoteCursor();
 
+  /// The desktop size last asked of the server, to tell a real window change
+  /// from a rebuild.
+  (int, int, int?)? _requestedDesktop;
+  Timer? _resizeDebounce;
+
   /// Where the mouse is over the desktop, or null when it is elsewhere. A
   /// notifier rather than state, so moving the mouse repaints the pointer
   /// and nothing else.
@@ -155,11 +160,58 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _touch.mode = AppScope.of(context).settings.touchMode;
+    _followWindowSize();
+  }
+
+  /// The desktop to ask for: the host's fixed size, or this window in
+  /// physical pixels with matching scaling, so text on the remote is the size
+  /// it would be on this device.
+  ///
+  /// Measured from the window, not the space the desktop gets, so the soft
+  /// keyboard or the key bar appearing does not resize the remote desktop.
+  (int, int, int?) _desiredDesktop() {
+    final fixed = widget.host.resolution;
+    if (fixed != null) return (fixed.width, fixed.height, null);
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    final height = size.height - kToolbarHeight - pad.top - pad.bottom;
+    // The protocol requires an even width between 200 and 8192.
+    int physical(double logical) =>
+        ((logical * dpr).round() ~/ 2 * 2).clamp(200, 8192);
+    return (
+      physical(size.width),
+      physical(height),
+      (dpr * 100).round().clamp(100, 500),
+    );
+  }
+
+  /// Asks the server to follow the window, once the window has settled.
+  void _followWindowSize() {
+    if (_isVnc || widget.host.resolution != null || !_hasFrame) return;
+    final id = _textureId;
+    if (id == null) return;
+    final want = _desiredDesktop();
+    if (want == _requestedDesktop) return;
+    _resizeDebounce?.cancel();
+    // Dragging a window edge produces a size per frame; the server should
+    // see only where it ends up.
+    _resizeDebounce = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || _textureId != id) return;
+      _requestedDesktop = want;
+      final (w, h, scale) = want;
+      unawaited(
+        rdp
+            .resizeRdpDesktop(textureId: id, width: w, height: h, scale: scale)
+            .catchError((Object _) {}),
+      );
+    });
   }
 
   @override
   void dispose() {
     _clipPoll?.cancel();
+    _resizeDebounce?.cancel();
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
@@ -210,6 +262,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<void> _connect() async {
     final host = widget.host;
     final scope = AppScope.of(context);
+    final desired = _desiredDesktop();
+    _requestedDesktop = desired;
+    final (desiredWidth, desiredHeight, scale) = desired;
+    if (!_isVnc) {
+      // Start the texture at the size being asked for; the server has the
+      // final say and the sink follows it.
+      _viewport.resize(
+        remote: Size(desiredWidth.toDouble(), desiredHeight.toDouble()),
+      );
+    }
     final remote = _viewport.remote;
 
     try {
@@ -253,6 +315,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         height: remote.height.toInt(),
         certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
         playAudio: !_isVnc && scope.settings.playAudio,
+        scaleFactor: _isVnc ? null : scale,
       );
 
       final stream = _isVnc

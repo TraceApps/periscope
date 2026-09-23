@@ -39,6 +39,7 @@ class _HostEditorState extends State<_HostEditor> {
   late Protocol _protocol;
   late AuthMode _authMode;
   String? _sshKeyId;
+  Resolution? _resolution;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -53,6 +54,7 @@ class _HostEditorState extends State<_HostEditor> {
     _protocol = h?.protocol ?? Protocol.ssh;
     _authMode = h?.authMode ?? AuthMode.auto;
     _sshKeyId = h?.sshKeyId;
+    _resolution = h?.resolution;
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
@@ -110,6 +112,7 @@ class _HostEditorState extends State<_HostEditor> {
         authMode: _authMode,
         tags: tags,
         sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
+        resolution: _protocol == Protocol.rdp ? _resolution : null,
       );
       id = created.id;
     } else {
@@ -128,6 +131,8 @@ class _HostEditorState extends State<_HostEditor> {
           tags: tags,
           sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
           clearSshKey: _protocol != Protocol.ssh || _sshKeyId == null,
+          resolution: _protocol == Protocol.rdp ? _resolution : null,
+          clearResolution: _protocol != Protocol.rdp || _resolution == null,
         ),
       );
     }
@@ -315,6 +320,35 @@ class _HostEditorState extends State<_HostEditor> {
                   Text(
                     'Leave on Automatic unless the server refuses. KDE hosts '
                     'need TLS only; most Windows hosts need NLA.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: Tk.s4),
+                  _Label(text: 'Resolution'),
+                  const SizedBox(height: Tk.s2),
+                  DropdownButtonFormField<Resolution?>(
+                    initialValue: _resolution,
+                    items: <DropdownMenuItem<Resolution?>>[
+                      const DropdownMenuItem<Resolution?>(
+                        child: Text('Match This Device'),
+                      ),
+                      for (final r in <Resolution>{
+                        ...Resolution.presets,
+                        ?_resolution,
+                      })
+                        DropdownMenuItem<Resolution?>(
+                          value: r,
+                          child: Text(r.label),
+                        ),
+                    ],
+                    onChanged: (r) => setState(() => _resolution = r),
+                  ),
+                  const SizedBox(height: Tk.s1),
+                  Text(
+                    _resolution == null
+                        ? 'Sized to this window, and resized with it where '
+                              'the server allows. KDE hosts always use their '
+                              'own screen size.'
+                        : 'Always this size; the window scales it to fit.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

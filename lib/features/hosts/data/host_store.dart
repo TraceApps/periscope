@@ -83,6 +83,7 @@ class HostStore extends ChangeNotifier {
     AuthMode authMode = AuthMode.auto,
     List<String> tags = const <String>[],
     String? sshKeyId,
+    Resolution? resolution,
   }) async {
     final host = Host(
       id: _uuid.v4(),
@@ -95,6 +96,7 @@ class HostStore extends ChangeNotifier {
       authMode: authMode,
       tags: tags,
       sshKeyId: sshKeyId,
+      resolution: resolution,
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();
