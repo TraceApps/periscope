@@ -6,8 +6,8 @@ doing.
 
 ## Status
 
-Early. SSH, VNC and Wake-on-LAN work. RDP connects and negotiates the graphics
-pipeline but has not yet been verified against a real credential.
+Early, but every protocol works end to end. VNC has keyboard and mouse input;
+RDP renders but does not send input yet.
 
 | Area | State |
 |---|---|
@@ -15,7 +15,7 @@ pipeline but has not yet been verified against a real credential.
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
-| RDP | Connects, authenticates, EGFX negotiated; needs a live credential test |
+| RDP | Working (EGFX, RemoteFX Progressive); input not yet implemented |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
 
@@ -98,6 +98,15 @@ PERISCOPE_RDP_TEST=host:3389 PERISCOPE_TEST_USER=user \
 `SESSIONEVENT BridgeEvent_FirstFrame` is the one that matters: it only fires
 after pixels have actually been decoded and committed, so it distinguishes a
 working session from a handshake that succeeded and delivered nothing.
+
+## Colour order
+
+The texture layer (`irondash_texture`) is RGBA on every platform, so both
+backends produce RGBA directly: VNC asks the server for it and RDP decodes into
+it. They once produced BGRA, which swapped red and blue on every frame and was
+invisible to every unit test. `crates/periscope-vnc/tests/colour_order.rs`
+guards it against a solid-red VNC server and is verified to fail under the old
+format.
 
 ## Building
 
