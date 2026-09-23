@@ -94,11 +94,7 @@ pub struct TextureStats {
 ///
 /// `engine_handle` comes from `EngineContext.instance.getEngineHandle()` on the
 /// Dart side.
-pub fn create_frame_texture(
-    engine_handle: i64,
-    width: i32,
-    height: i32,
-) -> Result<i64, String> {
+pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Result<i64, String> {
     if width <= 0 || height <= 0 {
         return Err("width and height must be positive".to_owned());
     }
@@ -114,7 +110,7 @@ pub fn create_frame_texture(
     // calls arrive on a worker thread, so hop across and wait for the id.
     let result = RunLoop::sender_for_main_thread()
         .map_err(|e| format!("no main thread run loop: {e:?}"))?
-        .send_and_wait(move || -> Result<(i64, Arc<SendableTexture<Box<dyn PixelDataProvider>>>), String> {
+        .send_and_wait(move || -> Result<(i64, SharedTexture), String> {
             let texture = Texture::new_with_provider(engine_handle, provider_for_thread)
                 .map_err(|e| format!("could not create texture: {e:?}"))?;
             let id = texture.id();
@@ -277,44 +273,6 @@ fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_blank_frame_is_the_right_size() {
-        let f = FrameBuffer::blank(4, 3);
-        assert_eq!(f.data.len(), 4 * 3 * 4);
-        assert!(f.data.iter().all(|b| *b == 0));
-    }
-
-    #[test]
-    fn the_pattern_fills_every_pixel_opaque() {
-        let mut data = vec![0u8; 8 * 8 * 4];
-        render_pattern(&mut data, 8, 8, 0);
-        for px in data.chunks_exact(4) {
-            assert_eq!(px[3], 255, "alpha must be opaque");
-        }
-    }
-
-    #[test]
-    fn the_pattern_actually_changes_between_ticks() {
-        let mut a = vec![0u8; 16 * 16 * 4];
-        let mut b = vec![0u8; 16 * 16 * 4];
-        render_pattern(&mut a, 16, 16, 0);
-        render_pattern(&mut b, 16, 16, 40);
-        assert_ne!(a, b, "a static pattern cannot reveal stutter");
-    }
-
-    #[test]
-    fn pushing_a_wrongly_sized_frame_is_rejected() {
-        // No texture is registered, but the size check runs first and is the
-        // failure a backend is most likely to hit.
-        let err = push_frame(-1, 4, 4, vec![0; 10]).unwrap_err();
-        assert!(err.contains("expected"), "unexpected error: {err}");
-    }
-}
-
 // ---------------------------------------------------------------------------
 // FrameSink: how a protocol backend writes into a texture.
 // ---------------------------------------------------------------------------
@@ -325,6 +283,8 @@ mod tests {
 /// input, and a rectangle that overruns the buffer would be a memory-safety
 /// bug in any language that allowed it and a panic in this one, so the bounds
 /// are enforced here rather than trusted from the wire.
+type SharedTexture = Arc<SendableTexture<Box<dyn PixelDataProvider>>>;
+
 pub(crate) struct TextureSink {
     entry: Arc<TextureEntry>,
 }
@@ -358,15 +318,7 @@ impl periscope_core::FrameSink for TextureSink {
         }
     }
 
-    fn copy_rect(
-        &self,
-        src_x: u16,
-        src_y: u16,
-        dst_x: u16,
-        dst_y: u16,
-        width: u16,
-        height: u16,
-    ) {
+    fn copy_rect(&self, src_x: u16, src_y: u16, dst_x: u16, dst_y: u16, width: u16, height: u16) {
         let mut frame = self.entry.provider.frame.lock().unwrap();
         let fb_w = frame.width as usize;
         let fb_h = frame.height as usize;
@@ -417,4 +369,42 @@ pub(crate) fn sink_for(texture_id: i64) -> Result<Arc<dyn periscope_core::FrameS
     Ok(Arc::new(TextureSink {
         entry: entry(texture_id)?,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blank_frame_is_the_right_size() {
+        let f = FrameBuffer::blank(4, 3);
+        assert_eq!(f.data.len(), 4 * 3 * 4);
+        assert!(f.data.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn the_pattern_fills_every_pixel_opaque() {
+        let mut data = vec![0u8; 8 * 8 * 4];
+        render_pattern(&mut data, 8, 8, 0);
+        for px in data.as_chunks::<4>().0 {
+            assert_eq!(px[3], 255, "alpha must be opaque");
+        }
+    }
+
+    #[test]
+    fn the_pattern_actually_changes_between_ticks() {
+        let mut a = vec![0u8; 16 * 16 * 4];
+        let mut b = vec![0u8; 16 * 16 * 4];
+        render_pattern(&mut a, 16, 16, 0);
+        render_pattern(&mut b, 16, 16, 40);
+        assert_ne!(a, b, "a static pattern cannot reveal stutter");
+    }
+
+    #[test]
+    fn pushing_a_wrongly_sized_frame_is_rejected() {
+        // No texture is registered, but the size check runs first and is the
+        // failure a backend is most likely to hit.
+        let err = push_frame(-1, 4, 4, vec![0; 10]).unwrap_err();
+        assert!(err.contains("expected"), "unexpected error: {err}");
+    }
 }
