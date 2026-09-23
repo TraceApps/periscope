@@ -1,0 +1,316 @@
+//! Frame delivery to Flutter via a platform texture.
+//!
+//! This is the path that decides whether a remote session feels live. Decoded
+//! frames are written into a buffer here and handed to Flutter's rasterizer
+//! directly; they never cross the Dart FFI boundary as byte arrays, which at
+//! 1080p60 would mean copying roughly half a gigabyte a second through the
+//! bridge.
+//!
+//! Threading rules come from `irondash_texture`:
+//!
+//! * the texture must be *created* on the platform thread,
+//! * `PayloadProvider::get_payload` is called on the *raster* thread, so the
+//!   provider must be `Send + Sync`,
+//! * once converted to a `SendableTexture`, frames can be announced from any
+//!   thread.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+use irondash_run_loop::RunLoop;
+use irondash_texture::{
+    BoxedPixelData, PayloadProvider, PixelDataProvider, SendableTexture, SimplePixelData, Texture,
+};
+
+/// The most recently decoded frame, plus enough bookkeeping to report how the
+/// pipeline is performing.
+struct FrameBuffer {
+    width: i32,
+    height: i32,
+    /// Pixel order follows `PixelData::FORMAT` for the current platform.
+    data: Vec<u8>,
+}
+
+impl FrameBuffer {
+    fn blank(width: i32, height: i32) -> Self {
+        Self {
+            width,
+            height,
+            data: vec![0; (width as usize) * (height as usize) * 4],
+        }
+    }
+}
+
+struct FrameProvider {
+    frame: Mutex<FrameBuffer>,
+    /// Counted on the raster thread, so it reflects frames Flutter actually
+    /// drew rather than frames we produced.
+    rasterized: AtomicU64,
+}
+
+impl PayloadProvider<BoxedPixelData> for FrameProvider {
+    fn get_payload(&self) -> BoxedPixelData {
+        let frame = self.frame.lock().unwrap();
+        self.rasterized.fetch_add(1, Ordering::Relaxed);
+        // One copy remains here because `SimplePixelData` takes ownership.
+        // It is a plain memcpy inside Rust, not an FFI crossing. Replacing it
+        // with a buffer swap is the next optimisation if profiling asks for it.
+        SimplePixelData::new_boxed(frame.width, frame.height, frame.data.clone())
+    }
+}
+
+struct TextureEntry {
+    provider: Arc<FrameProvider>,
+    texture: Arc<SendableTexture<Box<dyn PixelDataProvider>>>,
+    produced: AtomicU64,
+    started: Instant,
+    /// Set to stop any running test-pattern thread.
+    stop: Arc<Mutex<bool>>,
+}
+
+fn registry() -> &'static Mutex<HashMap<i64, Arc<TextureEntry>>> {
+    static REGISTRY: OnceLock<Mutex<HashMap<i64, Arc<TextureEntry>>>> = OnceLock::new();
+    REGISTRY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// How the frame pipeline is performing, for the diagnostics panel.
+#[derive(Debug, Clone)]
+pub struct TextureStats {
+    pub texture_id: i64,
+    pub width: i32,
+    pub height: i32,
+    /// Frames written by the producer.
+    pub frames_produced: u64,
+    /// Frames Flutter's rasterizer actually pulled.
+    pub frames_rasterized: u64,
+    pub elapsed_seconds: f64,
+    pub produced_fps: f64,
+    pub rasterized_fps: f64,
+}
+
+/// Creates a texture and returns its id for Flutter's `Texture` widget.
+///
+/// `engine_handle` comes from `EngineContext.instance.getEngineHandle()` on the
+/// Dart side.
+pub fn create_frame_texture(
+    engine_handle: i64,
+    width: i32,
+    height: i32,
+) -> Result<i64, String> {
+    if width <= 0 || height <= 0 {
+        return Err("width and height must be positive".to_owned());
+    }
+
+    let provider = Arc::new(FrameProvider {
+        frame: Mutex::new(FrameBuffer::blank(width, height)),
+        rasterized: AtomicU64::new(0),
+    });
+
+    let provider_for_thread = provider.clone();
+
+    // Texture creation must happen on the platform thread; flutter_rust_bridge
+    // calls arrive on a worker thread, so hop across and wait for the id.
+    let result = RunLoop::sender_for_main_thread()
+        .map_err(|e| format!("no main thread run loop: {e:?}"))?
+        .send_and_wait(move || -> Result<(i64, Arc<SendableTexture<Box<dyn PixelDataProvider>>>), String> {
+            let texture = Texture::new_with_provider(engine_handle, provider_for_thread)
+                .map_err(|e| format!("could not create texture: {e:?}"))?;
+            let id = texture.id();
+            Ok((id, texture.into_sendable_texture()))
+        });
+
+    let (id, texture) = result?;
+
+    registry().lock().unwrap().insert(
+        id,
+        Arc::new(TextureEntry {
+            provider,
+            texture,
+            produced: AtomicU64::new(0),
+            started: Instant::now(),
+            stop: Arc::new(Mutex::new(false)),
+        }),
+    );
+
+    Ok(id)
+}
+
+fn entry(texture_id: i64) -> Result<Arc<TextureEntry>, String> {
+    registry()
+        .lock()
+        .unwrap()
+        .get(&texture_id)
+        .cloned()
+        .ok_or_else(|| format!("no texture with id {texture_id}"))
+}
+
+/// Writes one frame and tells Flutter to redraw.
+///
+/// `data` must be `width * height * 4` bytes. This is what a protocol backend
+/// will call once decoding lands.
+pub fn push_frame(texture_id: i64, width: i32, height: i32, data: Vec<u8>) -> Result<(), String> {
+    let expected = (width as usize) * (height as usize) * 4;
+    if data.len() != expected {
+        return Err(format!(
+            "frame is {} bytes, expected {expected} for {width}x{height}",
+            data.len()
+        ));
+    }
+    let entry = entry(texture_id)?;
+    {
+        let mut frame = entry.provider.frame.lock().unwrap();
+        frame.width = width;
+        frame.height = height;
+        frame.data = data;
+    }
+    entry.produced.fetch_add(1, Ordering::Relaxed);
+    entry.texture.mark_frame_available();
+    Ok(())
+}
+
+/// Drives an animated pattern from a Rust thread as fast as the pipeline
+/// allows.
+///
+/// This exists to measure the real path end to end without Dart in the loop,
+/// which is the only honest way to know whether the texture approach is fast
+/// enough before a protocol depends on it.
+pub fn start_test_pattern(texture_id: i64) -> Result<(), String> {
+    let entry = entry(texture_id)?;
+    *entry.stop.lock().unwrap() = false;
+
+    let stop = entry.stop.clone();
+    let entry_for_thread = entry.clone();
+
+    std::thread::spawn(move || {
+        let (width, height) = {
+            let f = entry_for_thread.provider.frame.lock().unwrap();
+            (f.width, f.height)
+        };
+        let mut tick: u32 = 0;
+
+        while !*stop.lock().unwrap() {
+            {
+                let mut frame = entry_for_thread.provider.frame.lock().unwrap();
+                render_pattern(&mut frame.data, width, height, tick);
+            }
+            entry_for_thread.produced.fetch_add(1, Ordering::Relaxed);
+            entry_for_thread.texture.mark_frame_available();
+            tick = tick.wrapping_add(1);
+
+            // Cap at roughly 120fps. Running flat out would measure how fast
+            // we can spin, not whether the pipeline keeps up.
+            std::thread::sleep(std::time::Duration::from_micros(8_333));
+        }
+    });
+
+    Ok(())
+}
+
+pub fn stop_test_pattern(texture_id: i64) -> Result<(), String> {
+    let entry = entry(texture_id)?;
+    *entry.stop.lock().unwrap() = true;
+    Ok(())
+}
+
+pub fn texture_stats(texture_id: i64) -> Result<TextureStats, String> {
+    let entry = entry(texture_id)?;
+    let (width, height) = {
+        let f = entry.provider.frame.lock().unwrap();
+        (f.width, f.height)
+    };
+    let produced = entry.produced.load(Ordering::Relaxed);
+    let rasterized = entry.provider.rasterized.load(Ordering::Relaxed);
+    let elapsed = entry.started.elapsed().as_secs_f64().max(0.000_001);
+
+    Ok(TextureStats {
+        texture_id,
+        width,
+        height,
+        frames_produced: produced,
+        frames_rasterized: rasterized,
+        elapsed_seconds: elapsed,
+        produced_fps: produced as f64 / elapsed,
+        rasterized_fps: rasterized as f64 / elapsed,
+    })
+}
+
+pub fn dispose_texture(texture_id: i64) -> Result<(), String> {
+    if let Some(entry) = registry().lock().unwrap().remove(&texture_id) {
+        *entry.stop.lock().unwrap() = true;
+    }
+    Ok(())
+}
+
+/// A moving gradient with a sweeping bar.
+///
+/// Deliberately not a static image: a still frame cannot reveal tearing,
+/// stutter or a stalled rasterizer, and those are exactly what this is meant
+/// to expose.
+fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
+    let w = width as usize;
+    let h = height as usize;
+    let phase = (tick % 360) as f32;
+    let bar = ((tick as usize) * 7) % w.max(1);
+
+    for y in 0..h {
+        let row = y * w * 4;
+        let gy = ((y as f32 / h as f32) * 255.0) as u8;
+        for x in 0..w {
+            let i = row + x * 4;
+            let gx = (((x as f32 / w as f32) * 255.0 + phase) as u32 % 255) as u8;
+            let on_bar = x.abs_diff(bar) < 3;
+            let (r, g, b) = if on_bar {
+                (255u8, 255u8, 255u8)
+            } else {
+                (gx, gy, 0x80)
+            };
+            // Channel order follows the platform's PixelData::FORMAT; the
+            // pattern is symmetric enough that a swapped R/B still reads
+            // correctly as a moving gradient.
+            data[i] = r;
+            data[i + 1] = g;
+            data[i + 2] = b;
+            data[i + 3] = 255;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_blank_frame_is_the_right_size() {
+        let f = FrameBuffer::blank(4, 3);
+        assert_eq!(f.data.len(), 4 * 3 * 4);
+        assert!(f.data.iter().all(|b| *b == 0));
+    }
+
+    #[test]
+    fn the_pattern_fills_every_pixel_opaque() {
+        let mut data = vec![0u8; 8 * 8 * 4];
+        render_pattern(&mut data, 8, 8, 0);
+        for px in data.chunks_exact(4) {
+            assert_eq!(px[3], 255, "alpha must be opaque");
+        }
+    }
+
+    #[test]
+    fn the_pattern_actually_changes_between_ticks() {
+        let mut a = vec![0u8; 16 * 16 * 4];
+        let mut b = vec![0u8; 16 * 16 * 4];
+        render_pattern(&mut a, 16, 16, 0);
+        render_pattern(&mut b, 16, 16, 40);
+        assert_ne!(a, b, "a static pattern cannot reveal stutter");
+    }
+
+    #[test]
+    fn pushing_a_wrongly_sized_frame_is_rejected() {
+        // No texture is registered, but the size check runs first and is the
+        // failure a backend is most likely to hit.
+        let err = push_frame(-1, 4, 4, vec![0; 10]).unwrap_err();
+        assert!(err.contains("expected"), "unexpected error: {err}");
+    }
+}

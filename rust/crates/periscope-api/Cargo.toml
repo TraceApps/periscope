@@ -20,6 +20,9 @@ periscope-vnc = { path = "../periscope-vnc" }
 anyhow.workspace = true
 tracing.workspace = true
 flutter_rust_bridge = "=2.13.0"
+irondash_texture = "0.5"
+irondash_engine_context = "0.5"
+irondash_run_loop = "0.5"
 
 [lints.rust]
 # flutter_rust_bridge's attribute macro emits cfgs that belong to the

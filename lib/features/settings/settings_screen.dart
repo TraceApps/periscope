@@ -4,6 +4,7 @@ import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../src/rust/api/session.dart' as rust;
+import '../diagnostics/pipeline_test_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -251,6 +252,19 @@ class _EngineStatusState extends State<_EngineStatus> {
             _BackendRow(label: 'VNC', available: support.vnc),
             const SizedBox(height: Tk.s2),
             _BackendRow(label: 'RDP', available: support.rdp),
+            const Divider(height: Tk.s5),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PipelineTestScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.speed_outlined, size: 16),
+                label: const Text('Run Frame Pipeline Test'),
+              ),
+            ),
             if (support.rdpCodecs.isNotEmpty) ...<Widget>[
               const SizedBox(height: Tk.s2),
               Text(

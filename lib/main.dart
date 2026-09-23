@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'app/app_scope.dart';
@@ -7,6 +9,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/vault/vault.dart';
+import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/wake/wake_service.dart';
 import 'src/rust/frb_generated.dart';
 
@@ -47,7 +50,11 @@ class PeriscopeApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: settings.themeMode,
-        home: const AppShell(),
+        // PERISCOPE_PIPELINE_TEST=1 boots straight into the frame benchmark,
+        // so throughput can be measured from a script without driving the UI.
+        home: Platform.environment['PERISCOPE_PIPELINE_TEST'] == '1'
+            ? const PipelineTestScreen()
+            : const AppShell(),
       ),
     );
   }
