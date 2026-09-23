@@ -10,6 +10,8 @@ import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/vault/vault.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
+import 'features/hosts/model/host.dart';
+import 'features/session/vnc_session_screen.dart';
 import 'features/wake/wake_service.dart';
 import 'src/rust/frb_generated.dart';
 
@@ -52,10 +54,36 @@ class PeriscopeApp extends StatelessWidget {
         themeMode: settings.themeMode,
         // PERISCOPE_PIPELINE_TEST=1 boots straight into the frame benchmark,
         // so throughput can be measured from a script without driving the UI.
-        home: Platform.environment['PERISCOPE_PIPELINE_TEST'] == '1'
-            ? const PipelineTestScreen()
-            : const AppShell(),
+        home: _startupScreen(),
       ),
     );
   }
+}
+
+
+/// Chooses the first screen.
+///
+/// The two environment overrides exist so the frame pipeline and a real VNC
+/// connection can both be exercised from a script, which is the only way to
+/// verify them without a human driving the UI.
+Widget _startupScreen() {
+  final env = Platform.environment;
+  if (env['PERISCOPE_PIPELINE_TEST'] == '1') return const PipelineTestScreen();
+
+  final vncHost = env['PERISCOPE_VNC_TEST'];
+  if (vncHost != null && vncHost.isNotEmpty) {
+    final parts = vncHost.split(':');
+    return VncSessionScreen(
+      host: Host(
+        id: 'vnc-test',
+        label: 'VNC Test',
+        address: parts.first,
+        protocol: Protocol.vnc,
+        port: parts.length > 1 ? int.tryParse(parts[1]) ?? 5900 : 5900,
+      ),
+      passwordOverride: env['PERISCOPE_VNC_PASSWORD'] ?? '',
+    );
+  }
+
+  return const AppShell();
 }

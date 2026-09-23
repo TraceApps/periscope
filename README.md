@@ -6,7 +6,7 @@ doing.
 
 ## Status
 
-Early. SSH and Wake-on-LAN work; VNC and RDP are scaffolded but not yet
+Early. SSH, VNC and Wake-on-LAN work; RDP is scaffolded but not yet
 implemented.
 
 | Area | State |
@@ -14,7 +14,7 @@ implemented.
 | Host manager, tags, search, reachability | Working |
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
-| VNC | Not implemented |
+| VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Not implemented |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |

@@ -4,6 +4,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
+import '../../session/vnc_session_screen.dart';
 import '../../terminal/ssh_screen.dart';
 import 'host_editor.dart';
 import 'host_tile.dart';
@@ -135,8 +136,15 @@ class _HostsScreenState extends State<HostsScreen> {
       return;
     }
 
-    // VNC and RDP arrive with the Rust protocol core. Say so rather than
-    // opening a screen that cannot do anything.
+    if (host.protocol == Protocol.vnc) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => VncSessionScreen(host: host)),
+      );
+      return;
+    }
+
+    // RDP still needs its backend. Say so rather than opening a screen that
+    // cannot do anything.
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
