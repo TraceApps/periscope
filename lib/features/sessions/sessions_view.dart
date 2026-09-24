@@ -7,6 +7,7 @@ import '../session/remote_session_screen.dart';
 import '../terminal/ssh_screen.dart';
 import 'session_chrome.dart';
 import 'session_manager.dart';
+import '../../l10n/l10n.dart';
 
 /// Every open session, one tab each, all kept alive.
 class SessionsView extends StatelessWidget {
@@ -159,7 +160,7 @@ class _TabStrip extends StatelessWidget {
             children: <Widget>[
               if (onHome != null)
                 IconButton(
-                  tooltip: 'Hosts',
+                  tooltip: context.l10n.navHosts,
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.dns_outlined, size: 20),
                   onPressed: onHome,
@@ -232,7 +233,7 @@ class _Tab extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: context.l10n.commonClose,
                     visualDensity: VisualDensity.compact,
                     iconSize: 14,
                     icon: Icon(Icons.close, color: fg),
@@ -265,17 +266,17 @@ class _Empty extends StatelessWidget {
           children: <Widget>[
             Icon(Icons.layers_outlined, size: 40, color: c.textFaint),
             const SizedBox(height: Tk.s3),
-            Text('No open sessions', style: t.titleMedium),
+            Text(context.l10n.sessionsEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),
             Text(
-              'Sessions you open stay here, running, while you start others.',
+              context.l10n.sessionsEmptyBody,
               textAlign: TextAlign.center,
               style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),
             const SizedBox(height: Tk.s4),
             FilledButton.tonal(
               onPressed: onShowHosts,
-              child: const Text('Go to Hosts'),
+              child: Text(context.l10n.sessionsGoToHosts),
             ),
           ],
         ),

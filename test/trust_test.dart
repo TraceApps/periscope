@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/l10n/l10n.dart';
 import 'package:periscope/core/widgets/trust_dialog.dart';
 import 'package:periscope/features/terminal/known_hosts.dart';
 
@@ -46,6 +47,8 @@ void main() {
     bool? result;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildTheme(Brightness.dark),
         home: Builder(
           builder: (context) => TextButton(

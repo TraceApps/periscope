@@ -1,0 +1,325 @@
+{
+  "@@locale": "en",
+  "hostsWakeAndConnectBody": "{host} is not answering. Send a magic packet and connect when it is up?",
+  "@hostsWakeAndConnectBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsWakeBody": "Send a magic packet to {host}?",
+  "@hostsWakeBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsMagicPacketSent": "Magic packet sent to {host}",
+  "@hostsMagicPacketSent": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsMagicPacketFailed": "Could not send: {error}",
+  "@hostsMagicPacketFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsArpCaveat": "If nothing happens, the router's ARP entry has expired. A static ARP entry for this host makes it reliable.",
+  "hostsDeleteTitle": "Delete {host}?",
+  "@hostsDeleteTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsDeleteBody": "Its saved password, preview and port forwards go with it. This cannot be undone.",
+  "hostsTagFilter": "#{tag}",
+  "@hostsTagFilter": {
+    "description": "A filter chip for a host tag.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "hostsCount": "{count, plural, =1{1 host} other{{count} hosts}}",
+  "@hostsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hostsChecking": "checking",
+  "@hostsChecking": {
+    "description": "Shown in the host summary while reachability is being checked."
+  },
+  "hostsOnlineCount": "{count} online",
+  "@hostsOnlineCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hostsAsleepCount": "{count} asleep",
+  "@hostsAsleepCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hostsEmptyBody": "Add a machine by hand, or let Periscope look for them on this network and your tailnet.",
+  "hostCardVia": "{endpoint}  via {jump}",
+  "@hostCardVia": {
+    "description": "A host address reached through an SSH host.",
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      },
+      "jump": {
+        "type": "String"
+      }
+    }
+  },
+  "hostCardForwards": "{count, plural, =1{1 forward} other{{count} forwards}}",
+  "@hostCardForwards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionsDisconnectTitle": "Disconnect from {host}?",
+  "@sessionsDisconnectTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "navHosts": "Hosts",
+  "navSessions": "Sessions",
+  "navSettings": "Settings",
+  "hostsWakeAndConnectTitle": "Wake and Connect?",
+  "hostsWakeTitle": "Wake Host?",
+  "commonCancel": "Cancel",
+  "hostsWakeAndConnect": "Wake and Connect",
+  "commonWake": "Wake",
+  "hostsRecheck": "Recheck",
+  "hostsNeedsUsername": "Set a username on this host first",
+  "commonDelete": "Delete",
+  "hostsSearchHint": "Search hosts, addresses and tags",
+  "commonClear": "Clear",
+  "statusOnline": "Online",
+  "hostsTagline": "Remote desktops, terminals and files",
+  "hostsFind": "Find Hosts",
+  "hostsRecheckAll": "Recheck All Hosts",
+  "hostsAdd": "Add Host",
+  "hostsNoMatches": "No hosts match",
+  "hostsClearFilters": "Clear Filters",
+  "hostsEmptyTitle": "Everything you connect to, in one place",
+  "hostsPointDesktopsTitle": "Remote desktops",
+  "hostsPointDesktopsBody": "RDP and VNC, with sound, clipboard and a cursor that keeps up.",
+  "hostsPointTerminalsTitle": "Terminals and files",
+  "hostsPointTerminalsBody": "SSH with keys, port forwards and a file browser.",
+  "hostsPointWakeTitle": "Wake on LAN",
+  "hostsPointWakeBody": "Connecting to a sleeping machine wakes it first.",
+  "statusAsleep": "Asleep",
+  "statusOffline": "Offline",
+  "statusChecking": "Checking",
+  "hostCardOpenTerminal": "Open Terminal",
+  "commonConnect": "Connect",
+  "hostCardBrowseFiles": "Browse Files",
+  "hostCardPortForwards": "Port Forwards",
+  "commonEdit": "Edit",
+  "commonDuplicate": "Duplicate",
+  "commonMore": "More",
+  "hostCardNeverConnected": "Never connected",
+  "commonClose": "Close",
+  "sessionsEmptyTitle": "No open sessions",
+  "sessionsEmptyBody": "Sessions you open stay here, running, while you start others.",
+  "sessionsGoToHosts": "Go to Hosts",
+  "sessionsDisconnectBody": "The session ends and anything unsaved on the other end stays there.",
+  "sessionsStay": "Stay",
+  "commonDisconnect": "Disconnect",
+  "settingsAppearance": "Appearance",
+  "settingsConnections": "Connections",
+  "settingsRemoteDesktop": "Remote Desktop",
+  "settingsTouchInput": "Touch and Input",
+  "settingsTerminal": "Terminal",
+  "settingsSecurity": "Security",
+  "settingsAbout": "About",
+  "settingsAppearanceSummary": "Theme, accent, text size and layout",
+  "settingsConnectionsSummary": "Checking, waking and reconnecting",
+  "settingsRemoteDesktopSummary": "Scaling, quality, sound and clipboard",
+  "settingsTouchInputSummary": "Trackpad, pointer speed and keys",
+  "settingsTerminalSummary": "Colors and font size",
+  "settingsSecuritySummary": "SSH keys and trusted servers",
+  "settingsAboutSummary": "Version, engine and licenses",
+  "settingsVersion": "Version {version}",
+  "@settingsVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsEngineUnavailable": "Unavailable: {error}",
+  "@settingsEngineUnavailable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trustedForgetTitle": "Forget {endpoint}?",
+  "@trustedForgetTitle": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTheme": "Theme",
+  "settingsPureBlack": "Pure Black",
+  "settingsPureBlackBody": "True black backgrounds in the dark theme. Easier on OLED screens and in the dark.",
+  "settingsAccent": "Accent",
+  "settingsAccentFooter": "Used for anything live or selected. The brand gradient follows it.",
+  "settingsLayoutText": "Layout and Text",
+  "settingsTextSize": "Text Size",
+  "settingsCompact": "Compact Layout",
+  "settingsCompactBody": "Tighter spacing, more on screen at once.",
+  "settingsHostLayout": "Host Layout",
+  "commonAutomatic": "Automatic",
+  "settingsGrid": "Grid",
+  "settingsList": "List",
+  "settingsPreviews": "Desktop Previews",
+  "settingsPreviewsBody": "Host cards show each desktop as it was when you last left it.",
+  "settingsReduceMotion": "Reduce Motion",
+  "settingsReduceMotionBody": "Fewer animations, whatever the system setting.",
+  "settingsProbe": "Check Hosts on Launch",
+  "settingsProbeBody": "A brief connection to each host to see if it is up. Turn off on metered connections.",
+  "settingsWakeOnConnect": "Wake Before Connecting",
+  "settingsWakeOnConnectBody": "Connecting to a sleeping host with a MAC address wakes it and waits until it answers.",
+  "settingsConfirmWake": "Confirm Before Waking",
+  "settingsConfirmWakeBody": "Asks before sending a magic packet, so a machine never wakes by accident.",
+  "settingsAutoReconnect": "Reconnect Automatically",
+  "settingsAutoReconnectBody": "A dropped session tries again a few times before giving up.",
+  "settingsConfirmDisconnect": "Confirm Before Disconnecting",
+  "settingsConfirmDisconnectBody": "Asks before closing a live session.",
+  "settingsDisplay": "Display",
+  "settingsDisplayFooter": "Defaults for every host. A host can set its own resolution in its settings.",
+  "settingsScaling": "Scaling",
+  "settingsScalingFitBody": "The whole desktop, with bars where the shapes differ.",
+  "settingsScalingFillBody": "The window filled edge to edge; move to the edges to see the rest.",
+  "settingsScalingActualBody": "One remote pixel per screen pixel, sharpest for text.",
+  "settingsScalingFit": "Fit",
+  "settingsScalingFill": "Fill",
+  "settingsScalingActual": "Actual Size",
+  "settingsQuality": "Quality",
+  "settingsQualityAutoBody": "Chosen from the connection.",
+  "settingsQualityBestBody": "Full color and effects, for a fast network.",
+  "settingsQualityBalancedBody": "Wallpaper and animations off, for everyday use.",
+  "settingsQualityBandwidthBody": "Everything cosmetic off, for mobile data and slow links.",
+  "settingsQualityBest": "Best",
+  "settingsQualityBalanced": "Balanced",
+  "settingsQualityBandwidth": "Low Bandwidth",
+  "settingsSoundClipboard": "Sound and Clipboard",
+  "settingsPlayAudio": "Play Remote Audio",
+  "settingsPlayAudioBody": "Sound from RDP hosts plays on this device. Takes effect on the next connection.",
+  "settingsShareClipboard": "Share Clipboard",
+  "settingsShareClipboardBody": "Text copied on either side can be pasted on the other.",
+  "settingsScreen": "Screen",
+  "settingsImmersive": "Full Screen on Phones",
+  "settingsImmersiveBody": "Hides the status and navigation bars during a session.",
+  "settingsKeepScreenOn": "Keep Screen On",
+  "settingsKeepScreenOnBody": "The screen does not sleep while a session is open.",
+  "settingsTouch": "Touch",
+  "settingsTouchMode": "Touch Mode",
+  "settingsTouchTrackpadBody": "Drag to move a cursor, tap to click where it is. Precise on a small screen.",
+  "settingsTouchDirectBody": "Tap exactly where you want to click.",
+  "settingsTouchTrackpad": "Trackpad",
+  "settingsTouchDirect": "Direct",
+  "settingsPointerSpeed": "Pointer Speed",
+  "settingsPointerSpeedBody": "How far the trackpad cursor moves for a swipe.",
+  "settingsNaturalScroll": "Natural Scrolling",
+  "settingsNaturalScrollBody": "Content follows your fingers, as on a phone. Off: it moves the other way, as with a wheel.",
+  "settingsShowKeyBar": "Show Special Keys",
+  "settingsShowKeyBarBody": "The bar with Esc, Tab, Ctrl, arrows and function keys opens with each session.",
+  "settingsColors": "Colors",
+  "settingsText": "Text",
+  "settingsTerminalFooter": "Pinch in a terminal to change it there too.",
+  "settingsFontSize": "Font Size",
+  "settingsSshKeys": "SSH Keys",
+  "settingsSshKeysBody": "Sign in without passwords.",
+  "settingsTrustedServers": "Trusted Servers",
+  "settingsTrustedServersBody": "SSH host keys and RDP certificates you have accepted.",
+  "settingsSecretsTitle": "Where Secrets Live",
+  "settingsKeychain": "System Keychain",
+  "settingsKeychainBody": "Passwords, private keys and API tokens are kept by the operating system, never in Periscope's own files.",
+  "settingsAboutTagline": "Remote desktops, terminals and files, in one place.",
+  "settingsFindHostsBody": "Look for machines on this network and your tailnet.",
+  "settingsLicenses": "Open Source Licenses",
+  "settingsEngine": "Protocol Engine",
+  "settingsThemeSystem": "System",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsAccentDefault": "Periscope Teal",
+  "settingsAccentCustom": "Custom Color",
+  "settingsAccentCustomTitle": "Custom Accent",
+  "settingsHue": "Hue",
+  "settingsSaturation": "Saturation",
+  "settingsBrightness": "Brightness",
+  "settingsUseColor": "Use Color",
+  "settingsRustCore": "Rust Core",
+  "settingsEngineOk": "Loaded and responding",
+  "settingsProtocols": "Protocols",
+  "settingsPipelineTest": "Frame Pipeline Test",
+  "settingsPipelineTestBody": "Measures how fast frames reach the screen on this device.",
+  "trustedForgetBody": "The next connection will ask you to check and trust it again.",
+  "trustedForget": "Forget",
+  "trustedNone": "None yet",
+  "trustedNoneBody": "They appear here after you trust one.",
+  "trustedSshKeys": "SSH Host Keys",
+  "trustedRdpCerts": "RDP Certificates",
+  "timeJustNow": "just now",
+  "timeMinutesAgo": "{count}m ago",
+  "@timeMinutesAgo": {
+    "description": "Minutes ago, abbreviated.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeHoursAgo": "{count}h ago",
+  "@timeHoursAgo": {
+    "description": "Hours ago, abbreviated.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeYesterday": "yesterday",
+  "timeDaysAgo": "{count}d ago",
+  "@timeDaysAgo": {
+    "description": "Days ago, abbreviated.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
+}

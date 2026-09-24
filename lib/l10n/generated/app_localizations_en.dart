@@ -1,0 +1,654 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String hostsWakeAndConnectBody(String host) {
+    return '$host is not answering. Send a magic packet and connect when it is up?';
+  }
+
+  @override
+  String hostsWakeBody(String host) {
+    return 'Send a magic packet to $host?';
+  }
+
+  @override
+  String hostsMagicPacketSent(String host) {
+    return 'Magic packet sent to $host';
+  }
+
+  @override
+  String hostsMagicPacketFailed(String error) {
+    return 'Could not send: $error';
+  }
+
+  @override
+  String get hostsArpCaveat =>
+      'If nothing happens, the router\'s ARP entry has expired. A static ARP entry for this host makes it reliable.';
+
+  @override
+  String hostsDeleteTitle(String host) {
+    return 'Delete $host?';
+  }
+
+  @override
+  String get hostsDeleteBody =>
+      'Its saved password, preview and port forwards go with it. This cannot be undone.';
+
+  @override
+  String hostsTagFilter(String tag) {
+    return '#$tag';
+  }
+
+  @override
+  String hostsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hosts',
+      one: '1 host',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hostsChecking => 'checking';
+
+  @override
+  String hostsOnlineCount(int count) {
+    return '$count online';
+  }
+
+  @override
+  String hostsAsleepCount(int count) {
+    return '$count asleep';
+  }
+
+  @override
+  String get hostsEmptyBody =>
+      'Add a machine by hand, or let Periscope look for them on this network and your tailnet.';
+
+  @override
+  String hostCardVia(String endpoint, String jump) {
+    return '$endpoint  via $jump';
+  }
+
+  @override
+  String hostCardForwards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count forwards',
+      one: '1 forward',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionsDisconnectTitle(String host) {
+    return 'Disconnect from $host?';
+  }
+
+  @override
+  String get navHosts => 'Hosts';
+
+  @override
+  String get navSessions => 'Sessions';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get hostsWakeAndConnectTitle => 'Wake and Connect?';
+
+  @override
+  String get hostsWakeTitle => 'Wake Host?';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get hostsWakeAndConnect => 'Wake and Connect';
+
+  @override
+  String get commonWake => 'Wake';
+
+  @override
+  String get hostsRecheck => 'Recheck';
+
+  @override
+  String get hostsNeedsUsername => 'Set a username on this host first';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get hostsSearchHint => 'Search hosts, addresses and tags';
+
+  @override
+  String get commonClear => 'Clear';
+
+  @override
+  String get statusOnline => 'Online';
+
+  @override
+  String get hostsTagline => 'Remote desktops, terminals and files';
+
+  @override
+  String get hostsFind => 'Find Hosts';
+
+  @override
+  String get hostsRecheckAll => 'Recheck All Hosts';
+
+  @override
+  String get hostsAdd => 'Add Host';
+
+  @override
+  String get hostsNoMatches => 'No hosts match';
+
+  @override
+  String get hostsClearFilters => 'Clear Filters';
+
+  @override
+  String get hostsEmptyTitle => 'Everything you connect to, in one place';
+
+  @override
+  String get hostsPointDesktopsTitle => 'Remote desktops';
+
+  @override
+  String get hostsPointDesktopsBody =>
+      'RDP and VNC, with sound, clipboard and a cursor that keeps up.';
+
+  @override
+  String get hostsPointTerminalsTitle => 'Terminals and files';
+
+  @override
+  String get hostsPointTerminalsBody =>
+      'SSH with keys, port forwards and a file browser.';
+
+  @override
+  String get hostsPointWakeTitle => 'Wake on LAN';
+
+  @override
+  String get hostsPointWakeBody =>
+      'Connecting to a sleeping machine wakes it first.';
+
+  @override
+  String get statusAsleep => 'Asleep';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get statusChecking => 'Checking';
+
+  @override
+  String get hostCardOpenTerminal => 'Open Terminal';
+
+  @override
+  String get commonConnect => 'Connect';
+
+  @override
+  String get hostCardBrowseFiles => 'Browse Files';
+
+  @override
+  String get hostCardPortForwards => 'Port Forwards';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonDuplicate => 'Duplicate';
+
+  @override
+  String get commonMore => 'More';
+
+  @override
+  String get hostCardNeverConnected => 'Never connected';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get sessionsEmptyTitle => 'No open sessions';
+
+  @override
+  String get sessionsEmptyBody =>
+      'Sessions you open stay here, running, while you start others.';
+
+  @override
+  String get sessionsGoToHosts => 'Go to Hosts';
+
+  @override
+  String get sessionsDisconnectBody =>
+      'The session ends and anything unsaved on the other end stays there.';
+
+  @override
+  String get sessionsStay => 'Stay';
+
+  @override
+  String get commonDisconnect => 'Disconnect';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsConnections => 'Connections';
+
+  @override
+  String get settingsRemoteDesktop => 'Remote Desktop';
+
+  @override
+  String get settingsTouchInput => 'Touch and Input';
+
+  @override
+  String get settingsTerminal => 'Terminal';
+
+  @override
+  String get settingsSecurity => 'Security';
+
+  @override
+  String get settingsAbout => 'About';
+
+  @override
+  String get settingsAppearanceSummary => 'Theme, accent, text size and layout';
+
+  @override
+  String get settingsConnectionsSummary => 'Checking, waking and reconnecting';
+
+  @override
+  String get settingsRemoteDesktopSummary =>
+      'Scaling, quality, sound and clipboard';
+
+  @override
+  String get settingsTouchInputSummary => 'Trackpad, pointer speed and keys';
+
+  @override
+  String get settingsTerminalSummary => 'Colors and font size';
+
+  @override
+  String get settingsSecuritySummary => 'SSH keys and trusted servers';
+
+  @override
+  String get settingsAboutSummary => 'Version, engine and licenses';
+
+  @override
+  String settingsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String settingsEngineUnavailable(String error) {
+    return 'Unavailable: $error';
+  }
+
+  @override
+  String trustedForgetTitle(String endpoint) {
+    return 'Forget $endpoint?';
+  }
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsPureBlack => 'Pure Black';
+
+  @override
+  String get settingsPureBlackBody =>
+      'True black backgrounds in the dark theme. Easier on OLED screens and in the dark.';
+
+  @override
+  String get settingsAccent => 'Accent';
+
+  @override
+  String get settingsAccentFooter =>
+      'Used for anything live or selected. The brand gradient follows it.';
+
+  @override
+  String get settingsLayoutText => 'Layout and Text';
+
+  @override
+  String get settingsTextSize => 'Text Size';
+
+  @override
+  String get settingsCompact => 'Compact Layout';
+
+  @override
+  String get settingsCompactBody => 'Tighter spacing, more on screen at once.';
+
+  @override
+  String get settingsHostLayout => 'Host Layout';
+
+  @override
+  String get commonAutomatic => 'Automatic';
+
+  @override
+  String get settingsGrid => 'Grid';
+
+  @override
+  String get settingsList => 'List';
+
+  @override
+  String get settingsPreviews => 'Desktop Previews';
+
+  @override
+  String get settingsPreviewsBody =>
+      'Host cards show each desktop as it was when you last left it.';
+
+  @override
+  String get settingsReduceMotion => 'Reduce Motion';
+
+  @override
+  String get settingsReduceMotionBody =>
+      'Fewer animations, whatever the system setting.';
+
+  @override
+  String get settingsProbe => 'Check Hosts on Launch';
+
+  @override
+  String get settingsProbeBody =>
+      'A brief connection to each host to see if it is up. Turn off on metered connections.';
+
+  @override
+  String get settingsWakeOnConnect => 'Wake Before Connecting';
+
+  @override
+  String get settingsWakeOnConnectBody =>
+      'Connecting to a sleeping host with a MAC address wakes it and waits until it answers.';
+
+  @override
+  String get settingsConfirmWake => 'Confirm Before Waking';
+
+  @override
+  String get settingsConfirmWakeBody =>
+      'Asks before sending a magic packet, so a machine never wakes by accident.';
+
+  @override
+  String get settingsAutoReconnect => 'Reconnect Automatically';
+
+  @override
+  String get settingsAutoReconnectBody =>
+      'A dropped session tries again a few times before giving up.';
+
+  @override
+  String get settingsConfirmDisconnect => 'Confirm Before Disconnecting';
+
+  @override
+  String get settingsConfirmDisconnectBody =>
+      'Asks before closing a live session.';
+
+  @override
+  String get settingsDisplay => 'Display';
+
+  @override
+  String get settingsDisplayFooter =>
+      'Defaults for every host. A host can set its own resolution in its settings.';
+
+  @override
+  String get settingsScaling => 'Scaling';
+
+  @override
+  String get settingsScalingFitBody =>
+      'The whole desktop, with bars where the shapes differ.';
+
+  @override
+  String get settingsScalingFillBody =>
+      'The window filled edge to edge; move to the edges to see the rest.';
+
+  @override
+  String get settingsScalingActualBody =>
+      'One remote pixel per screen pixel, sharpest for text.';
+
+  @override
+  String get settingsScalingFit => 'Fit';
+
+  @override
+  String get settingsScalingFill => 'Fill';
+
+  @override
+  String get settingsScalingActual => 'Actual Size';
+
+  @override
+  String get settingsQuality => 'Quality';
+
+  @override
+  String get settingsQualityAutoBody => 'Chosen from the connection.';
+
+  @override
+  String get settingsQualityBestBody =>
+      'Full color and effects, for a fast network.';
+
+  @override
+  String get settingsQualityBalancedBody =>
+      'Wallpaper and animations off, for everyday use.';
+
+  @override
+  String get settingsQualityBandwidthBody =>
+      'Everything cosmetic off, for mobile data and slow links.';
+
+  @override
+  String get settingsQualityBest => 'Best';
+
+  @override
+  String get settingsQualityBalanced => 'Balanced';
+
+  @override
+  String get settingsQualityBandwidth => 'Low Bandwidth';
+
+  @override
+  String get settingsSoundClipboard => 'Sound and Clipboard';
+
+  @override
+  String get settingsPlayAudio => 'Play Remote Audio';
+
+  @override
+  String get settingsPlayAudioBody =>
+      'Sound from RDP hosts plays on this device. Takes effect on the next connection.';
+
+  @override
+  String get settingsShareClipboard => 'Share Clipboard';
+
+  @override
+  String get settingsShareClipboardBody =>
+      'Text copied on either side can be pasted on the other.';
+
+  @override
+  String get settingsScreen => 'Screen';
+
+  @override
+  String get settingsImmersive => 'Full Screen on Phones';
+
+  @override
+  String get settingsImmersiveBody =>
+      'Hides the status and navigation bars during a session.';
+
+  @override
+  String get settingsKeepScreenOn => 'Keep Screen On';
+
+  @override
+  String get settingsKeepScreenOnBody =>
+      'The screen does not sleep while a session is open.';
+
+  @override
+  String get settingsTouch => 'Touch';
+
+  @override
+  String get settingsTouchMode => 'Touch Mode';
+
+  @override
+  String get settingsTouchTrackpadBody =>
+      'Drag to move a cursor, tap to click where it is. Precise on a small screen.';
+
+  @override
+  String get settingsTouchDirectBody => 'Tap exactly where you want to click.';
+
+  @override
+  String get settingsTouchTrackpad => 'Trackpad';
+
+  @override
+  String get settingsTouchDirect => 'Direct';
+
+  @override
+  String get settingsPointerSpeed => 'Pointer Speed';
+
+  @override
+  String get settingsPointerSpeedBody =>
+      'How far the trackpad cursor moves for a swipe.';
+
+  @override
+  String get settingsNaturalScroll => 'Natural Scrolling';
+
+  @override
+  String get settingsNaturalScrollBody =>
+      'Content follows your fingers, as on a phone. Off: it moves the other way, as with a wheel.';
+
+  @override
+  String get settingsShowKeyBar => 'Show Special Keys';
+
+  @override
+  String get settingsShowKeyBarBody =>
+      'The bar with Esc, Tab, Ctrl, arrows and function keys opens with each session.';
+
+  @override
+  String get settingsColors => 'Colors';
+
+  @override
+  String get settingsText => 'Text';
+
+  @override
+  String get settingsTerminalFooter =>
+      'Pinch in a terminal to change it there too.';
+
+  @override
+  String get settingsFontSize => 'Font Size';
+
+  @override
+  String get settingsSshKeys => 'SSH Keys';
+
+  @override
+  String get settingsSshKeysBody => 'Sign in without passwords.';
+
+  @override
+  String get settingsTrustedServers => 'Trusted Servers';
+
+  @override
+  String get settingsTrustedServersBody =>
+      'SSH host keys and RDP certificates you have accepted.';
+
+  @override
+  String get settingsSecretsTitle => 'Where Secrets Live';
+
+  @override
+  String get settingsKeychain => 'System Keychain';
+
+  @override
+  String get settingsKeychainBody =>
+      'Passwords, private keys and API tokens are kept by the operating system, never in Periscope\'s own files.';
+
+  @override
+  String get settingsAboutTagline =>
+      'Remote desktops, terminals and files, in one place.';
+
+  @override
+  String get settingsFindHostsBody =>
+      'Look for machines on this network and your tailnet.';
+
+  @override
+  String get settingsLicenses => 'Open Source Licenses';
+
+  @override
+  String get settingsEngine => 'Protocol Engine';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsAccentDefault => 'Periscope Teal';
+
+  @override
+  String get settingsAccentCustom => 'Custom Color';
+
+  @override
+  String get settingsAccentCustomTitle => 'Custom Accent';
+
+  @override
+  String get settingsHue => 'Hue';
+
+  @override
+  String get settingsSaturation => 'Saturation';
+
+  @override
+  String get settingsBrightness => 'Brightness';
+
+  @override
+  String get settingsUseColor => 'Use Color';
+
+  @override
+  String get settingsRustCore => 'Rust Core';
+
+  @override
+  String get settingsEngineOk => 'Loaded and responding';
+
+  @override
+  String get settingsProtocols => 'Protocols';
+
+  @override
+  String get settingsPipelineTest => 'Frame Pipeline Test';
+
+  @override
+  String get settingsPipelineTestBody =>
+      'Measures how fast frames reach the screen on this device.';
+
+  @override
+  String get trustedForgetBody =>
+      'The next connection will ask you to check and trust it again.';
+
+  @override
+  String get trustedForget => 'Forget';
+
+  @override
+  String get trustedNone => 'None yet';
+
+  @override
+  String get trustedNoneBody => 'They appear here after you trust one.';
+
+  @override
+  String get trustedSshKeys => 'SSH Host Keys';
+
+  @override
+  String get trustedRdpCerts => 'RDP Certificates';
+
+  @override
+  String get timeJustNow => 'just now';
+
+  @override
+  String timeMinutesAgo(int count) {
+    return '${count}m ago';
+  }
+
+  @override
+  String timeHoursAgo(int count) {
+    return '${count}h ago';
+  }
+
+  @override
+  String get timeYesterday => 'yesterday';
+
+  @override
+  String timeDaysAgo(int count) {
+    return '${count}d ago';
+  }
+}

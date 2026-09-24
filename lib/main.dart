@@ -19,6 +19,7 @@ import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
 import 'features/session/remote_session_screen.dart';
 import 'features/wake/wake_service.dart';
+import 'l10n/l10n.dart';
 import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
@@ -74,9 +75,13 @@ class PeriscopeApp extends StatelessWidget {
           compact: settings.compact,
         ),
         themeMode: settings.themeMode,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         // The user's text size and motion choices sit on top of the system's
         // rather than replacing them.
         builder: (context, child) {
+          // Kept for code with no BuildContext; see l10n.dart.
+          activeLocale = Localizations.localeOf(context);
           final mq = MediaQuery.of(context);
           return MediaQuery(
             data: mq.copyWith(

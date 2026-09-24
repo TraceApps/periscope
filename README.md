@@ -190,6 +190,21 @@ compiled in is a decision to make knowingly; the `openh264-libloading`
 feature of `ironrdp-egfx` is the alternative, loading Cisco's binary at run
 time instead.
 
+## Translating
+
+Periscope is translated the same way as Fathom: Flutter's `gen_l10n` with ARB
+files. `lib/l10n/app_en.arb` is the English source and the only language
+edited in this repository; other languages arrive as `app_<code>.arb` files,
+through Weblate or a pull request adding one. Keys are stable names
+(`settingsPureBlack`), and anything with a number uses ICU plurals, so a
+translation can get "1 host" and "5 hosts" right in its own grammar.
+
+- Add English copy to `app_en.arb`, then `flutter gen-l10n` (it also runs on
+  every build). Generated code in `lib/l10n/generated/` is committed.
+- Widgets use `context.l10n.someKey`; code with no `BuildContext` uses `tr`.
+- `tool/i18n_guard.sh` fails on user-facing literals left in `lib/`.
+- `lib/l10n/untranslated_messages.txt` lists what each language still lacks.
+
 ## Building
 
 ```bash

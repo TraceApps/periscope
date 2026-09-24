@@ -16,6 +16,7 @@ import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
 import 'host_card.dart';
 import 'status_dot.dart';
+import '../../../l10n/l10n.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -65,21 +66,28 @@ class _HostsScreenState extends State<HostsScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(thenConnect ? 'Wake and Connect?' : 'Wake Host?'),
+        title: Text(
+          thenConnect
+              ? context.l10n.hostsWakeAndConnectTitle
+              : context.l10n.hostsWakeTitle,
+        ),
         content: Text(
           thenConnect
-              ? '${host.label} is not answering. Send a magic packet and '
-                    'connect when it is up?'
-              : 'Send a magic packet to ${host.label}?',
+              ? context.l10n.hostsWakeAndConnectBody(host.label)
+              : context.l10n.hostsWakeBody(host.label),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(thenConnect ? 'Wake and Connect' : 'Wake'),
+            child: Text(
+              thenConnect
+                  ? context.l10n.hostsWakeAndConnect
+                  : context.l10n.commonWake,
+            ),
           ),
         ],
       ),
@@ -112,8 +120,8 @@ class _HostsScreenState extends State<HostsScreen> {
           children: <Widget>[
             Text(
               result.sent
-                  ? 'Magic packet sent to ${host.label}'
-                  : 'Could not send: ${result.error}',
+                  ? context.l10n.hostsMagicPacketSent(host.label)
+                  : context.l10n.hostsMagicPacketFailed('${result.error}'),
             ),
             if (result.sent) ...<Widget>[
               const SizedBox(height: 2),
@@ -124,8 +132,7 @@ class _HostsScreenState extends State<HostsScreen> {
               if (result.arpCaveat) ...<Widget>[
                 const SizedBox(height: Tk.s1),
                 Text(
-                  'If nothing happens, the router\'s ARP entry has expired. '
-                  'A static ARP entry for this host makes it reliable.',
+                  context.l10n.hostsArpCaveat,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -133,7 +140,10 @@ class _HostsScreenState extends State<HostsScreen> {
           ],
         ),
         action: result.sent
-            ? SnackBarAction(label: 'Recheck', onPressed: _refresh)
+            ? SnackBarAction(
+                label: context.l10n.hostsRecheck,
+                onPressed: _refresh,
+              )
             : null,
       ),
     );
@@ -177,7 +187,7 @@ class _HostsScreenState extends State<HostsScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Set a username on this host first')),
+          SnackBar(content: Text(context.l10n.hostsNeedsUsername)),
         );
       return;
     }
@@ -273,15 +283,12 @@ class _HostsScreenState extends State<HostsScreen> {
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text('Delete ${host.label}?'),
-            content: const Text(
-              'Its saved password, preview and port forwards go with it. '
-              'This cannot be undone.',
-            ),
+            title: Text(context.l10n.hostsDeleteTitle(host.label)),
+            content: Text(context.l10n.hostsDeleteBody),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
@@ -289,7 +296,7 @@ class _HostsScreenState extends State<HostsScreen> {
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Delete'),
+                child: Text(context.l10n.commonDelete),
               ),
             ],
           ),
@@ -493,12 +500,12 @@ class _HostsScreenState extends State<HostsScreen> {
           controller: _search,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Search hosts, addresses and tags',
+            hintText: context.l10n.hostsSearchHint,
             prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Clear',
+                    tooltip: context.l10n.commonClear,
                     icon: const Icon(Icons.close, size: 16),
                     onPressed: () => setState(_search.clear),
                   ),
@@ -512,7 +519,7 @@ class _HostsScreenState extends State<HostsScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: Tk.s2),
                 child: FilterChip(
-                  label: const Text('Online'),
+                  label: Text(context.l10n.statusOnline),
                   avatar: const StatusDot(
                     status: Reachability.reachable,
                     size: 8,
@@ -534,14 +541,14 @@ class _HostsScreenState extends State<HostsScreen> {
                   ),
               for (final t in tags)
                 chip(
-                  '#$t',
+                  context.l10n.hostsTagFilter(t),
                   _tags.contains(t),
                   () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
                 ),
               if (_filtering)
                 TextButton(
                   onPressed: _clearFilters,
-                  child: const Text('Clear'),
+                  child: Text(context.l10n.commonClear),
                 ),
             ],
           ),
@@ -581,11 +588,14 @@ class _Header extends StatelessWidget {
         .where((h) => status[h.id] == Reachability.sleeping)
         .length;
     final summary = hosts.isEmpty
-        ? 'Remote desktops, terminals and files'
+        ? context.l10n.hostsTagline
         : <String>[
-            '${hosts.length} ${hosts.length == 1 ? 'host' : 'hosts'}',
-            if (probing) 'checking' else '$online online',
-            if (!probing && asleep > 0) '$asleep asleep',
+            context.l10n.hostsCount(hosts.length),
+            if (probing)
+              context.l10n.hostsChecking
+            else
+              context.l10n.hostsOnlineCount(online),
+            if (!probing && asleep > 0) context.l10n.hostsAsleepCount(asleep),
           ].join('  ·  ');
 
     return Row(
@@ -609,12 +619,12 @@ class _Header extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: 'Find Hosts',
+          tooltip: context.l10n.hostsFind,
           onPressed: onFind,
           icon: const Icon(Icons.radar),
         ),
         IconButton(
-          tooltip: 'Recheck All Hosts',
+          tooltip: context.l10n.hostsRecheckAll,
           onPressed: probing ? null : onRefresh,
           icon: probing
               ? SizedBox(
@@ -632,11 +642,11 @@ class _Header extends StatelessWidget {
           FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Host'),
+            label: Text(context.l10n.hostsAdd),
           )
         else
           IconButton.filled(
-            tooltip: 'Add Host',
+            tooltip: context.l10n.hostsAdd,
             onPressed: onAdd,
             style: IconButton.styleFrom(
               backgroundColor: c.accent,
@@ -661,9 +671,12 @@ class _NoMatches extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text('No hosts match', style: t.titleMedium),
+          Text(context.l10n.hostsNoMatches, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
-          TextButton(onPressed: onClear, child: const Text('Clear Filters')),
+          TextButton(
+            onPressed: onClear,
+            child: Text(context.l10n.hostsClearFilters),
+          ),
         ],
       ),
     );
@@ -724,32 +737,31 @@ class _EmptyState extends StatelessWidget {
               const PeriscopeMark(size: 88),
               const SizedBox(height: Tk.s5),
               Text(
-                'Everything you connect to, in one place',
+                context.l10n.hostsEmptyTitle,
                 style: t.headlineSmall,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: Tk.s2),
               Text(
-                'Add a machine by hand, or let Periscope look for them on this '
-                'network and your tailnet.',
+                context.l10n.hostsEmptyBody,
                 textAlign: TextAlign.center,
                 style: t.bodyMedium,
               ),
               const SizedBox(height: Tk.s6),
               point(
                 Icons.desktop_windows_outlined,
-                'Remote desktops',
-                'RDP and VNC, with sound, clipboard and a cursor that keeps up.',
+                context.l10n.hostsPointDesktopsTitle,
+                context.l10n.hostsPointDesktopsBody,
               ),
               point(
                 Icons.terminal_rounded,
-                'Terminals and files',
-                'SSH with keys, port forwards and a file browser.',
+                context.l10n.hostsPointTerminalsTitle,
+                context.l10n.hostsPointTerminalsBody,
               ),
               point(
                 Icons.bolt_outlined,
-                'Wake on LAN',
-                'Connecting to a sleeping machine wakes it first.',
+                context.l10n.hostsPointWakeTitle,
+                context.l10n.hostsPointWakeBody,
               ),
               const SizedBox(height: Tk.s3),
               Wrap(
@@ -760,12 +772,12 @@ class _EmptyState extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: onFind,
                     icon: const Icon(Icons.radar, size: 18),
-                    label: const Text('Find Hosts'),
+                    label: Text(context.l10n.hostsFind),
                   ),
                   OutlinedButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add Host'),
+                    label: Text(context.l10n.hostsAdd),
                   ),
                 ],
               ),

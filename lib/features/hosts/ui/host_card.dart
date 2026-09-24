@@ -7,6 +7,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
+import '../../../l10n/l10n.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction { wake, files, tunnels, edit, duplicate, delete }
@@ -25,10 +26,10 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final (String label, Color color) = switch (status) {
-      Reachability.reachable => ('Online', c.reachable),
-      Reachability.sleeping => ('Asleep', c.sleeping),
-      Reachability.unreachable => ('Offline', c.textFaint),
-      Reachability.unknown => ('Checking', c.textFaint),
+      Reachability.reachable => (context.l10n.statusOnline, c.reachable),
+      Reachability.sleeping => (context.l10n.statusAsleep, c.sleeping),
+      Reachability.unreachable => (context.l10n.statusOffline, c.textFaint),
+      Reachability.unknown => (context.l10n.statusChecking, c.textFaint),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
@@ -145,7 +146,9 @@ class _HostCardState extends State<HostCard> {
 
   String get _subtitle {
     final via = widget.via;
-    return via == null ? host.endpoint : '${host.endpoint}  via ${via.label}';
+    return via == null
+        ? host.endpoint
+        : context.l10n.hostCardVia(host.endpoint, via.label);
   }
 
   Widget _card(BuildContext context) {
@@ -196,8 +199,8 @@ class _HostCardState extends State<HostCard> {
                             const SizedBox(width: 6),
                             Text(
                               host.protocol == Protocol.ssh
-                                  ? 'Open Terminal'
-                                  : 'Connect',
+                                  ? context.l10n.hostCardOpenTerminal
+                                  : context.l10n.commonConnect,
                               style: TextStyle(
                                 fontFamily: uiFont,
                                 fontWeight: FontWeight.w600,
@@ -332,7 +335,7 @@ class _HostCardState extends State<HostCard> {
           ),
           if (widget.status == Reachability.sleeping && host.canWake)
             IconButton(
-              tooltip: 'Wake',
+              tooltip: context.l10n.commonWake,
               onPressed: () => widget.onAction(HostAction.wake),
               icon: Icon(Icons.bolt_rounded, color: c.sleeping),
             ),
@@ -351,13 +354,17 @@ class _HostCardState extends State<HostCard> {
         position & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
-      items: _menuItems(host, widget.status),
+      items: _menuItems(context, host, widget.status),
     );
     if (action != null) widget.onAction(action);
   }
 }
 
-List<PopupMenuEntry<HostAction>> _menuItems(Host host, Reachability status) {
+List<PopupMenuEntry<HostAction>> _menuItems(
+  BuildContext context,
+  Host host,
+  Reachability status,
+) {
   PopupMenuItem<HostAction> item(HostAction a, IconData icon, String label) =>
       PopupMenuItem<HostAction>(
         value: a,
@@ -370,15 +377,28 @@ List<PopupMenuEntry<HostAction>> _menuItems(Host host, Reachability status) {
         ),
       );
   return <PopupMenuEntry<HostAction>>[
-    if (host.canWake) item(HostAction.wake, Icons.bolt_outlined, 'Wake'),
+    if (host.canWake)
+      item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake),
     if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
-      item(HostAction.files, Icons.folder_open_outlined, 'Browse Files'),
-      item(HostAction.tunnels, Icons.alt_route, 'Port Forwards'),
+      item(
+        HostAction.files,
+        Icons.folder_open_outlined,
+        context.l10n.hostCardBrowseFiles,
+      ),
+      item(
+        HostAction.tunnels,
+        Icons.alt_route,
+        context.l10n.hostCardPortForwards,
+      ),
     ],
-    item(HostAction.edit, Icons.edit_outlined, 'Edit'),
-    item(HostAction.duplicate, Icons.copy_all_outlined, 'Duplicate'),
+    item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
+    item(
+      HostAction.duplicate,
+      Icons.copy_all_outlined,
+      context.l10n.commonDuplicate,
+    ),
     const PopupMenuDivider(),
-    item(HostAction.delete, Icons.delete_outline, 'Delete'),
+    item(HostAction.delete, Icons.delete_outline, context.l10n.commonDelete),
   ];
 }
 
@@ -396,10 +416,10 @@ class _Menu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<HostAction>(
-      tooltip: 'More',
+      tooltip: context.l10n.commonMore,
       icon: const Icon(Icons.more_vert, size: 20),
       onSelected: onAction,
-      itemBuilder: (_) => _menuItems(host, status),
+      itemBuilder: (_) => _menuItems(context, host, status),
     );
   }
 }
@@ -424,13 +444,9 @@ class _MetaLine extends StatelessWidget {
       if (withProtocol) _ProtocolBadge(protocol: host.protocol),
       for (final tag in host.tags.take(3)) _Tag(label: tag),
       if (activeTunnels > 0)
-        _Tag(
-          label:
-              '$activeTunnels ${activeTunnels == 1 ? 'forward' : 'forwards'}',
-          accent: true,
-        ),
+        _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
       Text(
-        last == null ? 'Never connected' : timeAgo(last),
+        last == null ? context.l10n.hostCardNeverConnected : timeAgo(last, context.l10n),
         style: t.bodySmall?.copyWith(color: c.textFaint),
       ),
     ];

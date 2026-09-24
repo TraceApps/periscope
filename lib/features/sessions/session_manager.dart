@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/app_scope.dart';
 
 import '../hosts/model/host.dart';
+import '../../l10n/l10n.dart';
 
 /// What an open tab is showing.
 enum SessionKind { desktop, terminal, files }
@@ -119,18 +120,16 @@ Future<void> requestCloseSession(
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Disconnect from ${session.host.label}?'),
-        content: const Text(
-          'The session ends and anything unsaved on the other end stays there.',
-        ),
+        title: Text(context.l10n.sessionsDisconnectTitle(session.host.label)),
+        content: Text(context.l10n.sessionsDisconnectBody),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Stay'),
+            child: Text(context.l10n.sessionsStay),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Disconnect'),
+            child: Text(context.l10n.commonDisconnect),
           ),
         ],
       ),

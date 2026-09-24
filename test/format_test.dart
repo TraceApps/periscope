@@ -1,15 +1,24 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:periscope/core/format.dart';
+import 'package:periscope/l10n/l10n.dart';
 
 void main() {
   final now = DateTime(2026, 9, 24, 15, 0);
+  final l = lookupAppLocalizations(const Locale('en'));
+
+  // The app's localization delegates load this; a bare unit test must.
+  setUpAll(() => initializeDateFormatting('en'));
+
   test('timeAgo', () {
-    expect(timeAgo(now.subtract(const Duration(seconds: 10)), now: now), 'just now');
-    expect(timeAgo(now.subtract(const Duration(minutes: 5)), now: now), '5m ago');
-    expect(timeAgo(now.subtract(const Duration(hours: 3)), now: now), '3h ago');
-    expect(timeAgo(DateTime(2026, 9, 23, 9), now: now), 'yesterday');
-    expect(timeAgo(DateTime(2026, 9, 20), now: now), '4d ago');
-    expect(timeAgo(DateTime(2026, 3, 2), now: now), 'Mar 2');
-    expect(timeAgo(DateTime(2025, 12, 31), now: now), 'Dec 31, 2025');
+    String ago(DateTime d) => timeAgo(d, l, now: now);
+    expect(ago(now.subtract(const Duration(seconds: 10))), 'just now');
+    expect(ago(now.subtract(const Duration(minutes: 5))), '5m ago');
+    expect(ago(now.subtract(const Duration(hours: 3))), '3h ago');
+    expect(ago(DateTime(2026, 9, 23, 9)), 'yesterday');
+    expect(ago(DateTime(2026, 9, 20)), '4d ago');
+    expect(ago(DateTime(2026, 3, 2)), 'Mar 2');
+    expect(ago(DateTime(2025, 12, 31)), 'Dec 31, 2025');
   });
 }

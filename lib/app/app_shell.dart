@@ -6,6 +6,7 @@ import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
 import 'app_scope.dart';
 import '../features/settings/settings_screen.dart';
+import '../l10n/l10n.dart';
 
 /// Top-level navigation.
 ///
@@ -59,19 +60,19 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  static const _destinations = <_Destination>[
+  static final _destinations = <_Destination>[
     _Destination(
-      label: 'Hosts',
+      label: (l) => l.navHosts,
       icon: Icons.dns_outlined,
       selectedIcon: Icons.dns,
     ),
     _Destination(
-      label: 'Sessions',
+      label: (l) => l.navSessions,
       icon: Icons.layers_outlined,
       selectedIcon: Icons.layers,
     ),
     _Destination(
-      label: 'Settings',
+      label: (l) => l.navSettings,
       icon: Icons.tune_outlined,
       selectedIcon: Icons.tune,
     ),
@@ -106,7 +107,9 @@ class _AppShellState extends State<AppShell> {
 
     Widget icon(_Destination d, {required bool selected}) {
       final glyph = Icon(selected ? d.selectedIcon : d.icon);
-      if (d.label != 'Sessions' || count == 0) return glyph;
+      if (!identical(d, _destinations[_sessionsIndex]) || count == 0) {
+        return glyph;
+      }
       return Badge(label: Text('$count'), child: glyph);
     }
 
@@ -129,7 +132,7 @@ class _AppShellState extends State<AppShell> {
                         NavigationDestination(
                           icon: icon(d, selected: false),
                           selectedIcon: icon(d, selected: true),
-                          label: d.label,
+                          label: d.label(context.l10n),
                         ),
                     ],
                   ),
@@ -149,7 +152,7 @@ class _AppShellState extends State<AppShell> {
                     NavigationRailDestination(
                       icon: icon(d, selected: false),
                       selectedIcon: icon(d, selected: true),
-                      label: Text(d.label),
+                      label: Text(d.label(context.l10n)),
                       padding: const EdgeInsets.symmetric(vertical: Tk.s1),
                     ),
                 ],
@@ -171,7 +174,7 @@ class _Destination {
     required this.selectedIcon,
   });
 
-  final String label;
+  final String Function(AppLocalizations) label;
   final IconData icon;
   final IconData selectedIcon;
 }

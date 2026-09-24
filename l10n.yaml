@@ -1,0 +1,13 @@
+# Flutter gen_l10n configuration. English (app_en.arb) is the source of truth
+# and the only locale edited in this repository; every other language arrives
+# from translators (Weblate), as in Fathom.
+# Regenerate with: flutter gen-l10n  (it also runs on every build).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+output-dir: lib/l10n/generated
+nullable-getter: false
+
+# Lists messages in the template that other locales lack, so gaps show up.
+untranslated-messages-file: lib/l10n/untranslated_messages.txt

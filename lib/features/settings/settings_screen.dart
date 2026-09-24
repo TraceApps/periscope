@@ -12,41 +12,50 @@ import '../discovery/discovery_screen.dart';
 import '../keys/keys_screen.dart';
 import '../session/input/touch_interpreter.dart';
 import '../terminal/terminal_themes.dart';
+import '../../l10n/l10n.dart';
 import 'trusted_identities_screen.dart';
 
 /// The app's version, shown in About. Kept in step with pubspec.yaml.
 const String appVersion = '1.0.0';
 
 enum _Section {
-  appearance(
-    'Appearance',
-    Icons.palette_outlined,
-    'Theme, accent, text size and layout',
-  ),
-  connections(
-    'Connections',
-    Icons.cable_outlined,
-    'Checking, waking and reconnecting',
-  ),
-  desktop(
-    'Remote Desktop',
-    Icons.desktop_windows_outlined,
-    'Scaling, quality, sound and clipboard',
-  ),
-  input(
-    'Touch and Input',
-    Icons.touch_app_outlined,
-    'Trackpad, pointer speed and keys',
-  ),
-  terminal('Terminal', Icons.terminal_rounded, 'Colors and font size'),
-  security('Security', Icons.shield_outlined, 'SSH keys and trusted servers'),
-  about('About', Icons.info_outline, 'Version, engine and licenses');
+  appearance,
+  connections,
+  desktop,
+  input,
+  terminal,
+  security,
+  about;
 
-  const _Section(this.title, this.icon, this.summary);
+  IconData get icon => switch (this) {
+    appearance => Icons.palette_outlined,
+    connections => Icons.cable_outlined,
+    desktop => Icons.desktop_windows_outlined,
+    input => Icons.touch_app_outlined,
+    terminal => Icons.terminal_rounded,
+    security => Icons.shield_outlined,
+    about => Icons.info_outline,
+  };
 
-  final String title;
-  final IconData icon;
-  final String summary;
+  String title(AppLocalizations l) => switch (this) {
+    appearance => l.settingsAppearance,
+    connections => l.settingsConnections,
+    desktop => l.settingsRemoteDesktop,
+    input => l.settingsTouchInput,
+    terminal => l.settingsTerminal,
+    security => l.settingsSecurity,
+    about => l.settingsAbout,
+  };
+
+  String summary(AppLocalizations l) => switch (this) {
+    appearance => l.settingsAppearanceSummary,
+    connections => l.settingsConnectionsSummary,
+    desktop => l.settingsRemoteDesktopSummary,
+    input => l.settingsTouchInputSummary,
+    terminal => l.settingsTerminalSummary,
+    security => l.settingsSecuritySummary,
+    about => l.settingsAboutSummary,
+  };
 }
 
 /// Settings, in sections: a list beside the content on a wide window, a list
@@ -101,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _push(BuildContext context, _Section s) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(s.title)),
+        appBar: AppBar(title: Text(s.title(context.l10n))),
         body: _SectionBody(section: s),
       ),
     ),
@@ -129,7 +138,7 @@ class _SectionList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
           child: Text(
-            'Settings',
+            context.l10n.navSettings,
             style: embedded ? t.headlineSmall : t.headlineMedium,
           ),
         ),
@@ -159,10 +168,10 @@ class _SectionList extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(s.title, style: t.titleSmall),
+                            Text(s.title(context.l10n), style: t.titleSmall),
                             if (!embedded) ...<Widget>[
                               const SizedBox(height: 2),
-                              Text(s.summary, style: t.bodySmall),
+                              Text(s.summary(context.l10n), style: t.bodySmall),
                             ],
                           ],
                         ),
@@ -209,16 +218,16 @@ class _SectionBody extends StatelessWidget {
             ),
             children: <Widget>[
               if (showTitle) ...<Widget>[
-                Text(section.title, style: t.headlineSmall),
+                Text(section.title(context.l10n), style: t.headlineSmall),
                 const SizedBox(height: Tk.s1),
-                Text(section.summary, style: t.bodyMedium),
+                Text(section.summary(context.l10n), style: t.bodyMedium),
                 const SizedBox(height: Tk.s5),
               ],
               ...switch (section) {
                 _Section.appearance => _appearance(context, settings),
-                _Section.connections => _connections(settings),
-                _Section.desktop => _desktop(settings),
-                _Section.input => _input(settings),
+                _Section.connections => _connections(context, settings),
+                _Section.desktop => _desktop(context, settings),
+                _Section.input => _input(context, settings),
                 _Section.terminal => _terminal(context, settings),
                 _Section.security => _security(context),
                 _Section.about => _about(context),
@@ -232,7 +241,7 @@ class _SectionBody extends StatelessWidget {
 
   List<Widget> _appearance(BuildContext context, SettingsStore s) => <Widget>[
     SettingsGroup(
-      title: 'Theme',
+      title: context.l10n.settingsTheme,
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(Tk.s4),
@@ -258,17 +267,16 @@ class _SectionBody extends StatelessWidget {
         ),
         SettingsSwitch(
           icon: Icons.contrast,
-          title: 'Pure Black',
-          subtitle: 'True black backgrounds in the dark theme. Easier on OLED screens and in the dark.',
+          title: context.l10n.settingsPureBlack,
+          subtitle: context.l10n.settingsPureBlackBody,
           value: s.amoled,
           onChanged: s.setAmoled,
         ),
       ],
     ),
     SettingsGroup(
-      title: 'Accent',
-      footer:
-          'Used for anything live or selected. The brand gradient follows it.',
+      title: context.l10n.settingsAccent,
+      footer: context.l10n.settingsAccentFooter,
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(Tk.s4),
@@ -277,11 +285,11 @@ class _SectionBody extends StatelessWidget {
       ],
     ),
     SettingsGroup(
-      title: 'Layout and Text',
+      title: context.l10n.settingsLayoutText,
       children: <Widget>[
         SettingsSlider(
           icon: Icons.format_size,
-          title: 'Text Size',
+          title: context.l10n.settingsTextSize,
           value: s.textScale,
           min: 0.85,
           max: 1.3,
@@ -291,34 +299,33 @@ class _SectionBody extends StatelessWidget {
         ),
         SettingsSwitch(
           icon: Icons.density_medium,
-          title: 'Compact Layout',
-          subtitle: 'Tighter spacing, more on screen at once.',
+          title: context.l10n.settingsCompact,
+          subtitle: context.l10n.settingsCompactBody,
           value: s.compact,
           onChanged: s.setCompact,
         ),
         SettingsChoice<HostLayout>(
           icon: Icons.grid_view_outlined,
-          title: 'Host Layout',
+          title: context.l10n.settingsHostLayout,
           value: s.hostLayout,
-          options: const <HostLayout, String>{
-            HostLayout.auto: 'Automatic',
-            HostLayout.grid: 'Grid',
-            HostLayout.list: 'List',
+          options: <HostLayout, String>{
+            HostLayout.auto: context.l10n.commonAutomatic,
+            HostLayout.grid: context.l10n.settingsGrid,
+            HostLayout.list: context.l10n.settingsList,
           },
           onChanged: s.setHostLayout,
         ),
         SettingsSwitch(
           icon: Icons.image_outlined,
-          title: 'Desktop Previews',
-          subtitle:
-              'Host cards show each desktop as it was when you last left it.',
+          title: context.l10n.settingsPreviews,
+          subtitle: context.l10n.settingsPreviewsBody,
           value: s.showPreviews,
           onChanged: s.setShowPreviews,
         ),
         SettingsSwitch(
           icon: Icons.animation,
-          title: 'Reduce Motion',
-          subtitle: 'Fewer animations, whatever the system setting.',
+          title: context.l10n.settingsReduceMotion,
+          subtitle: context.l10n.settingsReduceMotionBody,
           value: s.reduceMotion,
           onChanged: s.setReduceMotion,
         ),
@@ -326,53 +333,52 @@ class _SectionBody extends StatelessWidget {
     ),
   ];
 
-  List<Widget> _connections(SettingsStore s) => <Widget>[
+  List<Widget> _connections(BuildContext context, SettingsStore s) => <Widget>[
     SettingsGroup(
-      title: 'Hosts',
+      title: context.l10n.navHosts,
       children: <Widget>[
         SettingsSwitch(
           icon: Icons.network_ping,
-          title: 'Check Hosts on Launch',
-          subtitle: 'A brief connection to each host to see if it is up. Turn off on metered connections.',
+          title: context.l10n.settingsProbe,
+          subtitle: context.l10n.settingsProbeBody,
           value: s.probeOnLaunch,
           onChanged: s.setProbeOnLaunch,
         ),
       ],
     ),
     SettingsGroup(
-      title: 'Wake on LAN',
+      title: context.l10n.hostsPointWakeTitle,
       children: <Widget>[
         SettingsSwitch(
           icon: Icons.bolt_outlined,
-          title: 'Wake Before Connecting',
-          subtitle: 'Connecting to a sleeping host with a MAC address wakes it and waits until it answers.',
+          title: context.l10n.settingsWakeOnConnect,
+          subtitle: context.l10n.settingsWakeOnConnectBody,
           value: s.wakeOnConnect,
           onChanged: s.setWakeOnConnect,
         ),
         SettingsSwitch(
           icon: Icons.help_outline,
-          title: 'Confirm Before Waking',
-          subtitle: 'Asks before sending a magic packet, so a machine never wakes by accident.',
+          title: context.l10n.settingsConfirmWake,
+          subtitle: context.l10n.settingsConfirmWakeBody,
           value: s.confirmBeforeWake,
           onChanged: s.setConfirmBeforeWake,
         ),
       ],
     ),
     SettingsGroup(
-      title: 'Sessions',
+      title: context.l10n.navSessions,
       children: <Widget>[
         SettingsSwitch(
           icon: Icons.autorenew,
-          title: 'Reconnect Automatically',
-          subtitle:
-              'A dropped session tries again a few times before giving up.',
+          title: context.l10n.settingsAutoReconnect,
+          subtitle: context.l10n.settingsAutoReconnectBody,
           value: s.autoReconnect,
           onChanged: s.setAutoReconnect,
         ),
         SettingsSwitch(
           icon: Icons.logout,
-          title: 'Confirm Before Disconnecting',
-          subtitle: 'Asks before closing a live session.',
+          title: context.l10n.settingsConfirmDisconnect,
+          subtitle: context.l10n.settingsConfirmDisconnectBody,
           value: s.confirmDisconnect,
           onChanged: s.setConfirmDisconnect,
         ),
@@ -380,84 +386,81 @@ class _SectionBody extends StatelessWidget {
     ),
   ];
 
-  List<Widget> _desktop(SettingsStore s) => <Widget>[
+  List<Widget> _desktop(BuildContext context, SettingsStore s) => <Widget>[
     SettingsGroup(
-      title: 'Display',
-      footer: 'Defaults for every host. A host can set its own resolution in its settings.',
+      title: context.l10n.settingsDisplay,
+      footer: context.l10n.settingsDisplayFooter,
       children: <Widget>[
         SettingsChoice<ScalingMode>(
           icon: Icons.aspect_ratio,
-          title: 'Scaling',
+          title: context.l10n.settingsScaling,
           subtitle: switch (s.scaling) {
-            ScalingMode.fit =>
-              'The whole desktop, with bars where the shapes differ.',
-            ScalingMode.fill => 'The window filled edge to edge; move to the edges to see the rest.',
-            ScalingMode.actual =>
-              'One remote pixel per screen pixel, sharpest for text.',
+            ScalingMode.fit => context.l10n.settingsScalingFitBody,
+            ScalingMode.fill => context.l10n.settingsScalingFillBody,
+            ScalingMode.actual => context.l10n.settingsScalingActualBody,
           },
           value: s.scaling,
-          options: const <ScalingMode, String>{
-            ScalingMode.fit: 'Fit',
-            ScalingMode.fill: 'Fill',
-            ScalingMode.actual: 'Actual Size',
+          options: <ScalingMode, String>{
+            ScalingMode.fit: context.l10n.settingsScalingFit,
+            ScalingMode.fill: context.l10n.settingsScalingFill,
+            ScalingMode.actual: context.l10n.settingsScalingActual,
           },
           onChanged: s.setScaling,
         ),
         SettingsChoice<QualityPreset>(
           icon: Icons.high_quality_outlined,
-          title: 'Quality',
+          title: context.l10n.settingsQuality,
           subtitle: switch (s.quality) {
-            QualityPreset.auto => 'Chosen from the connection.',
-            QualityPreset.best => 'Full color and effects, for a fast network.',
-            QualityPreset.balanced =>
-              'Wallpaper and animations off, for everyday use.',
+            QualityPreset.auto => context.l10n.settingsQualityAutoBody,
+            QualityPreset.best => context.l10n.settingsQualityBestBody,
+            QualityPreset.balanced => context.l10n.settingsQualityBalancedBody,
             QualityPreset.bandwidth =>
-              'Everything cosmetic off, for mobile data and slow links.',
+              context.l10n.settingsQualityBandwidthBody,
           },
           value: s.quality,
-          options: const <QualityPreset, String>{
-            QualityPreset.auto: 'Automatic',
-            QualityPreset.best: 'Best',
-            QualityPreset.balanced: 'Balanced',
-            QualityPreset.bandwidth: 'Low Bandwidth',
+          options: <QualityPreset, String>{
+            QualityPreset.auto: context.l10n.commonAutomatic,
+            QualityPreset.best: context.l10n.settingsQualityBest,
+            QualityPreset.balanced: context.l10n.settingsQualityBalanced,
+            QualityPreset.bandwidth: context.l10n.settingsQualityBandwidth,
           },
           onChanged: s.setQuality,
         ),
       ],
     ),
     SettingsGroup(
-      title: 'Sound and Clipboard',
+      title: context.l10n.settingsSoundClipboard,
       children: <Widget>[
         SettingsSwitch(
           icon: Icons.volume_up_outlined,
-          title: 'Play Remote Audio',
-          subtitle: 'Sound from RDP hosts plays on this device. Takes effect on the next connection.',
+          title: context.l10n.settingsPlayAudio,
+          subtitle: context.l10n.settingsPlayAudioBody,
           value: s.playAudio,
           onChanged: s.setPlayAudio,
         ),
         SettingsSwitch(
           icon: Icons.content_paste,
-          title: 'Share Clipboard',
-          subtitle: 'Text copied on either side can be pasted on the other.',
+          title: context.l10n.settingsShareClipboard,
+          subtitle: context.l10n.settingsShareClipboardBody,
           value: s.shareClipboard,
           onChanged: s.setShareClipboard,
         ),
       ],
     ),
     SettingsGroup(
-      title: 'Screen',
+      title: context.l10n.settingsScreen,
       children: <Widget>[
         SettingsSwitch(
           icon: Icons.fullscreen,
-          title: 'Full Screen on Phones',
-          subtitle: 'Hides the status and navigation bars during a session.',
+          title: context.l10n.settingsImmersive,
+          subtitle: context.l10n.settingsImmersiveBody,
           value: s.immersive,
           onChanged: s.setImmersive,
         ),
         SettingsSwitch(
           icon: Icons.light_mode_outlined,
-          title: 'Keep Screen On',
-          subtitle: 'The screen does not sleep while a session is open.',
+          title: context.l10n.settingsKeepScreenOn,
+          subtitle: context.l10n.settingsKeepScreenOnBody,
           value: s.keepScreenOn,
           onChanged: s.setKeepScreenOn,
         ),
@@ -465,27 +468,27 @@ class _SectionBody extends StatelessWidget {
     ),
   ];
 
-  List<Widget> _input(SettingsStore s) => <Widget>[
+  List<Widget> _input(BuildContext context, SettingsStore s) => <Widget>[
     SettingsGroup(
-      title: 'Touch',
+      title: context.l10n.settingsTouch,
       children: <Widget>[
         SettingsChoice<TouchMode>(
           icon: Icons.touch_app_outlined,
-          title: 'Touch Mode',
+          title: context.l10n.settingsTouchMode,
           subtitle: s.touchMode == TouchMode.trackpad
-              ? 'Drag to move a cursor, tap to click where it is. Precise on a small screen.'
-              : 'Tap exactly where you want to click.',
+              ? context.l10n.settingsTouchTrackpadBody
+              : context.l10n.settingsTouchDirectBody,
           value: s.touchMode,
-          options: const <TouchMode, String>{
-            TouchMode.trackpad: 'Trackpad',
-            TouchMode.direct: 'Direct',
+          options: <TouchMode, String>{
+            TouchMode.trackpad: context.l10n.settingsTouchTrackpad,
+            TouchMode.direct: context.l10n.settingsTouchDirect,
           },
           onChanged: s.setTouchMode,
         ),
         SettingsSlider(
           icon: Icons.speed,
-          title: 'Pointer Speed',
-          subtitle: 'How far the trackpad cursor moves for a swipe.',
+          title: context.l10n.settingsPointerSpeed,
+          subtitle: context.l10n.settingsPointerSpeedBody,
           value: s.pointerSpeed,
           min: 0.5,
           max: 2,
@@ -495,15 +498,15 @@ class _SectionBody extends StatelessWidget {
         ),
         SettingsSwitch(
           icon: Icons.swipe_vertical_outlined,
-          title: 'Natural Scrolling',
-          subtitle: 'Content follows your fingers, as on a phone. Off: it moves the other way, as with a wheel.',
+          title: context.l10n.settingsNaturalScroll,
+          subtitle: context.l10n.settingsNaturalScrollBody,
           value: s.naturalScroll,
           onChanged: s.setNaturalScroll,
         ),
         SettingsSwitch(
           icon: Icons.keyboard_command_key,
-          title: 'Show Special Keys',
-          subtitle: 'The bar with Esc, Tab, Ctrl, arrows and function keys opens with each session.',
+          title: context.l10n.settingsShowKeyBar,
+          subtitle: context.l10n.settingsShowKeyBarBody,
           value: s.showKeyBar,
           onChanged: s.setShowKeyBar,
         ),
@@ -515,7 +518,7 @@ class _SectionBody extends StatelessWidget {
     final c = PsColors.of(context);
     return <Widget>[
       SettingsGroup(
-        title: 'Colors',
+        title: context.l10n.settingsColors,
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.all(Tk.s4),
@@ -563,12 +566,12 @@ class _SectionBody extends StatelessWidget {
         ],
       ),
       SettingsGroup(
-        title: 'Text',
-        footer: 'Pinch in a terminal to change it there too.',
+        title: context.l10n.settingsText,
+        footer: context.l10n.settingsTerminalFooter,
         children: <Widget>[
           SettingsSlider(
             icon: Icons.text_fields,
-            title: 'Font Size',
+            title: context.l10n.settingsFontSize,
             value: s.terminalFontSize,
             min: 8,
             max: 24,
@@ -595,8 +598,8 @@ class _SectionBody extends StatelessWidget {
         children: <Widget>[
           SettingsLink(
             icon: Icons.vpn_key_outlined,
-            title: 'SSH Keys',
-            subtitle: 'Sign in without passwords.',
+            title: context.l10n.settingsSshKeys,
+            subtitle: context.l10n.settingsSshKeysBody,
             value: keys == 0 ? null : '$keys',
             onTap: () => Navigator.of(
               context,
@@ -604,8 +607,8 @@ class _SectionBody extends StatelessWidget {
           ),
           SettingsLink(
             icon: Icons.verified_user_outlined,
-            title: 'Trusted Servers',
-            subtitle: 'SSH host keys and RDP certificates you have accepted.',
+            title: context.l10n.settingsTrustedServers,
+            subtitle: context.l10n.settingsTrustedServersBody,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const TrustedIdentitiesScreen(),
@@ -614,15 +617,13 @@ class _SectionBody extends StatelessWidget {
           ),
         ],
       ),
-      const SettingsGroup(
-        title: 'Where Secrets Live',
+      SettingsGroup(
+        title: context.l10n.settingsSecretsTitle,
         children: <Widget>[
           SettingsRow(
             icon: Icons.lock_outline,
-            title: 'System Keychain',
-            subtitle:
-                'Passwords, private keys and API tokens are kept by the operating system, '
-                'never in Periscope\'s own files.',
+            title: context.l10n.settingsKeychain,
+            subtitle: context.l10n.settingsKeychainBody,
           ),
         ],
       ),
@@ -647,12 +648,12 @@ class _SectionBody extends StatelessWidget {
                       Text('Periscope', style: t.headlineSmall),
                       const SizedBox(height: 2),
                       Text(
-                        'Version $appVersion',
+                        context.l10n.settingsVersion(appVersion),
                         style: monoStyle(context, size: 12),
                       ),
                       const SizedBox(height: Tk.s1),
                       Text(
-                        'Remote desktops, terminals and files, in one place.',
+                        context.l10n.settingsAboutTagline,
                         style: t.bodySmall,
                       ),
                     ],
@@ -663,15 +664,15 @@ class _SectionBody extends StatelessWidget {
           ),
           SettingsLink(
             icon: Icons.radar,
-            title: 'Find Hosts',
-            subtitle: 'Look for machines on this network and your tailnet.',
+            title: context.l10n.hostsFind,
+            subtitle: context.l10n.settingsFindHostsBody,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()),
             ),
           ),
           SettingsLink(
             icon: Icons.description_outlined,
-            title: 'Open Source Licenses',
+            title: context.l10n.settingsLicenses,
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'Periscope',
@@ -684,9 +685,9 @@ class _SectionBody extends StatelessWidget {
           ),
         ],
       ),
-      const SettingsGroup(
-        title: 'Protocol Engine',
-        children: <Widget>[_EngineStatus()],
+      SettingsGroup(
+        title: context.l10n.settingsEngine,
+        children: const <Widget>[_EngineStatus()],
       ),
     ];
   }
@@ -710,9 +711,9 @@ class _ThemeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final label = switch (mode) {
-      ThemeMode.system => 'System',
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
+      ThemeMode.system => context.l10n.settingsThemeSystem,
+      ThemeMode.light => context.l10n.settingsThemeLight,
+      ThemeMode.dark => context.l10n.settingsThemeDark,
     };
     Widget mini(Brightness b) {
       final p = PsColors.resolve(brightness: b, accent: accent);
@@ -869,14 +870,14 @@ class _AccentPicker extends StatelessWidget {
           _Swatch(
             color: color,
             selected: color.toARGB32() == current.toARGB32(),
-            tooltip: i == 0 ? 'Periscope Teal' : null,
+            tooltip: i == 0 ? context.l10n.settingsAccentDefault : null,
             onTap: () => settings.setAccent(i == 0 ? null : color),
           ),
         if (custom) _Swatch(color: current, selected: true, onTap: () {}),
         _Swatch(
           color: null,
           selected: false,
-          tooltip: 'Custom Color',
+          tooltip: context.l10n.settingsAccentCustom,
           onTap: () async {
             final picked = await showDialog<Color>(
               context: context,
@@ -1022,7 +1023,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
     final hex =
         '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
     return AlertDialog(
-      title: const Text('Custom Accent'),
+      title: Text(context.l10n.settingsAccentCustomTitle),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -1047,15 +1048,15 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
               ],
             ),
             const SizedBox(height: Tk.s4),
-            _track('Hue', _hsv.hue, 360, <Color>[
+            _track(context.l10n.settingsHue, _hsv.hue, 360, <Color>[
               for (var h = 0; h <= 360; h += 60)
                 HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor(),
             ], (v) => setState(() => _hsv = _hsv.withHue(v))),
-            _track('Saturation', _hsv.saturation, 1, <Color>[
+            _track(context.l10n.settingsSaturation, _hsv.saturation, 1, <Color>[
               _hsv.withSaturation(0).toColor(),
               _hsv.withSaturation(1).toColor(),
             ], (v) => setState(() => _hsv = _hsv.withSaturation(v))),
-            _track('Brightness', _hsv.value, 1, <Color>[
+            _track(context.l10n.settingsBrightness, _hsv.value, 1, <Color>[
               Colors.black,
               _hsv.withValue(1).toColor(),
             ], (v) => setState(() => _hsv = _hsv.withValue(v.clamp(0.25, 1)))),
@@ -1065,11 +1066,11 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(color),
-          child: const Text('Use Color'),
+          child: Text(context.l10n.settingsUseColor),
         ),
       ],
     );
@@ -1102,12 +1103,12 @@ class _EngineStatusState extends State<_EngineStatus> {
           children: <Widget>[
             SettingsRow(
               icon: Icons.memory,
-              title: 'Rust Core',
+              title: context.l10n.settingsRustCore,
               subtitle: snap.hasError
-                  ? 'Unavailable: ${snap.error}'
+                  ? context.l10n.settingsEngineUnavailable('${snap.error}')
                   : support != null
-                  ? 'Loaded and responding'
-                  : 'Checking',
+                  ? context.l10n.settingsEngineOk
+                  : context.l10n.statusChecking,
               trailing: support != null
                   ? Icon(Icons.check_circle, size: 20, color: c.reachable)
                   : snap.hasError
@@ -1121,7 +1122,7 @@ class _EngineStatusState extends State<_EngineStatus> {
             if (support != null)
               SettingsRow(
                 icon: Icons.hub_outlined,
-                title: 'Protocols',
+                title: context.l10n.settingsProtocols,
                 subtitle: <String>[
                   if (support.vnc) 'VNC',
                   if (support.rdp) 'RDP',
@@ -1130,9 +1131,8 @@ class _EngineStatusState extends State<_EngineStatus> {
               ),
             SettingsLink(
               icon: Icons.speed_outlined,
-              title: 'Frame Pipeline Test',
-              subtitle:
-                  'Measures how fast frames reach the screen on this device.',
+              title: context.l10n.settingsPipelineTest,
+              subtitle: context.l10n.settingsPipelineTestBody,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const PipelineTestScreen(),

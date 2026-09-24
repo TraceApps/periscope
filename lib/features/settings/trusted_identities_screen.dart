@@ -5,6 +5,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../terminal/known_hosts.dart';
+import '../../l10n/l10n.dart';
 
 /// SSH host keys and RDP certificates the user has accepted, each one
 /// forgettable. Forgetting one means the next connection asks again, which is
@@ -34,18 +35,16 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Forget $endpoint?'),
-        content: const Text(
-          'The next connection will ask you to check and trust it again.',
-        ),
+        title: Text(context.l10n.trustedForgetTitle(endpoint)),
+        content: Text(context.l10n.trustedForgetBody),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Forget'),
+            child: Text(context.l10n.trustedForget),
           ),
         ],
       ),
@@ -70,8 +69,8 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
           ? <Widget>[
               SettingsRow(
                 icon: icon,
-                title: 'None yet',
-                subtitle: 'They appear here after you trust one.',
+                title: context.l10n.trustedNone,
+                subtitle: context.l10n.trustedNoneBody,
               ),
             ]
           : <Widget>[
@@ -84,7 +83,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                     style: monoStyle(context, size: 11, color: c.textFaint),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Forget',
+                    tooltip: context.l10n.trustedForget,
                     icon: const Icon(Icons.delete_outline, size: 20),
                     onPressed: () => _forget(store, e.key),
                   ),
@@ -96,7 +95,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Trusted Servers')),
+      appBar: AppBar(title: Text(context.l10n.settingsTrustedServers)),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
           : Align(
@@ -112,13 +111,13 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   ),
                   children: <Widget>[
                     _group(
-                      'SSH Host Keys',
+                      context.l10n.trustedSshKeys,
                       Icons.terminal_rounded,
                       _ssh,
                       hex: false,
                     ),
                     _group(
-                      'RDP Certificates',
+                      context.l10n.trustedRdpCerts,
                       Icons.desktop_windows_outlined,
                       _rdp,
                       hex: true,
