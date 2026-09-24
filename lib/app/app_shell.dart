@@ -92,7 +92,13 @@ class _AppShellState extends State<AppShell> {
         index: _index,
         children: <Widget>[
           const HostsScreen(),
-          SessionsView(onShowHosts: () => setState(() => _index = _hostsIndex)),
+          LayoutBuilder(
+            builder: (context, box) => SessionsView(
+              active: _index == _sessionsIndex,
+              compact: box.maxWidth < 720,
+              onShowHosts: () => setState(() => _index = _hostsIndex),
+            ),
+          ),
           const SettingsScreen(),
         ],
       ),
@@ -108,20 +114,25 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 720;
         if (!wide) {
+          // A session on a phone gets the whole screen; its tab strip has the
+          // way back.
+          final immersed = _index == _sessionsIndex && count > 0;
           return Scaffold(
             body: body,
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _index,
-              onDestinationSelected: (i) => setState(() => _index = i),
-              destinations: <Widget>[
-                for (final d in _destinations)
-                  NavigationDestination(
-                    icon: icon(d, selected: false),
-                    selectedIcon: icon(d, selected: true),
-                    label: d.label,
+            bottomNavigationBar: immersed
+                ? null
+                : NavigationBar(
+                    selectedIndex: _index,
+                    onDestinationSelected: (i) => setState(() => _index = i),
+                    destinations: <Widget>[
+                      for (final d in _destinations)
+                        NavigationDestination(
+                          icon: icon(d, selected: false),
+                          selectedIcon: icon(d, selected: true),
+                          label: d.label,
+                        ),
+                    ],
                   ),
-              ],
-            ),
           );
         }
 

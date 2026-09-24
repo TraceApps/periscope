@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -1156,6 +1156,20 @@ impl SseDecode for crate::api::session::BridgeProtocol {
     }
 }
 
+impl SseDecode for crate::api::session::BridgeQuality {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::session::BridgeQuality::Auto,
+            1 => crate::api::session::BridgeQuality::Best,
+            2 => crate::api::session::BridgeQuality::Balanced,
+            3 => crate::api::session::BridgeQuality::Bandwidth,
+            _ => unreachable!("Invalid variant for BridgeQuality: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1271,6 +1285,7 @@ impl SseDecode for crate::api::session::SessionRequest {
         let mut var_certificatePin = <Option<String>>::sse_decode(deserializer);
         let mut var_playAudio = <bool>::sse_decode(deserializer);
         let mut var_scaleFactor = <Option<u32>>::sse_decode(deserializer);
+        let mut var_quality = <crate::api::session::BridgeQuality>::sse_decode(deserializer);
         return crate::api::session::SessionRequest {
             protocol: var_protocol,
             host: var_host,
@@ -1283,6 +1298,7 @@ impl SseDecode for crate::api::session::SessionRequest {
             certificate_pin: var_certificatePin,
             play_audio: var_playAudio,
             scale_factor: var_scaleFactor,
+            quality: var_quality,
         };
     }
 }
@@ -1588,6 +1604,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::BridgeProtocol>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeQuality {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Auto => 0.into_dart(),
+            Self::Best => 1.into_dart(),
+            Self::Balanced => 2.into_dart(),
+            Self::Bandwidth => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::BridgeQuality
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::BridgeQuality>
+    for crate::api::session::BridgeQuality
+{
+    fn into_into_dart(self) -> crate::api::session::BridgeQuality {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1602,6 +1641,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
             self.certificate_pin.into_into_dart().into_dart(),
             self.play_audio.into_into_dart().into_dart(),
             self.scale_factor.into_into_dart().into_dart(),
+            self.quality.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1832,6 +1872,24 @@ impl SseEncode for crate::api::session::BridgeProtocol {
     }
 }
 
+impl SseEncode for crate::api::session::BridgeQuality {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::session::BridgeQuality::Auto => 0,
+                crate::api::session::BridgeQuality::Best => 1,
+                crate::api::session::BridgeQuality::Balanced => 2,
+                crate::api::session::BridgeQuality::Bandwidth => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for f64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1934,6 +1992,7 @@ impl SseEncode for crate::api::session::SessionRequest {
         <Option<String>>::sse_encode(self.certificate_pin, serializer);
         <bool>::sse_encode(self.play_audio, serializer);
         <Option<u32>>::sse_encode(self.scale_factor, serializer);
+        <crate::api::session::BridgeQuality>::sse_encode(self.quality, serializer);
     }
 }
 
@@ -2004,7 +2063,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -2028,7 +2087,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

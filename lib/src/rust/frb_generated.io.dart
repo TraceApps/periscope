@@ -63,6 +63,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeProtocol dco_decode_bridge_protocol(dynamic raw);
 
   @protected
+  BridgeQuality dco_decode_bridge_quality(dynamic raw);
+
+  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -160,6 +163,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeProtocol sse_decode_bridge_protocol(SseDeserializer deserializer);
+
+  @protected
+  BridgeQuality sse_decode_bridge_quality(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -278,6 +284,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     BridgeProtocol self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_bridge_quality(BridgeQuality self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);

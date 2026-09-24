@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:dartssh2/dartssh2.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/trust_dialog.dart';
@@ -98,6 +100,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _cursorShown = false;
 
   bool _keysVisible = _isTouchPlatform;
+
+  /// Automatic reconnection after a working session drops.
+  static const int _maxReconnects = 3;
+  int _reconnectAttempts = 0;
+  bool _wasLive = false;
+  Timer? _reconnectTimer;
+
+  bool _keysVisibleSet = false;
+
+  /// The default scaling is applied once, to the first frame; after that the
+  /// view is the user's.
+  bool _scalingApplied = false;
   double _lastPanZoomScale = 1;
 
   late final ClipboardSync _clip = ClipboardSync(
@@ -180,6 +194,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _touch.mode = AppScope.of(context).settings.touchMode;
+    if (!_keysVisibleSet) {
+      _keysVisibleSet = true;
+      _keysVisible =
+          _isTouchPlatform && AppScope.of(context).settings.showKeyBar;
+    }
     // Kept so dispose, which cannot look up the tree, can still save one.
     _previews = AppScope.of(context).previews;
     _followWindowSize();
@@ -234,6 +253,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void dispose() {
     _clipPoll?.cancel();
     _resizeDebounce?.cancel();
+    _reconnectTimer?.cancel();
     _previewTimer?.cancel();
     _lifecycle.dispose();
     _remoteCursor.dispose();
@@ -336,6 +356,56 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// Tries again after a working session drops, a few times with growing
+  /// waits, when the setting allows. A session that never worked is not
+  /// retried: the cause (a wrong password, a refused certificate) will not
+  /// fix itself. Returns whether a retry was scheduled.
+  bool _maybeReconnect(String why) {
+    if (!mounted || !_wasLive || !AppScope.of(context).settings.autoReconnect) {
+      return false;
+    }
+    if (_reconnectAttempts >= _maxReconnects) return false;
+    _reconnectAttempts++;
+    final wait = Duration(seconds: 1 << _reconnectAttempts);
+    setState(() {
+      _hasFrame = false;
+      _status =
+          'Connection lost. Reconnecting in ${wait.inSeconds}s '
+          '($_reconnectAttempts of $_maxReconnects)';
+    });
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(wait, () {
+      if (mounted) _reconnect();
+    });
+    return true;
+  }
+
+  void _applyDefaultScaling() {
+    if (!mounted) return;
+    final settings = AppScope.of(context).settings;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    setState(() {
+      switch (settings.scaling) {
+        case ScalingMode.fit:
+          _viewport.setZoom(1);
+        case ScalingMode.fill:
+          final fit = _viewport.fitScale;
+          final r = _viewport.remote;
+          final a = _viewport.area;
+          if (fit > 0 && !r.isEmpty) {
+            _viewport.setZoom(
+              math.max(a.width / (r.width * fit), a.height / (r.height * fit)),
+            );
+          }
+        case ScalingMode.actual:
+          final z = _viewport.actualSizeZoom(dpr);
+          _viewport
+            ..setMinZoom(z)
+            ..setZoom(z);
+      }
+    });
+  }
+
   void _reconnect() {
     _teardown();
     setState(() {
@@ -411,6 +481,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
         playAudio: !_isVnc && scope.settings.playAudio,
         scaleFactor: _isVnc ? null : scale,
+        quality: switch (scope.settings.quality) {
+          QualityPreset.auto => rust.BridgeQuality.auto,
+          QualityPreset.best => rust.BridgeQuality.best,
+          QualityPreset.balanced => rust.BridgeQuality.balanced,
+          QualityPreset.bandwidth => rust.BridgeQuality.bandwidth,
+        },
       );
 
       final stream = _isVnc
@@ -509,10 +585,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
         _retryAfterTrust = false;
+        _reconnectAttempts = 0;
+        _wasLive = true;
         setState(() {
           _hasFrame = true;
           _status = 'Connected';
         });
+        if (!_scalingApplied) {
+          _scalingApplied = true;
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _applyDefaultScaling(),
+          );
+        }
         _previewTimer?.cancel();
         _previewTimer = Timer.periodic(const Duration(minutes: 1), (_) {
           final id = _textureId;
@@ -534,6 +618,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         _clipPoll?.cancel();
         _clipPoll = null;
+        if (_maybeReconnect(reason ?? 'The connection closed')) return;
         setState(() {
           _hasFrame = false;
           _ended = true;
@@ -543,6 +628,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (_retryAfterTrust) {
           _retryAfterTrust = false;
           _reconnect();
+          return;
+        }
+        if (message != 'certificate not trusted' && _maybeReconnect(message)) {
           return;
         }
         setState(() {
@@ -666,7 +754,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void pointerBy(Offset delta) {
     // One-to-one with what is on screen, plus acceleration for fast strokes
     // so crossing a large desktop does not take several swipes.
-    final accel = 1 + (delta.distance / 18).clamp(0.0, 2.0);
+    final speed = AppScope.of(context).settings.pointerSpeed;
+    final accel = (1 + (delta.distance / 18).clamp(0.0, 2.0)) * speed;
     final moved = _cursor + delta / _viewport.scale * accel;
     final r = _viewport.remote;
     setState(() {
@@ -704,7 +793,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       setState(() => _viewport.panBy(delta));
       return;
     }
-    _input?.wheel(dy: delta.dy / 40, dx: -delta.dx / 40);
+    // Natural: content follows the fingers. Otherwise, as a wheel.
+    final sign = AppScope.of(context).settings.naturalScroll ? 1 : -1;
+    _input?.wheel(dy: sign * delta.dy / 40, dx: -sign * delta.dx / 40);
   }
 
   @override

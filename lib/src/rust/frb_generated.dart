@@ -1247,6 +1247,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeQuality dco_decode_bridge_quality(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgeQuality.values[raw as int];
+  }
+
+  @protected
   double dco_decode_f_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as double;
@@ -1316,8 +1322,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1330,6 +1336,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       certificatePin: dco_decode_opt_String(arr[8]),
       playAudio: dco_decode_bool(arr[9]),
       scaleFactor: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      quality: dco_decode_bridge_quality(arr[11]),
     );
   }
 
@@ -1552,6 +1559,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeQuality sse_decode_bridge_quality(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgeQuality.values[inner];
+  }
+
+  @protected
   double sse_decode_f_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getFloat64();
@@ -1664,6 +1678,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_certificatePin = sse_decode_opt_String(deserializer);
     var var_playAudio = sse_decode_bool(deserializer);
     var var_scaleFactor = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_quality = sse_decode_bridge_quality(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -1676,6 +1691,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       certificatePin: var_certificatePin,
       playAudio: var_playAudio,
       scaleFactor: var_scaleFactor,
+      quality: var_quality,
     );
   }
 
@@ -1910,6 +1926,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_quality(BridgeQuality self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putFloat64(self);
@@ -2026,6 +2048,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.certificatePin, serializer);
     sse_encode_bool(self.playAudio, serializer);
     sse_encode_opt_box_autoadd_u_32(self.scaleFactor, serializer);
+    sse_encode_bridge_quality(self.quality, serializer);
   }
 
   @protected

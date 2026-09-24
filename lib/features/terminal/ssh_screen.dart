@@ -14,6 +14,7 @@ import '../hosts/model/host.dart';
 import '../files/files_screen.dart';
 import '../sessions/session_manager.dart';
 import 'known_hosts.dart';
+import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
 
 class SshScreen extends StatefulWidget {
@@ -37,6 +38,7 @@ class _SshScreenState extends State<SshScreen> {
   StreamSubscription<void>? _stderrSub;
 
   String _state = 'Connecting';
+  double _pinchBase = 13;
   bool _connected = false;
 
   @override
@@ -200,9 +202,14 @@ class _SshScreenState extends State<SshScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final settings = AppScope.of(context).settings;
+    final colors = terminalColors(
+      settings.terminalTheme,
+      accent: PsColors.of(context).accent,
+    );
     final c = PsColors.of(context);
     return Scaffold(
-      backgroundColor: c.mono,
+      backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: c.canvas,
         title: Column(
@@ -254,12 +261,32 @@ class _SshScreenState extends State<SshScreen> {
         ],
       ),
       body: SafeArea(
-        child: TerminalView(
-          _terminal,
-          controller: _controller,
-          autofocus: true,
-          backgroundOpacity: 0,
-          padding: const EdgeInsets.all(Tk.s3),
+        // Pinching changes the font size, as it does in any terminal app on a
+        // phone, and the choice sticks.
+        child: GestureDetector(
+          onScaleStart: (_) => _pinchBase = settings.terminalFontSize,
+          onScaleUpdate: (d) {
+            if (d.pointerCount < 2) return;
+            final size = (_pinchBase * d.scale)
+                .clamp(8.0, 28.0)
+                .roundToDouble();
+            if (size != settings.terminalFontSize) {
+              unawaited(settings.setTerminalFontSize(size));
+            }
+          },
+          child: TerminalView(
+            _terminal,
+            controller: _controller,
+            autofocus: true,
+            theme: colors,
+            textStyle: TerminalStyle(
+              fontSize: settings.terminalFontSize,
+              fontFamily: monoFont,
+              fontFamilyFallback: const <String>['monospace'],
+            ),
+            backgroundOpacity: 1,
+            padding: const EdgeInsets.all(Tk.s3),
+          ),
         ),
       ),
     );

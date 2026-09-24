@@ -5,11 +5,24 @@ import '../../core/theme/tokens.dart';
 import '../files/files_screen.dart';
 import '../session/remote_session_screen.dart';
 import '../terminal/ssh_screen.dart';
+import 'session_chrome.dart';
 import 'session_manager.dart';
 
 /// Every open session, one tab each, all kept alive.
 class SessionsView extends StatelessWidget {
-  const SessionsView({required this.onShowHosts, super.key});
+  const SessionsView({
+    required this.onShowHosts,
+    this.active = true,
+    this.compact = false,
+    super.key,
+  });
+
+  /// Whether this view is the one on screen.
+  final bool active;
+
+  /// A phone: the tab strip carries the way back to the hosts, since the
+  /// bottom bar is hidden while a session is showing.
+  final bool compact;
 
   /// Goes to the host list, for the empty state.
   final VoidCallback onShowHosts;
@@ -22,43 +35,57 @@ class SessionsView extends StatelessWidget {
       builder: (context, _) {
         final sessions = manager.sessions;
         if (sessions.isEmpty) return _Empty(onShowHosts: onShowHosts);
-        final selected = manager.selectedId;
-        final index = sessions
-            .indexWhere((s) => s.id == selected)
-            .clamp(0, sessions.length - 1);
-        return Column(
-          children: <Widget>[
-            _TabStrip(
-              sessions: sessions,
-              selectedId: selected,
-              manager: manager,
-            ),
-            Expanded(
-              // The strip above has taken the status bar inset; the session's
-              // own app bar must not add it a second time.
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: IndexedStack(
-                  index: index,
-                  children: <Widget>[
-                    for (final s in sessions)
-                      KeyedSubtree(
-                        key: ValueKey<String>(s.id),
-                        child: _SessionSlot(
-                          session: s,
-                          selected: s.id == selected,
-                          onClose: () => manager.close(s.id),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+        return SessionChrome(
+          active: active,
+          child: _body(context, manager, sessions),
         );
       },
     );
+  }
+
+  Widget _body(
+    BuildContext context,
+    SessionManager manager,
+    List<OpenSession> sessions,
+  ) {
+    {
+      final selected = manager.selectedId;
+      final index = sessions
+          .indexWhere((s) => s.id == selected)
+          .clamp(0, sessions.length - 1);
+      return Column(
+        children: <Widget>[
+          _TabStrip(
+            sessions: sessions,
+            selectedId: selected,
+            manager: manager,
+            onHome: compact ? onShowHosts : null,
+          ),
+          Expanded(
+            // The strip above has taken the status bar inset; the session's
+            // own app bar must not add it a second time.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: IndexedStack(
+                index: index,
+                children: <Widget>[
+                  for (final s in sessions)
+                    KeyedSubtree(
+                      key: ValueKey<String>(s.id),
+                      child: _SessionSlot(
+                        session: s,
+                        selected: s.id == selected,
+                        onClose: () => requestCloseSession(context, s),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
   }
 }
 
@@ -98,7 +125,11 @@ class _TabStrip extends StatelessWidget {
     required this.sessions,
     required this.selectedId,
     required this.manager,
+    this.onHome,
   });
+
+  /// Shown as a leading button when set.
+  final VoidCallback? onHome;
 
   final List<OpenSession> sessions;
   final String? selectedId;
@@ -126,13 +157,20 @@ class _TabStrip extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
             children: <Widget>[
+              if (onHome != null)
+                IconButton(
+                  tooltip: 'Hosts',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.dns_outlined, size: 20),
+                  onPressed: onHome,
+                ),
               for (final s in sessions)
                 _Tab(
                   icon: _icon(s.kind),
                   label: s.host.label,
                   selected: s.id == selectedId,
                   onTap: () => manager.select(s.id),
-                  onClose: () => manager.close(s.id),
+                  onClose: () => requestCloseSession(context, s),
                 ),
             ],
           ),

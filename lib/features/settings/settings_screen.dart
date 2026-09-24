@@ -408,8 +408,7 @@ class _SectionBody extends StatelessWidget {
           title: 'Quality',
           subtitle: switch (s.quality) {
             QualityPreset.auto => 'Chosen from the connection.',
-            QualityPreset.best =>
-              'Full color and effects, for a fast network.',
+            QualityPreset.best => 'Full color and effects, for a fast network.',
             QualityPreset.balanced =>
               'Wallpaper and animations off, for everyday use.',
             QualityPreset.bandwidth =>

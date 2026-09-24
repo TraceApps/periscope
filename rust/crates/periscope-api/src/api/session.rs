@@ -49,6 +49,27 @@ pub struct SessionRequest {
     pub play_audio: bool,
     /// Remote desktop scaling in percent, 100 to 500.
     pub scale_factor: Option<u32>,
+    pub quality: BridgeQuality,
+}
+
+/// Mirrors `periscope_core::Quality` for the bridge.
+#[derive(Debug, Clone, Copy)]
+pub enum BridgeQuality {
+    Auto,
+    Best,
+    Balanced,
+    Bandwidth,
+}
+
+impl From<BridgeQuality> for periscope_core::Quality {
+    fn from(q: BridgeQuality) -> Self {
+        match q {
+            BridgeQuality::Auto => Self::Auto,
+            BridgeQuality::Best => Self::Best,
+            BridgeQuality::Balanced => Self::Balanced,
+            BridgeQuality::Bandwidth => Self::Bandwidth,
+        }
+    }
 }
 
 impl SessionRequest {
@@ -66,6 +87,7 @@ impl SessionRequest {
             certificate_pin: self.certificate_pin.clone(),
             play_audio: self.play_audio,
             scale_factor: self.scale_factor,
+            quality: self.quality.into(),
         }
     }
 }
@@ -214,6 +236,7 @@ mod tests {
             certificate_pin: None,
             play_audio: false,
             scale_factor: None,
+            quality: BridgeQuality::Auto,
         }
     }
 

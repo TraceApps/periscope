@@ -1,4 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
+
+import '../../app/app_scope.dart';
 
 import '../hosts/model/host.dart';
 
@@ -106,3 +108,34 @@ void closeSession(BuildContext context) {
 /// Whether [context]'s session is the one on screen. True outside tabs.
 bool isSessionVisible(BuildContext context) =>
     SessionFrame.maybeOf(context)?.selected ?? true;
+
+/// Closes a session's tab, first asking when the user wants to be asked.
+Future<void> requestCloseSession(
+  BuildContext context,
+  OpenSession session,
+) async {
+  final scope = AppScope.of(context);
+  if (scope.settings.confirmDisconnect) {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Disconnect from ${session.host.label}?'),
+        content: const Text(
+          'The session ends and anything unsaved on the other end stays there.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Disconnect'),
+          ),
+        ],
+      ),
+    );
+    if (go != true) return;
+  }
+  scope.sessions.close(session.id);
+}

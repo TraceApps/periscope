@@ -20,7 +20,7 @@ class SettingsGroup extends StatelessWidget {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     return Padding(
-            padding: const EdgeInsets.only(bottom: Tk.s5),
+      padding: const EdgeInsets.only(bottom: Tk.s5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -35,7 +35,7 @@ class SettingsGroup extends StatelessWidget {
               borderRadius: BorderRadius.circular(Tk.radiusLg),
               side: BorderSide(color: c.border),
             ),
-                        clipBehavior: Clip.antiAlias,
+            clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[

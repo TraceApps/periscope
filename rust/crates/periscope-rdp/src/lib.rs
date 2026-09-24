@@ -232,7 +232,7 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // into the frame, where it would lag behind the mouse by a round trip
         // and sit under a second, local cursor.
         pointer_software_rendering: false,
-        performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
+        performance_flags: performance_flags(config.quality),
         desktop_scale_factor: config
             .scale_factor
             .filter(|s| (100..=500).contains(s))
@@ -274,6 +274,34 @@ pub struct ServerCertificate {
 
 /// The error a session ends with when the user declines a certificate.
 pub const CERTIFICATE_REJECTED: &str = "certificate not trusted";
+
+/// What the server may leave out to save bandwidth, by quality preset.
+pub fn performance_flags(
+    quality: periscope_core::Quality,
+) -> ironrdp_pdu::rdp::client_info::PerformanceFlags {
+    use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
+    use periscope_core::Quality;
+    match quality {
+        // IronRDP's default: smooth fonts, no window contents while dragging,
+        // no menu animations. Sensible when nothing is known.
+        Quality::Auto => F::default(),
+        Quality::Best => F::ENABLE_FONT_SMOOTHING | F::ENABLE_DESKTOP_COMPOSITION,
+        Quality::Balanced => {
+            F::DISABLE_WALLPAPER
+                | F::DISABLE_FULLWINDOWDRAG
+                | F::DISABLE_MENUANIMATIONS
+                | F::ENABLE_FONT_SMOOTHING
+        }
+        Quality::Bandwidth => {
+            F::DISABLE_WALLPAPER
+                | F::DISABLE_FULLWINDOWDRAG
+                | F::DISABLE_MENUANIMATIONS
+                | F::DISABLE_THEMING
+                | F::DISABLE_CURSOR_SHADOW
+                | F::DISABLE_CURSORSETTINGS
+        }
+    }
+}
 
 /// Where remote sound goes. Replaceable so tests can capture it.
 pub type AudioHandler = Box<dyn ironrdp_rdpsnd::client::RdpsndClientHandler>;
@@ -950,6 +978,7 @@ mod tests {
             certificate_pin: None,
             play_audio: false,
             scale_factor: None,
+            quality: periscope_core::Quality::Auto,
         }
     }
 
@@ -1080,5 +1109,16 @@ mod tests {
         assert!(!certificate_matches(Some("abcd"), &cert("abcd12")));
         // Nor is an empty pin, even though it has no wrong digits.
         assert!(!certificate_matches(Some(""), &cert("abcd12")));
+    }
+
+    #[test]
+    fn low_bandwidth_turns_the_cosmetics_off_and_best_turns_them_on() {
+        use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
+        let low = performance_flags(periscope_core::Quality::Bandwidth);
+        assert!(low.contains(F::DISABLE_WALLPAPER | F::DISABLE_THEMING));
+        assert!(!low.contains(F::ENABLE_FONT_SMOOTHING));
+        let best = performance_flags(periscope_core::Quality::Best);
+        assert!(best.contains(F::ENABLE_DESKTOP_COMPOSITION));
+        assert!(!best.contains(F::DISABLE_WALLPAPER));
     }
 }

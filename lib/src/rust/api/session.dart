@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -147,6 +147,9 @@ class BridgeMonitor {
 /// Which backend to open a session with.
 enum BridgeProtocol { vnc, rdp }
 
+/// Mirrors `periscope_core::Quality` for the bridge.
+enum BridgeQuality { auto, best, balanced, bandwidth }
+
 /// What Dart sends to open a session.
 class SessionRequest {
   final BridgeProtocol protocol;
@@ -166,6 +169,7 @@ class SessionRequest {
 
   /// Remote desktop scaling in percent, 100 to 500.
   final int? scaleFactor;
+  final BridgeQuality quality;
 
   const SessionRequest({
     required this.protocol,
@@ -179,6 +183,7 @@ class SessionRequest {
     this.certificatePin,
     required this.playAudio,
     this.scaleFactor,
+    required this.quality,
   });
 
   @override
@@ -193,7 +198,8 @@ class SessionRequest {
       height.hashCode ^
       certificatePin.hashCode ^
       playAudio.hashCode ^
-      scaleFactor.hashCode;
+      scaleFactor.hashCode ^
+      quality.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -210,5 +216,6 @@ class SessionRequest {
           height == other.height &&
           certificatePin == other.certificatePin &&
           playAudio == other.playAudio &&
-          scaleFactor == other.scaleFactor;
+          scaleFactor == other.scaleFactor &&
+          quality == other.quality;
 }

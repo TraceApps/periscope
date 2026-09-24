@@ -120,6 +120,21 @@ pub struct ConnectionConfig {
     /// Desktop scaling for the remote session, in percent (100 to 500), so
     /// text is readable on a dense screen. `None` leaves it to the server.
     pub scale_factor: Option<u32>,
+    pub quality: Quality,
+}
+
+/// How much picture to trade for bandwidth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Quality {
+    /// Let the server judge from the connection.
+    #[default]
+    Auto,
+    /// Everything on, for a fast network.
+    Best,
+    /// Wallpaper and animations off.
+    Balanced,
+    /// Everything cosmetic off.
+    Bandwidth,
 }
 
 /// A live connection to one host.
