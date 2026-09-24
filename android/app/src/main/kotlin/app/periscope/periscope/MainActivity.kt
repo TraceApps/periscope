@@ -1,5 +1,75 @@
 package app.periscope.periscope
 
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.IOException
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "save") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val name = call.argument<String>("name")
+                if (path == null || name == null) {
+                    result.error("bad_args", "path and name are required", null)
+                    return@setMethodCallHandler
+                }
+                // Copying a large download must not block the UI thread.
+                Thread {
+                    try {
+                        val saved = saveToDownloads(File(path), name)
+                        runOnUiThread { result.success(saved) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("save_failed", e.message, null) }
+                    }
+                }.start()
+            }
+    }
+
+    /**
+     * Puts a finished download where people look for downloads.
+     *
+     * Android 10 and later: the shared Downloads collection through MediaStore,
+     * which needs no permission. Android 8 and 9 would need a storage
+     * permission for that, so there the file goes to the app's own Downloads
+     * folder instead and the returned path says so.
+     */
+    private fun saveToDownloads(source: File, name: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("could not create the download")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { it.copyTo(out) }
+                } ?: throw IOException("could not open the download")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return "Downloads/$name"
+        }
+        val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val target = File(dir, name)
+        source.copyTo(target, overwrite = true)
+        return target.absolutePath
+    }
+}

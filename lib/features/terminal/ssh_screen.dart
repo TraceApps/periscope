@@ -11,6 +11,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
+import '../files/files_screen.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
 
@@ -214,6 +215,15 @@ class _SshScreenState extends State<SshScreen> {
           ],
         ),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'Browse Files',
+            icon: const Icon(Icons.folder_open_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FilesScreen(host: widget.host),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: Tk.s4),
             child: Row(

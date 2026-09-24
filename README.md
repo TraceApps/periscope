@@ -14,6 +14,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | Wake-on-LAN | Working |
 | SSH terminal with host key verification | Working |
 | SSH keys: generate, import, install on host | Working |
+| SFTP file browser: upload, download, rename, delete | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |

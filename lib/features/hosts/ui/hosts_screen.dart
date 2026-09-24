@@ -7,6 +7,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
 import '../../session/remote_session_screen.dart';
+import '../../files/files_screen.dart';
 import '../../terminal/ssh_screen.dart';
 import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
@@ -184,6 +185,12 @@ class _HostsScreenState extends State<HostsScreen> {
     );
   }
 
+  Future<void> _openFiles(Host host) async {
+    if (!await _ensureAwake(host) || !mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => FilesScreen(host: host)));
+  }
+
   List<Host> _filtered(List<Host> hosts) {
     final q = _search.text.trim().toLowerCase();
     if (q.isEmpty) return hosts;
@@ -307,6 +314,9 @@ class _HostsScreenState extends State<HostsScreen> {
                                       _status[host.id] ?? Reachability.unknown,
                                   onConnect: () => _connect(host),
                                   onWake: () => _wake(host),
+                                  onFiles: host.protocol == Protocol.ssh
+                                      ? () => _openFiles(host)
+                                      : null,
                                   onEdit: () async {
                                     if (await showHostEditor(
                                       context,

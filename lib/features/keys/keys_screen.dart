@@ -9,10 +9,9 @@ import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
-import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
-import '../terminal/known_hosts.dart';
 import '../terminal/ssh_client_service.dart';
+import '../terminal/ssh_connect_flow.dart';
 import 'key_store.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
@@ -386,88 +385,34 @@ class _KeyCard extends StatelessWidget {
       return;
     }
 
+    // Password sign-in on purpose: the key being installed is not accepted
+    // yet, and another key could hide whether this one works.
+    final client = await openSshClient(
+      context,
+      host,
+      useKey: false,
+      passwordMessage: 'Needed once, to add the key to ${host.label}.',
+    );
+    if (client == null) return;
     const ssh = SshClientService();
-    final known = KnownHosts();
-    var password = await scope.vault.password(host.id);
-    while (context.mounted) {
-      final result = await ssh.openClient(
-        host: host.address,
-        port: host.port,
-        username: username,
-        knownHosts: known,
-        password: password,
+    final problem = await ssh.installKey(client, sshKey.publicKey);
+    client.close();
+    if (problem != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not install the key: $problem')),
       );
-      if (!context.mounted) {
-        if (result is SshClientOpen) result.client.close();
-        return;
-      }
-      switch (result) {
-        case SshClientOpen(:final client):
-          final problem = await ssh.installKey(client, sshKey.publicKey);
-          client.close();
-          if (problem != null) {
-            messenger.showSnackBar(
-              SnackBar(content: Text('Could not install the key: $problem')),
-            );
-            return;
-          }
-          if (host.sshKeyId != sshKey.id) {
-            await scope.hosts.update(host.copyWith(sshKeyId: sshKey.id));
-          }
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                'Installed on ${host.label}, which now signs in with this key.',
-              ),
-            ),
-          );
-          return;
-        case SshHostKeyUnknown(:final endpoint, :final fingerprint):
-          final ok = await showTrustDialog(
-            context,
-            title: 'Unknown Host Key',
-            body:
-                'Periscope has not connected to $endpoint before. Check that '
-                'this matches the host\'s key before accepting it.',
-            details: <(String, String)>[('Fingerprint', fingerprint)],
-            acceptLabel: 'Accept',
-          );
-          if (!ok) return;
-          await known.trust(endpoint, fingerprint);
-        case SshHostKeyChanged(:final endpoint, :final expected, :final actual):
-          final ok = await showTrustDialog(
-            context,
-            title: 'Host Key Changed',
-            body:
-                'The key for $endpoint is not the one previously accepted. '
-                'Only continue if you know why it changed.',
-            details: <(String, String)>[
-              ('Previous', expected),
-              ('Now', actual),
-            ],
-            acceptLabel: 'Accept New Key',
-            danger: true,
-          );
-          if (!ok) return;
-          await known.trust(endpoint, actual);
-        case SshNeedsPassword():
-          password = await promptPassword(
-            context,
-            title: 'Password for $username',
-            message: 'Needed once, to add the key to ${host.label}.',
-            confirmLabel: 'Install',
-          );
-          if (password == null) return;
-        case SshConnected(:final client):
-          client.close();
-          return;
-        case SshFailed(:final message):
-          messenger.showSnackBar(
-            SnackBar(content: Text('Could not connect: $message')),
-          );
-          return;
-      }
+      return;
     }
+    if (host.sshKeyId != sshKey.id) {
+      await scope.hosts.update(host.copyWith(sshKeyId: sshKey.id));
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Installed on ${host.label}, which now signs in with this key.',
+        ),
+      ),
+    );
   }
 }
 

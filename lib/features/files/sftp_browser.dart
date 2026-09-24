@@ -1,0 +1,137 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:dartssh2/dartssh2.dart';
+
+/// One item in a remote directory.
+class RemoteEntry {
+  const RemoteEntry({
+    required this.name,
+    required this.path,
+    required this.isDirectory,
+    required this.isLink,
+    this.size,
+    this.modified,
+  });
+
+  final String name;
+  final String path;
+  final bool isDirectory;
+  final bool isLink;
+  final int? size;
+  final DateTime? modified;
+}
+
+/// File operations over SFTP, kept apart from the screen so they can be
+/// tested against a real server.
+class SftpBrowser {
+  SftpBrowser(this._sftp);
+
+  final SftpClient _sftp;
+
+  /// Where a session starts: the account's home directory.
+  Future<String> home() => _sftp.absolute('.');
+
+  static String join(String dir, String name) =>
+      dir.endsWith('/') ? '$dir$name' : '$dir/$name';
+
+  /// The directory above [path], or [path] itself at the root.
+  static String parent(String path) {
+    if (path == '/' || path.isEmpty) return '/';
+    final trimmed = path.endsWith('/')
+        ? path.substring(0, path.length - 1)
+        : path;
+    final i = trimmed.lastIndexOf('/');
+    return i <= 0 ? '/' : trimmed.substring(0, i);
+  }
+
+  /// Directories first, then files, each alphabetical ignoring case, which
+  /// is how every file manager people know lays them out.
+  Future<List<RemoteEntry>> list(String path) async {
+    final names = await _sftp.listdir(path);
+    final entries = <RemoteEntry>[
+      for (final n in names)
+        if (n.filename != '.' && n.filename != '..')
+          RemoteEntry(
+            name: n.filename,
+            path: join(path, n.filename),
+            isDirectory: n.attr.isDirectory,
+            isLink: n.attr.mode?.type == SftpFileType.symbolicLink,
+            size: n.attr.size,
+            modified: n.attr.modifyTime == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(
+                    n.attr.modifyTime! * 1000,
+                  ),
+          ),
+    ];
+    // A link to a directory lists as a link; follow it so it can be opened.
+    for (var i = 0; i < entries.length; i++) {
+      final e = entries[i];
+      if (!e.isLink) continue;
+      try {
+        final target = await _sftp.stat(e.path);
+        if (target.isDirectory) {
+          entries[i] = RemoteEntry(
+            name: e.name,
+            path: e.path,
+            isDirectory: true,
+            isLink: true,
+            size: e.size,
+            modified: e.modified,
+          );
+        }
+      } catch (_) {
+        // A dangling link stays a file-like entry.
+      }
+    }
+    entries.sort((a, b) {
+      if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return entries;
+  }
+
+  /// Writes [data] to [remotePath], replacing any file already there.
+  Future<void> upload(
+    Stream<Uint8List> data,
+    String remotePath, {
+    void Function(int bytes)? onProgress,
+  }) async {
+    final file = await _sftp.open(
+      remotePath,
+      mode:
+          SftpFileOpenMode.create |
+          SftpFileOpenMode.truncate |
+          SftpFileOpenMode.write,
+    );
+    try {
+      await file.write(data, onProgress: onProgress).done;
+    } finally {
+      await file.close();
+    }
+  }
+
+  /// Streams [remotePath] into [sink].
+  Future<int> download(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    void Function(int bytes)? onProgress,
+  }) => _sftp.download(remotePath, sink, onProgress: onProgress);
+
+  Future<void> mkdir(String path) => _sftp.mkdir(path);
+
+  Future<void> rename(String from, String to) => _sftp.rename(from, to);
+
+  /// Removes a file, or a directory with everything in it.
+  Future<void> delete(RemoteEntry entry) async {
+    if (entry.isDirectory && !entry.isLink) {
+      for (final child in await list(entry.path)) {
+        await delete(child);
+      }
+      await _sftp.rmdir(entry.path);
+    } else {
+      await _sftp.remove(entry.path);
+    }
+  }
+}

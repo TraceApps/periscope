@@ -18,6 +18,7 @@ class HostTile extends StatefulWidget {
     required this.onConnect,
     required this.onWake,
     required this.onEdit,
+    this.onFiles,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class HostTile extends StatefulWidget {
   final VoidCallback onConnect;
   final VoidCallback onWake;
   final VoidCallback onEdit;
+
+  /// Opens the host's files. Only SSH hosts have any.
+  final VoidCallback? onFiles;
 
   @override
   State<HostTile> createState() => _HostTileState();
@@ -111,6 +115,18 @@ class _HostTileState extends State<HostTile> {
                         ],
                       ),
                     ),
+                    if (widget.onFiles != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: Tk.s1),
+                        child: IconButton(
+                          tooltip: 'Browse Files',
+                          icon: const Icon(
+                            Icons.folder_open_outlined,
+                            size: 20,
+                          ),
+                          onPressed: widget.onFiles,
+                        ),
+                      ),
                     if (showWake)
                       Padding(
                         padding: const EdgeInsets.only(left: Tk.s2),

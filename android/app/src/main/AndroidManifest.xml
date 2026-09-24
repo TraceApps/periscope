@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Every protocol Periscope speaks is a network connection. Debug builds
+         get this from Flutter's debug manifest, which hides its absence until
+         a release build cannot connect to anything. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="periscope"
         android:name="${applicationName}"
