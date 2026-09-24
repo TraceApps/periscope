@@ -17,6 +17,7 @@ enum HostAction {
   tunnels,
   edit,
   duplicate,
+  favorite,
   addToHome,
   delete,
 }
@@ -258,6 +259,10 @@ class _HostCardState extends State<HostCard> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (host.favorite) ...<Widget>[
+                          const SizedBox(width: Tk.s1),
+                          Icon(Icons.star_rounded, size: 16, color: c.accent),
+                        ],
                         if (!widget.showPreview) ...<Widget>[
                           const SizedBox(width: Tk.s2),
                           StatusPill(status: widget.status),
@@ -329,6 +334,10 @@ class _HostCardState extends State<HostCard> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    if (host.favorite) ...<Widget>[
+                      const SizedBox(width: Tk.s1),
+                      Icon(Icons.star_rounded, size: 16, color: c.accent),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 3),
@@ -410,6 +419,13 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         context.l10n.hostCardPortForwards,
       ),
     ],
+    item(
+      HostAction.favorite,
+      host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+      host.favorite
+          ? context.l10n.hostUnfavorite
+          : context.l10n.hostFavorite,
+    ),
     item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
     item(
       HostAction.duplicate,

@@ -163,7 +163,9 @@ class _AppShellState extends State<AppShell> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 720;
+        // Material's medium width: an unfolded foldable or a tablet held
+        // upright gets the rail, not a phone's bottom bar.
+        final wide = constraints.maxWidth >= 600;
         if (!wide) {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.

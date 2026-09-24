@@ -4437,6 +4437,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'sudo systemctl restart nginx'**
   String get snippetsCommandHint;
+
+  /// No description provided for @hostFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites'**
+  String get hostFavorite;
+
+  /// No description provided for @hostUnfavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove From Favorites'**
+  String get hostUnfavorite;
+
+  /// No description provided for @hostsSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get hostsSort;
+
+  /// No description provided for @hostsSortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Used'**
+  String get hostsSortRecent;
+
+  /// No description provided for @hostsSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get hostsSortName;
+
+  /// No description provided for @hostsSortStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Online First'**
+  String get hostsSortStatus;
+
+  /// No description provided for @hostsSortAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Added'**
+  String get hostsSortAdded;
+
+  /// No description provided for @hostsEmptyImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get hostsEmptyImport;
 }
 
 class _AppLocalizationsDelegate

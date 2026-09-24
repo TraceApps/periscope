@@ -91,8 +91,11 @@ class MainActivity : FlutterFragmentActivity() {
         }
         keepAlive.setMethodCallHandler { call, result ->
             when (call.method) {
-                "show" -> {
+                "askNotifications" -> {
                     askForNotificationsOnce()
+                    result.success(null)
+                }
+                "show" -> {
                     try {
                         SessionService.show(
                             this,
@@ -343,8 +346,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * Android 13 and later hide the sessions notification unless the app may
-     * post notifications. Asked once, the first time a session opens; the
-     * service keeps sessions alive either way.
+     * post notifications. Asked once, when a session is first up and running
+     * (not while it is still asking about certificates); the service keeps
+     * sessions alive either way.
      */
     private fun askForNotificationsOnce() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return

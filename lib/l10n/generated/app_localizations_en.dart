@@ -2589,4 +2589,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get snippetsCommandHint => 'sudo systemctl restart nginx';
+
+  @override
+  String get hostFavorite => 'Add to Favorites';
+
+  @override
+  String get hostUnfavorite => 'Remove From Favorites';
+
+  @override
+  String get hostsSort => 'Sort';
+
+  @override
+  String get hostsSortRecent => 'Recently Used';
+
+  @override
+  String get hostsSortName => 'Name';
+
+  @override
+  String get hostsSortStatus => 'Online First';
+
+  @override
+  String get hostsSortAdded => 'Order Added';
+
+  @override
+  String get hostsEmptyImport => 'Import';
 }

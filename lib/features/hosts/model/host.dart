@@ -83,6 +83,7 @@ class Host {
     this.microphone,
     this.gateway,
     this.gatewayUsername,
+    this.favorite = false,
   });
 
   final String id;
@@ -143,6 +144,9 @@ class Host {
   /// The gateway account, when it differs from the host's.
   final String? gatewayUsername;
 
+  /// Starred: kept at the top of the list whatever the sort.
+  final bool favorite;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -185,6 +189,7 @@ class Host {
     bool clearGateway = false,
     String? gatewayUsername,
     bool clearGatewayUsername = false,
+    bool? favorite,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -219,6 +224,7 @@ class Host {
       gatewayUsername: clearGatewayUsername
           ? null
           : (gatewayUsername ?? this.gatewayUsername),
+      favorite: favorite ?? this.favorite,
     );
   }
 
@@ -246,6 +252,7 @@ class Host {
     'microphone': microphone,
     'gateway': gateway,
     'gatewayUsername': gatewayUsername,
+    'favorite': favorite,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -283,6 +290,7 @@ class Host {
       microphone: json['microphone'] as bool?,
       gateway: json['gateway'] as String?,
       gatewayUsername: json['gatewayUsername'] as String?,
+      favorite: json['favorite'] as bool? ?? false,
     );
   }
 

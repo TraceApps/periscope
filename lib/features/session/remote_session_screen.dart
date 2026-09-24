@@ -47,6 +47,7 @@ import '../wake/mac_learning.dart';
 import '../../core/net_errors.dart';
 import '../transfer/shared_files_sheet.dart';
 import '../transfer/transfer_folder.dart';
+import '../../core/platform/keep_alive.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -750,6 +751,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // enough, which the Phase 0 spike demonstrated the hard way.
         _retryAfterTrust = false;
         _reconnectAttempts = 0;
+        if (!_wasLive) unawaited(SessionKeepAlive.askForNotifications());
         _wasLive = true;
         setState(() {
           _hasFrame = true;

@@ -53,6 +53,18 @@ class SessionKeepAlive {
     settings.removeListener(_update);
   }
 
+  /// Asks Android, once ever, to let the sessions notification show. Called
+  /// when a session is up, so the question does not land on top of the
+  /// connection's own (a certificate, a password).
+  static Future<void> askForNotifications() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await const MethodChannel(
+        'app.periscope/keepalive',
+      ).invokeMethod<void>('askNotifications');
+    } catch (_) {}
+  }
+
   /// Ends every session and port forward: the notification's button.
   Future<void> disconnectAll() async {
     sessions.closeAll();

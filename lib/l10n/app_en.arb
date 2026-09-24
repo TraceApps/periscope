@@ -1370,5 +1370,13 @@
   "@netReset": {"placeholders": {"host": {"type": "String"}}},
   "sshFailedTitle": "Couldn't Connect",
   "sshReconnect": "Try Again",
-  "snippetsCommandHint": "sudo systemctl restart nginx"
+  "snippetsCommandHint": "sudo systemctl restart nginx",
+  "hostFavorite": "Add to Favorites",
+  "hostUnfavorite": "Remove From Favorites",
+  "hostsSort": "Sort",
+  "hostsSortRecent": "Recently Used",
+  "hostsSortName": "Name",
+  "hostsSortStatus": "Online First",
+  "hostsSortAdded": "Order Added",
+  "hostsEmptyImport": "Import"
 }

@@ -91,7 +91,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 840;
+        // Two panes from 720: an unfolded foldable on its side has room.
+        final wide = constraints.maxWidth >= 720;
         if (!wide) return _SectionList(onOpen: (s) => _push(context, s));
         final c = PsColors.of(context);
         return Scaffold(

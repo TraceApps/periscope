@@ -21,6 +21,7 @@ import '../../l10n/l10n.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
+import '../../core/platform/keep_alive.dart';
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -152,6 +153,7 @@ class _SshScreenState extends State<SshScreen> {
         unawaited(_learnMac(client));
         _status(tr.sshConnected);
         if (mounted) setState(() => _connected = true);
+        unawaited(SessionKeepAlive.askForNotifications());
 
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
         final accept = await showTrustDialog(

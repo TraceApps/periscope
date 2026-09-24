@@ -15,6 +15,12 @@ import '../lock/app_lock.dart';
 import '../import/import_flow.dart';
 import 'backup.dart';
 
+/// Restores from a backup file: picks it, asks for its password, shows what
+/// it holds and brings it in. For places other than Settings (the Hosts
+/// screen's first-run Import).
+Future<void> restoreFromBackup(BuildContext context) =>
+    const BackupSettings()._restore(context);
+
 /// Settings, Backup and Restore.
 class BackupSettings extends StatelessWidget {
   const BackupSettings({this.codec = const BackupCodec(), super.key});

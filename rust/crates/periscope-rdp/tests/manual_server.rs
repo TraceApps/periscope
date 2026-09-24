@@ -7,13 +7,16 @@
 //!
 //! Listens on 0.0.0.0:3391 for ten minutes with a plain desktop, accepts
 //! any credentials, and prints every keyboard event with the time since the
-//! last one, so stuck or out-of-order keys are plain to see.
+//! last one, so stuck or out-of-order keys are plain to see. Also prints
+//! the size the client asks for at connect and on every resize (a phone
+//! rotating, a foldable unfolding).
 
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use ironrdp::displaycontrol::pdu::DisplayControlMonitorLayout;
 use ironrdp::server::{
     BitmapUpdate, DesktopSize, DisplayUpdate, KeyboardEvent, MouseEvent, PixelFormat, RdpServer,
     RdpServerDisplay, RdpServerDisplayUpdates, RdpServerInputHandler, ServerResult, TlsIdentityCtx,
@@ -78,6 +81,18 @@ impl RdpServerDisplay for Plain {
 
     async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
         Ok(Box::new(Once(false)))
+    }
+
+    async fn request_initial_size(&mut self, client_size: DesktopSize) -> DesktopSize {
+        eprintln!("SIZE initial {}x{}", client_size.width, client_size.height);
+        self.size().await
+    }
+
+    fn request_layout(&mut self, layout: DisplayControlMonitorLayout) {
+        for m in layout.monitors() {
+            let (w, h) = m.dimensions();
+            eprintln!("SIZE resize {w}x{h}");
+        }
     }
 }
 

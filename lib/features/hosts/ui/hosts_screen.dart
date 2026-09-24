@@ -25,6 +25,8 @@ import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 import 'quick_connect.dart';
 import '../../shortcuts/launcher_shortcuts.dart';
+import '../../backup/backup_settings.dart';
+import '../../import/import_flow.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -284,6 +286,33 @@ class _HostsScreenState extends State<HostsScreen> {
 
   List<Host> _filtered(List<Host> hosts) {
     final q = _search.text.trim().toLowerCase();
+    final sort = AppScope.of(context).settings.hostSort;
+    final added = <String, int>{
+      for (var i = 0; i < hosts.length; i++) hosts[i].id: i,
+    };
+    int rank(Host h) => switch (_status[h.id]) {
+      Reachability.reachable => 0,
+      Reachability.sleeping => 1,
+      Reachability.unknown || null => 2,
+      Reachability.unreachable => 3,
+    };
+    int compare(Host a, Host b) {
+      // Favorites first, whatever the order below them.
+      if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
+      final byKey = switch (sort) {
+        HostSort.name => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+        HostSort.recent => switch ((a.lastConnected, b.lastConnected)) {
+          (null, null) => 0,
+          (null, _) => 1,
+          (_, null) => -1,
+          (final x?, final y?) => y.compareTo(x),
+        },
+        HostSort.status => rank(a).compareTo(rank(b)),
+        HostSort.added => 0,
+      };
+      return byKey != 0 ? byKey : added[a.id]!.compareTo(added[b.id]!);
+    }
+
     return hosts
         .where((h) {
           if (_onlineOnly && _status[h.id] != Reachability.reachable) {
@@ -299,7 +328,8 @@ class _HostsScreenState extends State<HostsScreen> {
               '${h.address}:${h.port}'.toLowerCase().contains(q) ||
               h.tags.any((t) => t.toLowerCase().contains(q));
         })
-        .toList(growable: false);
+        .toList()
+      ..sort(compare);
   }
 
   void _clearFilters() => setState(() {
@@ -317,6 +347,41 @@ class _HostsScreenState extends State<HostsScreen> {
     await showQuickConnect(context, initial: address);
     if (mounted && sessions.openedGeneration != before) {
       setState(_search.clear);
+    }
+  }
+
+  /// Hosts from another app, or everything from a Periscope backup.
+  Future<void> _import() async {
+    final l = context.l10n;
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ListTile(
+              leading: const Icon(Icons.move_to_inbox_rounded),
+              title: Text(l.importFiles),
+              subtitle: Text(l.importFilesBody),
+              onTap: () => Navigator.of(ctx).pop(0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_backup_restore_rounded),
+              title: Text(l.backupRestore),
+              subtitle: Text(l.backupRestoreBody),
+              onTap: () => Navigator.of(ctx).pop(1),
+            ),
+            const SizedBox(height: Tk.s3),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 0) {
+      await importFromFiles(context);
+    } else {
+      await restoreFromBackup(context);
     }
   }
 
@@ -362,6 +427,8 @@ class _HostsScreenState extends State<HostsScreen> {
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
         }
+      case HostAction.favorite:
+        await scope.hosts.update(host.copyWith(favorite: !host.favorite));
       case HostAction.addToHome:
         final messenger = ScaffoldMessenger.of(context);
         final failed = context.l10n.hostAddToHomeFailed;
@@ -402,7 +469,7 @@ class _HostsScreenState extends State<HostsScreen> {
       switch (AppScope.of(context).settings.hostLayout) {
         HostLayout.grid => true,
         HostLayout.list => false,
-        HostLayout.auto => width >= 640,
+        HostLayout.auto => width >= 560,
       };
 
   @override
@@ -436,9 +503,11 @@ class _HostsScreenState extends State<HostsScreen> {
                 final showPreviews = scope.settings.showPreviews;
                 final inner =
                     math.min(width, Tk.maxContentWidth + 2 * Tk.s6) - 2 * pad;
+                // Cards from 260 wide: two across an unfolded foldable,
+                // three or four on a tablet.
                 final columns = math.max(
                   1,
-                  ((inner + Tk.s4) / (340 + Tk.s4)).floor(),
+                  ((inner + Tk.s4) / (260 + Tk.s4)).floor(),
                 );
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
 
@@ -493,6 +562,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                 onAdd: _addHost,
                                 onFind: _findHosts,
                                 onQuick: () => showQuickConnect(context),
+                                onImport: _import,
                               ),
                             )
                           else ...<Widget>[
@@ -636,6 +706,10 @@ class _HostsScreenState extends State<HostsScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: <Widget>[
+              _SortButton(
+                value: AppScope.of(context).settings.hostSort,
+                onChanged: AppScope.of(context).settings.setHostSort,
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: Tk.s2),
                 child: FilterChip(
@@ -815,11 +889,15 @@ class _EmptyState extends StatelessWidget {
     required this.onAdd,
     required this.onFind,
     required this.onQuick,
+    required this.onImport,
   });
 
   final VoidCallback onAdd;
   final VoidCallback onFind;
   final VoidCallback onQuick;
+
+  /// From another app's files, or a Periscope backup.
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -916,6 +994,11 @@ class _EmptyState extends StatelessWidget {
                     icon: const Icon(Icons.near_me_outlined, size: 18),
                     label: Text(context.l10n.quickTitle),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: onImport,
+                    icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
+                    label: Text(context.l10n.hostsEmptyImport),
+                  ),
                 ],
               ),
             ],
@@ -969,6 +1052,45 @@ class _QuickConnectTile extends StatelessWidget {
               Icon(Icons.arrow_forward_rounded, color: c.accent),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The host list's order, as a compact menu at the start of the filters.
+class _SortButton extends StatelessWidget {
+  const _SortButton({required this.value, required this.onChanged});
+
+  final HostSort value;
+  final ValueChanged<HostSort> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final labels = <HostSort, String>{
+      HostSort.recent: l.hostsSortRecent,
+      HostSort.name: l.hostsSortName,
+      HostSort.status: l.hostsSortStatus,
+      HostSort.added: l.hostsSortAdded,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(right: Tk.s2),
+      child: PopupMenuButton<HostSort>(
+        tooltip: l.hostsSort,
+        initialValue: value,
+        onSelected: onChanged,
+        itemBuilder: (_) => <PopupMenuEntry<HostSort>>[
+          for (final e in labels.entries)
+            CheckedPopupMenuItem<HostSort>(
+              value: e.key,
+              checked: e.key == value,
+              child: Text(e.value),
+            ),
+        ],
+        child: Chip(
+          avatar: const Icon(Icons.sort_rounded, size: 16),
+          label: Text(labels[value]!),
         ),
       ),
     );

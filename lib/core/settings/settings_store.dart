@@ -10,6 +10,9 @@ import '../storage/json_file.dart';
 /// How the host list is laid out.
 enum HostLayout { auto, list, grid }
 
+/// The order of the host list, after favorites.
+enum HostSort { recent, name, status, added }
+
 /// How a remote desktop fills the window by default.
 enum ScalingMode {
   /// The whole desktop, letterboxed.
@@ -132,6 +135,10 @@ class SettingsStore extends ChangeNotifier {
       _enum('hostLayout', HostLayout.values, HostLayout.auto);
   Future<void> setHostLayout(HostLayout v) =>
       _set('hostLayout', v.name, hostLayout.name);
+
+  HostSort get hostSort => _enum('hostSort', HostSort.values, HostSort.recent);
+  Future<void> setHostSort(HostSort v) =>
+      _set('hostSort', v.name, hostSort.name);
 
   /// Host cards show a picture of the desktop as it was last seen.
   bool get showPreviews => _get('showPreviews', true);
