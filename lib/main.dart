@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
 import 'core/platform/full_screen.dart';
+import 'core/platform/keep_alive.dart';
 import 'core/settings/settings_store.dart';
 import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
@@ -43,6 +44,10 @@ Future<void> main() async {
   final updates = UpdateController(settings: settings, vault: vault);
   unawaited(updates.start());
 
+  final sessions = SessionManager();
+  final tunnels = TunnelManager();
+  SessionKeepAlive(sessions: sessions, tunnels: tunnels, settings: settings).start();
+
   runApp(
     AppScope(
       hosts: hosts,
@@ -51,8 +56,8 @@ Future<void> main() async {
       probe: const ReachabilityProbe(),
       wake: const WakeService(),
       keys: keys,
-      tunnels: TunnelManager(),
-      sessions: SessionManager(),
+      tunnels: tunnels,
+      sessions: sessions,
       previews: PreviewStore(),
       updates: updates,
       child: const PeriscopeApp(),

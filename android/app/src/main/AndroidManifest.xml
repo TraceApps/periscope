@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Finding hosts that announce themselves over mDNS. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Open sessions keep the app in the foreground (SessionService), so
+         switching apps does not drop them. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="Periscope"
         android:name="${applicationName}"
@@ -38,6 +43,17 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Holds the process up while remote sessions are open. None of the
+             fixed foreground service types describe a remote desktop client,
+             hence specialUse. -->
+        <service
+            android:name=".SessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps remote desktop, VNC and SSH connections the user opened running while the app is in the background." />
+        </service>
         <!-- In-app updates: shares the downloaded APK with the system installer
              (MainActivity's installApk). Only the updater's folder is exposed. -->
         <provider

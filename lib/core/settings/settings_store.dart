@@ -145,6 +145,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setAutoReconnect(bool v) =>
       _set('autoReconnect', v, autoReconnect);
 
+  /// Open sessions keep running while the app is in the background, with a
+  /// notification saying so. Android only; elsewhere they always do.
+  bool get stayConnected => _get('stayConnected', true);
+  Future<void> setStayConnected(bool v) =>
+      _set('stayConnected', v, stayConnected);
+
   /// Asks before closing a live session, so a stray tap does not end it.
   bool get confirmDisconnect => _get('confirmDisconnect', false);
   Future<void> setConfirmDisconnect(bool v) =>

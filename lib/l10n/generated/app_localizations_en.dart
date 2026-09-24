@@ -378,6 +378,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'A dropped session tries again a few times before giving up.';
 
   @override
+  String get settingsStayConnected => 'Stay Connected in the Background';
+
+  @override
+  String get settingsStayConnectedBody =>
+      'Open sessions keep running when you switch apps, with a notification while they do. Off, Android may close them within a minute.';
+
+  @override
+  String get keepAliveChannel => 'Open Sessions';
+
+  @override
+  String keepAliveOne(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String keepAliveMany(int count) {
+    return '$count connections open';
+  }
+
+  @override
+  String get keepAliveBody =>
+      'Stays open while Periscope is in the background.';
+
+  @override
+  String get keepAliveDisconnectAll => 'Disconnect All';
+
+  @override
   String get settingsConfirmDisconnect => 'Confirm Before Disconnecting';
 
   @override

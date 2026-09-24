@@ -712,6 +712,48 @@ abstract class AppLocalizations {
   /// **'A dropped session tries again a few times before giving up.'**
   String get settingsAutoReconnectBody;
 
+  /// No description provided for @settingsStayConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay Connected in the Background'**
+  String get settingsStayConnected;
+
+  /// No description provided for @settingsStayConnectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sessions keep running when you switch apps, with a notification while they do. Off, Android may close them within a minute.'**
+  String get settingsStayConnectedBody;
+
+  /// No description provided for @keepAliveChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Sessions'**
+  String get keepAliveChannel;
+
+  /// No description provided for @keepAliveOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {name}'**
+  String keepAliveOne(String name);
+
+  /// No description provided for @keepAliveMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} connections open'**
+  String keepAliveMany(int count);
+
+  /// No description provided for @keepAliveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays open while Periscope is in the background.'**
+  String get keepAliveBody;
+
+  /// No description provided for @keepAliveDisconnectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect All'**
+  String get keepAliveDisconnectAll;
+
   /// No description provided for @settingsConfirmDisconnect.
   ///
   /// In en, this message translates to:

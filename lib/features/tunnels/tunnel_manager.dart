@@ -24,6 +24,26 @@ class TunnelManager extends ChangeNotifier {
 
   int activeCount(Host host) => _active[host.id]?.length ?? 0;
 
+  /// The labels of hosts with forwards running.
+  Iterable<String> get hostLabels => _labels.entries
+      .where((e) => _active[e.key]?.isNotEmpty ?? false)
+      .map((e) => e.value);
+
+  final Map<String, String> _labels = <String, String>{};
+
+  /// Stops every forward on every host.
+  Future<void> stopEverything() async {
+    for (final id in _active.keys.toList()) {
+      for (final f in (_active[id]?.keys.toList() ?? const <PortForward>[])) {
+        final running = _active[id]?.remove(f);
+        running?.removeListener(notifyListeners);
+        await running?.close();
+      }
+      _closeIfIdle(id);
+    }
+    notifyListeners();
+  }
+
   /// Starts [forward], connecting to [host] first if needed. Returns an
   /// error to show, or null on success.
   Future<String?> start(
@@ -48,6 +68,7 @@ class TunnelManager extends ChangeNotifier {
       final running = await ActiveForward.start(client, forward);
       running.addListener(notifyListeners);
       (_active[host.id] ??= <PortForward, ActiveForward>{})[forward] = running;
+      _labels[host.id] = host.label;
       notifyListeners();
       return null;
     } on SocketException catch (e) {

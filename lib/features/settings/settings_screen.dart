@@ -381,6 +381,14 @@ class _SectionBody extends StatelessWidget {
           value: s.autoReconnect,
           onChanged: s.setAutoReconnect,
         ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SettingsSwitch(
+            icon: Icons.notifications_active_outlined,
+            title: context.l10n.settingsStayConnected,
+            subtitle: context.l10n.settingsStayConnectedBody,
+            value: s.stayConnected,
+            onChanged: s.setStayConnected,
+          ),
         SettingsSwitch(
           icon: Icons.logout,
           title: context.l10n.settingsConfirmDisconnect,

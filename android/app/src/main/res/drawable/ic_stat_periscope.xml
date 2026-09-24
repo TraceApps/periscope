@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Periscope's mark as a status-bar icon: white on transparency, as Android
+     requires, traced from lib/core/widgets/periscope_mark.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:pathData="M33,75 L33,43 Q33,31 45,31 L51,31"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M50,21 L58,21 A6,6 0 0 1 64,27 L64,35 A6,6 0 0 1 58,41 L50,41 A6,6 0 0 1 44,35 L44,27 A6,6 0 0 1 50,21 Z M57,26.4 A4.6,4.6 0 1 0 57,35.6 A4.6,4.6 0 1 0 57,26.4 Z" />
+    <path
+        android:pathData="M68.9,21.87 A15,15 0 0 1 68.9,40.13"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M76.04,16.39 A24,24 0 0 1 76.04,45.61"
+        android:strokeAlpha="0.55"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M15,79 q10,4.4 20,0 q10,-4.4 20,0 q10,4.4 20,0"
+        android:strokeAlpha="0.75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>

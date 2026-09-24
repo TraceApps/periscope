@@ -1,8 +1,10 @@
 package app.periscope.periscope
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
@@ -64,6 +66,37 @@ class MainActivity : FlutterActivity() {
                     result.error("install", e.toString(), null)
                 }
             }
+        // Open sessions keep the process in the foreground; see SessionService.
+        val keepAlive = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/keepalive")
+        SessionService.onDisconnectAll = {
+            runOnUiThread { keepAlive.invokeMethod("disconnectAll", null) }
+        }
+        keepAlive.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> {
+                    askForNotificationsOnce()
+                    try {
+                        SessionService.show(
+                            this,
+                            call.argument<String>("title") ?: "Periscope",
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("action") ?: "Disconnect All",
+                            call.argument<String>("channel") ?: "Open Sessions",
+                        )
+                        result.success(true)
+                    } catch (e: Exception) {
+                        // Android refuses a foreground service started from
+                        // the background; sessions still work while visible.
+                        result.success(false)
+                    }
+                }
+                "hide" -> {
+                    SessionService.hide(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
                 if (call.method != "save") {
@@ -86,6 +119,36 @@ class MainActivity : FlutterActivity() {
                     }
                 }.start()
             }
+    }
+
+    override fun onDestroy() {
+        // The engine, and every session in it, goes with a finishing activity.
+        if (isFinishing) {
+            SessionService.onDisconnectAll = null
+            SessionService.hide(this)
+        }
+        super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            SessionService.repost(this)
+        }
+    }
+
+    /**
+     * Android 13 and later hide the sessions notification unless the app may
+     * post notifications. Asked once, the first time a session opens; the
+     * service keeps sessions alive either way.
+     */
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("periscope", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("askedNotifications", false)) return
+        prefs.edit().putBoolean("askedNotifications", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 71)
     }
 
     /**

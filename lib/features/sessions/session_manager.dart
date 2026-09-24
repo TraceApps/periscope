@@ -58,6 +58,14 @@ class SessionManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Closes every tab at once.
+  void closeAll() {
+    if (_sessions.isEmpty) return;
+    _sessions.clear();
+    _selectedId = null;
+    notifyListeners();
+  }
+
   /// Closes a tab; the neighbour to its left (or right, at the edge) takes
   /// its place, as in a browser.
   void close(String id) {
