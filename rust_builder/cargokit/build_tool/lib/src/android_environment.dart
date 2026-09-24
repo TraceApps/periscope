@@ -169,6 +169,11 @@ class AndroidEnvironment {
       // "Neither the NDK or a standalone toolchain was found".
       'ANDROID_NDK_ROOT': ndkPath,
       'ANDROID_NDK': ndkPath,
+      // Periscope: OpenH264's 32-bit x86 assembly is not position
+      // independent, which a shared library for Android must be. Only the
+      // x86 emulator uses that ABI, so it builds the plain C paths instead;
+      // every real device keeps the assembly.
+      if (target.rust == 'i686-linux-android') 'OPENH264_NO_ASM': '1',
     };
   }
 

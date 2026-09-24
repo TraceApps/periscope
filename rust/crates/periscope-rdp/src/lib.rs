@@ -392,12 +392,27 @@ where
 
     let mut framed = ironrdp_blocking::Framed::new(stream);
 
+    // H.264 for hosts that prefer it (most Windows machines). If OpenH264
+    // fails to start, the session carries on with the other codecs rather
+    // than failing.
+    let h264: Option<Box<dyn ironrdp_egfx::decode::H264Decoder>> =
+        match ironrdp_egfx::decode::OpenH264Decoder::new() {
+            Ok(decoder) => Some(Box::new(decoder)),
+            Err(e) => {
+                tracing::warn!("H.264 decoding unavailable: {e}");
+                None
+            }
+        };
+
     // EGFX: advertise the flag and back it with a processor. Doing only the
     // first gives a blank desktop; doing neither is refused by krdp.
     let drdynvc = ironrdp_dvc::DrdynvcClient::new()
         .with_dynamic_channel(ironrdp_egfx::client::GraphicsPipelineClient::new(
-            Box::new(EgfxHandler(monitors)),
-            None,
+            Box::new(EgfxHandler {
+                monitors,
+                h264: h264.is_some(),
+            }),
+            h264,
         ))
         // Lets the desktop follow the window: resize requests go over this.
         .with_dynamic_channel(ironrdp_displaycontrol::client::DisplayControlClient::new(

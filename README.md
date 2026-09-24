@@ -21,7 +21,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
-| RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
+| RDP | Working (EGFX: RemoteFX Progressive, H.264 AVC420, planar, ClearCodec; keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Remote pointer shapes (VNC and RDP) | Working |
 | RDP audio playback (PCM and Opus) | Working; krdp sends none |
@@ -172,6 +172,23 @@ bridge does it the first time it has an engine handle
 (`crates/periscope-api/src/android.rs`); and the vendored cargokit exports
 `ANDROID_NDK_ROOT` so CMake-built C dependencies such as libopus can find the
 NDK.
+
+## H.264
+
+RDP's graphics pipeline decodes H.264 (AVC420) with OpenH264, built from
+source into the Rust library. H.264 is advertised to the server only when the
+decoder started: IronRDP's default capabilities advertise it unconditionally,
+which would let a Windows host choose a codec the client then cannot show.
+OpenH264's 32-bit x86 assembly is not position independent, so the vendored
+cargokit sets `OPENH264_NO_ASM` for the `i686-linux-android` target only (the
+x86 emulator); OpenH264's build script does not track that variable, so after
+changing it, delete `build/periscope_api/build/i686-linux-android`.
+
+Cisco's patent licence for H.264 covers only the OpenH264 binaries Cisco
+distributes, not builds from source. Distributing Periscope with H.264
+compiled in is a decision to make knowingly; the `openh264-libloading`
+feature of `ironrdp-egfx` is the alternative, loading Cisco's binary at run
+time instead.
 
 ## Building
 

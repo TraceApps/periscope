@@ -72,27 +72,49 @@ impl MonitorTracker {
     }
 }
 
-/// The EGFX handler: records surfaces into a shared tracker.
-pub(crate) struct EgfxHandler(pub(crate) Arc<Mutex<MonitorTracker>>);
+/// The EGFX handler: records surfaces into a shared tracker, and advertises
+/// only the codecs this client can actually decode.
+pub(crate) struct EgfxHandler {
+    pub(crate) monitors: Arc<Mutex<MonitorTracker>>,
+    pub(crate) h264: bool,
+}
 
 impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {
+    fn capabilities(&self) -> Vec<ironrdp_egfx::pdu::CapabilitySet> {
+        use ironrdp_egfx::pdu::{CapabilitiesV8Flags, CapabilitiesV81Flags, CapabilitySet};
+        // Advertising H.264 without a decoder invites the server to send only
+        // H.264, which then decodes to nothing: a black desktop from any host
+        // that prefers it, which is most Windows machines.
+        let v81 = if self.h264 {
+            CapabilitiesV81Flags::AVC420_ENABLED | CapabilitiesV81Flags::SMALL_CACHE
+        } else {
+            CapabilitiesV81Flags::SMALL_CACHE
+        };
+        vec![
+            CapabilitySet::V8_1 { flags: v81 },
+            CapabilitySet::V8 {
+                flags: CapabilitiesV8Flags::SMALL_CACHE,
+            },
+        ]
+    }
+
     fn on_reset_graphics(&mut self, _width: u32, _height: u32) {
-        self.0.lock().unwrap().reset();
+        self.monitors.lock().unwrap().reset();
     }
 
     fn on_surface_created(&mut self, surface: &ironrdp_egfx::client::Surface) {
-        self.0
+        self.monitors
             .lock()
             .unwrap()
             .created(surface.id, surface.width, surface.height);
     }
 
     fn on_surface_deleted(&mut self, surface_id: u16) {
-        self.0.lock().unwrap().deleted(surface_id);
+        self.monitors.lock().unwrap().deleted(surface_id);
     }
 
     fn on_surface_mapped(&mut self, surface_id: u16, origin_x: u32, origin_y: u32) {
-        self.0
+        self.monitors
             .lock()
             .unwrap()
             .mapped(surface_id, origin_x, origin_y);
