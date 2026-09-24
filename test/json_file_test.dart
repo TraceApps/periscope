@@ -20,7 +20,8 @@ void main() {
     final json = JsonFile(() async => file('x.json'));
     var value = 0;
     final writes = <Future<void>>[
-      for (var i = 0; i < 50; i++) json.write(() => <String, int>{'v': ++value}),
+      for (var i = 0; i < 50; i++)
+        json.write(() => <String, int>{'v': ++value}),
     ];
     await Future.wait(writes);
     expect(jsonDecode(file('x.json').readAsStringSync()), {'v': value});

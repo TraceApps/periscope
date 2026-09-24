@@ -70,8 +70,9 @@ class TouchInterpreter {
   static const double doubleTapSnap = 28;
   static const Duration dragDelay = Duration(milliseconds: 100);
 
-  /// Relative change in finger spread before two fingers count as a pinch.
-  static const double pinchThreshold = 0.12;
+  /// How far into a scroll the fingers' spread must have changed, relative
+  /// to where it started, for the gesture to be taken as a pinch after all.
+  static const double latePinchSpread = 0.3;
 
   final Map<int, _Touch> _touches = <int, _Touch>{};
   _Phase _phase = _Phase.idle;
@@ -197,21 +198,30 @@ class TouchInterpreter {
     if (_touches.length < 2) return;
     final centroid = _centroid();
     final span = _span();
+    final spreadPixels = (span - _startSpan).abs();
     if (undecided) {
       if (_maxFingers >= 3) return;
-      final spreadChange = _startSpan <= 0 ? 0 : (span / _startSpan - 1).abs();
-      final spreadPixels = (span - _startSpan).abs();
-      if (spreadChange > pinchThreshold && spreadPixels > tapSlop) {
-        _phase = _Phase.pinching;
-      } else if ((centroid - _startCentroid).distance > tapSlop) {
-        _phase = _Phase.scrolling;
-      } else {
-        return;
-      }
+      final travel = (centroid - _startCentroid).distance;
+      if (spreadPixels <= tapSlop && travel <= tapSlop) return;
+      // Whichever the fingers are doing more of. Deciding on whichever
+      // crossed a threshold first made most pinches scrolls: the midpoint of
+      // two pinching fingers drifts a few pixels long before their spread
+      // changes by any fixed fraction.
+      _phase = spreadPixels >= travel * 0.5
+          ? _Phase.pinching
+          : _Phase.scrolling;
       // Deliver the movement that decided it, so nothing is lost to the
       // threshold.
       _lastCentroid = _startCentroid;
       _lastSpan = _startSpan;
+    } else if (_phase == _Phase.scrolling &&
+        _startSpan > 0 &&
+        (span / _startSpan - 1).abs() > latePinchSpread &&
+        spreadPixels > tapSlop * 3) {
+      // Began as a scroll, but the fingers have since clearly spread or
+      // closed: a pinch that started with a slide. The spread since the last
+      // scroll step is delivered as the first zoom.
+      _phase = _Phase.pinching;
     }
     if (_phase == _Phase.pinching) {
       final scale = _lastSpan <= 0 ? 1.0 : span / _lastSpan;

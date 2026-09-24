@@ -238,6 +238,57 @@ void main() {
         });
       });
 
+      // A real pinch on a phone: fingers far apart, and the hand drifting
+      // as they spread. The midpoint moves 16px before the spread changes
+      // 12%, which used to lock the gesture into a scroll.
+      test('a pinch that drifts is still a pinch ($mode)', () {
+        run(mode, (a) {
+          t.down(1, const Offset(100, 400));
+          t.down(2, const Offset(500, 400));
+          t.move(1, const Offset(94, 416));
+          t.move(2, const Offset(514, 416));
+          t.move(1, const Offset(60, 420));
+          t.move(2, const Offset(560, 420));
+          t.up(1);
+          t.up(2);
+          expect(log.events, isNotEmpty);
+          expect(log.events.every((e) => e.startsWith('pinch')), isTrue);
+        });
+      });
+
+      test(
+        'a scroll whose fingers breathe a little stays a scroll ($mode)',
+        () {
+          run(mode, (a) {
+            t.down(1, const Offset(100, 400));
+            t.down(2, const Offset(300, 400));
+            t.move(1, const Offset(100, 440));
+            t.move(2, const Offset(304, 440));
+            t.move(1, const Offset(99, 480));
+            t.move(2, const Offset(302, 480));
+            t.up(1);
+            t.up(2);
+            expect(log.events, isNotEmpty);
+            expect(log.events.every((e) => e.startsWith('scroll')), isTrue);
+          });
+        },
+      );
+
+      test('a scroll that becomes a clear pinch zooms ($mode)', () {
+        run(mode, (a) {
+          t.down(1, const Offset(200, 400));
+          t.down(2, const Offset(300, 400));
+          t.move(1, const Offset(200, 440));
+          t.move(2, const Offset(300, 440));
+          t.move(1, const Offset(150, 440));
+          t.move(2, const Offset(350, 440));
+          t.up(1);
+          t.up(2);
+          expect(log.events.first, startsWith('scroll'));
+          expect(log.events.last, 'pinch out');
+        });
+      });
+
       test('three-finger tap ($mode)', () {
         run(mode, (a) {
           t.down(1, const Offset(100, 100));

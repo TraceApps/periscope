@@ -27,7 +27,17 @@ class _AppShellState extends State<AppShell> {
   SessionManager? _sessions;
   int _seenGeneration = 0;
 
+  /// The screens, kept by identity across layouts. Rotating a phone crosses
+  /// the width where the bottom bar gives way to a rail, which puts the body
+  /// somewhere else in the tree; without this key Flutter would rebuild it
+  /// from scratch there, and every open session would reconnect.
+  final GlobalKey _bodyKey = GlobalKey();
+
   static const int _hostsIndex = 0;
+
+  /// A phone in either orientation, as opposed to a tablet or a window.
+  static bool _isPhone(BuildContext context) =>
+      MediaQuery.sizeOf(context).shortestSide < 600;
   static const int _sessionsIndex = 1;
 
   @override
@@ -95,6 +105,7 @@ class _AppShellState extends State<AppShell> {
     // the user glances at settings.
     final count = _sessions?.sessions.length ?? 0;
     final body = PopScope(
+      key: _bodyKey,
       // Back from sessions or settings goes to the hosts, not out of the app.
       canPop: _index == _hostsIndex,
       onPopInvokedWithResult: (didPop, _) {
@@ -107,7 +118,7 @@ class _AppShellState extends State<AppShell> {
           LayoutBuilder(
             builder: (context, box) => SessionsView(
               active: _index == _sessionsIndex,
-              compact: box.maxWidth < 720,
+              compact: box.maxWidth < 720 || _isPhone(context),
               onShowHosts: () => setState(() => _index = _hostsIndex),
             ),
           ),
@@ -159,6 +170,9 @@ class _AppShellState extends State<AppShell> {
           );
         }
         if (fullScreen && inSessions) return Scaffold(body: body);
+        // A phone on its side is wide enough for the rail, but a session
+        // there wants every pixel, as it gets upright.
+        if (inSessions && _isPhone(context)) return Scaffold(body: body);
 
         return Scaffold(
           body: Row(

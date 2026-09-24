@@ -100,14 +100,14 @@ class _Layer extends StatelessWidget {
         excluding: !shown,
         child: ExcludeSemantics(
           excluding: !shown,
-          child: TickerMode(
-            enabled: shown,
-            child: AnimatedOpacity(
-              opacity: shown ? 1 : 0,
-              duration: duration,
-              curve: Tk.ease,
-              child: child,
-            ),
+          // The fade sits outside TickerMode: inside, hiding a layer muted the
+          // very animation that fades it out, so it stayed fully opaque on
+          // top of the one being shown (Settings covering Hosts, say).
+          child: AnimatedOpacity(
+            opacity: shown ? 1 : 0,
+            duration: duration,
+            curve: Tk.ease,
+            child: TickerMode(enabled: shown, child: child),
           ),
         ),
       ),

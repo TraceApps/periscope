@@ -137,23 +137,73 @@ void main() {
     await tester.pump();
 
     const s = SoftKeyboardCapture.sentinel;
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: '${s}hi',
-        selection: TextSelection.collapsed(offset: 6),
-      ),
-    );
-    await tester.pump();
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: '   ',
-        selection: TextSelection.collapsed(offset: 3),
-      ),
-    );
-    await tester.pump();
+    Future<void> ime(String text) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await ime('${s}h');
+    await ime('${s}hi');
+    await ime('${s}h');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump();
 
-    expect(events, <String>['text hi', 'backspace', 'enter']);
+    expect(events, <String>['text h', 'text i', 'backspace', 'enter']);
+    // Let the idle reset run before the test ends.
+    await tester.pump(SoftKeyboardCapture.resetAfter);
+  });
+
+  // The bug behind doubled and dropped letters: the field reset after every
+  // edit, and a keyboard typing faster than that reset reached it sent
+  // updates built on the old text.
+  testWidgets('fast typing is sent once per letter, however the IME lags', (
+    tester,
+  ) async {
+    final events = <String>[];
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SoftKeyboardCapture(
+            focusNode: focus,
+            onText: (t) => events.add('text $t'),
+            onBackspace: () => events.add('backspace'),
+            onEnter: () => events.add('enter'),
+          ),
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await tester.pump();
+
+    const s = SoftKeyboardCapture.sentinel;
+    Future<void> ime(String text) async {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump();
+    }
+
+    for (final t in <String>['h', 'he', 'hel', 'hell', 'hello']) {
+      await ime('$s$t');
+    }
+    // A pause: the field resets. The keyboard's next update still builds on
+    // the text it last knew, as it would if the reset were in flight.
+    await tester.pump(SoftKeyboardCapture.resetAfter);
+    await ime('${s}hello!');
+    // And now on the reset text, as it settles.
+    await ime('$s?');
+
+    expect(events.join(), 'text htext etext ltext ltext otext !text ?');
+    await tester.pump(SoftKeyboardCapture.resetAfter);
   });
 }
