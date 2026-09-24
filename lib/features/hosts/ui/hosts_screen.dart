@@ -23,6 +23,7 @@ import '../../../core/widgets/motion.dart';
 import 'host_card.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
+import 'quick_connect.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -268,6 +269,7 @@ class _HostsScreenState extends State<HostsScreen> {
           if (q.isEmpty) return true;
           return h.label.toLowerCase().contains(q) ||
               h.address.toLowerCase().contains(q) ||
+              '${h.address}:${h.port}'.toLowerCase().contains(q) ||
               h.tags.any((t) => t.toLowerCase().contains(q));
         })
         .toList(growable: false);
@@ -446,6 +448,7 @@ class _HostsScreenState extends State<HostsScreen> {
                               child: _EmptyState(
                                 onAdd: _addHost,
                                 onFind: _findHosts,
+                                onQuick: () => showQuickConnect(context),
                               ),
                             )
                           else ...<Widget>[
@@ -460,7 +463,26 @@ class _HostsScreenState extends State<HostsScreen> {
                                 child: _filterBar(context, all),
                               ),
                             ),
-                            if (hosts.isEmpty)
+                            if (QuickTarget.parse(_search.text) != null)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  pad,
+                                  0,
+                                  pad,
+                                  Tk.s3,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: _QuickConnectTile(
+                                    address: _search.text.trim(),
+                                    onTap: () => showQuickConnect(
+                                      context,
+                                      initial: _search.text.trim(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (hosts.isEmpty &&
+                                QuickTarget.parse(_search.text) == null)
                               SliverFillRemaining(
                                 hasScrollBody: false,
                                 child: _NoMatches(onClear: _clearFilters),
@@ -551,6 +573,12 @@ class _HostsScreenState extends State<HostsScreen> {
         TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
+          // Enter on an address connects to it, as a browser's bar would.
+          onSubmitted: (v) {
+            if (QuickTarget.parse(v) != null) {
+              showQuickConnect(context, initial: v.trim());
+            }
+          },
           decoration: InputDecoration(
             hintText: context.l10n.hostsSearchHint,
             prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
@@ -743,10 +771,15 @@ class _NoMatches extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAdd, required this.onFind});
+  const _EmptyState({
+    required this.onAdd,
+    required this.onFind,
+    required this.onQuick,
+  });
 
   final VoidCallback onAdd;
   final VoidCallback onFind;
+  final VoidCallback onQuick;
 
   @override
   Widget build(BuildContext context) {
@@ -838,8 +871,62 @@ class _EmptyState extends StatelessWidget {
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(context.l10n.hostsAdd),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: onQuick,
+                    icon: const Icon(Icons.near_me_outlined, size: 18),
+                    label: Text(context.l10n.quickTitle),
+                  ),
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Connect to 198.51.100.159": offered above the results when the search text
+/// is an address, so a machine can be reached without adding it first.
+class _QuickConnectTile extends StatelessWidget {
+  const _QuickConnectTile({required this.address, required this.onTap});
+
+  final String address;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Material(
+      color: c.accentMuted,
+      borderRadius: BorderRadius.circular(Tk.radiusLg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Tk.s4),
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.near_me_rounded, color: c.accent),
+              const SizedBox(width: Tk.s3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      context.l10n.quickConnectTo(address),
+                      style: t.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      context.l10n.quickConnectToBody,
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_rounded, color: c.accent),
             ],
           ),
         ),

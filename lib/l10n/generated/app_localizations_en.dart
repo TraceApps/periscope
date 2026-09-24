@@ -130,7 +130,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonDelete => 'Delete';
 
   @override
-  String get hostsSearchHint => 'Search hosts, addresses and tags';
+  String get hostsSearchHint => 'Search, or type an address to connect';
 
   @override
   String get commonClear => 'Clear';
@@ -2282,4 +2282,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get layoutDanish => 'Danish';
+
+  @override
+  String get quickTitle => 'Quick Connect';
+
+  @override
+  String get quickIntro => 'Connect to a machine without adding it first.';
+
+  @override
+  String get quickAddressHint => '192.168.1.20, desk.local:3390, pi@10.0.0.5';
+
+  @override
+  String get quickAddressInvalid =>
+      'Enter a host name or IP address, with a port if it isn\'t the usual one.';
+
+  @override
+  String get quickNeedsUser => 'Enter the account to sign in with.';
+
+  @override
+  String get quickSave => 'Save as a Host';
+
+  @override
+  String get quickSaveBody => 'Keep it in your hosts, with its password.';
+
+  @override
+  String quickConnectTo(String address) {
+    return 'Connect to $address';
+  }
+
+  @override
+  String get quickConnectToBody => 'Without adding it as a host';
 }

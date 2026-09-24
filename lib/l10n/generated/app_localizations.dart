@@ -259,7 +259,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search hosts, addresses and tags'**
+  /// **'Search, or type an address to connect'**
   String get hostsSearchHint;
 
   /// No description provided for @commonClear.
@@ -3945,6 +3945,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Danish'**
   String get layoutDanish;
+
+  /// No description provided for @quickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Connect'**
+  String get quickTitle;
+
+  /// No description provided for @quickIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to a machine without adding it first.'**
+  String get quickIntro;
+
+  /// No description provided for @quickAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'192.168.1.20, desk.local:3390, pi@10.0.0.5'**
+  String get quickAddressHint;
+
+  /// No description provided for @quickAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a host name or IP address, with a port if it isn\'t the usual one.'**
+  String get quickAddressInvalid;
+
+  /// No description provided for @quickNeedsUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the account to sign in with.'**
+  String get quickNeedsUser;
+
+  /// No description provided for @quickSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a Host'**
+  String get quickSave;
+
+  /// No description provided for @quickSaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it in your hosts, with its password.'**
+  String get quickSaveBody;
+
+  /// No description provided for @quickConnectTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to {address}'**
+  String quickConnectTo(String address);
+
+  /// No description provided for @quickConnectToBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Without adding it as a host'**
+  String get quickConnectToBody;
 }
 
 class _AppLocalizationsDelegate

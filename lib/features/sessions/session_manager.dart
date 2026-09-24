@@ -10,11 +10,20 @@ enum SessionKind { desktop, terminal, files }
 
 @immutable
 class OpenSession {
-  const OpenSession({required this.id, required this.host, required this.kind});
+  const OpenSession({
+    required this.id,
+    required this.host,
+    required this.kind,
+    this.password,
+  });
 
   final String id;
   final Host host;
   final SessionKind kind;
+
+  /// A password given for this session only (Quick Connect); saved hosts
+  /// keep theirs in the keychain instead.
+  final String? password;
 }
 
 /// The sessions open at once, as tabs.
@@ -39,12 +48,18 @@ class SessionManager extends ChangeNotifier {
   /// Opens [host] as [kind], or brings forward the tab already showing it:
   /// two terminals to one host are rarely wanted, and a second desktop view of
   /// the same machine never is.
-  OpenSession open(Host host, SessionKind kind) {
+  OpenSession open(Host host, SessionKind kind, {String? password}) {
     final existing = _sessions
         .where((s) => s.host.id == host.id && s.kind == kind)
         .firstOrNull;
     final session =
-        existing ?? OpenSession(id: 's${++_counter}', host: host, kind: kind);
+        existing ??
+        OpenSession(
+          id: 's${++_counter}',
+          host: host,
+          kind: kind,
+          password: password,
+        );
     if (existing == null) _sessions.add(session);
     _selectedId = session.id;
     openedGeneration++;

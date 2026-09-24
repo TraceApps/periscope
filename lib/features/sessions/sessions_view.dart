@@ -108,7 +108,10 @@ class _SessionSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget screen = switch (session.kind) {
-      SessionKind.desktop => RemoteSessionScreen(host: session.host),
+      SessionKind.desktop => RemoteSessionScreen(
+        host: session.host,
+        passwordOverride: session.password,
+      ),
       SessionKind.terminal => SshScreen(host: session.host),
       SessionKind.files => FilesScreen(host: session.host),
     };

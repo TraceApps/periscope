@@ -422,7 +422,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   Future<void> _capturePreview(int textureId) async {
     final previews = _previews;
-    if (previews == null) return;
+    // A Quick Connect session is not kept, so neither is its picture.
+    if (previews == null || _host.id.startsWith('quick:')) return;
     try {
       final shot = await tex.snapshotTexture(
         textureId: textureId,
