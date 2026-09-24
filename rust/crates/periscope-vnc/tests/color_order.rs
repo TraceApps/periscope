@@ -1,11 +1,11 @@
-//! End-to-end colour order check against a real VNC server.
+//! End-to-end color order check against a real VNC server.
 //!
-//! Run with the throwaway solid-red server from `tests/fixtures/vnc-colour`:
+//! Run with the throwaway solid-red server from `tests/fixtures/vnc-color`:
 //!
 //! ```text
-//! docker build -t periscope-vnc-colour crates/periscope-vnc/tests/fixtures/vnc-colour
-//! docker run -d --rm --name periscope-vnc-colour -p 5902:5900 periscope-vnc-colour
-//! cargo test -p periscope-vnc --test colour_order -- --ignored
+//! docker build -t periscope-vnc-color crates/periscope-vnc/tests/fixtures/vnc-color
+//! docker run -d --rm --name periscope-vnc-color -p 5902:5900 periscope-vnc-color
+//! cargo test -p periscope-vnc --test color_order -- --ignored
 //! ```
 //!
 //! Verified to discriminate: requesting `PixelFormat::bgra()` instead of
@@ -52,7 +52,7 @@ impl FrameSink for Capture {
 }
 
 #[tokio::test(flavor = "current_thread")]
-#[ignore = "needs the periscope-vnc-colour docker server on 127.0.0.1:5902"]
+#[ignore = "needs the periscope-vnc-color docker server on 127.0.0.1:5902"]
 async fn a_solid_red_desktop_decodes_as_rgba_red() {
     let sink = Arc::new(Capture::default());
     let config = ConnectionConfig {
@@ -89,7 +89,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
     let (w, h, data) = sink.frame.lock().unwrap().clone();
     assert_eq!((w, h), (640, 480), "unexpected framebuffer size");
 
-    // Report the dominant colour across a coarse grid rather than one pixel,
+    // Report the dominant color across a coarse grid rather than one pixel,
     // so a stray cursor or stipple cannot decide the result on its own.
     let mut counts: std::collections::HashMap<[u8; 3], u32> = Default::default();
     for gy in 1..10 {
@@ -102,7 +102,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         }
     }
     let (dominant, _) = counts.iter().max_by_key(|(_, n)| **n).unwrap();
-    eprintln!("sampled colours: {counts:?}");
+    eprintln!("sampled colors: {counts:?}");
     let px = &dominant[..];
     assert_eq!(
         &px[..3],
@@ -118,7 +118,7 @@ fn in_fixture(script: &str) -> String {
             "exec",
             "-e",
             "DISPLAY=:0",
-            "periscope-vnc-colour",
+            "periscope-vnc-color",
             "sh",
             "-c",
             script,
@@ -129,7 +129,7 @@ fn in_fixture(script: &str) -> String {
 }
 
 #[tokio::test(flavor = "current_thread")]
-#[ignore = "needs the periscope-vnc-colour docker server on 127.0.0.1:5902"]
+#[ignore = "needs the periscope-vnc-color docker server on 127.0.0.1:5902"]
 async fn clipboard_text_travels_both_ways() {
     let config = ConnectionConfig {
         host: "127.0.0.1".to_owned(),

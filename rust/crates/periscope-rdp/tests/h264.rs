@@ -50,8 +50,8 @@ fn a_real_h264_frame_decodes_to_rgba_red() {
     assert_eq!((frame.width(), frame.height()), (64, 48));
 
     // YUV 4:2:0 is lossy; red comes back close to, not exactly, 255/0/0.
-    let centre = ((24 * 64 + 32) * 4) as usize;
-    let px = &frame.data()[centre..centre + 4];
+    let center = ((24 * 64 + 32) * 4) as usize;
+    let px = &frame.data()[center..center + 4];
     assert!(
         px[0] > 200 && px[1] < 60 && px[2] < 60,
         "expected red in RGBA order, got {px:?}"

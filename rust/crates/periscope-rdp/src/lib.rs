@@ -69,7 +69,7 @@ pub enum RdpUpdate {
     Monitors(Vec<MonitorRect>),
 }
 
-/// Input travelling from the UI to the server.
+/// Input traveling from the UI to the server.
 ///
 /// Keys are PS/2 set 1 scancodes, which is what RDP carries, with extended
 /// keys encoded as `0xE0xx` (the form `ironrdp_input::Scancode::from_u16`
@@ -779,7 +779,7 @@ pub fn cursor_from_pointer(
 ///
 /// IronRDP decodes into one contiguous image, so this is a whole-frame blit
 /// rather than per-rectangle. Tracking damage rectangles is the obvious
-/// optimisation once correctness is established.
+/// optimization once correctness is established.
 fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>) {
     // Always the image's own dimensions: the stride of `data()` is derived
     // from them, so passing any other width would shear every row.
@@ -790,12 +790,12 @@ fn present(image: &DecodedImage, sink: &Arc<dyn FrameSink>) {
 /// tolerant of the colon-separated form people paste from `openssl`.
 pub fn certificate_matches(pin: Option<&str>, certificate: &ServerCertificate) -> bool {
     let Some(pin) = pin else { return false };
-    let normalised: String = pin
+    let normalized: String = pin
         .chars()
         .filter(char::is_ascii_hexdigit)
         .map(|c| c.to_ascii_lowercase())
         .collect();
-    normalised == certificate.sha256
+    normalized == certificate.sha256
 }
 
 /// Accepts whichever certificate the server presents, because identity is

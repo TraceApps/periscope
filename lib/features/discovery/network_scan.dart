@@ -277,7 +277,7 @@ class NetworkScanner {
   final m = RegExp(r'^(.+?) \[([0-9a-fA-F:]{17})\]\._workstation\._tcp')
       .firstMatch(domainName);
   if (m == null) return null;
-  final mac = normaliseMac(m.group(2)!);
+  final mac = normalizeMac(m.group(2)!);
   return mac == null ? null : (m.group(1)!, mac);
 }
 

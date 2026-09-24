@@ -187,7 +187,7 @@ class ActiveForward extends ChangeNotifier {
       await sub.cancel();
       // Not remote.close(): that sends the cancel request without awaiting
       // it, so closing the connection straight afterwards leaves an error
-      // nothing can catch. A connection that is already gone has cancelled
+      // nothing can catch. A connection that is already gone has canceled
       // the forward anyway.
       try {
         await client.cancelForwardRemote(remote);

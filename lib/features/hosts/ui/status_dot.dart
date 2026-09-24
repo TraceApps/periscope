@@ -5,7 +5,7 @@ import '../model/host.dart';
 
 /// Reachability indicator.
 ///
-/// Colour alone is not the signal. Each state also has a distinct shape, so it
+/// Color alone is not the signal. Each state also has a distinct shape, so it
 /// stays readable for anyone who cannot separate green from amber, and at a
 /// glance on a phone in daylight:
 ///

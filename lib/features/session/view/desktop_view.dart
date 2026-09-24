@@ -87,7 +87,7 @@ class DesktopView {
     zoomAt(zoom / _zoom, focal ?? _area.center(Offset.zero));
   }
 
-  /// Frames [region] (in remote pixels) as large as the area allows, centred,
+  /// Frames [region] (in remote pixels) as large as the area allows, centered,
   /// for looking at one monitor of a desktop that spans several.
   void showRegion(Rect region) {
     if (region.isEmpty || _area.isEmpty) return;
@@ -137,7 +137,7 @@ class DesktopView {
     );
   }
 
-  /// A desktop smaller than the area is centred; a larger one may not be
+  /// A desktop smaller than the area is centered; a larger one may not be
   /// dragged so far that empty space shows beside it.
   void _clamp() {
     final content = _remote * scale;

@@ -56,7 +56,7 @@ impl PayloadProvider<BoxedPixelData> for FrameProvider {
         self.rasterized.fetch_add(1, Ordering::Relaxed);
         // One copy remains here because `SimplePixelData` takes ownership.
         // It is a plain memcpy inside Rust, not an FFI crossing. Replacing it
-        // with a buffer swap is the next optimisation if profiling asks for it.
+        // with a buffer swap is the next optimization if profiling asks for it.
         SimplePixelData::new_boxed(frame.width, frame.height, frame.data.clone())
     }
 }

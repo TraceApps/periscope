@@ -1,4 +1,4 @@
-# Throwaway VNC server with a solid red desktop, for the colour-order and
+# Throwaway VNC server with a solid red desktop, for the color-order and
 # clipboard tests. xclip and xprop let the clipboard test set the X selection
 # and read the cut buffer.
 FROM alpine:3.21

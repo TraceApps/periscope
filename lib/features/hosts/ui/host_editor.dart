@@ -137,7 +137,7 @@ class _HostEditorState extends State<_HostEditor> {
           port: int.parse(_port.text),
           username: _username.text.trim(),
           clearUsername: _username.text.trim().isEmpty,
-          macAddress: normaliseMac(_mac.text),
+          macAddress: normalizeMac(_mac.text),
           clearMac: _mac.text.trim().isEmpty,
           authMode: _authMode,
           tags: tags,
@@ -301,7 +301,7 @@ class _HostEditorState extends State<_HostEditor> {
                   ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) return null;
-                    return normaliseMac(v) == null
+                    return normalizeMac(v) == null
                         ? 'Needs 12 hex digits'
                         : null;
                   },

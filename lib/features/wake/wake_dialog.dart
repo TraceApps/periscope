@@ -204,7 +204,7 @@ class _WakeDialogState extends State<_WakeDialog>
   }
 }
 
-/// Rings expanding from the centre, like a sonar ping, for as long as the
+/// Rings expanding from the center, like a sonar ping, for as long as the
 /// wait is live; one still ring once it has ended.
 class _BeaconPainter extends CustomPainter {
   _BeaconPainter({
@@ -219,19 +219,19 @@ class _BeaconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final centre = size.center(Offset.zero);
+    final center = size.center(Offset.zero);
     final maxR = math.min(size.width, size.height) / 2;
     const inner = 30.0;
 
     canvas.drawCircle(
-      centre,
+      center,
       inner,
       Paint()..color = color.withValues(alpha: 0.14),
     );
 
     if (!active) {
       canvas.drawCircle(
-        centre,
+        center,
         inner,
         Paint()
           ..color = color.withValues(alpha: 0.6)
@@ -245,7 +245,7 @@ class _BeaconPainter extends CustomPainter {
       final t = (progress + i / 3) % 1.0;
       final r = inner + (maxR - inner) * Curves.easeOut.transform(t);
       canvas.drawCircle(
-        centre,
+        center,
         r,
         Paint()
           ..color = color.withValues(alpha: (1 - t) * 0.55)

@@ -38,9 +38,9 @@ enum _Section {
     Icons.touch_app_outlined,
     'Trackpad, pointer speed and keys',
   ),
-  terminal('Terminal', Icons.terminal_rounded, 'Colours and font size'),
+  terminal('Terminal', Icons.terminal_rounded, 'Colors and font size'),
   security('Security', Icons.shield_outlined, 'SSH keys and trusted servers'),
-  about('About', Icons.info_outline, 'Version, engine and licences');
+  about('About', Icons.info_outline, 'Version, engine and licenses');
 
   const _Section(this.title, this.icon, this.summary);
 
@@ -409,7 +409,7 @@ class _SectionBody extends StatelessWidget {
           subtitle: switch (s.quality) {
             QualityPreset.auto => 'Chosen from the connection.',
             QualityPreset.best =>
-              'Full colour and effects, for a fast network.',
+              'Full color and effects, for a fast network.',
             QualityPreset.balanced =>
               'Wallpaper and animations off, for everyday use.',
             QualityPreset.bandwidth =>
@@ -516,7 +516,7 @@ class _SectionBody extends StatelessWidget {
     final c = PsColors.of(context);
     return <Widget>[
       SettingsGroup(
-        title: 'Colours',
+        title: 'Colors',
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.all(Tk.s4),
@@ -672,7 +672,7 @@ class _SectionBody extends StatelessWidget {
           ),
           SettingsLink(
             icon: Icons.description_outlined,
-            title: 'Open Source Licences',
+            title: 'Open Source Licenses',
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'Periscope',
@@ -877,7 +877,7 @@ class _AccentPicker extends StatelessWidget {
         _Swatch(
           color: null,
           selected: false,
-          tooltip: 'Custom Colour',
+          tooltip: 'Custom Color',
           onTap: () async {
             final picked = await showDialog<Color>(
               context: context,
@@ -962,7 +962,7 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// Picks any colour by hue, saturation and brightness.
+/// Picks any color by hue, saturation and brightness.
 class _CustomColorDialog extends StatefulWidget {
   const _CustomColorDialog({required this.initial});
 
@@ -1070,7 +1070,7 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(color),
-          child: const Text('Use Colour'),
+          child: const Text('Use Color'),
         ),
       ],
     );

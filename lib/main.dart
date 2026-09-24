@@ -140,7 +140,7 @@ Widget _startupScreen() {
   return const AppShell();
 }
 
-/// The bundled fonts' licences, for the licence page.
+/// The bundled fonts' licenses, for the license page.
 Stream<LicenseEntry> _fontLicenses() async* {
   for (final (family, file) in <(String, String)>[
     ('Inter', 'assets/fonts/Inter-OFL.txt'),

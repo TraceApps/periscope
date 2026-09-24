@@ -4,7 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 
 /// Moves a finished download to where the user wants it. Resolves to a
-/// description of where it went, or null if they cancelled.
+/// description of where it went, or null if they canceled.
 ///
 /// Desktop platforms ask with a save dialog. Android has none, so the file
 /// goes to Downloads through the platform side (see MainActivity).

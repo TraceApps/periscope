@@ -33,7 +33,7 @@ void main() {
       expect(host.port, 33892);
       expect(host.protocol, Protocol.rdp);
       expect(host.tags, <String>['homelab']);
-      // Normalised on the way in, so every consumer sees one form.
+      // Normalized on the way in, so every consumer sees one form.
       expect(host.macAddress, '00:00:5e:00:53:11');
     });
 

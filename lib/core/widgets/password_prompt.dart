@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'password_field.dart';
 
-/// Asks for a password or passphrase. Resolves null when cancelled.
+/// Asks for a password or passphrase. Resolves null when canceled.
 Future<String?> promptPassword(
   BuildContext context, {
   required String title,

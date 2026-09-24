@@ -48,7 +48,7 @@ xterm.TerminalTheme _theme({
   );
 }
 
-/// The colours for [t]. The established schemes use their published
+/// The colors for [t]. The established schemes use their published
 /// palettes; Periscope's own follows the app's.
 xterm.TerminalTheme terminalColors(
   TerminalTheme t, {
@@ -217,7 +217,7 @@ xterm.TerminalTheme terminalColors(
   ),
 };
 
-/// A few lines of a shell session in [theme]'s colours, for choosing one.
+/// A few lines of a shell session in [theme]'s colors, for choosing one.
 class TerminalSample extends StatelessWidget {
   const TerminalSample({
     required this.theme,

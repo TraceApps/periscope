@@ -88,7 +88,7 @@ class Host {
   final int port;
   final String? username;
 
-  /// Needed for Wake-on-LAN. Stored normalised as lowercase colon-separated.
+  /// Needed for Wake-on-LAN. Stored normalized as lowercase colon-separated.
   final String? macAddress;
 
   final AuthMode authMode;
@@ -244,10 +244,10 @@ class Resolution {
   int get hashCode => Object.hash(width, height);
 }
 
-/// Normalises the many ways people write a MAC address into
+/// Normalizes the many ways people write a MAC address into
 /// `aa:bb:cc:dd:ee:ff`. Accepts colons, hyphens, dots or nothing at all.
 /// Returns null when the input is not twelve hex digits.
-String? normaliseMac(String input) {
+String? normalizeMac(String input) {
   final hex = input.replaceAll(RegExp(r'[^0-9a-fA-F]'), '').toLowerCase();
   if (hex.length != 12) return null;
   final parts = <String>[

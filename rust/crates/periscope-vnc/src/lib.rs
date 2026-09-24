@@ -25,7 +25,7 @@ pub enum VncUpdate {
     Error(String),
 }
 
-/// Input travelling the other way, from the UI to the server.
+/// Input traveling the other way, from the UI to the server.
 #[derive(Debug, Clone)]
 pub enum VncInput {
     PointerMove {

@@ -24,7 +24,7 @@ enum ScalingMode {
 /// The trade between picture and bandwidth for RDP.
 enum QualityPreset { auto, best, balanced, bandwidth }
 
-/// Colours for the SSH terminal.
+/// Colors for the SSH terminal.
 enum TerminalTheme {
   periscope,
   midnight,

@@ -35,7 +35,7 @@ abstract interface class TouchActions {
   /// Two fingers pinching. [scale] is relative to the previous call.
   void pinch(double scale, Offset focal, Offset focalDelta);
 
-  /// A long press has been recognised; the user should feel it.
+  /// A long press has been recognized; the user should feel it.
   void longPressArmed();
 
   void threeFingerTap();
@@ -223,15 +223,15 @@ class TouchInterpreter {
     _lastSpan = span;
   }
 
-  void up(int pointer) => _lift(pointer, cancelled: false);
+  void up(int pointer) => _lift(pointer, canceled: false);
 
-  void cancel(int pointer) => _lift(pointer, cancelled: true);
+  void cancel(int pointer) => _lift(pointer, canceled: true);
 
-  void _lift(int pointer, {required bool cancelled}) {
+  void _lift(int pointer, {required bool canceled}) {
     final touch = _touches.remove(pointer);
     if (touch == null) return;
 
-    if (cancelled) {
+    if (canceled) {
       _cancelLongPress();
       _releaseLeft();
       _phase = _touches.isEmpty ? _Phase.idle : _Phase.ignoring;

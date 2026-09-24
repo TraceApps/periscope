@@ -140,12 +140,12 @@ impl RdpServerDisplayUpdates for OneFrame {
             1 => {
                 let (w, h) = self.size;
                 // BgrA32 lays bytes out as B, G, R, A: red is [0, 0, 255, 255].
-                let colour = if self.size == (WIDTH, HEIGHT) {
+                let color = if self.size == (WIDTH, HEIGHT) {
                     [0, 0, 255, 255]
                 } else {
                     [0, 255, 0, 255]
                 };
-                Ok(Some(solid(w, h, colour)))
+                Ok(Some(solid(w, h, color)))
             }
             2 => {
                 let blue = [255u8, 0, 0, 255];
@@ -255,7 +255,7 @@ impl FrameSink for Capture {
 }
 
 impl Capture {
-    fn centre_pixel(&self) -> [u8; 4] {
+    fn center_pixel(&self) -> [u8; 4] {
         let (w, h) = *self.size.lock().unwrap();
         let i = ((usize::from(h) / 2) * usize::from(w) + usize::from(w) / 2) * 4;
         let p = self.pixels.lock().unwrap();
@@ -466,7 +466,7 @@ impl RdpsndServerHandler for Tone {
         tokio::task::spawn_local(async move {
             let mut ts = 0u32;
             // 20 ms of stereo 16-bit at 44.1 kHz: 882 frames, every sample
-            // 0x1234 so the client side can recognise it.
+            // 0x1234 so the client side can recognize it.
             let block: Vec<u8> = std::iter::repeat_n([0x34u8, 0x12], 882 * 2)
                 .flatten()
                 .collect();
@@ -682,8 +682,8 @@ fn renders_red_and_delivers_input() {
         prompts[0].subject
     );
 
-    let centre = client.capture.centre_pixel();
-    assert_eq!(&centre[..3], &[255, 0, 0], "expected red, got {centre:?}");
+    let center = client.capture.center_pixel();
+    assert_eq!(&center[..3], &[255, 0, 0], "expected red, got {center:?}");
 
     tx.send(RdpInput::PointerMove { x: 100, y: 50 }).unwrap();
     tx.send(RdpInput::Button {
@@ -922,10 +922,10 @@ fn a_resize_request_reaches_the_server_and_the_desktop_follows() {
     assert!(
         wait_for(Duration::from_secs(10), || {
             let (w, _) = *client.capture.size.lock().unwrap();
-            w == 800 && client.capture.centre_pixel()[..3] == [0, 255, 0]
+            w == 800 && client.capture.center_pixel()[..3] == [0, 255, 0]
         }),
-        "no green frame at the new size; centre {:?}, size {:?}, commits {}",
-        client.capture.centre_pixel(),
+        "no green frame at the new size; center {:?}, size {:?}, commits {}",
+        client.capture.center_pixel(),
         client.capture.size.lock().unwrap(),
         client.capture.commits.lock().unwrap()
     );

@@ -90,7 +90,7 @@ class MarkPainter extends CustomPainter {
       );
     }
 
-    // The arcs make the glyph right-heavy; shift it to sit optically centred.
+    // The arcs make the glyph right-heavy; shift it to sit optically centered.
     canvas.translate(-5, 1);
 
     final stroke = Paint()
@@ -121,7 +121,7 @@ class MarkPainter extends CustomPainter {
 
     // Sonar arcs from the lens. Still, the inner one is stronger; pulsing,
     // each travels outward and fades.
-    const centre = Offset(62, 30);
+    const center = Offset(62, 30);
     const sweep = math.pi / 2.4;
     final arcs = pulse == null
         ? const <(double, double)>[(15, 0.95), (24, 0.55)]
@@ -134,7 +134,7 @@ class MarkPainter extends CustomPainter {
           ];
     for (final (r, a) in arcs) {
       canvas.drawArc(
-        Rect.fromCircle(center: centre, radius: r),
+        Rect.fromCircle(center: center, radius: r),
         -sweep / 2,
         sweep,
         false,

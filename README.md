@@ -114,13 +114,13 @@ their environment variable is set.
 | Fixture | Used by | Run |
 |---|---|---|
 | `test/fixtures/sshd` | SSH keys, SFTP, port forwarding | `PERISCOPE_SSHD=127.0.0.1:2222` |
-| `rust/crates/periscope-vnc/tests/fixtures/vnc-colour` | VNC colour order, clipboard | `cargo test -p periscope-vnc -- --ignored` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-color` | VNC color order, clipboard | `cargo test -p periscope-vnc -- --ignored` |
 | IronRDP's own server, in process | RDP everything | `cargo test -p periscope-rdp` |
 
 The SSH fixture enables `AllowTcpForwarding`, which Alpine's default
 `sshd_config` turns off. For the Connect Through test, put both containers on
 one Docker network, publish only sshd, and set
-`PERISCOPE_TUNNEL_TARGET=periscope-vnc-colour:5900`.
+`PERISCOPE_TUNNEL_TARGET=periscope-vnc-color:5900`.
 
 ## Testing a session without the UI
 
@@ -145,12 +145,12 @@ PERISCOPE_RDP_TEST=host:3389 PERISCOPE_TEST_USER=user \
 after pixels have actually been decoded and committed, so it distinguishes a
 working session from a handshake that succeeded and delivered nothing.
 
-## Colour order
+## Color order
 
 The texture layer (`irondash_texture`) is RGBA on every platform, so both
 backends produce RGBA directly: VNC asks the server for it and RDP decodes into
 it. They once produced BGRA, which swapped red and blue on every frame and was
-invisible to every unit test. `crates/periscope-vnc/tests/colour_order.rs`
+invisible to every unit test. `crates/periscope-vnc/tests/color_order.rs`
 guards it against a solid-red VNC server and is verified to fail under the old
 format.
 
@@ -167,7 +167,7 @@ round trip, meaning every connection over a VPN.
 The minimum is Android 8.0 (API 26). Remote audio plays through AAudio, which
 the NDK only ships from that level, so the Rust library does not link below it.
 Two further fixes live in the build rather than the code: cpal reaches Java
-through `ndk-context`, which nothing in a Flutter app initialises, so the
+through `ndk-context`, which nothing in a Flutter app initializes, so the
 bridge does it the first time it has an engine handle
 (`crates/periscope-api/src/android.rs`); and the vendored cargokit exports
 `ANDROID_NDK_ROOT` so CMake-built C dependencies such as libopus can find the
@@ -184,7 +184,7 @@ cargokit sets `OPENH264_NO_ASM` for the `i686-linux-android` target only (the
 x86 emulator); OpenH264's build script does not track that variable, so after
 changing it, delete `build/periscope_api/build/i686-linux-android`.
 
-Cisco's patent licence for H.264 covers only the OpenH264 binaries Cisco
+Cisco's patent license for H.264 covers only the OpenH264 binaries Cisco
 distributes, not builds from source. Distributing Periscope with H.264
 compiled in is a decision to make knowingly; the `openh264-libloading`
 feature of `ironrdp-egfx` is the alternative, loading Cisco's binary at run
@@ -199,6 +199,6 @@ flutter test
 cd rust && cargo check
 ```
 
-## Licence
+## License
 
 AGPL-3.0-only.

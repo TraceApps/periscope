@@ -131,7 +131,7 @@ pub trait Session: Send {
 
 /// Pluggable video decode, so H.264 can be added per platform later without
 /// touching the protocol crates. krdp negotiates RemoteFX Progressive by
-/// default, so AVC is an optimisation for Windows and AVD hosts, not a
+/// default, so AVC is an optimization for Windows and AVD hosts, not a
 /// prerequisite.
 pub trait VideoDecoder: Send {
     fn decode(&mut self, payload: &[u8]) -> anyhow::Result<Option<Frame>>;

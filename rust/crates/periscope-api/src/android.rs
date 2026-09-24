@@ -10,7 +10,7 @@ static APP_CONTEXT: OnceLock<jni::objects::GlobalRef> = OnceLock::new();
 /// Gives ndk-context the JavaVM and the application Context.
 ///
 /// cpal's AAudio backend calls into Java through ndk-context to read the
-/// output buffer size, and panics when it was never initialised. That panic
+/// output buffer size, and panics when it was never initialized. That panic
 /// would land on a session thread the first time a server sent sound, ending
 /// the session with no explanation. Must run on the platform thread, which
 /// `get_activity` requires.
@@ -50,6 +50,6 @@ pub(crate) fn init_ndk_context(engine_handle: i64) {
         Ok(())
     })();
     if let Err(e) = result {
-        tracing::warn!("could not initialise ndk-context, remote audio will be unavailable: {e}");
+        tracing::warn!("could not initialize ndk-context, remote audio will be unavailable: {e}");
     }
 }

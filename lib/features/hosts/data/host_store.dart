@@ -93,7 +93,7 @@ class HostStore extends ChangeNotifier {
       protocol: protocol,
       port: port ?? protocol.defaultPort,
       username: (username ?? '').trim().isEmpty ? null : username!.trim(),
-      macAddress: macAddress == null ? null : normaliseMac(macAddress),
+      macAddress: macAddress == null ? null : normalizeMac(macAddress),
       authMode: authMode,
       tags: tags,
       sshKeyId: sshKeyId,

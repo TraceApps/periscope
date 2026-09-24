@@ -11,8 +11,8 @@ import 'status_dot.dart';
 /// What a host card can do, beyond connecting.
 enum HostAction { wake, files, tunnels, edit, duplicate, delete }
 
-/// Status as a word as well as a colour, for anyone who cannot tell the
-/// colours apart and for everyone at a glance.
+/// Status as a word as well as a color, for anyone who cannot tell the
+/// colors apart and for everyone at a glance.
 class StatusPill extends StatelessWidget {
   const StatusPill({required this.status, this.onImage = false, super.key});
 

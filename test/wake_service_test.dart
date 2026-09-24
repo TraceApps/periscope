@@ -56,15 +56,15 @@ void main() {
     });
   });
 
-  group('mac normalisation', () {
+  group('mac normalization', () {
     test('canonicalises to lowercase colon form', () {
-      expect(normaliseMac('2C-F0-5D-0E-37-16'), '00:00:5e:00:53:11');
-      expect(normaliseMac('2cf05d0e3716'), '00:00:5e:00:53:11');
+      expect(normalizeMac('2C-F0-5D-0E-37-16'), '00:00:5e:00:53:11');
+      expect(normalizeMac('2cf05d0e3716'), '00:00:5e:00:53:11');
     });
 
     test('returns null when it is not a MAC', () {
-      expect(normaliseMac('nope'), isNull);
-      expect(normaliseMac('2c:f0:5d:0e:37'), isNull);
+      expect(normalizeMac('nope'), isNull);
+      expect(normalizeMac('2c:f0:5d:0e:37'), isNull);
     });
   });
 

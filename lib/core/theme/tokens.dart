@@ -39,7 +39,7 @@ abstract final class Tk {
   static const double maxContentWidth = 1120;
 }
 
-/// Semantic colours. Defined per brightness so neither theme is an
+/// Semantic colors. Defined per brightness so neither theme is an
 /// afterthought, and resolved through [PsColors.of] rather than read directly.
 @immutable
 class PsColors extends ThemeExtension<PsColors> {

@@ -160,7 +160,7 @@ class _SshScreenState extends State<SshScreen> {
         }
         final entered = await _promptPassword();
         if (entered == null) {
-          _status('Cancelled');
+          _status('Canceled');
           return;
         }
         if (mounted) await _connect(passwordOverride: entered);

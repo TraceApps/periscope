@@ -268,7 +268,7 @@ void main() {
         },
       );
 
-      test('a cancelled drag still releases the button ($mode)', () {
+      test('a canceled drag still releases the button ($mode)', () {
         run(mode, (a) {
           t.down(1, const Offset(10, 10));
           a.elapse(ms * 500);
