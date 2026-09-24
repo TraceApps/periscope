@@ -56,6 +56,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEvent dco_decode_bridge_event(dynamic raw);
 
   @protected
+  BridgeMonitor dco_decode_bridge_monitor(dynamic raw);
+
+  @protected
   BridgeProtocol dco_decode_bridge_protocol(dynamic raw);
 
   @protected
@@ -72,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<BridgeMonitor> dco_decode_list_bridge_monitor(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -138,6 +144,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEvent sse_decode_bridge_event(SseDeserializer deserializer);
 
   @protected
+  BridgeMonitor sse_decode_bridge_monitor(SseDeserializer deserializer);
+
+  @protected
   BridgeProtocol sse_decode_bridge_protocol(SseDeserializer deserializer);
 
   @protected
@@ -154,6 +163,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<BridgeMonitor> sse_decode_list_bridge_monitor(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -231,6 +245,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bridge_event(BridgeEvent self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bridge_monitor(BridgeMonitor self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bridge_protocol(
     BridgeProtocol self,
     SseSerializer serializer,
@@ -250,6 +267,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_bridge_monitor(
+    List<BridgeMonitor> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);

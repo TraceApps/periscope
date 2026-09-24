@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -97,6 +97,10 @@ sealed class BridgeEvent with _$BridgeEvent {
   /// The server rang the bell.
   const factory BridgeEvent.bell() = BridgeEvent_Bell;
 
+  /// The monitors the remote desktop is made of, left to right.
+  const factory BridgeEvent.monitors({required List<BridgeMonitor> monitors}) =
+      BridgeEvent_Monitors;
+
   /// The server's certificate is not the pinned one. The session is paused
   /// before sending credentials until Dart answers with
   /// `answer_rdp_certificate`.
@@ -109,6 +113,35 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// What was pinned before; `None` on first contact.
     String? previous,
   }) = BridgeEvent_Certificate;
+}
+
+/// One remote monitor, in desktop pixels.
+class BridgeMonitor {
+  final int x;
+  final int y;
+  final int width;
+  final int height;
+
+  const BridgeMonitor({
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  int get hashCode =>
+      x.hashCode ^ y.hashCode ^ width.hashCode ^ height.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeMonitor &&
+          runtimeType == other.runtimeType &&
+          x == other.x &&
+          y == other.y &&
+          width == other.width &&
+          height == other.height;
 }
 
 /// Which backend to open a session with.

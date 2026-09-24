@@ -87,6 +87,20 @@ class DesktopView {
     zoomAt(zoom / _zoom, focal ?? _area.center(Offset.zero));
   }
 
+  /// Frames [region] (in remote pixels) as large as the area allows, centred,
+  /// for looking at one monitor of a desktop that spans several.
+  void showRegion(Rect region) {
+    if (region.isEmpty || _area.isEmpty) return;
+    final fit = fitScale;
+    final wanted = math.min(
+      _area.width / (region.width * fit),
+      _area.height / (region.height * fit),
+    );
+    _zoom = wanted.clamp(_minZoom, maxZoom);
+    _origin = _area.center(Offset.zero) - region.center * scale;
+    _clamp();
+  }
+
   void panBy(Offset delta) {
     _origin += delta;
     _clamp();

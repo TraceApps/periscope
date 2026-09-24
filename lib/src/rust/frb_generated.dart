@@ -1164,6 +1164,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 11:
         return BridgeEvent_Bell();
       case 12:
+        return BridgeEvent_Monitors(
+          monitors: dco_decode_list_bridge_monitor(raw[1]),
+        );
+      case 13:
         return BridgeEvent_Certificate(
           sha256: dco_decode_String(raw[1]),
           subject: dco_decode_String(raw[2]),
@@ -1174,6 +1178,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  BridgeMonitor dco_decode_bridge_monitor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return BridgeMonitor(
+      x: dco_decode_u_32(arr[0]),
+      y: dco_decode_u_32(arr[1]),
+      width: dco_decode_u_32(arr[2]),
+      height: dco_decode_u_32(arr[3]),
+    );
   }
 
   @protected
@@ -1210,6 +1228,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<BridgeMonitor> dco_decode_list_bridge_monitor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_bridge_monitor).toList();
   }
 
   @protected
@@ -1412,6 +1436,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 11:
         return BridgeEvent_Bell();
       case 12:
+        var var_monitors = sse_decode_list_bridge_monitor(deserializer);
+        return BridgeEvent_Monitors(monitors: var_monitors);
+      case 13:
         var var_sha256 = sse_decode_String(deserializer);
         var var_subject = sse_decode_String(deserializer);
         var var_issuer = sse_decode_String(deserializer);
@@ -1427,6 +1454,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  BridgeMonitor sse_decode_bridge_monitor(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_x = sse_decode_u_32(deserializer);
+    var var_y = sse_decode_u_32(deserializer);
+    var var_width = sse_decode_u_32(deserializer);
+    var var_height = sse_decode_u_32(deserializer);
+    return BridgeMonitor(
+      x: var_x,
+      y: var_y,
+      width: var_width,
+      height: var_height,
+    );
   }
 
   @protected
@@ -1468,6 +1510,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <String>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<BridgeMonitor> sse_decode_list_bridge_monitor(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeMonitor>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_monitor(deserializer));
     }
     return ans_;
   }
@@ -1708,6 +1764,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(10, serializer);
       case BridgeEvent_Bell():
         sse_encode_i_32(11, serializer);
+      case BridgeEvent_Monitors(monitors: final monitors):
+        sse_encode_i_32(12, serializer);
+        sse_encode_list_bridge_monitor(monitors, serializer);
       case BridgeEvent_Certificate(
         sha256: final sha256,
         subject: final subject,
@@ -1715,13 +1774,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         notAfter: final notAfter,
         previous: final previous,
       ):
-        sse_encode_i_32(12, serializer);
+        sse_encode_i_32(13, serializer);
         sse_encode_String(sha256, serializer);
         sse_encode_String(subject, serializer);
         sse_encode_String(issuer, serializer);
         sse_encode_String(notAfter, serializer);
         sse_encode_opt_String(previous, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_bridge_monitor(BridgeMonitor self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.x, serializer);
+    sse_encode_u_32(self.y, serializer);
+    sse_encode_u_32(self.width, serializer);
+    sse_encode_u_32(self.height, serializer);
   }
 
   @protected
@@ -1763,6 +1831,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_bridge_monitor(
+    List<BridgeMonitor> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_monitor(item, serializer);
     }
   }
 

@@ -32,7 +32,10 @@ use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
 mod clipboard;
+mod monitors;
 use clipboard::{ClipAction, ClipShared, TextClipboard};
+pub use monitors::MonitorRect;
+use monitors::{EgfxHandler, MonitorTracker};
 use std::sync::Mutex;
 
 /// Decode straight into the byte order the texture layer wants.
@@ -62,6 +65,8 @@ pub enum RdpUpdate {
         width: u16,
         height: u16,
     },
+    /// The monitors the desktop is made of, when the server says.
+    Monitors(Vec<MonitorRect>),
 }
 
 /// Input travelling from the UI to the server.
@@ -311,15 +316,31 @@ pub fn run_session_with_audio<F, T>(
     on_update(RdpUpdate::Connecting);
 
     let clip = Arc::new(Mutex::new(ClipShared::default()));
+    let monitors = Arc::new(Mutex::new(MonitorTracker::default()));
 
-    match connect(config, &mut on_update, &mut trust, clip.clone(), audio) {
+    match connect(
+        config,
+        &mut on_update,
+        &mut trust,
+        clip.clone(),
+        audio,
+        monitors.clone(),
+    ) {
         Ok((result, framed)) => {
             let width = result.desktop_size.width;
             let height = result.desktop_size.height;
             sink.resize(width, height);
             on_update(RdpUpdate::Connected { width, height });
 
-            if let Err(e) = pump(result, framed, sink, &mut on_update, input, &clip) {
+            if let Err(e) = pump(
+                result,
+                framed,
+                sink,
+                &mut on_update,
+                input,
+                &clip,
+                &monitors,
+            ) {
                 on_update(RdpUpdate::Disconnected(Some(e)));
             } else {
                 on_update(RdpUpdate::Disconnected(None));
@@ -342,6 +363,7 @@ fn connect<F, T>(
     trust: &mut T,
     clip: Arc<Mutex<ClipShared>>,
     audio: Option<AudioHandler>,
+    monitors: Arc<Mutex<MonitorTracker>>,
 ) -> Result<(ConnectionResult, UpgradedFramed), String>
 where
     F: FnMut(RdpUpdate),
@@ -372,11 +394,9 @@ where
 
     // EGFX: advertise the flag and back it with a processor. Doing only the
     // first gives a blank desktop; doing neither is refused by krdp.
-    struct EgfxHandler;
-    impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {}
     let drdynvc = ironrdp_dvc::DrdynvcClient::new()
         .with_dynamic_channel(ironrdp_egfx::client::GraphicsPipelineClient::new(
-            Box::new(EgfxHandler),
+            Box::new(EgfxHandler(monitors)),
             None,
         ))
         // Lets the desktop follow the window: resize requests go over this.
@@ -446,6 +466,7 @@ fn pump<F>(
     on_update: &mut F,
     input: std::sync::mpsc::Receiver<RdpInput>,
     clip: &Arc<Mutex<ClipShared>>,
+    monitors: &Arc<Mutex<MonitorTracker>>,
 ) -> Result<(), String>
 where
     F: FnMut(RdpUpdate),
@@ -563,6 +584,10 @@ where
                 // Channel not ready yet, or the server has none: keep it.
                 None => {}
             }
+        }
+
+        if let Some(layout) = monitors.lock().unwrap().take_changed() {
+            on_update(RdpUpdate::Monitors(layout));
         }
 
         // Clipboard work queued by the channel backend, or by a local copy.

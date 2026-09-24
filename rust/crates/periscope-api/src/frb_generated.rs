@@ -1064,6 +1064,13 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 return crate::api::session::BridgeEvent::Bell;
             }
             12 => {
+                let mut var_monitors =
+                    <Vec<crate::api::session::BridgeMonitor>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::Monitors {
+                    monitors: var_monitors,
+                };
+            }
+            13 => {
                 let mut var_sha256 = <String>::sse_decode(deserializer);
                 let mut var_subject = <String>::sse_decode(deserializer);
                 let mut var_issuer = <String>::sse_decode(deserializer);
@@ -1081,6 +1088,22 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseDecode for crate::api::session::BridgeMonitor {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_x = <u32>::sse_decode(deserializer);
+        let mut var_y = <u32>::sse_decode(deserializer);
+        let mut var_width = <u32>::sse_decode(deserializer);
+        let mut var_height = <u32>::sse_decode(deserializer);
+        return crate::api::session::BridgeMonitor {
+            x: var_x,
+            y: var_y,
+            width: var_width,
+            height: var_height,
+        };
     }
 }
 
@@ -1131,6 +1154,20 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::session::BridgeMonitor> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::session::BridgeMonitor>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -1406,6 +1443,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::CursorDefault => [9.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::CursorHidden => [10.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::Bell => [11.into_dart()].into_dart(),
+            crate::api::session::BridgeEvent::Monitors { monitors } => {
+                [12.into_dart(), monitors.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
                 subject,
@@ -1413,7 +1453,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => [
-                12.into_dart(),
+                13.into_dart(),
                 sha256.into_into_dart().into_dart(),
                 subject.into_into_dart().into_dart(),
                 issuer.into_into_dart().into_dart(),
@@ -1435,6 +1475,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::session::BridgeEvent>
     for crate::api::session::BridgeEvent
 {
     fn into_into_dart(self) -> crate::api::session::BridgeEvent {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeMonitor {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.x.into_into_dart().into_dart(),
+            self.y.into_into_dart().into_dart(),
+            self.width.into_into_dart().into_dart(),
+            self.height.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::BridgeMonitor
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::BridgeMonitor>
+    for crate::api::session::BridgeMonitor
+{
+    fn into_into_dart(self) -> crate::api::session::BridgeMonitor {
         self
     }
 }
@@ -1631,6 +1694,10 @@ impl SseEncode for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::Bell => {
                 <i32>::sse_encode(11, serializer);
             }
+            crate::api::session::BridgeEvent::Monitors { monitors } => {
+                <i32>::sse_encode(12, serializer);
+                <Vec<crate::api::session::BridgeMonitor>>::sse_encode(monitors, serializer);
+            }
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
                 subject,
@@ -1638,7 +1705,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => {
-                <i32>::sse_encode(12, serializer);
+                <i32>::sse_encode(13, serializer);
                 <String>::sse_encode(sha256, serializer);
                 <String>::sse_encode(subject, serializer);
                 <String>::sse_encode(issuer, serializer);
@@ -1649,6 +1716,16 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 unimplemented!("");
             }
         }
+    }
+}
+
+impl SseEncode for crate::api::session::BridgeMonitor {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.x, serializer);
+        <u32>::sse_encode(self.y, serializer);
+        <u32>::sse_encode(self.width, serializer);
+        <u32>::sse_encode(self.height, serializer);
     }
 }
 
@@ -1702,6 +1779,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::session::BridgeMonitor> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::session::BridgeMonitor>::sse_encode(item, serializer);
         }
     }
 }

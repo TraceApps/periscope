@@ -111,6 +111,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The desktop size last asked of the server, to tell a real window change
   /// from a rebuild.
   (int, int, int?)? _requestedDesktop;
+
+  /// The remote desktop's monitors, when it has more than one, and which one
+  /// is being shown on its own (null: all of them).
+  List<Rect> _monitors = const <Rect>[];
+  int? _monitorShown;
   Timer? _resizeDebounce;
 
   /// Where the mouse is over the desktop, or null when it is elsewhere. A
@@ -537,6 +542,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.hide();
       case rust.BridgeEvent_Bell():
         unawaited(SystemSound.play(SystemSoundType.alert));
+      case rust.BridgeEvent_Monitors(:final monitors):
+        setState(() {
+          _monitors = <Rect>[
+            for (final m in monitors)
+              Rect.fromLTWH(
+                m.x.toDouble(),
+                m.y.toDouble(),
+                m.width.toDouble(),
+                m.height.toDouble(),
+              ),
+          ];
+          if (_monitorShown != null && _monitorShown! >= _monitors.length) {
+            _monitorShown = null;
+            _viewport.setZoom(1);
+          }
+        });
     }
   }
 
@@ -546,7 +567,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _mouseAt.value = local;
     final input = _input;
     if (input == null) return;
-    if (!_viewport.isFitted) {
+    if (!_viewport.isFitted && _monitorShown == null) {
       // A zoomed desktop pans with the pointer; see DesktopView.followPointer.
       setState(() => _viewport.followPointer(local));
     }
@@ -657,6 +678,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void pinch(double scale, Offset focal, Offset focalDelta) {
     setState(() {
+      _monitorShown = null;
       _viewport
         ..zoomAt(scale, focal)
         ..panBy(focalDelta);
@@ -787,9 +809,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   // View ---------------------------------------------------------------------
 
+  void _showMonitor(int? index) {
+    setState(() {
+      _monitorShown = index;
+      if (index == null) {
+        _viewport.setZoom(1);
+      } else {
+        _viewport.showRegion(_monitors[index]);
+      }
+    });
+  }
+
   void _toggleZoom() {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     setState(() {
+      _monitorShown = null;
       if (_viewport.isFitted) {
         final actual = _viewport.actualSizeZoom(dpr);
         _viewport
@@ -863,6 +897,32 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ),
               onPressed: _toggleTouchMode,
             ),
+          if (_monitors.length > 1)
+            PopupMenuButton<int>(
+              tooltip: 'Monitors',
+              icon: Icon(
+                _monitorShown == null
+                    ? Icons.desktop_windows_outlined
+                    : Icons.monitor_outlined,
+              ),
+              onSelected: (i) => _showMonitor(i < 0 ? null : i),
+              itemBuilder: (_) => <PopupMenuEntry<int>>[
+                CheckedPopupMenuItem<int>(
+                  value: -1,
+                  checked: _monitorShown == null,
+                  child: const Text('All Monitors'),
+                ),
+                for (var i = 0; i < _monitors.length; i++)
+                  CheckedPopupMenuItem<int>(
+                    value: i,
+                    checked: _monitorShown == i,
+                    child: Text(
+                      'Monitor ${i + 1}  ·  '
+                      '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
+                    ),
+                  ),
+              ],
+            ),
           IconButton(
             tooltip: _viewport.isFitted ? 'Actual Size' : 'Fit to Window',
             icon: Icon(
@@ -924,6 +984,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewport.resize(area: constraints.biggest);
+        final shown = _monitorShown;
+        // Keep the chosen monitor framed as the window changes size.
+        if (shown != null && shown < _monitors.length) {
+          _viewport.showRegion(_monitors[shown]);
+        }
         final rect = _viewport.contentRect;
         final showCursor =
             _hasFrame &&

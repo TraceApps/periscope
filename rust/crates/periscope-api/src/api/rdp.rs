@@ -42,6 +42,17 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
         RdpUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
         RdpUpdate::Cursor(cursor) => cursor.into(),
         RdpUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
+        RdpUpdate::Monitors(rects) => BridgeEvent::Monitors {
+            monitors: rects
+                .into_iter()
+                .map(|r| super::session::BridgeMonitor {
+                    x: r.x,
+                    y: r.y,
+                    width: r.width,
+                    height: r.height,
+                })
+                .collect(),
+        },
     }
 }
 

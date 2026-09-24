@@ -136,4 +136,27 @@ void main() {
       expect(v.contentRect.width, 800);
     });
   });
+
+  group('showRegion', () {
+    test('frames the right monitor of two side by side', () {
+      // Two 1920x1080 monitors as one 3840x1080 desktop, in a 1600x900 area.
+      final v = DesktopView(
+        remote: const Size(3840, 1080),
+        area: const Size(1600, 900),
+      )..showRegion(const Rect.fromLTWH(1920, 0, 1920, 1080));
+      // The monitor fills the area exactly (same aspect ratio).
+      expect(v.toScreen(const Offset(1920, 0)).dx, closeTo(0, 1e-6));
+      expect(v.toScreen(const Offset(3840, 1080)).dx, closeTo(1600, 1e-6));
+      expect(v.toRemote(const Offset(800, 450)).dx, closeTo(2880, 1));
+    });
+
+    test('frames the left monitor too', () {
+      final v = DesktopView(
+        remote: const Size(3840, 1080),
+        area: const Size(1600, 900),
+      )..showRegion(const Rect.fromLTWH(0, 0, 1920, 1080));
+      expect(v.toRemote(Offset.zero), Offset.zero);
+      expect(v.toRemote(const Offset(1599, 899)).dx, closeTo(1918.8, 1));
+    });
+  });
 }

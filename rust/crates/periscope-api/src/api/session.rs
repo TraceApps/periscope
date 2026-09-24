@@ -111,6 +111,8 @@ pub enum BridgeEvent {
     CursorHidden,
     /// The server rang the bell.
     Bell,
+    /// The monitors the remote desktop is made of, left to right.
+    Monitors { monitors: Vec<BridgeMonitor> },
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
     /// `answer_rdp_certificate`.
@@ -166,6 +168,15 @@ pub fn validate_session_request(request: SessionRequest) -> Option<String> {
         return Some("Username is empty".to_owned());
     }
     None
+}
+
+/// One remote monitor, in desktop pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct BridgeMonitor {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl From<periscope_core::CursorUpdate> for BridgeEvent {
