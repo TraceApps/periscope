@@ -309,6 +309,40 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setTerminalFontSize(double v) =>
       _set('terminalFontSize', v, terminalFontSize);
 
+  // Backup -----------------------------------------------------------------------
+
+  /// Settings that belong to this device and never travel in a backup: the
+  /// app lock (its PIN stays behind, so its switch must too) and the
+  /// updater's bookkeeping.
+  static const Set<String> _deviceOnly = <String>{
+    'appLock',
+    'lockBiometric',
+    'lockAfter',
+    'lockPinLength',
+    'lockFailures',
+    'lockWaitUntil',
+    'updateLastCheck',
+    'updateBannerDismissed',
+  };
+
+  /// The settings a backup carries.
+  Map<String, Object?> exportable() => <String, Object?>{
+    for (final e in _values.entries)
+      if (!_deviceOnly.contains(e.key)) e.key: e.value,
+  };
+
+  /// Takes settings from a backup, keeping this device's own.
+  Future<void> restore(Map<String, Object?> incoming) async {
+    _values = <String, Object?>{
+      for (final e in incoming.entries)
+        if (!_deviceOnly.contains(e.key)) e.key: e.value,
+      for (final e in _values.entries)
+        if (_deviceOnly.contains(e.key)) e.key: e.value,
+    };
+    notifyListeners();
+    await _persist();
+  }
+
   // Storage ------------------------------------------------------------------------
 
   Future<File> _file() async {

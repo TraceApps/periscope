@@ -3633,6 +3633,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find It Yourself'**
   String get wakeFindYourself;
+
+  /// No description provided for @settingsBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and Restore'**
+  String get settingsBackup;
+
+  /// No description provided for @settingsBackupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Move hosts, keys and settings to another device'**
+  String get settingsBackupSummary;
+
+  /// No description provided for @backupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Back Up Periscope'**
+  String get backupCreate;
+
+  /// No description provided for @backupCreateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your hosts, and optionally their passwords, SSH keys and settings, to one encrypted file.'**
+  String get backupCreateBody;
+
+  /// No description provided for @backupRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore From a Backup'**
+  String get backupRestore;
+
+  /// No description provided for @backupRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring in hosts from a backup made on this or another device.'**
+  String get backupRestoreBody;
+
+  /// No description provided for @backupFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups are encrypted with a password you choose. Nobody can open one without it, including you, so keep it somewhere safe.'**
+  String get backupFooter;
+
+  /// No description provided for @backupIncludeSecrets.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Passwords and SSH Keys'**
+  String get backupIncludeSecrets;
+
+  /// No description provided for @backupIncludeSecretsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Off, the backup has your hosts but you sign in to each again.'**
+  String get backupIncludeSecretsBody;
+
+  /// No description provided for @backupIncludeSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Settings'**
+  String get backupIncludeSettings;
+
+  /// No description provided for @backupPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup Password'**
+  String get backupPassword;
+
+  /// No description provided for @backupPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {count} characters. It can\'t be recovered if forgotten.'**
+  String backupPasswordHelp(int count);
+
+  /// No description provided for @backupPasswordConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Password'**
+  String get backupPasswordConfirm;
+
+  /// No description provided for @backupPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The passwords don\'t match.'**
+  String get backupPasswordMismatch;
+
+  /// No description provided for @backupSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Backup'**
+  String get backupSave;
+
+  /// No description provided for @backupWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypting the backup...'**
+  String get backupWorking;
+
+  /// No description provided for @backupRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring...'**
+  String get backupRestoring;
+
+  /// No description provided for @backupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved: {name}'**
+  String backupSaved(String name);
+
+  /// No description provided for @backupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Nothing was changed.'**
+  String get backupFailed;
+
+  /// No description provided for @backupFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Backup'**
+  String get backupFileType;
+
+  /// No description provided for @backupNotABackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a Periscope Backup'**
+  String get backupNotABackupTitle;
+
+  /// No description provided for @backupNotABackupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t a Periscope backup, or it\'s damaged.'**
+  String get backupNotABackupBody;
+
+  /// No description provided for @backupOpenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Backup'**
+  String get backupOpenTitle;
+
+  /// No description provided for @backupOpenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the password this backup was made with.'**
+  String get backupOpenBody;
+
+  /// No description provided for @backupOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get backupOpen;
+
+  /// No description provided for @backupWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s not this backup\'s password.'**
+  String get backupWrongPassword;
+
+  /// No description provided for @backupTooNew.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from a newer version of Periscope. Update Periscope, then try again.'**
+  String get backupTooNew;
+
+  /// No description provided for @backupMadeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Made {when}. It has:'**
+  String backupMadeOn(String when);
+
+  /// No description provided for @backupHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 host} other{{count} hosts}}'**
+  String backupHosts(int count);
+
+  /// No description provided for @backupKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 SSH key} other{{count} SSH keys}}'**
+  String backupKeys(int count);
+
+  /// No description provided for @backupHasPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved passwords'**
+  String get backupHasPasswords;
+
+  /// No description provided for @backupHasSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get backupHasSettings;
+
+  /// No description provided for @backupMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to What\'s Here'**
+  String get backupMerge;
+
+  /// No description provided for @backupMergeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts already on this device stay. Ones in the backup are added, or updated if they came from it before.'**
+  String get backupMergeBody;
+
+  /// No description provided for @backupReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace Everything'**
+  String get backupReplace;
+
+  /// No description provided for @backupReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device ends up with exactly the backup\'s hosts and keys.'**
+  String get backupReplaceBody;
+
+  /// No description provided for @backupRestoreSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Settings Too'**
+  String get backupRestoreSettings;
+
+  /// No description provided for @backupRestoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get backupRestoreAction;
+
+  /// No description provided for @backupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restored 1 host.} other{Restored {count} hosts.}}'**
+  String backupRestored(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -2086,4 +2086,160 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeFindYourself => 'Find It Yourself';
+
+  @override
+  String get settingsBackup => 'Backup and Restore';
+
+  @override
+  String get settingsBackupSummary =>
+      'Move hosts, keys and settings to another device';
+
+  @override
+  String get backupCreate => 'Back Up Periscope';
+
+  @override
+  String get backupCreateBody =>
+      'Save your hosts, and optionally their passwords, SSH keys and settings, to one encrypted file.';
+
+  @override
+  String get backupRestore => 'Restore From a Backup';
+
+  @override
+  String get backupRestoreBody =>
+      'Bring in hosts from a backup made on this or another device.';
+
+  @override
+  String get backupFooter =>
+      'Backups are encrypted with a password you choose. Nobody can open one without it, including you, so keep it somewhere safe.';
+
+  @override
+  String get backupIncludeSecrets => 'Include Passwords and SSH Keys';
+
+  @override
+  String get backupIncludeSecretsBody =>
+      'Off, the backup has your hosts but you sign in to each again.';
+
+  @override
+  String get backupIncludeSettings => 'Include Settings';
+
+  @override
+  String get backupPassword => 'Backup Password';
+
+  @override
+  String backupPasswordHelp(int count) {
+    return 'At least $count characters. It can\'t be recovered if forgotten.';
+  }
+
+  @override
+  String get backupPasswordConfirm => 'Confirm Password';
+
+  @override
+  String get backupPasswordMismatch => 'The passwords don\'t match.';
+
+  @override
+  String get backupSave => 'Save Backup';
+
+  @override
+  String get backupWorking => 'Encrypting the backup...';
+
+  @override
+  String get backupRestoring => 'Restoring...';
+
+  @override
+  String backupSaved(String name) {
+    return 'Backup saved: $name';
+  }
+
+  @override
+  String get backupFailed => 'Something went wrong. Nothing was changed.';
+
+  @override
+  String get backupFileType => 'Periscope Backup';
+
+  @override
+  String get backupNotABackupTitle => 'Not a Periscope Backup';
+
+  @override
+  String get backupNotABackupBody =>
+      'This file isn\'t a Periscope backup, or it\'s damaged.';
+
+  @override
+  String get backupOpenTitle => 'Open Backup';
+
+  @override
+  String get backupOpenBody => 'Enter the password this backup was made with.';
+
+  @override
+  String get backupOpen => 'Open';
+
+  @override
+  String get backupWrongPassword => 'That\'s not this backup\'s password.';
+
+  @override
+  String get backupTooNew =>
+      'This backup is from a newer version of Periscope. Update Periscope, then try again.';
+
+  @override
+  String backupMadeOn(String when) {
+    return 'Made $when. It has:';
+  }
+
+  @override
+  String backupHosts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hosts',
+      one: '1 host',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backupKeys(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count SSH keys',
+      one: '1 SSH key',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupHasPasswords => 'Saved passwords';
+
+  @override
+  String get backupHasSettings => 'Settings';
+
+  @override
+  String get backupMerge => 'Add to What\'s Here';
+
+  @override
+  String get backupMergeBody =>
+      'Hosts already on this device stay. Ones in the backup are added, or updated if they came from it before.';
+
+  @override
+  String get backupReplace => 'Replace Everything';
+
+  @override
+  String get backupReplaceBody =>
+      'This device ends up with exactly the backup\'s hosts and keys.';
+
+  @override
+  String get backupRestoreSettings => 'Restore Settings Too';
+
+  @override
+  String get backupRestoreAction => 'Restore';
+
+  @override
+  String backupRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restored $count hosts.',
+      one: 'Restored 1 host.',
+    );
+    return '$_temp0';
+  }
 }

@@ -148,6 +148,22 @@ class HostStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// Brings in hosts from a backup: [incoming] replaces a host with the same
+  /// id and adds the rest, or with [replace] becomes the whole list.
+  Future<void> restore(List<Host> incoming, {bool replace = false}) async {
+    if (replace) {
+      _hosts = List<Host>.unmodifiable(incoming);
+    } else {
+      final byId = <String, Host>{for (final h in incoming) h.id: h};
+      _hosts = <Host>[
+        for (final h in _hosts) byId.remove(h.id) ?? h,
+        ...byId.values,
+      ];
+    }
+    notifyListeners();
+    await _persist();
+  }
+
   /// Every distinct tag in use, sorted, for the filter bar.
   List<String> get allTags {
     final set = <String>{for (final h in _hosts) ...h.tags};

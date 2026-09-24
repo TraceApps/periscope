@@ -9,6 +9,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -20,6 +21,9 @@ import java.io.IOException
 // is a fragment.
 class MainActivity : FlutterFragmentActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
+
+    /** A save waiting on the system's file picker: the file, and who to tell. */
+    private var pendingSave: Pair<File, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -112,6 +116,34 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 result.success(null)
             }
+        // Saving a file where the user chooses (Drive, Downloads, a USB
+        // stick): Android's own picker, which needs no storage permission.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/documents")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "create") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val name = call.argument<String>("name")
+                if (path == null || name == null) {
+                    result.error("bad_args", "path and name are required", null)
+                    return@setMethodCallHandler
+                }
+                pendingSave?.second?.success(null)
+                pendingSave = File(path) to result
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(call.argument<String>("mime") ?: "application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, name)
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, SAVE_REQUEST)
+                } catch (e: Exception) {
+                    pendingSave = null
+                    result.error("no_picker", e.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
                 if (call.method != "save") {
@@ -143,6 +175,31 @@ class MainActivity : FlutterFragmentActivity() {
             SessionService.hide(this)
         }
         super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != SAVE_REQUEST) return
+        val (file, result) = pendingSave ?: return
+        pendingSave = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            result.success(null)
+            return
+        }
+        Thread {
+            try {
+                contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                } ?: throw IOException("could not open the file")
+                val shown = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                runOnUiThread { result.success(shown ?: uri.lastPathSegment ?: "") }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("save_failed", e.message, null) }
+            }
+        }.start()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -200,5 +257,9 @@ class MainActivity : FlutterFragmentActivity() {
         val target = File(dir, name)
         source.copyTo(target, overwrite = true)
         return target.absolutePath
+    }
+
+    companion object {
+        private const val SAVE_REQUEST = 72
     }
 }

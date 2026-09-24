@@ -9,6 +9,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
 import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
+import '../backup/backup_settings.dart';
 import '../keys/keys_screen.dart';
 import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
@@ -27,6 +28,7 @@ enum _Section {
   input,
   terminal,
   security,
+  backup,
   updates,
   about;
 
@@ -37,6 +39,7 @@ enum _Section {
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
     security => Icons.shield_outlined,
+    backup => Icons.settings_backup_restore_rounded,
     updates => Icons.system_update_alt_rounded,
     about => Icons.info_outline,
   };
@@ -48,6 +51,7 @@ enum _Section {
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
     security => l.settingsSecurity,
+    backup => l.settingsBackup,
     updates => l.updatesTitle,
     about => l.settingsAbout,
   };
@@ -59,6 +63,7 @@ enum _Section {
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
     security => l.settingsSecuritySummary,
+    backup => l.settingsBackupSummary,
     updates => l.updatesSummary,
     about => l.settingsAboutSummary,
   };
@@ -236,6 +241,7 @@ class _SectionBody extends StatelessWidget {
                 _Section.input => _input(context, settings),
                 _Section.terminal => _terminal(context, settings),
                 _Section.security => _security(context),
+                _Section.backup => const <Widget>[BackupSettings()],
                 _Section.updates => const <Widget>[UpdatesPanel()],
                 _Section.about => _about(context),
               },

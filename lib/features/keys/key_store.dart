@@ -213,6 +213,31 @@ class KeyStore extends ChangeNotifier {
   static String fingerprintOf(Uint8List blob) =>
       'SHA256:${base64.encode(Hash.sha256(blob)).replaceAll('=', '')}';
 
+  /// Brings in keys from a backup, each with its private key when [pems]
+  /// has it. A key without one is left out: it could never sign.
+  Future<void> restore(
+    List<SshKey> incoming,
+    Map<String, String> pems, {
+    bool replace = false,
+  }) async {
+    final usable = <SshKey>[];
+    for (final k in incoming) {
+      final pem = pems[k.id];
+      if (pem == null) continue;
+      await _vault.setSshKey(k.id, pem);
+      usable.add(k);
+    }
+    final byId = <String, SshKey>{for (final k in usable) k.id: k};
+    _keys = replace
+        ? usable
+        : <SshKey>[
+            for (final k in _keys) byId.remove(k.id) ?? k,
+            ...byId.values,
+          ];
+    notifyListeners();
+    await _persist();
+  }
+
   Future<void> rename(String id, String label) async {
     _keys = <SshKey>[
       for (final k in _keys)

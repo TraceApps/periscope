@@ -68,6 +68,15 @@ class KnownHosts {
     await _json.write(() => _entries);
   }
 
+  /// Adds identities from a backup; one already here for the same endpoint
+  /// is replaced.
+  Future<void> trustAll(Map<String, String> entries) async {
+    if (entries.isEmpty) return;
+    await load();
+    _entries = <String, String>{..._entries, ...entries};
+    await _json.write(() => _entries);
+  }
+
   Future<void> forget(String endpoint) async {
     await load();
     _entries = <String, String>{..._entries}..remove(endpoint);
