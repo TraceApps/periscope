@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
@@ -67,7 +68,7 @@ class _FilesScreenState extends State<FilesScreen> {
     if (client == null) {
       setState(() {
         _loading = false;
-        _error = 'Not connected';
+        _error = tr.filesNotConnected;
       });
       return;
     }
@@ -82,7 +83,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'This host does not offer file access: $e';
+          _error = tr.filesNoSftp('$e');
         });
       }
     }
@@ -107,7 +108,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not open $path: $e';
+        _error = tr.filesOpenFailed(path, '$e');
       });
     }
   }
@@ -172,10 +173,10 @@ class _FilesScreenState extends State<FilesScreen> {
       await sink.close();
       final where = await saveDownload(temp, entry.name);
       transfer.finished = true;
-      if (where != null) _toast('Saved to $where');
+      if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
       transfer.error = '$e';
-      _toast('Download failed: $e');
+      _toast(tr.filesDownloadFailed('$e'));
     } finally {
       if (temp.existsSync()) await temp.delete();
       if (mounted) setState(() {});
@@ -202,13 +203,13 @@ class _FilesScreenState extends State<FilesScreen> {
             content: TextField(
               controller: controller,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: context.l10n.filesName),
               onSubmitted: (_) => submit(),
             ),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               FilledButton(onPressed: submit, child: Text(confirm)),
             ],
@@ -222,16 +223,16 @@ class _FilesScreenState extends State<FilesScreen> {
 
   Future<void> _newFolder() async {
     final name = await _askName(
-      title: 'New Folder',
+      title: context.l10n.filesNewFolder,
       initial: '',
-      confirm: 'Create',
+      confirm: context.l10n.filesCreate,
     );
     if (name == null) return;
     try {
       await _browser?.mkdir(SftpBrowser.join(_path, name));
       await _open(_path);
     } catch (e) {
-      _toast('Could not create the folder: $e');
+      _toast(tr.filesMkdirFailed('$e'));
     }
   }
 
@@ -243,40 +244,48 @@ class _FilesScreenState extends State<FilesScreen> {
         await _download(entry);
       case _EntryAction.rename:
         final name = await _askName(
-          title: 'Rename',
+          title: context.l10n.filesRename,
           initial: entry.name,
-          confirm: 'Rename',
+          confirm: context.l10n.filesRename,
         );
         if (name == null || name == entry.name) return;
         try {
           await browser.rename(entry.path, SftpBrowser.join(_path, name));
           await _open(_path);
         } catch (e) {
-          _toast('Could not rename: $e');
+          _toast(tr.filesRenameFailed('$e'));
         }
       case _EntryAction.delete:
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(entry.isDirectory ? 'Delete Folder?' : 'Delete File?'),
+            title: Text(
+              entry.isDirectory
+                  ? context.l10n.filesDeleteFolderTitle
+                  : context.l10n.filesDeleteFileTitle,
+            ),
             content: Text(
               entry.isDirectory && !entry.isLink
-                  ? '${entry.name} and everything in it will be deleted from '
-                        '${widget.host.label}. This cannot be undone.'
-                  : '${entry.name} will be deleted from ${widget.host.label}. '
-                        'This cannot be undone.',
+                  ? context.l10n.filesDeleteFolderBody(
+                      entry.name,
+                      widget.host.label,
+                    )
+                  : context.l10n.filesDeleteFileBody(
+                      entry.name,
+                      widget.host.label,
+                    ),
             ),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: PsColors.of(ctx).danger,
                 ),
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Delete'),
+                child: Text(context.l10n.commonDelete),
               ),
             ],
           ),
@@ -286,7 +295,7 @@ class _FilesScreenState extends State<FilesScreen> {
           await browser.delete(entry);
           await _open(_path);
         } catch (e) {
-          _toast('Could not delete: $e');
+          _toast(tr.filesDeleteFailed('$e'));
         }
     }
   }
@@ -312,7 +321,7 @@ class _FilesScreenState extends State<FilesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Files on ${widget.host.label}',
+                context.l10n.filesTitle(widget.host.label),
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
@@ -324,17 +333,17 @@ class _FilesScreenState extends State<FilesScreen> {
           ),
           actions: <Widget>[
             IconButton(
-              tooltip: 'Upload Files',
+              tooltip: context.l10n.filesUpload,
               icon: const Icon(Icons.upload_outlined),
               onPressed: ready ? _upload : null,
             ),
             IconButton(
-              tooltip: 'New Folder',
+              tooltip: context.l10n.filesNewFolder,
               icon: const Icon(Icons.create_new_folder_outlined),
               onPressed: ready ? _newFolder : null,
             ),
             IconButton(
-              tooltip: 'Refresh',
+              tooltip: context.l10n.filesRefresh,
               icon: const Icon(Icons.refresh),
               onPressed: ready ? () => _open(_path) : null,
             ),
@@ -388,7 +397,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 Icons.drive_folder_upload_outlined,
                 color: c.textSecondary,
               ),
-              title: const Text('Up One Level'),
+              title: Text(context.l10n.filesUp),
               onTap: () => _open(SftpBrowser.parent(_path)),
             );
           }
@@ -416,22 +425,22 @@ class _FilesScreenState extends State<FilesScreen> {
             onTap: () =>
                 e.isDirectory ? _open(e.path) : _act(e, _EntryAction.download),
             trailing: PopupMenuButton<_EntryAction>(
-              tooltip: 'Actions',
+              tooltip: context.l10n.filesActions,
               onSelected: (a) => _act(e, a),
               itemBuilder: (_) => <PopupMenuEntry<_EntryAction>>[
                 if (!e.isDirectory)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _EntryAction.download,
-                    child: Text('Download'),
+                    child: Text(context.l10n.filesDownload),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _EntryAction.rename,
-                  child: Text('Rename'),
+                  child: Text(context.l10n.filesRename),
                 ),
                 const PopupMenuDivider(),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _EntryAction.delete,
-                  child: Text('Delete'),
+                  child: Text(context.l10n.commonDelete),
                 ),
               ],
             ),
@@ -503,9 +512,17 @@ class _TransferPanel extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  Expanded(child: Text('Transfers', style: t.labelLarge)),
+                  Expanded(
+                    child: Text(
+                      context.l10n.filesTransfers,
+                      style: t.labelLarge,
+                    ),
+                  ),
                   if (settled)
-                    TextButton(onPressed: onClear, child: const Text('Clear')),
+                    TextButton(
+                      onPressed: onClear,
+                      child: Text(context.l10n.commonClear),
+                    ),
                 ],
               ),
               for (final x in transfers)
@@ -546,7 +563,9 @@ class _TransferPanel extends StatelessWidget {
                       ),
                       const SizedBox(width: Tk.s2),
                       Text(
-                        x.error != null ? 'Failed' : formatBytes(x.done),
+                        x.error != null
+                            ? context.l10n.filesFailed
+                            : formatBytes(x.done),
                         style: monoStyle(context, size: 11, color: c.textFaint),
                       ),
                     ],

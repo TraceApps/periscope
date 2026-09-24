@@ -77,7 +77,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   int? _textureId;
   SessionInput? _input;
   StreamSubscription<rust.BridgeEvent>? _events;
-  String _status = 'Connecting';
+  late String _status = tr.sshConnecting;
   bool _hasFrame = false;
 
   /// The session has ended, one way or another, and can be reconnected.
@@ -444,7 +444,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _hasFrame = false;
       _ended = false;
       _pendingStage = SessionStage.connecting;
-      _status = 'Connecting';
+      _status = tr.sshConnecting;
     });
     unawaited(_connect());
   }
@@ -539,7 +539,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final id = _textureId;
     if (id == null) return;
     _pendingStage = SessionStage.verifying;
-    _setStatus('Verifying certificate');
+    _setStatus(tr.sessionStatusVerifying);
     if (widget.autoTrustCertificate) {
       debugPrint('SESSIONCERT trusted ${cert.sha256} ${cert.subject}');
       await rdp.answerRdpCertificate(textureId: id, trust: true);
@@ -577,7 +577,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (trusted) {
       await _certificates.trust(_endpoint, cert.sha256);
       _retryAfterTrust = true;
-      _setStatus('Authenticating');
+      _setStatus(tr.sessionStatusAuthenticating);
     }
     try {
       await rdp.answerRdpCertificate(textureId: id, trust: trusted);
@@ -605,14 +605,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     switch (event) {
       case rust.BridgeEvent_Connecting():
         _pendingStage = SessionStage.connecting;
-        _setStatus('Connecting');
+        _setStatus(tr.sshConnecting);
       case rust.BridgeEvent_Authenticating():
         _pendingStage = SessionStage.signingIn;
-        _setStatus('Authenticating');
+        _setStatus(tr.sessionStatusAuthenticating);
       case rust.BridgeEvent_Connected(:final width, :final height):
         setState(() {
           _pendingStage = SessionStage.firstPicture;
-          _status = 'Connected';
+          _status = tr.sshConnected;
           _setRemoteSize(width, height);
         });
         unawaited(AppScope.of(context).hosts.markConnected(widget.host.id));
@@ -624,7 +624,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _wasLive = true;
         setState(() {
           _hasFrame = true;
-          _status = 'Connected';
+          _status = tr.sshConnected;
         });
         _pokeChrome();
         if (!_scalingApplied) {

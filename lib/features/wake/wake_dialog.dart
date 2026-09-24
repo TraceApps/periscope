@@ -8,6 +8,7 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
 import 'wake_and_wait.dart';
+import '../../l10n/l10n.dart';
 
 /// Wakes [host] and waits for it, showing progress.
 ///
@@ -101,27 +102,24 @@ class _WakeDialogState extends State<_WakeDialog>
     final p = _progress;
     final host = widget.host;
 
+    final l = context.l10n;
     final (String title, String body) = switch (p) {
-      null => ('Waking ${host.label}', 'Sending a magic packet.'),
+      null => (l.wakeTitle(host.label), l.wakeSending),
       WakeWaiting(:final elapsed, :final packetsSent) => (
-        'Waking ${host.label}',
-        'Waiting for ${host.protocol.label} on port ${host.port} to answer. '
-            '${packetsSent == 1 ? '1 packet' : '$packetsSent packets'} sent, '
-            '${_clock(elapsed)} so far.',
+        l.wakeTitle(host.label),
+        l.wakeWaiting(
+          host.protocol.label,
+          '${host.port}',
+          packetsSent,
+          _clock(elapsed),
+        ),
       ),
-      WakeUp() => ('${host.label} Is Awake', 'Connecting now.'),
+      WakeUp() => (l.wakeAwakeTitle(host.label), l.wakeAwakeBody),
       WakeTimedOut(:final arpCaveat) => (
-        '${host.label} Did Not Answer',
-        arpCaveat
-            ? 'The packets went out, but nothing answered in time. If the '
-                  'host is on another subnet, the router may have forgotten '
-                  'its address while it slept; a static ARP entry for it '
-                  'makes waking reliable.'
-            : 'The packets went out, but nothing answered in time. Check '
-                  'that Wake-on-LAN is enabled in the host\'s firmware and '
-                  'network settings.',
+        l.wakeTimedOutTitle(host.label),
+        arpCaveat ? l.wakeTimedOutArp : l.wakeTimedOutFirmware,
       ),
-      WakeFailed(:final error) => ('Could Not Send the Packet', '$error'),
+      WakeFailed(:final error) => (l.wakeFailedTitle, '$error'),
     };
 
     final done = p is WakeUp;
@@ -187,17 +185,17 @@ class _WakeDialogState extends State<_WakeDialog>
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
         if (stopped && p is WakeTimedOut)
           FilledButton.tonal(
             onPressed: _start,
-            child: const Text('Keep Trying'),
+            child: Text(context.l10n.wakeKeepTrying),
           ),
         if (!done)
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Connect Anyway'),
+            child: Text(context.l10n.wakeConnectAnyway),
           ),
       ],
     );

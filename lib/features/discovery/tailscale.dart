@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../hosts/model/host.dart';
+import '../../l10n/l10n.dart';
 
 /// A machine on the tailnet.
 class TailnetDevice {
@@ -138,13 +139,10 @@ Future<List<TailnetDevice>> tailnetFromApi(
         return parseTailscaleApiDevices(response.body);
       case 401:
       case 403:
-        throw const TailscaleApiException(
-          'Tailscale did not accept the token. It may have expired; access '
-          'tokens last at most 90 days.',
-        );
+        throw TailscaleApiException(tr.tailscaleTokenRejected);
       default:
         throw TailscaleApiException(
-          'Tailscale answered with status ${response.statusCode}.',
+          tr.tailscaleStatus('${response.statusCode}'),
         );
     }
   } finally {

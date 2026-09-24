@@ -9,6 +9,7 @@ import 'package:pinenacl/ed25519.dart' as ed25519;
 import 'package:uuid/uuid.dart';
 
 import '../vault/vault.dart';
+import '../../l10n/l10n.dart';
 
 /// The public half of an SSH key, safe to keep in plain text.
 @immutable
@@ -159,15 +160,12 @@ class KeyStore extends ChangeNotifier {
   Future<SshKey> import(String label, String pem, {String? passphrase}) async {
     final text = pem.trim();
     if (!text.contains('PRIVATE KEY')) {
-      throw const KeyImportException(
-        'That is not a private key. It should start with '
-        '"-----BEGIN OPENSSH PRIVATE KEY-----" or similar.',
-      );
+      throw KeyImportException(tr.keyErrorNotPrivate);
     }
     final encrypted = SSHKeyPair.isEncryptedPem(text);
     if (encrypted && (passphrase == null || passphrase.isEmpty)) {
-      throw const KeyImportException(
-        'This key is protected by a passphrase.',
+      throw KeyImportException(
+        tr.keyErrorNeedsPassphrase,
         needsPassphrase: true,
       );
     }
@@ -176,14 +174,12 @@ class KeyStore extends ChangeNotifier {
       pairs = SSHKeyPair.fromPem(text, encrypted ? passphrase : null);
     } catch (e) {
       throw KeyImportException(
-        encrypted
-            ? 'Could not unlock the key. Check the passphrase.'
-            : 'Could not read the key: $e',
+        encrypted ? tr.keyErrorWrongPassphrase : tr.keyErrorUnreadable('$e'),
         needsPassphrase: encrypted,
       );
     }
     if (pairs.isEmpty) {
-      throw const KeyImportException('The file does not contain a key.');
+      throw KeyImportException(tr.keyErrorEmpty);
     }
     return _add(label, pairs.first);
   }

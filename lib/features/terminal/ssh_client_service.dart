@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dartssh2/dartssh2.dart';
 
 import 'known_hosts.dart';
+import '../../l10n/l10n.dart';
 
 /// Outcome of trying to open an SSH shell, so the UI can explain itself rather
 /// than surfacing a raw exception.
@@ -100,7 +101,7 @@ class SshClientService {
       return SshConnected(opened.client, shell);
     } catch (e) {
       opened.client.close();
-      return SshFailed('Could not open a shell: $e');
+      return SshFailed(tr.sshShellFailed('$e'));
     }
   }
 
@@ -111,7 +112,7 @@ class SshClientService {
   /// .ssh directory, that others can write to, and says nothing about why.
   Future<String?> installKey(SSHClient client, String publicKey) async {
     if (publicKey.contains("'") || publicKey.contains('\n')) {
-      return 'The public key contains characters that cannot be installed safely.';
+      return tr.keyInstallUnsafe;
     }
     final command =
         "umask 077; mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && "
@@ -130,9 +131,9 @@ class SshClientService {
       final code = session.exitCode;
       if (code == 0) return null;
       final detail = stderr.toString().trim();
-      return detail.isEmpty ? 'The host reported exit status $code.' : detail;
+      return detail.isEmpty ? tr.keyInstallExit('$code') : detail;
     } catch (e) {
-      return 'Could not run the install command: $e';
+      return tr.keyInstallFailed('$e');
     }
   }
 
@@ -204,7 +205,7 @@ class SshClientService {
       if (e is SSHAuthFailError || e is SSHAuthAbortError) {
         return (password == null || password.isEmpty)
             ? SshNeedsPassword(keyRejected: identities?.isNotEmpty ?? false)
-            : const SshFailed('Authentication failed');
+            : SshFailed(tr.sshAuthFailed);
       }
       return SshFailed(e.toString());
     }

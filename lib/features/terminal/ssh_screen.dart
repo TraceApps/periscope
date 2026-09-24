@@ -16,6 +16,7 @@ import '../sessions/session_manager.dart';
 import 'known_hosts.dart';
 import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
+import '../../l10n/l10n.dart';
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -37,7 +38,7 @@ class _SshScreenState extends State<SshScreen> {
   StreamSubscription<void>? _stdoutSub;
   StreamSubscription<void>? _stderrSub;
 
-  String _state = 'Connecting';
+  late String _state = tr.sshConnecting;
   double _pinchBase = 13;
   bool _connected = false;
 
@@ -67,24 +68,19 @@ class _SshScreenState extends State<SshScreen> {
 
     final username = host.username;
     if (username == null || username.isEmpty) {
-      _status('No username set for this host');
+      _status(tr.sshNoUsername);
       return;
     }
 
-    _status('Connecting');
+    _status(tr.sshConnecting);
     final password = passwordOverride ?? await scope.vault.password(host.id);
     final identities = await scope.keys.identities(host.sshKeyId);
     if (!mounted) return;
     if (host.sshKeyId != null && identities == null) {
       // Deleted, or the keychain would not give it up. Say so rather than
       // failing over to a password prompt that looks unexplained.
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The key for this host could not be loaded, so only the password will be tried.',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr.sshKeyUnloadable)));
     }
 
     final result = await _ssh.connect(
@@ -106,24 +102,22 @@ class _SshScreenState extends State<SshScreen> {
         _shell = shell;
         _attach(shell);
         await scope.hosts.markConnected(host.id);
-        _status('Connected');
+        _status(tr.sshConnected);
         if (mounted) setState(() => _connected = true);
 
       case SshHostKeyUnknown(endpoint: final ep, fingerprint: final fp):
         final accept = await showTrustDialog(
           context,
-          title: 'Unknown Host Key',
-          body:
-              'Periscope has not connected to $ep before. Check that this '
-              'matches the host\'s key before accepting it.',
-          details: <(String, String)>[('Fingerprint', fp)],
-          acceptLabel: 'Accept',
+          title: context.l10n.sshUnknownKeyTitle,
+          body: context.l10n.sshUnknownKeyBody(ep),
+          details: <(String, String)>[(context.l10n.sshFingerprint, fp)],
+          acceptLabel: context.l10n.sshAccept,
         );
         if (accept) {
           await _knownHosts.trust(ep, fp);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status('Host Key Rejected');
+          _status(tr.sshKeyRejected);
         }
 
       case SshHostKeyChanged(
@@ -133,36 +127,30 @@ class _SshScreenState extends State<SshScreen> {
       ):
         final accept = await showTrustDialog(
           context,
-          title: 'Host Key Changed',
-          body:
-              'The key for $ep is not the one previously accepted. This can '
-              'mean the server was rebuilt, or that the connection is being '
-              'intercepted. Only continue if you know why it changed.',
-          details: <(String, String)>[('Previous', was), ('Now', now)],
-          acceptLabel: 'Accept New Key',
+          title: context.l10n.sshChangedKeyTitle,
+          body: context.l10n.sshChangedKeyBody(ep),
+          details: <(String, String)>[
+            (context.l10n.sshPrevious, was),
+            (context.l10n.sshNow, now),
+          ],
+          acceptLabel: context.l10n.sshAcceptNew,
           danger: true,
         );
         if (accept) {
           await _knownHosts.trust(ep, now);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status('Host Key Rejected');
+          _status(tr.sshKeyRejected);
         }
 
       case SshNeedsPassword(:final keyRejected):
         if (keyRejected) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'The server did not accept the key. Install it on the host '
-                'from Settings, SSH Keys, or sign in with the password.',
-              ),
-            ),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(tr.sshKeyNotAccepted)));
         }
         final entered = await _promptPassword();
         if (entered == null) {
-          _status('Canceled');
+          _status(tr.sshCanceled);
           return;
         }
         if (mounted) await _connect(passwordOverride: entered);
@@ -170,7 +158,7 @@ class _SshScreenState extends State<SshScreen> {
       case SshClientOpen(:final client):
         // connect() always opens a shell; this is here for exhaustiveness.
         client.close();
-        _status('Could not open a shell');
+        _status(tr.sshNoShell);
 
       case SshFailed(message: final m):
         _status(m);
@@ -192,13 +180,15 @@ class _SshScreenState extends State<SshScreen> {
       if (!mounted) return;
       setState(() {
         _connected = false;
-        _state = 'Session Closed';
+        _state = tr.sshClosed;
       });
     });
   }
 
-  Future<String?> _promptPassword() =>
-      promptPassword(context, title: 'Password for ${widget.host.username}');
+  Future<String?> _promptPassword() => promptPassword(
+    context,
+    title: context.l10n.sshPasswordFor(widget.host.username ?? ''),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +214,7 @@ class _SshScreenState extends State<SshScreen> {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: 'Browse Files',
+            tooltip: context.l10n.sshBrowseFiles,
             icon: const Icon(Icons.folder_open_outlined),
             onPressed: () {
               // A tab of its own when this terminal is a tab; a new screen

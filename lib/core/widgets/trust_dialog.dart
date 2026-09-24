@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/theme.dart';
 import '../theme/tokens.dart';
+import '../../l10n/l10n.dart';
 
 /// Formats a hex digest as colon-separated pairs, two lines for SHA-256, the
 /// way `openssl x509 -fingerprint` and most server tools print it, so it can
@@ -95,13 +96,13 @@ Future<bool> showTrustDialog(
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Disconnect'),
+                  child: Text(context.l10n.commonDisconnect),
                 ),
               ]
             : <Widget>[
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
+                  child: Text(context.l10n.commonCancel),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),

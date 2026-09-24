@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../hosts/model/host.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'port_forward.dart';
+import '../../l10n/l10n.dart';
 
 /// Keeps port forwards running while the app is open, whichever screen is
 /// showing, so a forward can be started and then used from a browser.
@@ -34,7 +35,7 @@ class TunnelManager extends ChangeNotifier {
     var client = _clients[host.id];
     if (client == null || client.isClosed) {
       client = await openSshClient(context, host);
-      if (client == null) return 'Not connected to ${host.label}.';
+      if (client == null) return tr.tunnelsNotConnected(host.label);
       _clients[host.id] = client;
       // A dropped connection takes its forwards with it; reflect that.
       unawaited(
@@ -53,7 +54,7 @@ class TunnelManager extends ChangeNotifier {
       _closeIfIdle(host.id);
       // Almost always "address already in use": something else has the port.
       final reason = e.osError?.message ?? e.message;
-      return 'Could not listen on port ${forward.listenPort}: $reason';
+      return tr.tunnelsListenFailed('${forward.listenPort}', reason);
     } catch (e) {
       _closeIfIdle(host.id);
       return '$e';

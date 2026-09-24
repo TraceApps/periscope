@@ -7,6 +7,7 @@ import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
+import '../../l10n/l10n.dart';
 
 /// Connects to an SSH host for something other than a terminal (file
 /// browsing, installing a key), walking the user through host key checks and
@@ -22,9 +23,7 @@ Future<SSHClient?> openSshClient(
   final messenger = ScaffoldMessenger.of(context);
   final username = host.username;
   if (username == null || username.isEmpty) {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Set a username on this host first.')),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(tr.sshSetUsername)));
     return null;
   }
 
@@ -54,24 +53,23 @@ Future<SSHClient?> openSshClient(
       case SshHostKeyUnknown(:final endpoint, :final fingerprint):
         final ok = await showTrustDialog(
           context,
-          title: 'Unknown Host Key',
-          body:
-              'Periscope has not connected to $endpoint before. Check that '
-              'this matches the host\'s key before accepting it.',
-          details: <(String, String)>[('Fingerprint', fingerprint)],
-          acceptLabel: 'Accept',
+          title: tr.sshUnknownKeyTitle,
+          body: tr.sshUnknownKeyBody(endpoint),
+          details: <(String, String)>[(tr.sshFingerprint, fingerprint)],
+          acceptLabel: tr.sshAccept,
         );
         if (!ok) return null;
         await known.trust(endpoint, fingerprint);
       case SshHostKeyChanged(:final endpoint, :final expected, :final actual):
         final ok = await showTrustDialog(
           context,
-          title: 'Host Key Changed',
-          body:
-              'The key for $endpoint is not the one previously accepted. '
-              'Only continue if you know why it changed.',
-          details: <(String, String)>[('Previous', expected), ('Now', actual)],
-          acceptLabel: 'Accept New Key',
+          title: tr.sshChangedKeyTitle,
+          body: tr.sshChangedKeyShort(endpoint),
+          details: <(String, String)>[
+            (tr.sshPrevious, expected),
+            (tr.sshNow, actual),
+          ],
+          acceptLabel: tr.sshAcceptNew,
           danger: true,
         );
         if (!ok) return null;
@@ -80,13 +78,13 @@ Future<SSHClient?> openSshClient(
         if (!context.mounted) return null;
         password = await promptPassword(
           context,
-          title: 'Password for $username',
+          title: tr.sshPasswordFor(username),
           message: passwordMessage,
         );
         if (password == null) return null;
       case SshFailed(:final message):
         messenger.showSnackBar(
-          SnackBar(content: Text('Could not connect: $message')),
+          SnackBar(content: Text(tr.sshConnectFailed(message))),
         );
         return null;
     }

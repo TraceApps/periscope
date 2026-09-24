@@ -1090,4 +1090,567 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorOff => 'Off';
+
+  @override
+  String get keysImportedKey => 'Imported Key';
+
+  @override
+  String get keysTitle => 'SSH Keys';
+
+  @override
+  String get keysGenerateKey => 'Generate Key';
+
+  @override
+  String get keysGenerate => 'Generate';
+
+  @override
+  String keysCreated(String name) {
+    return 'Created $name';
+  }
+
+  @override
+  String keysImported(String name) {
+    return 'Imported $name';
+  }
+
+  @override
+  String get keysUnlockTitle => 'Unlock Key';
+
+  @override
+  String get keysUnlockBody =>
+      'This key is protected by a passphrase. It is needed once, to import the key; after that the system keychain protects it.';
+
+  @override
+  String get keysUnlockWrong =>
+      'That passphrase did not unlock the key. Try again.';
+
+  @override
+  String get keysPassphrase => 'Passphrase';
+
+  @override
+  String get keysUnlock => 'Unlock';
+
+  @override
+  String get keysName => 'Name';
+
+  @override
+  String get keysImportKey => 'Import Key';
+
+  @override
+  String get keysEmptyTitle => 'No keys yet';
+
+  @override
+  String get keysEmptyBody =>
+      'A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.';
+
+  @override
+  String get keysActions => 'Key Actions';
+
+  @override
+  String get keysCopyPublic => 'Copy Public Key';
+
+  @override
+  String get keysInstall => 'Install on Host';
+
+  @override
+  String get keysCopied =>
+      'Public key copied. Add it to ~/.ssh/authorized_keys on the host.';
+
+  @override
+  String get keysRenameTitle => 'Rename Key';
+
+  @override
+  String get keysRename => 'Rename';
+
+  @override
+  String get keysDeleteTitle => 'Delete Key?';
+
+  @override
+  String get keysDeleteBody =>
+      'The private key is removed from this device. Hosts that have the public key keep it until you remove it there.';
+
+  @override
+  String get keysInstallNoHosts => 'Add an SSH host first.';
+
+  @override
+  String get keysInstallNoUser => 'Set a username on that host first.';
+
+  @override
+  String keysInstallPassword(String name) {
+    return 'Needed once, to add the key to $name.';
+  }
+
+  @override
+  String keysInstallFailed(String problem) {
+    return 'Could not install the key: $problem';
+  }
+
+  @override
+  String keysInstalled(String name) {
+    return 'Installed on $name, which now signs in with this key.';
+  }
+
+  @override
+  String get keysPrivateKey => 'Private Key';
+
+  @override
+  String get keysChooseFile => 'Choose File';
+
+  @override
+  String get keysImport => 'Import';
+
+  @override
+  String get filesNotConnected => 'Not connected';
+
+  @override
+  String filesNoSftp(String error) {
+    return 'This host does not offer file access: $error';
+  }
+
+  @override
+  String filesOpenFailed(String path, String error) {
+    return 'Could not open $path: $error';
+  }
+
+  @override
+  String filesSaved(String path) {
+    return 'Saved to $path';
+  }
+
+  @override
+  String filesDownloadFailed(String error) {
+    return 'Download failed: $error';
+  }
+
+  @override
+  String filesMkdirFailed(String error) {
+    return 'Could not create the folder: $error';
+  }
+
+  @override
+  String filesRenameFailed(String error) {
+    return 'Could not rename: $error';
+  }
+
+  @override
+  String filesDeleteFailed(String error) {
+    return 'Could not delete: $error';
+  }
+
+  @override
+  String get filesName => 'Name';
+
+  @override
+  String get filesNewFolder => 'New Folder';
+
+  @override
+  String get filesCreate => 'Create';
+
+  @override
+  String get filesRename => 'Rename';
+
+  @override
+  String get filesDeleteFolderTitle => 'Delete Folder?';
+
+  @override
+  String get filesDeleteFileTitle => 'Delete File?';
+
+  @override
+  String filesDeleteFolderBody(String name, String host) {
+    return '$name and everything in it will be deleted from $host. This cannot be undone.';
+  }
+
+  @override
+  String filesDeleteFileBody(String name, String host) {
+    return '$name will be deleted from $host. This cannot be undone.';
+  }
+
+  @override
+  String filesTitle(String host) {
+    return 'Files on $host';
+  }
+
+  @override
+  String get filesUpload => 'Upload Files';
+
+  @override
+  String get filesRefresh => 'Refresh';
+
+  @override
+  String get filesUp => 'Up One Level';
+
+  @override
+  String get filesActions => 'Actions';
+
+  @override
+  String get filesDownload => 'Download';
+
+  @override
+  String get filesTransfers => 'Transfers';
+
+  @override
+  String get filesFailed => 'Failed';
+
+  @override
+  String get tunnelsListeningServer => 'Listening on the server';
+
+  @override
+  String tunnelsListeningLocal(String port) {
+    return 'Listening on 127.0.0.1:$port';
+  }
+
+  @override
+  String tunnelsTitle(String host) {
+    return 'Port Forwards on $host';
+  }
+
+  @override
+  String get tunnelsAdd => 'Add Forward';
+
+  @override
+  String get tunnelsIntro =>
+      'Forwards run while Periscope is open, and listen on this device only, never the network around it.';
+
+  @override
+  String get tunnelsEmptyTitle => 'No forwards yet';
+
+  @override
+  String get tunnelsEmptyBody =>
+      'Reach a service on the far side of this host as if it were running here: a web admin page, a database, a VNC server that only listens on localhost.';
+
+  @override
+  String get tunnelsStopped => 'Stopped';
+
+  @override
+  String get tunnelsCopyAddress => 'Copy Address';
+
+  @override
+  String get tunnelsActions => 'Forward Actions';
+
+  @override
+  String get tunnelsLocalBody =>
+      'A port on this device reaches the target as seen from the server. The usual way to reach something behind it.';
+
+  @override
+  String get tunnelsRemoteBody =>
+      'A port on the server reaches the target as seen from this device. Useful for showing the server something running here.';
+
+  @override
+  String get tunnelsDynamicBody =>
+      'A SOCKS proxy on this device. Point a browser at it and everything it loads goes out through the server.';
+
+  @override
+  String get tunnelsEditTitle => 'Edit Forward';
+
+  @override
+  String get tunnelsPortServer => 'Port on the Server';
+
+  @override
+  String get tunnelsPortDevice => 'Port on This Device';
+
+  @override
+  String get tunnelsTargetHost => 'Target Host';
+
+  @override
+  String get tunnelsTargetPort => 'Target Port';
+
+  @override
+  String wakeTitle(String host) {
+    return 'Waking $host';
+  }
+
+  @override
+  String get wakeSending => 'Sending a magic packet.';
+
+  @override
+  String wakeWaiting(String protocol, String port, int count, String elapsed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packets',
+      one: '1 packet',
+    );
+    return 'Waiting for $protocol on port $port to answer. $_temp0 sent, $elapsed so far.';
+  }
+
+  @override
+  String wakeAwakeTitle(String host) {
+    return '$host Is Awake';
+  }
+
+  @override
+  String get wakeAwakeBody => 'Connecting now.';
+
+  @override
+  String wakeTimedOutTitle(String host) {
+    return '$host Did Not Answer';
+  }
+
+  @override
+  String get wakeTimedOutArp =>
+      'The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.';
+
+  @override
+  String get wakeTimedOutFirmware =>
+      'The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.';
+
+  @override
+  String get wakeFailedTitle => 'Could Not Send the Packet';
+
+  @override
+  String get wakeKeepTrying => 'Keep Trying';
+
+  @override
+  String get wakeConnectAnyway => 'Connect Anyway';
+
+  @override
+  String get sshConnecting => 'Connecting';
+
+  @override
+  String get sshNoUsername => 'No username set for this host';
+
+  @override
+  String get sshKeyUnloadable =>
+      'The key for this host could not be loaded, so only the password will be tried.';
+
+  @override
+  String get sshConnected => 'Connected';
+
+  @override
+  String get sshKeyRejected => 'Host Key Rejected';
+
+  @override
+  String get sshKeyNotAccepted =>
+      'The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.';
+
+  @override
+  String get sshCanceled => 'Canceled';
+
+  @override
+  String get sshNoShell => 'Could not open a shell';
+
+  @override
+  String get sshClosed => 'Session Closed';
+
+  @override
+  String get sshUnknownKeyTitle => 'Unknown Host Key';
+
+  @override
+  String sshUnknownKeyBody(String endpoint) {
+    return 'Periscope has not connected to $endpoint before. Check that this matches the host\'s key before accepting it.';
+  }
+
+  @override
+  String get sshFingerprint => 'Fingerprint';
+
+  @override
+  String get sshAccept => 'Accept';
+
+  @override
+  String get sshChangedKeyTitle => 'Host Key Changed';
+
+  @override
+  String sshChangedKeyBody(String endpoint) {
+    return 'The key for $endpoint is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.';
+  }
+
+  @override
+  String get sshPrevious => 'Previous';
+
+  @override
+  String get sshNow => 'Now';
+
+  @override
+  String get sshAcceptNew => 'Accept New Key';
+
+  @override
+  String sshPasswordFor(String user) {
+    return 'Password for $user';
+  }
+
+  @override
+  String get sshBrowseFiles => 'Browse Files';
+
+  @override
+  String get sshSetUsername => 'Set a username on this host first.';
+
+  @override
+  String sshChangedKeyShort(String endpoint) {
+    return 'The key for $endpoint is not the one previously accepted. Only continue if you know why it changed.';
+  }
+
+  @override
+  String sshConnectFailed(String error) {
+    return 'Could not connect: $error';
+  }
+
+  @override
+  String get passwordShow => 'Show Password';
+
+  @override
+  String get passwordHide => 'Hide Password';
+
+  @override
+  String get discoveryFromClient => 'From the Tailscale client on this device.';
+
+  @override
+  String get discoveryFromApi => 'From the Tailscale API.';
+
+  @override
+  String discoveryTailscaleFailed(String error) {
+    return 'Could not reach Tailscale: $error';
+  }
+
+  @override
+  String get discoveryTitle => 'Find Hosts';
+
+  @override
+  String get discoveryThisNetwork => 'This Network';
+
+  @override
+  String get discoveryScanning => 'Looking for SSH, RDP and VNC servers nearby';
+
+  @override
+  String get discoveryScanAgain => 'Scan Again';
+
+  @override
+  String get discoveryNothing =>
+      'Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.';
+
+  @override
+  String discoveryAdd(String protocol) {
+    return 'Add $protocol';
+  }
+
+  @override
+  String discoveryAddPort(String protocol, String port) {
+    return 'Add $protocol :$port';
+  }
+
+  @override
+  String get discoveryTailnetTitle => 'Connect to Your Tailnet';
+
+  @override
+  String get discoveryTailnetMobile =>
+      'The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.';
+
+  @override
+  String get discoveryTailnetDesktop =>
+      'The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.';
+
+  @override
+  String get discoveryToken => 'API Access Token';
+
+  @override
+  String get discoveryLoad => 'Load Devices';
+
+  @override
+  String get discoveryForgetToken => 'Forget Token';
+
+  @override
+  String get discoveryAdded => 'Added';
+
+  @override
+  String get pipelineNoTexture => 'Texture unavailable';
+
+  @override
+  String get pipelineTitle => 'Frame Pipeline Test';
+
+  @override
+  String get pipelineStop => 'Stop';
+
+  @override
+  String get pipelineStart => 'Start';
+
+  @override
+  String get pipelineThroughput => 'Throughput';
+
+  @override
+  String get pipelineWaiting => 'Waiting for frames';
+
+  @override
+  String get pipelineProduced => 'Produced';
+
+  @override
+  String get pipelineRasterized => 'Rasterized';
+
+  @override
+  String get pipelineFrames => 'Frames';
+
+  @override
+  String get pipelineSurface => 'Surface';
+
+  @override
+  String get pipelineNotCopied => 'Not copied over FFI';
+
+  @override
+  String get pipelineBody =>
+      'Rust renders on its own thread and Flutter composites the texture directly. Only the frame counters cross the bridge.';
+
+  @override
+  String get keyErrorNotPrivate =>
+      'That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.';
+
+  @override
+  String get keyErrorNeedsPassphrase =>
+      'This key is protected by a passphrase.';
+
+  @override
+  String get keyErrorWrongPassphrase =>
+      'Could not unlock the key. Check the passphrase.';
+
+  @override
+  String keyErrorUnreadable(String error) {
+    return 'Could not read the key: $error';
+  }
+
+  @override
+  String get keyErrorEmpty => 'The file does not contain a key.';
+
+  @override
+  String get tailscaleTokenRejected =>
+      'Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.';
+
+  @override
+  String tailscaleStatus(String code) {
+    return 'Tailscale answered with status $code.';
+  }
+
+  @override
+  String sshShellFailed(String error) {
+    return 'Could not open a shell: $error';
+  }
+
+  @override
+  String get keyInstallUnsafe =>
+      'The public key contains characters that cannot be installed safely.';
+
+  @override
+  String keyInstallExit(String code) {
+    return 'The host reported exit status $code.';
+  }
+
+  @override
+  String keyInstallFailed(String error) {
+    return 'Could not run the install command: $error';
+  }
+
+  @override
+  String tunnelsNotConnected(String host) {
+    return 'Not connected to $host.';
+  }
+
+  @override
+  String tunnelsListenFailed(String port, String error) {
+    return 'Could not listen on port $port: $error';
+  }
+
+  @override
+  String get sessionStatusVerifying => 'Verifying certificate';
+
+  @override
+  String get sessionStatusAuthenticating => 'Authenticating';
+
+  @override
+  String get sshAuthFailed => 'Authentication failed';
 }

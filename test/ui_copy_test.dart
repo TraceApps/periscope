@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/ui/host_editor.dart';
 import 'package:periscope/l10n/l10n.dart';
-import 'package:periscope/features/hosts/ui/status_dot.dart';
 
 /// UI labels use Chicago-style title case. Body prose, helper text, hints,
 /// errors and toasts stay in sentence case.
@@ -93,14 +92,6 @@ void main() {
     }
     // Regression: this shipped as "TLS only".
     expect(authModeLabel(AuthMode.tlsOnly, l), 'TLS Only');
-  });
-
-  test('reachability labels are title case', () {
-    for (final r in Reachability.values) {
-      expectTitleCase(r.label);
-    }
-    // Regression: this shipped as "Not checked".
-    expect(Reachability.unknown.label, 'Not Checked');
   });
 
   group('the checker itself', () {

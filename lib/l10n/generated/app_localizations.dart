@@ -1995,6 +1995,930 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off'**
   String get editorOff;
+
+  /// No description provided for @keysImportedKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported Key'**
+  String get keysImportedKey;
+
+  /// No description provided for @keysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH Keys'**
+  String get keysTitle;
+
+  /// No description provided for @keysGenerateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate Key'**
+  String get keysGenerateKey;
+
+  /// No description provided for @keysGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get keysGenerate;
+
+  /// No description provided for @keysCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created {name}'**
+  String keysCreated(String name);
+
+  /// No description provided for @keysImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {name}'**
+  String keysImported(String name);
+
+  /// No description provided for @keysUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Key'**
+  String get keysUnlockTitle;
+
+  /// No description provided for @keysUnlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is protected by a passphrase. It is needed once, to import the key; after that the system keychain protects it.'**
+  String get keysUnlockBody;
+
+  /// No description provided for @keysUnlockWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That passphrase did not unlock the key. Try again.'**
+  String get keysUnlockWrong;
+
+  /// No description provided for @keysPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get keysPassphrase;
+
+  /// No description provided for @keysUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get keysUnlock;
+
+  /// No description provided for @keysName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get keysName;
+
+  /// No description provided for @keysImportKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Key'**
+  String get keysImportKey;
+
+  /// No description provided for @keysEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No keys yet'**
+  String get keysEmptyTitle;
+
+  /// No description provided for @keysEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.'**
+  String get keysEmptyBody;
+
+  /// No description provided for @keysActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Key Actions'**
+  String get keysActions;
+
+  /// No description provided for @keysCopyPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Public Key'**
+  String get keysCopyPublic;
+
+  /// No description provided for @keysInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install on Host'**
+  String get keysInstall;
+
+  /// No description provided for @keysCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key copied. Add it to ~/.ssh/authorized_keys on the host.'**
+  String get keysCopied;
+
+  /// No description provided for @keysRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Key'**
+  String get keysRenameTitle;
+
+  /// No description provided for @keysRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get keysRename;
+
+  /// No description provided for @keysDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Key?'**
+  String get keysDeleteTitle;
+
+  /// No description provided for @keysDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The private key is removed from this device. Hosts that have the public key keep it until you remove it there.'**
+  String get keysDeleteBody;
+
+  /// No description provided for @keysInstallNoHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an SSH host first.'**
+  String get keysInstallNoHosts;
+
+  /// No description provided for @keysInstallNoUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a username on that host first.'**
+  String get keysInstallNoUser;
+
+  /// No description provided for @keysInstallPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed once, to add the key to {name}.'**
+  String keysInstallPassword(String name);
+
+  /// No description provided for @keysInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not install the key: {problem}'**
+  String keysInstallFailed(String problem);
+
+  /// No description provided for @keysInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed on {name}, which now signs in with this key.'**
+  String keysInstalled(String name);
+
+  /// No description provided for @keysPrivateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Key'**
+  String get keysPrivateKey;
+
+  /// No description provided for @keysChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose File'**
+  String get keysChooseFile;
+
+  /// No description provided for @keysImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get keysImport;
+
+  /// No description provided for @filesNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
+  String get filesNotConnected;
+
+  /// No description provided for @filesNoSftp.
+  ///
+  /// In en, this message translates to:
+  /// **'This host does not offer file access: {error}'**
+  String filesNoSftp(String error);
+
+  /// No description provided for @filesOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open {path}: {error}'**
+  String filesOpenFailed(String path, String error);
+
+  /// No description provided for @filesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {path}'**
+  String filesSaved(String path);
+
+  /// No description provided for @filesDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed: {error}'**
+  String filesDownloadFailed(String error);
+
+  /// No description provided for @filesMkdirFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create the folder: {error}'**
+  String filesMkdirFailed(String error);
+
+  /// No description provided for @filesRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not rename: {error}'**
+  String filesRenameFailed(String error);
+
+  /// No description provided for @filesDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete: {error}'**
+  String filesDeleteFailed(String error);
+
+  /// No description provided for @filesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get filesName;
+
+  /// No description provided for @filesNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New Folder'**
+  String get filesNewFolder;
+
+  /// No description provided for @filesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get filesCreate;
+
+  /// No description provided for @filesRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get filesRename;
+
+  /// No description provided for @filesDeleteFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Folder?'**
+  String get filesDeleteFolderTitle;
+
+  /// No description provided for @filesDeleteFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete File?'**
+  String get filesDeleteFileTitle;
+
+  /// No description provided for @filesDeleteFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} and everything in it will be deleted from {host}. This cannot be undone.'**
+  String filesDeleteFolderBody(String name, String host);
+
+  /// No description provided for @filesDeleteFileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be deleted from {host}. This cannot be undone.'**
+  String filesDeleteFileBody(String name, String host);
+
+  /// No description provided for @filesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Files on {host}'**
+  String filesTitle(String host);
+
+  /// No description provided for @filesUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Files'**
+  String get filesUpload;
+
+  /// No description provided for @filesRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get filesRefresh;
+
+  /// No description provided for @filesUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up One Level'**
+  String get filesUp;
+
+  /// No description provided for @filesActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get filesActions;
+
+  /// No description provided for @filesDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get filesDownload;
+
+  /// No description provided for @filesTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfers'**
+  String get filesTransfers;
+
+  /// No description provided for @filesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get filesFailed;
+
+  /// No description provided for @tunnelsListeningServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening on the server'**
+  String get tunnelsListeningServer;
+
+  /// No description provided for @tunnelsListeningLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening on 127.0.0.1:{port}'**
+  String tunnelsListeningLocal(String port);
+
+  /// No description provided for @tunnelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Port Forwards on {host}'**
+  String tunnelsTitle(String host);
+
+  /// No description provided for @tunnelsAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Forward'**
+  String get tunnelsAdd;
+
+  /// No description provided for @tunnelsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwards run while Periscope is open, and listen on this device only, never the network around it.'**
+  String get tunnelsIntro;
+
+  /// No description provided for @tunnelsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No forwards yet'**
+  String get tunnelsEmptyTitle;
+
+  /// No description provided for @tunnelsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach a service on the far side of this host as if it were running here: a web admin page, a database, a VNC server that only listens on localhost.'**
+  String get tunnelsEmptyBody;
+
+  /// No description provided for @tunnelsStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get tunnelsStopped;
+
+  /// No description provided for @tunnelsCopyAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Address'**
+  String get tunnelsCopyAddress;
+
+  /// No description provided for @tunnelsActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward Actions'**
+  String get tunnelsActions;
+
+  /// No description provided for @tunnelsLocalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A port on this device reaches the target as seen from the server. The usual way to reach something behind it.'**
+  String get tunnelsLocalBody;
+
+  /// No description provided for @tunnelsRemoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A port on the server reaches the target as seen from this device. Useful for showing the server something running here.'**
+  String get tunnelsRemoteBody;
+
+  /// No description provided for @tunnelsDynamicBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A SOCKS proxy on this device. Point a browser at it and everything it loads goes out through the server.'**
+  String get tunnelsDynamicBody;
+
+  /// No description provided for @tunnelsEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Forward'**
+  String get tunnelsEditTitle;
+
+  /// No description provided for @tunnelsPortServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Port on the Server'**
+  String get tunnelsPortServer;
+
+  /// No description provided for @tunnelsPortDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Port on This Device'**
+  String get tunnelsPortDevice;
+
+  /// No description provided for @tunnelsTargetHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Host'**
+  String get tunnelsTargetHost;
+
+  /// No description provided for @tunnelsTargetPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Port'**
+  String get tunnelsTargetPort;
+
+  /// No description provided for @wakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking {host}'**
+  String wakeTitle(String host);
+
+  /// No description provided for @wakeSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending a magic packet.'**
+  String get wakeSending;
+
+  /// No description provided for @wakeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 packet} other{{count} packets}} sent, {elapsed} so far.'**
+  String wakeWaiting(String protocol, String port, int count, String elapsed);
+
+  /// No description provided for @wakeAwakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} Is Awake'**
+  String wakeAwakeTitle(String host);
+
+  /// No description provided for @wakeAwakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting now.'**
+  String get wakeAwakeBody;
+
+  /// No description provided for @wakeTimedOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} Did Not Answer'**
+  String wakeTimedOutTitle(String host);
+
+  /// No description provided for @wakeTimedOutArp.
+  ///
+  /// In en, this message translates to:
+  /// **'The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.'**
+  String get wakeTimedOutArp;
+
+  /// No description provided for @wakeTimedOutFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.'**
+  String get wakeTimedOutFirmware;
+
+  /// No description provided for @wakeFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could Not Send the Packet'**
+  String get wakeFailedTitle;
+
+  /// No description provided for @wakeKeepTrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Trying'**
+  String get wakeKeepTrying;
+
+  /// No description provided for @wakeConnectAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Anyway'**
+  String get wakeConnectAnyway;
+
+  /// No description provided for @sshConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get sshConnecting;
+
+  /// No description provided for @sshNoUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'No username set for this host'**
+  String get sshNoUsername;
+
+  /// No description provided for @sshKeyUnloadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The key for this host could not be loaded, so only the password will be tried.'**
+  String get sshKeyUnloadable;
+
+  /// No description provided for @sshConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get sshConnected;
+
+  /// No description provided for @sshKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Host Key Rejected'**
+  String get sshKeyRejected;
+
+  /// No description provided for @sshKeyNotAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.'**
+  String get sshKeyNotAccepted;
+
+  /// No description provided for @sshCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get sshCanceled;
+
+  /// No description provided for @sshNoShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open a shell'**
+  String get sshNoShell;
+
+  /// No description provided for @sshClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Closed'**
+  String get sshClosed;
+
+  /// No description provided for @sshUnknownKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Host Key'**
+  String get sshUnknownKeyTitle;
+
+  /// No description provided for @sshUnknownKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope has not connected to {endpoint} before. Check that this matches the host\'s key before accepting it.'**
+  String sshUnknownKeyBody(String endpoint);
+
+  /// No description provided for @sshFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint'**
+  String get sshFingerprint;
+
+  /// No description provided for @sshAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get sshAccept;
+
+  /// No description provided for @sshChangedKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Host Key Changed'**
+  String get sshChangedKeyTitle;
+
+  /// No description provided for @sshChangedKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The key for {endpoint} is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.'**
+  String sshChangedKeyBody(String endpoint);
+
+  /// No description provided for @sshPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get sshPrevious;
+
+  /// No description provided for @sshNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get sshNow;
+
+  /// No description provided for @sshAcceptNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept New Key'**
+  String get sshAcceptNew;
+
+  /// No description provided for @sshPasswordFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Password for {user}'**
+  String sshPasswordFor(String user);
+
+  /// No description provided for @sshBrowseFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse Files'**
+  String get sshBrowseFiles;
+
+  /// No description provided for @sshSetUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a username on this host first.'**
+  String get sshSetUsername;
+
+  /// No description provided for @sshChangedKeyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The key for {endpoint} is not the one previously accepted. Only continue if you know why it changed.'**
+  String sshChangedKeyShort(String endpoint);
+
+  /// No description provided for @sshConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect: {error}'**
+  String sshConnectFailed(String error);
+
+  /// No description provided for @passwordShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Password'**
+  String get passwordShow;
+
+  /// No description provided for @passwordHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Password'**
+  String get passwordHide;
+
+  /// No description provided for @discoveryFromClient.
+  ///
+  /// In en, this message translates to:
+  /// **'From the Tailscale client on this device.'**
+  String get discoveryFromClient;
+
+  /// No description provided for @discoveryFromApi.
+  ///
+  /// In en, this message translates to:
+  /// **'From the Tailscale API.'**
+  String get discoveryFromApi;
+
+  /// No description provided for @discoveryTailscaleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach Tailscale: {error}'**
+  String discoveryTailscaleFailed(String error);
+
+  /// No description provided for @discoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Hosts'**
+  String get discoveryTitle;
+
+  /// No description provided for @discoveryThisNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'This Network'**
+  String get discoveryThisNetwork;
+
+  /// No description provided for @discoveryScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for SSH, RDP and VNC servers nearby'**
+  String get discoveryScanning;
+
+  /// No description provided for @discoveryScanAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Again'**
+  String get discoveryScanAgain;
+
+  /// No description provided for @discoveryNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.'**
+  String get discoveryNothing;
+
+  /// No description provided for @discoveryAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {protocol}'**
+  String discoveryAdd(String protocol);
+
+  /// No description provided for @discoveryAddPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {protocol} :{port}'**
+  String discoveryAddPort(String protocol, String port);
+
+  /// No description provided for @discoveryTailnetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Your Tailnet'**
+  String get discoveryTailnetTitle;
+
+  /// No description provided for @discoveryTailnetMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.'**
+  String get discoveryTailnetMobile;
+
+  /// No description provided for @discoveryTailnetDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.'**
+  String get discoveryTailnetDesktop;
+
+  /// No description provided for @discoveryToken.
+  ///
+  /// In en, this message translates to:
+  /// **'API Access Token'**
+  String get discoveryToken;
+
+  /// No description provided for @discoveryLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load Devices'**
+  String get discoveryLoad;
+
+  /// No description provided for @discoveryForgetToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget Token'**
+  String get discoveryForgetToken;
+
+  /// No description provided for @discoveryAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get discoveryAdded;
+
+  /// No description provided for @pipelineNoTexture.
+  ///
+  /// In en, this message translates to:
+  /// **'Texture unavailable'**
+  String get pipelineNoTexture;
+
+  /// No description provided for @pipelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame Pipeline Test'**
+  String get pipelineTitle;
+
+  /// No description provided for @pipelineStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get pipelineStop;
+
+  /// No description provided for @pipelineStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get pipelineStart;
+
+  /// No description provided for @pipelineThroughput.
+  ///
+  /// In en, this message translates to:
+  /// **'Throughput'**
+  String get pipelineThroughput;
+
+  /// No description provided for @pipelineWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for frames'**
+  String get pipelineWaiting;
+
+  /// No description provided for @pipelineProduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Produced'**
+  String get pipelineProduced;
+
+  /// No description provided for @pipelineRasterized.
+  ///
+  /// In en, this message translates to:
+  /// **'Rasterized'**
+  String get pipelineRasterized;
+
+  /// No description provided for @pipelineFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Frames'**
+  String get pipelineFrames;
+
+  /// No description provided for @pipelineSurface.
+  ///
+  /// In en, this message translates to:
+  /// **'Surface'**
+  String get pipelineSurface;
+
+  /// No description provided for @pipelineNotCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Not copied over FFI'**
+  String get pipelineNotCopied;
+
+  /// No description provided for @pipelineBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust renders on its own thread and Flutter composites the texture directly. Only the frame counters cross the bridge.'**
+  String get pipelineBody;
+
+  /// No description provided for @keyErrorNotPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.'**
+  String get keyErrorNotPrivate;
+
+  /// No description provided for @keyErrorNeedsPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is protected by a passphrase.'**
+  String get keyErrorNeedsPassphrase;
+
+  /// No description provided for @keyErrorWrongPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unlock the key. Check the passphrase.'**
+  String get keyErrorWrongPassphrase;
+
+  /// No description provided for @keyErrorUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the key: {error}'**
+  String keyErrorUnreadable(String error);
+
+  /// No description provided for @keyErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The file does not contain a key.'**
+  String get keyErrorEmpty;
+
+  /// No description provided for @tailscaleTokenRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.'**
+  String get tailscaleTokenRejected;
+
+  /// No description provided for @tailscaleStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale answered with status {code}.'**
+  String tailscaleStatus(String code);
+
+  /// No description provided for @sshShellFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open a shell: {error}'**
+  String sshShellFailed(String error);
+
+  /// No description provided for @keyInstallUnsafe.
+  ///
+  /// In en, this message translates to:
+  /// **'The public key contains characters that cannot be installed safely.'**
+  String get keyInstallUnsafe;
+
+  /// No description provided for @keyInstallExit.
+  ///
+  /// In en, this message translates to:
+  /// **'The host reported exit status {code}.'**
+  String keyInstallExit(String code);
+
+  /// No description provided for @keyInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not run the install command: {error}'**
+  String keyInstallFailed(String error);
+
+  /// No description provided for @tunnelsNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to {host}.'**
+  String tunnelsNotConnected(String host);
+
+  /// No description provided for @tunnelsListenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not listen on port {port}: {error}'**
+  String tunnelsListenFailed(String port, String error);
+
+  /// No description provided for @sessionStatusVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying certificate'**
+  String get sessionStatusVerifying;
+
+  /// No description provided for @sessionStatusAuthenticating.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticating'**
+  String get sessionStatusAuthenticating;
+
+  /// No description provided for @sshAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed'**
+  String get sshAuthFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -84,12 +84,3 @@ class _DotPainter extends CustomPainter {
   bool shouldRepaint(_DotPainter old) =>
       old.color != color || old.shape != shape;
 }
-
-extension ReachabilityLabel on Reachability {
-  String get label => switch (this) {
-    Reachability.reachable => 'Reachable',
-    Reachability.sleeping => 'Asleep',
-    Reachability.unreachable => 'Unreachable',
-    Reachability.unknown => 'Not Checked',
-  };
-}

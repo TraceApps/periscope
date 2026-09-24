@@ -6,6 +6,7 @@ import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../src/rust/api/texture.dart' as rust;
 
 /// Measures the frame pipeline that VNC and RDP will use.
@@ -103,7 +104,7 @@ class _PipelineTestScreenState extends State<PipelineTestScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Frame Pipeline Test'),
+        title: Text(context.l10n.pipelineTitle),
         actions: <Widget>[
           Padding(
             padding: const EdgeInsets.only(right: Tk.s4),
@@ -111,12 +112,12 @@ class _PipelineTestScreenState extends State<PipelineTestScreen> {
                 ? OutlinedButton.icon(
                     onPressed: _stop,
                     icon: const Icon(Icons.stop, size: 16),
-                    label: const Text('Stop'),
+                    label: Text(context.l10n.pipelineStop),
                   )
                 : FilledButton.icon(
                     onPressed: _start,
                     icon: const Icon(Icons.play_arrow, size: 16),
-                    label: const Text('Start'),
+                    label: Text(context.l10n.pipelineStart),
                   ),
           ),
         ],
@@ -139,7 +140,7 @@ class _PipelineTestScreenState extends State<PipelineTestScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(Tk.s5),
                       child: Text(
-                        'Texture unavailable\n\n$e',
+                        '${context.l10n.pipelineNoTexture}\n\n$e',
                         textAlign: TextAlign.center,
                         style: monoStyle(context, size: 12),
                       ),
@@ -196,34 +197,39 @@ class _StatsPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('Throughput', style: Theme.of(context).textTheme.labelSmall),
+          Text(
+            context.l10n.pipelineThroughput,
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
           const SizedBox(height: Tk.s3),
           if (s == null)
-            Text('Waiting for frames', style: monoStyle(context))
+            Text(context.l10n.pipelineWaiting, style: monoStyle(context))
           else ...<Widget>[
             _Stat(
-              label: 'Produced',
+              label: context.l10n.pipelineProduced,
               value: '${s.producedFps.toStringAsFixed(1)} fps',
             ),
             _Stat(
-              label: 'Rasterized',
+              label: context.l10n.pipelineRasterized,
               value: '${s.rasterizedFps.toStringAsFixed(1)} fps',
             ),
             _Stat(
-              label: 'Frames',
+              label: context.l10n.pipelineFrames,
               value:
                   '${s.framesProduced} produced, ${s.framesRasterized} drawn',
             ),
-            _Stat(label: 'Surface', value: '${s.width}x${s.height}'),
             _Stat(
-              label: 'Not copied over FFI',
+              label: context.l10n.pipelineSurface,
+              value: '${s.width}x${s.height}',
+            ),
+            _Stat(
+              label: context.l10n.pipelineNotCopied,
               value: '${avoided.toStringAsFixed(0)} MB',
             ),
           ],
           const SizedBox(height: Tk.s3),
           Text(
-            'Rust renders on its own thread and Flutter composites the texture '
-            'directly. Only the frame counters cross the bridge.',
+            context.l10n.pipelineBody,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

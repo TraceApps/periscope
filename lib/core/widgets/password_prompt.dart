@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'password_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Asks for a password or passphrase. Resolves null when canceled.
 Future<String?> promptPassword(
   BuildContext context, {
   required String title,
   String? message,
-  String fieldLabel = 'Password',
-  String confirmLabel = 'Connect',
+  String? fieldLabel,
+  String? confirmLabel,
 }) async {
   final controller = TextEditingController();
   try {
@@ -26,7 +27,7 @@ Future<String?> promptPassword(
             ],
             PasswordField(
               controller: controller,
-              labelText: fieldLabel,
+              labelText: fieldLabel ?? context.l10n.editorPassword,
               autofocus: true,
               onSubmitted: (v) => Navigator.of(ctx).pop(v),
             ),
@@ -35,11 +36,11 @@ Future<String?> promptPassword(
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(controller.text),
-            child: Text(confirmLabel),
+            child: Text(confirmLabel ?? context.l10n.commonConnect),
           ),
         ],
       ),

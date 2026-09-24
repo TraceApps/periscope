@@ -11,6 +11,7 @@ import '../hosts/model/host.dart';
 import '../hosts/ui/host_editor.dart';
 import 'network_scan.dart';
 import 'tailscale.dart';
+import '../../l10n/l10n.dart';
 
 /// Finds hosts to add: on this network, and on the tailnet.
 class DiscoveryScreen extends StatelessWidget {
@@ -22,11 +23,11 @@ class DiscoveryScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Find Hosts'),
-          bottom: const TabBar(
+          title: Text(context.l10n.discoveryTitle),
+          bottom: TabBar(
             tabs: <Widget>[
-              Tab(text: 'This Network'),
-              Tab(text: 'Tailscale'),
+              Tab(text: context.l10n.discoveryThisNetwork),
+              const Tab(text: 'Tailscale'),
             ],
           ),
         ),
@@ -163,7 +164,7 @@ class _NetworkTabState extends State<_NetworkTab>
               Expanded(
                 child: Text(
                   _scanning
-                      ? 'Looking for SSH, RDP and VNC servers nearby'
+                      ? context.l10n.discoveryScanning
                       : '${found.length} ${found.length == 1 ? 'host' : 'hosts'} found',
                   style: t.bodyMedium?.copyWith(color: c.textSecondary),
                 ),
@@ -171,7 +172,7 @@ class _NetworkTabState extends State<_NetworkTab>
               TextButton.icon(
                 onPressed: _scanning ? null : _scan,
                 icon: const Icon(Icons.radar, size: 18),
-                label: const Text('Scan Again'),
+                label: Text(context.l10n.discoveryScanAgain),
               ),
             ],
           ),
@@ -182,8 +183,7 @@ class _NetworkTabState extends State<_NetworkTab>
                   child: Padding(
                     padding: const EdgeInsets.all(Tk.s6),
                     child: Text(
-                      'Nothing answered. Hosts that are asleep, behind a '
-                      'firewall, or on another network will not show up here.',
+                      context.l10n.discoveryNothing,
                       textAlign: TextAlign.center,
                       style: t.bodyMedium?.copyWith(color: c.textSecondary),
                     ),
@@ -246,8 +246,11 @@ class _FoundTile extends StatelessWidget {
                           avatar: const Icon(Icons.add, size: 16),
                           label: Text(
                             s.port == s.protocol.defaultPort
-                                ? 'Add ${s.protocol.label}'
-                                : 'Add ${s.protocol.label} :${s.port}',
+                                ? context.l10n.discoveryAdd(s.protocol.label)
+                                : context.l10n.discoveryAddPort(
+                                    s.protocol.label,
+                                    '${s.port}',
+                                  ),
                           ),
                           onPressed: () => _add(
                             context,
@@ -282,6 +285,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
   String? _error;
   bool _loading = true;
   String _source = '';
+  bool _fromApi = false;
   final TextEditingController _token = TextEditingController();
 
   @override
@@ -310,7 +314,8 @@ class _TailscaleTabState extends State<_TailscaleTab>
     if (local != null) {
       setState(() {
         _devices = local;
-        _source = 'From the Tailscale client on this device.';
+        _source = tr.discoveryFromClient;
+        _fromApi = false;
         _loading = false;
       });
       return;
@@ -336,7 +341,8 @@ class _TailscaleTabState extends State<_TailscaleTab>
       if (!mounted) return;
       setState(() {
         _devices = devices;
-        _source = 'From the Tailscale API.';
+        _source = tr.discoveryFromApi;
+        _fromApi = true;
         _loading = false;
       });
     } catch (e) {
@@ -344,7 +350,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
       setState(() {
         _error = e is TailscaleApiException
             ? e.message
-            : 'Could not reach Tailscale: $e';
+            : tr.discoveryTailscaleFailed('$e');
         _loading = false;
       });
     }
@@ -372,24 +378,18 @@ class _TailscaleTabState extends State<_TailscaleTab>
       return ListView(
         padding: const EdgeInsets.all(Tk.s5),
         children: <Widget>[
-          Text('Connect to Your Tailnet', style: t.titleMedium),
+          Text(context.l10n.discoveryTailnetTitle, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
           Text(
             Platform.isAndroid || Platform.isIOS
-                ? 'The Tailscale app does not share its device list, so '
-                      'Periscope asks the Tailscale API instead. Create an '
-                      'access token in the admin console under Settings, Keys, '
-                      'and paste it here. It is kept in the system keychain.'
-                : 'The tailscale command is not available here, so Periscope '
-                      'asks the Tailscale API instead. Create an access token '
-                      'in the admin console under Settings, Keys, and paste it '
-                      'here. It is kept in the system keychain.',
+                ? context.l10n.discoveryTailnetMobile
+                : context.l10n.discoveryTailnetDesktop,
             style: t.bodyMedium?.copyWith(color: c.textSecondary),
           ),
           const SizedBox(height: Tk.s4),
           PasswordField(
             controller: _token,
-            labelText: 'API Access Token',
+            labelText: context.l10n.discoveryToken,
             hintText: 'tskey-api-...',
             onSubmitted: (v) => _fetch(v, save: true),
           ),
@@ -402,7 +402,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: () => _fetch(_token.text, save: true),
-              child: const Text('Load Devices'),
+              child: Text(context.l10n.discoveryLoad),
             ),
           ),
         ],
@@ -416,13 +416,13 @@ class _TailscaleTabState extends State<_TailscaleTab>
           child: Row(
             children: <Widget>[
               Expanded(child: Text(_source, style: t.bodySmall)),
-              if (_source.contains('API'))
+              if (_fromApi)
                 TextButton(
                   onPressed: _forgetToken,
-                  child: const Text('Forget Token'),
+                  child: Text(context.l10n.discoveryForgetToken),
                 ),
               IconButton(
-                tooltip: 'Refresh',
+                tooltip: context.l10n.filesRefresh,
                 onPressed: _load,
                 icon: const Icon(Icons.refresh),
               ),
@@ -456,13 +456,15 @@ class _TailscaleTabState extends State<_TailscaleTab>
                     style: monoStyle(context, size: 11.5, color: c.textFaint),
                   ),
                   trailing: added
-                      ? const Chip(
-                          avatar: Icon(Icons.check, size: 16),
-                          label: Text('Added'),
+                      ? Chip(
+                          avatar: const Icon(Icons.check, size: 16),
+                          label: Text(context.l10n.discoveryAdded),
                         )
                       : ActionChip(
                           avatar: const Icon(Icons.add, size: 16),
-                          label: Text('Add ${protocol.label}'),
+                          label: Text(
+                            context.l10n.discoveryAdd(protocol.label),
+                          ),
                           onPressed: () => _add(
                             context,
                             label: d.name,

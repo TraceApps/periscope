@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
+import '../../l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../files/downloads.dart';
@@ -23,11 +24,11 @@ class TunnelsScreen extends StatelessWidget {
         final host = scope.hosts.hosts.where((h) => h.id == hostId).firstOrNull;
         if (host == null) return const Scaffold(body: SizedBox.shrink());
         return Scaffold(
-          appBar: AppBar(title: Text('Port Forwards on ${host.label}')),
+          appBar: AppBar(title: Text(context.l10n.tunnelsTitle(host.label))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _edit(context, host, null),
             icon: const Icon(Icons.add),
-            label: const Text('Add Forward'),
+            label: Text(context.l10n.tunnelsAdd),
           ),
           body: host.forwards.isEmpty
               ? const _Empty()
@@ -41,8 +42,7 @@ class TunnelsScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: Tk.s2),
                       child: Text(
-                        'Forwards run while Periscope is open, and listen on '
-                        'this device only, never the network around it.',
+                        context.l10n.tunnelsIntro,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -88,14 +88,12 @@ class _Empty extends StatelessWidget {
           children: <Widget>[
             Icon(Icons.alt_route, size: 40, color: c.textFaint),
             const SizedBox(height: Tk.s3),
-            Text('No forwards yet', style: t.titleMedium),
+            Text(context.l10n.tunnelsEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
-                'Reach a service on the far side of this host as if it were '
-                'running here: a web admin page, a database, a VNC server '
-                'that only listens on localhost.',
+                context.l10n.tunnelsEmptyBody,
                 textAlign: TextAlign.center,
                 style: t.bodyMedium?.copyWith(color: c.textSecondary),
               ),
@@ -172,7 +170,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                   Text(f.summary, style: monoStyle(context, size: 13)),
                   const SizedBox(height: 2),
                   if (running == null)
-                    Text('Stopped', style: t.bodySmall)
+                    Text(context.l10n.tunnelsStopped, style: t.bodySmall)
                   else
                     ListenableBuilder(
                       listenable: running,
@@ -188,7 +186,7 @@ class _ForwardCardState extends State<_ForwardCard> {
             ),
             if (running != null && f.kind != ForwardKind.remote)
               IconButton(
-                tooltip: 'Copy Address',
+                tooltip: context.l10n.tunnelsCopyAddress,
                 icon: const Icon(Icons.copy, size: 18),
                 onPressed: () => Clipboard.setData(
                   ClipboardData(text: '127.0.0.1:${running.boundPort}'),
@@ -205,7 +203,7 @@ class _ForwardCardState extends State<_ForwardCard> {
                   )
                 : Switch(value: running != null, onChanged: _toggle),
             PopupMenuButton<_ForwardAction>(
-              tooltip: 'Forward Actions',
+              tooltip: context.l10n.tunnelsActions,
               onSelected: (a) async {
                 switch (a) {
                   case _ForwardAction.edit:
@@ -221,11 +219,14 @@ class _ForwardCardState extends State<_ForwardCard> {
                     );
                 }
               },
-              itemBuilder: (_) => const <PopupMenuEntry<_ForwardAction>>[
-                PopupMenuItem(value: _ForwardAction.edit, child: Text('Edit')),
+              itemBuilder: (_) => <PopupMenuEntry<_ForwardAction>>[
+                PopupMenuItem(
+                  value: _ForwardAction.edit,
+                  child: Text(context.l10n.commonEdit),
+                ),
                 PopupMenuItem(
                   value: _ForwardAction.delete,
-                  child: Text('Delete'),
+                  child: Text(context.l10n.commonDelete),
                 ),
               ],
             ),
@@ -236,8 +237,8 @@ class _ForwardCardState extends State<_ForwardCard> {
   }
 
   static String _where(ActiveForward running) => switch (running.spec.kind) {
-    ForwardKind.remote => 'Listening on the server',
-    _ => 'Listening on 127.0.0.1:${running.boundPort}',
+    ForwardKind.remote => tr.tunnelsListeningServer,
+    _ => tr.tunnelsListeningLocal('${running.boundPort}'),
   };
 }
 
@@ -298,18 +299,16 @@ class _ForwardDialogState extends State<_ForwardDialog> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final help = switch (_kind) {
-      ForwardKind.local =>
-        'A port on this device reaches the target as seen from the server. '
-            'The usual way to reach something behind it.',
-      ForwardKind.remote =>
-        'A port on the server reaches the target as seen from this device. '
-            'Useful for showing the server something running here.',
-      ForwardKind.dynamic =>
-        'A SOCKS proxy on this device. Point a browser at it and everything '
-            'it loads goes out through the server.',
+      ForwardKind.local => context.l10n.tunnelsLocalBody,
+      ForwardKind.remote => context.l10n.tunnelsRemoteBody,
+      ForwardKind.dynamic => context.l10n.tunnelsDynamicBody,
     };
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Add Forward' : 'Edit Forward'),
+      title: Text(
+        widget.existing == null
+            ? context.l10n.tunnelsAdd
+            : context.l10n.tunnelsEditTitle,
+      ),
       content: SizedBox(
         width: 440,
         child: Form(
@@ -339,8 +338,8 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: _kind == ForwardKind.remote
-                        ? 'Port on the Server'
-                        : 'Port on This Device',
+                        ? context.l10n.tunnelsPortServer
+                        : context.l10n.tunnelsPortDevice,
                   ),
                   validator: _portValidator,
                 ),
@@ -349,15 +348,20 @@ class _ForwardDialogState extends State<_ForwardDialog> {
                   TextFormField(
                     controller: _host,
                     autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'Target Host'),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    decoration: InputDecoration(
+                      labelText: context.l10n.tunnelsTargetHost,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? context.l10n.editorRequired
+                        : null,
                   ),
                   const SizedBox(height: Tk.s3),
                   TextFormField(
                     controller: _port,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Target Port'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.tunnelsTargetPort,
+                    ),
                     validator: _portValidator,
                   ),
                 ],
@@ -369,9 +373,9 @@ class _ForwardDialogState extends State<_ForwardDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(onPressed: _save, child: Text(context.l10n.editorSave)),
       ],
     );
   }

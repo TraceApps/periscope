@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../theme/tokens.dart';
 
 /// Password input with a reveal toggle.
@@ -11,7 +12,7 @@ import '../theme/tokens.dart';
 class PasswordField extends StatefulWidget {
   const PasswordField({
     required this.controller,
-    this.labelText = 'Password',
+    this.labelText,
     this.hintText,
     this.helperText,
     this.autofocus = false,
@@ -20,7 +21,9 @@ class PasswordField extends StatefulWidget {
   });
 
   final TextEditingController controller;
-  final String labelText;
+
+  /// Defaults to "Password" in the current language.
+  final String? labelText;
   final String? hintText;
   final String? helperText;
   final bool autofocus;
@@ -45,7 +48,7 @@ class _PasswordFieldState extends State<PasswordField> {
       autocorrect: false,
       enableSuggestions: false,
       decoration: InputDecoration(
-        labelText: widget.labelText,
+        labelText: widget.labelText ?? context.l10n.editorPassword,
         hintText: widget.hintText,
         helperText: widget.helperText,
         helperMaxLines: 2,
@@ -53,7 +56,9 @@ class _PasswordFieldState extends State<PasswordField> {
           onPressed: () => setState(() => _obscured = !_obscured),
           iconSize: 18,
           splashRadius: Tk.minTap / 2,
-          tooltip: _obscured ? 'Show Password' : 'Hide Password',
+          tooltip: _obscured
+              ? context.l10n.passwordShow
+              : context.l10n.passwordHide,
           color: c.textFaint,
           icon: Icon(
             _obscured

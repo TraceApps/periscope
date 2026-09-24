@@ -568,5 +568,435 @@
     }
   },
   "editorOn": "On",
-  "editorOff": "Off"
+  "editorOff": "Off",
+  "keysImportedKey": "Imported Key",
+  "keysTitle": "SSH Keys",
+  "keysGenerateKey": "Generate Key",
+  "keysGenerate": "Generate",
+  "keysCreated": "Created {name}",
+  "@keysCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keysImported": "Imported {name}",
+  "@keysImported": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keysUnlockTitle": "Unlock Key",
+  "keysUnlockBody": "This key is protected by a passphrase. It is needed once, to import the key; after that the system keychain protects it.",
+  "keysUnlockWrong": "That passphrase did not unlock the key. Try again.",
+  "keysPassphrase": "Passphrase",
+  "keysUnlock": "Unlock",
+  "keysName": "Name",
+  "keysImportKey": "Import Key",
+  "keysEmptyTitle": "No keys yet",
+  "keysEmptyBody": "A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host's settings.",
+  "keysActions": "Key Actions",
+  "keysCopyPublic": "Copy Public Key",
+  "keysInstall": "Install on Host",
+  "keysCopied": "Public key copied. Add it to ~/.ssh/authorized_keys on the host.",
+  "keysRenameTitle": "Rename Key",
+  "keysRename": "Rename",
+  "keysDeleteTitle": "Delete Key?",
+  "keysDeleteBody": "The private key is removed from this device. Hosts that have the public key keep it until you remove it there.",
+  "keysInstallNoHosts": "Add an SSH host first.",
+  "keysInstallNoUser": "Set a username on that host first.",
+  "keysInstallPassword": "Needed once, to add the key to {name}.",
+  "@keysInstallPassword": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keysInstallFailed": "Could not install the key: {problem}",
+  "@keysInstallFailed": {
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "keysInstalled": "Installed on {name}, which now signs in with this key.",
+  "@keysInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keysPrivateKey": "Private Key",
+  "keysChooseFile": "Choose File",
+  "keysImport": "Import",
+  "filesNotConnected": "Not connected",
+  "filesNoSftp": "This host does not offer file access: {error}",
+  "@filesNoSftp": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesOpenFailed": "Could not open {path}: {error}",
+  "@filesOpenFailed": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesSaved": "Saved to {path}",
+  "@filesSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDownloadFailed": "Download failed: {error}",
+  "@filesDownloadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesMkdirFailed": "Could not create the folder: {error}",
+  "@filesMkdirFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesRenameFailed": "Could not rename: {error}",
+  "@filesRenameFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDeleteFailed": "Could not delete: {error}",
+  "@filesDeleteFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "filesName": "Name",
+  "filesNewFolder": "New Folder",
+  "filesCreate": "Create",
+  "filesRename": "Rename",
+  "filesDeleteFolderTitle": "Delete Folder?",
+  "filesDeleteFileTitle": "Delete File?",
+  "filesDeleteFolderBody": "{name} and everything in it will be deleted from {host}. This cannot be undone.",
+  "@filesDeleteFolderBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDeleteFileBody": "{name} will be deleted from {host}. This cannot be undone.",
+  "@filesDeleteFileBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "filesTitle": "Files on {host}",
+  "@filesTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "filesUpload": "Upload Files",
+  "filesRefresh": "Refresh",
+  "filesUp": "Up One Level",
+  "filesActions": "Actions",
+  "filesDownload": "Download",
+  "filesTransfers": "Transfers",
+  "filesFailed": "Failed",
+  "tunnelsListeningServer": "Listening on the server",
+  "tunnelsListeningLocal": "Listening on 127.0.0.1:{port}",
+  "@tunnelsListeningLocal": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsTitle": "Port Forwards on {host}",
+  "@tunnelsTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsAdd": "Add Forward",
+  "tunnelsIntro": "Forwards run while Periscope is open, and listen on this device only, never the network around it.",
+  "tunnelsEmptyTitle": "No forwards yet",
+  "tunnelsEmptyBody": "Reach a service on the far side of this host as if it were running here: a web admin page, a database, a VNC server that only listens on localhost.",
+  "tunnelsStopped": "Stopped",
+  "tunnelsCopyAddress": "Copy Address",
+  "tunnelsActions": "Forward Actions",
+  "tunnelsLocalBody": "A port on this device reaches the target as seen from the server. The usual way to reach something behind it.",
+  "tunnelsRemoteBody": "A port on the server reaches the target as seen from this device. Useful for showing the server something running here.",
+  "tunnelsDynamicBody": "A SOCKS proxy on this device. Point a browser at it and everything it loads goes out through the server.",
+  "tunnelsEditTitle": "Edit Forward",
+  "tunnelsPortServer": "Port on the Server",
+  "tunnelsPortDevice": "Port on This Device",
+  "tunnelsTargetHost": "Target Host",
+  "tunnelsTargetPort": "Target Port",
+  "wakeTitle": "Waking {host}",
+  "@wakeTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeSending": "Sending a magic packet.",
+  "wakeWaiting": "Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 packet} other{{count} packets}} sent, {elapsed} so far.",
+  "@wakeWaiting": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "port": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeAwakeTitle": "{host} Is Awake",
+  "@wakeAwakeTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeAwakeBody": "Connecting now.",
+  "wakeTimedOutTitle": "{host} Did Not Answer",
+  "@wakeTimedOutTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeTimedOutArp": "The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.",
+  "wakeTimedOutFirmware": "The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings.",
+  "wakeFailedTitle": "Could Not Send the Packet",
+  "wakeKeepTrying": "Keep Trying",
+  "wakeConnectAnyway": "Connect Anyway",
+  "sshConnecting": "Connecting",
+  "sshNoUsername": "No username set for this host",
+  "sshKeyUnloadable": "The key for this host could not be loaded, so only the password will be tried.",
+  "sshConnected": "Connected",
+  "sshKeyRejected": "Host Key Rejected",
+  "sshKeyNotAccepted": "The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.",
+  "sshCanceled": "Canceled",
+  "sshNoShell": "Could not open a shell",
+  "sshClosed": "Session Closed",
+  "sshUnknownKeyTitle": "Unknown Host Key",
+  "sshUnknownKeyBody": "Periscope has not connected to {endpoint} before. Check that this matches the host's key before accepting it.",
+  "@sshUnknownKeyBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "sshFingerprint": "Fingerprint",
+  "sshAccept": "Accept",
+  "sshChangedKeyTitle": "Host Key Changed",
+  "sshChangedKeyBody": "The key for {endpoint} is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.",
+  "@sshChangedKeyBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "sshPrevious": "Previous",
+  "sshNow": "Now",
+  "sshAcceptNew": "Accept New Key",
+  "sshPasswordFor": "Password for {user}",
+  "@sshPasswordFor": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "sshBrowseFiles": "Browse Files",
+  "sshSetUsername": "Set a username on this host first.",
+  "sshChangedKeyShort": "The key for {endpoint} is not the one previously accepted. Only continue if you know why it changed.",
+  "@sshChangedKeyShort": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "sshConnectFailed": "Could not connect: {error}",
+  "@sshConnectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordShow": "Show Password",
+  "passwordHide": "Hide Password",
+  "discoveryFromClient": "From the Tailscale client on this device.",
+  "discoveryFromApi": "From the Tailscale API.",
+  "discoveryTailscaleFailed": "Could not reach Tailscale: {error}",
+  "@discoveryTailscaleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryTitle": "Find Hosts",
+  "discoveryThisNetwork": "This Network",
+  "discoveryScanning": "Looking for SSH, RDP and VNC servers nearby",
+  "discoveryScanAgain": "Scan Again",
+  "discoveryNothing": "Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.",
+  "discoveryAdd": "Add {protocol}",
+  "@discoveryAdd": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryAddPort": "Add {protocol} :{port}",
+  "@discoveryAddPort": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      },
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "discoveryTailnetTitle": "Connect to Your Tailnet",
+  "discoveryTailnetMobile": "The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.",
+  "discoveryTailnetDesktop": "The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.",
+  "discoveryToken": "API Access Token",
+  "discoveryLoad": "Load Devices",
+  "discoveryForgetToken": "Forget Token",
+  "discoveryAdded": "Added",
+  "pipelineNoTexture": "Texture unavailable",
+  "pipelineTitle": "Frame Pipeline Test",
+  "pipelineStop": "Stop",
+  "pipelineStart": "Start",
+  "pipelineThroughput": "Throughput",
+  "pipelineWaiting": "Waiting for frames",
+  "pipelineProduced": "Produced",
+  "pipelineRasterized": "Rasterized",
+  "pipelineFrames": "Frames",
+  "pipelineSurface": "Surface",
+  "pipelineNotCopied": "Not copied over FFI",
+  "pipelineBody": "Rust renders on its own thread and Flutter composites the texture directly. Only the frame counters cross the bridge.",
+  "keyErrorNotPrivate": "That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.",
+  "keyErrorNeedsPassphrase": "This key is protected by a passphrase.",
+  "keyErrorWrongPassphrase": "Could not unlock the key. Check the passphrase.",
+  "keyErrorUnreadable": "Could not read the key: {error}",
+  "@keyErrorUnreadable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "keyErrorEmpty": "The file does not contain a key.",
+  "tailscaleTokenRejected": "Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.",
+  "tailscaleStatus": "Tailscale answered with status {code}.",
+  "@tailscaleStatus": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "sshShellFailed": "Could not open a shell: {error}",
+  "@sshShellFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "keyInstallUnsafe": "The public key contains characters that cannot be installed safely.",
+  "keyInstallExit": "The host reported exit status {code}.",
+  "@keyInstallExit": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "keyInstallFailed": "Could not run the install command: {error}",
+  "@keyInstallFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsNotConnected": "Not connected to {host}.",
+  "@tunnelsNotConnected": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "tunnelsListenFailed": "Could not listen on port {port}: {error}",
+  "@tunnelsListenFailed": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionStatusVerifying": "Verifying certificate",
+  "sessionStatusAuthenticating": "Authenticating",
+  "sshAuthFailed": "Authentication failed"
 }

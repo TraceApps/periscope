@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
+import '../../l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
@@ -22,7 +23,7 @@ class KeysScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = AppScope.of(context).keys;
     return Scaffold(
-      appBar: AppBar(title: const Text('SSH Keys')),
+      appBar: AppBar(title: Text(context.l10n.keysTitle)),
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
@@ -65,13 +66,13 @@ class KeysScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final label = await _askLabel(
       context,
-      title: 'Generate Key',
+      title: context.l10n.keysGenerateKey,
       initial: _defaultLabel(),
-      confirm: 'Generate',
+      confirm: context.l10n.keysGenerate,
     );
     if (label == null) return;
     final key = await store.generate(label);
-    messenger.showSnackBar(SnackBar(content: Text('Created ${key.label}')));
+    messenger.showSnackBar(SnackBar(content: Text(tr.keysCreated(key.label))));
   }
 
   Future<void> _import(BuildContext context) async {
@@ -89,7 +90,7 @@ class KeysScreen extends StatelessWidget {
       try {
         final key = await store.import(label, pem, passphrase: passphrase);
         messenger.showSnackBar(
-          SnackBar(content: Text('Imported ${key.label}')),
+          SnackBar(content: Text(tr.keysImported(key.label))),
         );
         return;
       } on KeyImportException catch (e) {
@@ -100,13 +101,12 @@ class KeysScreen extends StatelessWidget {
         }
         passphrase = await promptPassword(
           context,
-          title: 'Unlock Key',
+          title: context.l10n.keysUnlockTitle,
           message: passphrase == null
-              ? 'This key is protected by a passphrase. It is needed once, to '
-                    'import the key; after that the system keychain protects it.'
-              : 'That passphrase did not unlock the key. Try again.',
-          fieldLabel: 'Passphrase',
-          confirmLabel: 'Unlock',
+              ? context.l10n.keysUnlockBody
+              : context.l10n.keysUnlockWrong,
+          fieldLabel: context.l10n.keysPassphrase,
+          confirmLabel: context.l10n.keysUnlock,
         );
         if (passphrase == null) return;
       }
@@ -135,13 +135,13 @@ Future<String?> _askLabel(
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(labelText: context.l10n.keysName),
             onSubmitted: (_) => submit(),
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.commonCancel),
             ),
             FilledButton(onPressed: submit, child: Text(confirm)),
           ],
@@ -168,12 +168,12 @@ class _Actions extends StatelessWidget {
         FilledButton.icon(
           onPressed: onGenerate,
           icon: const Icon(Icons.add, size: 18),
-          label: const Text('Generate Key'),
+          label: Text(context.l10n.keysGenerateKey),
         ),
         OutlinedButton.icon(
           onPressed: onImport,
           icon: const Icon(Icons.file_download_outlined, size: 18),
-          label: const Text('Import Key'),
+          label: Text(context.l10n.keysImportKey),
         ),
       ],
     );
@@ -193,14 +193,12 @@ class _Empty extends StatelessWidget {
         children: <Widget>[
           Icon(Icons.key_outlined, size: 40, color: c.textFaint),
           const SizedBox(height: Tk.s3),
-          Text('No keys yet', style: t.titleMedium),
+          Text(context.l10n.keysEmptyTitle, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Text(
-              'A key signs you in without a password, and cannot be guessed '
-              'or phished. Generate one here, install it on a host, then pick '
-              'it in that host\'s settings.',
+              context.l10n.keysEmptyBody,
               textAlign: TextAlign.center,
               style: t.bodyMedium?.copyWith(color: c.textSecondary),
             ),
@@ -252,20 +250,26 @@ class _KeyCard extends StatelessWidget {
               ),
             ),
             PopupMenuButton<_KeyAction>(
-              tooltip: 'Key Actions',
+              tooltip: context.l10n.keysActions,
               onSelected: (a) => _act(context, a),
-              itemBuilder: (_) => const <PopupMenuEntry<_KeyAction>>[
+              itemBuilder: (_) => <PopupMenuEntry<_KeyAction>>[
                 PopupMenuItem(
                   value: _KeyAction.copy,
-                  child: Text('Copy Public Key'),
+                  child: Text(context.l10n.keysCopyPublic),
                 ),
                 PopupMenuItem(
                   value: _KeyAction.install,
-                  child: Text('Install on Host'),
+                  child: Text(context.l10n.keysInstall),
                 ),
-                PopupMenuItem(value: _KeyAction.rename, child: Text('Rename')),
-                PopupMenuDivider(),
-                PopupMenuItem(value: _KeyAction.delete, child: Text('Delete')),
+                PopupMenuItem(
+                  value: _KeyAction.rename,
+                  child: Text(context.l10n.keysRename),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: _KeyAction.delete,
+                  child: Text(context.l10n.commonDelete),
+                ),
               ],
             ),
           ],
@@ -280,21 +284,15 @@ class _KeyCard extends StatelessWidget {
     switch (action) {
       case _KeyAction.copy:
         await Clipboard.setData(ClipboardData(text: sshKey.publicKey));
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Public key copied. Add it to ~/.ssh/authorized_keys on the host.',
-            ),
-          ),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(tr.keysCopied)));
       case _KeyAction.install:
         await _install(context);
       case _KeyAction.rename:
         final label = await _askLabel(
           context,
-          title: 'Rename Key',
+          title: context.l10n.keysRenameTitle,
           initial: sshKey.label,
-          confirm: 'Rename',
+          confirm: context.l10n.keysRename,
         );
         if (label != null) await scope.keys.rename(sshKey.id, label);
       case _KeyAction.delete:
@@ -304,11 +302,10 @@ class _KeyCard extends StatelessWidget {
         final go = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Delete Key?'),
+            title: Text(context.l10n.keysDeleteTitle),
             content: Text(
               users.isEmpty
-                  ? 'The private key is removed from this device. Hosts that '
-                        'have the public key keep it until you remove it there.'
+                  ? context.l10n.keysDeleteBody
                   : '${users.map((h) => h.label).join(', ')} '
                         '${users.length == 1 ? 'uses' : 'use'} this key and will '
                         'fall back to a password.',
@@ -316,14 +313,14 @@ class _KeyCard extends StatelessWidget {
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: PsColors.of(ctx).danger,
                 ),
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Delete'),
+                child: Text(context.l10n.commonDelete),
               ),
             ],
           ),
@@ -344,7 +341,7 @@ class _KeyCard extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     if (hosts.isEmpty) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Add an SSH host first.')),
+        SnackBar(content: Text(context.l10n.keysInstallNoHosts)),
       );
       return;
     }
@@ -358,7 +355,7 @@ class _KeyCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s2),
               child: Text(
-                'Install on Host',
+                context.l10n.keysInstall,
                 style: Theme.of(ctx).textTheme.titleMedium,
               ),
             ),
@@ -380,7 +377,7 @@ class _KeyCard extends StatelessWidget {
     final username = host.username;
     if (username == null || username.isEmpty) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Set a username on that host first.')),
+        SnackBar(content: Text(context.l10n.keysInstallNoUser)),
       );
       return;
     }
@@ -391,7 +388,7 @@ class _KeyCard extends StatelessWidget {
       context,
       host,
       useKey: false,
-      passwordMessage: 'Needed once, to add the key to ${host.label}.',
+      passwordMessage: context.l10n.keysInstallPassword(host.label),
     );
     if (client == null) return;
     const ssh = SshClientService();
@@ -399,7 +396,7 @@ class _KeyCard extends StatelessWidget {
     client.close();
     if (problem != null) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Could not install the key: $problem')),
+        SnackBar(content: Text(tr.keysInstallFailed(problem))),
       );
       return;
     }
@@ -407,11 +404,7 @@ class _KeyCard extends StatelessWidget {
       await scope.hosts.update(host.copyWith(sshKeyId: sshKey.id));
     }
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Installed on ${host.label}, which now signs in with this key.',
-        ),
-      ),
+      SnackBar(content: Text(tr.keysInstalled(host.label))),
     );
   }
 }
@@ -424,8 +417,8 @@ class _ImportDialog extends StatefulWidget {
 }
 
 class _ImportDialogState extends State<_ImportDialog> {
-  final TextEditingController _label = TextEditingController(
-    text: 'Imported Key',
+  late final TextEditingController _label = TextEditingController(
+    text: tr.keysImportedKey,
   );
   final TextEditingController _pem = TextEditingController();
 
@@ -442,7 +435,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     final text = await file.readAsString();
     setState(() {
       _pem.text = text;
-      if (_label.text == 'Imported Key') _label.text = file.name;
+      if (_label.text == tr.keysImportedKey) _label.text = file.name;
     });
   }
 
@@ -450,7 +443,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   Widget build(BuildContext context) {
     final ready = _pem.text.trim().isNotEmpty && _label.text.trim().isNotEmpty;
     return AlertDialog(
-      title: const Text('Import Key'),
+      title: Text(context.l10n.keysImportKey),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -460,7 +453,7 @@ class _ImportDialogState extends State<_ImportDialog> {
             children: <Widget>[
               TextField(
                 controller: _label,
-                decoration: const InputDecoration(labelText: 'Name'),
+                decoration: InputDecoration(labelText: context.l10n.keysName),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Tk.s3),
@@ -471,8 +464,8 @@ class _ImportDialogState extends State<_ImportDialog> {
                 autocorrect: false,
                 enableSuggestions: false,
                 style: monoStyle(context, size: 11),
-                decoration: const InputDecoration(
-                  labelText: 'Private Key',
+                decoration: InputDecoration(
+                  labelText: context.l10n.keysPrivateKey,
                   hintText: '-----BEGIN OPENSSH PRIVATE KEY-----',
                   alignLabelWithHint: true,
                 ),
@@ -482,7 +475,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               TextButton.icon(
                 onPressed: _pick,
                 icon: const Icon(Icons.folder_open_outlined, size: 18),
-                label: const Text('Choose File'),
+                label: Text(context.l10n.keysChooseFile),
               ),
             ],
           ),
@@ -491,13 +484,13 @@ class _ImportDialogState extends State<_ImportDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
         FilledButton(
           onPressed: ready
               ? () => Navigator.of(context).pop((_label.text.trim(), _pem.text))
               : null,
-          child: const Text('Import'),
+          child: Text(context.l10n.keysImport),
         ),
       ],
     );
