@@ -1478,8 +1478,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1493,6 +1493,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       playAudio: dco_decode_bool(arr[9]),
       scaleFactor: dco_decode_opt_box_autoadd_u_32(arr[10]),
       quality: dco_decode_bridge_quality(arr[11]),
+      keyboardLayout: dco_decode_u_32(arr[12]),
     );
   }
 
@@ -1835,6 +1836,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_playAudio = sse_decode_bool(deserializer);
     var var_scaleFactor = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_quality = sse_decode_bridge_quality(deserializer);
+    var var_keyboardLayout = sse_decode_u_32(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -1848,6 +1850,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       playAudio: var_playAudio,
       scaleFactor: var_scaleFactor,
       quality: var_quality,
+      keyboardLayout: var_keyboardLayout,
     );
   }
 
@@ -2205,6 +2208,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.playAudio, serializer);
     sse_encode_opt_box_autoadd_u_32(self.scaleFactor, serializer);
     sse_encode_bridge_quality(self.quality, serializer);
+    sse_encode_u_32(self.keyboardLayout, serializer);
   }
 
   @protected

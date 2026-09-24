@@ -1912,7 +1912,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTypeAsKeysBody =>
-      'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.';
+      'On-screen keyboard text reaches RDP hosts as key presses for their keyboard layout, which every server understands. Turn off to send characters instead, on a server that supports them.';
 
   @override
   String get settingsInputLog => 'Show Input Log';
@@ -2242,4 +2242,44 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get settingsRemoteLayout => 'Remote Keyboard Layout';
+
+  @override
+  String get settingsRemoteLayoutBody =>
+      'The layout your remote computers use. Typed text goes as the keys that produce it there. Hosts can choose their own in Edit Host.';
+
+  @override
+  String get layoutUs => 'English (US)';
+
+  @override
+  String get layoutUk => 'English (UK)';
+
+  @override
+  String get layoutGerman => 'German';
+
+  @override
+  String get layoutSwissGerman => 'Swiss German';
+
+  @override
+  String get layoutFrench => 'French';
+
+  @override
+  String get layoutSpanish => 'Spanish';
+
+  @override
+  String get layoutItalian => 'Italian';
+
+  @override
+  String get layoutPortuguese => 'Portuguese';
+
+  @override
+  String get layoutSwedish => 'Swedish and Finnish';
+
+  @override
+  String get layoutNorwegian => 'Norwegian';
+
+  @override
+  String get layoutDanish => 'Danish';
 }

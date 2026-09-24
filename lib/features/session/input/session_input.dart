@@ -5,6 +5,7 @@ import '../../../src/rust/api/vnc.dart' as vnc;
 import '../keysym.dart';
 import '../scancode.dart';
 import 'key_pacer.dart';
+import '../keyboard_layouts.dart';
 
 /// A key as both protocols need it: VNC sends what the key means (a keysym
 /// from the logical key), RDP sends where it is (a scancode from the physical
@@ -265,6 +266,10 @@ abstract class SessionInput {
   /// presses that type it on a US keyboard. Read at every send, so a change
   /// in Settings applies at once.
   bool Function() unicodeText = () => false;
+
+  /// The remote's keyboard layout, which decides the keys typed text goes
+  /// as over RDP.
+  RemoteLayout Function() layout = () => RemoteLayout.us;
 
   /// Offers text to the remote clipboard.
   void clipboard(String text);
@@ -554,24 +559,29 @@ class _RdpInput extends SessionInput {
 
   @override
   void text(String text) {
+    final layout = this.layout();
     for (final rune in text.runes) {
-      final key = unicodeText() ? null : Scancode.forCharacterUs(rune);
-      if (key == null) {
+      final stroke = unicodeText() ? null : strokeFor(layout, rune);
+      if (stroke == null) {
         _keys.tap(_unicode(rune, down: true), _unicode(rune, down: false));
         continue;
       }
-      final (scancode, shifted) = key;
-      if (shifted) _keys.add(_scancode(Scancode.shift, down: true));
+      // Modifiers go down before the key and come up after it, each with
+      // the same safety release as the key itself.
+      final modifiers = <int>[
+        if (stroke.altGr) altGrScancode,
+        if (stroke.shift) Scancode.shift,
+      ];
+      for (final m in modifiers) {
+        _keys.add(_scancode(m, down: true));
+      }
       _keys.tap(
-        _scancode(scancode, down: true),
-        _scancode(scancode, down: false),
-        again: _releaseAgain(scancode),
+        _scancode(stroke.scancode, down: true),
+        _scancode(stroke.scancode, down: false),
+        again: _releaseAgain(stroke.scancode),
       );
-      if (shifted) {
-        _keys.add(
-          _scancode(Scancode.shift, down: false),
-          again: _releaseAgain(Scancode.shift),
-        );
+      for (final m in modifiers.reversed) {
+        _keys.add(_scancode(m, down: false), again: _releaseAgain(m));
       }
     }
   }

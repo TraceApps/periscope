@@ -13,6 +13,8 @@ import '../backup/backup_settings.dart';
 import '../keys/keys_screen.dart';
 import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
+import '../session/keyboard_layouts.dart';
+import '../session/layout_names.dart';
 import '../terminal/terminal_themes.dart';
 import '../../l10n/l10n.dart';
 import '../updates/updates_screen.dart';
@@ -537,6 +539,14 @@ class _SectionBody extends StatelessWidget {
           subtitle: context.l10n.settingsTypeAsKeysBody,
           value: s.typeTextAsKeys,
           onChanged: s.setTypeTextAsKeys,
+        ),
+        SettingsChoice<RemoteLayout>(
+          icon: Icons.language_rounded,
+          title: context.l10n.settingsRemoteLayout,
+          subtitle: context.l10n.settingsRemoteLayoutBody,
+          value: s.remoteLayout,
+          options: layoutOptions(context.l10n),
+          onChanged: s.setRemoteLayout,
         ),
         SettingsSwitch(
           icon: Icons.receipt_long_outlined,

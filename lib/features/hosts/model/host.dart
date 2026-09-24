@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/settings/settings_store.dart';
 import '../../tunnels/port_forward.dart';
+import '../../session/keyboard_layouts.dart';
 
 /// Protocols Periscope can open a session with.
 ///
@@ -77,6 +78,7 @@ class Host {
     this.quality,
     this.playAudio,
     this.shareClipboard,
+    this.keyboardLayout,
   });
 
   final String id;
@@ -120,6 +122,9 @@ class Host {
   final bool? playAudio;
   final bool? shareClipboard;
 
+  /// The remote's keyboard layout, for RDP typing; null follows the app's.
+  final RemoteLayout? keyboardLayout;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -152,6 +157,8 @@ class Host {
     bool clearPlayAudio = false,
     bool? shareClipboard,
     bool clearShareClipboard = false,
+    RemoteLayout? keyboardLayout,
+    bool clearKeyboardLayout = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -177,6 +184,9 @@ class Host {
       shareClipboard: clearShareClipboard
           ? null
           : (shareClipboard ?? this.shareClipboard),
+      keyboardLayout: clearKeyboardLayout
+          ? null
+          : (keyboardLayout ?? this.keyboardLayout),
     );
   }
 
@@ -199,6 +209,7 @@ class Host {
     'quality': quality?.name,
     'playAudio': playAudio,
     'shareClipboard': shareClipboard,
+    'keyboardLayout': keyboardLayout?.name,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -231,6 +242,7 @@ class Host {
           .firstOrNull,
       playAudio: json['playAudio'] as bool?,
       shareClipboard: json['shareClipboard'] as bool?,
+      keyboardLayout: RemoteLayout.fromName(json['keyboardLayout'] as String?),
     );
   }
 

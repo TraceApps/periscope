@@ -619,6 +619,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         play_audio: true,
         scale_factor: None,
         quality: periscope_core::Quality::Auto,
+        keyboard_layout: 0,
     };
 
     let capture = Arc::new(Capture::default());

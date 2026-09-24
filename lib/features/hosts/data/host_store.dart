@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/settings/settings_store.dart';
 import '../../../core/storage/json_file.dart';
+import '../../session/keyboard_layouts.dart';
 import '../model/host.dart';
 
 /// Persists the host list as a single JSON file.
@@ -83,6 +84,7 @@ class HostStore extends ChangeNotifier {
     QualityPreset? quality,
     bool? playAudio,
     bool? shareClipboard,
+    RemoteLayout? keyboardLayout,
   }) async {
     final host = Host(
       id: _uuid.v4(),
@@ -101,6 +103,7 @@ class HostStore extends ChangeNotifier {
       quality: quality,
       playAudio: playAudio,
       shareClipboard: shareClipboard,
+      keyboardLayout: keyboardLayout,
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();

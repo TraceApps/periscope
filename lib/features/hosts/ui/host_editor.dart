@@ -10,6 +10,8 @@ import '../../../l10n/l10n.dart';
 import '../../keys/keys_screen.dart';
 import '../model/host.dart';
 import 'host_card.dart';
+import '../../session/keyboard_layouts.dart';
+import '../../session/layout_names.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -76,6 +78,7 @@ class _HostEditorState extends State<_HostEditor> {
   String? _wakeViaId;
   QualityPreset? _quality;
   bool? _playAudio;
+  RemoteLayout? _keyboardLayout;
   bool? _shareClipboard;
   bool _saving = false;
 
@@ -98,6 +101,7 @@ class _HostEditorState extends State<_HostEditor> {
     _wakeViaId = h?.wakeViaId;
     _quality = h?.quality;
     _playAudio = h?.playAudio;
+    _keyboardLayout = h?.keyboardLayout;
     _shareClipboard = h?.shareClipboard;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
@@ -142,6 +146,7 @@ class _HostEditorState extends State<_HostEditor> {
     // switched to SSH drops them rather than carrying them around unseen.
     final quality = rdp ? _quality : null;
     final playAudio = rdp ? _playAudio : null;
+    final keyboardLayout = rdp ? _keyboardLayout : null;
     final shareClipboard = ssh ? null : _shareClipboard;
 
     final existing = widget.existing;
@@ -163,6 +168,7 @@ class _HostEditorState extends State<_HostEditor> {
         quality: quality,
         playAudio: playAudio,
         shareClipboard: shareClipboard,
+        keyboardLayout: keyboardLayout,
       );
       id = created.id;
     } else {
@@ -193,6 +199,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearPlayAudio: playAudio == null,
           shareClipboard: shareClipboard,
           clearShareClipboard: shareClipboard == null,
+          keyboardLayout: keyboardLayout,
+          clearKeyboardLayout: keyboardLayout == null,
         ),
       );
     }
@@ -534,6 +542,15 @@ class _HostEditorState extends State<_HostEditor> {
             appValue: settings.playAudio,
             options: <bool, String>{true: l.editorOn, false: l.editorOff},
             onChanged: (v) => setState(() => _playAudio = v),
+          ),
+          const SizedBox(height: Tk.s3),
+          _Override<RemoteLayout>(
+            icon: Icons.language_rounded,
+            label: l.settingsRemoteLayout,
+            value: _keyboardLayout,
+            appValue: settings.remoteLayout,
+            options: layoutOptions(l),
+            onChanged: (v) => setState(() => _keyboardLayout = v),
           ),
           const SizedBox(height: Tk.s3),
         ],

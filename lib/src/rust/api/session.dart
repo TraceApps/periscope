@@ -171,6 +171,9 @@ class SessionRequest {
   final int? scaleFactor;
   final BridgeQuality quality;
 
+  /// Windows keyboard layout id of the remote, or 0 for the server's own.
+  final int keyboardLayout;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -184,6 +187,7 @@ class SessionRequest {
     required this.playAudio,
     this.scaleFactor,
     required this.quality,
+    required this.keyboardLayout,
   });
 
   @override
@@ -199,7 +203,8 @@ class SessionRequest {
       certificatePin.hashCode ^
       playAudio.hashCode ^
       scaleFactor.hashCode ^
-      quality.hashCode;
+      quality.hashCode ^
+      keyboardLayout.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -217,5 +222,6 @@ class SessionRequest {
           certificatePin == other.certificatePin &&
           playAudio == other.playAudio &&
           scaleFactor == other.scaleFactor &&
-          quality == other.quality;
+          quality == other.quality &&
+          keyboardLayout == other.keyboardLayout;
 }

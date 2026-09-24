@@ -548,6 +548,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
       final settings = scope.settings;
       input.unicodeText = () => !settings.typeTextAsKeys;
+      input.layout = () => _host.keyboardLayout ?? settings.remoteLayout;
       _latch.sender = input.key;
       setState(() {
         _textureId = id;
@@ -586,6 +587,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           QualityPreset.balanced => rust.BridgeQuality.balanced,
           QualityPreset.bandwidth => rust.BridgeQuality.bandwidth,
         },
+        keyboardLayout: _isVnc
+            ? 0
+            : (host.keyboardLayout ?? scope.settings.remoteLayout).lcid,
       );
 
       final stream = _isVnc

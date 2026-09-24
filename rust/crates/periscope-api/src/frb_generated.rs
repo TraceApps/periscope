@@ -1459,6 +1459,7 @@ impl SseDecode for crate::api::session::SessionRequest {
         let mut var_playAudio = <bool>::sse_decode(deserializer);
         let mut var_scaleFactor = <Option<u32>>::sse_decode(deserializer);
         let mut var_quality = <crate::api::session::BridgeQuality>::sse_decode(deserializer);
+        let mut var_keyboardLayout = <u32>::sse_decode(deserializer);
         return crate::api::session::SessionRequest {
             protocol: var_protocol,
             host: var_host,
@@ -1472,6 +1473,7 @@ impl SseDecode for crate::api::session::SessionRequest {
             play_audio: var_playAudio,
             scale_factor: var_scaleFactor,
             quality: var_quality,
+            keyboard_layout: var_keyboardLayout,
         };
     }
 }
@@ -1821,6 +1823,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
             self.play_audio.into_into_dart().into_dart(),
             self.scale_factor.into_into_dart().into_dart(),
             self.quality.into_into_dart().into_dart(),
+            self.keyboard_layout.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2172,6 +2175,7 @@ impl SseEncode for crate::api::session::SessionRequest {
         <bool>::sse_encode(self.play_audio, serializer);
         <Option<u32>>::sse_encode(self.scale_factor, serializer);
         <crate::api::session::BridgeQuality>::sse_encode(self.quality, serializer);
+        <u32>::sse_encode(self.keyboard_layout, serializer);
     }
 }
 

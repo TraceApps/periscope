@@ -205,7 +205,7 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         enable_standard_rdp_security: false,
         keyboard_type: KeyboardType::IBM_ENHANCED,
         keyboard_subtype: 0,
-        keyboard_layout: 0,
+        keyboard_layout: config.keyboard_layout,
         keyboard_functional_keys_count: 12,
         connection_type: ConnectionType::Lan,
         ime_file_name: String::new(),
@@ -1027,6 +1027,13 @@ mod tests {
     use super::*;
     use periscope_core::Credentials as CoreCredentials;
 
+    #[test]
+    fn keyboard_layout_reaches_the_server() {
+        let mut c = config(AuthMode::Auto);
+        c.keyboard_layout = 0x0407;
+        assert_eq!(build_connector_config(&c).keyboard_layout, 0x0407);
+    }
+
     fn config(auth: AuthMode) -> ConnectionConfig {
         ConnectionConfig {
             host: "198.51.100.159".to_owned(),
@@ -1042,6 +1049,7 @@ mod tests {
             play_audio: false,
             scale_factor: None,
             quality: periscope_core::Quality::Auto,
+            keyboard_layout: 0,
         }
     }
 

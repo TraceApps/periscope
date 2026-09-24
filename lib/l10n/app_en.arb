@@ -1159,7 +1159,7 @@
     }
   },
   "settingsTypeAsKeys": "Type as Key Presses",
-  "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.",
+  "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses for their keyboard layout, which every server understands. Turn off to send characters instead, on a server that supports them.",
   "settingsInputLog": "Show Input Log",
   "settingsInputLogBody": "Lists each key the phone sends, over the remote desktop, to work out a keyboard that misbehaves.",
   "sessionInputLogEmpty": "Input log: type something.",
@@ -1262,5 +1262,18 @@
   "backupRestoreSettings": "Restore Settings Too",
   "backupRestoreAction": "Restore",
   "backupRestored": "{count, plural, =1{Restored 1 host.} other{Restored {count} hosts.}}",
-  "@backupRestored": {"placeholders": {"count": {"type": "int"}}}
+  "@backupRestored": {"placeholders": {"count": {"type": "int"}}},
+  "settingsRemoteLayout": "Remote Keyboard Layout",
+  "settingsRemoteLayoutBody": "The layout your remote computers use. Typed text goes as the keys that produce it there. Hosts can choose their own in Edit Host.",
+  "layoutUs": "English (US)",
+  "layoutUk": "English (UK)",
+  "layoutGerman": "German",
+  "layoutSwissGerman": "Swiss German",
+  "layoutFrench": "French",
+  "layoutSpanish": "Spanish",
+  "layoutItalian": "Italian",
+  "layoutPortuguese": "Portuguese",
+  "layoutSwedish": "Swedish and Finnish",
+  "layoutNorwegian": "Norwegian",
+  "layoutDanish": "Danish"
 }

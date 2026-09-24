@@ -29,8 +29,7 @@ Future<Host?> learnMacQuietly(
   try {
     final mac = await finder.find(host, relay: client);
     if (mac == null) return null;
-    final current =
-        scope.hosts.hosts.where((h) => h.id == host.id).firstOrNull;
+    final current = scope.hosts.hosts.where((h) => h.id == host.id).firstOrNull;
     if (current == null || current.canWake) return null;
     final updated = current.copyWith(macAddress: mac);
     await scope.hosts.update(updated);

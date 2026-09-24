@@ -133,6 +133,9 @@ pub struct ConnectionConfig {
     /// text is readable on a dense screen. `None` leaves it to the server.
     pub scale_factor: Option<u32>,
     pub quality: Quality,
+    /// The remote's keyboard layout as a Windows layout id (0x0407 is
+    /// German), so a Windows session starts with it; 0 leaves the server's.
+    pub keyboard_layout: u32,
 }
 
 /// How much picture to trade for bandwidth.
@@ -211,6 +214,7 @@ mod tests {
             play_audio: false,
             scale_factor: None,
             quality: Quality::Auto,
+            keyboard_layout: 0,
         };
         for printed in [
             format!("{credentials:?}"),

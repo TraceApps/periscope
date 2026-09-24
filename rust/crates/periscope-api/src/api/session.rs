@@ -50,6 +50,8 @@ pub struct SessionRequest {
     /// Remote desktop scaling in percent, 100 to 500.
     pub scale_factor: Option<u32>,
     pub quality: BridgeQuality,
+    /// Windows keyboard layout id of the remote, or 0 for the server's own.
+    pub keyboard_layout: u32,
 }
 
 /// Redacts the password, as `periscope_core::Credentials` does.
@@ -68,6 +70,7 @@ impl std::fmt::Debug for SessionRequest {
             .field("play_audio", &self.play_audio)
             .field("scale_factor", &self.scale_factor)
             .field("quality", &self.quality)
+            .field("keyboard_layout", &self.keyboard_layout)
             .finish()
     }
 }
@@ -108,6 +111,7 @@ impl SessionRequest {
             play_audio: self.play_audio,
             scale_factor: self.scale_factor,
             quality: self.quality.into(),
+            keyboard_layout: self.keyboard_layout,
         }
     }
 }
@@ -257,6 +261,7 @@ mod tests {
             play_audio: false,
             scale_factor: None,
             quality: BridgeQuality::Auto,
+            keyboard_layout: 0x0407,
         }
     }
 

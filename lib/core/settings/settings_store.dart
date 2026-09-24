@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../features/session/input/touch_interpreter.dart';
+import '../../features/session/keyboard_layouts.dart';
 import '../storage/json_file.dart';
 
 /// How the host list is laid out.
@@ -222,6 +223,14 @@ class SettingsStore extends ChangeNotifier {
   bool get typeTextAsKeys => _get('typeTextAsKeys', true);
   Future<void> setTypeTextAsKeys(bool v) =>
       _set('typeTextAsKeys', v, typeTextAsKeys);
+
+  /// The keyboard layout remote desktops use, unless a host says otherwise.
+  /// Unset, it is guessed from this device's language and region.
+  RemoteLayout get remoteLayout =>
+      RemoteLayout.fromName(_values['remoteLayout'] as String?) ??
+      RemoteLayout.guessFor(WidgetsBinding.instance.platformDispatcher.locale);
+  Future<void> setRemoteLayout(RemoteLayout v) =>
+      _set('remoteLayout', v.name, _values['remoteLayout']);
 
   /// Shows what each key press sends, over the remote desktop. For
   /// working out why a keyboard misbehaves.

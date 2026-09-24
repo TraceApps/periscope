@@ -3349,7 +3349,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTypeAsKeysBody.
   ///
   /// In en, this message translates to:
-  /// **'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.'**
+  /// **'On-screen keyboard text reaches RDP hosts as key presses for their keyboard layout, which every server understands. Turn off to send characters instead, on a server that supports them.'**
   String get settingsTypeAsKeysBody;
 
   /// No description provided for @settingsInputLog.
@@ -3867,6 +3867,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Restored 1 host.} other{Restored {count} hosts.}}'**
   String backupRestored(int count);
+
+  /// No description provided for @settingsRemoteLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Keyboard Layout'**
+  String get settingsRemoteLayout;
+
+  /// No description provided for @settingsRemoteLayoutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The layout your remote computers use. Typed text goes as the keys that produce it there. Hosts can choose their own in Edit Host.'**
+  String get settingsRemoteLayoutBody;
+
+  /// No description provided for @layoutUs.
+  ///
+  /// In en, this message translates to:
+  /// **'English (US)'**
+  String get layoutUs;
+
+  /// No description provided for @layoutUk.
+  ///
+  /// In en, this message translates to:
+  /// **'English (UK)'**
+  String get layoutUk;
+
+  /// No description provided for @layoutGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get layoutGerman;
+
+  /// No description provided for @layoutSwissGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'Swiss German'**
+  String get layoutSwissGerman;
+
+  /// No description provided for @layoutFrench.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get layoutFrench;
+
+  /// No description provided for @layoutSpanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get layoutSpanish;
+
+  /// No description provided for @layoutItalian.
+  ///
+  /// In en, this message translates to:
+  /// **'Italian'**
+  String get layoutItalian;
+
+  /// No description provided for @layoutPortuguese.
+  ///
+  /// In en, this message translates to:
+  /// **'Portuguese'**
+  String get layoutPortuguese;
+
+  /// No description provided for @layoutSwedish.
+  ///
+  /// In en, this message translates to:
+  /// **'Swedish and Finnish'**
+  String get layoutSwedish;
+
+  /// No description provided for @layoutNorwegian.
+  ///
+  /// In en, this message translates to:
+  /// **'Norwegian'**
+  String get layoutNorwegian;
+
+  /// No description provided for @layoutDanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Danish'**
+  String get layoutDanish;
 }
 
 class _AppLocalizationsDelegate
