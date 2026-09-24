@@ -78,10 +78,26 @@ jobs:
           Copy-Item build\windows\x64\runner\Release\* staging\Periscope\ -Recurse -Force
           Compress-Archive -Path staging\Periscope -DestinationPath Periscope-windows-x64.zip -Force
 
+      # An installer beside the zip, as Fathom's releases have: a Start Menu
+      # entry and an uninstaller, for people who would rather not manage a
+      # folder. Per user, so the in-app updater can still replace it.
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $v = '${{ inputs.version }}'
+          if ($v -eq '' -and $env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          if ($v -eq '') { $v = '0.0.0-dev' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" windows\installer\periscope.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Copy-Item windows\installer\Output\Periscope-Setup-x64.exe Periscope-Setup-x64.exe
+
       - uses: actions/upload-artifact@v4
         with:
           name: Periscope-windows-x64
-          path: Periscope-windows-x64.zip
+          path: |
+            Periscope-windows-x64.zip
+            Periscope-Setup-x64.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -89,6 +105,8 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: Periscope-windows-x64.zip
+          files: |
+            Periscope-windows-x64.zip
+            Periscope-Setup-x64.exe
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true

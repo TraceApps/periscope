@@ -36,4 +36,8 @@ apksigner=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/apksigner |
 
 aapt=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | sort -V | tail -1)
 "$aapt" dump badging "$apk" | grep -o "versionCode='[0-9]*' versionName='[^']*'"
-echo "Built $apk"
+
+# Released under the name the other apps use: Periscope-<version>.apk.
+named="build/Periscope-$version.apk"
+cp "$apk" "$named"
+echo "Built $named"
