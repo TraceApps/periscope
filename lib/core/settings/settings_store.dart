@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../features/session/input/touch_interpreter.dart';
+import '../storage/json_file.dart';
 
 /// How the host list is laid out.
 enum HostLayout { auto, list, grid }
@@ -215,25 +215,21 @@ class SettingsStore extends ChangeNotifier {
     return File('${dir.path}${Platform.pathSeparator}$_fileName');
   }
 
+  late final JsonFile _json = JsonFile(_file);
+
   Future<void> load() async {
     try {
-      final file = await _file();
-      if (file.existsSync()) {
-        final raw = jsonDecode(await file.readAsString());
-        if (raw is Map<String, Object?>) _values = raw;
-      }
+      final raw = await _json.read();
+      if (raw is Map<String, Object?>) _values = raw;
     } catch (_) {
-      // Defaults are always usable, so a damaged file is not worth failing over.
+      // Defaults are always usable, so a damaged file is not worth failing
+      // over; it is kept aside rather than overwritten by the next change.
+      await _json.setAside();
     } finally {
       _loaded = true;
       notifyListeners();
     }
   }
 
-  Future<void> _persist() async {
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(_values), flush: true);
-    await tmp.rename(file.path);
-  }
+  Future<void> _persist() => _json.write(() => _values);
 }

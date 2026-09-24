@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/settings/settings_store.dart';
+import '../../../core/storage/json_file.dart';
 import '../model/host.dart';
 
 /// Persists the host list as a single JSON file.
@@ -38,11 +38,12 @@ class HostStore extends ChangeNotifier {
     return File('${dir.path}${Platform.pathSeparator}$_fileName');
   }
 
+  late final JsonFile _json = JsonFile(_file);
+
   Future<void> load() async {
     try {
-      final file = await _file();
-      if (file.existsSync()) {
-        final raw = jsonDecode(await file.readAsString());
+      final raw = await _json.read();
+      if (raw != null) {
         if (raw is List) {
           _hosts = raw
               .whereType<Map<String, Object?>>()
@@ -53,26 +54,19 @@ class HostStore extends ChangeNotifier {
       _loadError = null;
     } catch (e) {
       // A corrupt file must not brick the app. Surface it and start empty
-      // rather than throwing on launch; the file is left alone so it can be
-      // inspected rather than silently overwritten.
+      // rather than throwing on launch, and move the file aside first: the
+      // next save would otherwise overwrite the only copy of the hosts.
       _loadError = e;
       _hosts = const <Host>[];
+      await _json.setAside();
     } finally {
       _loaded = true;
       notifyListeners();
     }
   }
 
-  Future<void> _persist() async {
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(
-      const JsonEncoder.withIndent('  ')
-          .convert(_hosts.map((h) => h.toJson()).toList(growable: false)),
-      flush: true,
-    );
-    await tmp.rename(file.path);
-  }
+  Future<void> _persist() =>
+      _json.write(() => _hosts.map((h) => h.toJson()).toList(growable: false));
 
   Future<Host> add({
     required String label,

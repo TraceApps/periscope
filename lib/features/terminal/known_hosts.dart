@@ -1,8 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../../core/storage/json_file.dart';
 
 /// Remembers which server identity we have accepted for each endpoint: SSH
 /// host keys, and (in a separate file) RDP certificate fingerprints.
@@ -29,7 +30,7 @@ class KnownHosts {
   final Directory? directoryOverride;
 
   Map<String, String> _entries = <String, String>{};
-  bool _loaded = false;
+  late final JsonFile _json = JsonFile(_file);
 
   Future<File> _file() async {
     final dir = directoryOverride ?? await getApplicationSupportDirectory();
@@ -37,22 +38,20 @@ class KnownHosts {
     return File('${dir.path}${Platform.pathSeparator}$fileName');
   }
 
+  /// Reads the file afresh. Several screens hold their own instance, so a
+  /// cached copy would miss identities accepted or forgotten elsewhere.
   Future<void> load() async {
-    if (_loaded) return;
     try {
-      final file = await _file();
-      if (file.existsSync()) {
-        final raw = jsonDecode(await file.readAsString());
-        if (raw is Map) {
-          _entries = raw.map((k, v) => MapEntry('$k', '$v'));
-        }
-      }
+      final raw = await _json.read();
+      _entries = raw is Map
+          ? raw.map((k, v) => MapEntry('$k', '$v'))
+          : <String, String>{};
     } catch (_) {
       // A damaged file must not silently downgrade us to trusting everything.
       // Starting empty means every host is treated as unknown, which prompts.
       _entries = <String, String>{};
+      await _json.setAside();
     }
-    _loaded = true;
   }
 
   /// Every endpoint and the fingerprint accepted for it.
@@ -62,19 +61,16 @@ class KnownHosts {
   String? fingerprintFor(String endpoint) => _entries[endpoint];
 
   Future<void> trust(String endpoint, String fingerprint) async {
+    // Merged into what is on disk now, not this instance's older copy, so
+    // two screens trusting two hosts cannot drop each other's entry.
+    await load();
     _entries = <String, String>{..._entries, endpoint: fingerprint};
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(_entries), flush: true);
-    await tmp.rename(file.path);
+    await _json.write(() => _entries);
   }
 
   Future<void> forget(String endpoint) async {
-    final next = <String, String>{..._entries}..remove(endpoint);
-    _entries = next;
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(_entries), flush: true);
-    await tmp.rename(file.path);
+    await load();
+    _entries = <String, String>{..._entries}..remove(endpoint);
+    await _json.write(() => _entries);
   }
 }

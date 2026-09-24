@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../vault/vault.dart';
 import '../../l10n/l10n.dart';
+import '../../core/storage/json_file.dart';
 
 /// The public half of an SSH key, safe to keep in plain text.
 @immutable
@@ -112,11 +113,12 @@ class KeyStore extends ChangeNotifier {
     return File('${dir.path}${Platform.pathSeparator}$_fileName');
   }
 
+  late final JsonFile _json = JsonFile(_file);
+
   Future<void> load() async {
     try {
-      final file = await _file();
-      if (file.existsSync()) {
-        final raw = jsonDecode(await file.readAsString());
+      final raw = await _json.read();
+      if (raw != null) {
         if (raw is List) {
           _keys = raw
               .whereType<Map<String, Object?>>()
@@ -126,21 +128,16 @@ class KeyStore extends ChangeNotifier {
       }
     } catch (_) {
       // Leave the list empty rather than crash; the private keys are still
-      // in the keychain and a re-import restores the entry.
+      // in the keychain and a re-import restores the entry. The file is kept
+      // aside so the next save does not erase what it listed.
       _keys = const <SshKey>[];
+      await _json.setAside();
     }
     notifyListeners();
   }
 
-  Future<void> _persist() async {
-    final file = await _file();
-    final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(
-      jsonEncode(_keys.map((k) => k.toJson()).toList()),
-      flush: true,
-    );
-    await tmp.rename(file.path);
-  }
+  Future<void> _persist() =>
+      _json.write(() => _keys.map((k) => k.toJson()).toList());
 
   /// Makes a new Ed25519 key. Ed25519 because it is small, fast, and accepted
   /// by every OpenSSH release of the last decade.
