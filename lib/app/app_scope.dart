@@ -11,6 +11,7 @@ import '../features/tunnels/tunnel_manager.dart';
 import '../features/updates/update_controller.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
+import '../features/terminal/snippets.dart';
 
 /// Carries the app's services down the tree.
 ///
@@ -32,6 +33,7 @@ class AppScope extends InheritedWidget {
     required super.child,
     this.updates,
     this.lock,
+    this.snippets,
     super.key,
   });
 
@@ -51,6 +53,9 @@ class AppScope extends InheritedWidget {
   /// The app lock; absent in tests and screenshots.
   final AppLock? lock;
 
+  /// Saved terminal commands; absent in tests and screenshots.
+  final SnippetStore? snippets;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');
@@ -69,5 +74,6 @@ class AppScope extends InheritedWidget {
       sessions != oldWidget.sessions ||
       previews != oldWidget.previews ||
       updates != oldWidget.updates ||
-      lock != oldWidget.lock;
+      lock != oldWidget.lock ||
+      snippets != oldWidget.snippets;
 }

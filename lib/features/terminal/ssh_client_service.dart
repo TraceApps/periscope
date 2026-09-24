@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
 
+import '../../core/net_errors.dart';
 import 'known_hosts.dart';
 import '../../l10n/l10n.dart';
 
@@ -211,7 +212,7 @@ class SshClientService {
             ? SshNeedsPassword(keyRejected: identities?.isNotEmpty ?? false)
             : SshFailed(tr.sshAuthFailed);
       }
-      return SshFailed(e.toString());
+      return SshFailed(describeNetworkError(e, host, port, tr) ?? e.toString());
     }
   }
 }

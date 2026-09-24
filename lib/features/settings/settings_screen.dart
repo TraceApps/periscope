@@ -18,6 +18,7 @@ import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
 import '../session/keyboard_layouts.dart';
 import '../session/layout_names.dart';
+import '../terminal/snippets_sheet.dart';
 import '../terminal/terminal_themes.dart';
 import '../../l10n/l10n.dart';
 import '../updates/updates_screen.dart';
@@ -638,6 +639,17 @@ class _SectionBody extends StatelessWidget {
     final c = PsColors.of(context);
     return <Widget>[
       SettingsGroup(
+      children: <Widget>[
+        SettingsLink(
+          icon: Icons.bolt_outlined,
+          title: context.l10n.settingsSnippets,
+          subtitle: context.l10n.settingsSnippetsBody,
+          value: '${AppScope.of(context).snippets?.snippets.length ?? 0}',
+          onTap: () => showSnippets(context),
+        ),
+      ],
+    ),
+    SettingsGroup(
         title: context.l10n.settingsColors,
         children: <Widget>[
           Padding(

@@ -85,6 +85,7 @@ class BackupSettings extends StatelessWidget {
         settings: scope.settings,
         includeSecrets: choice.secrets,
         includeSettings: choice.settings,
+        snippets: scope.snippets,
       );
       return codec.encode(backup, choice.password);
     });
@@ -175,6 +176,7 @@ class BackupSettings extends StatelessWidget {
         settings: scope.settings,
         replace: plan.replace,
         includeSettings: plan.settings,
+        snippets: scope.snippets,
       );
       return true;
     });

@@ -10,6 +10,7 @@ import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/terminal/known_hosts.dart';
+import 'package:periscope/features/terminal/snippets.dart';
 import 'package:periscope/features/vault/vault.dart';
 
 /// A stand-in for the Rust cipher: a magic prefix and the password, so a
@@ -218,6 +219,41 @@ void main() {
     await b.restore(backup, replace: true);
     expect(b.hosts.hosts.map((h) => h.label), <String>['Pi', 'Office']);
     expect(await b.vault.password(own.id), isNull, reason: 'its host is gone');
+  });
+
+  test('snippets travel with the backup', () async {
+    final a = await seeded();
+    final mine = SnippetStore(directoryOverride: a.dir);
+    await mine.load();
+    await mine.add('Logs', 'journalctl -f');
+    final backup = await collectBackup(
+      hosts: a.hosts,
+      keys: a.keys,
+      vault: a.vault,
+      settings: a.settings,
+      includeSecrets: false,
+      includeSettings: false,
+      knownHosts: a.known,
+      knownCertificates: a.certs,
+      snippets: mine,
+    );
+    final file = await _codec.encode(backup, 'pw');
+    final b = await device('b');
+    final theirs = SnippetStore(directoryOverride: b.dir);
+    await theirs.load();
+    await restoreBackup(
+      await _codec.decode(file, 'pw'),
+      hosts: b.hosts,
+      keys: b.keys,
+      vault: b.vault,
+      settings: b.settings,
+      replace: false,
+      includeSettings: false,
+      knownHosts: b.known,
+      knownCertificates: b.certs,
+      snippets: theirs,
+    );
+    expect(theirs.snippets.single.command, 'journalctl -f');
   });
 
   test('settings only when asked for', () async {

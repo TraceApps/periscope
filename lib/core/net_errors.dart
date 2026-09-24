@@ -1,0 +1,52 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../l10n/l10n.dart';
+
+/// What went wrong reaching [host]:[port], in words a person can act on,
+/// or null when [error] is not one of the common network failures (the
+/// caller then shows it as is).
+///
+/// Takes an exception from Dart, or the text of one from the Rust core,
+/// which reports the OS error in its message ("Connection refused (os
+/// error 111)").
+String? describeNetworkError(
+  Object error,
+  String host,
+  int port,
+  AppLocalizations l,
+) {
+  final text = error is SocketException
+      ? '${error.message} ${error.osError?.message ?? ''} ${error.osError?.errorCode ?? ''}'
+      : '$error';
+  final lower = text.toLowerCase();
+  final code = error is SocketException ? error.osError?.errorCode : null;
+  final endpoint = '$host:$port';
+  if (lower.contains('connection refused') || code == 111 || code == 10061) {
+    return l.netRefused(host, '$port');
+  }
+  if (error is TimeoutException ||
+      lower.contains('timed out') ||
+      lower.contains('timeout') ||
+      code == 110 ||
+      code == 10060) {
+    return l.netTimedOut(endpoint);
+  }
+  if (lower.contains('failed host lookup') ||
+      lower.contains('no address associated') ||
+      lower.contains('name or service not known') ||
+      lower.contains('could not resolve') ||
+      lower.contains('did not resolve')) {
+    return l.netNotFound(host);
+  }
+  if (lower.contains('no route to host') ||
+      lower.contains('network is unreachable') ||
+      code == 113 ||
+      code == 101) {
+    return l.netUnreachable(host);
+  }
+  if (lower.contains('connection reset') || code == 104) {
+    return l.netReset(host);
+  }
+  return null;
+}

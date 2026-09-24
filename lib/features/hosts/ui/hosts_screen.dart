@@ -309,6 +309,17 @@ class _HostsScreenState extends State<HostsScreen> {
     _tags.clear();
   });
 
+  /// Quick Connect to [address]; the search is cleared once it opens a
+  /// session, since the address has done its job there.
+  Future<void> _quickConnect(String address) async {
+    final sessions = AppScope.of(context).sessions;
+    final before = sessions.openedGeneration;
+    await showQuickConnect(context, initial: address);
+    if (mounted && sessions.openedGeneration != before) {
+      setState(_search.clear);
+    }
+  }
+
   Future<void> _addHost() async {
     if (await showHostEditor(context)) unawaited(_refresh());
   }
@@ -507,10 +518,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                 sliver: SliverToBoxAdapter(
                                   child: _QuickConnectTile(
                                     address: _search.text.trim(),
-                                    onTap: () => showQuickConnect(
-                                      context,
-                                      initial: _search.text.trim(),
-                                    ),
+                                    onTap: () =>
+                                        _quickConnect(_search.text.trim()),
                                   ),
                                 ),
                               ),
@@ -608,9 +617,7 @@ class _HostsScreenState extends State<HostsScreen> {
           onChanged: (_) => setState(() {}),
           // Enter on an address connects to it, as a browser's bar would.
           onSubmitted: (v) {
-            if (QuickTarget.parse(v) != null) {
-              showQuickConnect(context, initial: v.trim());
-            }
+            if (QuickTarget.parse(v) != null) _quickConnect(v.trim());
           },
           decoration: InputDecoration(
             hintText: context.l10n.hostsSearchHint,

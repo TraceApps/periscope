@@ -3985,7 +3985,7 @@ abstract class AppLocalizations {
   /// No description provided for @quickSaveBody.
   ///
   /// In en, this message translates to:
-  /// **'Keep it in your hosts, with its password.'**
+  /// **'Keep it in your hosts for next time.'**
   String get quickSaveBody;
 
   /// No description provided for @quickConnectTo.
@@ -4317,6 +4317,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That host isn\'t in Periscope anymore.'**
   String get shortcutHostGone;
+
+  /// No description provided for @snippetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippets'**
+  String get snippetsTitle;
+
+  /// No description provided for @snippetsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Snippet'**
+  String get snippetsNew;
+
+  /// No description provided for @snippetsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Snippet'**
+  String get snippetsEdit;
+
+  /// No description provided for @snippetsSendBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap one to send it to this terminal.'**
+  String get snippetsSendBody;
+
+  /// No description provided for @snippetsManageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Commands you send often, one tap away in any terminal.'**
+  String get snippetsManageBody;
+
+  /// No description provided for @snippetsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No snippets yet. Save a command you type often, like a service restart or a log you tail.'**
+  String get snippetsEmpty;
+
+  /// No description provided for @snippetsName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get snippetsName;
+
+  /// No description provided for @snippetsCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get snippetsCommand;
+
+  /// No description provided for @snippetsRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run It'**
+  String get snippetsRun;
+
+  /// No description provided for @snippetsRunBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Enter after it. Off leaves it at the prompt to finish.'**
+  String get snippetsRunBody;
+
+  /// No description provided for @settingsSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'Snippets'**
+  String get settingsSnippets;
+
+  /// No description provided for @settingsSnippetsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved commands for the terminal.'**
+  String get settingsSnippetsBody;
+
+  /// No description provided for @netRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing answered on port {port} at {host}. Check the port, and that the server is running there.'**
+  String netRefused(String host, String port);
+
+  /// No description provided for @netTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{endpoint} didn\'t answer. It may be asleep, off, or on a network this device can\'t reach.'**
+  String netTimedOut(String endpoint);
+
+  /// No description provided for @netNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find {host}. Check the name, or use its IP address.'**
+  String netNotFound(String host);
+
+  /// No description provided for @netUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s no route to {host} from this network. Is this device on the right network, or VPN?'**
+  String netUnreachable(String host);
+
+  /// No description provided for @netReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} closed the connection as it opened. The server may not speak this protocol on that port.'**
+  String netReset(String host);
+
+  /// No description provided for @sshFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t Connect'**
+  String get sshFailedTitle;
+
+  /// No description provided for @sshReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Again'**
+  String get sshReconnect;
 }
 
 class _AppLocalizationsDelegate

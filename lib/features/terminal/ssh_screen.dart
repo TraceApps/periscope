@@ -19,6 +19,8 @@ import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_lookup.dart';
+import 'snippets_sheet.dart';
+import 'terminal_key_bar.dart';
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -40,7 +42,13 @@ class _SshScreenState extends State<SshScreen> {
   StreamSubscription<void>? _stdoutSub;
   StreamSubscription<void>? _stderrSub;
 
+  final TerminalModifiers _modifiers = TerminalModifiers();
+
   late String _state = tr.sshConnecting;
+
+  /// Why the connection could not be made; shown over the terminal with a
+  /// way to try again. Null while connecting or connected.
+  String? _failure;
   double _pinchBase = 13;
   bool _connected = false;
 
@@ -57,6 +65,7 @@ class _SshScreenState extends State<SshScreen> {
     _shell?.close();
     _client?.close();
     _controller.dispose();
+    _modifiers.dispose();
     super.dispose();
   }
 
@@ -82,16 +91,26 @@ class _SshScreenState extends State<SshScreen> {
     if (mounted) setState(() => _state = s);
   }
 
+  void _fail(String s) {
+    if (mounted) {
+      setState(() {
+        _state = s;
+        _failure = s;
+      });
+    }
+  }
+
   Future<void> _connect({String? passwordOverride}) async {
     final scope = AppScope.of(context);
     final host = widget.host;
 
     final username = host.username;
     if (username == null || username.isEmpty) {
-      _status(tr.sshNoUsername);
+      _fail(tr.sshNoUsername);
       return;
     }
 
+    if (mounted) setState(() => _failure = null);
     _status(tr.sshConnecting);
     final password = passwordOverride ?? await scope.vault.password(host.id);
     final identities = await scope.keys.identities(host.sshKeyId);
@@ -146,7 +165,7 @@ class _SshScreenState extends State<SshScreen> {
           await _knownHosts.trust(ep, fp);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status(tr.sshKeyRejected);
+          _fail(tr.sshKeyRejected);
         }
 
       case SshHostKeyChanged(
@@ -169,7 +188,7 @@ class _SshScreenState extends State<SshScreen> {
           await _knownHosts.trust(ep, now);
           if (mounted) await _connect(passwordOverride: passwordOverride);
         } else {
-          _status(tr.sshKeyRejected);
+          _fail(tr.sshKeyRejected);
         }
 
       case SshNeedsPassword(:final keyRejected):
@@ -179,7 +198,7 @@ class _SshScreenState extends State<SshScreen> {
         }
         final entered = await _promptPassword();
         if (entered == null) {
-          _status(tr.sshCanceled);
+          _fail(tr.sshCanceled);
           return;
         }
         if (mounted) await _connect(passwordOverride: entered);
@@ -187,15 +206,17 @@ class _SshScreenState extends State<SshScreen> {
       case SshClientOpen(:final client):
         // connect() always opens a shell; this is here for exhaustiveness.
         client.close();
-        _status(tr.sshNoShell);
+        _fail(tr.sshNoShell);
 
       case SshFailed(message: final m):
-        _status(m);
+        _fail(m);
     }
   }
 
   void _attach(SSHSession shell) {
-    _terminal.onOutput = (data) => shell.write(utf8.encode(data));
+    // Typed characters pick up a Ctrl or Alt held on the key bar.
+    _terminal.onOutput = (data) =>
+        shell.write(utf8.encode(_modifiers.apply(data)));
     _terminal.onResize = (w, h, _, _) => shell.resizeTerminal(w, h);
 
     _stdoutSub = shell.stdout.listen(
@@ -212,6 +233,21 @@ class _SshScreenState extends State<SshScreen> {
         _state = tr.sshClosed;
       });
     });
+  }
+
+  /// Sends a snippet as if typed, whatever Ctrl or Alt is held.
+  void _openSnippets() => showSnippets(
+    context,
+    onSend: (s) {
+      final shell = _shell;
+      if (shell == null || !_connected) return;
+      shell.write(utf8.encode(s.payload));
+    },
+  );
+
+  bool get _touch {
+    final p = Theme.of(context).platform;
+    return p == TargetPlatform.android || p == TargetPlatform.iOS;
   }
 
   Future<String?> _promptPassword() => promptPassword(
@@ -234,15 +270,44 @@ class _SshScreenState extends State<SshScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(widget.host.label),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _connected
+                        ? c.reachable
+                        : (_failure != null ? c.danger : c.textFaint),
+                  ),
+                ),
+                const SizedBox(width: Tk.s2),
+                Flexible(
+                  child: Text(
+                    widget.host.label,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
             Text(
-              '${widget.host.username}@${widget.host.endpoint}',
+              _connected || _failure != null
+                  ? '${widget.host.username}@${widget.host.endpoint}'
+                  : _state,
+              overflow: TextOverflow.ellipsis,
               style: monoStyle(context, size: 11, color: c.textFaint),
             ),
           ],
         ),
         actions: <Widget>[
           const FullScreenButton(),
+          if (AppScope.of(context).snippets != null)
+            IconButton(
+              tooltip: context.l10n.snippetsTitle,
+              icon: const Icon(Icons.bolt_outlined),
+              onPressed: _openSnippets,
+            ),
           IconButton(
             tooltip: context.l10n.sshBrowseFiles,
             icon: const Icon(Icons.folder_open_outlined),
@@ -261,23 +326,6 @@ class _SshScreenState extends State<SshScreen> {
               }
             },
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: Tk.s4),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _connected ? c.reachable : c.textFaint,
-                  ),
-                ),
-                const SizedBox(width: Tk.s2),
-                Text(_state, style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -294,18 +342,77 @@ class _SshScreenState extends State<SshScreen> {
               unawaited(settings.setTerminalFontSize(size));
             }
           },
-          child: TerminalView(
-            _terminal,
-            controller: _controller,
-            autofocus: true,
-            theme: colors,
-            textStyle: TerminalStyle(
-              fontSize: settings.terminalFontSize,
-              fontFamily: monoFont,
-              fontFamilyFallback: const <String>['monospace'],
+          child: _failure != null
+              ? _FailureCard(message: _failure!, onRetry: () => _connect())
+              : TerminalView(
+                  _terminal,
+                  controller: _controller,
+                  autofocus: true,
+                  theme: colors,
+                  textStyle: TerminalStyle(
+                    fontSize: settings.terminalFontSize,
+                    fontFamily: monoFont,
+                    fontFamilyFallback: const <String>['monospace'],
+                  ),
+                  backgroundOpacity: 1,
+                  padding: const EdgeInsets.all(Tk.s3),
+                ),
+        ),
+      ),
+      // A phone keyboard has no Esc, Ctrl or arrows; a hardware one does.
+      bottomNavigationBar: _touch && settings.showKeyBar
+          ? TerminalKeyBar(
+              terminal: _terminal,
+              modifiers: _modifiers,
+              onSnippets: _openSnippets,
+            )
+          : null,
+    );
+  }
+}
+
+/// Why the terminal could not connect, and a way to try again.
+class _FailureCard extends StatelessWidget {
+  const _FailureCard({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Padding(
+          padding: const EdgeInsets.all(Tk.s5),
+          child: Material(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(Tk.radiusLg),
+            child: Padding(
+              padding: const EdgeInsets.all(Tk.s5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(Icons.link_off_rounded, size: 36, color: c.danger),
+                  const SizedBox(height: Tk.s3),
+                  Text(context.l10n.sshFailedTitle, style: t.titleMedium),
+                  const SizedBox(height: Tk.s2),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: Tk.s4),
+                  FilledButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(context.l10n.sshReconnect),
+                  ),
+                ],
+              ),
             ),
-            backgroundOpacity: 1,
-            padding: const EdgeInsets.all(Tk.s3),
           ),
         ),
       ),

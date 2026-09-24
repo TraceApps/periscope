@@ -8,6 +8,7 @@ import '../hosts/data/host_store.dart';
 import '../hosts/model/host.dart';
 import '../keys/key_store.dart';
 import '../terminal/known_hosts.dart';
+import '../terminal/snippets.dart';
 import '../vault/vault.dart';
 
 /// Everything a backup file holds.
@@ -29,6 +30,7 @@ class Backup {
     this.knownHosts = const <String, String>{},
     this.knownCertificates = const <String, String>{},
     this.settings,
+    this.snippets = const <Snippet>[],
   });
 
   static const format = 'periscope-backup';
@@ -55,6 +57,9 @@ class Backup {
   /// App settings, when they were included.
   final Map<String, Object?>? settings;
 
+  /// Saved terminal commands.
+  final List<Snippet> snippets;
+
   bool get hasSecrets =>
       keyPems.isNotEmpty ||
       passwords.isNotEmpty ||
@@ -74,6 +79,7 @@ class Backup {
     'knownHosts': knownHosts,
     'knownCertificates': knownCertificates,
     'settings': ?settings,
+    'snippets': <Object?>[for (final s in snippets) s.toJson()],
   };
 
   /// Reads a decrypted backup. Throws [BackupException] for anything that is
@@ -111,6 +117,10 @@ class Backup {
         knownHosts: strings('knownHosts'),
         knownCertificates: strings('knownCertificates'),
         settings: (json['settings'] as Map?)?.cast<String, Object?>(),
+        snippets: <Snippet>[
+          for (final s in (json['snippets'] as List?) ?? const <Object?>[])
+            ?Snippet.fromJson(s),
+        ],
       );
     } catch (_) {
       throw const BackupException(BackupProblem.damaged);
@@ -189,6 +199,7 @@ Future<Backup> collectBackup({
   required bool includeSettings,
   KnownHosts? knownHosts,
   KnownHosts? knownCertificates,
+  SnippetStore? snippets,
   DateTime? now,
 }) async {
   final sshHosts = knownHosts ?? KnownHosts();
@@ -226,6 +237,7 @@ Future<Backup> collectBackup({
     knownHosts: sshHosts.entries,
     knownCertificates: certs.entries,
     settings: includeSettings ? settings.exportable() : null,
+    snippets: snippets?.snippets ?? const <Snippet>[],
   );
 }
 
@@ -242,6 +254,7 @@ Future<void> restoreBackup(
   required bool includeSettings,
   KnownHosts? knownHosts,
   KnownHosts? knownCertificates,
+  SnippetStore? snippets,
 }) async {
   if (replace) {
     final keep = <String>{for (final h in backup.hosts) h.id};
@@ -278,4 +291,7 @@ Future<void> restoreBackup(
   ], replace: replace);
   final s = backup.settings;
   if (includeSettings && s != null) await settings.restore(s);
+  if (backup.snippets.isNotEmpty || replace) {
+    await snippets?.restore(backup.snippets, replace: replace);
+  }
 }

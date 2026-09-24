@@ -44,6 +44,7 @@ import '../files/downloads.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import '../wake/mac_learning.dart';
+import '../../core/net_errors.dart';
 import '../transfer/shared_files_sheet.dart';
 import '../transfer/transfer_folder.dart';
 
@@ -810,7 +811,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ? context.l10n.sessionSignInRefused(
                   reason ?? context.l10n.sessionClosedByServer,
                 )
-              : reason ?? context.l10n.sessionClosedByServer;
+              : (reason == null
+                    ? context.l10n.sessionClosedByServer
+                    : describeNetworkError(
+                            reason,
+                            _host.address,
+                            _host.port,
+                            context.l10n,
+                          ) ??
+                          reason);
         });
       case rust.BridgeEvent_Error(:final message):
         if (_retryAfterTrust) {
@@ -826,7 +835,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _ended = true;
           _status = message == 'certificate not trusted'
               ? context.l10n.sessionCertRejected
-              : message;
+              : describeNetworkError(
+                      message,
+                      _host.address,
+                      _host.port,
+                      context.l10n,
+                    ) ??
+                    message;
         });
       case final rust.BridgeEvent_Certificate cert:
         unawaited(_onCertificate(cert));

@@ -2303,7 +2303,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickSave => 'Save as a Host';
 
   @override
-  String get quickSaveBody => 'Keep it in your hosts, with its password.';
+  String get quickSaveBody => 'Keep it in your hosts for next time.';
 
   @override
   String quickConnectTo(String address) {
@@ -2516,4 +2516,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutHostGone => 'That host isn\'t in Periscope anymore.';
+
+  @override
+  String get snippetsTitle => 'Snippets';
+
+  @override
+  String get snippetsNew => 'New Snippet';
+
+  @override
+  String get snippetsEdit => 'Edit Snippet';
+
+  @override
+  String get snippetsSendBody => 'Tap one to send it to this terminal.';
+
+  @override
+  String get snippetsManageBody =>
+      'Commands you send often, one tap away in any terminal.';
+
+  @override
+  String get snippetsEmpty =>
+      'No snippets yet. Save a command you type often, like a service restart or a log you tail.';
+
+  @override
+  String get snippetsName => 'Name';
+
+  @override
+  String get snippetsCommand => 'Command';
+
+  @override
+  String get snippetsRun => 'Run It';
+
+  @override
+  String get snippetsRunBody =>
+      'Press Enter after it. Off leaves it at the prompt to finish.';
+
+  @override
+  String get settingsSnippets => 'Snippets';
+
+  @override
+  String get settingsSnippetsBody => 'Saved commands for the terminal.';
+
+  @override
+  String netRefused(String host, String port) {
+    return 'Nothing answered on port $port at $host. Check the port, and that the server is running there.';
+  }
+
+  @override
+  String netTimedOut(String endpoint) {
+    return '$endpoint didn\'t answer. It may be asleep, off, or on a network this device can\'t reach.';
+  }
+
+  @override
+  String netNotFound(String host) {
+    return 'Couldn\'t find $host. Check the name, or use its IP address.';
+  }
+
+  @override
+  String netUnreachable(String host) {
+    return 'There\'s no route to $host from this network. Is this device on the right network, or VPN?';
+  }
+
+  @override
+  String netReset(String host) {
+    return '$host closed the connection as it opened. The server may not speak this protocol on that port.';
+  }
+
+  @override
+  String get sshFailedTitle => 'Couldn\'t Connect';
+
+  @override
+  String get sshReconnect => 'Try Again';
 }

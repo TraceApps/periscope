@@ -15,6 +15,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/terminal/snippets.dart';
 import 'features/shortcuts/launcher_shortcuts.dart';
 import 'features/lock/app_lock.dart';
 import 'features/lock/lock_screen.dart';
@@ -43,7 +44,13 @@ Future<void> main() async {
   final settings = SettingsStore();
   final vault = Vault();
   final keys = KeyStore(vault: vault);
-  await Future.wait(<Future<void>>[hosts.load(), settings.load(), keys.load()]);
+  final snippets = SnippetStore();
+  await Future.wait(<Future<void>>[
+    hosts.load(),
+    settings.load(),
+    keys.load(),
+    snippets.load(),
+  ]);
 
   final updates = UpdateController(settings: settings, vault: vault);
   unawaited(updates.start());
@@ -79,6 +86,7 @@ Future<void> main() async {
       hosts.load(),
       settings.load(),
       keys.load(),
+      snippets.load(),
     ]);
   }
 
@@ -95,6 +103,7 @@ Future<void> main() async {
       previews: PreviewStore(),
       updates: updates,
       lock: lock,
+      snippets: snippets,
       child: PeriscopeApp(onErase: eraseEverything),
     ),
   );
