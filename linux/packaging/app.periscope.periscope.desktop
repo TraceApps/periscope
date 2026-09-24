@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Periscope
+GenericName=Remote Desktop
+Comment=Connect to computers over RDP, VNC and SSH, and wake them up
+Exec=periscope
+Icon=app.periscope.periscope
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=rdp;vnc;ssh;remote;desktop;terminal;sftp;wake;lan;
+StartupWMClass=app.periscope.periscope
+StartupNotify=true

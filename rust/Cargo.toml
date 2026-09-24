@@ -18,8 +18,9 @@ tracing = "0.1"
 
 [profile.release]
 # Rust can bloat a mobile binary quickly, and the decode loop is hot enough to
-# care about codegen quality. Debug builds of this library are ~19 MB; with
-# these settings the release library is ~1 MB.
+# care about codegen quality. With these settings the arm64 release library is
+# ~11 MB, most of it OpenH264, aws-lc (TLS) and Opus; a split-per-ABI release
+# APK comes to ~34 MB, of which Flutter's engine is ~12 MB.
 opt-level = 3
 lto = true
 codegen-units = 1

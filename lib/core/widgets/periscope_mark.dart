@@ -90,6 +90,10 @@ class MarkPainter extends CustomPainter {
       );
     }
 
+    // Without a tile the lens window is a hole, so the glyph gets its own
+    // layer for the hole to be cut from.
+    if (!tile) canvas.saveLayer(box, Paint());
+
     // The arcs make the glyph right-heavy; shift it to sit optically centered.
     canvas.translate(-5, 1);
 
@@ -116,7 +120,9 @@ class MarkPainter extends CustomPainter {
     canvas.drawCircle(
       const Offset(62, 30),
       4.6,
-      Paint()..color = tile ? Color.lerp(from, to, 0.35)! : Colors.transparent,
+      tile
+          ? (Paint()..color = Color.lerp(from, to, 0.35)!)
+          : (Paint()..blendMode = BlendMode.clear),
     );
 
     // Sonar arcs from the lens. Still, the inner one is stronger; pulsing,
@@ -159,6 +165,7 @@ class MarkPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeWidth = 5,
     );
+    if (!tile) canvas.restore();
   }
 
   @override

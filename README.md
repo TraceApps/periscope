@@ -214,6 +214,21 @@ flutter test
 cd rust && cargo check
 ```
 
+To install a Linux release build for the current user, with a menu entry
+and icon:
+
+```bash
+flutter build linux --release
+linux/packaging/install.sh
+```
+
+The app icons (Android legacy and adaptive, Linux, Windows) are drawn by the
+same `MarkPainter` the app uses. After changing it, regenerate them with:
+
+```bash
+flutter test tool/icons/render_icons_test.dart
+```
+
 ## License
 
 AGPL-3.0-only.
