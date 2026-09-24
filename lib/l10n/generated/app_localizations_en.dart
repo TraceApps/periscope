@@ -2586,4 +2586,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshReconnect => 'Try Again';
+
+  @override
+  String get snippetsCommandHint => 'sudo systemctl restart nginx';
 }

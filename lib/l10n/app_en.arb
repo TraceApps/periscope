@@ -1369,5 +1369,6 @@
   "netReset": "{host} closed the connection as it opened. The server may not speak this protocol on that port.",
   "@netReset": {"placeholders": {"host": {"type": "String"}}},
   "sshFailedTitle": "Couldn't Connect",
-  "sshReconnect": "Try Again"
+  "sshReconnect": "Try Again",
+  "snippetsCommandHint": "sudo systemctl restart nginx"
 }

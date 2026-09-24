@@ -214,7 +214,7 @@ class _SnippetEditorState extends State<_SnippetEditor> {
                 style: monoStyle(context, size: 14),
                 decoration: InputDecoration(
                   labelText: l.snippetsCommand,
-                  hintText: 'sudo systemctl restart nginx',
+                  hintText: l.snippetsCommandHint,
                 ),
               ),
               SwitchListTile(

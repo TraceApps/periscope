@@ -4431,6 +4431,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try Again'**
   String get sshReconnect;
+
+  /// No description provided for @snippetsCommandHint.
+  ///
+  /// In en, this message translates to:
+  /// **'sudo systemctl restart nginx'**
+  String get snippetsCommandHint;
 }
 
 class _AppLocalizationsDelegate
