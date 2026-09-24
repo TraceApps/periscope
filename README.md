@@ -28,6 +28,20 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | RDP desktop sized to the window, resized live | Working where the server allows; krdp keeps its own size |
 | Credential storage in the system keychain | Working |
 | Frame pipeline (Rust to platform texture) | Working, benchmarked |
+| Sessions kept alive in the background (Android) | Working, with a notification and Disconnect All |
+| App lock: PIN (Argon2id) and fingerprint or face | Working |
+| Encrypted backup and restore (Argon2id, XChaCha20-Poly1305) | Working |
+| Import from .rdp files, Remmina and aRDP; open .rdp files on Android | Working |
+| Quick Connect from the search bar | Working |
+| Remote keyboard layouts (11), AltGr | Working over RDP |
+| Automatic MAC address lookup for Wake-on-LAN | Working: Windows (NetBIOS), Avahi, an SSH relay, or a desktop's ARP table |
+| Launcher shortcuts and a Wake-on-LAN Quick Settings tile (Android) | Working |
+| SSH snippets and a terminal key bar | Working |
+| RDP folder sharing | Written; Android and Linux (not Windows yet); untested against Windows |
+| RDP microphone | Written; untested against Windows |
+| Remote Desktop Gateway | Written; untested against a gateway |
+| Foldable and tablet layouts | Working |
+| In-app updates | Working: APK on Android, AppImage on Linux, zip on Windows |
 
 ## Architecture
 
@@ -212,6 +226,13 @@ flutter pub get
 flutter run -d linux        # or -d android
 flutter test
 cd rust && cargo check
+```
+
+An AppImage, as the releases carry (CI builds them from a `v*` tag, or from
+a push to a `ci/` branch to try a change to the build):
+
+```bash
+tool/build_appimage.sh      # build/Periscope-x86_64.AppImage
 ```
 
 To install a Linux release build for the current user, with a menu entry
