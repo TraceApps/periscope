@@ -13,6 +13,9 @@ on:
         default: ''
   push:
     tags: ['v*']
+    # A push to a ci/ branch builds without releasing anything: how a change
+    # to the build is tried out before a tag depends on it.
+    branches: ['ci/**']
 
 jobs:
   appimage:
