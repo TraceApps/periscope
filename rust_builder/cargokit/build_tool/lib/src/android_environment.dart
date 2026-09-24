@@ -129,7 +129,13 @@ class AndroidEnvironment {
 
     final ndkVersionParsed = Version.parse(ndkVersion);
     final rustFlagsKey = 'CARGO_ENCODED_RUSTFLAGS';
-    final rustFlagsValue = _libGccWorkaround(targetTempDir, ndkVersionParsed);
+    // Periscope: with the C++ runtime linked statically (see CXXSTDLIB
+    // below), its ABI half comes from a separate NDK archive that nothing
+    // names on its own. Link arguments go last on the command line, after
+    // libc++_static, which is the order a static link needs.
+    final rustFlagsValue =
+        '${_libGccWorkaround(targetTempDir, ndkVersionParsed)}'
+        '\x1f-C\x1flink-arg=-lc++abi';
 
     final runRustTool =
         Platform.isWindows ? 'run_build_tool.cmd' : 'run_build_tool.sh';
@@ -174,6 +180,13 @@ class AndroidEnvironment {
       // x86 emulator uses that ABI, so it builds the plain C paths instead;
       // every real device keeps the assembly.
       if (target.rust == 'i686-linux-android') 'OPENH264_NO_ASM': '1',
+      // Periscope: OpenH264 is C++, and the cc crate links Android's C++
+      // runtime as libc++_shared.so by default. Nothing puts that library in
+      // the APK, so the app died at launch unable to load the Rust library.
+      // This is the only library using C++, which is the case where the NDK
+      // recommends linking the runtime in statically (plus libc++abi, added
+      // to the Rust flags above).
+      'CXXSTDLIB': 'c++_static',
     };
   }
 

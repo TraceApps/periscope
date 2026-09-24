@@ -222,6 +222,14 @@ flutter build linux --release
 linux/packaging/install.sh
 ```
 
+Before publishing an APK, check that every native library it needs is in the
+APK or part of Android (a missing one installs fine and then opens to a black
+screen):
+
+```bash
+tool/check_android_libs.sh build/app/outputs/flutter-apk/app-release.apk
+```
+
 The app icons (Android legacy and adaptive, Linux, Windows) are drawn by the
 same `MarkPainter` the app uses. After changing it, regenerate them with:
 
