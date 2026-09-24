@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.0.0-dev03] - 2026-09-24
+
+**Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.
+
+### Added
+
+- **Stays connected in the background:** switching apps no longer drops your sessions. A quiet notification shows what's open, with **Disconnect All**.
+- **App lock:** a PIN, plus fingerprint or face unlock. It locks after 1, 5 or 15 minutes away, or at once. Settings, Security.
+- **Backup and restore:** hosts, passwords, SSH keys, snippets and settings in one encrypted file. Settings, Backup and Restore.
+- **Quick Connect:** type an address in the host search bar to connect without adding the host first.
+- **Import from other apps:** `.rdp` files, Remmina profiles and aRDP exports; opening a `.rdp` file on the phone offers it to Periscope.
+- **Remote keyboard layouts:** 11 layouts, AltGr included, set from the phone's language or per host.
+- **Wake-on-LAN finds MAC addresses itself**, from Windows PCs, from Linux machines that announce them, or from your router over SSH. Set Up Wake-on-LAN opens a short panel.
+- **Quick Settings tile and launcher shortcuts:** wake a machine from the tile; recent hosts on the app icon; any host on the home screen.
+- **SSH snippets and a terminal key bar** with Esc, Tab, Ctrl, Alt and arrows.
+- **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
+- **Favorites and sorting** for the host list.
+- **Linux and Windows builds:** each release carries AppImages and a Windows zip, and both update themselves.
+
+### Changed
+
+- Unfolded foldables and tablets get a side rail, more host columns and two-pane Settings.
+- The desktop resizes when a foldable folds or unfolds.
+- A hardware keyboard hides the on-screen key bars.
+- The notification permission is asked once a session is running.
+
+### Fixed
+
+- Connection failures are explained in plain words, for RDP, VNC and SSH.
+- A failed SSH connection squeezed the title bar.
+- A mouse right-click could act as Back and leave the session.
+- Some keyboards' keys went as characters, which KDE mishandles.
+- The first trackpad tap clicked the top-left corner.
+- The MAC Address field's example looked like a real address.
+
+### Not tested yet
+
+Folder sharing, the microphone and gateways haven't been tried against a real Windows machine or gateway.
+
 ## [1.0.0-dev02] - 2026-09-24
 
 **Heads-up before installing:** Periscope's releases are private for now, so the new updater needs a GitHub token to see them: Settings, Updates, GitHub Token (a fine-grained token with read access to this repository's contents).
