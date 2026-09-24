@@ -109,6 +109,9 @@ class PeriscopeApp extends StatelessWidget {
 /// connection can both be exercised from a script, which is the only way to
 /// verify them without a human driving the UI.
 Widget _startupScreen() {
+  // Test scaffolding only: a release build ignores these, so nothing in the
+  // environment can open a session that skips the certificate question.
+  if (kReleaseMode) return const AppShell();
   final env = Platform.environment;
   if (env['PERISCOPE_PIPELINE_TEST'] == '1') return const PipelineTestScreen();
 

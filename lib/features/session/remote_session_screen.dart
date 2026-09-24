@@ -210,6 +210,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         active &&
         _hasFrame &&
         mounted &&
+        isSessionVisible(context) &&
         _sharingClipboard;
     if (want && _clipPoll == null) {
       _clipPoll = Timer.periodic(
@@ -234,6 +235,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // Kept so dispose, which cannot look up the tree, can still save one.
     _previews = AppScope.of(context).previews;
     _followWindowSize();
+    // Also runs when this tab is shown or hidden: only the tab in front
+    // polls the clipboard.
+    _updateClipboardPolling();
   }
 
   /// The desktop to ask for: the host's fixed size, or this window in
@@ -654,7 +658,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _previewTimer?.cancel();
         _previewTimer = Timer.periodic(const Duration(minutes: 1), (_) {
           final id = _textureId;
-          if (id != null && _hasFrame) unawaited(_capturePreview(id));
+          // Only while someone is looking: a hidden tab or a backgrounded
+          // app has nothing new worth keeping, and the copy costs battery.
+          final watched =
+              mounted &&
+              isSessionVisible(context) &&
+              WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed;
+          if (id != null && _hasFrame && watched) {
+            unawaited(_capturePreview(id));
+          }
         });
         // Offer whatever is already copied, so pasting on the remote works
         // straight away.
