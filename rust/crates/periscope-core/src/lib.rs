@@ -136,6 +136,41 @@ pub struct ConnectionConfig {
     /// The remote's keyboard layout as a Windows layout id (0x0407 is
     /// German), so a Windows session starts with it; 0 leaves the server's.
     pub keyboard_layout: u32,
+    /// A folder on this device to show the remote as a drive (RDP only).
+    pub shared_folder: Option<SharedFolder>,
+    /// Send this device's microphone to the remote (RDP only).
+    pub microphone: bool,
+    /// Reach the host through a Remote Desktop Gateway (RDP only).
+    pub gateway: Option<Gateway>,
+}
+
+/// A local folder the remote sees as a drive, e.g. `\\tsclient\Periscope`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedFolder {
+    /// What the remote calls the drive.
+    pub name: String,
+    /// The folder's path on this device.
+    pub path: String,
+}
+
+/// A Remote Desktop Gateway (MS-TSGU) and the account to sign in to it with.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Gateway {
+    /// Host, with a port if not 443.
+    pub endpoint: String,
+    pub username: String,
+    pub password: String,
+}
+
+/// Redacts the password.
+impl std::fmt::Debug for Gateway {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gateway")
+            .field("endpoint", &self.endpoint)
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .finish()
+    }
 }
 
 /// How much picture to trade for bandwidth.
@@ -215,6 +250,9 @@ mod tests {
             scale_factor: None,
             quality: Quality::Auto,
             keyboard_layout: 0,
+            shared_folder: None,
+            microphone: false,
+            gateway: None,
         };
         for printed in [
             format!("{credentials:?}"),

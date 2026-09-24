@@ -16,7 +16,8 @@ Uint8List _utf16le(String s) {
   return Uint8List.fromList(out);
 }
 
-const _rdp = 'screen mode id:i:2\r\n'
+const _rdp =
+    'screen mode id:i:2\r\n'
     'use multimon:i:0\r\n'
     'desktopwidth:i:1920\r\n'
     'desktopheight:i:1080\r\n'
@@ -68,7 +69,7 @@ void main() {
     expect(h.resolution, const Resolution(1920, 1080));
     expect(h.playAudio, isTrue);
     expect(h.shareClipboard, isTrue);
-    expect(h.usesGateway, isFalse);
+    expect(h.gateway, isNull);
   });
 
   test('.rdp: the file name is the label; port can be separate', () {
@@ -79,7 +80,7 @@ void main() {
     )!;
     expect(h.label, 'My Desk');
     expect(h.port, 3390);
-    expect(h.usesGateway, isTrue);
+    expect(h.gateway, 'gw.example.com');
   });
 
   test('a Remmina RDP profile', () {
@@ -118,14 +119,31 @@ void main() {
 
   test('anything else is not an import', () {
     expect(readImport(Uint8List.fromList(utf8.encode('hello'))), isNull);
-    expect(readImport(Uint8List.fromList(utf8.encode('[remmina]\nprotocol=SPICE\nserver=x'))), isNull);
+    expect(
+      readImport(
+        Uint8List.fromList(utf8.encode('[remmina]\nprotocol=SPICE\nserver=x')),
+      ),
+      isNull,
+    );
     expect(readImport(Uint8List.fromList(<int>[0xFF, 0xFE, 0x41])), isNull);
   });
 
   test('duplicates are recognized by address, port and protocol', () {
     final h = parseRemmina(_remminaSsh)!;
-    const same = Host(id: 'a', label: 'x', address: '198.51.100.1', protocol: Protocol.ssh, port: 22);
-    const other = Host(id: 'b', label: 'x', address: '198.51.100.1', protocol: Protocol.rdp, port: 3389);
+    const same = Host(
+      id: 'a',
+      label: 'x',
+      address: '198.51.100.1',
+      protocol: Protocol.ssh,
+      port: 22,
+    );
+    const other = Host(
+      id: 'b',
+      label: 'x',
+      address: '198.51.100.1',
+      protocol: Protocol.rdp,
+      port: 3389,
+    );
     expect(h.sameAs(same), isTrue);
     expect(h.sameAs(other), isFalse);
   });

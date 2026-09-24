@@ -68,6 +68,9 @@ class _HostEditorState extends State<_HostEditor> {
   late final TextEditingController _username;
   late final TextEditingController _password;
   late final TextEditingController _mac;
+  late final TextEditingController _gateway;
+  late final TextEditingController _gatewayUser;
+  late final TextEditingController _gatewayPassword;
 
   late Protocol _protocol;
   late AuthMode _authMode;
@@ -80,6 +83,8 @@ class _HostEditorState extends State<_HostEditor> {
   bool? _playAudio;
   RemoteLayout? _keyboardLayout;
   bool? _shareClipboard;
+  bool? _shareFolder;
+  bool? _microphone;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -103,6 +108,8 @@ class _HostEditorState extends State<_HostEditor> {
     _playAudio = h?.playAudio;
     _keyboardLayout = h?.keyboardLayout;
     _shareClipboard = h?.shareClipboard;
+    _shareFolder = h?.shareFolder;
+    _microphone = h?.microphone;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
@@ -110,6 +117,9 @@ class _HostEditorState extends State<_HostEditor> {
     _username = TextEditingController(text: h?.username ?? '');
     _password = TextEditingController();
     _mac = TextEditingController(text: h?.macAddress ?? '');
+    _gateway = TextEditingController(text: h?.gateway ?? '');
+    _gatewayUser = TextEditingController(text: h?.gatewayUsername ?? '');
+    _gatewayPassword = TextEditingController();
     _portTouched = h != null && h.port != h.protocol.defaultPort;
   }
 
@@ -122,6 +132,9 @@ class _HostEditorState extends State<_HostEditor> {
       _username,
       _password,
       _mac,
+      _gateway,
+      _gatewayUser,
+      _gatewayPassword,
     ]) {
       c.dispose();
     }
@@ -147,6 +160,14 @@ class _HostEditorState extends State<_HostEditor> {
     final quality = rdp ? _quality : null;
     final playAudio = rdp ? _playAudio : null;
     final keyboardLayout = rdp ? _keyboardLayout : null;
+    final shareFolder = rdp ? _shareFolder : null;
+    final microphone = rdp ? _microphone : null;
+    final gateway = rdp && _gateway.text.trim().isNotEmpty
+        ? _gateway.text.trim()
+        : null;
+    final gatewayUser = gateway != null && _gatewayUser.text.trim().isNotEmpty
+        ? _gatewayUser.text.trim()
+        : null;
     final shareClipboard = ssh ? null : _shareClipboard;
 
     final existing = widget.existing;
@@ -171,6 +192,16 @@ class _HostEditorState extends State<_HostEditor> {
         keyboardLayout: keyboardLayout,
       );
       id = created.id;
+      if (shareFolder != null || microphone != null || gateway != null) {
+        await scope.hosts.update(
+          created.copyWith(
+            shareFolder: shareFolder,
+            microphone: microphone,
+            gateway: gateway,
+            gatewayUsername: gatewayUser,
+          ),
+        );
+      }
     } else {
       id = existing.id;
       await scope.hosts.update(
@@ -201,6 +232,14 @@ class _HostEditorState extends State<_HostEditor> {
           clearShareClipboard: shareClipboard == null,
           keyboardLayout: keyboardLayout,
           clearKeyboardLayout: keyboardLayout == null,
+          shareFolder: shareFolder,
+          clearShareFolder: shareFolder == null,
+          microphone: microphone,
+          clearMicrophone: microphone == null,
+          gateway: gateway,
+          clearGateway: gateway == null,
+          gatewayUsername: gatewayUser,
+          clearGatewayUsername: gatewayUser == null,
         ),
       );
     }
@@ -209,6 +248,11 @@ class _HostEditorState extends State<_HostEditor> {
     // so editing a host without retyping the password does not wipe it.
     if (_password.text.isNotEmpty) {
       await scope.vault.setPassword(id, _password.text);
+    }
+    if (gateway == null) {
+      await scope.vault.setGatewayPassword(id, null);
+    } else if (_gatewayPassword.text.isNotEmpty) {
+      await scope.vault.setGatewayPassword(id, _gatewayPassword.text);
     }
 
     if (mounted) Navigator.of(context).pop(true);
@@ -509,6 +553,44 @@ class _HostEditorState extends State<_HostEditor> {
         onChanged: (id) => setState(() => _wakeViaId = id),
       ),
 
+      if (rdp) ...<Widget>[
+        _Section(title: l.editorSectionGateway),
+        Text(l.editorGatewayBody, style: small),
+        const SizedBox(height: Tk.s3),
+        TextFormField(
+          controller: _gateway,
+          style: mono,
+          autocorrect: false,
+          keyboardType: TextInputType.url,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: l.editorGateway,
+            hintText: l.editorGatewayHint,
+            prefixIcon: const Icon(Icons.security_rounded, size: 20),
+          ),
+          validator: (v) => (v ?? '').trim().isNotEmpty && _jumpHostId != null
+              ? l.editorGatewayWithJump
+              : null,
+        ),
+        if (_gateway.text.trim().isNotEmpty) ...<Widget>[
+          const SizedBox(height: Tk.s3),
+          TextFormField(
+            controller: _gatewayUser,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: l.editorGatewayUsername,
+              helperText: l.editorGatewayUsernameHelp,
+            ),
+          ),
+          const SizedBox(height: Tk.s3),
+          PasswordField(
+            controller: _gatewayPassword,
+            labelText: l.editorGatewayPassword,
+            helperText: l.editorGatewayPasswordHelp,
+          ),
+        ],
+      ],
+
       _Section(title: l.editorSectionTags),
       _TagEditor(
         tags: _tags,
@@ -551,6 +633,24 @@ class _HostEditorState extends State<_HostEditor> {
             appValue: settings.remoteLayout,
             options: layoutOptions(l),
             onChanged: (v) => setState(() => _keyboardLayout = v),
+          ),
+          const SizedBox(height: Tk.s3),
+          _Override<bool>(
+            icon: Icons.folder_shared_outlined,
+            label: l.editorShareFolder,
+            value: _shareFolder,
+            appValue: settings.shareFolder,
+            options: <bool, String>{true: l.editorOn, false: l.editorOff},
+            onChanged: (v) => setState(() => _shareFolder = v),
+          ),
+          const SizedBox(height: Tk.s3),
+          _Override<bool>(
+            icon: Icons.mic_none_rounded,
+            label: l.editorMicrophone,
+            value: _microphone,
+            appValue: settings.microphone,
+            options: <bool, String>{true: l.editorOn, false: l.editorOff},
+            onChanged: (v) => setState(() => _microphone = v),
           ),
           const SizedBox(height: Tk.s3),
         ],

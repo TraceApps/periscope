@@ -44,6 +44,8 @@ import '../files/downloads.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import '../wake/mac_learning.dart';
+import '../transfer/shared_files_sheet.dart';
+import '../transfer/transfer_folder.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -371,12 +373,59 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _jumpClient = null;
   }
 
+  /// The RDP options that need looking up before connecting: the folder to
+  /// share, the microphone (asking Android for it the first time), and the
+  /// gateway and its password.
+  Future<
+    ({
+      String? folder,
+      bool microphone,
+      String? gateway,
+      String? gatewayUsername,
+      String? gatewayPassword,
+    })
+  >
+  _rdpExtras(Host host) async {
+    final scope = AppScope.of(context);
+    final settings = scope.settings;
+    String? folder;
+    if (host.shareFolder ?? settings.shareFolder) {
+      try {
+        folder = (await transferFolder(settings)).path;
+      } catch (_) {}
+    }
+    var microphone = host.microphone ?? settings.microphone;
+    if (microphone && Platform.isAndroid) {
+      try {
+        microphone =
+            await const MethodChannel('app.periscope/permissions')
+                .invokeMethod<bool>('microphone') ??
+            false;
+      } catch (_) {
+        microphone = false;
+      }
+    }
+    final gateway = host.gateway?.trim();
+    final hasGateway = gateway != null && gateway.isNotEmpty;
+    return (
+      folder: folder,
+      microphone: microphone,
+      gateway: hasGateway ? gateway : null,
+      gatewayUsername: hasGateway ? host.gatewayUsername : null,
+      gatewayPassword: hasGateway
+          ? await scope.vault.gatewayPassword(host.id)
+          : null,
+    );
+  }
+
   /// Opens the tunnel for a host reached through an SSH host, and returns the
   /// local end to connect to; the host's own address when there is none.
   /// Null means the tunnel could not be opened and the reason is shown.
   Future<(String, int)?> _route(Host host, int generation) async {
     final jumpId = host.jumpHostId;
-    if (jumpId == null) return (host.address, host.port);
+    // A gateway reaches the host itself; the address goes to it as is.
+    final gateway = !_isVnc && (host.gateway?.trim().isNotEmpty ?? false);
+    if (jumpId == null || gateway) return (host.address, host.port);
     final l = context.l10n;
     final hosts = AppScope.of(context).hosts.hosts;
     final jump = hosts.where((h) => h.id == jumpId).firstOrNull;
@@ -558,6 +607,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
+      final rdpExtras = _isVnc ? null : await _rdpExtras(host);
       await _certificates.load();
       // The texture is this screen's now; teardown releases it.
       if (overtaken()) return;
@@ -591,6 +641,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         keyboardLayout: _isVnc
             ? 0
             : (host.keyboardLayout ?? scope.settings.remoteLayout).lcid,
+        sharedFolderPath: rdpExtras?.folder,
+        sharedFolderName: rdpExtras?.folder == null ? null : transferDriveName,
+        microphone: rdpExtras?.microphone ?? false,
+        gatewayEndpoint: rdpExtras?.gateway,
+        gatewayUsername: rdpExtras?.gatewayUsername,
+        gatewayPassword: rdpExtras?.gatewayPassword,
       );
 
       final stream = _isVnc
@@ -1084,6 +1140,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _typeText(text);
       case _SessionAction.screenshot:
         await _saveScreenshot();
+      case _SessionAction.sharedFiles:
+        await showSharedFiles(context);
       case _SessionAction.info:
         await _showSessionInfo();
       case _SessionAction.disconnect:
@@ -1397,6 +1455,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               Icons.photo_camera_outlined,
               l.sessionSaveScreenshot,
             ),
+            if (!_isVnc &&
+                (_host.shareFolder ??
+                    AppScope.of(context).settings.shareFolder))
+              item(
+                _SessionAction.sharedFiles,
+                Icons.folder_shared_outlined,
+                l.sessionSharedFiles,
+              ),
             item(_SessionAction.info, Icons.info_outline, l.sessionInfoTitle),
             const PopupMenuDivider(),
             item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
@@ -1717,7 +1783,14 @@ class _ArrowPainter extends CustomPainter {
   bool shouldRepaint(_ArrowPainter oldDelegate) => false;
 }
 
-enum _SessionAction { ctrlAltDel, typeClipboard, screenshot, info, disconnect }
+enum _SessionAction {
+  ctrlAltDel,
+  typeClipboard,
+  screenshot,
+  sharedFiles,
+  info,
+  disconnect,
+}
 
 /// The input log overlay: small, translucent, and out of the way of taps.
 class _InputLogView extends StatelessWidget {

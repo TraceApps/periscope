@@ -174,6 +174,20 @@ class SessionRequest {
   /// Windows keyboard layout id of the remote, or 0 for the server's own.
   final int keyboardLayout;
 
+  /// A folder on this device to share with the remote as a drive.
+  final String? sharedFolderPath;
+
+  /// What the remote calls that drive.
+  final String? sharedFolderName;
+
+  /// Send this device's microphone to the remote.
+  final bool microphone;
+
+  /// A Remote Desktop Gateway to go through: host, with a port if not 443.
+  final String? gatewayEndpoint;
+  final String? gatewayUsername;
+  final String? gatewayPassword;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -188,6 +202,12 @@ class SessionRequest {
     this.scaleFactor,
     required this.quality,
     required this.keyboardLayout,
+    this.sharedFolderPath,
+    this.sharedFolderName,
+    required this.microphone,
+    this.gatewayEndpoint,
+    this.gatewayUsername,
+    this.gatewayPassword,
   });
 
   @override
@@ -204,7 +224,13 @@ class SessionRequest {
       playAudio.hashCode ^
       scaleFactor.hashCode ^
       quality.hashCode ^
-      keyboardLayout.hashCode;
+      keyboardLayout.hashCode ^
+      sharedFolderPath.hashCode ^
+      sharedFolderName.hashCode ^
+      microphone.hashCode ^
+      gatewayEndpoint.hashCode ^
+      gatewayUsername.hashCode ^
+      gatewayPassword.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -223,5 +249,11 @@ class SessionRequest {
           playAudio == other.playAudio &&
           scaleFactor == other.scaleFactor &&
           quality == other.quality &&
-          keyboardLayout == other.keyboardLayout;
+          keyboardLayout == other.keyboardLayout &&
+          sharedFolderPath == other.sharedFolderPath &&
+          sharedFolderName == other.sharedFolderName &&
+          microphone == other.microphone &&
+          gatewayEndpoint == other.gatewayEndpoint &&
+          gatewayUsername == other.gatewayUsername &&
+          gatewayPassword == other.gatewayPassword;
 }

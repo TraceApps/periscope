@@ -32,6 +32,9 @@ use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
 mod clipboard;
+#[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+mod drive_nix;
+mod gateway;
 pub mod h264;
 mod monitors;
 use clipboard::{ClipAction, ClipShared, TextClipboard};
@@ -258,9 +261,9 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // Asks the server to send its sound here rather than play it at the
         // remote end. Only set when there is a playback channel to receive it.
         enable_audio_playback: config.play_audio,
-        // Microphone redirection is a separate channel this client does not
-        // offer.
-        enable_audio_capture: false,
+        // Tells the server this client can send a microphone; the channel
+        // for it (AUDIO_INPUT) is registered only when this is on.
+        enable_audio_capture: config.microphone,
         timezone_info: ironrdp_pdu::rdp::client_info::TimezoneInfo::default(),
         compression_type: None,
         license_cache: None,
@@ -271,6 +274,56 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         remote_application_mode: false,
         rail_support_level: ironrdp_pdu::rdp::capability_sets::RailSupportLevel::empty(),
     }
+}
+
+/// Dynamic channel traffic a channel produces on its own time, rather than
+/// in answer to the server: the microphone's audio. Sent to the session
+/// loop, which is the only thing allowed to write to the connection.
+type DvcOutbox = std::sync::mpsc::Sender<Vec<ironrdp_svc::SvcMessage>>;
+
+/// Creates the microphone channel each time the server opens it. Windows
+/// opens and closes AUDIO_INPUT as programs start and stop listening, so a
+/// one-shot channel would go deaf after the first program let go.
+struct MicListener {
+    outbox: DvcOutbox,
+}
+
+impl ironrdp_dvc::DvcChannelListener for MicListener {
+    fn channel_name(&self) -> &str {
+        ironrdp_rdpeai::CHANNEL_NAME
+    }
+
+    fn create(
+        &mut self,
+        _channel_id: ironrdp_dvc::DynamicChannelId,
+    ) -> Option<Box<dyn ironrdp_dvc::DvcClientProcessor>> {
+        let outbox = self.outbox.clone();
+        Some(Box::new(ironrdp_rdpeai::client::RdpeaiClient::new(
+            Box::new(ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new()),
+            Box::new(move |_channel_id, messages| {
+                outbox.send(messages).map_err(|_| {
+                    ironrdp_pdu::pdu_other_err!("the session has ended")
+                })
+            }),
+        )))
+    }
+
+    fn is_available(&self) -> bool {
+        true
+    }
+}
+
+/// A backend for [`SharedFolder`](periscope_core::SharedFolder), where this
+/// platform has one. Windows' needs more setup and is not wired yet.
+fn drive_backend(path: &str) -> Option<Box<dyn ironrdp_rdpdr::RdpdrBackend>> {
+    let base = path.trim_end_matches('/').to_owned();
+    if base.is_empty() || !std::path::Path::new(&base).is_dir() {
+        return None;
+    }
+    #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
+    return Some(Box::new(drive_nix::NixRdpdrBackend::new(base)));
+    #[cfg(not(any(target_os = "android", target_os = "linux", target_os = "macos")))]
+    None
 }
 
 /// The certificate a server presented, for the user to decide on.
@@ -357,6 +410,7 @@ pub fn run_session_with_audio<F, T>(
 
     let clip = Arc::new(Mutex::new(ClipShared::default()));
     let monitors = Arc::new(Mutex::new(MonitorTracker::default()));
+    let (outbox, outgoing) = std::sync::mpsc::channel();
 
     match connect(
         config,
@@ -365,6 +419,7 @@ pub fn run_session_with_audio<F, T>(
         clip.clone(),
         audio,
         monitors.clone(),
+        outbox,
     ) {
         Ok((result, framed)) => {
             let width = result.desktop_size.width;
@@ -380,6 +435,7 @@ pub fn run_session_with_audio<F, T>(
                 input,
                 &clip,
                 &monitors,
+                outgoing,
             ) {
                 on_update(RdpUpdate::Disconnected(Some(e)));
             } else {
@@ -397,18 +453,8 @@ const POLL_INTERVAL: Duration = Duration::from_millis(8);
 type UpgradedFramed =
     ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
 
-fn connect<F, T>(
-    config: &ConnectionConfig,
-    on_update: &mut F,
-    trust: &mut T,
-    clip: Arc<Mutex<ClipShared>>,
-    audio: Option<AudioHandler>,
-    monitors: Arc<Mutex<MonitorTracker>>,
-) -> Result<(ConnectionResult, UpgradedFramed), String>
-where
-    F: FnMut(RdpUpdate),
-    T: FnMut(&ServerCertificate) -> bool,
-{
+/// A TCP connection to the host itself, trying each address it resolves to.
+fn connect_direct(config: &ConnectionConfig) -> Result<TcpStream, String> {
     let addr = format!("{}:{}", config.host, config.port);
     let candidates: Vec<_> = addr
         .to_socket_addrs()
@@ -418,20 +464,35 @@ where
     // IPv6 address the network cannot route (common for .local names and
     // dual-stack hosts) must still reach the IPv4 one behind it.
     let mut last_error = None;
-    let mut connected = None;
     for candidate in &candidates {
         match TcpStream::connect_timeout(candidate, CONNECT_TIMEOUT) {
-            Ok(stream) => {
-                connected = Some(stream);
-                break;
-            }
+            Ok(stream) => return Ok(stream),
             Err(e) => last_error = Some(e),
         }
     }
-    let stream = match (connected, last_error) {
-        (Some(stream), _) => stream,
-        (None, Some(e)) => return Err(format!("could not connect to {addr}: {e}")),
-        (None, None) => return Err(format!("{addr} did not resolve to an address")),
+    Err(match last_error {
+        Some(e) => format!("could not connect to {addr}: {e}"),
+        None => format!("{addr} did not resolve to an address"),
+    })
+}
+
+fn connect<F, T>(
+    config: &ConnectionConfig,
+    on_update: &mut F,
+    trust: &mut T,
+    clip: Arc<Mutex<ClipShared>>,
+    audio: Option<AudioHandler>,
+    monitors: Arc<Mutex<MonitorTracker>>,
+    outbox: DvcOutbox,
+) -> Result<(ConnectionResult, UpgradedFramed), String>
+where
+    F: FnMut(RdpUpdate),
+    T: FnMut(&ServerCertificate) -> bool,
+{
+    let stream = match &config.gateway {
+        // The gateway reaches the host; this device only reaches the gateway.
+        Some(gw) => gateway::connect(gw, &config.host, config.port, "Periscope")?,
+        None => connect_direct(config)?,
     };
     // Generous during the handshake, where every read is a blocking wait for
     // the server's next step. The short polling timeout is applied only once
@@ -462,7 +523,7 @@ where
 
     // EGFX: advertise the flag and back it with a processor. Doing only the
     // first gives a blank desktop; doing neither is refused by krdp.
-    let drdynvc = ironrdp_dvc::DrdynvcClient::new()
+    let mut drdynvc = ironrdp_dvc::DrdynvcClient::new()
         .with_dynamic_channel(ironrdp_egfx::client::GraphicsPipelineClient::new(
             Box::new(EgfxHandler {
                 monitors,
@@ -474,6 +535,9 @@ where
         .with_dynamic_channel(ironrdp_displaycontrol::client::DisplayControlClient::new(
             |_| Ok(Vec::new()),
         ));
+    if config.microphone {
+        drdynvc = drdynvc.with_listener(MicListener { outbox });
+    }
 
     let mut connector =
         connector::ClientConnector::new(build_connector_config(config), client_addr)
@@ -483,6 +547,14 @@ where
             )));
     if let Some(handler) = audio {
         connector.attach_static_channel(ironrdp_rdpsnd::client::Rdpsnd::new(handler));
+    }
+    if let Some(folder) = &config.shared_folder
+        && let Some(backend) = drive_backend(&folder.path)
+    {
+        connector.attach_static_channel(
+            ironrdp_rdpdr::Rdpdr::new(backend, "Periscope".to_owned())
+                .with_drives(Some(vec![(1, folder.name.clone())])),
+        );
     }
 
     on_update(RdpUpdate::Authenticating);
@@ -530,6 +602,10 @@ where
     Ok((result, upgraded_framed))
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is a separate channel into the one session loop"
+)]
 fn pump<F>(
     result: ConnectionResult,
     mut framed: UpgradedFramed,
@@ -538,6 +614,7 @@ fn pump<F>(
     input: std::sync::mpsc::Receiver<RdpInput>,
     clip: &Arc<Mutex<ClipShared>>,
     monitors: &Arc<Mutex<MonitorTracker>>,
+    outgoing: std::sync::mpsc::Receiver<Vec<ironrdp_svc::SvcMessage>>,
 ) -> Result<(), String>
 where
     F: FnMut(RdpUpdate),
@@ -661,6 +738,16 @@ where
                 }
                 // Channel not ready yet, or the server has none: keep it.
                 None => {}
+            }
+        }
+
+        // Microphone audio, captured on its own thread since the last pass.
+        while let Ok(messages) = outgoing.try_recv() {
+            match active_stage.encode_dvc_messages(messages) {
+                Ok(frame) => framed
+                    .write_all(&frame)
+                    .map_err(|e| format!("write failed: {e}"))?,
+                Err(e) => tracing::warn!("microphone data dropped: {e}"),
             }
         }
 
@@ -1050,6 +1137,9 @@ mod tests {
             scale_factor: None,
             quality: periscope_core::Quality::Auto,
             keyboard_layout: 0,
+            shared_folder: None,
+            microphone: false,
+            gateway: None,
         }
     }
 

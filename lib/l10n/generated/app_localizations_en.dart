@@ -471,7 +471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsQualityBandwidth => 'Low Bandwidth';
 
   @override
-  String get settingsSoundClipboard => 'Sound and Clipboard';
+  String get settingsSoundClipboard => 'Sound, Clipboard and Files';
 
   @override
   String get settingsPlayAudio => 'Play Remote Audio';
@@ -2352,8 +2352,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importAlready => 'Already in your hosts';
 
   @override
-  String get importGateway =>
-      'Uses a Remote Desktop Gateway, which Periscope can\'t use yet. It may only connect from inside that network.';
+  String importGateway(String gateway) {
+    return 'Through the gateway $gateway';
+  }
 
   @override
   String importAction(int count) {
@@ -2384,4 +2385,86 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get importNothingBody =>
       'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.';
+
+  @override
+  String get sharedTitle => 'Shared Files';
+
+  @override
+  String sharedBody(String name) {
+    return 'The remote computer sees this folder as a drive named $name. On Windows, it\'s under This PC.';
+  }
+
+  @override
+  String get sharedAdd => 'Add Files';
+
+  @override
+  String get sharedOpenFolder => 'Open Folder';
+
+  @override
+  String get sharedSave => 'Save a Copy';
+
+  @override
+  String get sharedRefresh => 'Refresh';
+
+  @override
+  String get sharedEmpty =>
+      'Nothing here yet. Add files for the remote computer to open, or save files into this drive from the remote and they\'ll show up here.';
+
+  @override
+  String get sessionSharedFiles => 'Shared Files';
+
+  @override
+  String get settingsShareFolder => 'Share a Folder';
+
+  @override
+  String get settingsShareFolderBody =>
+      'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.';
+
+  @override
+  String get settingsSharedFolderPath => 'Folder to Share';
+
+  @override
+  String get settingsSharedFolderDefault => 'Periscope in Downloads';
+
+  @override
+  String get settingsMicrophone => 'Send Microphone';
+
+  @override
+  String get settingsMicrophoneBody =>
+      'Remote programs can hear this device\'s microphone, for calls and dictation. Asked for the first time it\'s needed.';
+
+  @override
+  String get editorShareFolder => 'Share a Folder';
+
+  @override
+  String get editorMicrophone => 'Send Microphone';
+
+  @override
+  String get editorSectionGateway => 'Remote Desktop Gateway';
+
+  @override
+  String get editorGatewayBody =>
+      'For computers reached through a company\'s gateway. Leave empty to connect directly.';
+
+  @override
+  String get editorGateway => 'Gateway Address';
+
+  @override
+  String get editorGatewayHint => 'gateway.example.com';
+
+  @override
+  String get editorGatewayUsername => 'Gateway Username';
+
+  @override
+  String get editorGatewayUsernameHelp => 'Leave empty to use the host\'s.';
+
+  @override
+  String get editorGatewayPassword => 'Gateway Password';
+
+  @override
+  String get editorGatewayPasswordHelp => 'Leave empty to use the host\'s.';
+
+  @override
+  String get editorGatewayWithJump =>
+      'A gateway replaces the SSH tunnel; choose one or the other.';
 }

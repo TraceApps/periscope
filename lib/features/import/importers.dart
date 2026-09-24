@@ -19,7 +19,7 @@ class ImportedHost {
     this.playAudio,
     this.shareClipboard,
     this.tags = const <String>[],
-    this.usesGateway = false,
+    this.gateway,
   });
 
   final String label;
@@ -36,10 +36,8 @@ class ImportedHost {
   final bool? shareClipboard;
   final List<String> tags;
 
-  /// The file routes through a Remote Desktop Gateway, which Periscope does
-  /// not speak; the host is imported, but may only be reachable inside that
-  /// network.
-  final bool usesGateway;
+  /// The Remote Desktop Gateway the file connects through, if any.
+  final String? gateway;
 
   /// Whether [h] is the same machine and service, so it is not added twice.
   bool sameAs(Host h) =>
@@ -162,7 +160,10 @@ ImportedHost? parseRdpFile(String text, {String? fileName}) {
       1 => true,
       _ => null,
     },
-    usesGateway: gateway.isNotEmpty && gatewayMode != 0 && gatewayMode != 4,
+    // gatewayusagemethod 0 and 4 mean "don't use the gateway".
+    gateway: gateway.isNotEmpty && gatewayMode != 0 && gatewayMode != 4
+        ? gateway
+        : null,
   );
 }
 
@@ -241,8 +242,9 @@ ImportedHost? parseRemmina(String text) {
     },
     shareClipboard: v['disableclipboard'] == '1' ? false : null,
     tags: group.isEmpty ? const <String>[] : <String>[group],
-    usesGateway:
-        (v['gateway_server'] ?? '').isNotEmpty && v['gateway_usage'] == '1',
+    gateway: (v['gateway_server'] ?? '').isNotEmpty && v['gateway_usage'] == '1'
+        ? v['gateway_server']
+        : null,
   );
 }
 

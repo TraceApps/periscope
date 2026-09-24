@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -11,6 +12,7 @@ import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
 import '../backup/backup_settings.dart';
 import '../keys/keys_screen.dart';
+import '../lock/app_lock.dart';
 import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
 import '../session/keyboard_layouts.dart';
@@ -467,6 +469,33 @@ class _SectionBody extends StatelessWidget {
           subtitle: context.l10n.settingsShareClipboardBody,
           value: s.shareClipboard,
           onChanged: s.setShareClipboard,
+        ),
+        SettingsSwitch(
+          icon: Icons.folder_shared_outlined,
+          title: context.l10n.settingsShareFolder,
+          subtitle: context.l10n.settingsShareFolderBody,
+          value: s.shareFolder,
+          onChanged: s.setShareFolder,
+        ),
+        // A phone shares Periscope's own folder only; see transferFolder.
+        if (s.shareFolder &&
+            Theme.of(context).platform != TargetPlatform.android)
+          SettingsLink(
+            icon: Icons.folder_outlined,
+            title: context.l10n.settingsSharedFolderPath,
+            subtitle:
+                s.sharedFolderPath ?? context.l10n.settingsSharedFolderDefault,
+            onTap: () async {
+              final path = await leavingBriefly(getDirectoryPath);
+              if (path != null) await s.setSharedFolderPath(path);
+            },
+          ),
+        SettingsSwitch(
+          icon: Icons.mic_none_rounded,
+          title: context.l10n.settingsMicrophone,
+          subtitle: context.l10n.settingsMicrophoneBody,
+          value: s.microphone,
+          onChanged: s.setMicrophone,
         ),
       ],
     ),

@@ -1478,8 +1478,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 19)
+      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1494,6 +1494,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scaleFactor: dco_decode_opt_box_autoadd_u_32(arr[10]),
       quality: dco_decode_bridge_quality(arr[11]),
       keyboardLayout: dco_decode_u_32(arr[12]),
+      sharedFolderPath: dco_decode_opt_String(arr[13]),
+      sharedFolderName: dco_decode_opt_String(arr[14]),
+      microphone: dco_decode_bool(arr[15]),
+      gatewayEndpoint: dco_decode_opt_String(arr[16]),
+      gatewayUsername: dco_decode_opt_String(arr[17]),
+      gatewayPassword: dco_decode_opt_String(arr[18]),
     );
   }
 
@@ -1837,6 +1843,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_scaleFactor = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_quality = sse_decode_bridge_quality(deserializer);
     var var_keyboardLayout = sse_decode_u_32(deserializer);
+    var var_sharedFolderPath = sse_decode_opt_String(deserializer);
+    var var_sharedFolderName = sse_decode_opt_String(deserializer);
+    var var_microphone = sse_decode_bool(deserializer);
+    var var_gatewayEndpoint = sse_decode_opt_String(deserializer);
+    var var_gatewayUsername = sse_decode_opt_String(deserializer);
+    var var_gatewayPassword = sse_decode_opt_String(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -1851,6 +1863,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scaleFactor: var_scaleFactor,
       quality: var_quality,
       keyboardLayout: var_keyboardLayout,
+      sharedFolderPath: var_sharedFolderPath,
+      sharedFolderName: var_sharedFolderName,
+      microphone: var_microphone,
+      gatewayEndpoint: var_gatewayEndpoint,
+      gatewayUsername: var_gatewayUsername,
+      gatewayPassword: var_gatewayPassword,
     );
   }
 
@@ -2209,6 +2227,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_u_32(self.scaleFactor, serializer);
     sse_encode_bridge_quality(self.quality, serializer);
     sse_encode_u_32(self.keyboardLayout, serializer);
+    sse_encode_opt_String(self.sharedFolderPath, serializer);
+    sse_encode_opt_String(self.sharedFolderName, serializer);
+    sse_encode_bool(self.microphone, serializer);
+    sse_encode_opt_String(self.gatewayEndpoint, serializer);
+    sse_encode_opt_String(self.gatewayUsername, serializer);
+    sse_encode_opt_String(self.gatewayPassword, serializer);
   }
 
   @protected

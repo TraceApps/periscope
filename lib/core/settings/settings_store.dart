@@ -180,6 +180,22 @@ class SettingsStore extends ChangeNotifier {
   bool get playAudio => _get('playAudio', true);
   Future<void> setPlayAudio(bool v) => _set('playAudio', v, playAudio);
 
+  /// Remote desktops see Periscope's transfer folder as a drive, for moving
+  /// files either way. RDP only.
+  bool get shareFolder => _get('shareFolder', true);
+  Future<void> setShareFolder(bool v) => _set('shareFolder', v, shareFolder);
+
+  /// A folder of the user's choosing to share instead (desktop only); null
+  /// is Periscope's own transfer folder.
+  String? get sharedFolderPath => _get<String?>('sharedFolderPath', null);
+  Future<void> setSharedFolderPath(String? v) =>
+      _set('sharedFolderPath', v, sharedFolderPath);
+
+  /// This device's microphone reaches remote desktops. Off by default: a
+  /// microphone should never be on without someone deciding it.
+  bool get microphone => _get('microphone', false);
+  Future<void> setMicrophone(bool v) => _set('microphone', v, microphone);
+
   ScalingMode get scaling =>
       _enum('scaling', ScalingMode.values, ScalingMode.fit);
   Future<void> setScaling(ScalingMode v) =>

@@ -70,6 +70,9 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         scale_factor: None,
         quality: periscope_core::Quality::Auto,
         keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        gateway: None,
     };
 
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -148,6 +151,9 @@ async fn clipboard_text_travels_both_ways() {
         scale_factor: None,
         quality: periscope_core::Quality::Auto,
         keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        gateway: None,
     };
     let sink: Arc<dyn FrameSink> = Arc::new(Capture::default());
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

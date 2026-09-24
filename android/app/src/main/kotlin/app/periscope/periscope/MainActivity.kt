@@ -27,6 +27,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingOpen: Map<String, Any>? = null
     private var intents: MethodChannel? = null
 
+    /** A microphone permission request waiting on the user's answer. */
+    private var pendingMicrophone: MethodChannel.Result? = null
+
     /** A save waiting on the system's file picker: the file, and who to tell. */
     private var pendingSave: Pair<File, MethodChannel.Result>? = null
 
@@ -120,6 +123,21 @@ class MainActivity : FlutterFragmentActivity() {
                     setRecentsScreenshotEnabled(call.arguments != true)
                 }
                 result.success(null)
+            }
+        // The microphone, for a session that sends it to the remote.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/permissions")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "microphone") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    result.success(true)
+                    return@setMethodCallHandler
+                }
+                pendingMicrophone?.success(false)
+                pendingMicrophone = result
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 73)
             }
         // Files opened or shared with Periscope (.rdp), for import.
         pendingOpen = readOpenedFile(intent)
@@ -267,6 +285,10 @@ class MainActivity : FlutterFragmentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 71 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             SessionService.repost(this)
+        }
+        if (requestCode == 73) {
+            pendingMicrophone?.success(grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            pendingMicrophone = null
         }
     }
 

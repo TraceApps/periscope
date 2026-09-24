@@ -25,6 +25,7 @@ class Backup {
     this.keyPems = const <String, String>{},
     this.passwords = const <String, String>{},
     this.passphrases = const <String, String>{},
+    this.gatewayPasswords = const <String, String>{},
     this.knownHosts = const <String, String>{},
     this.knownCertificates = const <String, String>{},
     this.settings,
@@ -44,6 +45,9 @@ class Backup {
   final Map<String, String> passwords;
   final Map<String, String> passphrases;
 
+  /// Remote Desktop Gateway passwords by host id.
+  final Map<String, String> gatewayPasswords;
+
   /// Accepted SSH host keys and RDP certificates, by endpoint.
   final Map<String, String> knownHosts;
   final Map<String, String> knownCertificates;
@@ -52,7 +56,10 @@ class Backup {
   final Map<String, Object?>? settings;
 
   bool get hasSecrets =>
-      keyPems.isNotEmpty || passwords.isNotEmpty || passphrases.isNotEmpty;
+      keyPems.isNotEmpty ||
+      passwords.isNotEmpty ||
+      passphrases.isNotEmpty ||
+      gatewayPasswords.isNotEmpty;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'format': format,
@@ -63,6 +70,7 @@ class Backup {
     'keyPems': keyPems,
     'passwords': passwords,
     'passphrases': passphrases,
+    'gatewayPasswords': gatewayPasswords,
     'knownHosts': knownHosts,
     'knownCertificates': knownCertificates,
     'settings': ?settings,
@@ -99,6 +107,7 @@ class Backup {
         keyPems: strings('keyPems'),
         passwords: strings('passwords'),
         passphrases: strings('passphrases'),
+        gatewayPasswords: strings('gatewayPasswords'),
         knownHosts: strings('knownHosts'),
         knownCertificates: strings('knownCertificates'),
         settings: (json['settings'] as Map?)?.cast<String, Object?>(),
@@ -190,6 +199,7 @@ Future<Backup> collectBackup({
   final keyPems = <String, String>{};
   final passwords = <String, String>{};
   final passphrases = <String, String>{};
+  final gatewayPasswords = <String, String>{};
   if (includeSecrets) {
     for (final k in keys.keys) {
       final pem = await vault.sshKey(k.id);
@@ -200,6 +210,8 @@ Future<Backup> collectBackup({
       if (pw != null) passwords[h.id] = pw;
       final pp = await vault.keyPassphrase(h.id);
       if (pp != null) passphrases[h.id] = pp;
+      final gp = await vault.gatewayPassword(h.id);
+      if (gp != null) gatewayPasswords[h.id] = gp;
     }
   }
   return Backup(
@@ -210,6 +222,7 @@ Future<Backup> collectBackup({
     keyPems: keyPems,
     passwords: passwords,
     passphrases: passphrases,
+    gatewayPasswords: gatewayPasswords,
     knownHosts: sshHosts.entries,
     knownCertificates: certs.entries,
     settings: includeSettings ? settings.exportable() : null,
@@ -245,6 +258,9 @@ Future<void> restoreBackup(
   }
   for (final e in backup.passphrases.entries) {
     await vault.setKeyPassphrase(e.key, e.value);
+  }
+  for (final e in backup.gatewayPasswords.entries) {
+    await vault.setGatewayPassword(e.key, e.value);
   }
   await (knownHosts ?? KnownHosts()).trustAll(backup.knownHosts);
   await (knownCertificates ?? KnownHosts.certificates()).trustAll(

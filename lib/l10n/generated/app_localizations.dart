@@ -871,7 +871,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSoundClipboard.
   ///
   /// In en, this message translates to:
-  /// **'Sound and Clipboard'**
+  /// **'Sound, Clipboard and Files'**
   String get settingsSoundClipboard;
 
   /// No description provided for @settingsPlayAudio.
@@ -4057,8 +4057,8 @@ abstract class AppLocalizations {
   /// No description provided for @importGateway.
   ///
   /// In en, this message translates to:
-  /// **'Uses a Remote Desktop Gateway, which Periscope can\'t use yet. It may only connect from inside that network.'**
-  String get importGateway;
+  /// **'Through the gateway {gateway}'**
+  String importGateway(String gateway);
 
   /// No description provided for @importAction.
   ///
@@ -4083,6 +4083,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.'**
   String get importNothingBody;
+
+  /// No description provided for @sharedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Files'**
+  String get sharedTitle;
+
+  /// No description provided for @sharedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The remote computer sees this folder as a drive named {name}. On Windows, it\'s under This PC.'**
+  String sharedBody(String name);
+
+  /// No description provided for @sharedAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Files'**
+  String get sharedAdd;
+
+  /// No description provided for @sharedOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Folder'**
+  String get sharedOpenFolder;
+
+  /// No description provided for @sharedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a Copy'**
+  String get sharedSave;
+
+  /// No description provided for @sharedRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get sharedRefresh;
+
+  /// No description provided for @sharedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet. Add files for the remote computer to open, or save files into this drive from the remote and they\'ll show up here.'**
+  String get sharedEmpty;
+
+  /// No description provided for @sessionSharedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared Files'**
+  String get sessionSharedFiles;
+
+  /// No description provided for @settingsShareFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a Folder'**
+  String get settingsShareFolder;
+
+  /// No description provided for @settingsShareFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.'**
+  String get settingsShareFolderBody;
+
+  /// No description provided for @settingsSharedFolderPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder to Share'**
+  String get settingsSharedFolderPath;
+
+  /// No description provided for @settingsSharedFolderDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope in Downloads'**
+  String get settingsSharedFolderDefault;
+
+  /// No description provided for @settingsMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Microphone'**
+  String get settingsMicrophone;
+
+  /// No description provided for @settingsMicrophoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote programs can hear this device\'s microphone, for calls and dictation. Asked for the first time it\'s needed.'**
+  String get settingsMicrophoneBody;
+
+  /// No description provided for @editorShareFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a Folder'**
+  String get editorShareFolder;
+
+  /// No description provided for @editorMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Microphone'**
+  String get editorMicrophone;
+
+  /// No description provided for @editorSectionGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Desktop Gateway'**
+  String get editorSectionGateway;
+
+  /// No description provided for @editorGatewayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For computers reached through a company\'s gateway. Leave empty to connect directly.'**
+  String get editorGatewayBody;
+
+  /// No description provided for @editorGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway Address'**
+  String get editorGateway;
+
+  /// No description provided for @editorGatewayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'gateway.example.com'**
+  String get editorGatewayHint;
+
+  /// No description provided for @editorGatewayUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway Username'**
+  String get editorGatewayUsername;
+
+  /// No description provided for @editorGatewayUsernameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the host\'s.'**
+  String get editorGatewayUsernameHelp;
+
+  /// No description provided for @editorGatewayPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway Password'**
+  String get editorGatewayPassword;
+
+  /// No description provided for @editorGatewayPasswordHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the host\'s.'**
+  String get editorGatewayPasswordHelp;
+
+  /// No description provided for @editorGatewayWithJump.
+  ///
+  /// In en, this message translates to:
+  /// **'A gateway replaces the SSH tunnel; choose one or the other.'**
+  String get editorGatewayWithJump;
 }
 
 class _AppLocalizationsDelegate

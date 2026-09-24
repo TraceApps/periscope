@@ -475,7 +475,9 @@ class _RestoreDialogState extends State<_RestoreDialog> {
     final contents = <String>[
       l.backupHosts(b.hosts.length),
       if (b.keys.isNotEmpty) l.backupKeys(b.keys.length),
-      if (b.passwords.isNotEmpty || b.passphrases.isNotEmpty)
+      if (b.passwords.isNotEmpty ||
+          b.passphrases.isNotEmpty ||
+          b.gatewayPasswords.isNotEmpty)
         l.backupHasPasswords,
       if (b.settings != null) l.backupHasSettings,
     ];

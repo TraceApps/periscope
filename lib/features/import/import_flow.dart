@@ -114,6 +114,9 @@ Future<void> showImportPreview(
       playAudio: h.playAudio,
       shareClipboard: h.shareClipboard,
     );
+    if (h.gateway != null) {
+      await scope.hosts.update(host.copyWith(gateway: h.gateway));
+    }
     if (h.password != null) await scope.vault.setPassword(host.id, h.password);
   }
   messenger.showSnackBar(SnackBar(content: Text(l.importDone(chosen.length))));
@@ -168,7 +171,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                     '${h.protocol.label} · ${h.port == h.protocol.defaultPort ? h.address : '${h.address}:${h.port}'}'
                         '${h.username == null ? '' : ' · ${h.username}'}',
                     if (_already(h)) l.importAlready,
-                    if (h.usesGateway) l.importGateway,
+                    if (h.gateway != null) l.importGateway(h.gateway!),
                   ];
                   return CheckboxListTile(
                     contentPadding: EdgeInsets.zero,

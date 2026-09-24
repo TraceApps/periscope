@@ -29,13 +29,27 @@ ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP.git", r
 ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
 # Playback through cpal, with Opus so remote sound costs roughly a tenth of
 # the bandwidth of PCM over a VPN. libopus is built from source.
-ironrdp-rdpsnd-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-rdpsnd-native = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["capture"] }
+# The microphone (MS-RDPEAI), captured by rdpsnd-native's "capture" backend.
+ironrdp-rdpeai = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+# Drive redirection: a folder on this device shows up on the remote.
+ironrdp-rdpdr = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897" }
+# Remote Desktop Gateway (MS-TSGU), bridged to the blocking session through
+# a loopback socket.
+ironrdp-mstsgu = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["rustls"] }
+tokio = { version = "1", features = ["rt", "net", "io-util", "macros"] }
 sspi = { version = "0.21", features = ["network_client"] }
 rustls = "0.23"
 tokio-rustls = "0.26"
 x509-cert = { version = "0.3", features = ["std"] }
 # Already the rustls crypto provider; used directly for certificate fingerprints.
 aws-lc-rs = "1"
+
+# The POSIX drive backend (src/drive_nix.rs, from ironrdp-rdpdr-native,
+# which leaves out Android).
+[target.'cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))'.dependencies]
+nix = { version = "0.31", features = ["fs", "dir"] }
 
 [dev-dependencies]
 # A real in-process RDP server for the loopback test, pinned to the same

@@ -32,3 +32,14 @@ the `dependency_overrides` entry in `pubspec.yaml`.
 pub-cache package Flutter's plugin machinery papers over this, but as a path
 dependency the package builds with its own value, and 31 is below what its own
 androidx dependencies require (`checkDebugAarMetadata` fails with 20 issues).
+
+## ironrdp-rdpdr-native
+
+`rust/crates/periscope-rdp/src/drive_nix.rs` is IronRDP's POSIX drive
+redirection backend (`crates/ironrdp-rdpdr-native/src/nix/backend.rs` at
+revision b149f500). The crate only builds it for Linux and macOS, and
+Android is neither, although it is POSIX and `nix` supports it. Two changes:
+paths from the server are confined to the shared folder (upstream lets `..`
+walk out of it), and truncation uses `File::set_len`, since libc's
+`ftruncate` takes a different integer on Android. Its license is in
+`ironrdp-rdpdr-native/LICENSE-MIT`.

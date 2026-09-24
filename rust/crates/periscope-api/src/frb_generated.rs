@@ -1460,6 +1460,12 @@ impl SseDecode for crate::api::session::SessionRequest {
         let mut var_scaleFactor = <Option<u32>>::sse_decode(deserializer);
         let mut var_quality = <crate::api::session::BridgeQuality>::sse_decode(deserializer);
         let mut var_keyboardLayout = <u32>::sse_decode(deserializer);
+        let mut var_sharedFolderPath = <Option<String>>::sse_decode(deserializer);
+        let mut var_sharedFolderName = <Option<String>>::sse_decode(deserializer);
+        let mut var_microphone = <bool>::sse_decode(deserializer);
+        let mut var_gatewayEndpoint = <Option<String>>::sse_decode(deserializer);
+        let mut var_gatewayUsername = <Option<String>>::sse_decode(deserializer);
+        let mut var_gatewayPassword = <Option<String>>::sse_decode(deserializer);
         return crate::api::session::SessionRequest {
             protocol: var_protocol,
             host: var_host,
@@ -1474,6 +1480,12 @@ impl SseDecode for crate::api::session::SessionRequest {
             scale_factor: var_scaleFactor,
             quality: var_quality,
             keyboard_layout: var_keyboardLayout,
+            shared_folder_path: var_sharedFolderPath,
+            shared_folder_name: var_sharedFolderName,
+            microphone: var_microphone,
+            gateway_endpoint: var_gatewayEndpoint,
+            gateway_username: var_gatewayUsername,
+            gateway_password: var_gatewayPassword,
         };
     }
 }
@@ -1824,6 +1836,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
             self.scale_factor.into_into_dart().into_dart(),
             self.quality.into_into_dart().into_dart(),
             self.keyboard_layout.into_into_dart().into_dart(),
+            self.shared_folder_path.into_into_dart().into_dart(),
+            self.shared_folder_name.into_into_dart().into_dart(),
+            self.microphone.into_into_dart().into_dart(),
+            self.gateway_endpoint.into_into_dart().into_dart(),
+            self.gateway_username.into_into_dart().into_dart(),
+            self.gateway_password.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2176,6 +2194,12 @@ impl SseEncode for crate::api::session::SessionRequest {
         <Option<u32>>::sse_encode(self.scale_factor, serializer);
         <crate::api::session::BridgeQuality>::sse_encode(self.quality, serializer);
         <u32>::sse_encode(self.keyboard_layout, serializer);
+        <Option<String>>::sse_encode(self.shared_folder_path, serializer);
+        <Option<String>>::sse_encode(self.shared_folder_name, serializer);
+        <bool>::sse_encode(self.microphone, serializer);
+        <Option<String>>::sse_encode(self.gateway_endpoint, serializer);
+        <Option<String>>::sse_encode(self.gateway_username, serializer);
+        <Option<String>>::sse_encode(self.gateway_password, serializer);
     }
 }
 

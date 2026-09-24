@@ -79,6 +79,10 @@ class Host {
     this.playAudio,
     this.shareClipboard,
     this.keyboardLayout,
+    this.shareFolder,
+    this.microphone,
+    this.gateway,
+    this.gatewayUsername,
   });
 
   final String id;
@@ -125,6 +129,20 @@ class Host {
   /// The remote's keyboard layout, for RDP typing; null follows the app's.
   final RemoteLayout? keyboardLayout;
 
+  /// Shows the transfer folder to the remote as a drive (RDP); null follows
+  /// the app.
+  final bool? shareFolder;
+
+  /// Sends this device's microphone (RDP); null follows the app.
+  final bool? microphone;
+
+  /// A Remote Desktop Gateway to reach this host through, as `host` or
+  /// `host:port`; null connects directly. Its password is in the keychain.
+  final String? gateway;
+
+  /// The gateway account, when it differs from the host's.
+  final String? gatewayUsername;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -159,6 +177,14 @@ class Host {
     bool clearShareClipboard = false,
     RemoteLayout? keyboardLayout,
     bool clearKeyboardLayout = false,
+    bool? shareFolder,
+    bool clearShareFolder = false,
+    bool? microphone,
+    bool clearMicrophone = false,
+    String? gateway,
+    bool clearGateway = false,
+    String? gatewayUsername,
+    bool clearGatewayUsername = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -187,6 +213,12 @@ class Host {
       keyboardLayout: clearKeyboardLayout
           ? null
           : (keyboardLayout ?? this.keyboardLayout),
+      shareFolder: clearShareFolder ? null : (shareFolder ?? this.shareFolder),
+      microphone: clearMicrophone ? null : (microphone ?? this.microphone),
+      gateway: clearGateway ? null : (gateway ?? this.gateway),
+      gatewayUsername: clearGatewayUsername
+          ? null
+          : (gatewayUsername ?? this.gatewayUsername),
     );
   }
 
@@ -210,6 +242,10 @@ class Host {
     'playAudio': playAudio,
     'shareClipboard': shareClipboard,
     'keyboardLayout': keyboardLayout?.name,
+    'shareFolder': shareFolder,
+    'microphone': microphone,
+    'gateway': gateway,
+    'gatewayUsername': gatewayUsername,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -243,6 +279,10 @@ class Host {
       playAudio: json['playAudio'] as bool?,
       shareClipboard: json['shareClipboard'] as bool?,
       keyboardLayout: RemoteLayout.fromName(json['keyboardLayout'] as String?),
+      shareFolder: json['shareFolder'] as bool?,
+      microphone: json['microphone'] as bool?,
+      gateway: json['gateway'] as String?,
+      gatewayUsername: json['gatewayUsername'] as String?,
     );
   }
 

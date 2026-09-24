@@ -12,8 +12,16 @@ void main() {
     for (final e in tableRows().entries) {
       final [plain, shift, altGr] = e.value;
       for (var r = 0; r < 4; r++) {
-        expect(plain[r].runes.length, lengths[r], reason: '${e.key} plain row $r');
-        expect(shift[r].runes.length, lengths[r], reason: '${e.key} shift row $r');
+        expect(
+          plain[r].runes.length,
+          lengths[r],
+          reason: '${e.key} plain row $r',
+        );
+        expect(
+          shift[r].runes.length,
+          lengths[r],
+          reason: '${e.key} shift row $r',
+        );
         expect(
           altGr[r].runes.length,
           lessThanOrEqualTo(lengths[r]),
@@ -37,10 +45,15 @@ void main() {
   });
 
   test('every layout types every letter and digit', () {
-    const must = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
+    const must =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
     for (final l in RemoteLayout.values) {
       for (final c in must.runes) {
-        expect(strokeFor(l, c), isNotNull, reason: '$l ${String.fromCharCode(c)}');
+        expect(
+          strokeFor(l, c),
+          isNotNull,
+          reason: '$l ${String.fromCharCode(c)}',
+        );
       }
     }
   });
@@ -54,7 +67,8 @@ void main() {
         expect(
           seen[k],
           isNull,
-          reason: '$l: ${String.fromCharCode(rune)} and '
+          reason:
+              '$l: ${String.fromCharCode(rune)} and '
               '${String.fromCharCode(seen[k] ?? 0x20)} both on $k',
         );
         seen[k] = rune;
@@ -98,8 +112,14 @@ void main() {
   test('guesses from the device locale', () {
     expect(RemoteLayout.guessFor(const Locale('en', 'US')), RemoteLayout.us);
     expect(RemoteLayout.guessFor(const Locale('en', 'GB')), RemoteLayout.uk);
-    expect(RemoteLayout.guessFor(const Locale('de', 'DE')), RemoteLayout.german);
-    expect(RemoteLayout.guessFor(const Locale('de', 'CH')), RemoteLayout.swissGerman);
+    expect(
+      RemoteLayout.guessFor(const Locale('de', 'DE')),
+      RemoteLayout.german,
+    );
+    expect(
+      RemoteLayout.guessFor(const Locale('de', 'CH')),
+      RemoteLayout.swissGerman,
+    );
     expect(RemoteLayout.guessFor(const Locale('fr', 'CA')), RemoteLayout.us);
     expect(RemoteLayout.guessFor(const Locale('nb')), RemoteLayout.norwegian);
     expect(RemoteLayout.guessFor(const Locale('ja', 'JP')), RemoteLayout.us);

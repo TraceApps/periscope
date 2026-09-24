@@ -111,30 +111,32 @@ void main() {
     expect(lock.triesLeft, AppLock.freeTries, reason: 'success resets');
   });
 
-  test('five wrong PINs earn a wait that doubles and survives a relaunch',
-      () async {
-    await lock.setPin('1234');
-    lock.lock();
-    for (var i = 0; i < AppLock.freeTries - 1; i++) {
+  test(
+    'five wrong PINs earn a wait that doubles and survives a relaunch',
+    () async {
+      await lock.setPin('1234');
+      lock.lock();
+      for (var i = 0; i < AppLock.freeTries - 1; i++) {
+        await lock.unlockWithPin('0000');
+      }
+      expect(lock.wait, Duration.zero);
       await lock.unlockWithPin('0000');
-    }
-    expect(lock.wait, Duration.zero);
-    await lock.unlockWithPin('0000');
-    expect(lock.wait, const Duration(seconds: 30));
-    // Even the right PIN waits.
-    expect(await lock.unlockWithPin('1234'), PinResult.waiting);
-    expect(lock.locked, isTrue);
+      expect(lock.wait, const Duration(seconds: 30));
+      // Even the right PIN waits.
+      expect(await lock.unlockWithPin('1234'), PinResult.waiting);
+      expect(lock.locked, isTrue);
 
-    lock.dispose();
-    lock = await make();
-    expect(lock.wait, const Duration(seconds: 30));
+      lock.dispose();
+      lock = await make();
+      expect(lock.wait, const Duration(seconds: 30));
 
-    now = now.add(const Duration(seconds: 31));
-    await lock.unlockWithPin('0000');
-    expect(lock.wait, const Duration(seconds: 60));
-    now = now.add(const Duration(seconds: 61));
-    expect(await lock.unlockWithPin('1234'), PinResult.ok);
-  });
+      now = now.add(const Duration(seconds: 31));
+      await lock.unlockWithPin('0000');
+      expect(lock.wait, const Duration(seconds: 60));
+      now = now.add(const Duration(seconds: 61));
+      expect(await lock.unlockWithPin('1234'), PinResult.ok);
+    },
+  );
 
   group('time away', () {
     setUp(() async {

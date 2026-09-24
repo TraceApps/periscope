@@ -17,6 +17,7 @@ class Vault {
   static String _passwordKey(String hostId) => 'host.$hostId.password';
   static String _passphraseKey(String hostId) => 'host.$hostId.passphrase';
   static String _sshKeyKey(String keyId) => 'sshkey.$keyId.private';
+  static String _gatewayKey(String hostId) => 'host.$hostId.gatewayPassword';
 
   Future<String?> password(String hostId) => _readOrNull(_passwordKey(hostId));
 
@@ -28,6 +29,13 @@ class Vault {
 
   Future<void> setKeyPassphrase(String hostId, String? value) =>
       _writeOrDelete(_passphraseKey(hostId), value);
+
+  /// The password for a host's Remote Desktop Gateway, when it has its own.
+  Future<String?> gatewayPassword(String hostId) =>
+      _readOrNull(_gatewayKey(hostId));
+
+  Future<void> setGatewayPassword(String hostId, String? value) =>
+      _writeOrDelete(_gatewayKey(hostId), value);
 
   /// An SSH private key in OpenSSH PEM form.
   Future<String?> sshKey(String keyId) => _readOrNull(_sshKeyKey(keyId));
@@ -53,7 +61,11 @@ class Vault {
   /// Best effort: a locked keychain must not stop the host itself from being
   /// deleted.
   Future<void> forget(String hostId) async {
-    for (final key in <String>[_passwordKey(hostId), _passphraseKey(hostId)]) {
+    for (final key in <String>[
+      _passwordKey(hostId),
+      _passphraseKey(hostId),
+      _gatewayKey(hostId),
+    ]) {
       try {
         await _storage.delete(key: key);
       } catch (_) {}

@@ -64,18 +64,21 @@ class _Device {
         knownCertificates: certs,
       );
 
-  Future<void> restore(Backup b, {bool replace = false, bool settings = true}) =>
-      restoreBackup(
-        b,
-        hosts: hosts,
-        keys: keys,
-        vault: vault,
-        settings: this.settings,
-        replace: replace,
-        includeSettings: settings,
-        knownHosts: known,
-        knownCertificates: certs,
-      );
+  Future<void> restore(
+    Backup b, {
+    bool replace = false,
+    bool settings = true,
+  }) => restoreBackup(
+    b,
+    hosts: hosts,
+    keys: keys,
+    vault: vault,
+    settings: this.settings,
+    replace: replace,
+    includeSettings: settings,
+    knownHosts: known,
+    knownCertificates: certs,
+  );
 }
 
 void main() {
@@ -112,6 +115,7 @@ void main() {
     );
     await a.vault.setPassword(msi.id, 'hunter2');
     await a.vault.setKeyPassphrase(pi.id, 'phrase');
+    await a.vault.setGatewayPassword(msi.id, 'gwpass');
     await a.known.trust('10.0.0.5:22', 'SHA256:abc');
     await a.certs.trust('198.51.100.159:3389', 'aa:bb');
     await a.settings.setAmoled(true);
@@ -135,6 +139,7 @@ void main() {
     expect(msi.macAddress, '00:00:5e:00:53:11');
     expect(await b.vault.password(msi.id), 'hunter2');
     expect(await b.vault.keyPassphrase(pi.id), 'phrase');
+    expect(await b.vault.gatewayPassword(msi.id), 'gwpass');
     expect(b.keys.keys.single.label, 'Laptop');
     expect(pi.sshKeyId, b.keys.keys.single.id);
     expect(await b.keys.identities(pi.sshKeyId), isNotNull);
@@ -146,47 +151,51 @@ void main() {
     expect(b.settings.appLock, isFalse, reason: 'the app lock stays behind');
   });
 
-  test('a wrong password is told apart from a file that is not a backup',
-      () async {
-    final a = await seeded();
-    final file = await _codec.encode(await a.collect(), 'right');
-    await expectLater(
-      _codec.decode(file, 'wrong'),
-      throwsA(
-        isA<BackupException>().having(
-          (e) => e.problem,
-          'problem',
-          BackupProblem.wrongPassword,
+  test(
+    'a wrong password is told apart from a file that is not a backup',
+    () async {
+      final a = await seeded();
+      final file = await _codec.encode(await a.collect(), 'right');
+      await expectLater(
+        _codec.decode(file, 'wrong'),
+        throwsA(
+          isA<BackupException>().having(
+            (e) => e.problem,
+            'problem',
+            BackupProblem.wrongPassword,
+          ),
         ),
-      ),
-    );
-    await expectLater(
-      _codec.decode(Uint8List.fromList(utf8.encode('[]')), 'right'),
-      throwsA(
-        isA<BackupException>().having(
-          (e) => e.problem,
-          'problem',
-          BackupProblem.notABackup,
+      );
+      await expectLater(
+        _codec.decode(Uint8List.fromList(utf8.encode('[]')), 'right'),
+        throwsA(
+          isA<BackupException>().having(
+            (e) => e.problem,
+            'problem',
+            BackupProblem.notABackup,
+          ),
         ),
-      ),
-    );
-  });
+      );
+    },
+  );
 
-  test('without secrets: no passwords, no keys, and hosts drop the key',
-      () async {
-    final a = await seeded();
-    final backup = await a.collect(secrets: false);
-    expect(backup.hasSecrets, isFalse);
-    expect(backup.keys, isEmpty);
+  test(
+    'without secrets: no passwords, no keys, and hosts drop the key',
+    () async {
+      final a = await seeded();
+      final backup = await a.collect(secrets: false);
+      expect(backup.hasSecrets, isFalse);
+      expect(backup.keys, isEmpty);
 
-    FlutterSecureStorage.setMockInitialValues(<String, String>{});
-    final b = await device('b');
-    await b.restore(backup);
-    expect(b.keys.keys, isEmpty);
-    final pi = b.hosts.hosts.firstWhere((h) => h.label == 'Pi');
-    expect(pi.sshKeyId, isNull, reason: 'it would point at nothing');
-    expect(await b.vault.password(b.hosts.hosts.last.id), isNull);
-  });
+      FlutterSecureStorage.setMockInitialValues(<String, String>{});
+      final b = await device('b');
+      await b.restore(backup);
+      expect(b.keys.keys, isEmpty);
+      final pi = b.hosts.hosts.firstWhere((h) => h.label == 'Pi');
+      expect(pi.sshKeyId, isNull, reason: 'it would point at nothing');
+      expect(await b.vault.password(b.hosts.hosts.last.id), isNull);
+    },
+  );
 
   test('merging keeps what is here; replacing does not', () async {
     final a = await seeded();

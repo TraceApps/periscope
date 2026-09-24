@@ -63,6 +63,9 @@ fn main() {
         scale_factor: None,
         quality: Quality::Auto,
         keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        gateway: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let typing = env("PROBE_KEYS") == "1";

@@ -5,7 +5,7 @@
 //! because copying a multi-megabyte buffer per frame is the difference between
 //! a remote desktop and a slideshow. Frames go to a platform texture instead.
 
-use periscope_core::{AuthMode, ConnectionConfig, Credentials};
+use periscope_core::{AuthMode, ConnectionConfig, Credentials, Gateway, SharedFolder};
 
 /// Mirrors `periscope_core::AuthMode` across the bridge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +52,16 @@ pub struct SessionRequest {
     pub quality: BridgeQuality,
     /// Windows keyboard layout id of the remote, or 0 for the server's own.
     pub keyboard_layout: u32,
+    /// A folder on this device to share with the remote as a drive.
+    pub shared_folder_path: Option<String>,
+    /// What the remote calls that drive.
+    pub shared_folder_name: Option<String>,
+    /// Send this device's microphone to the remote.
+    pub microphone: bool,
+    /// A Remote Desktop Gateway to go through: host, with a port if not 443.
+    pub gateway_endpoint: Option<String>,
+    pub gateway_username: Option<String>,
+    pub gateway_password: Option<String>,
 }
 
 /// Redacts the password, as `periscope_core::Credentials` does.
@@ -71,6 +81,12 @@ impl std::fmt::Debug for SessionRequest {
             .field("scale_factor", &self.scale_factor)
             .field("quality", &self.quality)
             .field("keyboard_layout", &self.keyboard_layout)
+            .field("shared_folder_path", &self.shared_folder_path)
+            .field("shared_folder_name", &self.shared_folder_name)
+            .field("microphone", &self.microphone)
+            .field("gateway_endpoint", &self.gateway_endpoint)
+            .field("gateway_username", &self.gateway_username)
+            .field("gateway_password", &"<redacted>")
             .finish()
     }
 }
@@ -112,6 +128,34 @@ impl SessionRequest {
             scale_factor: self.scale_factor,
             quality: self.quality.into(),
             keyboard_layout: self.keyboard_layout,
+            shared_folder: match (&self.shared_folder_path, &self.shared_folder_name) {
+                (Some(path), name) if !path.is_empty() => Some(SharedFolder {
+                    name: name
+                        .clone()
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| "Periscope".to_owned()),
+                    path: path.clone(),
+                }),
+                _ => None,
+            },
+            microphone: self.microphone,
+            gateway: match &self.gateway_endpoint {
+                Some(endpoint) if !endpoint.trim().is_empty() => Some(Gateway {
+                    endpoint: endpoint.trim().to_owned(),
+                    // A gateway usually takes the same account as the host.
+                    username: self
+                        .gateway_username
+                        .clone()
+                        .filter(|u| !u.is_empty())
+                        .unwrap_or_else(|| self.username.clone()),
+                    password: self
+                        .gateway_password
+                        .clone()
+                        .filter(|p| !p.is_empty())
+                        .unwrap_or_else(|| self.password.clone()),
+                }),
+                _ => None,
+            },
         }
     }
 }
@@ -262,6 +306,12 @@ mod tests {
             scale_factor: None,
             quality: BridgeQuality::Auto,
             keyboard_layout: 0x0407,
+            shared_folder_path: None,
+            shared_folder_name: None,
+            microphone: false,
+            gateway_endpoint: None,
+            gateway_username: None,
+            gateway_password: None,
         }
     }
 
