@@ -18,7 +18,7 @@ import 'dart:collection';
 class KeyPacer {
   KeyPacer({
     this.hold = const Duration(milliseconds: 45),
-    this.spacing = const Duration(milliseconds: 15),
+    this.spacing = const Duration(milliseconds: 20),
   });
 
   final Duration hold;
