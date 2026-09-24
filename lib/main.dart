@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
+import 'core/platform/full_screen.dart';
 import 'core/settings/settings_store.dart';
 import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
   // Brings up the Rust core. Everything protocol-related lives behind this,
   // so it has to succeed before the first screen builds.
   await RustLib.init();
+  await FullScreen.instance.install();
 
   final hosts = HostStore();
   final settings = SettingsStore();

@@ -53,6 +53,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  window_manager: ^0.5.2
 
 dev_dependencies:
   flutter_test:

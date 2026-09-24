@@ -2919,6 +2919,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Authentication failed'**
   String get sshAuthFailed;
+
+  /// No description provided for @fullScreenEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Screen (F11)'**
+  String get fullScreenEnter;
+
+  /// No description provided for @fullScreenExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Full Screen (F11)'**
+  String get fullScreenExit;
 }
 
 class _AppLocalizationsDelegate

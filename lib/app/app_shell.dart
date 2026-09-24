@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../features/hosts/ui/hosts_screen.dart';
 import '../features/sessions/session_manager.dart';
@@ -29,6 +30,14 @@ class _AppShellState extends State<AppShell> {
   static const int _sessionsIndex = 1;
 
   @override
+  void initState() {
+    super.initState();
+    FullScreen.instance.addListener(_onFullScreen);
+  }
+
+  void _onFullScreen() => setState(() {});
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final sessions = AppScope.of(context).sessions;
@@ -41,6 +50,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    FullScreen.instance.removeListener(_onFullScreen);
     _sessions?.removeListener(_onSessionsChanged);
     super.dispose();
   }
@@ -138,6 +148,16 @@ class _AppShellState extends State<AppShell> {
                   ),
           );
         }
+
+        // Full screen belongs to sessions: leaving them leaves it too.
+        final fullScreen = FullScreen.instance.value;
+        final inSessions = _index == _sessionsIndex && count > 0;
+        if (fullScreen && !inSessions) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => FullScreen.instance.set(false),
+          );
+        }
+        if (fullScreen && inSessions) return Scaffold(body: body);
 
         return Scaffold(
           body: Row(

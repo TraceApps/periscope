@@ -1653,4 +1653,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshAuthFailed => 'Authentication failed';
+
+  @override
+  String get fullScreenEnter => 'Full Screen (F11)';
+
+  @override
+  String get fullScreenExit => 'Exit Full Screen (F11)';
 }

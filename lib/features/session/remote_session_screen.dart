@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/full_screen_button.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -1207,6 +1208,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           ),
           onPressed: _toggleSoftKeyboard,
         ),
+      if (!_isTouchPlatform) const FullScreenButton(),
       IconButton(
         tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
         isSelected: _keysVisible,

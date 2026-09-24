@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/full_screen.dart';
 import '../../core/theme/tokens.dart';
 import '../files/files_screen.dart';
 import '../session/remote_session_screen.dart';
@@ -32,7 +33,7 @@ class SessionsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final manager = AppScope.of(context).sessions;
     return ListenableBuilder(
-      listenable: manager,
+      listenable: Listenable.merge(<Listenable>[manager, FullScreen.instance]),
       builder: (context, _) {
         final sessions = manager.sessions;
         if (sessions.isEmpty) return _Empty(onShowHosts: onShowHosts);
@@ -56,12 +57,15 @@ class SessionsView extends StatelessWidget {
           .clamp(0, sessions.length - 1);
       return Column(
         children: <Widget>[
-          _TabStrip(
-            sessions: sessions,
-            selectedId: selected,
-            manager: manager,
-            onHome: compact ? onShowHosts : null,
-          ),
+          // Full screen is the desktop and nothing else; the session's own
+          // toolbar still offers the way out.
+          if (!FullScreen.instance.value)
+            _TabStrip(
+              sessions: sessions,
+              selectedId: selected,
+              manager: manager,
+              onHome: compact ? onShowHosts : null,
+            ),
           Expanded(
             // The strip above has taken the status bar inset; the session's
             // own app bar must not add it a second time.

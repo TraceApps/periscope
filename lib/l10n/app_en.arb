@@ -998,5 +998,7 @@
   },
   "sessionStatusVerifying": "Verifying certificate",
   "sessionStatusAuthenticating": "Authenticating",
-  "sshAuthFailed": "Authentication failed"
+  "sshAuthFailed": "Authentication failed",
+  "fullScreenEnter": "Full Screen (F11)",
+  "fullScreenExit": "Exit Full Screen (F11)"
 }

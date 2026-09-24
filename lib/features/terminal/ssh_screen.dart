@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:xterm/xterm.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/full_screen_button.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
@@ -213,6 +214,7 @@ class _SshScreenState extends State<SshScreen> {
           ],
         ),
         actions: <Widget>[
+          const FullScreenButton(),
           IconButton(
             tooltip: context.l10n.sshBrowseFiles,
             icon: const Icon(Icons.folder_open_outlined),
