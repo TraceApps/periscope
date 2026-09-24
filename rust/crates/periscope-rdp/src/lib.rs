@@ -32,6 +32,7 @@ use ironrdp::session::{ActiveStageBuilder, ActiveStageOutput};
 use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 
 mod clipboard;
+pub mod h264;
 mod monitors;
 use clipboard::{ClipAction, ClipShared, TextClipboard};
 pub use monitors::MonitorRect;
@@ -440,7 +441,7 @@ where
     // fails to start, the session carries on with the other codecs rather
     // than failing.
     let h264: Option<Box<dyn ironrdp_egfx::decode::H264Decoder>> =
-        match ironrdp_egfx::decode::OpenH264Decoder::new() {
+        match h264::AnyFramingDecoder::new() {
             Ok(decoder) => Some(Box::new(decoder)),
             Err(e) => {
                 tracing::warn!("H.264 decoding unavailable: {e}");
@@ -503,7 +504,7 @@ where
         server_public_key,
         None,
     )
-    .map_err(|e| format!("could not finalize connection: {e}"))?;
+    .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?;
 
     // The read timeout now bounds input latency, since input is forwarded
     // between reads. 8ms keeps typing and pointer movement immediate without
@@ -693,7 +694,9 @@ where
 
         let outputs = active_stage
             .process(&mut image, action, &payload)
-            .map_err(|e| format!("session error: {e}"))?;
+            // The full report: the plain message is only "[payload error] PDU
+            // error", which hides the channel, field and location that failed.
+            .map_err(|e| format!("session error: {:#}", e.report()))?;
 
         for out in outputs {
             match out {
@@ -764,7 +767,7 @@ fn reactivate(
             }
             None => sequence.step_no_input(&mut buf),
         }
-        .map_err(|e| format!("resize failed: {e}"))?;
+        .map_err(|e| format!("resize failed: {:#}", e.report()))?;
         if written.size().is_some() {
             framed
                 .write_all(buf.filled())

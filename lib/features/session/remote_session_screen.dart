@@ -707,11 +707,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (_maybeReconnect(reason ?? context.l10n.sessionClosedByServer)) {
           return;
         }
-        // Dropped after the handshake but before anything was drawn: that
-        // is how servers such as krdp turn down a username or password, and
-        // the protocol-level reason ("decode error") says nothing useful.
+        // Dropped by the server after the handshake but before anything was
+        // drawn: that is how servers such as krdp turn down a username or
+        // password, and the protocol-level reason says nothing useful. A
+        // "session error" is this client failing to read what arrived, which
+        // is not the password's fault, so its own message stands.
         final refusedAtSignIn =
-            !_wasLive && _pendingStage == SessionStage.firstPicture;
+            !_wasLive &&
+            _pendingStage == SessionStage.firstPicture &&
+            !(reason?.startsWith('session error') ?? false);
         setState(() {
           _hasFrame = false;
           _ended = true;

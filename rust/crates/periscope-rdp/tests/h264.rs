@@ -9,10 +9,11 @@
 //!   -profile:v baseline -pix_fmt yuv420p -bsf:v h264_mp4toannexb -f h264 red-64x48.h264
 //! ```
 
-use ironrdp_egfx::decode::{H264Decoder as _, OpenH264Decoder};
+use ironrdp_egfx::decode::H264Decoder as _;
+use periscope_rdp::h264::{AnyFramingDecoder, is_annex_b};
 
-/// RDP carries H.264 as length-prefixed NAL units (the AVC form), not the
-/// start-code form a raw `.h264` file uses, so convert as a server would.
+/// The length-prefixed (AVC) form, which some servers send instead of the
+/// start codes a raw `.h264` file has.
 fn annex_b_to_avc(stream: &[u8]) -> Vec<u8> {
     let mut starts = Vec::new();
     let mut i = 0;
@@ -38,15 +39,17 @@ fn annex_b_to_avc(stream: &[u8]) -> Vec<u8> {
     out
 }
 
-#[test]
-fn a_real_h264_frame_decodes_to_rgba_red() {
-    let stream = std::fs::read(concat!(
+fn fixture() -> Vec<u8> {
+    std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/red-64x48.h264"
     ))
-    .unwrap();
-    let mut decoder = OpenH264Decoder::new().expect("OpenH264 starts");
-    let frame = decoder.decode(&annex_b_to_avc(&stream)).expect("decodes");
+    .unwrap()
+}
+
+fn assert_decodes_red(input: &[u8]) {
+    let mut decoder = AnyFramingDecoder::new().expect("OpenH264 starts");
+    let frame = decoder.decode(input).expect("decodes");
     assert_eq!((frame.width(), frame.height()), (64, 48));
 
     // YUV 4:2:0 is lossy; red comes back close to, not exactly, 255/0/0.
@@ -56,4 +59,21 @@ fn a_real_h264_frame_decodes_to_rgba_red() {
         px[0] > 200 && px[1] < 60 && px[2] < 60,
         "expected red in RGBA order, got {px:?}"
     );
+}
+
+#[test]
+fn a_length_prefixed_frame_decodes_to_rgba_red() {
+    let avc = annex_b_to_avc(&fixture());
+    assert!(!is_annex_b(&avc));
+    assert_decodes_red(&avc);
+}
+
+/// What krdp and other FreeRDP-based servers send: the encoder's start-code
+/// output, untouched. IronRDP's decoder alone returns "no picture" for it,
+/// which ended every such session with a PDU error before the first frame.
+#[test]
+fn a_start_code_frame_as_servers_send_it_decodes_too() {
+    let stream = fixture();
+    assert!(is_annex_b(&stream));
+    assert_decodes_red(&stream);
 }
