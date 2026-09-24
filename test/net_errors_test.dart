@@ -42,4 +42,24 @@ void main() {
   test('anything else is left to the caller', () {
     expect(d('server ended the session: logoff'), isNull);
   });
+
+  test('VNC refusals', () {
+    expect(
+      describeVncError(
+        'could not start session: VNC Error with message: password check failed!',
+        l,
+      ),
+      contains("didn't accept"),
+    );
+    expect(describeVncError('Wrong password', l), contains("didn't accept"));
+    expect(
+      describeVncError('Auth is required but no password provided', l),
+      contains('needs a password'),
+    );
+    expect(
+      describeVncError('Unknow VNC security type: 30', l),
+      contains('Screen Sharing'),
+    );
+    expect(describeVncError('Channel closed', l), isNull);
+  });
 }

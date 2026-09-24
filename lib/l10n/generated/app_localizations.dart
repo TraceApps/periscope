@@ -4485,6 +4485,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import'**
   String get hostsEmptyImport;
+
+  /// No description provided for @vncWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The VNC server didn\'t accept that password. Check it in Edit Host, then reconnect.'**
+  String get vncWrongPassword;
+
+  /// No description provided for @vncNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This VNC server needs a password. Add it in Edit Host, then reconnect.'**
+  String get vncNeedsPassword;
+
+  /// No description provided for @vncUnsupportedSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there.'**
+  String get vncUnsupportedSecurity;
 }
 
 class _AppLocalizationsDelegate

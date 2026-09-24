@@ -842,7 +842,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _ended = true;
           _status = message == 'certificate not trusted'
               ? context.l10n.sessionCertRejected
-              : describeNetworkError(
+              : describeVncError(message, context.l10n) ??
+                    describeNetworkError(
                       message,
                       _host.address,
                       _host.port,
@@ -996,7 +997,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   @override
-  void press(int button) => _input?.press(button);
+  void press(int button) {
+    // The remote pointer only learns where the drawn cursor is when it
+    // moves; a press before any movement would land in the corner.
+    _input?.moveTo(_cursor);
+    _input?.press(button);
+  }
 
   @override
   void release(int button) {
@@ -1006,7 +1012,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void click(int button, {Offset? at}) {
-    if (at != null) pointerAt(at);
+    if (at != null) {
+      pointerAt(at);
+    } else {
+      _input?.moveTo(_cursor);
+    }
     _input?.click(button);
     _latch.consumeOnce();
   }
@@ -1546,7 +1556,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       detail: _status,
                       onReconnect: _reconnect,
                       onClose: () => closeSession(context),
-                      onEdit: widget.host.id.isEmpty
+                      onEdit: widget.host.id.isEmpty || widget.host.id.startsWith('quick:')
                           ? null
                           : () async {
                               final latest = AppScope.of(context).hosts.hosts

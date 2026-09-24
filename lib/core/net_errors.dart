@@ -50,3 +50,16 @@ String? describeNetworkError(
   }
   return null;
 }
+
+/// A VNC server's refusal in plain words, or null for anything else.
+String? describeVncError(String message, AppLocalizations l) {
+  final lower = message.toLowerCase();
+  if (lower.contains('wrong password') ||
+      lower.contains('password check failed') ||
+      lower.contains('authentication failed')) {
+    return l.vncWrongPassword;
+  }
+  if (lower.contains('no password provided')) return l.vncNeedsPassword;
+  if (lower.contains('security type')) return l.vncUnsupportedSecurity;
+  return null;
+}

@@ -1378,5 +1378,8 @@
   "hostsSortName": "Name",
   "hostsSortStatus": "Online First",
   "hostsSortAdded": "Order Added",
-  "hostsEmptyImport": "Import"
+  "hostsEmptyImport": "Import",
+  "vncWrongPassword": "The VNC server didn't accept that password. Check it in Edit Host, then reconnect.",
+  "vncNeedsPassword": "This VNC server needs a password. Add it in Edit Host, then reconnect.",
+  "vncUnsupportedSecurity": "This VNC server asks for a kind of sign-in Periscope doesn't support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there."
 }
