@@ -274,6 +274,21 @@ abstract class SessionInput {
     key(k, down: false);
   }
 
+  /// [event]'s key pressed and released, for a key event that stands for a
+  /// whole keystroke (an on-screen keyboard's Backspace, say). Returns
+  /// whether the key could be sent.
+  bool tapEvent(KeyEvent event) {
+    if (!keyEvent(event)) return false;
+    keyEvent(
+      KeyUpEvent(
+        physicalKey: event.physicalKey,
+        logicalKey: event.logicalKey,
+        timeStamp: event.timeStamp,
+      ),
+    );
+    return true;
+  }
+
   /// Presses [modifiers] in order, taps [key], releases them in reverse.
   void chord(List<RemoteKey> modifiers, RemoteKey k) {
     for (final m in modifiers) {
@@ -413,6 +428,11 @@ class _RdpInput extends SessionInput {
         () => rdp.sendRdpKey(textureId: textureId, scancode: code, down: down),
       );
 
+  void Function() _releaseAgain(int code) =>
+      () => _send(
+        () => rdp.releaseRdpKeyAgain(textureId: textureId, scancode: code),
+      );
+
   void Function() _unicode(int rune, {required bool down}) =>
       () => _send(
         () => rdp.sendRdpUnicode(
@@ -483,12 +503,25 @@ class _RdpInput extends SessionInput {
   }
 
   @override
+  bool tapEvent(KeyEvent event) {
+    final scancode = Scancode.forKey(event.physicalKey);
+    if (scancode == null) return super.tapEvent(event);
+    _keys.tap(
+      _scancode(scancode, down: true),
+      _scancode(scancode, down: false),
+      again: _releaseAgain(scancode),
+    );
+    return true;
+  }
+
+  @override
   void tap(RemoteKey k) {
     final scancode = Scancode.forKey(k.physical);
     if (scancode == null) return;
     _keys.tap(
       _scancode(scancode, down: true),
       _scancode(scancode, down: false),
+      again: _releaseAgain(scancode),
     );
   }
 
@@ -532,8 +565,14 @@ class _RdpInput extends SessionInput {
       _keys.tap(
         _scancode(scancode, down: true),
         _scancode(scancode, down: false),
+        again: _releaseAgain(scancode),
       );
-      if (shifted) _keys.add(_scancode(Scancode.shift, down: false));
+      if (shifted) {
+        _keys.add(
+          _scancode(Scancode.shift, down: false),
+          again: _releaseAgain(Scancode.shift),
+        );
+      }
     }
   }
 }

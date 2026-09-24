@@ -68,4 +68,33 @@ void main() {
       expect(log, <String>['down']);
     });
   });
+
+  // The safety net for a release that overtook its press on the desktop:
+  // a second release, later, off the queue so typing is not slowed.
+  test('a tap releases its key again a while after', () {
+    fakeAsync((async) {
+      final log = <(String, Duration)>[];
+      final pacer = KeyPacer();
+      pacer.tap(
+        () => log.add(('e down', async.elapsed)),
+        () => log.add(('e up', async.elapsed)),
+        again: () => log.add(('e up again', async.elapsed)),
+      );
+      pacer.tap(
+        () => log.add(('l down', async.elapsed)),
+        () => log.add(('l up', async.elapsed)),
+      );
+      async.elapse(const Duration(seconds: 1));
+      expect(log.map((e) => e.$1), <String>[
+        'e down',
+        'e up',
+        'l down',
+        'l up',
+        'e up again',
+      ]);
+      final up = log.firstWhere((e) => e.$1 == 'e up').$2;
+      final again = log.firstWhere((e) => e.$1 == 'e up again').$2;
+      expect(again - up, pacer.againAfter);
+    });
+  });
 }

@@ -165,6 +165,13 @@ pub fn send_rdp_key(texture_id: i64, scancode: u16, down: bool) -> Result<(), St
 }
 
 /// A character with no physical key behind it, such as soft-keyboard text.
+/// Releases a typed key once more, in case the first release reached the
+/// desktop before its press; see `RdpInput::ReleaseAgain`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn release_rdp_key_again(texture_id: i64, scancode: u16) -> Result<(), String> {
+    send(texture_id, RdpInput::ReleaseAgain { scancode })
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_unicode(texture_id: i64, codepoint: u32, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Unicode { codepoint, down })

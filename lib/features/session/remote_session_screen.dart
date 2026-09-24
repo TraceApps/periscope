@@ -973,15 +973,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _sendText(char);
       return KeyEventResult.handled;
     }
-    final handled = input.keyEvent(event);
-    if (!handled) return KeyEventResult.ignored;
-    input.keyEvent(
-      KeyUpEvent(
-        physicalKey: event.physicalKey,
-        logicalKey: event.logicalKey,
-        timeStamp: event.timeStamp,
-      ),
-    );
+    if (!input.tapEvent(event)) return KeyEventResult.ignored;
     _latch.consumeOnce();
     return KeyEventResult.handled;
   }

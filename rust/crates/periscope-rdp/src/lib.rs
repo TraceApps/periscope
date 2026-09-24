@@ -96,6 +96,17 @@ pub enum RdpInput {
         scancode: u16,
         down: bool,
     },
+    /// Releases [scancode] once more, unless it is held down right now.
+    ///
+    /// For a key typed from text: KDE's krdp passes keys through
+    /// xdg-desktop-portal, which handles each call on its own thread, so a
+    /// release can reach KWin ahead of its press and leave the key held, and
+    /// the desktop then repeats it. A second release a moment later lets it
+    /// go; for a key already up it does nothing. It skips the client's key
+    /// state on purpose, since that believes the key was released already.
+    ReleaseAgain {
+        scancode: u16,
+    },
     Unicode {
         codepoint: u32,
         down: bool,
@@ -168,7 +179,7 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                 }
             }
             // Not fast-path input; the session loop handles these itself.
-            RdpInput::Clipboard(_) | RdpInput::Resize { .. } => {}
+            RdpInput::Clipboard(_) | RdpInput::Resize { .. } | RdpInput::ReleaseAgain { .. } => {}
         }
     }
     ops
@@ -613,7 +624,14 @@ where
             }
         }
         if !pending.is_empty() {
-            let events = input_db.apply(to_operations(&pending));
+            let mut events = input_db.apply(to_operations(&pending));
+            for input in &pending {
+                if let RdpInput::ReleaseAgain { scancode } = *input
+                    && let Some(event) = release_again(&input_db, scancode)
+                {
+                    events.push(event);
+                }
+            }
             let outputs = active_stage
                 .process_fastpath_input(&mut image, &events)
                 .map_err(|e| format!("input error: {e}"))?;
@@ -727,6 +745,28 @@ where
             }
         }
     }
+}
+
+/// A raw release for [`RdpInput::ReleaseAgain`], or none while the key is
+/// genuinely held (a physical key, say), which must not be cut short.
+pub fn release_again(
+    db: &ironrdp::input::Database,
+    scancode: u16,
+) -> Option<ironrdp_pdu::input::fast_path::FastPathInputEvent> {
+    use ironrdp_pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
+    let sc = ironrdp::input::Scancode::from_u16(scancode);
+    if db.is_key_pressed(sc) {
+        return None;
+    }
+    // Extended keys are 0xE0xx here, as everywhere in Periscope.
+    let mut flags = KeyboardFlags::RELEASE;
+    if scancode & 0xFF00 == 0xE000 {
+        flags |= KeyboardFlags::EXTENDED;
+    }
+    Some(FastPathInputEvent::KeyboardEvent(
+        flags,
+        u8::try_from(scancode & 0xFF).unwrap_or_default(),
+    ))
 }
 
 /// Runs the Deactivation-Reactivation Sequence and returns a fresh image at
@@ -1132,6 +1172,33 @@ mod tests {
         assert!(!certificate_matches(Some("abcd"), &cert("abcd12")));
         // Nor is an empty pin, even though it has no wrong digits.
         assert!(!certificate_matches(Some(""), &cert("abcd12")));
+    }
+
+    #[test]
+    fn a_second_release_goes_out_unless_the_key_is_held() {
+        use ironrdp::input::{Database, Operation, Scancode};
+        use ironrdp_pdu::input::fast_path::{FastPathInputEvent, KeyboardFlags};
+
+        let mut db = Database::new();
+        // Typed and released: the second release goes out regardless.
+        assert_eq!(
+            release_again(&db, 0x12),
+            Some(FastPathInputEvent::KeyboardEvent(
+                KeyboardFlags::RELEASE,
+                0x12
+            ))
+        );
+        // An extended key keeps its flag.
+        assert_eq!(
+            release_again(&db, 0xE01D),
+            Some(FastPathInputEvent::KeyboardEvent(
+                KeyboardFlags::RELEASE | KeyboardFlags::EXTENDED,
+                0x1D
+            ))
+        );
+        // Held down (a physical key): left alone.
+        let _ = db.apply([Operation::KeyPressed(Scancode::from_u16(0x12))]);
+        assert_eq!(release_again(&db, 0x12), None);
     }
 
     #[test]

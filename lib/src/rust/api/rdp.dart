@@ -70,6 +70,16 @@ void sendRdpKey({
 );
 
 /// A character with no physical key behind it, such as soft-keyboard text.
+/// Releases a typed key once more, in case the first release reached the
+/// desktop before its press; see `RdpInput::ReleaseAgain`.
+void releaseRdpKeyAgain({
+  required PlatformInt64 textureId,
+  required int scancode,
+}) => RustLib.instance.api.crateApiRdpReleaseRdpKeyAgain(
+  textureId: textureId,
+  scancode: scancode,
+);
+
 void sendRdpUnicode({
   required PlatformInt64 textureId,
   required int codepoint,
