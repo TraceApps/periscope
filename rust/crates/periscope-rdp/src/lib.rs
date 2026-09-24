@@ -763,11 +763,15 @@ fn reactivate(
                         Err(e) => return Err(format!("read failed while resizing: {e}")),
                     }
                 };
-                sequence.step(&pdu, None, &mut buf)
+                let head: String = pdu.iter().take(24).map(|b| format!("{b:02x}")).collect();
+                sequence
+                    .step(&pdu, None, &mut buf)
+                    .map_err(|e| format!("resize failed on frame {head}: {:#}", e.report()))
             }
-            None => sequence.step_no_input(&mut buf),
-        }
-        .map_err(|e| format!("resize failed: {:#}", e.report()))?;
+            None => sequence
+                .step_no_input(&mut buf)
+                .map_err(|e| format!("resize failed: {:#}", e.report())),
+        }?;
         if written.size().is_some() {
             framed
                 .write_all(buf.filled())
