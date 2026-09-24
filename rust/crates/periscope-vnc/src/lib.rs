@@ -63,6 +63,9 @@ fn cursor_from_rfb(rect: vnc::Rect, rgba: Vec<u8>) -> periscope_core::CursorUpda
 ///
 /// Drives the protocol, writes pixels into `sink`, and reports lifecycle
 /// changes through `on_update`. Returns when the session ends.
+const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
 pub async fn run_session<F>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,
@@ -74,11 +77,19 @@ pub async fn run_session<F>(
     on_update(VncUpdate::Connecting);
 
     let addr = format!("{}:{}", config.host, config.port);
-    let tcp = match TcpStream::connect(&addr).await {
-        Ok(t) => t,
-        Err(e) => {
+    // Bounded like RDP's, so a host that has gone away fails in seconds
+    // rather than after the operating system's two-minute TCP timeout.
+    let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&addr)).await {
+        Ok(Ok(t)) => t,
+        Ok(Err(e)) => {
             on_update(VncUpdate::Error(format!(
                 "could not connect to {addr}: {e}"
+            )));
+            return;
+        }
+        Err(_) => {
+            on_update(VncUpdate::Error(format!(
+                "could not connect to {addr}: timed out"
             )));
             return;
         }
@@ -106,24 +117,32 @@ pub async fn run_session<F>(
         .set_pixel_format(PixelFormat::rgba())
         .build();
 
-    let client = match connector {
-        Ok(c) => match c.try_start().await {
-            Ok(started) => match started.finish() {
-                Ok(client) => client,
-                Err(e) => {
-                    on_update(VncUpdate::Error(format!("handshake failed: {e}")));
-                    return;
-                }
-            },
-            Err(e) => {
-                // Authentication failures surface here, and they are the most
-                // common thing a user will hit.
-                on_update(VncUpdate::Error(format!("could not start session: {e}")));
-                return;
-            }
-        },
+    let connector = match connector {
+        Ok(c) => c,
         Err(e) => {
             on_update(VncUpdate::Error(format!("could not build connection: {e}")));
+            return;
+        }
+    };
+    // Bounded too: a server that accepts the connection and then says nothing
+    // would otherwise hold the session at "signing in" forever.
+    let started = match tokio::time::timeout(HANDSHAKE_TIMEOUT, connector.try_start()).await {
+        Ok(Ok(started)) => started,
+        Ok(Err(e)) => {
+            // Authentication failures surface here, and they are the most
+            // common thing a user will hit.
+            on_update(VncUpdate::Error(format!("could not start session: {e}")));
+            return;
+        }
+        Err(_) => {
+            on_update(VncUpdate::Error("handshake failed: timed out".to_owned()));
+            return;
+        }
+    };
+    let client = match started.finish() {
+        Ok(client) => client,
+        Err(e) => {
+            on_update(VncUpdate::Error(format!("handshake failed: {e}")));
             return;
         }
     };

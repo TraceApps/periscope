@@ -398,13 +398,29 @@ where
     T: FnMut(&ServerCertificate) -> bool,
 {
     let addr = format!("{}:{}", config.host, config.port);
-    let resolved = addr
+    let candidates: Vec<_> = addr
         .to_socket_addrs()
         .map_err(|e| format!("could not resolve {addr}: {e}"))?
-        .next()
-        .ok_or_else(|| format!("{addr} did not resolve to an address"))?;
-    let stream = TcpStream::connect_timeout(&resolved, CONNECT_TIMEOUT)
-        .map_err(|e| format!("could not connect to {addr}: {e}"))?;
+        .collect();
+    // Every address in turn, as the OS resolver ordered them. A name with an
+    // IPv6 address the network cannot route (common for .local names and
+    // dual-stack hosts) must still reach the IPv4 one behind it.
+    let mut last_error = None;
+    let mut connected = None;
+    for candidate in &candidates {
+        match TcpStream::connect_timeout(candidate, CONNECT_TIMEOUT) {
+            Ok(stream) => {
+                connected = Some(stream);
+                break;
+            }
+            Err(e) => last_error = Some(e),
+        }
+    }
+    let stream = match (connected, last_error) {
+        (Some(stream), _) => stream,
+        (None, Some(e)) => return Err(format!("could not connect to {addr}: {e}")),
+        (None, None) => return Err(format!("{addr} did not resolve to an address")),
+    };
     // Generous during the handshake, where every read is a blocking wait for
     // the server's next step. The short polling timeout is applied only once
     // the session is live; applied here it fails any handshake whose round

@@ -97,11 +97,23 @@ pub enum AuthMode {
     Nla,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Credentials {
     pub username: String,
     pub password: String,
     pub domain: Option<String>,
+}
+
+/// Redacts the password, so a config printed while debugging, or caught up
+/// in an error message, never puts it in a log.
+impl std::fmt::Debug for Credentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Credentials")
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .field("domain", &self.domain)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -176,4 +188,37 @@ pub trait FrameSink: Send + Sync {
     /// Everything since the last commit forms one frame. Presenting per
     /// rectangle instead would tear and waste vsyncs.
     fn commit(&self);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_never_contains_the_password() {
+        let credentials = Credentials {
+            username: "sam".to_owned(),
+            password: "hunter2-very-secret".to_owned(),
+            domain: None,
+        };
+        let config = ConnectionConfig {
+            host: "10.0.0.1".to_owned(),
+            port: 3389,
+            credentials: credentials.clone(),
+            auth_mode: AuthMode::Auto,
+            desktop_size: (1280, 720),
+            certificate_pin: None,
+            play_audio: false,
+            scale_factor: None,
+            quality: Quality::Auto,
+        };
+        for printed in [
+            format!("{credentials:?}"),
+            format!("{config:?}"),
+            format!("{config:#?}"),
+        ] {
+            assert!(!printed.contains("hunter2"), "{printed}");
+            assert!(printed.contains("sam"));
+        }
+    }
 }

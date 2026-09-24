@@ -33,7 +33,7 @@ pub enum BridgeProtocol {
 }
 
 /// What Dart sends to open a session.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct SessionRequest {
     pub protocol: BridgeProtocol,
     pub host: String,
@@ -50,6 +50,26 @@ pub struct SessionRequest {
     /// Remote desktop scaling in percent, 100 to 500.
     pub scale_factor: Option<u32>,
     pub quality: BridgeQuality,
+}
+
+/// Redacts the password, as `periscope_core::Credentials` does.
+impl std::fmt::Debug for SessionRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SessionRequest")
+            .field("protocol", &self.protocol)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .field("auth_mode", &self.auth_mode)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("certificate_pin", &self.certificate_pin)
+            .field("play_audio", &self.play_audio)
+            .field("scale_factor", &self.scale_factor)
+            .field("quality", &self.quality)
+            .finish()
+    }
 }
 
 /// Mirrors `periscope_core::Quality` for the bridge.
