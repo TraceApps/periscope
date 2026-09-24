@@ -4503,6 +4503,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there.'**
   String get vncUnsupportedSecurity;
+
+  /// No description provided for @updateErrorNotAppImage.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy of Periscope isn\'t running as an AppImage, so it can\'t replace itself. Download the new version from the release page.'**
+  String get updateErrorNotAppImage;
+
+  /// No description provided for @updateErrorWrongFile.
+  ///
+  /// In en, this message translates to:
+  /// **'The download isn\'t a Periscope build for this computer. Your current version was kept.'**
+  String get updateErrorWrongFile;
 }
 
 class _AppLocalizationsDelegate

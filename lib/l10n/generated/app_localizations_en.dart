@@ -2625,4 +2625,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vncUnsupportedSecurity =>
       'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there.';
+
+  @override
+  String get updateErrorNotAppImage =>
+      'This copy of Periscope isn\'t running as an AppImage, so it can\'t replace itself. Download the new version from the release page.';
+
+  @override
+  String get updateErrorWrongFile =>
+      'The download isn\'t a Periscope build for this computer. Your current version was kept.';
 }

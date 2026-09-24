@@ -80,8 +80,21 @@ void main() {
       expect(r.assetFor(Abi.androidArm64)!.name, 'app-release.apk');
     });
 
-    test('desktops get no asset, and link to the release instead', () {
+    test('a release without desktop builds has nothing for a desktop', () {
       expect(with_(<String>['app-release.apk']).assetFor(Abi.linuxX64), isNull);
+    });
+
+    test('each desktop takes its own build', () {
+      final r = with_(<String>[
+        'app-release.apk',
+        'Periscope-x86_64.AppImage',
+        'Periscope-aarch64.AppImage',
+        'Periscope-windows-x64.zip',
+      ]);
+      expect(r.assetFor(Abi.linuxX64)!.name, 'Periscope-x86_64.AppImage');
+      expect(r.assetFor(Abi.linuxArm64)!.name, 'Periscope-aarch64.AppImage');
+      expect(r.assetFor(Abi.windowsX64)!.name, 'Periscope-windows-x64.zip');
+      expect(r.assetFor(Abi.androidArm64)!.name, 'app-release.apk');
     });
   });
 

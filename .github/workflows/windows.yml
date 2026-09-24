@@ -1,0 +1,91 @@
+name: Windows
+
+# Builds the Windows x64 release with the Rust core, packs it as a zip with a
+# top-level Periscope folder (the shape the in-app updater unpacks), and
+# attaches it to the release on a v* tag.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Build version to stamp (e.g. 1.0.0-dev04)'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      # cargokit resolves symlinks in the pub cache and fails under %AppData%;
+      # a short path outside it avoids that.
+      PUB_CACHE: C:\tmp\pubcache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      # aws-lc (the TLS library) and OpenH264 assemble with NASM on x64.
+      - name: Install NASM
+        run: choco install nasm --no-progress -y
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          cache: false
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Program Files\NASM;$env:PATH"
+          $v = '${{ inputs.version }}'
+          if ($v -eq '' -and $env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          if ($v -ne '') {
+            Write-Host "Stamping version $v+$env:GITHUB_RUN_NUMBER"
+            (Get-Content pubspec.yaml) -replace '^version: .*', "version: $v+$env:GITHUB_RUN_NUMBER" | Set-Content pubspec.yaml
+          }
+          flutter pub get
+          flutter gen-l10n
+          flutter build windows --release
+
+      # The MSVC runtime beside the exe, so it runs without the VC++
+      # redistributable installed.
+      - name: Bundle the VC++ runtime
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC" -Recurse -Filter "msvcp140.dll" |
+            Where-Object { $_.FullName -match '\\x64\\' -and $_.FullName -notmatch 'onecore|debug|spectre' } |
+            Sort-Object { $_.VersionInfo.FileVersionRaw } -Descending | Select-Object -First 1
+          if (-not $crt) { throw "No x64 MSVC runtime found under $vs" }
+          Copy-Item "$($crt.DirectoryName)\*.dll" -Destination "build\windows\x64\runner\Release\" -Force
+
+      - name: Pack the zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging\Periscope | Out-Null
+          Copy-Item build\windows\x64\runner\Release\* staging\Periscope\ -Recurse -Force
+          Compress-Archive -Path staging\Periscope -DestinationPath Periscope-windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Periscope-windows-x64
+          path: Periscope-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Periscope-windows-x64.zip
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true

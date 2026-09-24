@@ -90,6 +90,18 @@ class GithubRelease {
       return null;
     }
 
+    // Desktop: the AppImage for this machine's architecture on Linux, the
+    // portable zip on Windows (the shapes CI attaches to a release).
+    switch (abi) {
+      case Abi.linuxX64:
+        return pick((n) => n.endsWith('x86_64.appimage'));
+      case Abi.linuxArm64:
+        return pick((n) => n.endsWith('aarch64.appimage'));
+      case Abi.windowsX64:
+        return pick((n) => n.endsWith('.zip') && n.contains('windows'));
+      default:
+        break;
+    }
     final android =
         abi == Abi.androidArm64 ||
         abi == Abi.androidArm ||
@@ -119,10 +131,15 @@ class GithubRelease {
   }
 }
 
-/// Whether this install can update itself: on Android, by handing the new
-/// APK to the system installer. Desktop builds are not packaged for
-/// self-replacement yet, so they link to the release instead.
-bool get canSelfInstall => Platform.isAndroid;
+/// Whether this install can update itself: on Android by handing the new
+/// APK to the system installer, on Linux by replacing its own AppImage, and
+/// on Windows by replacing its own folder. A Linux build run any other way
+/// (from source, or a distribution package) links to the release instead.
+bool get canSelfInstall =>
+    Platform.isAndroid ||
+    Platform.isWindows ||
+    (Platform.isLinux &&
+        (Platform.environment['APPIMAGE']?.isNotEmpty ?? false));
 
 /// Headers for GitHub's API. It refuses requests without a User-Agent, and
 /// dart:io sends none on Windows.

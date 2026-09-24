@@ -1,0 +1,102 @@
+name: Linux
+
+# Builds the Linux AppImages (x86_64 and aarch64) with the Rust core, and
+# attaches them to the release on a v* tag. Ubuntu 24.04 for an older glibc
+# than a rolling distro, so the AppImage runs on more systems. aarch64 builds
+# on a native arm64 runner: Flutter cannot cross-compile Linux desktop.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Build version to stamp (e.g. 1.0.0-dev04)'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+
+jobs:
+  appimage:
+    name: AppImage (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config nasm libgtk-3-dev liblzma-dev \
+            libsecret-1-dev libjsoncpp-dev libasound2-dev patchelf wget file \
+            desktop-file-utils xvfb
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: ${{ matrix.arch }}
+
+      - name: Set up Flutter (x86_64)
+        if: matrix.arch == 'x86_64'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          cache: true
+
+      # subosito/flutter-action has no arm64 Linux SDK; the flutter tool
+      # bootstraps its own when installed from git.
+      - name: Set up Flutter (aarch64, from git)
+        if: matrix.arch == 'aarch64'
+        run: |
+          git clone --depth 1 -b 3.47.2 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" config --enable-linux-desktop
+          "$HOME/flutter/bin/flutter" precache --linux
+
+      - name: Build the AppImage
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          V="${{ inputs.version }}"
+          if [[ -z "$V" && "$GITHUB_REF_TYPE" == "tag" ]]; then V="${GITHUB_REF_NAME#v}"; fi
+          if [[ -n "$V" ]]; then
+            echo "Stamping version ${V}+${GITHUB_RUN_NUMBER}"
+            sed -i "s/^version: .*/version: ${V}+${GITHUB_RUN_NUMBER}/" pubspec.yaml
+          fi
+          flutter gen-l10n
+          ./tool/build_appimage.sh
+
+      - name: Smoke test (starts without crashing)
+        run: |
+          code=0
+          timeout 30 xvfb-run -a ./build/Periscope-${{ matrix.arch }}.AppImage --appimage-extract-and-run &>/tmp/smoke.log || code=$?
+          tail -20 /tmp/smoke.log || true
+          echo "exit=$code"
+          if [ "$code" = "139" ] || [ "$code" = "134" ] || [ "$code" = "127" ]; then
+            echo "::error::The AppImage crashed on start"; exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Periscope-${{ matrix.arch }}-AppImage
+          path: build/Periscope-${{ matrix.arch }}.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Attach to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/Periscope-${{ matrix.arch }}.AppImage
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true

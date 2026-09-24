@@ -1381,5 +1381,7 @@
   "hostsEmptyImport": "Import",
   "vncWrongPassword": "The VNC server didn't accept that password. Check it in Edit Host, then reconnect.",
   "vncNeedsPassword": "This VNC server needs a password. Add it in Edit Host, then reconnect.",
-  "vncUnsupportedSecurity": "This VNC server asks for a kind of sign-in Periscope doesn't support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there."
+  "vncUnsupportedSecurity": "This VNC server asks for a kind of sign-in Periscope doesn't support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there.",
+  "updateErrorNotAppImage": "This copy of Periscope isn't running as an AppImage, so it can't replace itself. Download the new version from the release page.",
+  "updateErrorWrongFile": "The download isn't a Periscope build for this computer. Your current version was kept."
 }

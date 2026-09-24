@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -28,8 +29,14 @@ Future<void> cleanUpdateArtifacts() async {
   } catch (_) {}
 }
 
-/// Downloads [asset] and hands it to the system installer, which asks the
-/// user to confirm (and, the first time, to allow installs from Periscope).
+/// Downloads [asset] and installs it.
+///
+/// Android: hands the APK to the system installer, which asks the user to
+/// confirm (and, the first time, to allow installs from Periscope). Linux:
+/// replaces the running AppImage and relaunches. Windows: a helper script
+/// waits for Periscope to exit, unpacks the new build over its folder and
+/// relaunches it, since Windows locks a running exe. The desktop paths do
+/// not return on success.
 ///
 /// [token] is needed only while the repository is private. [onProgress]
 /// reports 0 to 1. Throws a [StateError] with a readable reason on failure.
@@ -38,8 +45,14 @@ Future<void> downloadAndInstall(
   String? token,
   void Function(double progress)? onProgress,
 }) async {
+  if (Platform.isLinux) {
+    return _installAppImage(asset, token: token, onProgress: onProgress);
+  }
+  if (Platform.isWindows) {
+    return _installWindowsZip(asset, token: token, onProgress: onProgress);
+  }
   if (!Platform.isAndroid) {
-    throw UnsupportedError('In-app install is Android only for now.');
+    throw UnsupportedError('In-app install is not supported here.');
   }
   final file = await _apkFile();
   await _download(asset, file, token: token, onProgress: onProgress);
@@ -112,4 +125,109 @@ Future<void> _verify(File file, ReleaseAsset asset) async {
     } catch (_) {}
     throw StateError(tr.updateErrorIncomplete('$length', '${asset.size}'));
   }
+}
+
+/// Linux: the new AppImage goes beside the running one, is checked, and is
+/// renamed over it (the running process keeps the old file until it exits),
+/// then started in its place.
+Future<void> _installAppImage(
+  ReleaseAsset asset, {
+  String? token,
+  void Function(double)? onProgress,
+}) async {
+  final appImage = Platform.environment['APPIMAGE'];
+  if (appImage == null || appImage.isEmpty) {
+    throw StateError(tr.updateErrorNotAppImage);
+  }
+  final staged = File('$appImage.new');
+  await _download(asset, staged, token: token, onProgress: onProgress);
+  await _verify(staged, asset);
+  await _verifyElf(staged);
+  await Process.run('chmod', <String>['+x', staged.path]);
+  await staged.rename(appImage);
+  await Process.start(
+    appImage,
+    const <String>[],
+    mode: ProcessStartMode.detached,
+  );
+  exit(0);
+}
+
+/// Never renames a file over the running app unless it is an executable for
+/// this machine: a wrong-architecture AppImage would leave nothing to run.
+Future<void> _verifyElf(File file) async {
+  final head = <int>[];
+  await for (final chunk in file.openRead(0, 20)) {
+    head.addAll(chunk);
+  }
+  const emX8664 = 0x3E, emAarch64 = 0xB7;
+  final elf =
+      head.length >= 20 &&
+      head[0] == 0x7F &&
+      head[1] == 0x45 &&
+      head[2] == 0x4C &&
+      head[3] == 0x46;
+  final machine = elf ? head[18] | head[19] << 8 : -1;
+  final want = Abi.current() == Abi.linuxArm64 ? emAarch64 : emX8664;
+  if (machine != want) {
+    try {
+      await file.delete();
+    } catch (_) {}
+    throw StateError(tr.updateErrorWrongFile);
+  }
+}
+
+/// Windows: the zip is unpacked over the app folder by a helper that waits
+/// for this process to exit first, then relaunches. Each step is logged to
+/// periscope_update.log in the temp folder, for when something goes wrong.
+Future<void> _installWindowsZip(
+  ReleaseAsset asset, {
+  String? token,
+  void Function(double)? onProgress,
+}) async {
+  final appDir = File(Platform.resolvedExecutable).parent.path;
+  final exe = File(Platform.resolvedExecutable).uri.pathSegments.last;
+  final tmp = (await getTemporaryDirectory()).path;
+  final zip = File('$tmp\\periscope_update.zip');
+  final script = '$tmp\\periscope_update.ps1';
+  final extract = '$tmp\\periscope_update_extract';
+  final log = '$tmp\\periscope_update.log';
+  await _download(asset, zip, token: token, onProgress: onProgress);
+  await _verify(zip, asset);
+  await File(script).writeAsString('''
+\$log = '$log'
+function Log(\$m) { "[\$(Get-Date -Format o)] \$m" | Out-File -FilePath \$log -Append -Encoding utf8 }
+Log "waiting for PID $pid"
+\$n = 0
+while ((Get-Process -Id $pid -ErrorAction SilentlyContinue) -and (\$n -lt 200)) { Start-Sleep -Milliseconds 300; \$n++ }
+try {
+  if (Test-Path '$extract') { Remove-Item '$extract' -Recurse -Force }
+  Expand-Archive -Path '${zip.path}' -DestinationPath '$extract' -Force
+  \$src = Join-Path '$extract' 'Periscope'
+  if (-not (Test-Path \$src)) { \$src = '$extract' }
+  Copy-Item (Join-Path \$src '*') -Destination '$appDir' -Recurse -Force
+  Start-Process -FilePath (Join-Path '$appDir' '$exe') -WorkingDirectory '$appDir'
+  Log "done"
+} catch {
+  Log "ERROR: \$_"
+}
+Remove-Item '${zip.path}' -Force -ErrorAction SilentlyContinue
+Remove-Item '$extract' -Recurse -Force -ErrorAction SilentlyContinue
+''');
+  // Through `cmd /c start`, so the helper outlives this process and stays in
+  // the user's session (the relaunched window has to appear there).
+  await Process.start('cmd.exe', <String>[
+    '/c',
+    'start',
+    '',
+    'powershell',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-WindowStyle',
+    'Hidden',
+    '-File',
+    script,
+  ], mode: ProcessStartMode.detached);
+  exit(0);
 }
