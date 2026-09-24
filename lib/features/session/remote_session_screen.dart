@@ -107,6 +107,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   SSHClient? _jumpClient;
   ActiveForward? _jumpForward;
 
+  /// Bumped by every teardown. A connect that resumes after an await to find
+  /// it changed has been overtaken (the tab closed, say), and must release
+  /// what it made instead of attaching it to a screen that has moved on.
+  int _connectGeneration = 0;
+
   /// Set when the user has just trusted a certificate. Some servers give up
   /// on a client that takes a while to decide, so a failure right after is
   /// retried once, this time with the certificate already pinned.
@@ -300,6 +305,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Ends the current session and releases its texture.
   void _teardown() {
+    _connectGeneration++;
     // Let go of latched modifiers before the session goes, or a reconnect
     // would find Ctrl still held on the remote.
     _latch.sender = null;
@@ -330,7 +336,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Opens the tunnel for a host reached through an SSH host, and returns the
   /// local end to connect to; the host's own address when there is none.
   /// Null means the tunnel could not be opened and the reason is shown.
-  Future<(String, int)?> _route(Host host) async {
+  Future<(String, int)?> _route(Host host, int generation) async {
     final jumpId = host.jumpHostId;
     if (jumpId == null) return (host.address, host.port);
     final l = context.l10n;
@@ -347,7 +353,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _setStatus(l.sessionTunnelFailedHost(jump.label));
       return null;
     }
-    if (!mounted) {
+    if (!mounted || generation != _connectGeneration) {
       client.close();
       return null;
     }
@@ -361,6 +367,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           targetPort: host.port,
         ),
       );
+      if (!mounted || generation != _connectGeneration) {
+        unawaited(forward.close());
+        client.close();
+        return null;
+      }
       _jumpClient = client;
       _jumpForward = forward;
       return ('127.0.0.1', forward.boundPort);
@@ -451,6 +462,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   Future<void> _connect() async {
+    final generation = _connectGeneration;
+    bool overtaken() => !mounted || generation != _connectGeneration;
     final host = widget.host;
     final scope = AppScope.of(context);
     final desired = _desiredDesktop();
@@ -465,8 +478,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     final remote = _viewport.remote;
 
-    final route = await _route(host);
-    if (!mounted) return;
+    final route = await _route(host, generation);
+    if (overtaken()) return;
     if (route == null) {
       setState(() => _ended = true);
       return;
@@ -482,7 +495,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         width: remote.width.toInt(),
         height: remote.height.toInt(),
       );
-      if (!mounted) return;
+      if (overtaken()) {
+        unawaited(tex.disposeTexture(textureId: id));
+        return;
+      }
       final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
       _latch.sender = input.key;
       setState(() {
@@ -493,7 +509,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
       await _certificates.load();
-      if (!mounted) return;
+      // The texture is this screen's now; teardown releases it.
+      if (overtaken()) return;
       final request = rust.SessionRequest(
         protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
         host: address,

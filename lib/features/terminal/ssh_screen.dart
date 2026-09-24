@@ -95,7 +95,15 @@ class _SshScreenState extends State<SshScreen> {
       rows: _terminal.viewHeight,
     );
 
-    if (!mounted) return;
+    if (!mounted) {
+      // Closed while connecting: a session opened for nobody must not stay
+      // signed in on the server.
+      if (result is SshConnected) {
+        result.shell.close();
+        result.client.close();
+      }
+      return;
+    }
 
     switch (result) {
       case SshConnected(client: final client, shell: final shell):

@@ -75,6 +75,10 @@ class _FilesScreenState extends State<FilesScreen> {
     try {
       final browser = SftpBrowser(await client.sftp());
       final home = await browser.home();
+      if (!mounted) {
+        client.close();
+        return;
+      }
       _client = client;
       _browser = browser;
       await _open(home);
