@@ -1153,5 +1153,17 @@
   "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.",
   "settingsInputLog": "Show Input Log",
   "settingsInputLogBody": "Lists each key the phone sends, over the remote desktop, to work out a keyboard that misbehaves.",
-  "sessionInputLogEmpty": "Input log: type something."
+  "sessionInputLogEmpty": "Input log: type something.",
+  "wakeSetupTitle": "Wake-on-LAN for {host}",
+  "@wakeSetupTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeSetupIntro": "Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card's MAC address.",
+  "wakeSetupNeedsMac": "Enter the MAC address to wake this host.",
+  "wakeSetupSaveAndWake": "Save and Wake Now",
+  "wakeSetupNoRelays": "Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here."
 }

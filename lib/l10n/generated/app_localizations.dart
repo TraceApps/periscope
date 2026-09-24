@@ -3327,6 +3327,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Input log: type something.'**
   String get sessionInputLogEmpty;
+
+  /// No description provided for @wakeSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake-on-LAN for {host}'**
+  String wakeSetupTitle(String host);
+
+  /// No description provided for @wakeSetupIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card\'s MAC address.'**
+  String get wakeSetupIntro;
+
+  /// No description provided for @wakeSetupNeedsMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the MAC address to wake this host.'**
+  String get wakeSetupNeedsMac;
+
+  /// No description provided for @wakeSetupSaveAndWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and Wake Now'**
+  String get wakeSetupSaveAndWake;
+
+  /// No description provided for @wakeSetupNoRelays.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.'**
+  String get wakeSetupNoRelays;
 }
 
 class _AppLocalizationsDelegate

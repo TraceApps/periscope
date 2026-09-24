@@ -14,6 +14,7 @@ import '../../wake/wake_dialog.dart';
 import '../../wake/mac_lookup.dart';
 import '../../wake/wake_screen.dart';
 import '../../wake/wake_sender.dart';
+import '../../wake/wake_setup.dart';
 import 'host_editor.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -302,6 +303,13 @@ class _HostsScreenState extends State<HostsScreen> {
           ),
         );
       case HostAction.setUpWake:
+        final result = await showWakeSetup(context, host);
+        if (result == WakeSetupResult.savedAndWake && mounted) {
+          final updated = scope.hosts.hosts
+              .where((h) => h.id == host.id)
+              .firstOrNull;
+          if (updated != null) await _wake(updated);
+        }
       case HostAction.edit:
         if (await showHostEditor(context, existing: host)) {
           unawaited(_refresh());

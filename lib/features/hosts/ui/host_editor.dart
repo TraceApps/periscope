@@ -485,7 +485,7 @@ class _HostEditorState extends State<_HostEditor> {
         autocorrect: false,
         decoration: InputDecoration(
           labelText: l.editorMac,
-          hintText: '00:00:5e:00:53:11',
+          hintText: '00:11:22:33:44:55',
           helperText: l.editorMacHelp,
           helperMaxLines: 2,
         ),

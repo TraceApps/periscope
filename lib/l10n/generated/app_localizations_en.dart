@@ -1895,4 +1895,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionInputLogEmpty => 'Input log: type something.';
+
+  @override
+  String wakeSetupTitle(String host) {
+    return 'Wake-on-LAN for $host';
+  }
+
+  @override
+  String get wakeSetupIntro =>
+      'Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card\'s MAC address.';
+
+  @override
+  String get wakeSetupNeedsMac => 'Enter the MAC address to wake this host.';
+
+  @override
+  String get wakeSetupSaveAndWake => 'Save and Wake Now';
+
+  @override
+  String get wakeSetupNoRelays =>
+      'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.';
 }
