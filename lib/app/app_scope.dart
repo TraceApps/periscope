@@ -4,6 +4,7 @@ import '../core/settings/settings_store.dart';
 import '../features/hosts/data/host_store.dart';
 import '../features/hosts/data/reachability_probe.dart';
 import '../features/keys/key_store.dart';
+import '../features/tunnels/tunnel_manager.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 
@@ -21,6 +22,7 @@ class AppScope extends InheritedWidget {
     required this.probe,
     required this.wake,
     required this.keys,
+    required this.tunnels,
     required super.child,
     super.key,
   });
@@ -31,6 +33,7 @@ class AppScope extends InheritedWidget {
   final ReachabilityProbe probe;
   final WakeService wake;
   final KeyStore keys;
+  final TunnelManager tunnels;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -45,5 +48,6 @@ class AppScope extends InheritedWidget {
       vault != oldWidget.vault ||
       probe != oldWidget.probe ||
       wake != oldWidget.wake ||
-      keys != oldWidget.keys;
+      keys != oldWidget.keys ||
+      tunnels != oldWidget.tunnels;
 }

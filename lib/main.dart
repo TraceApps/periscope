@@ -9,6 +9,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/tunnels/tunnel_manager.dart';
 import 'features/vault/vault.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
       probe: const ReachabilityProbe(),
       wake: const WakeService(),
       keys: keys,
+      tunnels: TunnelManager(),
       child: const PeriscopeApp(),
     ),
   );

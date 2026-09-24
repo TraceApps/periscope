@@ -15,6 +15,8 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | SSH terminal with host key verification | Working |
 | SSH keys: generate, import, install on host | Working |
 | SFTP file browser: upload, download, rename, delete | Working |
+| SSH port forwarding: local, remote, SOCKS | Working |
+| VNC and RDP through an SSH host (Connect Through) | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
@@ -99,6 +101,23 @@ it can be read, diffed and backed up. Secrets live in the platform keychain.
 **Connected is not the same as working.** A session can complete a handshake,
 report success and never deliver a frame, so the session layer signals the first
 frame separately from connection state.
+
+## Test fixtures
+
+Three throwaway Docker servers back the end-to-end tests that need a real
+peer. Nothing in the normal test run needs Docker; these tests skip unless
+their environment variable is set.
+
+| Fixture | Used by | Run |
+|---|---|---|
+| `test/fixtures/sshd` | SSH keys, SFTP, port forwarding | `PERISCOPE_SSHD=127.0.0.1:2222` |
+| `rust/crates/periscope-vnc/tests/fixtures/vnc-colour` | VNC colour order, clipboard | `cargo test -p periscope-vnc -- --ignored` |
+| IronRDP's own server, in process | RDP everything | `cargo test -p periscope-rdp` |
+
+The SSH fixture enables `AllowTcpForwarding`, which Alpine's default
+`sshd_config` turns off. For the Connect Through test, put both containers on
+one Docker network, publish only sshd, and set
+`PERISCOPE_TUNNEL_TARGET=periscope-vnc-colour:5900`.
 
 ## Testing a session without the UI
 

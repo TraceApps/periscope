@@ -19,6 +19,8 @@ class HostTile extends StatefulWidget {
     required this.onWake,
     required this.onEdit,
     this.onFiles,
+    this.onTunnels,
+    this.activeTunnels = 0,
     super.key,
   });
 
@@ -30,6 +32,12 @@ class HostTile extends StatefulWidget {
 
   /// Opens the host's files. Only SSH hosts have any.
   final VoidCallback? onFiles;
+
+  /// Opens the host's port forwards. Only SSH hosts have any.
+  final VoidCallback? onTunnels;
+
+  /// How many forwards are running, shown on the button.
+  final int activeTunnels;
 
   @override
   State<HostTile> createState() => _HostTileState();
@@ -115,6 +123,21 @@ class _HostTileState extends State<HostTile> {
                         ],
                       ),
                     ),
+                    if (widget.onTunnels != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: Tk.s1),
+                        child: IconButton(
+                          tooltip: widget.activeTunnels == 0
+                              ? 'Port Forwards'
+                              : 'Port Forwards (${widget.activeTunnels} Running)',
+                          icon: Badge(
+                            isLabelVisible: widget.activeTunnels > 0,
+                            label: Text('${widget.activeTunnels}'),
+                            child: const Icon(Icons.alt_route, size: 20),
+                          ),
+                          onPressed: widget.onTunnels,
+                        ),
+                      ),
                     if (widget.onFiles != null)
                       Padding(
                         padding: const EdgeInsets.only(left: Tk.s1),

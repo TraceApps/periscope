@@ -40,6 +40,7 @@ class _HostEditorState extends State<_HostEditor> {
   late AuthMode _authMode;
   String? _sshKeyId;
   Resolution? _resolution;
+  String? _jumpHostId;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -55,6 +56,7 @@ class _HostEditorState extends State<_HostEditor> {
     _authMode = h?.authMode ?? AuthMode.auto;
     _sshKeyId = h?.sshKeyId;
     _resolution = h?.resolution;
+    _jumpHostId = h?.jumpHostId;
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
@@ -113,6 +115,7 @@ class _HostEditorState extends State<_HostEditor> {
         tags: tags,
         sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
         resolution: _protocol == Protocol.rdp ? _resolution : null,
+        jumpHostId: _protocol == Protocol.ssh ? null : _jumpHostId,
       );
       id = created.id;
     } else {
@@ -133,6 +136,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearSshKey: _protocol != Protocol.ssh || _sshKeyId == null,
           resolution: _protocol == Protocol.rdp ? _resolution : null,
           clearResolution: _protocol != Protocol.rdp || _resolution == null,
+          jumpHostId: _protocol == Protocol.ssh ? null : _jumpHostId,
+          clearJumpHost: _protocol == Protocol.ssh || _jumpHostId == null,
         ),
       );
     }
@@ -300,6 +305,16 @@ class _HostEditorState extends State<_HostEditor> {
                     onChanged: (id) => setState(() => _sshKeyId = id),
                   ),
                 ],
+                if (_protocol != Protocol.ssh) ...<Widget>[
+                  const SizedBox(height: Tk.s4),
+                  _Label(text: 'Connect Through'),
+                  const SizedBox(height: Tk.s2),
+                  _JumpPicker(
+                    value: _jumpHostId,
+                    excludeId: widget.existing?.id,
+                    onChanged: (id) => setState(() => _jumpHostId = id),
+                  ),
+                ],
                 if (_protocol == Protocol.rdp) ...<Widget>[
                   const SizedBox(height: Tk.s4),
                   _Label(text: 'Authentication'),
@@ -450,6 +465,53 @@ class _KeyPicker extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Picks an SSH host to tunnel through, or none.
+class _JumpPicker extends StatelessWidget {
+  const _JumpPicker({
+    required this.value,
+    required this.onChanged,
+    this.excludeId,
+  });
+
+  final String? value;
+  final String? excludeId;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final ssh = AppScope.of(context).hosts.hosts
+        .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
+        .toList();
+    final current = ssh.any((h) => h.id == value) ? value : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        DropdownButtonFormField<String?>(
+          initialValue: current,
+          items: <DropdownMenuItem<String?>>[
+            const DropdownMenuItem<String?>(child: Text('Direct')),
+            for (final h in ssh)
+              DropdownMenuItem<String?>(
+                value: h.id,
+                child: Text('${h.label} (SSH)'),
+              ),
+          ],
+          onChanged: onChanged,
+        ),
+        const SizedBox(height: Tk.s1),
+        Text(
+          ssh.isEmpty
+              ? 'Add an SSH host to tunnel through, for servers that only '
+                    'listen on localhost or sit behind a bastion.'
+              : 'Tunnelled through SSH: the address is resolved from that '
+                    'host, so localhost means the SSH host itself.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }

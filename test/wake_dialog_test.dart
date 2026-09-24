@@ -9,6 +9,7 @@ import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/features/wake/wake_dialog.dart';
 import 'package:periscope/features/wake/wake_service.dart';
@@ -20,7 +21,7 @@ class _Probe extends ReachabilityProbe {
   int calls = 0;
 
   @override
-  Future<Reachability> probe(Host host) async =>
+  Future<Reachability> probe(Host host, {Host? via}) async =>
       ++calls >= upAfter ? Reachability.reachable : Reachability.sleeping;
 }
 
@@ -63,6 +64,7 @@ void main() {
         probe: probe,
         wake: wake,
         keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
         child: MaterialApp(
           theme: buildTheme(Brightness.dark),
           home: Builder(

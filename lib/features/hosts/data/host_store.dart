@@ -84,6 +84,7 @@ class HostStore extends ChangeNotifier {
     List<String> tags = const <String>[],
     String? sshKeyId,
     Resolution? resolution,
+    String? jumpHostId,
   }) async {
     final host = Host(
       id: _uuid.v4(),
@@ -97,6 +98,7 @@ class HostStore extends ChangeNotifier {
       tags: tags,
       sshKeyId: sshKeyId,
       resolution: resolution,
+      jumpHostId: jumpHostId,
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();

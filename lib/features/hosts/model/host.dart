@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../tunnels/port_forward.dart';
+
 /// Protocols Periscope can open a session with.
 ///
 /// Ordered by how much of the app they exercise, which is also the build
@@ -72,6 +74,8 @@ class Host {
     this.lastConnected,
     this.sshKeyId,
     this.resolution,
+    this.jumpHostId,
+    this.forwards = const <PortForward>[],
   });
 
   final String id;
@@ -98,6 +102,13 @@ class Host {
   /// follow it as it changes.
   final Resolution? resolution;
 
+  /// An SSH host to tunnel this VNC or RDP connection through, for servers
+  /// that only listen on localhost or sit behind a bastion.
+  final String? jumpHostId;
+
+  /// Port forwards saved on an SSH host.
+  final List<PortForward> forwards;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -119,6 +130,9 @@ class Host {
     String? sshKeyId,
     Resolution? resolution,
     bool clearResolution = false,
+    String? jumpHostId,
+    bool clearJumpHost = false,
+    List<PortForward>? forwards,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -136,6 +150,8 @@ class Host {
       lastConnected: lastConnected ?? this.lastConnected,
       sshKeyId: clearSshKey ? null : (sshKeyId ?? this.sshKeyId),
       resolution: clearResolution ? null : (resolution ?? this.resolution),
+      jumpHostId: clearJumpHost ? null : (jumpHostId ?? this.jumpHostId),
+      forwards: forwards ?? this.forwards,
     );
   }
 
@@ -152,6 +168,8 @@ class Host {
     'lastConnected': lastConnected?.toIso8601String(),
     'sshKeyId': sshKeyId,
     'resolution': resolution?.toString(),
+    'jumpHostId': jumpHostId,
+    'forwards': <Object?>[for (final f in forwards) f.toJson()],
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -172,6 +190,12 @@ class Host {
       },
       sshKeyId: json['sshKeyId'] as String?,
       resolution: Resolution.tryParse(json['resolution'] as String?),
+      jumpHostId: json['jumpHostId'] as String?,
+      forwards: <PortForward>[
+        for (final raw
+            in (json['forwards'] as List<Object?>?) ?? const <Object?>[])
+          ?PortForward.fromJson(raw),
+      ],
     );
   }
 

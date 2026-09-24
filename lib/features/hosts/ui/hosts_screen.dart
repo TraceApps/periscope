@@ -9,6 +9,7 @@ import '../model/host.dart';
 import '../../session/remote_session_screen.dart';
 import '../../files/files_screen.dart';
 import '../../terminal/ssh_screen.dart';
+import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
 import 'host_tile.dart';
@@ -139,7 +140,13 @@ class _HostsScreenState extends State<HostsScreen> {
   /// if the user gave up waiting.
   Future<bool> _ensureAwake(Host host) async {
     final scope = AppScope.of(context);
-    if (!host.canWake || !scope.settings.wakeOnConnect) return true;
+    // Waking goes to the host itself, which a tunnelled host cannot be
+    // reached by directly.
+    if (!host.canWake ||
+        !scope.settings.wakeOnConnect ||
+        host.jumpHostId != null) {
+      return true;
+    }
     // Trust a fresh "reachable"; anything else is worth a quick look, since
     // a probe of a host that is up returns in milliseconds.
     if (_status[host.id] == Reachability.reachable) return true;
@@ -241,7 +248,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: scope.hosts,
+        listenable: Listenable.merge(<Listenable>[scope.hosts, scope.tunnels]),
         builder: (context, _) {
           if (!scope.hosts.isLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -317,6 +324,17 @@ class _HostsScreenState extends State<HostsScreen> {
                                   onFiles: host.protocol == Protocol.ssh
                                       ? () => _openFiles(host)
                                       : null,
+                                  onTunnels: host.protocol == Protocol.ssh
+                                      ? () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                TunnelsScreen(hostId: host.id),
+                                          ),
+                                        )
+                                      : null,
+                                  activeTunnels: scope.tunnels.activeCount(
+                                    host,
+                                  ),
                                   onEdit: () async {
                                     if (await showHostEditor(
                                       context,

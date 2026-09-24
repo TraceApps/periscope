@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,8 @@ import '../../src/rust/api/texture.dart' as tex;
 import '../../src/rust/api/vnc.dart' as vnc;
 import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
+import '../terminal/ssh_connect_flow.dart';
+import '../tunnels/port_forward.dart';
 import 'clipboard_sync.dart';
 import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
@@ -69,6 +72,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _ended = false;
 
   final KnownHosts _certificates = KnownHosts.certificates();
+
+  /// The SSH tunnel carrying this session, when the host is reached through
+  /// another one.
+  SSHClient? _jumpClient;
+  ActiveForward? _jumpForward;
 
   /// Set when the user has just trusted a certificate. Some servers give up
   /// on a client that takes a while to decide, so a failure right after is
@@ -247,6 +255,52 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _textureId = null;
     _input = null;
+    unawaited(_jumpForward?.close());
+    _jumpForward = null;
+    _jumpClient?.close();
+    _jumpClient = null;
+  }
+
+  /// Opens the tunnel for a host reached through an SSH host, and returns the
+  /// local end to connect to; the host's own address when there is none.
+  /// Null means the tunnel could not be opened and the reason is shown.
+  Future<(String, int)?> _route(Host host) async {
+    final jumpId = host.jumpHostId;
+    if (jumpId == null) return (host.address, host.port);
+    final hosts = AppScope.of(context).hosts.hosts;
+    final jump = hosts.where((h) => h.id == jumpId).firstOrNull;
+    if (jump == null) {
+      _setStatus('The SSH host this connects through has been deleted.');
+      return null;
+    }
+    _setStatus('Opening a tunnel through ${jump.label}');
+    final client = await openSshClient(context, jump);
+    if (client == null) {
+      _setStatus('Could not open the tunnel through ${jump.label}.');
+      return null;
+    }
+    if (!mounted) {
+      client.close();
+      return null;
+    }
+    try {
+      final forward = await ActiveForward.start(
+        client,
+        PortForward(
+          kind: ForwardKind.local,
+          listenPort: 0,
+          targetHost: host.address,
+          targetPort: host.port,
+        ),
+      );
+      _jumpClient = client;
+      _jumpForward = forward;
+      return ('127.0.0.1', forward.boundPort);
+    } catch (e) {
+      client.close();
+      _setStatus('Could not open the tunnel: $e');
+      return null;
+    }
   }
 
   void _reconnect() {
@@ -274,6 +328,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     final remote = _viewport.remote;
 
+    final route = await _route(host);
+    if (!mounted) return;
+    if (route == null) {
+      setState(() => _ended = true);
+      return;
+    }
+    final (address, port) = route;
+
     try {
       final handle = await EngineContext.instance.getEngineHandle();
       // The texture starts at a provisional size; the server tells us the real
@@ -297,8 +359,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!mounted) return;
       final request = rust.SessionRequest(
         protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
-        host: host.address,
-        port: host.port,
+        host: address,
+        port: port,
         // VNC authentication is password-only in the common case, but the
         // engine requires a username, so fall back to a placeholder rather
         // than failing validation for a field the protocol ignores.
