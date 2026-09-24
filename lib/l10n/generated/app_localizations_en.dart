@@ -651,4 +651,265 @@ class AppLocalizationsEn extends AppLocalizations {
   String timeDaysAgo(int count) {
     return '${count}d ago';
   }
+
+  @override
+  String get sessionStageTunnel => 'Opening a tunnel';
+
+  @override
+  String get sessionStageConnecting => 'Connecting';
+
+  @override
+  String get sessionStageVerifying =>
+      'Waiting for you to check the certificate';
+
+  @override
+  String get sessionStageSigningIn => 'Signing in';
+
+  @override
+  String get sessionStageFirstPicture => 'Waiting for the first picture';
+
+  @override
+  String get sessionStageReconnecting => 'Reconnecting';
+
+  @override
+  String get sessionStageEnded => 'Disconnected';
+
+  @override
+  String get sessionStepConnect => 'Connect';
+
+  @override
+  String get sessionStepSignIn => 'Sign In';
+
+  @override
+  String get sessionStepPicture => 'Picture';
+
+  @override
+  String get sessionEditHost => 'Edit Host';
+
+  @override
+  String get sessionReconnect => 'Reconnect';
+
+  @override
+  String get sessionClosedByServer => 'The connection was closed.';
+
+  @override
+  String get sessionCertRejected =>
+      'Certificate not trusted. Nothing was sent to the server.';
+
+  @override
+  String get sessionTouchTrackpad => 'Touch Mode: Trackpad';
+
+  @override
+  String get sessionTouchDirect => 'Touch Mode: Direct';
+
+  @override
+  String get sessionMonitors => 'Monitors';
+
+  @override
+  String get sessionAllMonitors => 'All Monitors';
+
+  @override
+  String get sessionActualSize => 'Actual Size';
+
+  @override
+  String get sessionFitToWindow => 'Fit to Window';
+
+  @override
+  String get keyBarShowKeyboard => 'Show Keyboard';
+
+  @override
+  String get keyBarHideKeyboard => 'Hide Keyboard';
+
+  @override
+  String get sessionShowKeys => 'Show Special Keys';
+
+  @override
+  String get sessionHideKeys => 'Hide Special Keys';
+
+  @override
+  String get sessionCtrlAltDel => 'Send Ctrl+Alt+Del';
+
+  @override
+  String get sessionTypeClipboard => 'Type Clipboard Text';
+
+  @override
+  String get sessionSaveScreenshot => 'Save Screenshot';
+
+  @override
+  String get sessionShowToolbar => 'Show Toolbar';
+
+  @override
+  String get sessionInfoTitle => 'Session Info';
+
+  @override
+  String get sessionInfoProtocol => 'Protocol';
+
+  @override
+  String get sessionInfoAddress => 'Address';
+
+  @override
+  String get sessionInfoThrough => 'Through';
+
+  @override
+  String get sessionInfoResolution => 'Resolution';
+
+  @override
+  String get sessionInfoZoom => 'Zoom';
+
+  @override
+  String get sessionInfoSecurity => 'Security';
+
+  @override
+  String get sessionInfoRdpTls =>
+      'TLS, certificate checked against the one you trusted';
+
+  @override
+  String get sessionInfoVncPlain =>
+      'Not encrypted. VNC sends the picture and your keystrokes in the clear; on an untrusted network, connect through an SSH host.';
+
+  @override
+  String get sessionInfoVncTunnelled => 'Encrypted by the SSH tunnel';
+
+  @override
+  String get sessionTunnelHostGone =>
+      'The SSH host this connects through has been deleted.';
+
+  @override
+  String get sessionNoClipboardText => 'The clipboard has no text to type.';
+
+  @override
+  String sessionEndedTitle(String host) {
+    return 'Disconnected from $host';
+  }
+
+  @override
+  String sessionReconnectingIn(int seconds, int attempt, int max) {
+    return 'Connection lost. Reconnecting in ${seconds}s ($attempt of $max)';
+  }
+
+  @override
+  String sessionScreenshotSaved(String where) {
+    return 'Screenshot saved to $where';
+  }
+
+  @override
+  String sessionScreenshotFailed(String error) {
+    return 'Could not save the screenshot: $error';
+  }
+
+  @override
+  String sessionMonitor(int number, String size) {
+    return 'Monitor $number  ·  $size';
+  }
+
+  @override
+  String sessionTunnelOpening(String host) {
+    return 'Opening a tunnel through $host';
+  }
+
+  @override
+  String sessionTunnelFailedHost(String host) {
+    return 'Could not open the tunnel through $host.';
+  }
+
+  @override
+  String sessionTunnelFailed(String error) {
+    return 'Could not open the tunnel: $error';
+  }
+
+  @override
+  String certFirstBody(String endpoint) {
+    return 'This is the first connection to $endpoint. Remote desktop servers usually sign their own certificates, so check this fingerprint against the one on the host before trusting it. Nothing has been sent to the server yet.';
+  }
+
+  @override
+  String certChangedBody(String endpoint) {
+    return 'The certificate for $endpoint is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.';
+  }
+
+  @override
+  String keyCapFunction(int number) {
+    return 'F$number';
+  }
+
+  @override
+  String get certPreviousFingerprint => 'Previous Fingerprint';
+
+  @override
+  String get certFingerprint => 'SHA-256 Fingerprint';
+
+  @override
+  String get certNewFingerprint => 'New Fingerprint';
+
+  @override
+  String get certSubject => 'Subject';
+
+  @override
+  String get certIssuer => 'Issuer';
+
+  @override
+  String get certExpires => 'Expires';
+
+  @override
+  String get certVerifyTitle => 'Verify Certificate';
+
+  @override
+  String get certChangedTitle => 'Certificate Changed';
+
+  @override
+  String get certTrustAndConnect => 'Trust and Connect';
+
+  @override
+  String get certTrustNew => 'Trust New Certificate';
+
+  @override
+  String get keyCapEsc => 'Esc';
+
+  @override
+  String get keyCapTab => 'Tab';
+
+  @override
+  String get keyCapCtrl => 'Ctrl';
+
+  @override
+  String get keyCapAlt => 'Alt';
+
+  @override
+  String get keyCapShift => 'Shift';
+
+  @override
+  String get keyLeft => 'Left';
+
+  @override
+  String get keyUp => 'Up';
+
+  @override
+  String get keyDown => 'Down';
+
+  @override
+  String get keyRight => 'Right';
+
+  @override
+  String get keyCapHome => 'Home';
+
+  @override
+  String get keyCapEnd => 'End';
+
+  @override
+  String get keyCapPageUp => 'PgUp';
+
+  @override
+  String get keyCapPageDown => 'PgDn';
+
+  @override
+  String get keyCapInsert => 'Ins';
+
+  @override
+  String get keyCapDelete => 'Del';
+
+  @override
+  String get keyCapPrintScreen => 'PrtSc';
+
+  @override
+  String get keyCapCtrlAltDel => 'Ctrl+Alt+Del';
 }

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:io' show Platform;
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/gestures.dart';
@@ -32,6 +31,15 @@ import 'view/desktop_view.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
 import 'widgets/soft_keyboard.dart';
+
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../../l10n/l10n.dart';
+import '../files/downloads.dart';
+import '../hosts/ui/host_editor.dart';
+import 'widgets/session_overlay.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -74,6 +82,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// The session has ended, one way or another, and can be reconnected.
   bool _ended = false;
+
+  /// Where connecting has got to, while there is no picture.
+  SessionStage _pendingStage = SessionStage.connecting;
+
+  SessionStage get _stage => _hasFrame
+      ? SessionStage.live
+      : _ended
+      ? SessionStage.ended
+      : _pendingStage;
+
+  /// The floating toolbar: shown while there is no picture, when the pointer
+  /// reaches the top edge, or on a tap of its handle; hidden again after a
+  /// few idle seconds so the desktop gets the whole window.
+  bool _chromeVisible = true;
+  bool _toolbarHovered = false;
+  Timer? _chromeTimer;
 
   final KnownHosts _certificates = KnownHosts.certificates();
 
@@ -255,6 +279,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _resizeDebounce?.cancel();
     _reconnectTimer?.cancel();
     _previewTimer?.cancel();
+    _chromeTimer?.cancel();
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
@@ -305,16 +330,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<(String, int)?> _route(Host host) async {
     final jumpId = host.jumpHostId;
     if (jumpId == null) return (host.address, host.port);
+    final l = context.l10n;
     final hosts = AppScope.of(context).hosts.hosts;
     final jump = hosts.where((h) => h.id == jumpId).firstOrNull;
     if (jump == null) {
-      _setStatus('The SSH host this connects through has been deleted.');
+      _setStatus(l.sessionTunnelHostGone);
       return null;
     }
-    _setStatus('Opening a tunnel through ${jump.label}');
+    _pendingStage = SessionStage.tunnel;
+    _setStatus(l.sessionTunnelOpening(jump.label));
     final client = await openSshClient(context, jump);
     if (client == null) {
-      _setStatus('Could not open the tunnel through ${jump.label}.');
+      _setStatus(l.sessionTunnelFailedHost(jump.label));
       return null;
     }
     if (!mounted) {
@@ -336,7 +363,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       return ('127.0.0.1', forward.boundPort);
     } catch (e) {
       client.close();
-      _setStatus('Could not open the tunnel: $e');
+      _setStatus(l.sessionTunnelFailed('$e'));
       return null;
     }
   }
@@ -369,9 +396,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final wait = Duration(seconds: 1 << _reconnectAttempts);
     setState(() {
       _hasFrame = false;
-      _status =
-          'Connection lost. Reconnecting in ${wait.inSeconds}s '
-          '($_reconnectAttempts of $_maxReconnects)';
+      _pendingStage = SessionStage.reconnecting;
+      _status = context.l10n.sessionReconnectingIn(
+        wait.inSeconds,
+        _reconnectAttempts,
+        _maxReconnects,
+      );
     });
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(wait, () {
@@ -411,6 +441,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     setState(() {
       _hasFrame = false;
       _ended = false;
+      _pendingStage = SessionStage.connecting;
       _status = 'Connecting';
     });
     unawaited(_connect());
@@ -505,6 +536,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<void> _onCertificate(rust.BridgeEvent_Certificate cert) async {
     final id = _textureId;
     if (id == null) return;
+    _pendingStage = SessionStage.verifying;
     _setStatus('Verifying certificate');
     if (widget.autoTrustCertificate) {
       debugPrint('SESSIONCERT trusted ${cert.sha256} ${cert.subject}');
@@ -514,31 +546,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final previous = cert.previous;
     final details = <(String, String)>[
       if (previous != null)
-        ('Previous Fingerprint', formatFingerprint(previous)),
+        (context.l10n.certPreviousFingerprint, formatFingerprint(previous)),
       (
-        previous == null ? 'SHA-256 Fingerprint' : 'New Fingerprint',
+        previous == null
+            ? context.l10n.certFingerprint
+            : context.l10n.certNewFingerprint,
         formatFingerprint(cert.sha256),
       ),
-      ('Subject', cert.subject),
-      if (cert.issuer != cert.subject) ('Issuer', cert.issuer),
-      ('Expires', cert.notAfter),
+      (context.l10n.certSubject, cert.subject),
+      if (cert.issuer != cert.subject) (context.l10n.certIssuer, cert.issuer),
+      (context.l10n.certExpires, cert.notAfter),
     ];
     final trusted = await showTrustDialog(
       context,
-      title: previous == null ? 'Verify Certificate' : 'Certificate Changed',
+      title: previous == null
+          ? context.l10n.certVerifyTitle
+          : context.l10n.certChangedTitle,
       body: previous == null
-          ? 'This is the first connection to $_endpoint. Remote desktop '
-                'servers usually sign their own certificates, so check this '
-                'fingerprint against the one on the host before trusting it. '
-                'Nothing has been sent to the server yet.'
-          : 'The certificate for $_endpoint is not the one trusted before. '
-                'Servers sometimes renew their certificates, and someone '
-                'intercepting the connection would also present a different '
-                'one. Only trust it if you know why it changed.',
+          ? context.l10n.certFirstBody(_endpoint)
+          : context.l10n.certChangedBody(_endpoint),
       details: details,
       acceptLabel: previous == null
-          ? 'Trust and Connect'
-          : 'Trust New Certificate',
+          ? context.l10n.certTrustAndConnect
+          : context.l10n.certTrustNew,
       danger: previous != null,
     );
     if (!mounted || _textureId != id) return;
@@ -572,11 +602,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!mounted) return;
     switch (event) {
       case rust.BridgeEvent_Connecting():
+        _pendingStage = SessionStage.connecting;
         _setStatus('Connecting');
       case rust.BridgeEvent_Authenticating():
+        _pendingStage = SessionStage.signingIn;
         _setStatus('Authenticating');
       case rust.BridgeEvent_Connected(:final width, :final height):
         setState(() {
+          _pendingStage = SessionStage.firstPicture;
           _status = 'Connected';
           _setRemoteSize(width, height);
         });
@@ -591,6 +624,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _hasFrame = true;
           _status = 'Connected';
         });
+        _pokeChrome();
         if (!_scalingApplied) {
           _scalingApplied = true;
           WidgetsBinding.instance.addPostFrameCallback(
@@ -618,11 +652,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         _clipPoll?.cancel();
         _clipPoll = null;
-        if (_maybeReconnect(reason ?? 'The connection closed')) return;
+        if (_maybeReconnect(reason ?? context.l10n.sessionClosedByServer)) {
+          return;
+        }
         setState(() {
           _hasFrame = false;
           _ended = true;
-          _status = reason == null ? 'Disconnected' : 'Disconnected: $reason';
+          _status = reason ?? context.l10n.sessionClosedByServer;
         });
       case rust.BridgeEvent_Error(:final message):
         if (_retryAfterTrust) {
@@ -637,7 +673,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _hasFrame = false;
           _ended = true;
           _status = message == 'certificate not trusted'
-              ? 'Certificate not trusted. Nothing was sent to the server.'
+              ? context.l10n.sessionCertRejected
               : message;
         });
       case final rust.BridgeEvent_Certificate cert:
@@ -685,6 +721,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   void _mouseMove(Offset local) {
     _mouseAt.value = local;
+    // Reaching for the top edge is how the toolbar is asked for.
+    if (local.dy < 36) _pokeChrome();
     final input = _input;
     if (input == null) return;
     if (!_viewport.isFitted && _monitorShown == null) {
@@ -894,11 +932,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (!mounted) return;
         if (text == null || text.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('The clipboard has no text to type.')),
+            SnackBar(content: Text(context.l10n.sessionNoClipboardText)),
           );
           return;
         }
         _typeText(text);
+      case _SessionAction.screenshot:
+        await _saveScreenshot();
+      case _SessionAction.info:
+        await _showSessionInfo();
       case _SessionAction.disconnect:
         closeSession(context);
     }
@@ -970,136 +1012,382 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     });
   }
 
+  /// Shows the toolbar, and hides it again after a few idle seconds once
+  /// there is a picture to give the room back to.
+  void _pokeChrome() {
+    if (!mounted) return;
+    if (!_chromeVisible) setState(() => _chromeVisible = true);
+    _chromeTimer?.cancel();
+    _chromeTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted || _toolbarHovered || !_hasFrame) return;
+      setState(() => _chromeVisible = false);
+    });
+  }
+
+  Future<void> _saveScreenshot() async {
+    final id = _textureId;
+    if (id == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    try {
+      final shot = await tex.snapshotTexture(textureId: id, maxWidth: 8192);
+      if (shot == null) return;
+      final png = await PreviewStore.encodePng(
+        shot.width,
+        shot.height,
+        shot.rgba,
+      );
+      if (png == null) return;
+      final dir = await getTemporaryDirectory();
+      final temp = File(
+        '${dir.path}${Platform.pathSeparator}periscope-shot-${DateTime.now().microsecondsSinceEpoch}.png',
+      );
+      await temp.writeAsBytes(png, flush: true);
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .substring(0, 19)
+          .replaceAll(':', '-');
+      final where = await saveDownload(temp, '${widget.host.label} $stamp.png');
+      if (where != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.sessionScreenshotSaved(where))),
+        );
+      }
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.sessionScreenshotFailed('$e'))),
+      );
+    }
+  }
+
+  Future<void> _showSessionInfo() async {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final host = widget.host;
+    final hosts = AppScope.of(context).hosts.hosts;
+    final jump = host.jumpHostId == null
+        ? null
+        : hosts.where((h) => h.id == host.jumpHostId).firstOrNull;
+    final r = _viewport.remote;
+    final rows = <(String, String)>[
+      (l.sessionInfoProtocol, host.protocol.label),
+      (l.sessionInfoAddress, host.endpoint),
+      if (jump != null) (l.sessionInfoThrough, jump.label),
+      (l.sessionInfoResolution, '${r.width.round()} × ${r.height.round()}'),
+      (
+        l.sessionInfoZoom,
+        '${(_viewport.scale * MediaQuery.devicePixelRatioOf(context) * 100).round()}%',
+      ),
+      (
+        l.sessionInfoSecurity,
+        _isVnc
+            ? (jump != null ? l.sessionInfoVncTunnelled : l.sessionInfoVncPlain)
+            : l.sessionInfoRdpTls,
+      ),
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.sessionInfoTitle),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final (k, v) in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      SizedBox(
+                        width: 110,
+                        child: Text(
+                          k,
+                          style: Theme.of(ctx).textTheme.labelMedium,
+                        ),
+                      ),
+                      Expanded(
+                        child: SelectableText(
+                          v,
+                          style:
+                              k == l.sessionInfoSecurity &&
+                                  _isVnc &&
+                                  jump == null
+                              ? Theme.of(ctx).textTheme.bodyMedium
+                                    ?.copyWith(color: c.sleeping)
+                              : monoStyle(
+                                  ctx,
+                                  size: 12.5,
+                                  color: c.textPrimary,
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l.commonClose),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _toolbarActions(BuildContext context, TouchMode touchMode) {
+    final l = context.l10n;
+    return <Widget>[
+      if (_isTouchPlatform)
+        IconButton(
+          tooltip: touchMode == TouchMode.trackpad
+              ? l.sessionTouchTrackpad
+              : l.sessionTouchDirect,
+          icon: Icon(
+            touchMode == TouchMode.trackpad
+                ? Icons.mouse_outlined
+                : Icons.touch_app_outlined,
+          ),
+          onPressed: _toggleTouchMode,
+        ),
+      if (_monitors.length > 1)
+        PopupMenuButton<int>(
+          tooltip: l.sessionMonitors,
+          icon: Icon(
+            _monitorShown == null
+                ? Icons.desktop_windows_outlined
+                : Icons.monitor_outlined,
+          ),
+          onSelected: (i) => _showMonitor(i < 0 ? null : i),
+          itemBuilder: (_) => <PopupMenuEntry<int>>[
+            CheckedPopupMenuItem<int>(
+              value: -1,
+              checked: _monitorShown == null,
+              child: Text(l.sessionAllMonitors),
+            ),
+            for (var i = 0; i < _monitors.length; i++)
+              CheckedPopupMenuItem<int>(
+                value: i,
+                checked: _monitorShown == i,
+                child: Text(
+                  l.sessionMonitor(
+                    i + 1,
+                    '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      IconButton(
+        tooltip: _viewport.isFitted
+            ? l.sessionActualSize
+            : l.sessionFitToWindow,
+        icon: Icon(
+          _viewport.isFitted
+              ? Icons.zoom_in_map_outlined
+              : Icons.fit_screen_outlined,
+        ),
+        onPressed: _hasFrame ? _toggleZoom : null,
+      ),
+      if (_isTouchPlatform)
+        IconButton(
+          tooltip: _softKeyboardUp
+              ? l.keyBarHideKeyboard
+              : l.keyBarShowKeyboard,
+          icon: Icon(
+            _softKeyboardUp
+                ? Icons.keyboard_hide_outlined
+                : Icons.keyboard_outlined,
+          ),
+          onPressed: _toggleSoftKeyboard,
+        ),
+      IconButton(
+        tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
+        isSelected: _keysVisible,
+        icon: const Icon(Icons.keyboard_command_key),
+        onPressed: () => setState(() => _keysVisible = !_keysVisible),
+      ),
+      PopupMenuButton<_SessionAction>(
+        tooltip: l.commonMore,
+        enabled: _hasFrame,
+        onOpened: () => _toolbarHovered = true,
+        onCanceled: () => _toolbarHovered = false,
+        onSelected: (a) {
+          _toolbarHovered = false;
+          unawaited(_onAction(a));
+        },
+        itemBuilder: (_) {
+          PopupMenuItem<_SessionAction> item(
+            _SessionAction a,
+            IconData icon,
+            String label,
+          ) => PopupMenuItem<_SessionAction>(
+            value: a,
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: 18),
+                const SizedBox(width: Tk.s3),
+                Text(label),
+              ],
+            ),
+          );
+          return <PopupMenuEntry<_SessionAction>>[
+            item(
+              _SessionAction.ctrlAltDel,
+              Icons.keyboard_alt_outlined,
+              l.sessionCtrlAltDel,
+            ),
+            item(
+              _SessionAction.typeClipboard,
+              Icons.content_paste_go_outlined,
+              l.sessionTypeClipboard,
+            ),
+            item(
+              _SessionAction.screenshot,
+              Icons.photo_camera_outlined,
+              l.sessionSaveScreenshot,
+            ),
+            item(_SessionAction.info, Icons.info_outline, l.sessionInfoTitle),
+            const PopupMenuDivider(),
+            item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
+          ];
+        },
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
+    final l = context.l10n;
     final id = _textureId;
     final touchMode = AppScope.of(context).settings.touchMode;
+    final stage = _stage;
+    final showChrome = _chromeVisible || stage != SessionStage.live;
+    final top = MediaQuery.paddingOf(context).top + Tk.s2;
+    final motion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : Tk.medium;
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: c.canvas,
-        titleSpacing: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(widget.host.label, overflow: TextOverflow.ellipsis),
-            Row(
+      body: Column(
+        children: <Widget>[
+          Expanded(
+            child: Stack(
               children: <Widget>[
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _hasFrame ? c.reachable : c.sleeping,
+                if (id != null)
+                  Positioned.fill(child: _desktop(context, id, touchMode)),
+                if (stage != SessionStage.live)
+                  Positioned.fill(
+                    child: SessionStateOverlay(
+                      stage: stage,
+                      hostLabel: widget.host.label,
+                      endpoint: widget.host.endpoint,
+                      detail: _status,
+                      onReconnect: _reconnect,
+                      onClose: () => closeSession(context),
+                      onEdit: widget.host.id.isEmpty
+                          ? null
+                          : () async {
+                              final latest = AppScope.of(context).hosts.hosts
+                                  .where((h) => h.id == widget.host.id)
+                                  .firstOrNull;
+                              if (latest != null) {
+                                await showHostEditor(context, existing: latest);
+                              }
+                            },
+                    ),
                   ),
-                ),
-                const SizedBox(width: Tk.s2),
-                Flexible(
-                  child: Text(
-                    _hasFrame ? widget.host.endpoint : _status,
-                    overflow: TextOverflow.ellipsis,
-                    style: monoStyle(context, size: 11, color: c.textFaint),
+                if (stage == SessionStage.live)
+                  Positioned(
+                    top: top,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: IgnorePointer(
+                        ignoring: !showChrome,
+                        child: AnimatedSlide(
+                          duration: motion,
+                          curve: Tk.ease,
+                          offset: showChrome
+                              ? Offset.zero
+                              : const Offset(0, -1.6),
+                          child: AnimatedOpacity(
+                            duration: motion,
+                            opacity: showChrome ? 1 : 0,
+                            child: MouseRegion(
+                              onEnter: (_) {
+                                _toolbarHovered = true;
+                                _chromeTimer?.cancel();
+                              },
+                              onExit: (_) {
+                                _toolbarHovered = false;
+                                _pokeChrome();
+                              },
+                              child: SessionToolbar(
+                                hostLabel: widget.host.label,
+                                live: _hasFrame,
+                                actions: _toolbarActions(context, touchMode),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          if (_isTouchPlatform)
-            IconButton(
-              tooltip: touchMode == TouchMode.trackpad
-                  ? 'Touch Mode: Trackpad'
-                  : 'Touch Mode: Direct',
-              icon: Icon(
-                touchMode == TouchMode.trackpad
-                    ? Icons.mouse_outlined
-                    : Icons.touch_app_outlined,
-              ),
-              onPressed: _toggleTouchMode,
-            ),
-          if (_monitors.length > 1)
-            PopupMenuButton<int>(
-              tooltip: 'Monitors',
-              icon: Icon(
-                _monitorShown == null
-                    ? Icons.desktop_windows_outlined
-                    : Icons.monitor_outlined,
-              ),
-              onSelected: (i) => _showMonitor(i < 0 ? null : i),
-              itemBuilder: (_) => <PopupMenuEntry<int>>[
-                CheckedPopupMenuItem<int>(
-                  value: -1,
-                  checked: _monitorShown == null,
-                  child: const Text('All Monitors'),
-                ),
-                for (var i = 0; i < _monitors.length; i++)
-                  CheckedPopupMenuItem<int>(
-                    value: i,
-                    checked: _monitorShown == i,
-                    child: Text(
-                      'Monitor ${i + 1}  ·  '
-                      '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
+                // On a touch screen there is no top edge to reach for, so a
+                // handle says where the toolbar went.
+                if (stage == SessionStage.live &&
+                    !showChrome &&
+                    _isTouchPlatform)
+                  Positioned(
+                    top: top - Tk.s1,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _pokeChrome,
+                        child: Semantics(
+                          button: true,
+                          label: l.sessionShowToolbar,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Tk.s5,
+                              vertical: Tk.s2,
+                            ),
+                            child: Container(
+                              width: 44,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: c.textPrimary.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
               ],
             ),
-          IconButton(
-            tooltip: _viewport.isFitted ? 'Actual Size' : 'Fit to Window',
-            icon: Icon(
-              _viewport.isFitted
-                  ? Icons.zoom_in_map_outlined
-                  : Icons.fit_screen_outlined,
+          ),
+          if (_keysVisible && id != null && stage == SessionStage.live)
+            KeyBar(
+              latch: _latch,
+              onKey: _sendKey,
+              onChord: _sendChord,
+              onToggleKeyboard: _toggleSoftKeyboard,
+              keyboardVisible: _softKeyboardUp,
+              metaLabel: _isVnc ? 'Super' : 'Win',
             ),
-            onPressed: _hasFrame ? _toggleZoom : null,
-          ),
-          IconButton(
-            tooltip: _keysVisible ? 'Hide Special Keys' : 'Show Special Keys',
-            isSelected: _keysVisible,
-            icon: const Icon(Icons.keyboard_command_key),
-            onPressed: () => setState(() => _keysVisible = !_keysVisible),
-          ),
-          PopupMenuButton<_SessionAction>(
-            tooltip: 'More',
-            enabled: _hasFrame,
-            onSelected: _onAction,
-            itemBuilder: (_) => const <PopupMenuEntry<_SessionAction>>[
-              PopupMenuItem(
-                value: _SessionAction.ctrlAltDel,
-                child: Text('Send Ctrl+Alt+Del'),
-              ),
-              PopupMenuItem(
-                value: _SessionAction.typeClipboard,
-                child: Text('Type Clipboard Text'),
-              ),
-              PopupMenuDivider(),
-              PopupMenuItem(
-                value: _SessionAction.disconnect,
-                child: Text('Disconnect'),
-              ),
-            ],
-          ),
-          const SizedBox(width: Tk.s1),
         ],
       ),
-      body: id == null
-          ? Center(child: Text(_status, style: monoStyle(context)))
-          : Column(
-              children: <Widget>[
-                Expanded(child: _desktop(context, id, touchMode)),
-                if (_keysVisible)
-                  KeyBar(
-                    latch: _latch,
-                    onKey: _sendKey,
-                    onChord: _sendChord,
-                    onToggleKeyboard: _toggleSoftKeyboard,
-                    keyboardVisible: _softKeyboardUp,
-                    metaLabel: _isVnc ? 'Super' : 'Win',
-                  ),
-              ],
-            ),
     );
   }
 
@@ -1201,48 +1489,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           scale: 1 / MediaQuery.devicePixelRatioOf(context),
                         ),
                       ),
-                    if (!_hasFrame)
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(Tk.s5),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Text(
-                                    _status,
-                                    textAlign: TextAlign.center,
-                                    style: monoStyle(context, size: 13),
-                                  ),
-                                  if (_ended) ...<Widget>[
-                                    const SizedBox(height: Tk.s4),
-                                    Wrap(
-                                      spacing: Tk.s2,
-                                      children: <Widget>[
-                                        TextButton(
-                                          onPressed: () =>
-                                              closeSession(context),
-                                          child: const Text('Close'),
-                                        ),
-                                        FilledButton.icon(
-                                          onPressed: _reconnect,
-                                          icon: const Icon(
-                                            Icons.refresh,
-                                            size: 18,
-                                          ),
-                                          label: const Text('Reconnect'),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     Positioned(
                       left: 0,
                       bottom: 0,
@@ -1313,4 +1559,4 @@ class _ArrowPainter extends CustomPainter {
   bool shouldRepaint(_ArrowPainter oldDelegate) => false;
 }
 
-enum _SessionAction { ctrlAltDel, typeClipboard, disconnect }
+enum _SessionAction { ctrlAltDel, typeClipboard, screenshot, info, disconnect }

@@ -5,6 +5,7 @@ import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../input/modifier_latch.dart';
 import '../input/session_input.dart';
+import '../../../l10n/l10n.dart';
 
 /// The keys a phone keyboard does not have, in one scrollable row.
 ///
@@ -57,20 +58,28 @@ class KeyBar extends StatelessWidget {
               ),
               children: <Widget>[
                 _Cap(
-                  tooltip: keyboardVisible ? 'Hide Keyboard' : 'Show Keyboard',
+                  tooltip: keyboardVisible
+                      ? context.l10n.keyBarHideKeyboard
+                      : context.l10n.keyBarShowKeyboard,
                   icon: keyboardVisible
                       ? Icons.keyboard_hide_outlined
                       : Icons.keyboard_outlined,
                   onTap: onToggleKeyboard,
                 ),
                 const _Gap(),
-                _Cap(label: 'Esc', onTap: () => onKey(RemoteKey.escape)),
-                _Cap(label: 'Tab', onTap: () => onKey(RemoteKey.tab)),
+                _Cap(
+                  label: context.l10n.keyCapEsc,
+                  onTap: () => onKey(RemoteKey.escape),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapTab,
+                  onTap: () => onKey(RemoteKey.tab),
+                ),
                 const _Gap(),
                 for (final (key, label) in <(RemoteKey, String)>[
-                  (RemoteKey.control, 'Ctrl'),
-                  (RemoteKey.alt, 'Alt'),
-                  (RemoteKey.shift, 'Shift'),
+                  (RemoteKey.control, context.l10n.keyCapCtrl),
+                  (RemoteKey.alt, context.l10n.keyCapAlt),
+                  (RemoteKey.shift, context.l10n.keyCapShift),
                   (RemoteKey.meta, metaLabel),
                 ])
                   _Cap(
@@ -84,42 +93,63 @@ class KeyBar extends StatelessWidget {
                   ),
                 const _Gap(),
                 _Cap(
-                  tooltip: 'Left',
+                  tooltip: context.l10n.keyLeft,
                   icon: Icons.keyboard_arrow_left,
                   onTap: () => onKey(RemoteKey.arrowLeft),
                 ),
                 _Cap(
-                  tooltip: 'Up',
+                  tooltip: context.l10n.keyUp,
                   icon: Icons.keyboard_arrow_up,
                   onTap: () => onKey(RemoteKey.arrowUp),
                 ),
                 _Cap(
-                  tooltip: 'Down',
+                  tooltip: context.l10n.keyDown,
                   icon: Icons.keyboard_arrow_down,
                   onTap: () => onKey(RemoteKey.arrowDown),
                 ),
                 _Cap(
-                  tooltip: 'Right',
+                  tooltip: context.l10n.keyRight,
                   icon: Icons.keyboard_arrow_right,
                   onTap: () => onKey(RemoteKey.arrowRight),
                 ),
                 const _Gap(),
-                _Cap(label: 'Home', onTap: () => onKey(RemoteKey.home)),
-                _Cap(label: 'End', onTap: () => onKey(RemoteKey.end)),
-                _Cap(label: 'PgUp', onTap: () => onKey(RemoteKey.pageUp)),
-                _Cap(label: 'PgDn', onTap: () => onKey(RemoteKey.pageDown)),
-                _Cap(label: 'Ins', onTap: () => onKey(RemoteKey.insert)),
-                _Cap(label: 'Del', onTap: () => onKey(RemoteKey.delete)),
+                _Cap(
+                  label: context.l10n.keyCapHome,
+                  onTap: () => onKey(RemoteKey.home),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapEnd,
+                  onTap: () => onKey(RemoteKey.end),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapPageUp,
+                  onTap: () => onKey(RemoteKey.pageUp),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapPageDown,
+                  onTap: () => onKey(RemoteKey.pageDown),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapInsert,
+                  onTap: () => onKey(RemoteKey.insert),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapDelete,
+                  onTap: () => onKey(RemoteKey.delete),
+                ),
                 const _Gap(),
                 for (var i = 0; i < RemoteKey.functionKeys.length; i++)
                   _Cap(
-                    label: 'F${i + 1}',
+                    label: context.l10n.keyCapFunction(i + 1),
                     onTap: () => onKey(RemoteKey.functionKeys[i]),
                   ),
                 const _Gap(),
-                _Cap(label: 'PrtSc', onTap: () => onKey(RemoteKey.printScreen)),
                 _Cap(
-                  label: 'Ctrl+Alt+Del',
+                  label: context.l10n.keyCapPrintScreen,
+                  onTap: () => onKey(RemoteKey.printScreen),
+                ),
+                _Cap(
+                  label: context.l10n.keyCapCtrlAltDel,
                   onTap: () => onChord(const <RemoteKey>[
                     RemoteKey.control,
                     RemoteKey.alt,

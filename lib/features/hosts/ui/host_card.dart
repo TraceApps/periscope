@@ -446,7 +446,9 @@ class _MetaLine extends StatelessWidget {
       if (activeTunnels > 0)
         _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
       Text(
-        last == null ? context.l10n.hostCardNeverConnected : timeAgo(last, context.l10n),
+        last == null
+            ? context.l10n.hostCardNeverConnected
+            : timeAgo(last, context.l10n),
         style: t.bodySmall?.copyWith(color: c.textFaint),
       ),
     ];

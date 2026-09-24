@@ -1203,6 +1203,474 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count}d ago'**
   String timeDaysAgo(int count);
+
+  /// No description provided for @sessionStageTunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening a tunnel'**
+  String get sessionStageTunnel;
+
+  /// No description provided for @sessionStageConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get sessionStageConnecting;
+
+  /// No description provided for @sessionStageVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for you to check the certificate'**
+  String get sessionStageVerifying;
+
+  /// No description provided for @sessionStageSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in'**
+  String get sessionStageSigningIn;
+
+  /// No description provided for @sessionStageFirstPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the first picture'**
+  String get sessionStageFirstPicture;
+
+  /// No description provided for @sessionStageReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting'**
+  String get sessionStageReconnecting;
+
+  /// No description provided for @sessionStageEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get sessionStageEnded;
+
+  /// No description provided for @sessionStepConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get sessionStepConnect;
+
+  /// No description provided for @sessionStepSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get sessionStepSignIn;
+
+  /// No description provided for @sessionStepPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get sessionStepPicture;
+
+  /// No description provided for @sessionEditHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Host'**
+  String get sessionEditHost;
+
+  /// No description provided for @sessionReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
+  String get sessionReconnect;
+
+  /// No description provided for @sessionClosedByServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was closed.'**
+  String get sessionClosedByServer;
+
+  /// No description provided for @sessionCertRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate not trusted. Nothing was sent to the server.'**
+  String get sessionCertRejected;
+
+  /// No description provided for @sessionTouchTrackpad.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch Mode: Trackpad'**
+  String get sessionTouchTrackpad;
+
+  /// No description provided for @sessionTouchDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch Mode: Direct'**
+  String get sessionTouchDirect;
+
+  /// No description provided for @sessionMonitors.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitors'**
+  String get sessionMonitors;
+
+  /// No description provided for @sessionAllMonitors.
+  ///
+  /// In en, this message translates to:
+  /// **'All Monitors'**
+  String get sessionAllMonitors;
+
+  /// No description provided for @sessionActualSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual Size'**
+  String get sessionActualSize;
+
+  /// No description provided for @sessionFitToWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to Window'**
+  String get sessionFitToWindow;
+
+  /// No description provided for @keyBarShowKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Keyboard'**
+  String get keyBarShowKeyboard;
+
+  /// No description provided for @keyBarHideKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Keyboard'**
+  String get keyBarHideKeyboard;
+
+  /// No description provided for @sessionShowKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Special Keys'**
+  String get sessionShowKeys;
+
+  /// No description provided for @sessionHideKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Special Keys'**
+  String get sessionHideKeys;
+
+  /// No description provided for @sessionCtrlAltDel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Ctrl+Alt+Del'**
+  String get sessionCtrlAltDel;
+
+  /// No description provided for @sessionTypeClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Type Clipboard Text'**
+  String get sessionTypeClipboard;
+
+  /// No description provided for @sessionSaveScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Screenshot'**
+  String get sessionSaveScreenshot;
+
+  /// No description provided for @sessionShowToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Toolbar'**
+  String get sessionShowToolbar;
+
+  /// No description provided for @sessionInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Info'**
+  String get sessionInfoTitle;
+
+  /// No description provided for @sessionInfoProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get sessionInfoProtocol;
+
+  /// No description provided for @sessionInfoAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get sessionInfoAddress;
+
+  /// No description provided for @sessionInfoThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Through'**
+  String get sessionInfoThrough;
+
+  /// No description provided for @sessionInfoResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get sessionInfoResolution;
+
+  /// No description provided for @sessionInfoZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get sessionInfoZoom;
+
+  /// No description provided for @sessionInfoSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get sessionInfoSecurity;
+
+  /// No description provided for @sessionInfoRdpTls.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS, certificate checked against the one you trusted'**
+  String get sessionInfoRdpTls;
+
+  /// No description provided for @sessionInfoVncPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Not encrypted. VNC sends the picture and your keystrokes in the clear; on an untrusted network, connect through an SSH host.'**
+  String get sessionInfoVncPlain;
+
+  /// No description provided for @sessionInfoVncTunnelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted by the SSH tunnel'**
+  String get sessionInfoVncTunnelled;
+
+  /// No description provided for @sessionTunnelHostGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The SSH host this connects through has been deleted.'**
+  String get sessionTunnelHostGone;
+
+  /// No description provided for @sessionNoClipboardText.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard has no text to type.'**
+  String get sessionNoClipboardText;
+
+  /// No description provided for @sessionEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from {host}'**
+  String sessionEndedTitle(String host);
+
+  /// No description provided for @sessionReconnectingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost. Reconnecting in {seconds}s ({attempt} of {max})'**
+  String sessionReconnectingIn(int seconds, int attempt, int max);
+
+  /// No description provided for @sessionScreenshotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot saved to {where}'**
+  String sessionScreenshotSaved(String where);
+
+  /// No description provided for @sessionScreenshotFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the screenshot: {error}'**
+  String sessionScreenshotFailed(String error);
+
+  /// No description provided for @sessionMonitor.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitor {number}  ·  {size}'**
+  String sessionMonitor(int number, String size);
+
+  /// No description provided for @sessionTunnelOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening a tunnel through {host}'**
+  String sessionTunnelOpening(String host);
+
+  /// No description provided for @sessionTunnelFailedHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the tunnel through {host}.'**
+  String sessionTunnelFailedHost(String host);
+
+  /// No description provided for @sessionTunnelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the tunnel: {error}'**
+  String sessionTunnelFailed(String error);
+
+  /// No description provided for @certFirstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the first connection to {endpoint}. Remote desktop servers usually sign their own certificates, so check this fingerprint against the one on the host before trusting it. Nothing has been sent to the server yet.'**
+  String certFirstBody(String endpoint);
+
+  /// No description provided for @certChangedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate for {endpoint} is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.'**
+  String certChangedBody(String endpoint);
+
+  /// A function key cap, F1 to F12.
+  ///
+  /// In en, this message translates to:
+  /// **'F{number}'**
+  String keyCapFunction(int number);
+
+  /// No description provided for @certPreviousFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous Fingerprint'**
+  String get certPreviousFingerprint;
+
+  /// No description provided for @certFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256 Fingerprint'**
+  String get certFingerprint;
+
+  /// No description provided for @certNewFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'New Fingerprint'**
+  String get certNewFingerprint;
+
+  /// No description provided for @certSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get certSubject;
+
+  /// No description provided for @certIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer'**
+  String get certIssuer;
+
+  /// No description provided for @certExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get certExpires;
+
+  /// No description provided for @certVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify Certificate'**
+  String get certVerifyTitle;
+
+  /// No description provided for @certChangedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate Changed'**
+  String get certChangedTitle;
+
+  /// No description provided for @certTrustAndConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust and Connect'**
+  String get certTrustAndConnect;
+
+  /// No description provided for @certTrustNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust New Certificate'**
+  String get certTrustNew;
+
+  /// No description provided for @keyCapEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc'**
+  String get keyCapEsc;
+
+  /// No description provided for @keyCapTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab'**
+  String get keyCapTab;
+
+  /// No description provided for @keyCapCtrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl'**
+  String get keyCapCtrl;
+
+  /// No description provided for @keyCapAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'Alt'**
+  String get keyCapAlt;
+
+  /// No description provided for @keyCapShift.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get keyCapShift;
+
+  /// No description provided for @keyLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get keyLeft;
+
+  /// No description provided for @keyUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get keyUp;
+
+  /// No description provided for @keyDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get keyDown;
+
+  /// No description provided for @keyRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get keyRight;
+
+  /// No description provided for @keyCapHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get keyCapHome;
+
+  /// No description provided for @keyCapEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get keyCapEnd;
+
+  /// No description provided for @keyCapPageUp.
+  ///
+  /// In en, this message translates to:
+  /// **'PgUp'**
+  String get keyCapPageUp;
+
+  /// No description provided for @keyCapPageDown.
+  ///
+  /// In en, this message translates to:
+  /// **'PgDn'**
+  String get keyCapPageDown;
+
+  /// No description provided for @keyCapInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Ins'**
+  String get keyCapInsert;
+
+  /// No description provided for @keyCapDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Del'**
+  String get keyCapDelete;
+
+  /// No description provided for @keyCapPrintScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'PrtSc'**
+  String get keyCapPrintScreen;
+
+  /// No description provided for @keyCapCtrlAltDel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+Alt+Del'**
+  String get keyCapCtrlAltDel;
 }
 
 class _AppLocalizationsDelegate

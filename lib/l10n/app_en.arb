@@ -321,5 +321,170 @@
         "type": "int"
       }
     }
-  }
+  },
+  "sessionStageTunnel": "Opening a tunnel",
+  "sessionStageConnecting": "Connecting",
+  "sessionStageVerifying": "Waiting for you to check the certificate",
+  "sessionStageSigningIn": "Signing in",
+  "sessionStageFirstPicture": "Waiting for the first picture",
+  "sessionStageReconnecting": "Reconnecting",
+  "sessionStageEnded": "Disconnected",
+  "sessionStepConnect": "Connect",
+  "sessionStepSignIn": "Sign In",
+  "sessionStepPicture": "Picture",
+  "sessionEditHost": "Edit Host",
+  "sessionReconnect": "Reconnect",
+  "sessionClosedByServer": "The connection was closed.",
+  "sessionCertRejected": "Certificate not trusted. Nothing was sent to the server.",
+  "sessionTouchTrackpad": "Touch Mode: Trackpad",
+  "sessionTouchDirect": "Touch Mode: Direct",
+  "sessionMonitors": "Monitors",
+  "sessionAllMonitors": "All Monitors",
+  "sessionActualSize": "Actual Size",
+  "sessionFitToWindow": "Fit to Window",
+  "keyBarShowKeyboard": "Show Keyboard",
+  "keyBarHideKeyboard": "Hide Keyboard",
+  "sessionShowKeys": "Show Special Keys",
+  "sessionHideKeys": "Hide Special Keys",
+  "sessionCtrlAltDel": "Send Ctrl+Alt+Del",
+  "sessionTypeClipboard": "Type Clipboard Text",
+  "sessionSaveScreenshot": "Save Screenshot",
+  "sessionShowToolbar": "Show Toolbar",
+  "sessionInfoTitle": "Session Info",
+  "sessionInfoProtocol": "Protocol",
+  "sessionInfoAddress": "Address",
+  "sessionInfoThrough": "Through",
+  "sessionInfoResolution": "Resolution",
+  "sessionInfoZoom": "Zoom",
+  "sessionInfoSecurity": "Security",
+  "sessionInfoRdpTls": "TLS, certificate checked against the one you trusted",
+  "sessionInfoVncPlain": "Not encrypted. VNC sends the picture and your keystrokes in the clear; on an untrusted network, connect through an SSH host.",
+  "sessionInfoVncTunnelled": "Encrypted by the SSH tunnel",
+  "sessionTunnelHostGone": "The SSH host this connects through has been deleted.",
+  "sessionNoClipboardText": "The clipboard has no text to type.",
+  "sessionEndedTitle": "Disconnected from {host}",
+  "@sessionEndedTitle": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionReconnectingIn": "Connection lost. Reconnecting in {seconds}s ({attempt} of {max})",
+  "@sessionReconnectingIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      },
+      "attempt": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionScreenshotSaved": "Screenshot saved to {where}",
+  "@sessionScreenshotSaved": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionScreenshotFailed": "Could not save the screenshot: {error}",
+  "@sessionScreenshotFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionMonitor": "Monitor {number}  ·  {size}",
+  "@sessionMonitor": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTunnelOpening": "Opening a tunnel through {host}",
+  "@sessionTunnelOpening": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTunnelFailedHost": "Could not open the tunnel through {host}.",
+  "@sessionTunnelFailedHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTunnelFailed": "Could not open the tunnel: {error}",
+  "@sessionTunnelFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "certFirstBody": "This is the first connection to {endpoint}. Remote desktop servers usually sign their own certificates, so check this fingerprint against the one on the host before trusting it. Nothing has been sent to the server yet.",
+  "@certFirstBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "certChangedBody": "The certificate for {endpoint} is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.",
+  "@certChangedBody": {
+    "placeholders": {
+      "endpoint": {
+        "type": "String"
+      }
+    }
+  },
+  "keyCapFunction": "F{number}",
+  "@keyCapFunction": {
+    "description": "A function key cap, F1 to F12.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "certPreviousFingerprint": "Previous Fingerprint",
+  "certFingerprint": "SHA-256 Fingerprint",
+  "certNewFingerprint": "New Fingerprint",
+  "certSubject": "Subject",
+  "certIssuer": "Issuer",
+  "certExpires": "Expires",
+  "certVerifyTitle": "Verify Certificate",
+  "certChangedTitle": "Certificate Changed",
+  "certTrustAndConnect": "Trust and Connect",
+  "certTrustNew": "Trust New Certificate",
+  "keyCapEsc": "Esc",
+  "keyCapTab": "Tab",
+  "keyCapCtrl": "Ctrl",
+  "keyCapAlt": "Alt",
+  "keyCapShift": "Shift",
+  "keyLeft": "Left",
+  "keyUp": "Up",
+  "keyDown": "Down",
+  "keyRight": "Right",
+  "keyCapHome": "Home",
+  "keyCapEnd": "End",
+  "keyCapPageUp": "PgUp",
+  "keyCapPageDown": "PgDn",
+  "keyCapInsert": "Ins",
+  "keyCapDelete": "Del",
+  "keyCapPrintScreen": "PrtSc",
+  "keyCapCtrlAltDel": "Ctrl+Alt+Del"
 }

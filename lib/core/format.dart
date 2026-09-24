@@ -10,11 +10,15 @@ String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
   if (d.isNegative || d.inSeconds < 45) return l.timeJustNow;
   if (d.inMinutes < 60) return l.timeMinutesAgo(d.inMinutes);
   if (d.inHours < 24) return l.timeHoursAgo(d.inHours);
-  final days = DateTime(at.year, at.month, at.day)
-      .difference(DateTime(when.year, when.month, when.day))
-      .inDays;
+  final days = DateTime(
+    at.year,
+    at.month,
+    at.day,
+  ).difference(DateTime(when.year, when.month, when.day)).inDays;
   if (days == 1) return l.timeYesterday;
   if (days < 7) return l.timeDaysAgo(days);
-  final format = when.year == at.year ? DateFormat.MMMd(l.localeName) : DateFormat.yMMMd(l.localeName);
+  final format = when.year == at.year
+      ? DateFormat.MMMd(l.localeName)
+      : DateFormat.yMMMd(l.localeName);
   return format.format(when);
 }
