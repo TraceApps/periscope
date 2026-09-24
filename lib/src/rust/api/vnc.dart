@@ -31,7 +31,7 @@ Stream<BridgeEvent> openVncSession({
 );
 
 /// Pointer position and button mask, in remote framebuffer coordinates.
-Future<void> sendPointer({
+void sendPointer({
   required PlatformInt64 textureId,
   required int x,
   required int y,
@@ -44,7 +44,7 @@ Future<void> sendPointer({
 );
 
 /// A key press or release, as an X11 keysym.
-Future<void> sendKey({
+void sendKey({
   required PlatformInt64 textureId,
   required int keysym,
   required bool down,
@@ -55,7 +55,7 @@ Future<void> sendKey({
 );
 
 /// Offers local clipboard text to the server.
-Future<void> sendVncClipboard({
+void sendVncClipboard({
   required PlatformInt64 textureId,
   required String text,
 }) => RustLib.instance.api.crateApiVncSendVncClipboard(

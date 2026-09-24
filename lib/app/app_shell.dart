@@ -8,6 +8,8 @@ import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
 import 'app_scope.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/updates/update_banner.dart';
+import '../features/updates/update_controller.dart';
 import '../l10n/l10n.dart';
 
 /// Top-level navigation.
@@ -25,6 +27,9 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
   SessionManager? _sessions;
+
+  /// Watched for the dot on Settings when an update is waiting.
+  UpdateController? _updates;
   int _seenGeneration = 0;
 
   /// The screens, kept by identity across layouts. Rotating a phone crosses
@@ -39,18 +44,24 @@ class _AppShellState extends State<AppShell> {
   static bool _isPhone(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide < 600;
   static const int _sessionsIndex = 1;
+  static const int _settingsIndex = 2;
 
   @override
   void initState() {
     super.initState();
-    FullScreen.instance.addListener(_onFullScreen);
+    FullScreen.instance.addListener(_rebuild);
   }
 
-  void _onFullScreen() => setState(() {});
+  void _rebuild() => setState(() {});
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final updates = AppScope.of(context).updates;
+    if (!identical(updates, _updates)) {
+      _updates?.removeListener(_rebuild);
+      _updates = updates?..addListener(_rebuild);
+    }
     final sessions = AppScope.of(context).sessions;
     if (!identical(sessions, _sessions)) {
       _sessions?.removeListener(_onSessionsChanged);
@@ -61,7 +72,8 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
-    FullScreen.instance.removeListener(_onFullScreen);
+    FullScreen.instance.removeListener(_rebuild);
+    _updates?.removeListener(_rebuild);
     _sessions?.removeListener(_onSessionsChanged);
     super.dispose();
   }
@@ -111,24 +123,36 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _index = _hostsIndex);
       },
-      child: FadeIndexedStack(
-        index: _index,
+      child: Stack(
         children: <Widget>[
-          const HostsScreen(),
-          LayoutBuilder(
-            builder: (context, box) => SessionsView(
-              active: _index == _sessionsIndex,
-              compact: box.maxWidth < 720 || _isPhone(context),
-              onShowHosts: () => setState(() => _index = _hostsIndex),
-            ),
+          FadeIndexedStack(
+            index: _index,
+            children: <Widget>[
+              const HostsScreen(),
+              LayoutBuilder(
+                builder: (context, box) => SessionsView(
+                  active: _index == _sessionsIndex,
+                  compact: box.maxWidth < 720 || _isPhone(context),
+                  onShowHosts: () => setState(() => _index = _hostsIndex),
+                ),
+              ),
+              const SettingsScreen(),
+            ],
           ),
-          const SettingsScreen(),
+          // Never over a remote desktop; it waits for the hosts or settings.
+          if (_index != _sessionsIndex)
+            const Positioned.fill(child: UpdateBanner()),
         ],
       ),
     );
 
+    final updateWaiting =
+        AppScope.of(context).updates?.updateAvailable ?? false;
     Widget icon(_Destination d, {required bool selected}) {
       final glyph = Icon(selected ? d.selectedIcon : d.icon);
+      if (identical(d, _destinations[_settingsIndex]) && updateWaiting) {
+        return Badge(smallSize: 8, child: glyph);
+      }
       if (!identical(d, _destinations[_sessionsIndex]) || count == 0) {
         return glyph;
       }

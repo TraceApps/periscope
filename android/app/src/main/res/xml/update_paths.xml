@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The in-app updater downloads its APK into the app's external files folder
+     (see app_installer.dart); only that folder is shared with the installer. -->
+<paths>
+    <external-files-path name="updates" path="." />
+</paths>

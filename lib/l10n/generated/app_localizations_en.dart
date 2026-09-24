@@ -1668,4 +1668,136 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionSignInRefused(String detail) {
     return 'The server closed the connection right after sign-in, which usually means the username or password was not accepted. Check them in Edit Host.\n\n($detail)';
   }
+
+  @override
+  String get updatesTitle => 'Updates';
+
+  @override
+  String get updatesSummary => 'Release channel and automatic updates';
+
+  @override
+  String get updateCurrentVersion => 'Current Version';
+
+  @override
+  String get updateChannel => 'Update Channel';
+
+  @override
+  String get updateChannelHelp =>
+      'Dev includes the latest pre-release test builds.';
+
+  @override
+  String get updateChannelStable => 'Stable';
+
+  @override
+  String get updateChannelDev => 'Dev';
+
+  @override
+  String get updateAutomatic => 'Automatic Checks';
+
+  @override
+  String get updateAutoCheck => 'Automatic Update Checks';
+
+  @override
+  String get updateFrequency => 'How Often';
+
+  @override
+  String get updateFrequencyLaunch => 'Every Launch';
+
+  @override
+  String get updateFrequencyDaily => 'Daily';
+
+  @override
+  String get updateFrequencyWeekly => 'Weekly';
+
+  @override
+  String get updateCheckNow => 'Check for Updates';
+
+  @override
+  String get updateChecking => 'Checking…';
+
+  @override
+  String get updateUpToDate => 'You\'re on the latest version.';
+
+  @override
+  String get updateCheckFailed =>
+      'Couldn\'t reach GitHub. Check your connection and try again.';
+
+  @override
+  String get updateNeedsToken =>
+      'Periscope\'s releases are private. Add a GitHub token below to check for updates.';
+
+  @override
+  String updateAvailable(String version) {
+    return 'Version $version is available';
+  }
+
+  @override
+  String get updateReleaseNotes => 'Release Notes';
+
+  @override
+  String get updateViewOnGitHub => 'View on GitHub';
+
+  @override
+  String get updateDownloadInstall => 'Download & Install';
+
+  @override
+  String updateDownloading(String percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String get updateInstallFailed =>
+      'Download failed. Try again, or use View on GitHub.';
+
+  @override
+  String get updateBannerCta => 'Tap to view what\'s new and install.';
+
+  @override
+  String get updateBannerView => 'View';
+
+  @override
+  String get updateBannerDismiss => 'Dismiss update banner';
+
+  @override
+  String get updatePrivateReleases => 'Private Releases';
+
+  @override
+  String get updateToken => 'GitHub Token';
+
+  @override
+  String get updateTokenHelp =>
+      'Only needed while Periscope\'s repository is private.';
+
+  @override
+  String get updateTokenSet => 'Set. Stored in the system keychain.';
+
+  @override
+  String get updateTokenRemove => 'Remove Token';
+
+  @override
+  String get updateTokenTitle => 'GitHub Token';
+
+  @override
+  String get updateTokenBody =>
+      'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It is kept in the system keychain.';
+
+  @override
+  String updateErrorRefused(String status) {
+    return 'The download was refused (HTTP $status).';
+  }
+
+  @override
+  String updateErrorStopped(String error) {
+    return 'The download stopped: $error.';
+  }
+
+  @override
+  String updateErrorIncomplete(String received, String total) {
+    return 'The download was incomplete ($received of $total bytes). Your current version was kept.';
+  }
+
+  @override
+  String updateErrorInstaller(String error) {
+    return 'Could not open the installer: $error';
+  }
 }

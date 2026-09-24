@@ -2,6 +2,8 @@
     <!-- Every protocol Periscope speaks is a network connection. Debug builds
          get this from Flutter's debug manifest, which hides its absence until
          a release build cannot connect to anything. -->
+    <!-- In-app updates hand the downloaded APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Finding hosts that announce themselves over mDNS. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -36,6 +38,17 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- In-app updates: shares the downloaded APK with the system installer
+             (MainActivity's installApk). Only the updater's folder is exposed. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

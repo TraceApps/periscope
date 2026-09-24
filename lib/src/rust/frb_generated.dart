@@ -126,62 +126,62 @@ abstract class RustLibApi extends BaseApi {
     required List<int> data,
   });
 
-  Future<void> crateApiRdpResizeRdpDesktop({
+  void crateApiRdpResizeRdpDesktop({
     required PlatformInt64 textureId,
     required int width,
     required int height,
     int? scale,
   });
 
-  Future<void> crateApiVncSendKey({
+  void crateApiVncSendKey({
     required PlatformInt64 textureId,
     required int keysym,
     required bool down,
   });
 
-  Future<void> crateApiVncSendPointer({
+  void crateApiVncSendPointer({
     required PlatformInt64 textureId,
     required int x,
     required int y,
     required int buttons,
   });
 
-  Future<void> crateApiRdpSendRdpButton({
+  void crateApiRdpSendRdpButton({
     required PlatformInt64 textureId,
     required int button,
     required bool down,
   });
 
-  Future<void> crateApiRdpSendRdpClipboard({
+  void crateApiRdpSendRdpClipboard({
     required PlatformInt64 textureId,
     required String text,
   });
 
-  Future<void> crateApiRdpSendRdpKey({
+  void crateApiRdpSendRdpKey({
     required PlatformInt64 textureId,
     required int scancode,
     required bool down,
   });
 
-  Future<void> crateApiRdpSendRdpPointer({
+  void crateApiRdpSendRdpPointer({
     required PlatformInt64 textureId,
     required int x,
     required int y,
   });
 
-  Future<void> crateApiRdpSendRdpUnicode({
+  void crateApiRdpSendRdpUnicode({
     required PlatformInt64 textureId,
     required int codepoint,
     required bool down,
   });
 
-  Future<void> crateApiRdpSendRdpWheel({
+  void crateApiRdpSendRdpWheel({
     required PlatformInt64 textureId,
     required bool vertical,
     required int units,
   });
 
-  Future<void> crateApiVncSendVncClipboard({
+  void crateApiVncSendVncClipboard({
     required PlatformInt64 textureId,
     required String text,
   });
@@ -580,26 +580,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpResizeRdpDesktop({
+  void crateApiRdpResizeRdpDesktop({
     required PlatformInt64 textureId,
     required int width,
     required int height,
     int? scale,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_32(width, serializer);
           sse_encode_u_32(height, serializer);
           sse_encode_opt_box_autoadd_u_32(scale, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 12,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -619,24 +614,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiVncSendKey({
+  void crateApiVncSendKey({
     required PlatformInt64 textureId,
     required int keysym,
     required bool down,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_32(keysym, serializer);
           sse_encode_bool(down, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 13,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -655,26 +645,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiVncSendPointer({
+  void crateApiVncSendPointer({
     required PlatformInt64 textureId,
     required int x,
     required int y,
     required int buttons,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_16(x, serializer);
           sse_encode_u_16(y, serializer);
           sse_encode_u_8(buttons, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 14,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -693,24 +678,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpSendRdpButton({
+  void crateApiRdpSendRdpButton({
     required PlatformInt64 textureId,
     required int button,
     required bool down,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_8(button, serializer);
           sse_encode_bool(down, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 15,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -729,22 +709,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpSendRdpClipboard({
+  void crateApiRdpSendRdpClipboard({
     required PlatformInt64 textureId,
     required String text,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_String(text, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 16,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -764,24 +739,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<void> crateApiRdpSendRdpKey({
+  void crateApiRdpSendRdpKey({
     required PlatformInt64 textureId,
     required int scancode,
     required bool down,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_16(scancode, serializer);
           sse_encode_bool(down, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 17,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -800,24 +770,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpSendRdpPointer({
+  void crateApiRdpSendRdpPointer({
     required PlatformInt64 textureId,
     required int x,
     required int y,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_16(x, serializer);
           sse_encode_u_16(y, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 18,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -836,24 +801,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpSendRdpUnicode({
+  void crateApiRdpSendRdpUnicode({
     required PlatformInt64 textureId,
     required int codepoint,
     required bool down,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_32(codepoint, serializer);
           sse_encode_bool(down, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 19,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -872,24 +832,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiRdpSendRdpWheel({
+  void crateApiRdpSendRdpWheel({
     required PlatformInt64 textureId,
     required bool vertical,
     required int units,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_bool(vertical, serializer);
           sse_encode_i_16(units, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 20,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -908,22 +863,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<void> crateApiVncSendVncClipboard({
+  void crateApiVncSendVncClipboard({
     required PlatformInt64 textureId,
     required String text,
   }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_i_64(textureId, serializer);
           sse_encode_String(text, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 21,
-            port: port_,
-          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,

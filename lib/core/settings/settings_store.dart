@@ -24,6 +24,13 @@ enum ScalingMode {
 /// The trade between picture and bandwidth for RDP.
 enum QualityPreset { auto, best, balanced, bandwidth }
 
+/// Which releases the updater offers: stable ones only, or dev test builds
+/// as well.
+enum UpdateChannel { stable, dev }
+
+/// How often the automatic update check runs.
+enum UpdateFrequency { launch, daily, weekly }
+
 /// Colors for the SSH terminal.
 enum TerminalTheme {
   periscope,
@@ -194,6 +201,34 @@ class SettingsStore extends ChangeNotifier {
   /// The special-keys bar shows by default on touch screens.
   bool get showKeyBar => _get('showKeyBar', true);
   Future<void> setShowKeyBar(bool v) => _set('showKeyBar', v, showKeyBar);
+
+  // Updates ----------------------------------------------------------------------
+
+  UpdateChannel get updateChannel =>
+      _enum('updateChannel', UpdateChannel.values, UpdateChannel.stable);
+  Future<void> setUpdateChannel(UpdateChannel v) =>
+      _set('updateChannel', v.name, updateChannel.name);
+
+  /// Look for updates on their own, as often as [updateFrequency] says.
+  bool get updateAutoCheck => _get('updateAutoCheck', true);
+  Future<void> setUpdateAutoCheck(bool v) =>
+      _set('updateAutoCheck', v, updateAutoCheck);
+
+  UpdateFrequency get updateFrequency =>
+      _enum('updateFrequency', UpdateFrequency.values, UpdateFrequency.launch);
+  Future<void> setUpdateFrequency(UpdateFrequency v) =>
+      _set('updateFrequency', v.name, updateFrequency.name);
+
+  /// When the last update check ran, in milliseconds since the epoch.
+  int get updateLastCheck => _get('updateLastCheck', 0);
+  Future<void> setUpdateLastCheck(int v) =>
+      _set('updateLastCheck', v, updateLastCheck);
+
+  /// The version whose update banner was closed, so it stays closed.
+  String? get updateBannerDismissed =>
+      _get<String?>('updateBannerDismissed', null);
+  Future<void> setUpdateBannerDismissed(String v) =>
+      _set('updateBannerDismissed', v, updateBannerDismissed);
 
   // Terminal ---------------------------------------------------------------------
 

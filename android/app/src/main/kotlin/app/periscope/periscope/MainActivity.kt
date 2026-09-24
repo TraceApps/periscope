@@ -2,10 +2,12 @@ package app.periscope.periscope
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -38,6 +40,28 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     else -> result.notImplemented()
+                }
+            }
+        // In-app update: hands the downloaded APK to the system installer, which
+        // asks the user to confirm. Shared through a FileProvider scoped to the
+        // folder the updater downloads into, and nothing else.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/updates")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "installApk") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val file = File(call.arguments as String)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                    val intent = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("install", e.toString(), null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")

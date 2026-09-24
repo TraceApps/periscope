@@ -26,7 +26,7 @@ Stream<BridgeEvent> openRdpSession({
 );
 
 /// Pointer position in remote desktop coordinates.
-Future<void> sendRdpPointer({
+void sendRdpPointer({
   required PlatformInt64 textureId,
   required int x,
   required int y,
@@ -37,7 +37,7 @@ Future<void> sendRdpPointer({
 );
 
 /// Mouse button: 0 left, 1 middle, 2 right.
-Future<void> sendRdpButton({
+void sendRdpButton({
   required PlatformInt64 textureId,
   required int button,
   required bool down,
@@ -48,7 +48,7 @@ Future<void> sendRdpButton({
 );
 
 /// Wheel rotation. 120 units is one notch; positive is away from the user.
-Future<void> sendRdpWheel({
+void sendRdpWheel({
   required PlatformInt64 textureId,
   required bool vertical,
   required int units,
@@ -59,7 +59,7 @@ Future<void> sendRdpWheel({
 );
 
 /// A physical key as a PS/2 set 1 scancode, extended keys as `0xE0xx`.
-Future<void> sendRdpKey({
+void sendRdpKey({
   required PlatformInt64 textureId,
   required int scancode,
   required bool down,
@@ -70,7 +70,7 @@ Future<void> sendRdpKey({
 );
 
 /// A character with no physical key behind it, such as soft-keyboard text.
-Future<void> sendRdpUnicode({
+void sendRdpUnicode({
   required PlatformInt64 textureId,
   required int codepoint,
   required bool down,
@@ -82,7 +82,7 @@ Future<void> sendRdpUnicode({
 
 /// Asks the server to resize the desktop to `width` x `height` pixels at
 /// `scale` percent. Servers without dynamic resize ignore it.
-Future<void> resizeRdpDesktop({
+void resizeRdpDesktop({
   required PlatformInt64 textureId,
   required int width,
   required int height,
@@ -95,7 +95,7 @@ Future<void> resizeRdpDesktop({
 );
 
 /// Offers local clipboard text to the server.
-Future<void> sendRdpClipboard({
+void sendRdpClipboard({
   required PlatformInt64 textureId,
   required String text,
 }) => RustLib.instance.api.crateApiRdpSendRdpClipboard(

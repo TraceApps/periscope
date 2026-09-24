@@ -7,6 +7,7 @@ import '../features/keys/key_store.dart';
 import '../features/previews/preview_store.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/tunnels/tunnel_manager.dart';
+import '../features/updates/update_controller.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 
@@ -28,6 +29,7 @@ class AppScope extends InheritedWidget {
     required this.sessions,
     required this.previews,
     required super.child,
+    this.updates,
     super.key,
   });
 
@@ -40,6 +42,9 @@ class AppScope extends InheritedWidget {
   final TunnelManager tunnels;
   final SessionManager sessions;
   final PreviewStore previews;
+
+  /// Update checking; absent in tests and screenshots, which never need it.
+  final UpdateController? updates;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -57,5 +62,6 @@ class AppScope extends InheritedWidget {
       keys != oldWidget.keys ||
       tunnels != oldWidget.tunnels ||
       sessions != oldWidget.sessions ||
-      previews != oldWidget.previews;
+      previews != oldWidget.previews ||
+      updates != oldWidget.updates;
 }

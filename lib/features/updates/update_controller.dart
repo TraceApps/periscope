@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../core/settings/settings_store.dart';
+import '../vault/vault.dart';
+import 'app_installer.dart';
+import 'app_updates.dart';
+
+/// The token the updater signs in with, in the keychain.
+const String updateTokenSecret = 'githubToken';
+
+enum UpdateCheckState { idle, checking, done, failed }
+
+/// Finds newer releases and installs them.
+///
+/// Checks on demand, and on its own as the settings say: every launch, or
+/// daily or weekly. While the app is open it looks again every half hour so
+/// a daily check still happens without a relaunch; that timer only runs
+/// while the app is in front.
+class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
+  UpdateController({
+    required this.settings,
+    required this.vault,
+    @visibleForTesting this.fetch = fetchLatestRelease,
+    @visibleForTesting String? versionOverride,
+  }) : _currentVersion = versionOverride;
+
+  final SettingsStore settings;
+  final Vault vault;
+
+  @visibleForTesting
+  final Future<GithubRelease?> Function({
+    required bool includePrereleases,
+    String? token,
+  })
+  fetch;
+
+  String? _currentVersion;
+  GithubRelease? _latest;
+  UpdateCheckState _state = UpdateCheckState.idle;
+  UpdateCheckException? _error;
+
+  bool _installing = false;
+  double _progress = 0;
+  String? _installError;
+
+  Timer? _timer;
+
+  /// The running version, e.g. `1.0.0-dev02`; null until read.
+  String? get currentVersion => _currentVersion;
+  GithubRelease? get latest => _latest;
+  UpdateCheckState get state => _state;
+  UpdateCheckException? get error => _error;
+  bool get installing => _installing;
+  double get progress => _progress;
+  String? get installError => _installError;
+
+  bool get updateAvailable {
+    final latest = _latest;
+    final current = _currentVersion;
+    return latest != null &&
+        current != null &&
+        compareSemver(latest.version, current) > 0;
+  }
+
+  /// Reads the version, runs the startup check, and starts the half-hourly
+  /// look while the app is in front.
+  Future<void> start() async {
+    _currentVersion ??= (await PackageInfo.fromPlatform()).version;
+    notifyListeners();
+    unawaited(cleanUpdateArtifacts());
+    WidgetsBinding.instance.addObserver(this);
+    _resume();
+    await maybeAutoCheck(startup: true);
+  }
+
+  void _resume() {
+    _timer?.cancel();
+    _timer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => maybeAutoCheck(),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _resume();
+      unawaited(maybeAutoCheck());
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The automatic check, honoring the switch and the frequency. Safe to call
+  /// often: it only reaches GitHub when a check is due.
+  Future<void> maybeAutoCheck({bool startup = false}) async {
+    if (!settings.updateAutoCheck) return;
+    final due = switch (settings.updateFrequency) {
+      UpdateFrequency.launch => startup,
+      UpdateFrequency.daily => _elapsed >= const Duration(days: 1),
+      UpdateFrequency.weekly => _elapsed >= const Duration(days: 7),
+    };
+    if (due) await check();
+  }
+
+  Duration get _elapsed => DateTime.now().difference(
+    DateTime.fromMillisecondsSinceEpoch(settings.updateLastCheck),
+  );
+
+  Future<void> check() async {
+    if (_state == UpdateCheckState.checking) return;
+    _state = UpdateCheckState.checking;
+    _error = null;
+    notifyListeners();
+    try {
+      _latest = await fetch(
+        includePrereleases: settings.updateChannel == UpdateChannel.dev,
+        token: await vault.secret(updateTokenSecret),
+      );
+      _state = UpdateCheckState.done;
+      await settings.setUpdateLastCheck(DateTime.now().millisecondsSinceEpoch);
+    } on UpdateCheckException catch (e) {
+      _error = e;
+      _state = UpdateCheckState.failed;
+    }
+    notifyListeners();
+  }
+
+  Future<void> install() async {
+    final asset = _latest?.platformAsset;
+    if (asset == null || _installing) return;
+    _installing = true;
+    _progress = 0;
+    _installError = null;
+    notifyListeners();
+    try {
+      await downloadAndInstall(
+        asset,
+        token: await vault.secret(updateTokenSecret),
+        onProgress: (p) {
+          _progress = p;
+          notifyListeners();
+        },
+      );
+    } catch (e) {
+      _installError = e.toString().replaceFirst('Bad state: ', '');
+    }
+    _installing = false;
+    notifyListeners();
+  }
+
+  Future<void> dismissBanner() async {
+    final v = _latest?.version;
+    if (v != null) await settings.setUpdateBannerDismissed(v);
+    notifyListeners();
+  }
+
+  /// Whether the banner should show: an update, not yet dismissed.
+  bool get showBanner =>
+      updateAvailable && settings.updateBannerDismissed != _latest?.version;
+}

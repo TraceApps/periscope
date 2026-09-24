@@ -2943,6 +2943,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server closed the connection right after sign-in, which usually means the username or password was not accepted. Check them in Edit Host.\n\n({detail})'**
   String sessionSignInRefused(String detail);
+
+  /// No description provided for @updatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get updatesTitle;
+
+  /// No description provided for @updatesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Release channel and automatic updates'**
+  String get updatesSummary;
+
+  /// No description provided for @updateCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Version'**
+  String get updateCurrentVersion;
+
+  /// No description provided for @updateChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Channel'**
+  String get updateChannel;
+
+  /// No description provided for @updateChannelHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Dev includes the latest pre-release test builds.'**
+  String get updateChannelHelp;
+
+  /// No description provided for @updateChannelStable.
+  ///
+  /// In en, this message translates to:
+  /// **'Stable'**
+  String get updateChannelStable;
+
+  /// No description provided for @updateChannelDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Dev'**
+  String get updateChannelDev;
+
+  /// No description provided for @updateAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic Checks'**
+  String get updateAutomatic;
+
+  /// No description provided for @updateAutoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic Update Checks'**
+  String get updateAutoCheck;
+
+  /// No description provided for @updateFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'How Often'**
+  String get updateFrequency;
+
+  /// No description provided for @updateFrequencyLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Every Launch'**
+  String get updateFrequencyLaunch;
+
+  /// No description provided for @updateFrequencyDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get updateFrequencyDaily;
+
+  /// No description provided for @updateFrequencyWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get updateFrequencyWeekly;
+
+  /// No description provided for @updateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for Updates'**
+  String get updateCheckNow;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get updateChecking;
+
+  /// No description provided for @updateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re on the latest version.'**
+  String get updateUpToDate;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach GitHub. Check your connection and try again.'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateNeedsToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope\'s releases are private. Add a GitHub token below to check for updates.'**
+  String get updateNeedsToken;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is available'**
+  String updateAvailable(String version);
+
+  /// No description provided for @updateReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Release Notes'**
+  String get updateReleaseNotes;
+
+  /// No description provided for @updateViewOnGitHub.
+  ///
+  /// In en, this message translates to:
+  /// **'View on GitHub'**
+  String get updateViewOnGitHub;
+
+  /// No description provided for @updateDownloadInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Download & Install'**
+  String get updateDownloadInstall;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}%'**
+  String updateDownloading(String percent);
+
+  /// No description provided for @updateInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Try again, or use View on GitHub.'**
+  String get updateInstallFailed;
+
+  /// No description provided for @updateBannerCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to view what\'s new and install.'**
+  String get updateBannerCta;
+
+  /// No description provided for @updateBannerView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get updateBannerView;
+
+  /// No description provided for @updateBannerDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss update banner'**
+  String get updateBannerDismiss;
+
+  /// No description provided for @updatePrivateReleases.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Releases'**
+  String get updatePrivateReleases;
+
+  /// No description provided for @updateToken.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Token'**
+  String get updateToken;
+
+  /// No description provided for @updateTokenHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only needed while Periscope\'s repository is private.'**
+  String get updateTokenHelp;
+
+  /// No description provided for @updateTokenSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set. Stored in the system keychain.'**
+  String get updateTokenSet;
+
+  /// No description provided for @updateTokenRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Token'**
+  String get updateTokenRemove;
+
+  /// No description provided for @updateTokenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Token'**
+  String get updateTokenTitle;
+
+  /// No description provided for @updateTokenBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It is kept in the system keychain.'**
+  String get updateTokenBody;
+
+  /// No description provided for @updateErrorRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The download was refused (HTTP {status}).'**
+  String updateErrorRefused(String status);
+
+  /// No description provided for @updateErrorStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The download stopped: {error}.'**
+  String updateErrorStopped(String error);
+
+  /// No description provided for @updateErrorIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The download was incomplete ({received} of {total} bytes). Your current version was kept.'**
+  String updateErrorIncomplete(String received, String total);
+
+  /// No description provided for @updateErrorInstaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the installer: {error}'**
+  String updateErrorInstaller(String error);
 }
 
 class _AppLocalizationsDelegate

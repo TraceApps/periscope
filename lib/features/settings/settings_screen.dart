@@ -13,10 +13,11 @@ import '../keys/keys_screen.dart';
 import '../session/input/touch_interpreter.dart';
 import '../terminal/terminal_themes.dart';
 import '../../l10n/l10n.dart';
+import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
 
-/// The app's version, shown in About. Kept in step with pubspec.yaml.
-const String appVersion = '1.0.0';
+/// The version shown before the running one has been read.
+const String _fallbackVersion = '1.0.0';
 
 enum _Section {
   appearance,
@@ -25,6 +26,7 @@ enum _Section {
   input,
   terminal,
   security,
+  updates,
   about;
 
   IconData get icon => switch (this) {
@@ -34,6 +36,7 @@ enum _Section {
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
     security => Icons.shield_outlined,
+    updates => Icons.system_update_alt_rounded,
     about => Icons.info_outline,
   };
 
@@ -44,6 +47,7 @@ enum _Section {
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
     security => l.settingsSecurity,
+    updates => l.updatesTitle,
     about => l.settingsAbout,
   };
 
@@ -54,6 +58,7 @@ enum _Section {
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
     security => l.settingsSecuritySummary,
+    updates => l.updatesSummary,
     about => l.settingsAboutSummary,
   };
 }
@@ -230,6 +235,7 @@ class _SectionBody extends StatelessWidget {
                 _Section.input => _input(context, settings),
                 _Section.terminal => _terminal(context, settings),
                 _Section.security => _security(context),
+                _Section.updates => const <Widget>[UpdatesPanel()],
                 _Section.about => _about(context),
               },
             ],
@@ -632,6 +638,8 @@ class _SectionBody extends StatelessWidget {
 
   List<Widget> _about(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final appVersion =
+        AppScope.of(context).updates?.currentVersion ?? _fallbackVersion;
     return <Widget>[
       SettingsGroup(
         children: <Widget>[

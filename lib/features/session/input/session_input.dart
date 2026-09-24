@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 
 import '../../../src/rust/api/rdp.dart' as rdp;
@@ -300,8 +298,8 @@ class _VncInput extends SessionInput {
   void _sendButtons(int previous, int now) => _pointer(now);
 
   void _pointer(int mask) {
-    unawaited(
-      vnc.sendPointer(
+    _send(
+      () => vnc.sendPointer(
         textureId: textureId,
         x: _clampCoord(_position.dx),
         y: _clampCoord(_position.dy),
@@ -337,7 +335,7 @@ class _VncInput extends SessionInput {
   void key(RemoteKey key, {required bool down}) {
     final keysym = Keysym.forKey(key.logical);
     if (keysym == null) return;
-    unawaited(vnc.sendKey(textureId: textureId, keysym: keysym, down: down));
+    _send(() => vnc.sendKey(textureId: textureId, keysym: keysym, down: down));
   }
 
   /// The keysym each held key went down as, so its release matches even if
@@ -353,7 +351,9 @@ class _VncInput extends SessionInput {
       final keysym =
           _held.remove(event.physicalKey) ?? Keysym.forKey(event.logicalKey);
       if (keysym == null) return false;
-      unawaited(vnc.sendKey(textureId: textureId, keysym: keysym, down: false));
+      _send(
+        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: false),
+      );
       return true;
     }
     // Prefer the character typed, which already reflects shift and the local
@@ -364,7 +364,7 @@ class _VncInput extends SessionInput {
         : Keysym.forKey(event.logicalKey);
     if (keysym == null) return false;
     _held[event.physicalKey] = keysym;
-    unawaited(vnc.sendKey(textureId: textureId, keysym: keysym, down: true));
+    _send(() => vnc.sendKey(textureId: textureId, keysym: keysym, down: true));
     return true;
   }
 
@@ -379,14 +379,18 @@ class _VncInput extends SessionInput {
 
   @override
   void clipboard(String text) =>
-      unawaited(vnc.sendVncClipboard(textureId: textureId, text: text));
+      _send(() => vnc.sendVncClipboard(textureId: textureId, text: text));
 
   @override
   void text(String text) {
     for (final rune in text.runes) {
       final keysym = Keysym.forCodepoint(rune);
-      unawaited(vnc.sendKey(textureId: textureId, keysym: keysym, down: true));
-      unawaited(vnc.sendKey(textureId: textureId, keysym: keysym, down: false));
+      _send(
+        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: true),
+      );
+      _send(
+        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: false),
+      );
     }
   }
 }
@@ -396,8 +400,8 @@ class _RdpInput extends SessionInput {
 
   @override
   void _sendPosition() {
-    unawaited(
-      rdp.sendRdpPointer(
+    _send(
+      () => rdp.sendRdpPointer(
         textureId: textureId,
         x: _clampCoord(_position.dx),
         y: _clampCoord(_position.dy),
@@ -411,8 +415,12 @@ class _RdpInput extends SessionInput {
       final was = previous & (1 << bit) != 0;
       final isDown = now & (1 << bit) != 0;
       if (was != isDown) {
-        unawaited(
-          rdp.sendRdpButton(textureId: textureId, button: bit, down: isDown),
+        _send(
+          () => rdp.sendRdpButton(
+            textureId: textureId,
+            button: bit,
+            down: isDown,
+          ),
         );
       }
     }
@@ -426,16 +434,18 @@ class _RdpInput extends SessionInput {
     if (dy != 0) {
       final u = units(dy);
       if (u != 0) {
-        unawaited(
-          rdp.sendRdpWheel(textureId: textureId, vertical: true, units: u),
+        _send(
+          () =>
+              rdp.sendRdpWheel(textureId: textureId, vertical: true, units: u),
         );
       }
     }
     if (dx != 0) {
       final u = units(dx);
       if (u != 0) {
-        unawaited(
-          rdp.sendRdpWheel(textureId: textureId, vertical: false, units: u),
+        _send(
+          () =>
+              rdp.sendRdpWheel(textureId: textureId, vertical: false, units: u),
         );
       }
     }
@@ -445,8 +455,9 @@ class _RdpInput extends SessionInput {
   void key(RemoteKey key, {required bool down}) {
     final scancode = Scancode.forKey(key.physical);
     if (scancode == null) return;
-    unawaited(
-      rdp.sendRdpKey(textureId: textureId, scancode: scancode, down: down),
+    _send(
+      () =>
+          rdp.sendRdpKey(textureId: textureId, scancode: scancode, down: down),
     );
   }
 
@@ -458,8 +469,12 @@ class _RdpInput extends SessionInput {
     // sends.
     final scancode = Scancode.forKey(event.physicalKey);
     if (scancode != null) {
-      unawaited(
-        rdp.sendRdpKey(textureId: textureId, scancode: scancode, down: down),
+      _send(
+        () => rdp.sendRdpKey(
+          textureId: textureId,
+          scancode: scancode,
+          down: down,
+        ),
       );
       return true;
     }
@@ -468,8 +483,12 @@ class _RdpInput extends SessionInput {
     final text = event.character;
     if (text != null && text.isNotEmpty) {
       for (final rune in text.runes) {
-        unawaited(
-          rdp.sendRdpUnicode(textureId: textureId, codepoint: rune, down: down),
+        _send(
+          () => rdp.sendRdpUnicode(
+            textureId: textureId,
+            codepoint: rune,
+            down: down,
+          ),
         );
       }
       return true;
@@ -479,17 +498,34 @@ class _RdpInput extends SessionInput {
 
   @override
   void clipboard(String text) =>
-      unawaited(rdp.sendRdpClipboard(textureId: textureId, text: text));
+      _send(() => rdp.sendRdpClipboard(textureId: textureId, text: text));
 
   @override
   void text(String text) {
     for (final rune in text.runes) {
-      unawaited(
-        rdp.sendRdpUnicode(textureId: textureId, codepoint: rune, down: true),
+      _send(
+        () => rdp.sendRdpUnicode(
+          textureId: textureId,
+          codepoint: rune,
+          down: true,
+        ),
       );
-      unawaited(
-        rdp.sendRdpUnicode(textureId: textureId, codepoint: rune, down: false),
+      _send(
+        () => rdp.sendRdpUnicode(
+          textureId: textureId,
+          codepoint: rune,
+          down: false,
+        ),
       );
     }
   }
+}
+
+/// Runs an input call. These are synchronous so a key's release can never
+/// overtake its press; one that finds its session already closed (input
+/// racing a disconnect) throws, and that is not worth reporting.
+void _send(void Function() call) {
+  try {
+    call();
+  } catch (_) {}
 }

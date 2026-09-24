@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#
+# Builds the release APK a GitHub release carries, stamped with its version:
+#
+#   tool/build_android.sh 1.0.0-dev02
+#
+# The version must match the release tag without its "v": the in-app updater
+# compares the running version against release tags, so an unstamped build
+# (pubspec's plain 1.0.0) would never see a dev build as newer. The Android
+# version code is the commit count, so every build installs over the last.
+#
+# Also clears the Rust library's per-ABI output first (cargokit never cleans
+# it, and an ABI left from an earlier build leaks into the APK), then checks
+# the result: native dependencies, the R8 keep rules, and the signature.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version="${1:?usage: tool/build_android.sh VERSION, e.g. 1.0.0-dev02}"
+code=$(git rev-list --count HEAD)
+
+rm -rf build/periscope_api build/irondash_engine_context
+flutter build apk --release \
+  --target-platform android-arm64,android-arm \
+  --build-name="$version" --build-number="$code"
+
+apk=build/app/outputs/flutter-apk/app-release.apk
+tool/check_android_libs.sh "$apk"
+
+grep -q '^io.flutter.view.TextureRegistry -> io.flutter.view.TextureRegistry:' \
+  build/app/outputs/mapping/release/mapping.txt ||
+  { echo "R8 renamed TextureRegistry: every connection would crash"; exit 1; }
+
+apksigner=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/apksigner | sort -V | tail -1)
+"$apksigner" verify --print-certs "$apk" | grep -q 'CN=Periscope' ||
+  { echo "Not signed with Periscope's release key (android/key.properties)"; exit 1; }
+
+aapt=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/aapt2 | sort -V | tail -1)
+"$aapt" dump badging "$apk" | grep -o "versionCode='[0-9]*' versionName='[^']*'"
+echo "Built $apk"

@@ -124,6 +124,7 @@ fn live(texture_id: i64) -> Result<Arc<LiveSession>, String> {
 }
 
 /// Pointer position and button mask, in remote framebuffer coordinates.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u8) -> Result<(), String> {
     live(texture_id)?
         .input
@@ -132,6 +133,7 @@ pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u8) -> Result<(), 
 }
 
 /// A key press or release, as an X11 keysym.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_key(texture_id: i64, keysym: u32, down: bool) -> Result<(), String> {
     live(texture_id)?
         .input
@@ -140,6 +142,7 @@ pub fn send_key(texture_id: i64, keysym: u32, down: bool) -> Result<(), String> 
 }
 
 /// Offers local clipboard text to the server.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_vnc_clipboard(texture_id: i64, text: String) -> Result<(), String> {
     live(texture_id)?
         .input

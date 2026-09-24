@@ -128,6 +128,10 @@ fn start(
     Ok(())
 }
 
+/// Input calls are synchronous (`frb(sync)`): each only queues onto the
+/// session's channel, and running them on the bridge's thread pool let a
+/// key's release overtake its press. The remote then saw a key held down and
+/// repeated it, typing one letter many times.
 fn send(texture_id: i64, input: RdpInput) -> Result<(), String> {
     let guard = sessions().lock().unwrap();
     let tx = guard
@@ -137,32 +141,38 @@ fn send(texture_id: i64, input: RdpInput) -> Result<(), String> {
 }
 
 /// Pointer position in remote desktop coordinates.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_pointer(texture_id: i64, x: u16, y: u16) -> Result<(), String> {
     send(texture_id, RdpInput::PointerMove { x, y })
 }
 
 /// Mouse button: 0 left, 1 middle, 2 right.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_button(texture_id: i64, button: u8, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Button { button, down })
 }
 
 /// Wheel rotation. 120 units is one notch; positive is away from the user.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_wheel(texture_id: i64, vertical: bool, units: i16) -> Result<(), String> {
     send(texture_id, RdpInput::Wheel { vertical, units })
 }
 
 /// A physical key as a PS/2 set 1 scancode, extended keys as `0xE0xx`.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_key(texture_id: i64, scancode: u16, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Key { scancode, down })
 }
 
 /// A character with no physical key behind it, such as soft-keyboard text.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_unicode(texture_id: i64, codepoint: u32, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Unicode { codepoint, down })
 }
 
 /// Asks the server to resize the desktop to `width` x `height` pixels at
 /// `scale` percent. Servers without dynamic resize ignore it.
+#[flutter_rust_bridge::frb(sync)]
 pub fn resize_rdp_desktop(
     texture_id: i64,
     width: u32,
@@ -180,6 +190,7 @@ pub fn resize_rdp_desktop(
 }
 
 /// Offers local clipboard text to the server.
+#[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_clipboard(texture_id: i64, text: String) -> Result<(), String> {
     send(texture_id, RdpInput::Clipboard(text))
 }

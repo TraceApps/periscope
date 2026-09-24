@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -19,6 +20,7 @@ import 'features/vault/vault.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
 import 'features/session/remote_session_screen.dart';
+import 'features/updates/update_controller.dart';
 import 'features/wake/wake_service.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/frb_generated.dart';
@@ -38,6 +40,9 @@ Future<void> main() async {
   final keys = KeyStore(vault: vault);
   await Future.wait(<Future<void>>[hosts.load(), settings.load(), keys.load()]);
 
+  final updates = UpdateController(settings: settings, vault: vault);
+  unawaited(updates.start());
+
   runApp(
     AppScope(
       hosts: hosts,
@@ -49,6 +54,7 @@ Future<void> main() async {
       tunnels: TunnelManager(),
       sessions: SessionManager(),
       previews: PreviewStore(),
+      updates: updates,
       child: const PeriscopeApp(),
     ),
   );

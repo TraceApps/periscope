@@ -1009,5 +1009,88 @@
         "type": "String"
       }
     }
+  },
+  "updatesTitle": "Updates",
+  "updatesSummary": "Release channel and automatic updates",
+  "updateCurrentVersion": "Current Version",
+  "updateChannel": "Update Channel",
+  "updateChannelHelp": "Dev includes the latest pre-release test builds.",
+  "updateChannelStable": "Stable",
+  "updateChannelDev": "Dev",
+  "updateAutomatic": "Automatic Checks",
+  "updateAutoCheck": "Automatic Update Checks",
+  "updateFrequency": "How Often",
+  "updateFrequencyLaunch": "Every Launch",
+  "updateFrequencyDaily": "Daily",
+  "updateFrequencyWeekly": "Weekly",
+  "updateCheckNow": "Check for Updates",
+  "updateChecking": "Checking…",
+  "updateUpToDate": "You're on the latest version.",
+  "updateCheckFailed": "Couldn't reach GitHub. Check your connection and try again.",
+  "updateNeedsToken": "Periscope's releases are private. Add a GitHub token below to check for updates.",
+  "updateAvailable": "Version {version} is available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateReleaseNotes": "Release Notes",
+  "updateViewOnGitHub": "View on GitHub",
+  "updateDownloadInstall": "Download & Install",
+  "updateDownloading": "Downloading… {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstallFailed": "Download failed. Try again, or use View on GitHub.",
+  "updateBannerCta": "Tap to view what's new and install.",
+  "updateBannerView": "View",
+  "updateBannerDismiss": "Dismiss update banner",
+  "updatePrivateReleases": "Private Releases",
+  "updateToken": "GitHub Token",
+  "updateTokenHelp": "Only needed while Periscope's repository is private.",
+  "updateTokenSet": "Set. Stored in the system keychain.",
+  "updateTokenRemove": "Remove Token",
+  "updateTokenTitle": "GitHub Token",
+  "updateTokenBody": "A fine-grained token with read access to the repository's contents lets Periscope see and download its private releases. It is kept in the system keychain.",
+  "updateErrorRefused": "The download was refused (HTTP {status}).",
+  "@updateErrorRefused": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "updateErrorStopped": "The download stopped: {error}.",
+  "@updateErrorStopped": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateErrorIncomplete": "The download was incomplete ({received} of {total} bytes). Your current version was kept.",
+  "@updateErrorIncomplete": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "updateErrorInstaller": "Could not open the installer: {error}",
+  "@updateErrorInstaller": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

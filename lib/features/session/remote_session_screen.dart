@@ -288,11 +288,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!mounted || _textureId != id) return;
       _requestedDesktop = want;
       final (w, h, scale) = want;
-      unawaited(
-        rdp
-            .resizeRdpDesktop(textureId: id, width: w, height: h, scale: scale)
-            .catchError((Object _) {}),
-      );
+      try {
+        rdp.resizeRdpDesktop(textureId: id, width: w, height: h, scale: scale);
+      } catch (_) {
+        // The session ended in the meantime; there is nothing to resize.
+      }
     });
   }
 
