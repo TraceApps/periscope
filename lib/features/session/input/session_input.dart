@@ -4,6 +4,7 @@ import '../../../src/rust/api/rdp.dart' as rdp;
 import '../../../src/rust/api/vnc.dart' as vnc;
 import '../keysym.dart';
 import '../scancode.dart';
+import 'key_pacer.dart';
 
 /// A key as both protocols need it: VNC sends what the key means (a keysym
 /// from the logical key), RDP sends where it is (a scancode from the physical
@@ -403,6 +404,24 @@ class _VncInput extends SessionInput {
 class _RdpInput extends SessionInput {
   _RdpInput(super.textureId);
 
+  /// Every keyboard event goes through here, in order and spaced out; see
+  /// [KeyPacer] for why sending them all at once left keys held down.
+  final KeyPacer _keys = KeyPacer();
+
+  void Function() _scancode(int code, {required bool down}) =>
+      () => _send(
+        () => rdp.sendRdpKey(textureId: textureId, scancode: code, down: down),
+      );
+
+  void Function() _unicode(int rune, {required bool down}) =>
+      () => _send(
+        () => rdp.sendRdpUnicode(
+          textureId: textureId,
+          codepoint: rune,
+          down: down,
+        ),
+      );
+
   @override
   void _sendPosition() {
     _send(
@@ -460,9 +479,16 @@ class _RdpInput extends SessionInput {
   void key(RemoteKey key, {required bool down}) {
     final scancode = Scancode.forKey(key.physical);
     if (scancode == null) return;
-    _send(
-      () =>
-          rdp.sendRdpKey(textureId: textureId, scancode: scancode, down: down),
+    _keys.add(_scancode(scancode, down: down));
+  }
+
+  @override
+  void tap(RemoteKey k) {
+    final scancode = Scancode.forKey(k.physical);
+    if (scancode == null) return;
+    _keys.tap(
+      _scancode(scancode, down: true),
+      _scancode(scancode, down: false),
     );
   }
 
@@ -474,13 +500,7 @@ class _RdpInput extends SessionInput {
     // sends.
     final scancode = Scancode.forKey(event.physicalKey);
     if (scancode != null) {
-      _send(
-        () => rdp.sendRdpKey(
-          textureId: textureId,
-          scancode: scancode,
-          down: down,
-        ),
-      );
+      _keys.add(_scancode(scancode, down: down));
       return true;
     }
     // No physical position (an unusual key, or synthesized text): fall back
@@ -488,13 +508,7 @@ class _RdpInput extends SessionInput {
     final text = event.character;
     if (text != null && text.isNotEmpty) {
       for (final rune in text.runes) {
-        _send(
-          () => rdp.sendRdpUnicode(
-            textureId: textureId,
-            codepoint: rune,
-            down: down,
-          ),
-        );
+        _keys.add(_unicode(rune, down: down));
       }
       return true;
     }
@@ -510,30 +524,16 @@ class _RdpInput extends SessionInput {
     for (final rune in text.runes) {
       final key = unicodeText() ? null : Scancode.forCharacterUs(rune);
       if (key == null) {
-        _send(
-          () => rdp.sendRdpUnicode(
-            textureId: textureId,
-            codepoint: rune,
-            down: true,
-          ),
-        );
-        _send(
-          () => rdp.sendRdpUnicode(
-            textureId: textureId,
-            codepoint: rune,
-            down: false,
-          ),
-        );
+        _keys.tap(_unicode(rune, down: true), _unicode(rune, down: false));
         continue;
       }
       final (scancode, shifted) = key;
-      void press(int code, bool down) => _send(
-        () => rdp.sendRdpKey(textureId: textureId, scancode: code, down: down),
+      if (shifted) _keys.add(_scancode(Scancode.shift, down: true));
+      _keys.tap(
+        _scancode(scancode, down: true),
+        _scancode(scancode, down: false),
       );
-      if (shifted) press(Scancode.shift, true);
-      press(scancode, true);
-      press(scancode, false);
-      if (shifted) press(Scancode.shift, false);
+      if (shifted) _keys.add(_scancode(Scancode.shift, down: false));
     }
   }
 }
