@@ -3313,7 +3313,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeFindLinux.
   ///
   /// In en, this message translates to:
-  /// **'Linux: run ip link; it follows link/ether.'**
+  /// **'Linux: run ip link; it follows link/ether. To let Periscope find it by itself, set publish-workstation=yes in /etc/avahi/avahi-daemon.conf and restart avahi-daemon.'**
   String get wakeFindLinux;
 
   /// No description provided for @wakeFindMac.
@@ -3325,7 +3325,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeFindAuto.
   ///
   /// In en, this message translates to:
-  /// **'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.'**
+  /// **'Find It Automatically'**
   String get wakeFindAuto;
 
   /// No description provided for @wakeFindFirmware.
@@ -3609,6 +3609,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock Now'**
   String get settingsLockNow;
+
+  /// No description provided for @wakeFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for it on the network...'**
+  String get wakeFinding;
+
+  /// No description provided for @wakeFindFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found it on the network. Save to keep it.'**
+  String get wakeFindFound;
+
+  /// No description provided for @wakeFindNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find it automatically. Windows PCs answer when they\'re on your network. For Linux, choose an SSH host on its network (its router, say) under Wake Through and try again, or look the address up as shown below.'**
+  String get wakeFindNotFound;
+
+  /// No description provided for @wakeFindYourself.
+  ///
+  /// In en, this message translates to:
+  /// **'Find It Yourself'**
+  String get wakeFindYourself;
 }
 
 class _AppLocalizationsDelegate

@@ -11,7 +11,8 @@ import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
-import '../../wake/mac_lookup.dart';
+import '../../wake/mac_finder.dart';
+import '../../wake/mac_learning.dart';
 import '../../wake/wake_screen.dart';
 import '../../wake/wake_sender.dart';
 import '../../wake/wake_setup.dart';
@@ -72,21 +73,18 @@ class _HostsScreenState extends State<HostsScreen> {
     unawaited(_learnMacs(results));
   }
 
-  /// Fills in MAC addresses for machines that just answered, from this
-  /// computer's ARP table, so they can be woken later without anyone looking
-  /// the address up. Desktop only; see [macFromArpTable].
+  /// Fills in MAC addresses for machines that just answered, so they can be
+  /// woken later without anyone looking the address up; see [MacFinder].
   Future<void> _learnMacs(Map<String, Reachability> results) async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     for (final host in scope.hosts.hosts) {
       if (host.canWake || results[host.id] != Reachability.reachable) continue;
-      if (host.jumpHostId != null) continue; // reached through a tunnel
-      final mac = await macFromArpTable(host.address);
-      if (mac == null || !mounted) continue;
-      await scope.hosts.update(host.copyWith(macAddress: mac));
+      final learned = await learnMacQuietly(scope, host);
+      if (learned == null || !mounted) continue;
       messenger.showSnackBar(
-        SnackBar(content: Text(l.wakeLearnedMac(host.label))),
+        SnackBar(content: Text(l.wakeLearnedMac(learned.label))),
       );
     }
   }

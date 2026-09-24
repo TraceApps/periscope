@@ -1146,7 +1146,7 @@
   },
   "wakeFindTitle": "Finding a MAC Address",
   "wakeFindWindows": "Windows: run getmac /v, or open the network adapter's properties; it is the Physical Address.",
-  "wakeFindLinux": "Linux: run ip link; it follows link/ether.",
+  "wakeFindLinux": "Linux: run ip link; it follows link/ether. To let Periscope find it by itself, set publish-workstation=yes in /etc/avahi/avahi-daemon.conf and restart avahi-daemon.",
   "wakeFindMac": "macOS: run ifconfig en0 | grep ether.",
   "wakeFindAuto": "Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network's address table, and SSH hosts when you connect.",
   "wakeFindFirmware": "The machine also needs Wake-on-LAN turned on in its firmware and network adapter settings, and should sleep rather than shut down.",
@@ -1212,5 +1212,10 @@
   "lockAfterFiveMinutes": "5 Minutes",
   "lockAfterFifteenMinutes": "15 Minutes",
   "settingsChangePin": "Change PIN",
-  "settingsLockNow": "Lock Now"
+  "settingsLockNow": "Lock Now",
+  "wakeFindAuto": "Find It Automatically",
+  "wakeFinding": "Looking for it on the network...",
+  "wakeFindFound": "Found it on the network. Save to keep it.",
+  "wakeFindNotFound": "Couldn't find it automatically. Windows PCs answer when they're on your network. For Linux, choose an SSH host on its network (its router, say) under Wake Through and try again, or look the address up as shown below.",
+  "wakeFindYourself": "Find It Yourself"
 }

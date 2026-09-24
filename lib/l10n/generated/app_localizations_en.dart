@@ -1889,14 +1889,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Windows: run getmac /v, or open the network adapter\'s properties; it is the Physical Address.';
 
   @override
-  String get wakeFindLinux => 'Linux: run ip link; it follows link/ether.';
+  String get wakeFindLinux =>
+      'Linux: run ip link; it follows link/ether. To let Periscope find it by itself, set publish-workstation=yes in /etc/avahi/avahi-daemon.conf and restart avahi-daemon.';
 
   @override
   String get wakeFindMac => 'macOS: run ifconfig en0 | grep ether.';
 
   @override
-  String get wakeFindAuto =>
-      'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.';
+  String get wakeFindAuto => 'Find It Automatically';
 
   @override
   String get wakeFindFirmware =>
@@ -2073,4 +2073,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLockNow => 'Lock Now';
+
+  @override
+  String get wakeFinding => 'Looking for it on the network...';
+
+  @override
+  String get wakeFindFound => 'Found it on the network. Save to keep it.';
+
+  @override
+  String get wakeFindNotFound =>
+      'Couldn\'t find it automatically. Windows PCs answer when they\'re on your network. For Linux, choose an SSH host on its network (its router, say) under Wake Through and try again, or look the address up as shown below.';
+
+  @override
+  String get wakeFindYourself => 'Find It Yourself';
 }

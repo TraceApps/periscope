@@ -5,6 +5,8 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
+import 'mac_finder.dart';
+import 'mac_learning.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -42,6 +44,49 @@ class _WakeSetupState extends State<_WakeSetup> {
   );
   late String? _via = widget.host.wakeViaId;
   bool _showHelp = false;
+  bool _finding = false;
+
+  /// What the last search came to: found, or where to look instead.
+  String? _findNote;
+  bool _found = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Most of the time the address can be found without asking; try before
+    // the user has to think about it.
+    if ((widget.host.macAddress ?? '').isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _find(ask: false));
+    }
+  }
+
+  /// Looks for the MAC. [ask] is a tap on Find It Automatically, which also
+  /// goes through the Wake Through host, even if that means signing in to
+  /// it; opening the panel only tries what needs nothing from the user.
+  Future<void> _find({required bool ask}) async {
+    if (_finding) return;
+    final l = context.l10n;
+    final hosts = AppScope.of(context).hosts.hosts;
+    final relay = hosts.where((h) => h.id == _via).firstOrNull;
+    setState(() {
+      _finding = true;
+      _findNote = null;
+    });
+    final mac = ask
+        ? await findMacFor(context, widget.host, relay: relay)
+        : await const MacFinder().find(widget.host);
+    if (!mounted) return;
+    setState(() {
+      _finding = false;
+      _found = mac != null;
+      if (mac != null) {
+        _mac.text = mac;
+        _findNote = l.wakeFindFound;
+      } else {
+        _findNote = l.wakeFindNotFound;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -107,30 +152,53 @@ class _WakeSetupState extends State<_WakeSetup> {
               const SizedBox(height: Tk.s4),
               TextFormField(
                 controller: _mac,
-                autofocus: widget.host.macAddress == null,
                 autocorrect: false,
                 style: monoStyle(context, size: 15, color: c.textPrimary),
                 decoration: InputDecoration(
                   labelText: l.editorMac,
                   hintText: '00:11:22:33:44:55',
-                  helperText: l.editorMacHelp,
+                  helperText: _finding
+                      ? l.wakeFinding
+                      : _findNote ?? l.editorMacHelp,
+                  helperMaxLines: 4,
+                  helperStyle: _findNote != null && !_finding
+                      ? t.bodySmall?.copyWith(
+                          color: _found ? c.reachable : c.textSecondary,
+                        )
+                      : null,
                   prefixIcon: const Icon(Icons.memory_rounded, size: 20),
+                  suffixIcon: _finding
+                      ? const Padding(
+                          padding: EdgeInsets.all(14),
+                          child: SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : null,
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return l.wakeSetupNeedsMac;
                   return normalizeMac(v) == null ? l.editorMacInvalid : null;
                 },
               ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _showHelp = !_showHelp),
-                  icon: Icon(
-                    _showHelp ? Icons.expand_less : Icons.help_outline,
-                    size: 18,
+              Wrap(
+                spacing: Tk.s2,
+                children: <Widget>[
+                  TextButton.icon(
+                    onPressed: _finding ? null : () => _find(ask: true),
+                    icon: const Icon(Icons.travel_explore_rounded, size: 18),
+                    label: Text(l.wakeFindAuto),
                   ),
-                  label: Text(l.wakeFindTitle),
-                ),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _showHelp = !_showHelp),
+                    icon: Icon(
+                      _showHelp ? Icons.expand_less : Icons.help_outline,
+                      size: 18,
+                    ),
+                    label: Text(l.wakeFindYourself),
+                  ),
+                ],
               ),
               if (_showHelp)
                 Container(

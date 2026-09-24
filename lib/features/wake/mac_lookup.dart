@@ -40,7 +40,6 @@ Future<String?> _ipv4(String address) async {
 
 /// Reads `/proc/net/arp`. Incomplete entries (flags 0x0, or an all-zero
 /// address) are a lookup that got no answer, not a MAC.
-@visibleForTesting
 String? parseLinuxArp(String table, String ip) {
   for (final line in table.split('\n').skip(1)) {
     final f = line.trim().split(RegExp(r'\s+'));

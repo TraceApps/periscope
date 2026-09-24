@@ -43,6 +43,7 @@ import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
+import '../wake/mac_learning.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -681,6 +682,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _setRemoteSize(width, height);
         });
         unawaited(AppScope.of(context).hosts.markConnected(_host.id));
+        unawaited(_learnMac());
       case rust.BridgeEvent_FirstFrame():
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
@@ -942,6 +944,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void threeFingerTap() => _toggleSoftKeyboard();
 
   // Keyboard -----------------------------------------------------------------
+
+  /// Now that the host has answered, looks for its MAC address so it can
+  /// be woken later, without asking the user for it.
+  Future<void> _learnMac() async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final learned = await learnMacQuietly(scope, _host);
+    if (learned == null) return;
+    messenger?.showSnackBar(
+      SnackBar(content: Text(tr.wakeLearnedMac(learned.label))),
+    );
+  }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final input = _input;
