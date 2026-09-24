@@ -19,6 +19,7 @@ import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
 import '../terminal/ssh_connect_flow.dart';
 import '../tunnels/port_forward.dart';
+import '../sessions/session_manager.dart';
 import 'clipboard_sync.dart';
 import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
@@ -754,7 +755,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         }
         _typeText(text);
       case _SessionAction.disconnect:
-        await Navigator.of(context).maybePop();
+        closeSession(context);
     }
   }
 
@@ -1034,7 +1035,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                       children: <Widget>[
                                         TextButton(
                                           onPressed: () =>
-                                              Navigator.of(context).maybePop(),
+                                              closeSession(context),
                                           child: const Text('Close'),
                                         ),
                                         FilledButton.icon(

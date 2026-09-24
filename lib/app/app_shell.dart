@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
 import '../features/hosts/ui/hosts_screen.dart';
+import '../features/sessions/session_manager.dart';
+import '../features/sessions/sessions_view.dart';
+import 'app_scope.dart';
 import '../features/settings/settings_screen.dart';
 
 /// Top-level navigation.
@@ -18,12 +21,54 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  SessionManager? _sessions;
+  int _seenGeneration = 0;
+
+  static const int _hostsIndex = 0;
+  static const int _sessionsIndex = 1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final sessions = AppScope.of(context).sessions;
+    if (!identical(sessions, _sessions)) {
+      _sessions?.removeListener(_onSessionsChanged);
+      _sessions = sessions..addListener(_onSessionsChanged);
+      _seenGeneration = sessions.openedGeneration;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessions?.removeListener(_onSessionsChanged);
+    super.dispose();
+  }
+
+  /// Opening a session brings the session view forward; closing the last one
+  /// goes back to the hosts it came from.
+  void _onSessionsChanged() {
+    final sessions = _sessions!;
+    if (sessions.openedGeneration != _seenGeneration) {
+      _seenGeneration = sessions.openedGeneration;
+      setState(() => _index = _sessionsIndex);
+    } else if (sessions.sessions.isEmpty && _index == _sessionsIndex) {
+      setState(() => _index = _hostsIndex);
+    } else {
+      // The badge on the Sessions destination.
+      setState(() {});
+    }
+  }
 
   static const _destinations = <_Destination>[
     _Destination(
       label: 'Hosts',
       icon: Icons.dns_outlined,
       selectedIcon: Icons.dns,
+    ),
+    _Destination(
+      label: 'Sessions',
+      icon: Icons.layers_outlined,
+      selectedIcon: Icons.layers,
     ),
     _Destination(
       label: 'Settings',
@@ -36,10 +81,28 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     // Keep both screens alive so the host list does not re-probe every time
     // the user glances at settings.
-    final body = IndexedStack(
-      index: _index,
-      children: const <Widget>[HostsScreen(), SettingsScreen()],
+    final count = _sessions?.sessions.length ?? 0;
+    final body = PopScope(
+      // Back from sessions or settings goes to the hosts, not out of the app.
+      canPop: _index == _hostsIndex,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _index = _hostsIndex);
+      },
+      child: IndexedStack(
+        index: _index,
+        children: <Widget>[
+          const HostsScreen(),
+          SessionsView(onShowHosts: () => setState(() => _index = _hostsIndex)),
+          const SettingsScreen(),
+        ],
+      ),
     );
+
+    Widget icon(_Destination d, {required bool selected}) {
+      final glyph = Icon(selected ? d.selectedIcon : d.icon);
+      if (d.label != 'Sessions' || count == 0) return glyph;
+      return Badge(label: Text('$count'), child: glyph);
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -53,8 +116,8 @@ class _AppShellState extends State<AppShell> {
               destinations: <Widget>[
                 for (final d in _destinations)
                   NavigationDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.selectedIcon),
+                    icon: icon(d, selected: false),
+                    selectedIcon: icon(d, selected: true),
                     label: d.label,
                   ),
               ],
@@ -73,8 +136,8 @@ class _AppShellState extends State<AppShell> {
                 destinations: <NavigationRailDestination>[
                   for (final d in _destinations)
                     NavigationRailDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selectedIcon),
+                      icon: icon(d, selected: false),
+                      selectedIcon: icon(d, selected: true),
                       label: Text(d.label),
                       padding: const EdgeInsets.symmetric(vertical: Tk.s1),
                     ),

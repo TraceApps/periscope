@@ -17,6 +17,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | SFTP file browser: upload, download, rename, delete | Working |
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
+| Several sessions at once, as tabs | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |

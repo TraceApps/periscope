@@ -1,0 +1,247 @@
+import 'package:flutter/material.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/theme/tokens.dart';
+import '../files/files_screen.dart';
+import '../session/remote_session_screen.dart';
+import '../terminal/ssh_screen.dart';
+import 'session_manager.dart';
+
+/// Every open session, one tab each, all kept alive.
+class SessionsView extends StatelessWidget {
+  const SessionsView({required this.onShowHosts, super.key});
+
+  /// Goes to the host list, for the empty state.
+  final VoidCallback onShowHosts;
+
+  @override
+  Widget build(BuildContext context) {
+    final manager = AppScope.of(context).sessions;
+    return ListenableBuilder(
+      listenable: manager,
+      builder: (context, _) {
+        final sessions = manager.sessions;
+        if (sessions.isEmpty) return _Empty(onShowHosts: onShowHosts);
+        final selected = manager.selectedId;
+        final index = sessions
+            .indexWhere((s) => s.id == selected)
+            .clamp(0, sessions.length - 1);
+        return Column(
+          children: <Widget>[
+            _TabStrip(
+              sessions: sessions,
+              selectedId: selected,
+              manager: manager,
+            ),
+            Expanded(
+              // The strip above has taken the status bar inset; the session's
+              // own app bar must not add it a second time.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: IndexedStack(
+                  index: index,
+                  children: <Widget>[
+                    for (final s in sessions)
+                      KeyedSubtree(
+                        key: ValueKey<String>(s.id),
+                        child: _SessionSlot(
+                          session: s,
+                          selected: s.id == selected,
+                          onClose: () => manager.close(s.id),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SessionSlot extends StatelessWidget {
+  const _SessionSlot({
+    required this.session,
+    required this.selected,
+    required this.onClose,
+  });
+
+  final OpenSession session;
+  final bool selected;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget screen = switch (session.kind) {
+      SessionKind.desktop => RemoteSessionScreen(host: session.host),
+      SessionKind.terminal => SshScreen(host: session.host),
+      SessionKind.files => FilesScreen(host: session.host),
+    };
+    // A tab in the background keeps running but must not take keystrokes or
+    // spend frames animating something nobody can see.
+    return SessionFrame(
+      onClose: onClose,
+      selected: selected,
+      child: TickerMode(
+        enabled: selected,
+        child: ExcludeFocus(excluding: !selected, child: screen),
+      ),
+    );
+  }
+}
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip({
+    required this.sessions,
+    required this.selectedId,
+    required this.manager,
+  });
+
+  final List<OpenSession> sessions;
+  final String? selectedId;
+  final SessionManager manager;
+
+  static IconData _icon(SessionKind kind) => switch (kind) {
+    SessionKind.desktop => Icons.desktop_windows_outlined,
+    SessionKind.terminal => Icons.terminal,
+    SessionKind.files => Icons.folder_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Material(
+      color: c.canvas,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          height: 40,
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.border)),
+          ),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: Tk.s2),
+            children: <Widget>[
+              for (final s in sessions)
+                _Tab(
+                  icon: _icon(s.kind),
+                  label: s.host.label,
+                  selected: s.id == selectedId,
+                  onTap: () => manager.select(s.id),
+                  onClose: () => manager.close(s.id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.onClose,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final fg = selected ? c.textPrimary : c.textSecondary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+      // Middle click closes, as in every browser.
+      child: GestureDetector(
+        onTertiaryTapUp: (_) => onClose(),
+        child: Material(
+          color: selected ? c.surfaceRaised : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: selected ? c.borderStrong : Colors.transparent,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.only(left: Tk.s2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, size: 15, color: selected ? c.accent : fg),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: fg),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 14,
+                    icon: Icon(Icons.close, color: fg),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.onShowHosts});
+
+  final VoidCallback onShowHosts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Tk.s6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.layers_outlined, size: 40, color: c.textFaint),
+            const SizedBox(height: Tk.s3),
+            Text('No open sessions', style: t.titleMedium),
+            const SizedBox(height: Tk.s2),
+            Text(
+              'Sessions you open stay here, running, while you start others.',
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: Tk.s4),
+            FilledButton.tonal(
+              onPressed: onShowHosts,
+              child: const Text('Go to Hosts'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

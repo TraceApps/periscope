@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
+import '../sessions/session_manager.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'downloads.dart';
 import 'sftp_browser.dart';
@@ -299,7 +300,9 @@ class _FilesScreenState extends State<FilesScreen> {
     return PopScope(
       // Back goes up a directory before it leaves the screen, as in any file
       // manager.
-      canPop: atRoot || !ready,
+      // A tab in the background must not swallow back presses meant for
+      // the one in front.
+      canPop: atRoot || !ready || !isSessionVisible(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_open(SftpBrowser.parent(_path)));
       },

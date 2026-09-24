@@ -12,6 +12,7 @@ import '../../core/widgets/password_prompt.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
 import '../files/files_screen.dart';
+import '../sessions/session_manager.dart';
 import 'known_hosts.dart';
 import 'ssh_client_service.dart';
 
@@ -218,11 +219,20 @@ class _SshScreenState extends State<SshScreen> {
           IconButton(
             tooltip: 'Browse Files',
             icon: const Icon(Icons.folder_open_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => FilesScreen(host: widget.host),
-              ),
-            ),
+            onPressed: () {
+              // A tab of its own when this terminal is a tab; a new screen
+              // when it was opened standalone.
+              if (SessionFrame.maybeOf(context) != null) {
+                AppScope.of(context).sessions
+                    .open(widget.host, SessionKind.files);
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FilesScreen(host: widget.host),
+                  ),
+                );
+              }
+            },
           ),
           Padding(
             padding: const EdgeInsets.only(right: Tk.s4),

@@ -1,0 +1,108 @@
+import 'package:flutter/widgets.dart';
+
+import '../hosts/model/host.dart';
+
+/// What an open tab is showing.
+enum SessionKind { desktop, terminal, files }
+
+@immutable
+class OpenSession {
+  const OpenSession({required this.id, required this.host, required this.kind});
+
+  final String id;
+  final Host host;
+  final SessionKind kind;
+}
+
+/// The sessions open at once, as tabs.
+///
+/// A session lives until its tab is closed, not until its screen is left, so
+/// switching to the host list to start a second one does not end the first.
+class SessionManager extends ChangeNotifier {
+  final List<OpenSession> _sessions = <OpenSession>[];
+  String? _selectedId;
+  int _counter = 0;
+
+  /// Bumped whenever a session is opened, so the shell knows to bring the
+  /// session view forward.
+  int openedGeneration = 0;
+
+  List<OpenSession> get sessions => List<OpenSession>.unmodifiable(_sessions);
+  String? get selectedId => _selectedId;
+
+  OpenSession? get selected =>
+      _sessions.where((s) => s.id == _selectedId).firstOrNull;
+
+  /// Opens [host] as [kind], or brings forward the tab already showing it:
+  /// two terminals to one host are rarely wanted, and a second desktop view of
+  /// the same machine never is.
+  OpenSession open(Host host, SessionKind kind) {
+    final existing = _sessions
+        .where((s) => s.host.id == host.id && s.kind == kind)
+        .firstOrNull;
+    final session =
+        existing ?? OpenSession(id: 's${++_counter}', host: host, kind: kind);
+    if (existing == null) _sessions.add(session);
+    _selectedId = session.id;
+    openedGeneration++;
+    notifyListeners();
+    return session;
+  }
+
+  void select(String id) {
+    if (_selectedId == id || !_sessions.any((s) => s.id == id)) return;
+    _selectedId = id;
+    notifyListeners();
+  }
+
+  /// Closes a tab; the neighbour to its left (or right, at the edge) takes
+  /// its place, as in a browser.
+  void close(String id) {
+    final i = _sessions.indexWhere((s) => s.id == id);
+    if (i < 0) return;
+    _sessions.removeAt(i);
+    if (_selectedId == id) {
+      _selectedId = _sessions.isEmpty
+          ? null
+          : _sessions[(i - 1).clamp(0, _sessions.length - 1)].id;
+    }
+    notifyListeners();
+  }
+}
+
+/// Tells a session screen how it is being shown.
+class SessionFrame extends InheritedWidget {
+  const SessionFrame({
+    required this.onClose,
+    required this.selected,
+    required super.child,
+    super.key,
+  });
+
+  final VoidCallback onClose;
+
+  /// Whether this tab is the one on screen.
+  final bool selected;
+
+  static SessionFrame? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SessionFrame>();
+
+  @override
+  bool updateShouldNotify(SessionFrame oldWidget) =>
+      selected != oldWidget.selected || onClose != oldWidget.onClose;
+}
+
+/// Ends the session [context] belongs to: closes its tab, or pops its route
+/// when it was opened on its own.
+void closeSession(BuildContext context) {
+  final frame = SessionFrame.maybeOf(context);
+  if (frame != null) {
+    frame.onClose();
+  } else {
+    Navigator.of(context).maybePop();
+  }
+}
+
+/// Whether [context]'s session is the one on screen. True outside tabs.
+bool isSessionVisible(BuildContext context) =>
+    SessionFrame.maybeOf(context)?.selected ?? true;

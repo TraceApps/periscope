@@ -6,9 +6,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
-import '../../session/remote_session_screen.dart';
-import '../../files/files_screen.dart';
-import '../../terminal/ssh_screen.dart';
+import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
@@ -181,21 +179,17 @@ class _HostsScreenState extends State<HostsScreen> {
 
     if (!await _ensureAwake(host) || !mounted) return;
 
-    if (host.protocol == Protocol.ssh) {
-      await Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => SshScreen(host: host)));
-      return;
-    }
-
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => RemoteSessionScreen(host: host)),
+    AppScope.of(context).sessions.open(
+      host,
+      host.protocol == Protocol.ssh
+          ? SessionKind.terminal
+          : SessionKind.desktop,
     );
   }
 
   Future<void> _openFiles(Host host) async {
     if (!await _ensureAwake(host) || !mounted) return;
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => FilesScreen(host: host)));
+    AppScope.of(context).sessions.open(host, SessionKind.files);
   }
 
   List<Host> _filtered(List<Host> hosts) {
