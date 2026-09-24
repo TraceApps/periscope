@@ -24,6 +24,7 @@ import 'host_card.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 import 'quick_connect.dart';
+import '../../shortcuts/launcher_shortcuts.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -50,13 +51,39 @@ class _HostsScreenState extends State<HostsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (AppScope.of(context).settings.probeOnLaunch) _refresh();
+      // A shortcut or the tile may have started the app.
+      _onHostRequests();
     });
+    HostRequests.instance.addListener(_onHostRequests);
   }
 
   @override
   void dispose() {
+    HostRequests.instance.removeListener(_onHostRequests);
     _search.dispose();
     super.dispose();
+  }
+
+  /// Carries out what a launcher shortcut or the Quick Settings tile asked.
+  Future<void> _onHostRequests() async {
+    if (!mounted) return;
+    final scope = AppScope.of(context);
+    for (final (kind, id) in HostRequests.instance.take()) {
+      final host = scope.hosts.hosts.where((h) => h.id == id).firstOrNull;
+      if (host == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.shortcutHostGone)),
+        );
+        continue;
+      }
+      switch (kind) {
+        case HostRequestKind.connect:
+          await _connect(host);
+        case HostRequestKind.wake:
+          await _wake(host);
+      }
+      if (!mounted) return;
+    }
   }
 
   Future<void> _refresh() async {
@@ -323,6 +350,12 @@ class _HostsScreenState extends State<HostsScreen> {
           setState(
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
+        }
+      case HostAction.addToHome:
+        final messenger = ScaffoldMessenger.of(context);
+        final failed = context.l10n.hostAddToHomeFailed;
+        if (!await LauncherShortcuts.pin(host, context.l10n)) {
+          messenger.showSnackBar(SnackBar(content: Text(failed)));
         }
       case HostAction.delete:
         final go = await showDialog<bool>(

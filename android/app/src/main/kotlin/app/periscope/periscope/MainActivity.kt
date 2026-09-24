@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -12,6 +13,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -139,8 +143,53 @@ class MainActivity : FlutterFragmentActivity() {
                 pendingMicrophone = result
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 73)
             }
-        // Files opened or shared with Periscope (.rdp), for import.
-        pendingOpen = readOpenedFile(intent)
+        // Launcher shortcuts and the Wake-on-LAN tile, managed from Dart.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/shortcuts")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "setDynamic" -> {
+                            val items = (call.arguments as? List<*>).orEmpty()
+                                .mapNotNull { (it as? Map<*, *>)?.let(::shortcutInfo) }
+                            ShortcutManagerCompat.setDynamicShortcuts(this, items)
+                            result.success(null)
+                        }
+                        "pin" -> {
+                            val info = (call.arguments as? Map<*, *>)?.let(::shortcutInfo)
+                            if (info == null || !ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+                                result.success(false)
+                            } else {
+                                result.success(ShortcutManagerCompat.requestPinShortcut(this, info, null))
+                            }
+                        }
+                        "setTile" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            TileHost.save(this, call.arguments as? Map<String, Any?>)
+                            result.success(null)
+                        }
+                        "canAddTile" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                        "addTile" -> {
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                result.success(false)
+                                return@setMethodCallHandler
+                            }
+                            val bar = getSystemService(android.app.StatusBarManager::class.java)
+                            bar.requestAddTileService(
+                                ComponentName(this, WakeTileService::class.java),
+                                call.argument<String>("label") ?: "Wake-on-LAN",
+                                android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_tile_wake),
+                                mainExecutor,
+                            ) { code -> result.success(code == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || code == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) }
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("shortcuts", e.message, null)
+                }
+            }
+        // Files opened or shared with Periscope (.rdp), for import, and the
+        // shortcut or tile that started the app.
+        pendingOpen = readShortcut(intent) ?: readOpenedFile(intent)
         intents = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/intents")
             .apply {
                 setMethodCallHandler { call, result ->
@@ -206,7 +255,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val opened = readOpenedFile(intent) ?: return
+        val opened = readShortcut(intent) ?: readOpenedFile(intent) ?: return
         intents?.invokeMethod("opened", opened)
     }
 
@@ -344,5 +393,44 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val SAVE_REQUEST = 72
+        /** A launcher shortcut or the tile: connect to, or wake, a host. */
+        const val ACTION_CONNECT = "app.periscope.CONNECT"
+        const val ACTION_WAKE = "app.periscope.WAKE"
+        const val EXTRA_HOST = "host"
+    }
+
+    /** A shortcut's or the tile's request, for Dart. */
+    private fun readShortcut(intent: Intent?): Map<String, Any>? {
+        val action = when (intent?.action) {
+            ACTION_CONNECT -> "connect"
+            ACTION_WAKE -> "wake"
+            else -> return null
+        }
+        val host = intent.getStringExtra(EXTRA_HOST) ?: return null
+        return mapOf("shortcut" to action, "host" to host)
+    }
+
+    private fun shortcutIntent(action: String, hostId: String): Intent =
+        Intent(this, MainActivity::class.java)
+            .setAction(if (action == "wake") ACTION_WAKE else ACTION_CONNECT)
+            .putExtra(EXTRA_HOST, hostId)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+    private fun shortcutInfo(item: Map<*, *>): ShortcutInfoCompat? {
+        val id = item["id"] as? String ?: return null
+        val host = item["host"] as? String ?: return null
+        val label = item["label"] as? String ?: return null
+        val action = item["action"] as? String ?: "connect"
+        val icon = when {
+            action == "wake" -> R.drawable.ic_shortcut_wake
+            item["terminal"] == true -> R.drawable.ic_shortcut_terminal
+            else -> R.drawable.ic_shortcut_connect
+        }
+        return ShortcutInfoCompat.Builder(this, id)
+            .setShortLabel(label)
+            .setLongLabel((item["longLabel"] as? String) ?: label)
+            .setIcon(IconCompat.createWithResource(this, icon))
+            .setIntent(shortcutIntent(action, host))
+            .build()
     }
 }

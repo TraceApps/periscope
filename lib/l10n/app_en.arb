@@ -1329,5 +1329,21 @@
   "editorGatewayUsernameHelp": "Leave empty to use the host's.",
   "editorGatewayPassword": "Gateway Password",
   "editorGatewayPasswordHelp": "Leave empty to use the host's.",
-  "editorGatewayWithJump": "A gateway replaces the SSH tunnel; choose one or the other."
+  "editorGatewayWithJump": "A gateway replaces the SSH tunnel; choose one or the other.",
+  "shortcutConnect": "Connect to {host}",
+  "@shortcutConnect": {"placeholders": {"host": {"type": "String"}}},
+  "shortcutWake": "Wake {host}",
+  "@shortcutWake": {"placeholders": {"host": {"type": "String"}}},
+  "tileSending": "Sending...",
+  "tileSent": "Wake sent",
+  "tileFailed": "Couldn't send",
+  "tileDefault": "Wake-on-LAN",
+  "hostAddToHome": "Add to Home Screen",
+  "hostAddToHomeFailed": "This launcher doesn't take shortcuts from apps.",
+  "settingsTile": "Quick Settings Tile",
+  "settingsTileBody": "Wakes this host from the Quick Settings panel, without opening Periscope.",
+  "settingsTileNone": "None",
+  "settingsTileAdd": "Add the Tile to Quick Settings",
+  "settingsTileAddBody": "Or add it yourself: pull down Quick Settings, tap the pencil, and drag Wake-on-LAN in.",
+  "shortcutHostGone": "That host isn't in Periscope anymore."
 }

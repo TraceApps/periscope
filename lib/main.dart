@@ -15,6 +15,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/shortcuts/launcher_shortcuts.dart';
 import 'features/lock/app_lock.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/previews/preview_store.dart';
@@ -54,6 +55,8 @@ Future<void> main() async {
     tunnels: tunnels,
     settings: settings,
   ).start();
+
+  LauncherShortcuts(hosts: hosts, settings: settings).start();
 
   // Settled before the first frame, so a locked app never shows unlocked.
   final lock = AppLock(settings: settings, vault: vault);

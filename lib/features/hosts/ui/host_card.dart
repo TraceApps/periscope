@@ -10,7 +10,16 @@ import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 
 /// What a host card can do, beyond connecting.
-enum HostAction { wake, setUpWake, files, tunnels, edit, duplicate, delete }
+enum HostAction {
+  wake,
+  setUpWake,
+  files,
+  tunnels,
+  edit,
+  duplicate,
+  addToHome,
+  delete,
+}
 
 /// Status as a word as well as a color, for anyone who cannot tell the
 /// colors apart and for everyone at a glance.
@@ -407,6 +416,12 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       Icons.copy_all_outlined,
       context.l10n.commonDuplicate,
     ),
+    if (Theme.of(context).platform == TargetPlatform.android)
+      item(
+        HostAction.addToHome,
+        Icons.add_to_home_screen_outlined,
+        context.l10n.hostAddToHome,
+      ),
     const PopupMenuDivider(),
     item(HostAction.delete, Icons.delete_outline, context.l10n.commonDelete),
   ];

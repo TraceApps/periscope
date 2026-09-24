@@ -4233,6 +4233,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A gateway replaces the SSH tunnel; choose one or the other.'**
   String get editorGatewayWithJump;
+
+  /// No description provided for @shortcutConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to {host}'**
+  String shortcutConnect(String host);
+
+  /// No description provided for @shortcutWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake {host}'**
+  String shortcutWake(String host);
+
+  /// No description provided for @tileSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending...'**
+  String get tileSending;
+
+  /// No description provided for @tileSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake sent'**
+  String get tileSent;
+
+  /// No description provided for @tileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send'**
+  String get tileFailed;
+
+  /// No description provided for @tileDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake-on-LAN'**
+  String get tileDefault;
+
+  /// No description provided for @hostAddToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Home Screen'**
+  String get hostAddToHome;
+
+  /// No description provided for @hostAddToHomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This launcher doesn\'t take shortcuts from apps.'**
+  String get hostAddToHomeFailed;
+
+  /// No description provided for @settingsTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Settings Tile'**
+  String get settingsTile;
+
+  /// No description provided for @settingsTileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Wakes this host from the Quick Settings panel, without opening Periscope.'**
+  String get settingsTileBody;
+
+  /// No description provided for @settingsTileNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get settingsTileNone;
+
+  /// No description provided for @settingsTileAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the Tile to Quick Settings'**
+  String get settingsTileAdd;
+
+  /// No description provided for @settingsTileAddBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Or add it yourself: pull down Quick Settings, tap the pencil, and drag Wake-on-LAN in.'**
+  String get settingsTileAddBody;
+
+  /// No description provided for @shortcutHostGone.
+  ///
+  /// In en, this message translates to:
+  /// **'That host isn\'t in Periscope anymore.'**
+  String get shortcutHostGone;
 }
 
 class _AppLocalizationsDelegate

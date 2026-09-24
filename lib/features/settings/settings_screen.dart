@@ -12,6 +12,7 @@ import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
 import '../backup/backup_settings.dart';
 import '../keys/keys_screen.dart';
+import '../shortcuts/launcher_shortcuts.dart';
 import '../lock/app_lock.dart';
 import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
@@ -380,6 +381,8 @@ class _SectionBody extends StatelessWidget {
           value: s.confirmBeforeWake,
           onChanged: s.setConfirmBeforeWake,
         ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          ..._tileSettings(context, s),
       ],
     ),
     SettingsGroup(
@@ -410,6 +413,49 @@ class _SectionBody extends StatelessWidget {
       ],
     ),
   ];
+
+  /// The Wake-on-LAN Quick Settings tile: which host it wakes, and a way to
+  /// add it on Android 13 and later.
+  List<Widget> _tileSettings(BuildContext context, SettingsStore s) {
+    final l = context.l10n;
+    final wakeable = AppScope.of(
+      context,
+    ).hosts.hosts.where((h) => h.canWake).toList();
+    final current = wakeable.any((h) => h.id == s.tileHostId)
+        ? s.tileHostId!
+        : '';
+    return <Widget>[
+      SettingsChoice<String>(
+        icon: Icons.widgets_outlined,
+        title: l.settingsTile,
+        subtitle: l.settingsTileBody,
+        value: current,
+        options: <String, String>{
+          '': l.settingsTileNone,
+          for (final h in wakeable) h.id: h.label,
+        },
+        onChanged: (id) => s.setTileHostId(id.isEmpty ? null : id),
+      ),
+      if (current.isNotEmpty)
+        FutureBuilder<bool>(
+          future: LauncherShortcuts.canAddTile(),
+          builder: (context, snap) => SettingsLink(
+            icon: Icons.add_box_outlined,
+            title: l.settingsTileAdd,
+            subtitle: snap.data == true ? null : l.settingsTileAddBody,
+            onTap: () async {
+              if (snap.data != true ||
+                  !await LauncherShortcuts.addTile(l.tileDefault)) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l.settingsTileAddBody)),
+                );
+              }
+            },
+          ),
+        ),
+    ];
+  }
 
   List<Widget> _desktop(BuildContext context, SettingsStore s) => <Widget>[
     SettingsGroup(

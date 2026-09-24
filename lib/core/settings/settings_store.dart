@@ -153,6 +153,10 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setWakeOnConnect(bool v) =>
       _set('wakeOnConnect', v, wakeOnConnect);
 
+  /// The host the Wake-on-LAN Quick Settings tile wakes (Android).
+  String? get tileHostId => _get<String?>('tileHostId', null);
+  Future<void> setTileHostId(String? v) => _set('tileHostId', v, tileHostId);
+
   /// A dropped session reconnects by itself, a few times, before giving up.
   bool get autoReconnect => _get('autoReconnect', true);
   Future<void> setAutoReconnect(bool v) =>

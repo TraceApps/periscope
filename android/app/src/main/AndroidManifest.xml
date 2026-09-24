@@ -76,6 +76,20 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps remote desktop, VNC and SSH connections the user opened running while the app is in the background." />
         </service>
+        <!-- Quick Settings tile that wakes one chosen host (WakeTileService). -->
+        <service
+            android:name=".WakeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_wake"
+            android:label="Wake-on-LAN"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
         <!-- In-app updates: shares the downloaded APK with the system installer
              (MainActivity's installApk). Only the updater's folder is exposed. -->
         <provider

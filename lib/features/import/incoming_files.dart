@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../shortcuts/launcher_shortcuts.dart';
 import 'import_flow.dart';
 
 /// Files opened or shared with Periscope on Android (a `.rdp` file tapped
@@ -32,6 +33,16 @@ class IncomingFiles {
 
   void _show(Object? file) {
     if (file is! Map) return;
+    // A launcher shortcut or the Wake-on-LAN tile rather than a file.
+    final shortcut = file['shortcut'];
+    final host = file['host'];
+    if (shortcut is String && host is String) {
+      HostRequests.instance.add(
+        shortcut == 'wake' ? HostRequestKind.wake : HostRequestKind.connect,
+        host,
+      );
+      return;
+    }
     final name = file['name'];
     final bytes = file['bytes'];
     if (name is! String || bytes is! Uint8List) return;

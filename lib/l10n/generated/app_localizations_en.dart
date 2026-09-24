@@ -2467,4 +2467,53 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorGatewayWithJump =>
       'A gateway replaces the SSH tunnel; choose one or the other.';
+
+  @override
+  String shortcutConnect(String host) {
+    return 'Connect to $host';
+  }
+
+  @override
+  String shortcutWake(String host) {
+    return 'Wake $host';
+  }
+
+  @override
+  String get tileSending => 'Sending...';
+
+  @override
+  String get tileSent => 'Wake sent';
+
+  @override
+  String get tileFailed => 'Couldn\'t send';
+
+  @override
+  String get tileDefault => 'Wake-on-LAN';
+
+  @override
+  String get hostAddToHome => 'Add to Home Screen';
+
+  @override
+  String get hostAddToHomeFailed =>
+      'This launcher doesn\'t take shortcuts from apps.';
+
+  @override
+  String get settingsTile => 'Quick Settings Tile';
+
+  @override
+  String get settingsTileBody =>
+      'Wakes this host from the Quick Settings panel, without opening Periscope.';
+
+  @override
+  String get settingsTileNone => 'None';
+
+  @override
+  String get settingsTileAdd => 'Add the Tile to Quick Settings';
+
+  @override
+  String get settingsTileAddBody =>
+      'Or add it yourself: pull down Quick Settings, tap the pencil, and drag Wake-on-LAN in.';
+
+  @override
+  String get shortcutHostGone => 'That host isn\'t in Periscope anymore.';
 }
