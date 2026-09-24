@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+
+import '../theme/tokens.dart';
+
+/// A titled card of settings rows, divided.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({
+    required this.children,
+    this.title,
+    this.footer,
+    super.key,
+  });
+
+  final String? title;
+  final String? footer;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Padding(
+            padding: const EdgeInsets.only(bottom: Tk.s5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s2),
+              child: Text(title!.toUpperCase(), style: t.labelSmall),
+            ),
+          Material(
+            color: c.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(Tk.radiusLg),
+              side: BorderSide(color: c.border),
+            ),
+                        clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (var i = 0; i < children.length; i++) ...<Widget>[
+                  if (i > 0)
+                    Divider(indent: Tk.s4 + 36, height: 1, color: c.border),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s1, Tk.s2, Tk.s1, 0),
+              child: Text(footer!, style: t.bodySmall),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The icon at the start of a settings row, in a soft tile.
+class _RowIcon extends StatelessWidget {
+  const _RowIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: c.surfaceHigh,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(icon, size: 17, color: c.textSecondary),
+    );
+  }
+}
+
+/// A settings row: icon, title, optional explanation, and whatever control
+/// sits at the end.
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.below,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// A control too wide for the end of the row, shown under the text.
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                _RowIcon(icon),
+                const SizedBox(width: Tk.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: t.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: c.textPrimary,
+                          height: 1.3,
+                        ),
+                      ),
+                      if (subtitle != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: t.bodySmall?.copyWith(color: c.textFaint),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...<Widget>[
+                  const SizedBox(width: Tk.s3),
+                  trailing!,
+                ],
+              ],
+            ),
+            if (below != null) ...<Widget>[
+              const SizedBox(height: Tk.s3),
+              Padding(
+                padding: const EdgeInsets.only(left: 30 + Tk.s3),
+                child: below!,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsSwitch extends StatelessWidget {
+  const SettingsSwitch({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onTap: () => onChanged(!value),
+      trailing: Switch(value: value, onChanged: onChanged),
+    );
+  }
+}
+
+/// One of a few options. Short option sets sit in a segmented control under
+/// the title; longer ones open a menu from the end of the row.
+class SettingsChoice<T> extends StatelessWidget {
+  const SettingsChoice({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.subtitle,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    if (options.length <= 3) {
+      return SettingsRow(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        below: Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<T>(
+            segments: <ButtonSegment<T>>[
+              for (final e in options.entries)
+                ButtonSegment<T>(value: e.key, label: Text(e.value)),
+            ],
+            selected: <T>{value},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => onChanged(s.first),
+          ),
+        ),
+      );
+    }
+    return SettingsRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      trailing: PopupMenuButton<T>(
+        initialValue: value,
+        onSelected: onChanged,
+        tooltip: title,
+        itemBuilder: (_) => <PopupMenuEntry<T>>[
+          for (final e in options.entries)
+            CheckedPopupMenuItem<T>(
+              value: e.key,
+              checked: e.key == value,
+              child: Text(e.value),
+            ),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Tk.s1),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                options[value] ?? '',
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: c.accent),
+              ),
+              Icon(Icons.unfold_more_rounded, size: 18, color: c.accent),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsSlider extends StatelessWidget {
+  const SettingsSlider({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    required this.label,
+    this.divisions,
+    this.subtitle,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final String Function(double) label;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return SettingsRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      trailing: Text(
+        label(value),
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: c.accent),
+      ),
+      below: SliderTheme(
+        data: SliderTheme.of(context)
+            .copyWith(overlayShape: SliderComponentShape.noOverlay),
+        child: Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsLink extends StatelessWidget {
+  const SettingsLink({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.value,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  /// A short current value shown before the chevron.
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return SettingsRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (value != null)
+            Text(
+              value!,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: c.textFaint),
+            ),
+          Icon(Icons.chevron_right, color: c.textFaint),
+        ],
+      ),
+    );
+  }
+}

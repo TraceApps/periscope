@@ -43,4 +43,17 @@ void main() {
       );
     });
   }
+
+  for (final page in <String>['Appearance', 'Remote Desktop', 'Terminal', 'Touch and Input']) {
+    testWidgets('settings page $page', (tester) async {
+      final scope = (await tester.runAsync(seededScope))!;
+      await shot(tester, 'settings_open', const SettingsScreen(), scope: scope);
+      await tester.tap(find.text(page));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('shots/settings_${page.toLowerCase().replaceAll(' ', '_')}_phone.png'),
+      );
+    });
+  }
 }

@@ -55,6 +55,9 @@ class KnownHosts {
     _loaded = true;
   }
 
+  /// Every endpoint and the fingerprint accepted for it.
+  Map<String, String> get entries => Map<String, String>.unmodifiable(_entries);
+
   /// The fingerprint previously accepted for [endpoint], or null if unknown.
   String? fingerprintFor(String endpoint) => _entries[endpoint];
 
