@@ -1,6 +1,8 @@
 package app.periscope.periscope
 
 import android.content.ContentValues
+import android.content.Context
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -11,8 +13,33 @@ import java.io.File
 import java.io.IOException
 
 class MainActivity : FlutterActivity() {
+    private var multicastLock: WifiManager.MulticastLock? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Android discards multicast unless an app holds this lock, so mDNS
+        // discovery finds nothing without it. Held only while scanning.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/multicast")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "acquire" -> {
+                        if (multicastLock == null) {
+                            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                            multicastLock = wifi.createMulticastLock("periscope-discovery").apply {
+                                setReferenceCounted(false)
+                                acquire()
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "release" -> {
+                        multicastLock?.release()
+                        multicastLock = null
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
                 if (call.method != "save") {

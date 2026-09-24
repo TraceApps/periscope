@@ -35,6 +35,12 @@ class Vault {
   Future<void> setSshKey(String keyId, String? pem) =>
       _writeOrDelete(_sshKeyKey(keyId), pem);
 
+  /// An app-wide secret, such as an API token, under [name].
+  Future<String?> secret(String name) => _readOrNull('app.$name');
+
+  Future<void> setSecret(String name, String? value) =>
+      _writeOrDelete('app.$name', value);
+
   /// Called when a host is deleted so secrets do not outlive their host.
   Future<void> forget(String hostId) async {
     await _storage.delete(key: _passwordKey(hostId));

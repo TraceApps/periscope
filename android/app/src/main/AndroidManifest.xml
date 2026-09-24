@@ -3,6 +3,8 @@
          get this from Flutter's debug manifest, which hides its absence until
          a release build cannot connect to anything. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Finding hosts that announce themselves over mDNS. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <application
         android:label="periscope"
         android:name="${applicationName}"

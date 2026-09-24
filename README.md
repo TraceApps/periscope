@@ -18,6 +18,8 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
 | Several sessions at once, as tabs | Working |
+| Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
+| Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
 | VNC | Working (Tight, ZRLE, CopyRect, Raw) |
 | RDP | Working (EGFX, RemoteFX Progressive, keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |

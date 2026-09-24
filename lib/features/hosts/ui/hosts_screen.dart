@@ -6,6 +6,7 @@ import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
+import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
@@ -214,6 +215,13 @@ class _HostsScreenState extends State<HostsScreen> {
       appBar: AppBar(
         title: const Text('Periscope'),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'Find Hosts',
+            icon: const Icon(Icons.radar),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Recheck All Hosts',
             onPressed: _probing ? null : _refresh,

@@ -9,18 +9,27 @@ import '../model/host.dart';
 import '../../keys/keys_screen.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
-Future<bool> showHostEditor(BuildContext context, {Host? existing}) async {
+/// Edits [existing], or adds a new host, optionally pre-filled from
+/// [template] (a discovered host, say).
+Future<bool> showHostEditor(
+  BuildContext context, {
+  Host? existing,
+  Host? template,
+}) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (_) => _HostEditor(existing: existing),
+    builder: (_) => _HostEditor(existing: existing, template: template),
   );
   return result ?? false;
 }
 
 class _HostEditor extends StatefulWidget {
-  const _HostEditor({this.existing});
+  const _HostEditor({this.existing, this.template});
 
   final Host? existing;
+
+  /// Starting values for a new host.
+  final Host? template;
 
   @override
   State<_HostEditor> createState() => _HostEditorState();
@@ -51,7 +60,7 @@ class _HostEditorState extends State<_HostEditor> {
   @override
   void initState() {
     super.initState();
-    final h = widget.existing;
+    final h = widget.existing ?? widget.template;
     _protocol = h?.protocol ?? Protocol.ssh;
     _authMode = h?.authMode ?? AuthMode.auto;
     _sshKeyId = h?.sshKeyId;
