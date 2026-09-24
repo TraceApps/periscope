@@ -14,6 +14,7 @@ Future<void> _render(
   String name,
   Widget body, {
   Device device = Device.phone,
+  ImageProvider? precache,
 }) async {
   tester.view.physicalSize = device.logical * device.dpr;
   tester.view.devicePixelRatio = device.dpr;
@@ -27,6 +28,12 @@ Future<void> _render(
       home: Scaffold(backgroundColor: Colors.black, body: body),
     ),
   );
+  // Images decode off the fake clock; wait for them for real, then paint.
+  if (precache != null) {
+    await tester.runAsync(
+      () => precacheImage(precache, tester.element(find.byType(Scaffold))),
+    );
+  }
   await tester.pump(const Duration(milliseconds: 400));
   await expectLater(
     find.byType(MaterialApp),
@@ -75,6 +82,7 @@ void main() {
       final png = (await tester.runAsync(
         () => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215)),
       ))!;
+      final desktop = MemoryImage(png);
       await _render(
         tester,
         'live',
@@ -84,7 +92,7 @@ void main() {
               child: Stack(
                 children: <Widget>[
                   Positioned.fill(
-                    child: Image.memory(png, fit: BoxFit.contain),
+                    child: Image(image: desktop, fit: BoxFit.contain),
                   ),
                   Positioned(
                     top: 12,
@@ -134,6 +142,7 @@ void main() {
           ],
         ),
         device: device,
+        precache: desktop,
       );
     });
   }

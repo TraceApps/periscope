@@ -31,7 +31,11 @@ class StatusPill extends StatelessWidget {
       Reachability.unreachable => (context.l10n.statusOffline, c.textFaint),
       Reachability.unknown => (context.l10n.statusChecking, c.textFaint),
     };
-    return Container(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Tk.medium,
+      curve: Tk.ease,
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
       decoration: BoxDecoration(
         color: onImage

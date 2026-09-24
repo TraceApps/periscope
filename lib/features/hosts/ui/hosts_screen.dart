@@ -14,6 +14,7 @@ import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
+import '../../../core/widgets/motion.dart';
 import 'host_card.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
@@ -30,9 +31,16 @@ class _HostsScreenState extends State<HostsScreen> {
   final TextEditingController _search = TextEditingController();
   bool _probing = false;
 
+  /// Cards make an entrance while the screen first fills, and simply appear
+  /// after that, when scrolled into view or filtered back in.
+  bool _entering = true;
+
   @override
   void initState() {
     super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _entering = false);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (AppScope.of(context).settings.probeOnLaunch) _refresh();
@@ -442,7 +450,11 @@ class _HostsScreenState extends State<HostsScreen> {
                                             : 116,
                                       ),
                                   delegate: SliverChildBuilderDelegate(
-                                    (context, i) => card(hosts[i]),
+                                    (context, i) => Entrance(
+                                      index: i,
+                                      enabled: _entering,
+                                      child: card(hosts[i]),
+                                    ),
                                     childCount: hosts.length,
                                   ),
                                 ),
@@ -459,7 +471,11 @@ class _HostsScreenState extends State<HostsScreen> {
                                   itemCount: hosts.length,
                                   separatorBuilder: (_, _) =>
                                       const SizedBox(height: Tk.s3),
-                                  itemBuilder: (context, i) => card(hosts[i]),
+                                  itemBuilder: (context, i) => Entrance(
+                                    index: i,
+                                    enabled: _entering,
+                                    child: card(hosts[i]),
+                                  ),
                                 ),
                               ),
                           ],

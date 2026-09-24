@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
+import '../core/widgets/motion.dart';
 import '../features/hosts/ui/hosts_screen.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
@@ -99,7 +100,7 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _index = _hostsIndex);
       },
-      child: IndexedStack(
+      child: FadeIndexedStack(
         index: _index,
         children: <Widget>[
           const HostsScreen(),
