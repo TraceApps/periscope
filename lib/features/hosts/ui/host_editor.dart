@@ -73,6 +73,7 @@ class _HostEditorState extends State<_HostEditor> {
   String? _sshKeyId;
   Resolution? _resolution;
   String? _jumpHostId;
+  String? _wakeViaId;
   QualityPreset? _quality;
   bool? _playAudio;
   bool? _shareClipboard;
@@ -94,6 +95,7 @@ class _HostEditorState extends State<_HostEditor> {
     _sshKeyId = h?.sshKeyId;
     _resolution = h?.resolution;
     _jumpHostId = h?.jumpHostId;
+    _wakeViaId = h?.wakeViaId;
     _quality = h?.quality;
     _playAudio = h?.playAudio;
     _shareClipboard = h?.shareClipboard;
@@ -157,6 +159,7 @@ class _HostEditorState extends State<_HostEditor> {
         sshKeyId: ssh ? _sshKeyId : null,
         resolution: rdp ? _resolution : null,
         jumpHostId: ssh ? null : _jumpHostId,
+        wakeViaId: _wakeViaId,
         quality: quality,
         playAudio: playAudio,
         shareClipboard: shareClipboard,
@@ -182,6 +185,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearResolution: !rdp || _resolution == null,
           jumpHostId: ssh ? null : _jumpHostId,
           clearJumpHost: ssh || _jumpHostId == null,
+          wakeViaId: _wakeViaId,
+          clearWakeVia: _wakeViaId == null,
           quality: quality,
           clearQuality: quality == null,
           playAudio: playAudio,
@@ -488,6 +493,12 @@ class _HostEditorState extends State<_HostEditor> {
           if (v == null || v.trim().isEmpty) return null;
           return normalizeMac(v) == null ? l.editorMacInvalid : null;
         },
+      ),
+      const SizedBox(height: Tk.s3),
+      _WakeViaPicker(
+        value: _wakeViaId,
+        excludeId: widget.existing?.id,
+        onChanged: (id) => setState(() => _wakeViaId = id),
       ),
 
       _Section(title: l.editorSectionTags),
@@ -944,6 +955,47 @@ class _JumpPicker extends StatelessWidget {
       ),
       items: <DropdownMenuItem<String?>>[
         DropdownMenuItem<String?>(child: Text(l.editorDirect)),
+        for (final h in ssh)
+          DropdownMenuItem<String?>(
+            value: h.id,
+            child: Text(l.editorThroughItem(h.label)),
+          ),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Picks the SSH host that sends this host's magic packet, or this device.
+class _WakeViaPicker extends StatelessWidget {
+  const _WakeViaPicker({
+    required this.value,
+    required this.onChanged,
+    this.excludeId,
+  });
+
+  final String? value;
+  final String? excludeId;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final ssh = AppScope.of(context).hosts.hosts
+        .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
+        .toList();
+    final current = ssh.any((h) => h.id == value) ? value : null;
+    return DropdownButtonFormField<String?>(
+      initialValue: current,
+      style: _fieldStyle(context),
+      decoration: InputDecoration(
+        labelText: l.editorWakeThrough,
+        prefixIcon: const Icon(Icons.bolt_outlined, size: 20),
+        helperText: l.editorWakeThroughHelp,
+        helperMaxLines: 4,
+      ),
+      items: <DropdownMenuItem<String?>>[
+        DropdownMenuItem<String?>(child: Text(l.editorWakeDirect)),
         for (final h in ssh)
           DropdownMenuItem<String?>(
             value: h.id,

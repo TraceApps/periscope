@@ -8,6 +8,7 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
 import 'wake_and_wait.dart';
+import 'wake_sender.dart';
 import '../../l10n/l10n.dart';
 
 /// Wakes [host] and waits for it, showing progress.
@@ -40,6 +41,9 @@ class _WakeDialogState extends State<_WakeDialog>
   )..repeat();
 
   StreamSubscription<WakeProgress>? _sub;
+
+  /// Kept for the resends, so a relay is signed in to once per wait.
+  WakeSender? _sender;
   WakeProgress? _progress;
 
   @override
@@ -51,6 +55,7 @@ class _WakeDialogState extends State<_WakeDialog>
   @override
   void dispose() {
     _sub?.cancel();
+    _sender?.close();
     _pulse.dispose();
     super.dispose();
   }
@@ -61,12 +66,10 @@ class _WakeDialogState extends State<_WakeDialog>
     _sub?.cancel();
     setState(() => _progress = null);
     _pulse.repeat();
+    _sender?.close();
+    final sender = _sender = WakeSender(context, host);
     final waiter = WakeAndWait(
-      sendPacket: () => scope.wake.wake(
-        mac: host.macAddress!,
-        address: host.address,
-        sameSubnet: false,
-      ),
+      sendPacket: sender.send,
       isUp: () async => await scope.probe.probe(host) == Reachability.reachable,
     );
     _sub = waiter.run().listen((p) {

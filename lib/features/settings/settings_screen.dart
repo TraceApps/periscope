@@ -516,6 +516,13 @@ class _SectionBody extends StatelessWidget {
           value: s.showKeyBar,
           onChanged: s.setShowKeyBar,
         ),
+        SettingsSwitch(
+          icon: Icons.keyboard_outlined,
+          title: context.l10n.settingsTypeAsKeys,
+          subtitle: context.l10n.settingsTypeAsKeysBody,
+          value: s.typeTextAsKeys,
+          onChanged: s.setTypeTextAsKeys,
+        ),
       ],
     ),
   ];

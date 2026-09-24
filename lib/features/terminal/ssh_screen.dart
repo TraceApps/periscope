@@ -18,6 +18,7 @@ import 'known_hosts.dart';
 import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
+import '../wake/mac_lookup.dart';
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -57,6 +58,24 @@ class _SshScreenState extends State<SshScreen> {
     _client?.close();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// Asks the machine for its own MAC address, so Wake-on-LAN works for it
+  /// without anyone looking the address up.
+  Future<void> _learnMac(SSHClient client) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final host = scope.hosts.hosts
+        .where((h) => h.id == widget.host.id)
+        .firstOrNull;
+    if (host == null || host.canWake) return;
+    final mac = await macOverSsh(client);
+    if (mac == null || !mounted) return;
+    await scope.hosts.update(host.copyWith(macAddress: mac));
+    messenger.showSnackBar(
+      SnackBar(content: Text(l.wakeLearnedMac(host.label))),
+    );
   }
 
   void _status(String s) {
@@ -111,6 +130,7 @@ class _SshScreenState extends State<SshScreen> {
         _shell = shell;
         _attach(shell);
         await scope.hosts.markConnected(host.id);
+        unawaited(_learnMac(client));
         _status(tr.sshConnected);
         if (mounted) setState(() => _connected = true);
 

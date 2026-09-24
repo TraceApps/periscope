@@ -11,6 +11,9 @@ import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
+import '../../wake/mac_lookup.dart';
+import '../../wake/wake_screen.dart';
+import '../../wake/wake_sender.dart';
 import 'host_editor.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -65,6 +68,26 @@ class _HostsScreenState extends State<HostsScreen> {
         ..addAll(results);
       _probing = false;
     });
+    unawaited(_learnMacs(results));
+  }
+
+  /// Fills in MAC addresses for machines that just answered, from this
+  /// computer's ARP table, so they can be woken later without anyone looking
+  /// the address up. Desktop only; see [macFromArpTable].
+  Future<void> _learnMacs(Map<String, Reachability> results) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    for (final host in scope.hosts.hosts) {
+      if (host.canWake || results[host.id] != Reachability.reachable) continue;
+      if (host.jumpHostId != null) continue; // reached through a tunnel
+      final mac = await macFromArpTable(host.address);
+      if (mac == null || !mounted) continue;
+      await scope.hosts.update(host.copyWith(macAddress: mac));
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.wakeLearnedMac(host.label))),
+      );
+    }
   }
 
   /// Asks first when the user has turned that on. A machine waking on its own
@@ -104,18 +127,14 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   Future<void> _wake(Host host) async {
-    final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
     if (!await _confirmWake(host, thenConnect: false)) return;
+    if (!mounted) return;
 
-    final result = await scope.wake.wake(
-      mac: host.macAddress!,
-      address: host.address,
-      // We cannot know the remote prefix, so assume a router is in the path.
-      // Being honest about the ARP caveat is better than a false green tick.
-      sameSubnet: false,
-    );
+    final sender = WakeSender(context, host);
+    final result = await sender.send();
+    sender.close();
 
     if (!mounted) return;
     messenger.hideCurrentSnackBar();
@@ -183,6 +202,15 @@ class _HostsScreenState extends State<HostsScreen> {
     if (go) unawaited(_refreshOne(host));
     return go;
   }
+
+  void _openWake() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WakeScreen(
+        onWake: _wake,
+        onSetUp: (host) => _act(host, HostAction.setUpWake),
+      ),
+    ),
+  );
 
   Future<void> _refreshOne(Host host) async {
     final state = await AppScope.of(context).probe.probe(host);
@@ -273,6 +301,7 @@ class _HostsScreenState extends State<HostsScreen> {
             builder: (_) => TunnelsScreen(hostId: host.id),
           ),
         );
+      case HostAction.setUpWake:
       case HostAction.edit:
         if (await showHostEditor(context, existing: host)) {
           unawaited(_refresh());
@@ -401,6 +430,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                 onRefresh: _refresh,
                                 onAdd: _addHost,
                                 onFind: _findHosts,
+                                onWake: _openWake,
                               ),
                             ),
                           ),
@@ -583,6 +613,7 @@ class _Header extends StatelessWidget {
     required this.onRefresh,
     required this.onAdd,
     required this.onFind,
+    required this.onWake,
   });
 
   final List<Host> hosts;
@@ -592,6 +623,7 @@ class _Header extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onAdd;
   final VoidCallback onFind;
+  final VoidCallback onWake;
 
   @override
   Widget build(BuildContext context) {
@@ -633,6 +665,11 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        IconButton(
+          tooltip: context.l10n.wakeScreenTitle,
+          onPressed: onWake,
+          icon: const Icon(Icons.bolt_outlined),
         ),
         IconButton(
           tooltip: context.l10n.hostsFind,

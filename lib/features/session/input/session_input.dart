@@ -260,6 +260,11 @@ abstract class SessionInput {
   /// Typed text with no key behind it, such as a soft keyboard produces.
   void text(String text);
 
+  /// Whether RDP text goes as Unicode characters rather than the key
+  /// presses that type it on a US keyboard. Read at every send, so a change
+  /// in Settings applies at once.
+  bool Function() unicodeText = () => false;
+
   /// Offers text to the remote clipboard.
   void clipboard(String text);
 
@@ -503,20 +508,32 @@ class _RdpInput extends SessionInput {
   @override
   void text(String text) {
     for (final rune in text.runes) {
-      _send(
-        () => rdp.sendRdpUnicode(
-          textureId: textureId,
-          codepoint: rune,
-          down: true,
-        ),
+      final key = unicodeText() ? null : Scancode.forCharacterUs(rune);
+      if (key == null) {
+        _send(
+          () => rdp.sendRdpUnicode(
+            textureId: textureId,
+            codepoint: rune,
+            down: true,
+          ),
+        );
+        _send(
+          () => rdp.sendRdpUnicode(
+            textureId: textureId,
+            codepoint: rune,
+            down: false,
+          ),
+        );
+        continue;
+      }
+      final (scancode, shifted) = key;
+      void press(int code, bool down) => _send(
+        () => rdp.sendRdpKey(textureId: textureId, scancode: code, down: down),
       );
-      _send(
-        () => rdp.sendRdpUnicode(
-          textureId: textureId,
-          codepoint: rune,
-          down: false,
-        ),
-      );
+      if (shifted) press(Scancode.shift, true);
+      press(scancode, true);
+      press(scancode, false);
+      if (shifted) press(Scancode.shift, false);
     }
   }
 }

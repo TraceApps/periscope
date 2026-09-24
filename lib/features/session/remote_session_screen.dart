@@ -523,6 +523,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         return;
       }
       final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
+      final settings = scope.settings;
+      input.unicodeText = () => !settings.typeTextAsKeys;
       _latch.sender = input.key;
       setState(() {
         _textureId = id;

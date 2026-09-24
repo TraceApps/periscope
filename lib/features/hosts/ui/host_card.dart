@@ -10,7 +10,7 @@ import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 
 /// What a host card can do, beyond connecting.
-enum HostAction { wake, files, tunnels, edit, duplicate, delete }
+enum HostAction { wake, setUpWake, files, tunnels, edit, duplicate, delete }
 
 /// Status as a word as well as a color, for anyone who cannot tell the
 /// colors apart and for everyone at a glance.
@@ -382,7 +382,13 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       );
   return <PopupMenuEntry<HostAction>>[
     if (host.canWake)
-      item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake),
+      item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake)
+    else
+      item(
+        HostAction.setUpWake,
+        Icons.bolt_outlined,
+        context.l10n.hostSetUpWake,
+      ),
     if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
       item(
         HostAction.files,

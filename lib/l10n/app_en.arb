@@ -1092,5 +1092,63 @@
         "type": "String"
       }
     }
-  }
+  },
+  "wakeNoMac": "This host has no MAC address to wake it with.",
+  "wakeRelayUnreachable": "Could not sign in to {host} to send the wake packet.",
+  "@wakeRelayUnreachable": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeRelayNoTool": "{host} has nothing to send a wake packet with. Install wakeonlan or etherwake there.",
+  "@wakeRelayNoTool": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeRelayFailed": "{host} could not send the wake packet.",
+  "@wakeRelayFailed": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "editorWakeThrough": "Wake Through",
+  "editorWakeDirect": "This Device",
+  "editorWakeThroughHelp": "From outside the host's network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.",
+  "hostSetUpWake": "Set Up Wake-on-LAN",
+  "wakeScreenTitle": "Wake-on-LAN",
+  "wakeScreenIntro": "Wake a sleeping machine, then connect to it. A host needs its MAC address to be woken; tapping a sleeping host wakes it first.",
+  "wakeReady": "Ready to Wake",
+  "wakeNotSetUp": "Not Set Up",
+  "wakeAddMac": "Add MAC",
+  "wakeVia": "Through {host}",
+  "@wakeVia": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeFindTitle": "Finding a MAC Address",
+  "wakeFindWindows": "Windows: run getmac /v, or open the network adapter's properties; it is the Physical Address.",
+  "wakeFindLinux": "Linux: run ip link; it follows link/ether.",
+  "wakeFindMac": "macOS: run ifconfig en0 | grep ether.",
+  "wakeFindAuto": "Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network's address table, and SSH hosts when you connect.",
+  "wakeFindFirmware": "The machine also needs Wake-on-LAN turned on in its firmware and network adapter settings, and should sleep rather than shut down.",
+  "wakeLearnedMac": "Learned the MAC address of {host}, so it can now be woken.",
+  "@wakeLearnedMac": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTypeAsKeys": "Type as Key Presses",
+  "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them."
 }

@@ -1800,4 +1800,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String updateErrorInstaller(String error) {
     return 'Could not open the installer: $error';
   }
+
+  @override
+  String get wakeNoMac => 'This host has no MAC address to wake it with.';
+
+  @override
+  String wakeRelayUnreachable(String host) {
+    return 'Could not sign in to $host to send the wake packet.';
+  }
+
+  @override
+  String wakeRelayNoTool(String host) {
+    return '$host has nothing to send a wake packet with. Install wakeonlan or etherwake there.';
+  }
+
+  @override
+  String wakeRelayFailed(String host) {
+    return '$host could not send the wake packet.';
+  }
+
+  @override
+  String get editorWakeThrough => 'Wake Through';
+
+  @override
+  String get editorWakeDirect => 'This Device';
+
+  @override
+  String get editorWakeThroughHelp =>
+      'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.';
+
+  @override
+  String get hostSetUpWake => 'Set Up Wake-on-LAN';
+
+  @override
+  String get wakeScreenTitle => 'Wake-on-LAN';
+
+  @override
+  String get wakeScreenIntro =>
+      'Wake a sleeping machine, then connect to it. A host needs its MAC address to be woken; tapping a sleeping host wakes it first.';
+
+  @override
+  String get wakeReady => 'Ready to Wake';
+
+  @override
+  String get wakeNotSetUp => 'Not Set Up';
+
+  @override
+  String get wakeAddMac => 'Add MAC';
+
+  @override
+  String wakeVia(String host) {
+    return 'Through $host';
+  }
+
+  @override
+  String get wakeFindTitle => 'Finding a MAC Address';
+
+  @override
+  String get wakeFindWindows =>
+      'Windows: run getmac /v, or open the network adapter\'s properties; it is the Physical Address.';
+
+  @override
+  String get wakeFindLinux => 'Linux: run ip link; it follows link/ether.';
+
+  @override
+  String get wakeFindMac => 'macOS: run ifconfig en0 | grep ether.';
+
+  @override
+  String get wakeFindAuto =>
+      'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.';
+
+  @override
+  String get wakeFindFirmware =>
+      'The machine also needs Wake-on-LAN turned on in its firmware and network adapter settings, and should sleep rather than shut down.';
+
+  @override
+  String wakeLearnedMac(String host) {
+    return 'Learned the MAC address of $host, so it can now be woken.';
+  }
+
+  @override
+  String get settingsTypeAsKeys => 'Type as Key Presses';
+
+  @override
+  String get settingsTypeAsKeysBody =>
+      'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.';
 }

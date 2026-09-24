@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,14 +28,15 @@ class SoftKeyboardEdit {
 /// An invisible text field that turns the platform's soft keyboard into
 /// remote keystrokes.
 ///
-/// Each edit is diffed against the text the field held before it, and the
-/// field is put back to [sentinel] only once typing pauses (or backspaces
-/// have nearly emptied it), so a backspace always has something to delete.
+/// Each edit is diffed against the text the field held before it. The
+/// field is put back to [sentinel] only when backspaces have nearly emptied
+/// it (so a backspace always has something to delete) or it has grown very
+/// long, both rare mid-word.
 ///
-/// It used to reset after every single edit. The keyboard app learns of a
-/// reset only on its next round trip, so fast typing produced updates built
-/// on the text from before it; diffed against the fresh sentinel, those
-/// re-sent letters already sent, or lost some.
+/// Resetting is what loses keys: the keyboard app learns of a reset only on
+/// its next round trip, and an edit that lands in between is dropped by the
+/// text field. It used to reset after every edit, then after a half-second
+/// pause, and both lost letters (a slow "hello" arrived as "helo").
 class SoftKeyboardCapture extends StatefulWidget {
   const SoftKeyboardCapture({
     required this.focusNode,
@@ -54,8 +53,8 @@ class SoftKeyboardCapture extends StatefulWidget {
 
   static const String sentinel = '                ';
 
-  /// Quiet time after the last edit before the field is reset.
-  static const Duration resetAfter = Duration(milliseconds: 500);
+  /// Long enough that no ordinary burst of typing reaches it.
+  static const int resetBeyond = 2000;
 
   @override
   State<SoftKeyboardCapture> createState() => _SoftKeyboardCaptureState();
@@ -71,8 +70,6 @@ class _SoftKeyboardCaptureState extends State<SoftKeyboardCapture> {
   /// edit that still builds on it was made before the keyboard saw the reset.
   String? _beforeReset;
 
-  Timer? _resetTimer;
-
   @override
   void initState() {
     super.initState();
@@ -81,13 +78,11 @@ class _SoftKeyboardCaptureState extends State<SoftKeyboardCapture> {
 
   @override
   void dispose() {
-    _resetTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   void _reset() {
-    _resetTimer?.cancel();
     if (_last != SoftKeyboardCapture.sentinel) _beforeReset = _last;
     _last = SoftKeyboardCapture.sentinel;
     _controller.value = const TextEditingValue(
@@ -118,14 +113,12 @@ class _SoftKeyboardCaptureState extends State<SoftKeyboardCapture> {
     _last = value;
     // A stale edit means the keyboard has yet to apply the reset; reset
     // again so both sides settle on the sentinel, whichever it applies last.
-    if (stale || value.length < 2 || value.length > 128) {
+    if (stale ||
+        value.length < 2 ||
+        value.length > SoftKeyboardCapture.resetBeyond) {
       // Nearly out of text to delete: refill now, or the next backspace
-      // would have nothing to act on and never reach the remote. Grown long
-      // in an unbroken run of typing: trim it before the length cap.
+      // would have nothing to act on and never reach the remote.
       _reset();
-    } else {
-      _resetTimer?.cancel();
-      _resetTimer = Timer(SoftKeyboardCapture.resetAfter, _reset);
     }
   }
 
@@ -162,7 +155,9 @@ class _SoftKeyboardCaptureState extends State<SoftKeyboardCapture> {
             style: const TextStyle(color: Colors.transparent, fontSize: 1),
             inputFormatters: <TextInputFormatter>[
               // Never let the field grow; every edit is consumed immediately.
-              LengthLimitingTextInputFormatter(256),
+              LengthLimitingTextInputFormatter(
+                SoftKeyboardCapture.resetBeyond * 2,
+              ),
             ],
           ),
         ),

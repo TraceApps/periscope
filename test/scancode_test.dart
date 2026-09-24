@@ -54,4 +54,33 @@ void main() {
       expect(Scancode.forKey(PhysicalKeyboardKey.mediaPlayPause), isNull);
     });
   });
+
+  group('typing text on a US layout', () {
+    (int, bool)? of(String c) => Scancode.forCharacterUs(c.runes.single);
+
+    test('letters, with Shift for capitals', () {
+      expect(of('a'), (0x1E, false));
+      expect(of('A'), (0x1E, true));
+      expect(of('l'), (0x26, false));
+      expect(of('Z'), (0x2C, true));
+    });
+
+    test('digits, their shifted symbols, and punctuation', () {
+      expect(of('1'), (0x02, false));
+      expect(of('!'), (0x02, true));
+      expect(of('0'), (0x0B, false));
+      expect(of(')'), (0x0B, true));
+      expect(of('@'), (0x03, true));
+      expect(of(' '), (0x39, false));
+      expect(of('\\'), (0x2B, false));
+      expect(of('|'), (0x2B, true));
+      expect(of('?'), (0x35, true));
+    });
+
+    test('characters with no US key are left to Unicode', () {
+      expect(of('é'), isNull);
+      expect(of('€'), isNull);
+      expect(of('日'), isNull);
+    });
+  });
 }

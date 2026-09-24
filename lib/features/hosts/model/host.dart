@@ -72,6 +72,7 @@ class Host {
     this.sshKeyId,
     this.resolution,
     this.jumpHostId,
+    this.wakeViaId,
     this.forwards = const <PortForward>[],
     this.quality,
     this.playAudio,
@@ -106,6 +107,11 @@ class Host {
   /// that only listen on localhost or sit behind a bastion.
   final String? jumpHostId;
 
+  /// An SSH host on the same network as this one that sends its magic
+  /// packet (a router, say), for waking it from somewhere a broadcast
+  /// cannot reach. Null sends it from this device.
+  final String? wakeViaId;
+
   /// Port forwards saved on an SSH host.
   final List<PortForward> forwards;
 
@@ -137,6 +143,8 @@ class Host {
     bool clearResolution = false,
     String? jumpHostId,
     bool clearJumpHost = false,
+    String? wakeViaId,
+    bool clearWakeVia = false,
     List<PortForward>? forwards,
     QualityPreset? quality,
     bool clearQuality = false,
@@ -162,6 +170,7 @@ class Host {
       sshKeyId: clearSshKey ? null : (sshKeyId ?? this.sshKeyId),
       resolution: clearResolution ? null : (resolution ?? this.resolution),
       jumpHostId: clearJumpHost ? null : (jumpHostId ?? this.jumpHostId),
+      wakeViaId: clearWakeVia ? null : (wakeViaId ?? this.wakeViaId),
       forwards: forwards ?? this.forwards,
       quality: clearQuality ? null : (quality ?? this.quality),
       playAudio: clearPlayAudio ? null : (playAudio ?? this.playAudio),
@@ -185,6 +194,7 @@ class Host {
     'sshKeyId': sshKeyId,
     'resolution': resolution?.toString(),
     'jumpHostId': jumpHostId,
+    'wakeViaId': wakeViaId,
     'forwards': <Object?>[for (final f in forwards) f.toJson()],
     'quality': quality?.name,
     'playAudio': playAudio,
@@ -210,6 +220,7 @@ class Host {
       sshKeyId: json['sshKeyId'] as String?,
       resolution: Resolution.tryParse(json['resolution'] as String?),
       jumpHostId: json['jumpHostId'] as String?,
+      wakeViaId: json['wakeViaId'] as String?,
       forwards: <PortForward>[
         for (final raw
             in (json['forwards'] as List<Object?>?) ?? const <Object?>[])

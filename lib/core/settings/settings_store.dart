@@ -198,6 +198,13 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setNaturalScroll(bool v) =>
       _set('naturalScroll', v, naturalScroll);
 
+  /// Soft keyboard text reaches RDP hosts as key presses on a US layout,
+  /// as other clients send it. Off sends characters instead, which suits a
+  /// non-US remote layout on a server that handles them (krdp does not).
+  bool get typeTextAsKeys => _get('typeTextAsKeys', true);
+  Future<void> setTypeTextAsKeys(bool v) =>
+      _set('typeTextAsKeys', v, typeTextAsKeys);
+
   /// The special-keys bar shows by default on touch screens.
   bool get showKeyBar => _get('showKeyBar', true);
   Future<void> setShowKeyBar(bool v) => _set('showKeyBar', v, showKeyBar);

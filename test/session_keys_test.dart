@@ -154,14 +154,12 @@ void main() {
     await tester.pump();
 
     expect(events, <String>['text h', 'text i', 'backspace', 'enter']);
-    // Let the idle reset run before the test ends.
-    await tester.pump(SoftKeyboardCapture.resetAfter);
   });
 
-  // The bug behind doubled and dropped letters: the field reset after every
-  // edit, and a keyboard typing faster than that reset reached it sent
-  // updates built on the old text.
-  testWidgets('fast typing is sent once per letter, however the IME lags', (
+  // Resets used to drop letters: the field reset during a pause, and the
+  // keyboard's next edit, landing before it saw the reset, was lost. A slow
+  // "hello" on the emulator arrived as "helo".
+  testWidgets('slow typing with pauses sends every letter once', (
     tester,
   ) async {
     final events = <String>[];
@@ -172,8 +170,8 @@ void main() {
         home: Scaffold(
           body: SoftKeyboardCapture(
             focusNode: focus,
-            onText: (t) => events.add('text $t'),
-            onBackspace: () => events.add('backspace'),
+            onText: (t) => events.add(t),
+            onBackspace: () => events.add('<'),
             onEnter: () => events.add('enter'),
           ),
         ),
@@ -183,6 +181,39 @@ void main() {
     await tester.pump();
 
     const s = SoftKeyboardCapture.sentinel;
+    for (final t in <String>['h', 'he', 'hel', 'hell', 'hello']) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: '$s$t',
+          selection: TextSelection.collapsed(offset: s.length + t.length),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+    expect(events.join(), 'hello');
+  });
+
+  // Backspacing nearly empties the field, which resets it; the keyboard's
+  // next edit may still build on the text from before the reset.
+  testWidgets('an edit that misses the reset is sent once', (tester) async {
+    final events = <String>[];
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SoftKeyboardCapture(
+            focusNode: focus,
+            onText: (t) => events.add(t),
+            onBackspace: () => events.add('<'),
+            onEnter: () => events.add('enter'),
+          ),
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await tester.pump();
+
     Future<void> ime(String text) async {
       tester.testTextInput.updateEditingValue(
         TextEditingValue(
@@ -193,17 +224,14 @@ void main() {
       await tester.pump();
     }
 
-    for (final t in <String>['h', 'he', 'hel', 'hell', 'hello']) {
-      await ime('$s$t');
-    }
-    // A pause: the field resets. The keyboard's next update still builds on
-    // the text it last knew, as it would if the reset were in flight.
-    await tester.pump(SoftKeyboardCapture.resetAfter);
-    await ime('${s}hello!');
-    // And now on the reset text, as it settles.
-    await ime('$s?');
-
-    expect(events.join(), 'text htext etext ltext ltext otext !text ?');
-    await tester.pump(SoftKeyboardCapture.resetAfter);
+    // Down to one character: that edit's backspaces go, then the reset.
+    await ime(' ');
+    final sent = events.length;
+    expect(events.every((e) => e == '<'), isTrue);
+    // Built on the one character the keyboard still thinks is there.
+    await ime(' x');
+    // Then on the reset text, once it arrives.
+    await ime('${SoftKeyboardCapture.sentinel}y');
+    expect(events.sublist(sent), <String>['x', 'y']);
   });
 }

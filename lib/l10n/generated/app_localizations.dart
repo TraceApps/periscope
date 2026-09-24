@@ -3171,6 +3171,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the installer: {error}'**
   String updateErrorInstaller(String error);
+
+  /// No description provided for @wakeNoMac.
+  ///
+  /// In en, this message translates to:
+  /// **'This host has no MAC address to wake it with.'**
+  String get wakeNoMac;
+
+  /// No description provided for @wakeRelayUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sign in to {host} to send the wake packet.'**
+  String wakeRelayUnreachable(String host);
+
+  /// No description provided for @wakeRelayNoTool.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} has nothing to send a wake packet with. Install wakeonlan or etherwake there.'**
+  String wakeRelayNoTool(String host);
+
+  /// No description provided for @wakeRelayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} could not send the wake packet.'**
+  String wakeRelayFailed(String host);
+
+  /// No description provided for @editorWakeThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake Through'**
+  String get editorWakeThrough;
+
+  /// No description provided for @editorWakeDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'This Device'**
+  String get editorWakeDirect;
+
+  /// No description provided for @editorWakeThroughHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.'**
+  String get editorWakeThroughHelp;
+
+  /// No description provided for @hostSetUpWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up Wake-on-LAN'**
+  String get hostSetUpWake;
+
+  /// No description provided for @wakeScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake-on-LAN'**
+  String get wakeScreenTitle;
+
+  /// No description provided for @wakeScreenIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake a sleeping machine, then connect to it. A host needs its MAC address to be woken; tapping a sleeping host wakes it first.'**
+  String get wakeScreenIntro;
+
+  /// No description provided for @wakeReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to Wake'**
+  String get wakeReady;
+
+  /// No description provided for @wakeNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Set Up'**
+  String get wakeNotSetUp;
+
+  /// No description provided for @wakeAddMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Add MAC'**
+  String get wakeAddMac;
+
+  /// No description provided for @wakeVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Through {host}'**
+  String wakeVia(String host);
+
+  /// No description provided for @wakeFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding a MAC Address'**
+  String get wakeFindTitle;
+
+  /// No description provided for @wakeFindWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows: run getmac /v, or open the network adapter\'s properties; it is the Physical Address.'**
+  String get wakeFindWindows;
+
+  /// No description provided for @wakeFindLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux: run ip link; it follows link/ether.'**
+  String get wakeFindLinux;
+
+  /// No description provided for @wakeFindMac.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS: run ifconfig en0 | grep ether.'**
+  String get wakeFindMac;
+
+  /// No description provided for @wakeFindAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.'**
+  String get wakeFindAuto;
+
+  /// No description provided for @wakeFindFirmware.
+  ///
+  /// In en, this message translates to:
+  /// **'The machine also needs Wake-on-LAN turned on in its firmware and network adapter settings, and should sleep rather than shut down.'**
+  String get wakeFindFirmware;
+
+  /// No description provided for @wakeLearnedMac.
+  ///
+  /// In en, this message translates to:
+  /// **'Learned the MAC address of {host}, so it can now be woken.'**
+  String wakeLearnedMac(String host);
+
+  /// No description provided for @settingsTypeAsKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Type as Key Presses'**
+  String get settingsTypeAsKeys;
+
+  /// No description provided for @settingsTypeAsKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.'**
+  String get settingsTypeAsKeysBody;
 }
 
 class _AppLocalizationsDelegate
