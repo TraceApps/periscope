@@ -30,6 +30,7 @@ import 'features/updates/update_controller.dart';
 import 'features/wake/wake_service.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/frb_generated.dart';
+import 'core/platform/hardware_keyboard_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ Future<void> main() async {
   // so it has to succeed before the first screen builds.
   await RustLib.init();
   await FullScreen.instance.install();
+  unawaited(HardwareKeyboardState.instance.start());
 
   final hosts = HostStore();
   final settings = SettingsStore();

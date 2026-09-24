@@ -536,13 +536,28 @@ class _RdpInput extends SessionInput {
     // RDP carries physical key positions and lets the remote apply its own
     // layout. Repeats go as further key-downs, which is what a real keyboard
     // sends.
-    final scancode = Scancode.forKey(event.physicalKey);
+    final byName = _physicalFor[event.logicalKey];
+    final scancode =
+        Scancode.forKey(event.physicalKey) ??
+        (byName == null ? null : Scancode.forKey(byName));
     if (scancode != null) {
       _keys.add(_scancode(scancode, down: down));
       return true;
     }
-    // No physical position (an unusual key, or synthesized text): fall back
-    // to sending the character itself.
+    // No physical position: an injected key, or a keyboard whose events
+    // carry no scan code. A character goes as the keys that type it on the
+    // remote's layout, pressed and released at once, since its release will
+    // not say what it released.
+    if (!unicodeText()) {
+      if (!down) return true;
+      final rune = event.character?.runes.singleOrNull;
+      final stroke = rune == null ? null : strokeFor(layout(), rune);
+      if (stroke != null) {
+        _typeStroke(stroke);
+        return true;
+      }
+    }
+    // Nothing on the layout types it: send the character itself.
     final text = event.character;
     if (text != null && text.isNotEmpty) {
       for (final rune in text.runes) {
@@ -566,25 +581,71 @@ class _RdpInput extends SessionInput {
         _keys.tap(_unicode(rune, down: true), _unicode(rune, down: false));
         continue;
       }
-      // Modifiers go down before the key and come up after it, each with
-      // the same safety release as the key itself.
-      final modifiers = <int>[
-        if (stroke.altGr) altGrScancode,
-        if (stroke.shift) Scancode.shift,
-      ];
-      for (final m in modifiers) {
-        _keys.add(_scancode(m, down: true));
-      }
-      _keys.tap(
-        _scancode(stroke.scancode, down: true),
-        _scancode(stroke.scancode, down: false),
-        again: _releaseAgain(stroke.scancode),
-      );
-      for (final m in modifiers.reversed) {
-        _keys.add(_scancode(m, down: false), again: _releaseAgain(m));
-      }
+      _typeStroke(stroke);
     }
   }
+
+  /// One character's keys: modifiers down before the key and up after it,
+  /// each with the same safety release as the key itself.
+  void _typeStroke(KeyStroke stroke) {
+    final modifiers = <int>[
+      if (stroke.altGr) altGrScancode,
+      if (stroke.shift) Scancode.shift,
+    ];
+    for (final m in modifiers) {
+      _keys.add(_scancode(m, down: true));
+    }
+    _keys.tap(
+      _scancode(stroke.scancode, down: true),
+      _scancode(stroke.scancode, down: false),
+      again: _releaseAgain(stroke.scancode),
+    );
+    for (final m in modifiers.reversed) {
+      _keys.add(_scancode(m, down: false), again: _releaseAgain(m));
+    }
+  }
+
+  /// Keys that type no character, by what they do, for events that do not
+  /// say where they are.
+  static final Map<LogicalKeyboardKey, PhysicalKeyboardKey> _physicalFor =
+      <LogicalKeyboardKey, PhysicalKeyboardKey>{
+        LogicalKeyboardKey.enter: PhysicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter: PhysicalKeyboardKey.numpadEnter,
+        LogicalKeyboardKey.escape: PhysicalKeyboardKey.escape,
+        LogicalKeyboardKey.backspace: PhysicalKeyboardKey.backspace,
+        LogicalKeyboardKey.tab: PhysicalKeyboardKey.tab,
+        LogicalKeyboardKey.delete: PhysicalKeyboardKey.delete,
+        LogicalKeyboardKey.insert: PhysicalKeyboardKey.insert,
+        LogicalKeyboardKey.home: PhysicalKeyboardKey.home,
+        LogicalKeyboardKey.end: PhysicalKeyboardKey.end,
+        LogicalKeyboardKey.pageUp: PhysicalKeyboardKey.pageUp,
+        LogicalKeyboardKey.pageDown: PhysicalKeyboardKey.pageDown,
+        LogicalKeyboardKey.arrowUp: PhysicalKeyboardKey.arrowUp,
+        LogicalKeyboardKey.arrowDown: PhysicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowLeft: PhysicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowRight: PhysicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.shiftLeft: PhysicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.shiftRight: PhysicalKeyboardKey.shiftRight,
+        LogicalKeyboardKey.controlLeft: PhysicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.controlRight: PhysicalKeyboardKey.controlRight,
+        LogicalKeyboardKey.altLeft: PhysicalKeyboardKey.altLeft,
+        LogicalKeyboardKey.altRight: PhysicalKeyboardKey.altRight,
+        LogicalKeyboardKey.metaLeft: PhysicalKeyboardKey.metaLeft,
+        LogicalKeyboardKey.metaRight: PhysicalKeyboardKey.metaRight,
+        LogicalKeyboardKey.capsLock: PhysicalKeyboardKey.capsLock,
+        LogicalKeyboardKey.f1: PhysicalKeyboardKey.f1,
+        LogicalKeyboardKey.f2: PhysicalKeyboardKey.f2,
+        LogicalKeyboardKey.f3: PhysicalKeyboardKey.f3,
+        LogicalKeyboardKey.f4: PhysicalKeyboardKey.f4,
+        LogicalKeyboardKey.f5: PhysicalKeyboardKey.f5,
+        LogicalKeyboardKey.f6: PhysicalKeyboardKey.f6,
+        LogicalKeyboardKey.f7: PhysicalKeyboardKey.f7,
+        LogicalKeyboardKey.f8: PhysicalKeyboardKey.f8,
+        LogicalKeyboardKey.f9: PhysicalKeyboardKey.f9,
+        LogicalKeyboardKey.f10: PhysicalKeyboardKey.f10,
+        LogicalKeyboardKey.f11: PhysicalKeyboardKey.f11,
+        LogicalKeyboardKey.f12: PhysicalKeyboardKey.f12,
+      };
 }
 
 /// Runs an input call. These are synchronous so a key's release can never

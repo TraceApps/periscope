@@ -31,6 +31,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingOpen: Map<String, Any>? = null
     private var intents: MethodChannel? = null
 
+    /** Tells Dart when a hardware keyboard comes or goes. */
+    private var device: MethodChannel? = null
+
     /** A microphone permission request waiting on the user's answer. */
     private var pendingMicrophone: MethodChannel.Result? = null
 
@@ -130,6 +133,15 @@ class MainActivity : FlutterFragmentActivity() {
                     setRecentsScreenshotEnabled(call.arguments != true)
                 }
                 result.success(null)
+            }
+        // Whether a hardware keyboard is attached, so the on-screen key bars
+        // can step aside for it.
+        device = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/device")
+            .apply {
+                setMethodCallHandler { call, result ->
+                    if (call.method == "hasKeyboard") result.success(hasKeyboard(resources.configuration))
+                    else result.notImplemented()
+                }
             }
         // The microphone, for a session that sends it to the remote.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/permissions")
@@ -254,6 +266,29 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }.start()
             }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        device?.invokeMethod("keyboard", hasKeyboard(newConfig))
+    }
+
+    private fun hasKeyboard(config: android.content.res.Configuration): Boolean =
+        config.keyboard == android.content.res.Configuration.KEYBOARD_QWERTY &&
+            config.hardKeyboardHidden == android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO
+
+    /**
+     * A mouse's right button, when nothing claims it, reaches apps as Back,
+     * which would close a remote session in the middle of a right-click.
+     * The session has the button itself, so a Back from a mouse is dropped.
+     */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
+            event.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+        ) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -22,6 +22,7 @@ import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
 import '../../core/platform/keep_alive.dart';
+import '../../core/platform/hardware_keyboard_state.dart';
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -56,6 +57,7 @@ class _SshScreenState extends State<SshScreen> {
   @override
   void initState() {
     super.initState();
+    HardwareKeyboardState.instance.addListener(_rebuild);
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
@@ -67,6 +69,7 @@ class _SshScreenState extends State<SshScreen> {
     _client?.close();
     _controller.dispose();
     _modifiers.dispose();
+    HardwareKeyboardState.instance.removeListener(_rebuild);
     super.dispose();
   }
 
@@ -247,6 +250,10 @@ class _SshScreenState extends State<SshScreen> {
     },
   );
 
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
   bool get _touch {
     final p = Theme.of(context).platform;
     return p == TargetPlatform.android || p == TargetPlatform.iOS;
@@ -362,7 +369,8 @@ class _SshScreenState extends State<SshScreen> {
         ),
       ),
       // A phone keyboard has no Esc, Ctrl or arrows; a hardware one does.
-      bottomNavigationBar: _touch && settings.showKeyBar
+      bottomNavigationBar:
+          _touch && settings.showKeyBar && !HardwareKeyboardState.instance.value
           ? TerminalKeyBar(
               terminal: _terminal,
               modifiers: _modifiers,

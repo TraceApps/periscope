@@ -48,6 +48,7 @@ import '../../core/net_errors.dart';
 import '../transfer/shared_files_sheet.dart';
 import '../transfer/transfer_folder.dart';
 import '../../core/platform/keep_alive.dart';
+import '../../core/platform/hardware_keyboard_state.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -217,6 +218,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void initState() {
     super.initState();
+    HardwareKeyboardState.instance.addListener(_onHardwareKeyboard);
     _imeFocus.addListener(() => setState(() {}));
     _lifecycle = AppLifecycleListener(
       onResume: _checkClipboard,
@@ -266,7 +268,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!_keysVisibleSet) {
       _keysVisibleSet = true;
       _keysVisible =
-          _isTouchPlatform && AppScope.of(context).settings.showKeyBar;
+          _isTouchPlatform &&
+          AppScope.of(context).settings.showKeyBar &&
+          !HardwareKeyboardState.instance.value;
     }
     // Kept so dispose, which cannot look up the tree, can still save one.
     _previews = AppScope.of(context).previews;
@@ -332,6 +336,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
+    HardwareKeyboardState.instance.removeListener(_onHardwareKeyboard);
     _touch.dispose();
     _teardown();
     _latch.dispose();
@@ -886,6 +891,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// A hardware keyboard has every key the bar offers: the bar goes when
+  /// one is attached, and comes back when it is not.
+  void _onHardwareKeyboard() {
+    if (!mounted || !_isTouchPlatform) return;
+    setState(
+      () => _keysVisible =
+          !HardwareKeyboardState.instance.value &&
+          AppScope.of(context).settings.showKeyBar,
+    );
+  }
+
   // Mouse --------------------------------------------------------------------
 
   void _mouseMove(Offset local) {
@@ -905,7 +921,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _mouseAt.value = e.localPosition;
     final input = _input;
     if (input == null) return;
-    final mask = _maskFor(e.buttons);
+    // Some mice (and Android's injected clicks) press without saying which
+    // button; that is the main one.
+    final mask = e is PointerDownEvent && e.buttons == 0
+        ? _maskFor(kPrimaryMouseButton)
+        : _maskFor(e.buttons);
     final released = mask & input.buttons != input.buttons;
     input
       ..moveTo(_viewport.toRemote(e.localPosition))

@@ -37,7 +37,12 @@ impl RdpServerInputHandler for Printer {
         eprintln!("KEY +{gap:>5}ms {event:?}");
     }
 
-    fn mouse(&mut self, _: MouseEvent) {}
+    fn mouse(&mut self, event: MouseEvent) {
+        // Moves would drown everything else out.
+        if !matches!(event, MouseEvent::Move { .. } | MouseEvent::RelMove { .. }) {
+            eprintln!("MOUSE {event:?}");
+        }
+    }
 }
 
 struct Plain;
