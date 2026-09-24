@@ -12,6 +12,7 @@ import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../lock/app_lock.dart';
+import '../import/import_flow.dart';
 import 'backup.dart';
 
 /// Settings, Backup and Restore.
@@ -23,9 +24,28 @@ class BackupSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final remmina = remminaDirectories().isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        SettingsGroup(
+          title: l.importGroup,
+          children: <Widget>[
+            SettingsLink(
+              icon: Icons.move_to_inbox_rounded,
+              title: l.importFiles,
+              subtitle: l.importFilesBody,
+              onTap: () => importFromFiles(context),
+            ),
+            if (remmina)
+              SettingsLink(
+                icon: Icons.desktop_windows_outlined,
+                title: l.importRemmina,
+                subtitle: l.importRemminaBody,
+                onTap: () => importFromRemmina(context),
+              ),
+          ],
+        ),
         SettingsGroup(
           footer: l.backupFooter,
           children: <Widget>[

@@ -1285,5 +1285,22 @@
   "quickSaveBody": "Keep it in your hosts, with its password.",
   "quickConnectTo": "Connect to {address}",
   "@quickConnectTo": {"placeholders": {"address": {"type": "String"}}},
-  "quickConnectToBody": "Without adding it as a host"
+  "quickConnectToBody": "Without adding it as a host",
+  "importGroup": "From Other Apps",
+  "importFiles": "Import Hosts",
+  "importFilesBody": "From .rdp files, Remmina profiles or an aRDP export.",
+  "importRemmina": "Import From Remmina",
+  "importRemminaBody": "Every connection saved in Remmina on this computer.",
+  "importTitle": "Import Hosts",
+  "importFound": "{count, plural, =1{Found 1 host.} other{Found {count} hosts.}}",
+  "@importFound": {"placeholders": {"count": {"type": "int"}}},
+  "importPasswordsNote": "Saved passwords come along and go into this device's keychain.",
+  "importAlready": "Already in your hosts",
+  "importGateway": "Uses a Remote Desktop Gateway, which Periscope can't use yet. It may only connect from inside that network.",
+  "importAction": "{count, plural, =0{Import} =1{Import 1 Host} other{Import {count} Hosts}}",
+  "@importAction": {"placeholders": {"count": {"type": "int"}}},
+  "importDone": "{count, plural, =1{Imported 1 host.} other{Imported {count} hosts.}}",
+  "@importDone": {"placeholders": {"count": {"type": "int"}}},
+  "importNothingTitle": "Nothing to Import",
+  "importNothingBody": "Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP's exported settings. These files weren't any of those, or held no hosts."
 }

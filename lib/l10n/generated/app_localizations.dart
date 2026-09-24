@@ -3999,6 +3999,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Without adding it as a host'**
   String get quickConnectToBody;
+
+  /// No description provided for @importGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'From Other Apps'**
+  String get importGroup;
+
+  /// No description provided for @importFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Hosts'**
+  String get importFiles;
+
+  /// No description provided for @importFilesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From .rdp files, Remmina profiles or an aRDP export.'**
+  String get importFilesBody;
+
+  /// No description provided for @importRemmina.
+  ///
+  /// In en, this message translates to:
+  /// **'Import From Remmina'**
+  String get importRemmina;
+
+  /// No description provided for @importRemminaBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every connection saved in Remmina on this computer.'**
+  String get importRemminaBody;
+
+  /// No description provided for @importTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Hosts'**
+  String get importTitle;
+
+  /// No description provided for @importFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Found 1 host.} other{Found {count} hosts.}}'**
+  String importFound(int count);
+
+  /// No description provided for @importPasswordsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved passwords come along and go into this device\'s keychain.'**
+  String get importPasswordsNote;
+
+  /// No description provided for @importAlready.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your hosts'**
+  String get importAlready;
+
+  /// No description provided for @importGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses a Remote Desktop Gateway, which Periscope can\'t use yet. It may only connect from inside that network.'**
+  String get importGateway;
+
+  /// No description provided for @importAction.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Import} =1{Import 1 Host} other{Import {count} Hosts}}'**
+  String importAction(int count);
+
+  /// No description provided for @importDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imported 1 host.} other{Imported {count} hosts.}}'**
+  String importDone(int count);
+
+  /// No description provided for @importNothingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to Import'**
+  String get importNothingTitle;
+
+  /// No description provided for @importNothingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.'**
+  String get importNothingBody;
 }
 
 class _AppLocalizationsDelegate

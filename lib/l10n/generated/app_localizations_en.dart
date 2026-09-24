@@ -2312,4 +2312,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickConnectToBody => 'Without adding it as a host';
+
+  @override
+  String get importGroup => 'From Other Apps';
+
+  @override
+  String get importFiles => 'Import Hosts';
+
+  @override
+  String get importFilesBody =>
+      'From .rdp files, Remmina profiles or an aRDP export.';
+
+  @override
+  String get importRemmina => 'Import From Remmina';
+
+  @override
+  String get importRemminaBody =>
+      'Every connection saved in Remmina on this computer.';
+
+  @override
+  String get importTitle => 'Import Hosts';
+
+  @override
+  String importFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count hosts.',
+      one: 'Found 1 host.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importPasswordsNote =>
+      'Saved passwords come along and go into this device\'s keychain.';
+
+  @override
+  String get importAlready => 'Already in your hosts';
+
+  @override
+  String get importGateway =>
+      'Uses a Remote Desktop Gateway, which Periscope can\'t use yet. It may only connect from inside that network.';
+
+  @override
+  String importAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Import $count Hosts',
+      one: 'Import 1 Host',
+      zero: 'Import',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Imported $count hosts.',
+      one: 'Imported 1 host.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importNothingTitle => 'Nothing to Import';
+
+  @override
+  String get importNothingBody =>
+      'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.';
 }

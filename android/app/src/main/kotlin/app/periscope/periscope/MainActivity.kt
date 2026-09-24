@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
@@ -21,6 +22,10 @@ import java.io.IOException
 // is a fragment.
 class MainActivity : FlutterFragmentActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
+
+    /** A file opened with Periscope before Dart asked for it. */
+    private var pendingOpen: Map<String, Any>? = null
+    private var intents: MethodChannel? = null
 
     /** A save waiting on the system's file picker: the file, and who to tell. */
     private var pendingSave: Pair<File, MethodChannel.Result>? = null
@@ -116,6 +121,19 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 result.success(null)
             }
+        // Files opened or shared with Periscope (.rdp), for import.
+        pendingOpen = readOpenedFile(intent)
+        intents = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/intents")
+            .apply {
+                setMethodCallHandler { call, result ->
+                    if (call.method == "takePending") {
+                        result.success(pendingOpen)
+                        pendingOpen = null
+                    } else {
+                        result.notImplemented()
+                    }
+                }
+            }
         // Saving a file where the user chooses (Drive, Downloads, a USB
         // stick): Android's own picker, which needs no storage permission.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/documents")
@@ -166,6 +184,49 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }.start()
             }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val opened = readOpenedFile(intent) ?: return
+        intents?.invokeMethod("opened", opened)
+    }
+
+    /**
+     * The name and contents of a file opened (VIEW) or shared (SEND) with
+     * Periscope, or null for any other intent. Import files are tiny; one
+     * over a megabyte is not one of them and is left alone.
+     */
+    private fun readOpenedFile(intent: Intent?): Map<String, Any>? {
+        val uri: Uri = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+            }
+            else -> null
+        } ?: return null
+        return try {
+            val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    if (total > 1_000_000) return null
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            } ?: return null
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+                ?: uri.lastPathSegment ?: "file.rdp"
+            mapOf("name" to name, "bytes" to bytes)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     override fun onDestroy() {

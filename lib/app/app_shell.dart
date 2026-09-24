@@ -11,6 +11,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/updates/update_banner.dart';
 import '../features/updates/update_controller.dart';
 import '../l10n/l10n.dart';
+import '../features/import/incoming_files.dart';
 
 /// Top-level navigation.
 ///
@@ -50,6 +51,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     FullScreen.instance.addListener(_rebuild);
+    IncomingFiles(() => context).start();
   }
 
   void _rebuild() => setState(() {});

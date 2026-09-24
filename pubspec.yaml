@@ -57,6 +57,7 @@ dependencies:
   package_info_plus: ^10.2.1
   url_launcher: ^6.3.2
   local_auth: ^3.0.2
+  xml: ^7.0.1
 
 dev_dependencies:
   flutter_test:
