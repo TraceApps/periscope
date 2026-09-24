@@ -20,6 +20,7 @@ periscope-vnc = { version = "0.1.0", path = "../periscope-vnc" }
 anyhow.workspace = true
 tracing.workspace = true
 flutter_rust_bridge = "=2.13.0"
+log = "0.4"
 irondash_texture = "0.5"
 irondash_engine_context = "0.5"
 irondash_run_loop = "0.5"

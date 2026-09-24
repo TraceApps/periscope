@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `live`, `sessions`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `live`, `sessions`, `start`, `to_bridge`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LiveSession`
 
 /// Opens a VNC session, rendering into `texture_id` and streaming lifecycle
@@ -17,6 +17,11 @@ import 'session.dart';
 ///
 /// Returns once the session has been started; the stream stays open until the
 /// session ends.
+///
+/// Every failure, including a request that fails validation, arrives as an
+/// `Error` event on the stream. flutter_rust_bridge delivers this function's
+/// own `Err` on a future the Dart side does not await, so returning one left
+/// the session screen at "Connecting" forever.
 Stream<BridgeEvent> openVncSession({
   required SessionRequest request,
   required PlatformInt64 textureId,

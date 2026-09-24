@@ -1000,5 +1000,14 @@
   "sessionStatusAuthenticating": "Authenticating",
   "sshAuthFailed": "Authentication failed",
   "fullScreenEnter": "Full Screen (F11)",
-  "fullScreenExit": "Exit Full Screen (F11)"
+  "fullScreenExit": "Exit Full Screen (F11)",
+  "sessionNeedsUsername": "This host has no username. Add one in Edit Host to sign in.",
+  "sessionSignInRefused": "The server closed the connection right after sign-in, which usually means the username or password was not accepted. Check them in Edit Host.\n\n({detail})",
+  "@sessionSignInRefused": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  }
 }

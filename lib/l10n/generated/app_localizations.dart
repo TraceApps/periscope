@@ -2931,6 +2931,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit Full Screen (F11)'**
   String get fullScreenExit;
+
+  /// No description provided for @sessionNeedsUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'This host has no username. Add one in Edit Host to sign in.'**
+  String get sessionNeedsUsername;
+
+  /// No description provided for @sessionSignInRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server closed the connection right after sign-in, which usually means the username or password was not accepted. Check them in Edit Host.\n\n({detail})'**
+  String sessionSignInRefused(String detail);
 }
 
 class _AppLocalizationsDelegate

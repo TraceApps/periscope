@@ -2890,6 +2890,7 @@ dependencies = [
  "irondash_run_loop",
  "irondash_texture",
  "jni",
+ "log",
  "ndk-context",
  "periscope-core",
  "periscope-rdp",

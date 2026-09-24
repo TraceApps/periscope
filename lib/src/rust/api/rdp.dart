@@ -9,9 +9,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `prompts`, `send`, `sessions`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `prompts`, `send`, `sessions`, `start`, `to_bridge`
 
 /// Opens an RDP session rendering into `texture_id`.
+///
+/// Every failure, including a request that fails validation, arrives as an
+/// `Error` event on the stream. flutter_rust_bridge delivers this function's
+/// own `Err` on a future the Dart side does not await, so returning one left
+/// the session screen at "Connecting" forever.
 Stream<BridgeEvent> openRdpSession({
   required SessionRequest request,
   required PlatformInt64 textureId,

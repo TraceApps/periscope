@@ -17,6 +17,7 @@ import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
 import '../../src/rust/api/vnc.dart' as vnc;
+import '../hosts/data/host_store.dart';
 import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
 import '../terminal/ssh_connect_flow.dart';
@@ -177,6 +178,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   bool get _isVnc => widget.host.protocol == Protocol.vnc;
 
+  HostStore? _hostStore;
+
+  /// The host as it is now, not as it was when the tab opened, so a fix made
+  /// through Edit Host (a username, a port) applies on the next Reconnect.
+  /// The protocol stays the tab's own. Reads a store kept from
+  /// didChangeDependencies, so it is safe during dispose.
+  Host get _host =>
+      _hostStore?.hosts.where((h) => h.id == widget.host.id).firstOrNull ??
+      widget.host;
+
   @override
   void initState() {
     super.initState();
@@ -189,8 +200,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   bool get _sharingClipboard =>
-      widget.host.shareClipboard ??
-      AppScope.of(context).settings.shareClipboard;
+      _host.shareClipboard ?? AppScope.of(context).settings.shareClipboard;
 
   void _checkClipboard() {
     if (!mounted || !_hasFrame || !_sharingClipboard) return;
@@ -234,6 +244,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     // Kept so dispose, which cannot look up the tree, can still save one.
     _previews = AppScope.of(context).previews;
+    _hostStore = AppScope.of(context).hosts;
     _followWindowSize();
     // Also runs when this tab is shown or hidden: only the tab in front
     // polls the clipboard.
@@ -247,7 +258,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Measured from the window, not the space the desktop gets, so the soft
   /// keyboard or the key bar appearing does not resize the remote desktop.
   (int, int, int?) _desiredDesktop() {
-    final fixed = widget.host.resolution;
+    final fixed = _host.resolution;
     if (fixed != null) return (fixed.width, fixed.height, null);
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -265,7 +276,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Asks the server to follow the window, once the window has settled.
   void _followWindowSize() {
-    if (_isVnc || widget.host.resolution != null || !_hasFrame) return;
+    if (_isVnc || _host.resolution != null || !_hasFrame) return;
     final id = _textureId;
     if (id == null) return;
     final want = _desiredDesktop();
@@ -305,7 +316,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   // Connection ---------------------------------------------------------------
 
-  String get _endpoint => '${widget.host.address}:${widget.host.port}';
+  String get _endpoint => '${_host.address}:${_host.port}';
 
   /// Ends the current session and releases its texture.
   void _teardown() {
@@ -395,7 +406,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         maxWidth: 640,
       );
       if (shot == null) return;
-      await previews.save(widget.host.id, shot.width, shot.height, shot.rgba);
+      await previews.save(_host.id, shot.width, shot.height, shot.rgba);
     } catch (_) {
       // A missing preview is cosmetic; never let it disturb a session.
     }
@@ -468,7 +479,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<void> _connect() async {
     final generation = _connectGeneration;
     bool overtaken() => !mounted || generation != _connectGeneration;
-    final host = widget.host;
+    final host = _host;
     final scope = AppScope.of(context);
     final desired = _desiredDesktop();
     _requestedDesktop = desired;
@@ -481,6 +492,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       );
     }
     final remote = _viewport.remote;
+
+    // RDP servers need an account name; without one the attempt can only
+    // fail, so say what to fix instead of trying.
+    if (!_isVnc && (host.username?.trim().isEmpty ?? true)) {
+      _setStatus(context.l10n.sessionNeedsUsername);
+      setState(() => _ended = true);
+      return;
+    }
 
     final route = await _route(host, generation);
     if (overtaken()) return;
@@ -637,7 +656,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _status = tr.sshConnected;
           _setRemoteSize(width, height);
         });
-        unawaited(AppScope.of(context).hosts.markConnected(widget.host.id));
+        unawaited(AppScope.of(context).hosts.markConnected(_host.id));
       case rust.BridgeEvent_FirstFrame():
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
@@ -688,10 +707,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (_maybeReconnect(reason ?? context.l10n.sessionClosedByServer)) {
           return;
         }
+        // Dropped after the handshake but before anything was drawn: that
+        // is how servers such as krdp turn down a username or password, and
+        // the protocol-level reason ("decode error") says nothing useful.
+        final refusedAtSignIn =
+            !_wasLive && _pendingStage == SessionStage.firstPicture;
         setState(() {
           _hasFrame = false;
           _ended = true;
-          _status = reason ?? context.l10n.sessionClosedByServer;
+          _status = refusedAtSignIn
+              ? context.l10n.sessionSignInRefused(
+                  reason ?? context.l10n.sessionClosedByServer,
+                )
+              : reason ?? context.l10n.sessionClosedByServer;
         });
       case rust.BridgeEvent_Error(:final message):
         if (_retryAfterTrust) {
@@ -1080,7 +1108,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           .toIso8601String()
           .substring(0, 19)
           .replaceAll(':', '-');
-      final where = await saveDownload(temp, '${widget.host.label} $stamp.png');
+      final where = await saveDownload(temp, '${_host.label} $stamp.png');
       if (where != null) {
         messenger.showSnackBar(
           SnackBar(content: Text(l.sessionScreenshotSaved(where))),
@@ -1096,7 +1124,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Future<void> _showSessionInfo() async {
     final l = context.l10n;
     final c = PsColors.of(context);
-    final host = widget.host;
+    final host = _host;
     final hosts = AppScope.of(context).hosts.hosts;
     final jump = host.jumpHostId == null
         ? null
@@ -1320,8 +1348,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   Positioned.fill(
                     child: SessionStateOverlay(
                       stage: stage,
-                      hostLabel: widget.host.label,
-                      endpoint: widget.host.endpoint,
+                      hostLabel: _host.label,
+                      endpoint: _host.endpoint,
                       detail: _status,
                       onReconnect: _reconnect,
                       onClose: () => closeSession(context),
@@ -1364,7 +1392,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                 _pokeChrome();
                               },
                               child: SessionToolbar(
-                                hostLabel: widget.host.label,
+                                hostLabel: _host.label,
                                 live: _hasFrame,
                                 actions: _toolbarActions(context, touchMode),
                               ),

@@ -15,6 +15,7 @@
 //!   thread.
 
 use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
@@ -63,11 +64,30 @@ impl PayloadProvider<BoxedPixelData> for FrameProvider {
 
 struct TextureEntry {
     provider: Arc<FrameProvider>,
-    texture: Arc<SendableTexture<Box<dyn PixelDataProvider>>>,
+    /// Released only on the platform thread; see the `Drop` impl.
+    texture: ManuallyDrop<SharedTexture>,
     produced: AtomicU64,
     started: Instant,
     /// Set to stop any running test-pattern thread.
     stop: Arc<Mutex<bool>>,
+}
+
+/// The last reference to an entry goes wherever it happens to be let go: the
+/// session thread holding the frame sink, or a bridge worker. irondash only
+/// allows a texture to be released on the platform thread (on Android,
+/// Flutter throws from `unregisterTexture` otherwise and the app is killed),
+/// so the texture itself is handed there to be dropped.
+impl Drop for TextureEntry {
+    fn drop(&mut self) {
+        // SAFETY: taken exactly once, here, and never touched again.
+        let texture = unsafe { ManuallyDrop::take(&mut self.texture) };
+        match RunLoop::sender_for_main_thread() {
+            Ok(sender) => sender.send(move || drop(texture)),
+            // No platform thread to release it on: leaking one texture is
+            // better than a crash.
+            Err(_) => std::mem::forget(texture),
+        }
+    }
 }
 
 fn registry() -> &'static Mutex<HashMap<i64, Arc<TextureEntry>>> {
@@ -127,7 +147,7 @@ pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Resu
         id,
         Arc::new(TextureEntry {
             provider,
-            texture,
+            texture: ManuallyDrop::new(texture),
             produced: AtomicU64::new(0),
             started: Instant::now(),
             stop: Arc::new(Mutex::new(false)),

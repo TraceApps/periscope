@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `blank`, `downscale`, `entry`, `registry`, `render_pattern`, `sink_for`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `TextureEntry`, `TextureSink`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `fmt`, `get_payload`, `resize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `fmt`, `get_payload`, `resize`
 
 /// Creates a texture and returns its id for Flutter's `Texture` widget.
 ///

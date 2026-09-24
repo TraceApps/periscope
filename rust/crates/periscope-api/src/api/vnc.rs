@@ -43,7 +43,23 @@ fn to_bridge(update: VncUpdate) -> BridgeEvent {
 ///
 /// Returns once the session has been started; the stream stays open until the
 /// session ends.
+///
+/// Every failure, including a request that fails validation, arrives as an
+/// `Error` event on the stream. flutter_rust_bridge delivers this function's
+/// own `Err` on a future the Dart side does not await, so returning one left
+/// the session screen at "Connecting" forever.
 pub fn open_vnc_session(
+    request: SessionRequest,
+    texture_id: i64,
+    sink: StreamSink<BridgeEvent>,
+) -> Result<(), String> {
+    if let Err(message) = start(request, texture_id, sink.clone()) {
+        let _ = sink.add(BridgeEvent::Error { message });
+    }
+    Ok(())
+}
+
+fn start(
     request: SessionRequest,
     texture_id: i64,
     sink: StreamSink<BridgeEvent>,

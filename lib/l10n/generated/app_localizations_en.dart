@@ -1659,4 +1659,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fullScreenExit => 'Exit Full Screen (F11)';
+
+  @override
+  String get sessionNeedsUsername =>
+      'This host has no username. Add one in Edit Host to sign in.';
+
+  @override
+  String sessionSignInRefused(String detail) {
+    return 'The server closed the connection right after sign-in, which usually means the username or password was not accepted. Check them in Edit Host.\n\n($detail)';
+  }
 }
