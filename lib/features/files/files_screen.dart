@@ -14,6 +14,7 @@ import '../sessions/session_manager.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'downloads.dart';
 import 'sftp_browser.dart';
+import '../lock/app_lock.dart';
 
 /// Browses an SSH host's files over SFTP.
 class FilesScreen extends StatefulWidget {
@@ -127,7 +128,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Future<void> _upload() async {
     final browser = _browser;
     if (browser == null) return;
-    final files = await openFiles();
+    final files = await leavingBriefly(openFiles);
     for (final file in files) {
       final transfer = _Transfer(
         name: file.name,

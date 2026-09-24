@@ -43,14 +43,13 @@ class HostStore extends ChangeNotifier {
   Future<void> load() async {
     try {
       final raw = await _json.read();
-      if (raw != null) {
-        if (raw is List) {
-          _hosts = raw
-              .whereType<Map<String, Object?>>()
-              .map(Host.fromJson)
-              .toList(growable: false);
-        }
-      }
+      // No file is no hosts: a fresh install, or after everything was erased.
+      _hosts = raw is List
+          ? raw
+                .whereType<Map<String, Object?>>()
+                .map(Host.fromJson)
+                .toList(growable: false)
+          : const <Host>[];
       _loadError = null;
     } catch (e) {
       // A corrupt file must not brick the app. Surface it and start empty

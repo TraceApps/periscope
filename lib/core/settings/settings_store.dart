@@ -31,6 +31,18 @@ enum UpdateChannel { stable, dev }
 /// How often the automatic update check runs.
 enum UpdateFrequency { launch, daily, weekly }
 
+/// How long Periscope can sit in the background before the app lock asks
+/// again.
+enum LockAfter {
+  immediately(Duration.zero),
+  oneMinute(Duration(minutes: 1)),
+  fiveMinutes(Duration(minutes: 5)),
+  fifteenMinutes(Duration(minutes: 15));
+
+  const LockAfter(this.delay);
+  final Duration delay;
+}
+
 /// Colors for the SSH terminal.
 enum TerminalTheme {
   periscope,
@@ -248,6 +260,43 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setUpdateBannerDismissed(String v) =>
       _set('updateBannerDismissed', v, updateBannerDismissed);
 
+  // App lock ---------------------------------------------------------------------
+
+  /// Periscope asks for a PIN (or a fingerprint) to open. The PIN's hash is
+  /// in the keychain, not here.
+  bool get appLock => _get('appLock', false);
+  Future<void> setAppLock(bool v) => _set('appLock', v, appLock);
+
+  /// Fingerprint or face unlock instead of typing the PIN.
+  bool get lockBiometric => _get('lockBiometric', true);
+  Future<void> setLockBiometric(bool v) =>
+      _set('lockBiometric', v, lockBiometric);
+
+  LockAfter get lockAfter =>
+      _enum('lockAfter', LockAfter.values, LockAfter.oneMinute);
+  Future<void> setLockAfter(LockAfter v) =>
+      _set('lockAfter', v.name, lockAfter.name);
+
+  /// The PIN's length, so the pad can check it as soon as it is typed.
+  int get lockPinLength => _get('lockPinLength', 4).clamp(4, 8);
+  Future<void> setLockPinLength(int v) =>
+      _set('lockPinLength', v, lockPinLength);
+
+  /// Wrong PINs in a row, and when the wait they earned ends (milliseconds
+  /// since the epoch). Kept here so closing the app does not reset them.
+  int get lockFailures => _get('lockFailures', 0);
+  int get lockWaitUntil => _get('lockWaitUntil', 0);
+  Future<void> setLockFailures(int failures, int waitUntil) async {
+    if (failures == lockFailures && waitUntil == lockWaitUntil) return;
+    _values = <String, Object?>{
+      ..._values,
+      'lockFailures': failures,
+      'lockWaitUntil': waitUntil,
+    };
+    notifyListeners();
+    await _persist();
+  }
+
   // Terminal ---------------------------------------------------------------------
 
   TerminalTheme get terminalTheme =>
@@ -273,7 +322,7 @@ class SettingsStore extends ChangeNotifier {
   Future<void> load() async {
     try {
       final raw = await _json.read();
-      if (raw is Map<String, Object?>) _values = raw;
+      _values = raw is Map<String, Object?> ? raw : <String, Object?>{};
     } catch (_) {
       // Defaults are always usable, so a damaged file is not worth failing
       // over; it is kept aside rather than overwritten by the next change.

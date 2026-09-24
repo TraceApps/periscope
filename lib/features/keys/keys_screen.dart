@@ -14,6 +14,7 @@ import '../hosts/model/host.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'key_store.dart';
+import '../lock/app_lock.dart';
 
 /// Lists, creates and imports SSH keys, and installs them on hosts.
 class KeysScreen extends StatelessWidget {
@@ -430,7 +431,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   }
 
   Future<void> _pick() async {
-    final file = await openFile();
+    final file = await leavingBriefly(openFile);
     if (file == null) return;
     final text = await file.readAsString();
     setState(() {

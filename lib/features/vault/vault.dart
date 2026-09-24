@@ -41,6 +41,13 @@ class Vault {
   Future<void> setSecret(String name, String? value) =>
       _writeOrDelete('app.$name', value);
 
+  /// Removes every secret Periscope has stored: the app lock's last resort.
+  Future<void> eraseAll() async {
+    try {
+      await _storage.deleteAll();
+    } catch (_) {}
+  }
+
   /// Called when a host is deleted so secrets do not outlive their host.
   ///
   /// Best effort: a locked keychain must not stop the host itself from being

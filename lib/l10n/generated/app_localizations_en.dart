@@ -274,7 +274,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTerminalSummary => 'Colors and font size';
 
   @override
-  String get settingsSecuritySummary => 'SSH keys and trusted servers';
+  String get settingsSecuritySummary =>
+      'App lock, SSH keys and trusted servers';
 
   @override
   String get settingsAboutSummary => 'Version, engine and licenses';
@@ -1941,4 +1942,135 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get wakeSetupNoRelays =>
       'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.';
+
+  @override
+  String get lockTitle => 'Periscope Is Locked';
+
+  @override
+  String get lockEnterPin => 'Enter your PIN.';
+
+  @override
+  String lockWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tries left before a wait.',
+      one: '1 try left before a wait.',
+      zero: 'The next wrong one means a wait.',
+    );
+    return 'Wrong PIN. $_temp0';
+  }
+
+  @override
+  String lockWait(String time) {
+    return 'Too many wrong PINs. Try again in $time.';
+  }
+
+  @override
+  String get lockWaitShort =>
+      'Too many wrong PINs. Wait a moment, then try again.';
+
+  @override
+  String get lockUseBiometrics => 'Use Fingerprint or Face';
+
+  @override
+  String get lockBiometricReason => 'Unlock Periscope';
+
+  @override
+  String get lockForgot => 'Forgot Your PIN?';
+
+  @override
+  String get lockForgotTitle => 'Forgot Your PIN?';
+
+  @override
+  String get lockForgotBody =>
+      'A forgotten PIN can\'t be recovered. The only way back in is to erase everything Periscope keeps on this device: hosts, saved passwords, SSH keys and settings. If you made a backup, you can restore it afterward.';
+
+  @override
+  String get lockEraseEverything => 'Erase Everything';
+
+  @override
+  String pinDigitsEntered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count digits entered',
+      one: '1 digit entered',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinBackspace => 'Delete';
+
+  @override
+  String get pinContinue => 'Continue';
+
+  @override
+  String get pinChooseTitle => 'Choose a PIN';
+
+  @override
+  String get pinChooseBody =>
+      '4 to 8 digits. Periscope asks for it when it opens.';
+
+  @override
+  String get pinConfirmTitle => 'Enter It Again';
+
+  @override
+  String get pinConfirmBody => 'To make sure it\'s the one you meant.';
+
+  @override
+  String get pinMismatch => 'Those didn\'t match. Choose a PIN again.';
+
+  @override
+  String get pinVerifyTitle => 'Enter Your PIN';
+
+  @override
+  String get pinVerifyBody => 'Needed to change the app lock.';
+
+  @override
+  String get settingsAppLockTitle => 'App Lock';
+
+  @override
+  String get settingsAppLock => 'Lock Periscope';
+
+  @override
+  String get settingsAppLockBody =>
+      'Ask for a PIN or your fingerprint to open Periscope. Open sessions keep running while it\'s locked.';
+
+  @override
+  String get settingsAppLockFooter =>
+      'While the lock is on, Android\'s Recent Apps shows no picture of Periscope.';
+
+  @override
+  String get settingsLockBiometric => 'Unlock With Fingerprint or Face';
+
+  @override
+  String get settingsLockBiometricBody =>
+      'Instead of typing the PIN each time.';
+
+  @override
+  String get settingsLockAfter => 'Lock After';
+
+  @override
+  String get settingsLockAfterBody =>
+      'How long Periscope can be in the background before it asks again.';
+
+  @override
+  String get lockAfterImmediately => 'Immediately';
+
+  @override
+  String get lockAfterOneMinute => '1 Minute';
+
+  @override
+  String get lockAfterFiveMinutes => '5 Minutes';
+
+  @override
+  String get lockAfterFifteenMinutes => '15 Minutes';
+
+  @override
+  String get settingsChangePin => 'Change PIN';
+
+  @override
+  String get settingsLockNow => 'Lock Now';
 }

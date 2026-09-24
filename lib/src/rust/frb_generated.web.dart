@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/rdp.dart';
+import 'api/secrets.dart';
 import 'api/session.dart';
 import 'api/texture.dart';
 import 'api/vnc.dart';

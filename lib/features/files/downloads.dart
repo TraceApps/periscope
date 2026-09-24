@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 
+import '../lock/app_lock.dart';
+
 /// Moves a finished download to where the user wants it. Resolves to a
 /// description of where it went, or null if they canceled.
 ///
@@ -15,7 +17,9 @@ Future<String?> saveDownload(File temp, String name) async {
       <String, String>{'path': temp.path, 'name': name},
     );
   }
-  final location = await getSaveLocation(suggestedName: name);
+  final location = await leavingBriefly(
+    () => getSaveLocation(suggestedName: name),
+  );
   if (location == null) return null;
   final target = File(location.path);
   try {

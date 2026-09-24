@@ -10,6 +10,7 @@ import '../../src/rust/api/session.dart' as rust;
 import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
 import '../keys/keys_screen.dart';
+import '../lock/app_lock_settings.dart';
 import '../session/input/touch_interpreter.dart';
 import '../terminal/terminal_themes.dart';
 import '../../l10n/l10n.dart';
@@ -622,6 +623,7 @@ class _SectionBody extends StatelessWidget {
   List<Widget> _security(BuildContext context) {
     final keys = AppScope.of(context).keys.keys.length;
     return <Widget>[
+      const AppLockSettings(),
       SettingsGroup(
         children: <Widget>[
           SettingsLink(

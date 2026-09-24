@@ -118,14 +118,13 @@ class KeyStore extends ChangeNotifier {
   Future<void> load() async {
     try {
       final raw = await _json.read();
-      if (raw != null) {
-        if (raw is List) {
-          _keys = raw
-              .whereType<Map<String, Object?>>()
-              .map(SshKey.fromJson)
-              .toList(growable: false);
-        }
-      }
+      // No file is no keys: a fresh install, or after everything was erased.
+      _keys = raw is List
+          ? raw
+                .whereType<Map<String, Object?>>()
+                .map(SshKey.fromJson)
+                .toList(growable: false)
+          : const <SshKey>[];
     } catch (_) {
       // Leave the list empty rather than crash; the private keys are still
       // in the keychain and a re-import restores the entry. The file is kept

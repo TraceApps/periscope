@@ -535,7 +535,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSecuritySummary.
   ///
   /// In en, this message translates to:
-  /// **'SSH keys and trusted servers'**
+  /// **'App lock, SSH keys and trusted servers'**
   String get settingsSecuritySummary;
 
   /// No description provided for @settingsAboutSummary.
@@ -3399,6 +3399,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.'**
   String get wakeSetupNoRelays;
+
+  /// No description provided for @lockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Is Locked'**
+  String get lockTitle;
+
+  /// No description provided for @lockEnterPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PIN.'**
+  String get lockEnterPin;
+
+  /// No description provided for @lockWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong PIN. {count, plural, =0{The next wrong one means a wait.} =1{1 try left before a wait.} other{{count} tries left before a wait.}}'**
+  String lockWrong(int count);
+
+  /// No description provided for @lockWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong PINs. Try again in {time}.'**
+  String lockWait(String time);
+
+  /// No description provided for @lockWaitShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong PINs. Wait a moment, then try again.'**
+  String get lockWaitShort;
+
+  /// No description provided for @lockUseBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Fingerprint or Face'**
+  String get lockUseBiometrics;
+
+  /// No description provided for @lockBiometricReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Periscope'**
+  String get lockBiometricReason;
+
+  /// No description provided for @lockForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Your PIN?'**
+  String get lockForgot;
+
+  /// No description provided for @lockForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Your PIN?'**
+  String get lockForgotTitle;
+
+  /// No description provided for @lockForgotBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A forgotten PIN can\'t be recovered. The only way back in is to erase everything Periscope keeps on this device: hosts, saved passwords, SSH keys and settings. If you made a backup, you can restore it afterward.'**
+  String get lockForgotBody;
+
+  /// No description provided for @lockEraseEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase Everything'**
+  String get lockEraseEverything;
+
+  /// No description provided for @pinDigitsEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 digit entered} other{{count} digits entered}}'**
+  String pinDigitsEntered(int count);
+
+  /// No description provided for @pinBackspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get pinBackspace;
+
+  /// No description provided for @pinContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get pinContinue;
+
+  /// No description provided for @pinChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PIN'**
+  String get pinChooseTitle;
+
+  /// No description provided for @pinChooseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'4 to 8 digits. Periscope asks for it when it opens.'**
+  String get pinChooseBody;
+
+  /// No description provided for @pinConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter It Again'**
+  String get pinConfirmTitle;
+
+  /// No description provided for @pinConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To make sure it\'s the one you meant.'**
+  String get pinConfirmBody;
+
+  /// No description provided for @pinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Those didn\'t match. Choose a PIN again.'**
+  String get pinMismatch;
+
+  /// No description provided for @pinVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Your PIN'**
+  String get pinVerifyTitle;
+
+  /// No description provided for @pinVerifyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed to change the app lock.'**
+  String get pinVerifyBody;
+
+  /// No description provided for @settingsAppLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Lock'**
+  String get settingsAppLockTitle;
+
+  /// No description provided for @settingsAppLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Periscope'**
+  String get settingsAppLock;
+
+  /// No description provided for @settingsAppLockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a PIN or your fingerprint to open Periscope. Open sessions keep running while it\'s locked.'**
+  String get settingsAppLockBody;
+
+  /// No description provided for @settingsAppLockFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'While the lock is on, Android\'s Recent Apps shows no picture of Periscope.'**
+  String get settingsAppLockFooter;
+
+  /// No description provided for @settingsLockBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock With Fingerprint or Face'**
+  String get settingsLockBiometric;
+
+  /// No description provided for @settingsLockBiometricBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Instead of typing the PIN each time.'**
+  String get settingsLockBiometricBody;
+
+  /// No description provided for @settingsLockAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock After'**
+  String get settingsLockAfter;
+
+  /// No description provided for @settingsLockAfterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'How long Periscope can be in the background before it asks again.'**
+  String get settingsLockAfterBody;
+
+  /// No description provided for @lockAfterImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get lockAfterImmediately;
+
+  /// No description provided for @lockAfterOneMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Minute'**
+  String get lockAfterOneMinute;
+
+  /// No description provided for @lockAfterFiveMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'5 Minutes'**
+  String get lockAfterFiveMinutes;
+
+  /// No description provided for @lockAfterFifteenMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'15 Minutes'**
+  String get lockAfterFifteenMinutes;
+
+  /// No description provided for @settingsChangePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get settingsChangePin;
+
+  /// No description provided for @settingsLockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Now'**
+  String get settingsLockNow;
 }
 
 class _AppLocalizationsDelegate

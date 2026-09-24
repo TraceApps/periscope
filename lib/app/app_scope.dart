@@ -4,6 +4,7 @@ import '../core/settings/settings_store.dart';
 import '../features/hosts/data/host_store.dart';
 import '../features/hosts/data/reachability_probe.dart';
 import '../features/keys/key_store.dart';
+import '../features/lock/app_lock.dart';
 import '../features/previews/preview_store.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/tunnels/tunnel_manager.dart';
@@ -30,6 +31,7 @@ class AppScope extends InheritedWidget {
     required this.previews,
     required super.child,
     this.updates,
+    this.lock,
     super.key,
   });
 
@@ -45,6 +47,9 @@ class AppScope extends InheritedWidget {
 
   /// Update checking; absent in tests and screenshots, which never need it.
   final UpdateController? updates;
+
+  /// The app lock; absent in tests and screenshots.
+  final AppLock? lock;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -63,5 +68,6 @@ class AppScope extends InheritedWidget {
       tunnels != oldWidget.tunnels ||
       sessions != oldWidget.sessions ||
       previews != oldWidget.previews ||
-      updates != oldWidget.updates;
+      updates != oldWidget.updates ||
+      lock != oldWidget.lock;
 }

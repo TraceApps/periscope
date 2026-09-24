@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
@@ -14,6 +15,8 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/lock/app_lock.dart';
+import 'features/lock/lock_screen.dart';
 import 'features/previews/preview_store.dart';
 import 'features/sessions/session_manager.dart';
 import 'features/tunnels/tunnel_manager.dart';
@@ -46,7 +49,35 @@ Future<void> main() async {
 
   final sessions = SessionManager();
   final tunnels = TunnelManager();
-  SessionKeepAlive(sessions: sessions, tunnels: tunnels, settings: settings).start();
+  SessionKeepAlive(
+    sessions: sessions,
+    tunnels: tunnels,
+    settings: settings,
+  ).start();
+
+  // Settled before the first frame, so a locked app never shows unlocked.
+  final lock = AppLock(settings: settings, vault: vault);
+  await lock.start();
+
+  /// A forgotten PIN's way out: everything Periscope keeps, gone.
+  Future<void> eraseEverything() async {
+    sessions.closeAll();
+    await tunnels.stopEverything();
+    await vault.eraseAll();
+    final dir = await getApplicationSupportDirectory();
+    if (dir.existsSync()) {
+      for (final entry in dir.listSync()) {
+        try {
+          entry.deleteSync(recursive: true);
+        } catch (_) {}
+      }
+    }
+    await Future.wait(<Future<void>>[
+      hosts.load(),
+      settings.load(),
+      keys.load(),
+    ]);
+  }
 
   runApp(
     AppScope(
@@ -60,17 +91,23 @@ Future<void> main() async {
       sessions: sessions,
       previews: PreviewStore(),
       updates: updates,
-      child: const PeriscopeApp(),
+      lock: lock,
+      child: PeriscopeApp(onErase: eraseEverything),
     ),
   );
 }
 
 class PeriscopeApp extends StatelessWidget {
-  const PeriscopeApp({super.key});
+  const PeriscopeApp({this.onErase, super.key});
+
+  /// Erases everything, for the app lock's forgotten PIN.
+  final Future<void> Function()? onErase;
 
   @override
   Widget build(BuildContext context) {
-    final settings = AppScope.of(context).settings;
+    final scope = AppScope.of(context);
+    final settings = scope.settings;
+    final lock = scope.lock;
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => MaterialApp(
@@ -103,7 +140,13 @@ class PeriscopeApp extends StatelessWidget {
               ),
               disableAnimations: mq.disableAnimations || settings.reduceMotion,
             ),
-            child: child!,
+            child: lock == null
+                ? child!
+                : LockGate(
+                    lock: lock,
+                    onErase: onErase ?? () async {},
+                    child: child!,
+                  ),
           );
         },
         // PERISCOPE_PIPELINE_TEST=1 boots straight into the frame benchmark,

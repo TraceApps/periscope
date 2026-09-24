@@ -10,13 +10,15 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
 
-class MainActivity : FlutterActivity() {
+// A FragmentActivity because the app lock's fingerprint prompt (local_auth)
+// is a fragment.
+class MainActivity : FlutterFragmentActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -97,6 +99,19 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        // The app lock hides Periscope's picture in Recents (Android 13+),
+        // which would otherwise show whatever was on screen.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/privacy")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "setHidden") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(call.arguments != true)
+                }
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/downloads")
             .setMethodCallHandler { call, result ->
                 if (call.method != "save") {
