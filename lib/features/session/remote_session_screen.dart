@@ -19,6 +19,7 @@ import '../hosts/model/host.dart';
 import '../terminal/known_hosts.dart';
 import '../terminal/ssh_connect_flow.dart';
 import '../tunnels/port_forward.dart';
+import '../previews/preview_store.dart';
 import '../sessions/session_manager.dart';
 import 'clipboard_sync.dart';
 import 'input/modifier_latch.dart';
@@ -118,6 +119,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   int? _monitorShown;
   Timer? _resizeDebounce;
 
+  /// Refreshes the host's preview now and then, so even a session that ends
+  /// badly leaves a recent picture behind.
+  Timer? _previewTimer;
+  PreviewStore? _previews;
+
   /// Where the mouse is over the desktop, or null when it is elsewhere. A
   /// notifier rather than state, so moving the mouse repaints the pointer
   /// and nothing else.
@@ -174,6 +180,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _touch.mode = AppScope.of(context).settings.touchMode;
+    // Kept so dispose, which cannot look up the tree, can still save one.
+    _previews = AppScope.of(context).previews;
     _followWindowSize();
   }
 
@@ -226,6 +234,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void dispose() {
     _clipPoll?.cancel();
     _resizeDebounce?.cancel();
+    _previewTimer?.cancel();
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
@@ -257,7 +266,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       } else {
         unawaited(rdp.closeRdpSession(textureId: id));
       }
-      unawaited(tex.disposeTexture(textureId: id));
+      // The last look at the desktop goes to the host list; the texture is
+      // released only after that copy is taken.
+      final capture = _hasFrame ? _capturePreview(id) : Future<void>.value();
+      unawaited(capture.whenComplete(() => tex.disposeTexture(textureId: id)));
     }
     _textureId = null;
     _input = null;
@@ -306,6 +318,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       client.close();
       _setStatus('Could not open the tunnel: $e');
       return null;
+    }
+  }
+
+  Future<void> _capturePreview(int textureId) async {
+    final previews = _previews;
+    if (previews == null) return;
+    try {
+      final shot = await tex.snapshotTexture(
+        textureId: textureId,
+        maxWidth: 640,
+      );
+      if (shot == null) return;
+      await previews.save(widget.host.id, shot.width, shot.height, shot.rgba);
+    } catch (_) {
+      // A missing preview is cosmetic; never let it disturb a session.
     }
   }
 
@@ -485,6 +512,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() {
           _hasFrame = true;
           _status = 'Connected';
+        });
+        _previewTimer?.cancel();
+        _previewTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+          final id = _textureId;
+          if (id != null && _hasFrame) unawaited(_capturePreview(id));
         });
         // Offer whatever is already copied, so pasting on the remote works
         // straight away.

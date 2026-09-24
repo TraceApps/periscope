@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 853509542;
+  int get rustContentHash => 1764960436;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -184,6 +184,11 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiVncSendVncClipboard({
     required PlatformInt64 textureId,
     required String text,
+  });
+
+  Future<TextureSnapshot?> crateApiTextureSnapshotTexture({
+    required PlatformInt64 textureId,
+    required int maxWidth,
   });
 
   Future<void> crateApiTextureStartTestPattern({
@@ -938,6 +943,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<TextureSnapshot?> crateApiTextureSnapshotTexture({
+    required PlatformInt64 textureId,
+    required int maxWidth,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(textureId, serializer);
+          sse_encode_u_32(maxWidth, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_texture_snapshot,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiTextureSnapshotTextureConstMeta,
+        argValues: [textureId, maxWidth],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTextureSnapshotTextureConstMeta =>
+      const TaskConstMeta(
+        debugName: "snapshot_texture",
+        argNames: ["textureId", "maxWidth"],
+      );
+
+  @override
   Future<void> crateApiTextureStartTestPattern({
     required PlatformInt64 textureId,
   }) {
@@ -949,7 +989,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 23,
             port: port_,
           );
         },
@@ -982,7 +1022,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 24,
             port: port_,
           );
         },
@@ -1015,7 +1055,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 25,
             port: port_,
           );
         },
@@ -1045,7 +1085,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 26,
             port: port_,
           );
         },
@@ -1109,6 +1149,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_box_autoadd_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_session_request(raw);
+  }
+
+  @protected
+  TextureSnapshot dco_decode_box_autoadd_texture_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_texture_snapshot(raw);
   }
 
   @protected
@@ -1255,6 +1301,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TextureSnapshot? dco_decode_opt_box_autoadd_texture_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_texture_snapshot(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
@@ -1278,6 +1330,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       certificatePin: dco_decode_opt_String(arr[8]),
       playAudio: dco_decode_bool(arr[9]),
       scaleFactor: dco_decode_opt_box_autoadd_u_32(arr[10]),
+    );
+  }
+
+  @protected
+  TextureSnapshot dco_decode_texture_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TextureSnapshot(
+      width: dco_decode_u_32(arr[0]),
+      height: dco_decode_u_32(arr[1]),
+      rgba: dco_decode_list_prim_u_8_strict(arr[2]),
     );
   }
 
@@ -1372,6 +1437,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_session_request(deserializer));
+  }
+
+  @protected
+  TextureSnapshot sse_decode_box_autoadd_texture_snapshot(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_texture_snapshot(deserializer));
   }
 
   @protected
@@ -1554,6 +1627,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TextureSnapshot? sse_decode_opt_box_autoadd_texture_snapshot(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_texture_snapshot(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1590,6 +1676,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       certificatePin: var_certificatePin,
       playAudio: var_playAudio,
       scaleFactor: var_scaleFactor,
+    );
+  }
+
+  @protected
+  TextureSnapshot sse_decode_texture_snapshot(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_width = sse_decode_u_32(deserializer);
+    var var_height = sse_decode_u_32(deserializer);
+    var var_rgba = sse_decode_list_prim_u_8_strict(deserializer);
+    return TextureSnapshot(
+      width: var_width,
+      height: var_height,
+      rgba: var_rgba,
     );
   }
 
@@ -1701,6 +1800,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_session_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_texture_snapshot(
+    TextureSnapshot self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_texture_snapshot(self, serializer);
   }
 
   @protected
@@ -1879,6 +1987,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_texture_snapshot(
+    TextureSnapshot? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_texture_snapshot(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1905,6 +2026,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.certificatePin, serializer);
     sse_encode_bool(self.playAudio, serializer);
     sse_encode_opt_box_autoadd_u_32(self.scaleFactor, serializer);
+  }
+
+  @protected
+  void sse_encode_texture_snapshot(
+    TextureSnapshot self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.width, serializer);
+    sse_encode_u_32(self.height, serializer);
+    sse_encode_list_prim_u_8_strict(self.rgba, serializer);
   }
 
   @protected

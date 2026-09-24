@@ -6,10 +6,41 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../features/session/input/touch_interpreter.dart';
 
+/// How the host list is laid out.
+enum HostLayout { auto, list, grid }
+
+/// How a remote desktop fills the window by default.
+enum ScalingMode {
+  /// The whole desktop, letterboxed.
+  fit,
+
+  /// The window filled, cropping what does not fit (pan to see it).
+  fill,
+
+  /// One remote pixel per screen pixel.
+  actual,
+}
+
+/// The trade between picture and bandwidth for RDP.
+enum QualityPreset { auto, best, balanced, bandwidth }
+
+/// Colours for the SSH terminal.
+enum TerminalTheme {
+  periscope,
+  midnight,
+  solarizedDark,
+  solarizedLight,
+  gruvbox,
+  nord,
+  paper,
+}
+
 /// App preferences, kept beside the host list as plain JSON.
 ///
 /// Small enough that a file beats a database, and readable so a setting can be
-/// corrected by hand if a bad value ever wedges the UI.
+/// corrected by hand if a bad value ever wedges the UI. Values are stored by
+/// key with their defaults beside the getters, so adding an option is one
+/// line and an old file missing new keys simply reads the defaults.
 class SettingsStore extends ChangeNotifier {
   SettingsStore({@visibleForTesting this.directoryOverride});
 
@@ -18,33 +49,165 @@ class SettingsStore extends ChangeNotifier {
   @visibleForTesting
   final Directory? directoryOverride;
 
-  ThemeMode _themeMode = ThemeMode.system;
-  bool _probeOnLaunch = true;
-  bool _confirmBeforeWake = false;
-  bool _wakeOnConnect = true;
-  bool _shareClipboard = true;
-  bool _playAudio = true;
-  TouchMode _touchMode = TouchMode.trackpad;
+  Map<String, Object?> _values = <String, Object?>{};
   bool _loaded = false;
 
-  ThemeMode get themeMode => _themeMode;
-  bool get probeOnLaunch => _probeOnLaunch;
-  bool get confirmBeforeWake => _confirmBeforeWake;
+  bool get isLoaded => _loaded;
+
+  T _get<T>(String key, T fallback) {
+    final v = _values[key];
+    if (v is T) return v;
+    // JSON has one number type; an int written where a double is read.
+    if (fallback is double && v is num) return v.toDouble() as T;
+    return fallback;
+  }
+
+  E _enum<E extends Enum>(String key, List<E> values, E fallback) {
+    final name = _values[key];
+    return values.where((e) => e.name == name).firstOrNull ?? fallback;
+  }
+
+  /// Stores [value] unless it equals [current], the effective value now
+  /// (which may be a default that was never written).
+  Future<void> _set(String key, Object? value, Object? current) async {
+    if (value == current) return;
+    _values = <String, Object?>{..._values, key: value};
+    notifyListeners();
+    await _persist();
+  }
+
+  // Appearance ---------------------------------------------------------------
+
+  ThemeMode get themeMode =>
+      _enum('themeMode', ThemeMode.values, ThemeMode.system);
+  Future<void> setThemeMode(ThemeMode v) =>
+      _set('themeMode', v.name, themeMode.name);
+
+  /// The chosen accent, or null for Periscope's own.
+  Color? get accent {
+    final v = _values['accent'];
+    return v is int ? Color(v) : null;
+  }
+
+  Future<void> setAccent(Color? v) =>
+      _set('accent', v?.toARGB32(), accent?.toARGB32());
+
+  /// True black in dark mode.
+  bool get amoled => _get('amoled', false);
+  Future<void> setAmoled(bool v) => _set('amoled', v, amoled);
+
+  /// Tighter spacing, more on screen.
+  bool get compact => _get('compact', false);
+  Future<void> setCompact(bool v) => _set('compact', v, compact);
+
+  /// Text size relative to the system's, 0.85 to 1.3.
+  double get textScale => _get('textScale', 1.0).clamp(0.85, 1.3);
+  Future<void> setTextScale(double v) => _set('textScale', v, textScale);
+
+  /// Fewer and shorter animations, on top of the system setting.
+  bool get reduceMotion => _get('reduceMotion', false);
+  Future<void> setReduceMotion(bool v) => _set('reduceMotion', v, reduceMotion);
+
+  HostLayout get hostLayout =>
+      _enum('hostLayout', HostLayout.values, HostLayout.auto);
+  Future<void> setHostLayout(HostLayout v) =>
+      _set('hostLayout', v.name, hostLayout.name);
+
+  /// Host cards show a picture of the desktop as it was last seen.
+  bool get showPreviews => _get('showPreviews', true);
+  Future<void> setShowPreviews(bool v) => _set('showPreviews', v, showPreviews);
+
+  // Connections ----------------------------------------------------------------
+
+  bool get probeOnLaunch => _get('probeOnLaunch', true);
+  Future<void> setProbeOnLaunch(bool v) =>
+      _set('probeOnLaunch', v, probeOnLaunch);
+
+  bool get confirmBeforeWake => _get('confirmBeforeWake', false);
+  Future<void> setConfirmBeforeWake(bool v) =>
+      _set('confirmBeforeWake', v, confirmBeforeWake);
 
   /// Connecting to a sleeping host with a MAC address wakes it first and
   /// waits for it, instead of failing and leaving the user to wake it.
-  bool get wakeOnConnect => _wakeOnConnect;
+  bool get wakeOnConnect => _get('wakeOnConnect', true);
+  Future<void> setWakeOnConnect(bool v) =>
+      _set('wakeOnConnect', v, wakeOnConnect);
+
+  /// A dropped session reconnects by itself, a few times, before giving up.
+  bool get autoReconnect => _get('autoReconnect', true);
+  Future<void> setAutoReconnect(bool v) =>
+      _set('autoReconnect', v, autoReconnect);
+
+  /// Asks before closing a live session, so a stray tap does not end it.
+  bool get confirmDisconnect => _get('confirmDisconnect', false);
+  Future<void> setConfirmDisconnect(bool v) =>
+      _set('confirmDisconnect', v, confirmDisconnect);
+
+  // Remote desktops -------------------------------------------------------------
 
   /// Copying on either side makes the text available on the other.
-  bool get shareClipboard => _shareClipboard;
+  bool get shareClipboard => _get('shareClipboard', true);
+  Future<void> setShareClipboard(bool v) =>
+      _set('shareClipboard', v, shareClipboard);
 
   /// Remote sound plays here. RDP only; VNC has no audio.
-  bool get playAudio => _playAudio;
+  bool get playAudio => _get('playAudio', true);
+  Future<void> setPlayAudio(bool v) => _set('playAudio', v, playAudio);
+
+  ScalingMode get scaling =>
+      _enum('scaling', ScalingMode.values, ScalingMode.fit);
+  Future<void> setScaling(ScalingMode v) =>
+      _set('scaling', v.name, scaling.name);
+
+  QualityPreset get quality =>
+      _enum('quality', QualityPreset.values, QualityPreset.auto);
+  Future<void> setQuality(QualityPreset v) =>
+      _set('quality', v.name, quality.name);
+
+  /// Phones hide their status and navigation bars during a session.
+  bool get immersive => _get('immersive', true);
+  Future<void> setImmersive(bool v) => _set('immersive', v, immersive);
+
+  /// The screen stays on while a session is open.
+  bool get keepScreenOn => _get('keepScreenOn', true);
+  Future<void> setKeepScreenOn(bool v) => _set('keepScreenOn', v, keepScreenOn);
+
+  // Input ------------------------------------------------------------------------
 
   /// Trackpad by default: a desktop fitted onto a phone makes targets far
   /// smaller than a fingertip, and a relative cursor is how to hit them.
-  TouchMode get touchMode => _touchMode;
-  bool get isLoaded => _loaded;
+  TouchMode get touchMode =>
+      _enum('touchMode', TouchMode.values, TouchMode.trackpad);
+  Future<void> setTouchMode(TouchMode v) =>
+      _set('touchMode', v.name, touchMode.name);
+
+  /// Trackpad cursor speed, 0.5 to 2.
+  double get pointerSpeed => _get('pointerSpeed', 1.0).clamp(0.5, 2.0);
+  Future<void> setPointerSpeed(double v) =>
+      _set('pointerSpeed', v, pointerSpeed);
+
+  /// Two-finger scrolling moves the content with the fingers, as on a phone.
+  bool get naturalScroll => _get('naturalScroll', true);
+  Future<void> setNaturalScroll(bool v) =>
+      _set('naturalScroll', v, naturalScroll);
+
+  /// The special-keys bar shows by default on touch screens.
+  bool get showKeyBar => _get('showKeyBar', true);
+  Future<void> setShowKeyBar(bool v) => _set('showKeyBar', v, showKeyBar);
+
+  // Terminal ---------------------------------------------------------------------
+
+  TerminalTheme get terminalTheme =>
+      _enum('terminalTheme', TerminalTheme.values, TerminalTheme.periscope);
+  Future<void> setTerminalTheme(TerminalTheme v) =>
+      _set('terminalTheme', v.name, terminalTheme.name);
+
+  double get terminalFontSize =>
+      _get('terminalFontSize', 13.0).clamp(8.0, 28.0);
+  Future<void> setTerminalFontSize(double v) =>
+      _set('terminalFontSize', v, terminalFontSize);
+
+  // Storage ------------------------------------------------------------------------
 
   Future<File> _file() async {
     final dir = directoryOverride ?? await getApplicationSupportDirectory();
@@ -57,21 +220,7 @@ class SettingsStore extends ChangeNotifier {
       final file = await _file();
       if (file.existsSync()) {
         final raw = jsonDecode(await file.readAsString());
-        if (raw is Map<String, Object?>) {
-          _themeMode = switch (raw['themeMode']) {
-            'light' => ThemeMode.light,
-            'dark' => ThemeMode.dark,
-            _ => ThemeMode.system,
-          };
-          _probeOnLaunch = raw['probeOnLaunch'] as bool? ?? true;
-          _confirmBeforeWake = raw['confirmBeforeWake'] as bool? ?? false;
-          _wakeOnConnect = raw['wakeOnConnect'] as bool? ?? true;
-          _shareClipboard = raw['shareClipboard'] as bool? ?? true;
-          _playAudio = raw['playAudio'] as bool? ?? true;
-          _touchMode = raw['touchMode'] == 'direct'
-              ? TouchMode.direct
-              : TouchMode.trackpad;
-        }
+        if (raw is Map<String, Object?>) _values = raw;
       }
     } catch (_) {
       // Defaults are always usable, so a damaged file is not worth failing over.
@@ -84,67 +233,7 @@ class SettingsStore extends ChangeNotifier {
   Future<void> _persist() async {
     final file = await _file();
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(
-      jsonEncode(<String, Object?>{
-        'themeMode': _themeMode.name,
-        'probeOnLaunch': _probeOnLaunch,
-        'confirmBeforeWake': _confirmBeforeWake,
-        'wakeOnConnect': _wakeOnConnect,
-        'shareClipboard': _shareClipboard,
-        'playAudio': _playAudio,
-        'touchMode': _touchMode.name,
-      }),
-      flush: true,
-    );
+    await tmp.writeAsString(jsonEncode(_values), flush: true);
     await tmp.rename(file.path);
-  }
-
-  Future<void> setPlayAudio(bool value) async {
-    if (value == _playAudio) return;
-    _playAudio = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setShareClipboard(bool value) async {
-    if (value == _shareClipboard) return;
-    _shareClipboard = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setWakeOnConnect(bool value) async {
-    if (value == _wakeOnConnect) return;
-    _wakeOnConnect = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setTouchMode(TouchMode mode) async {
-    if (mode == _touchMode) return;
-    _touchMode = mode;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (mode == _themeMode) return;
-    _themeMode = mode;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setProbeOnLaunch(bool value) async {
-    if (value == _probeOnLaunch) return;
-    _probeOnLaunch = value;
-    notifyListeners();
-    await _persist();
-  }
-
-  Future<void> setConfirmBeforeWake(bool value) async {
-    if (value == _confirmBeforeWake) return;
-    _confirmBeforeWake = value;
-    notifyListeners();
-    await _persist();
   }
 }

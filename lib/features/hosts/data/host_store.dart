@@ -114,6 +114,23 @@ class HostStore extends ChangeNotifier {
     await _persist();
   }
 
+  /// Adds a copy of [host] under a new id, right after the original, with
+  /// " Copy" on the name and no connection history.
+  Future<Host> duplicate(Host host) async {
+    final json = <String, Object?>{
+      ...host.toJson(),
+      'id': _uuid.v4(),
+      'label': '${host.label} Copy',
+      'lastConnected': null,
+    };
+    final copy = Host.fromJson(json);
+    final i = _hosts.indexWhere((h) => h.id == host.id);
+    _hosts = <Host>[..._hosts]..insert(i < 0 ? _hosts.length : i + 1, copy);
+    notifyListeners();
+    await _persist();
+    return copy;
+  }
+
   Future<void> remove(String id) async {
     _hosts = _hosts.where((h) => h.id != id).toList(growable: false);
     notifyListeners();

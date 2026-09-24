@@ -1,0 +1,663 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/format.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../model/host.dart';
+import 'status_dot.dart';
+
+/// What a host card can do, beyond connecting.
+enum HostAction { wake, files, tunnels, edit, duplicate, delete }
+
+/// Status as a word as well as a colour, for anyone who cannot tell the
+/// colours apart and for everyone at a glance.
+class StatusPill extends StatelessWidget {
+  const StatusPill({required this.status, this.onImage = false, super.key});
+
+  final Reachability status;
+
+  /// Drawn over a preview, so it needs its own backdrop.
+  final bool onImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final (String label, Color color) = switch (status) {
+      Reachability.reachable => ('Online', c.reachable),
+      Reachability.sleeping => ('Asleep', c.sleeping),
+      Reachability.unreachable => ('Offline', c.textFaint),
+      Reachability.unknown => ('Checking', c.textFaint),
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
+      decoration: BoxDecoration(
+        color: onImage
+            ? Colors.black.withValues(alpha: 0.55)
+            : color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(99),
+        border: onImage
+            ? Border.all(color: Colors.white.withValues(alpha: 0.12))
+            : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          StatusDot(status: status, size: 7),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: uiFont,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+              color: onImage ? Colors.white.withValues(alpha: 0.92) : color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A host in the list: a card with its desktop as last seen (grid), or a
+/// compact row with a thumbnail (list).
+class HostCard extends StatefulWidget {
+  const HostCard({
+    required this.host,
+    required this.status,
+    required this.onConnect,
+    required this.onAction,
+    this.preview,
+    this.showPreview = true,
+    this.compact = false,
+    this.activeTunnels = 0,
+    this.via,
+    super.key,
+  });
+
+  final Host host;
+  final Reachability status;
+  final Uint8List? preview;
+  final bool showPreview;
+
+  /// A row rather than a card: phones, and anyone who prefers a list.
+  final bool compact;
+  final int activeTunnels;
+
+  /// The SSH host this one is reached through, for the subtitle.
+  final Host? via;
+  final VoidCallback onConnect;
+  final ValueChanged<HostAction> onAction;
+
+  @override
+  State<HostCard> createState() => _HostCardState();
+}
+
+class _HostCardState extends State<HostCard> {
+  bool _hovered = false;
+
+  Host get host => widget.host;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    final border = _hovered ? c.borderStrong : c.border;
+
+    final body = widget.compact ? _row(context) : _card(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: motion ? Tk.medium : Duration.zero,
+        curve: Tk.ease,
+        transform: Matrix4.translationValues(0, _hovered && motion ? -2 : 0, 0),
+        decoration: BoxDecoration(
+          color: _hovered ? c.surfaceRaised : c.surface,
+          borderRadius: BorderRadius.circular(Tk.radiusLg),
+          border: Border.all(color: border),
+          boxShadow: _hovered
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ]
+              : const <BoxShadow>[],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Tk.radiusLg),
+            onTap: widget.onConnect,
+            onLongPress: () => widget.onAction(HostAction.edit),
+            onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
+            child: body,
+          ),
+        ),
+      ),
+    );
+  }
+
+  String get _subtitle {
+    final via = widget.via;
+    return via == null ? host.endpoint : '${host.endpoint}  via ${via.label}';
+  }
+
+  Widget _card(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (widget.showPreview)
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(Tk.radiusLg - 1),
+                  ),
+                  child: HostPreview(host: host, image: widget.preview),
+                ),
+                // Hover says what a click does.
+                AnimatedOpacity(
+                  opacity: _hovered ? 1 : 0,
+                  duration: Tk.medium,
+                  curve: Tk.ease,
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Tk.s4,
+                          vertical: Tk.s2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              host.protocol == Protocol.ssh
+                                  ? Icons.terminal_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 18,
+                              color: c.onAccent,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              host.protocol == Protocol.ssh
+                                  ? 'Open Terminal'
+                                  : 'Connect',
+                              style: TextStyle(
+                                fontFamily: uiFont,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13.5,
+                                color: c.onAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: Tk.s2,
+                  top: Tk.s2,
+                  child: StatusPill(status: widget.status, onImage: true),
+                ),
+                Positioned(
+                  right: Tk.s2,
+                  top: Tk.s2,
+                  child: _ProtocolBadge(protocol: host.protocol, onImage: true),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s1, Tk.s3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            host.label,
+                            style: t.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (!widget.showPreview) ...<Widget>[
+                          const SizedBox(width: Tk.s2),
+                          StatusPill(status: widget.status),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _subtitle,
+                      style: monoStyle(
+                        context,
+                        size: 12,
+                        color: c.textSecondary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: Tk.s2),
+                    _MetaLine(host: host, activeTunnels: widget.activeTunnels),
+                  ],
+                ),
+              ),
+              _Menu(
+                host: host,
+                status: widget.status,
+                onAction: widget.onAction,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s3, Tk.s1, Tk.s3),
+      child: Row(
+        children: <Widget>[
+          if (widget.showPreview)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(Tk.radiusSm),
+              child: SizedBox(
+                width: 92,
+                height: 58,
+                child: HostPreview(
+                  host: host,
+                  image: widget.preview,
+                  small: true,
+                ),
+              ),
+            )
+          else
+            _ProtocolTile(protocol: host.protocol),
+          const SizedBox(width: Tk.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    StatusDot(status: widget.status, size: 8),
+                    const SizedBox(width: Tk.s2),
+                    Flexible(
+                      child: Text(
+                        host.label,
+                        style: t.titleMedium,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _subtitle,
+                  style: monoStyle(context, size: 12, color: c.textSecondary),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 5),
+                _MetaLine(
+                  host: host,
+                  activeTunnels: widget.activeTunnels,
+                  withProtocol: true,
+                ),
+              ],
+            ),
+          ),
+          if (widget.status == Reachability.sleeping && host.canWake)
+            IconButton(
+              tooltip: 'Wake',
+              onPressed: () => widget.onAction(HostAction.wake),
+              icon: Icon(Icons.bolt_rounded, color: c.sleeping),
+            ),
+          _Menu(host: host, status: widget.status, onAction: widget.onAction),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _menuAt(BuildContext context, Offset position) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<HostAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        position & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: _menuItems(host, widget.status),
+    );
+    if (action != null) widget.onAction(action);
+  }
+}
+
+List<PopupMenuEntry<HostAction>> _menuItems(Host host, Reachability status) {
+  PopupMenuItem<HostAction> item(HostAction a, IconData icon, String label) =>
+      PopupMenuItem<HostAction>(
+        value: a,
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 18),
+            const SizedBox(width: Tk.s3),
+            Text(label),
+          ],
+        ),
+      );
+  return <PopupMenuEntry<HostAction>>[
+    if (host.canWake) item(HostAction.wake, Icons.bolt_outlined, 'Wake'),
+    if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
+      item(HostAction.files, Icons.folder_open_outlined, 'Browse Files'),
+      item(HostAction.tunnels, Icons.alt_route, 'Port Forwards'),
+    ],
+    item(HostAction.edit, Icons.edit_outlined, 'Edit'),
+    item(HostAction.duplicate, Icons.copy_all_outlined, 'Duplicate'),
+    const PopupMenuDivider(),
+    item(HostAction.delete, Icons.delete_outline, 'Delete'),
+  ];
+}
+
+class _Menu extends StatelessWidget {
+  const _Menu({
+    required this.host,
+    required this.status,
+    required this.onAction,
+  });
+
+  final Host host;
+  final Reachability status;
+  final ValueChanged<HostAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<HostAction>(
+      tooltip: 'More',
+      icon: const Icon(Icons.more_vert, size: 20),
+      onSelected: onAction,
+      itemBuilder: (_) => _menuItems(host, status),
+    );
+  }
+}
+
+class _MetaLine extends StatelessWidget {
+  const _MetaLine({
+    required this.host,
+    required this.activeTunnels,
+    this.withProtocol = false,
+  });
+
+  final Host host;
+  final int activeTunnels;
+  final bool withProtocol;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final last = host.lastConnected;
+    final parts = <Widget>[
+      if (withProtocol) _ProtocolBadge(protocol: host.protocol),
+      for (final tag in host.tags.take(3)) _Tag(label: tag),
+      if (activeTunnels > 0)
+        _Tag(
+          label:
+              '$activeTunnels ${activeTunnels == 1 ? 'forward' : 'forwards'}',
+          accent: true,
+        ),
+      Text(
+        last == null ? 'Never connected' : timeAgo(last),
+        style: t.bodySmall?.copyWith(color: c.textFaint),
+      ),
+    ];
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: parts,
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label, this.accent = false});
+
+  final String label;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: accent ? c.accentMuted : c.surfaceHigh,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontFamily: uiFont,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          color: accent ? c.accent : c.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProtocolBadge extends StatelessWidget {
+  const _ProtocolBadge({required this.protocol, this.onImage = false});
+
+  final Protocol protocol;
+  final bool onImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: onImage
+            ? Colors.black.withValues(alpha: 0.55)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: onImage
+              ? Colors.white.withValues(alpha: 0.14)
+              : c.borderStrong,
+        ),
+      ),
+      child: Text(
+        protocol.label,
+        style: monoStyle(
+          context,
+          size: 10.5,
+          weight: FontWeight.w600,
+          color: onImage
+              ? Colors.white.withValues(alpha: 0.85)
+              : c.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProtocolTile extends StatelessWidget {
+  const _ProtocolTile({required this.protocol});
+
+  final Protocol protocol;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: c.accentMuted,
+        borderRadius: BorderRadius.circular(Tk.radius),
+      ),
+      child: Icon(protocolIcon(protocol), color: c.accent, size: 22),
+    );
+  }
+}
+
+IconData protocolIcon(Protocol p) => switch (p) {
+  Protocol.ssh => Icons.terminal_rounded,
+  Protocol.rdp => Icons.desktop_windows_outlined,
+  Protocol.vnc => Icons.screen_share_outlined,
+};
+
+/// The picture on a host card: the desktop as last seen, or a placeholder
+/// that says what kind of host it is.
+class HostPreview extends StatelessWidget {
+  const HostPreview({
+    required this.host,
+    this.image,
+    this.small = false,
+    super.key,
+  });
+
+  final Host host;
+  final Uint8List? image;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final bytes = image;
+    if (bytes != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.medium,
+          ),
+          // A shade at the top so the pills stay readable on a bright desktop.
+          if (!small)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.center,
+                  colors: <Color>[
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+    if (host.protocol == Protocol.ssh) {
+      final user = host.username ?? 'user';
+      final name = host.label.toLowerCase().replaceAll(
+        RegExp(r'[^a-z0-9]+'),
+        '-',
+      );
+      return ColoredBox(
+        color: c.mono,
+        child: Padding(
+          padding: EdgeInsets.all(small ? 7 : Tk.s4),
+          child: Align(
+            alignment: small ? Alignment.centerLeft : Alignment.bottomLeft,
+            child: Text.rich(
+              TextSpan(
+                children: <InlineSpan>[
+                  TextSpan(
+                    text: '$user@$name',
+                    style: TextStyle(color: c.accent),
+                  ),
+                  TextSpan(
+                    text: ':~\$ ',
+                    style: TextStyle(color: c.textFaint),
+                  ),
+                  TextSpan(
+                    text: '▍',
+                    style: TextStyle(color: c.textSecondary),
+                  ),
+                ],
+              ),
+              maxLines: small ? 2 : 1,
+              overflow: TextOverflow.fade,
+              style: monoStyle(context, size: small ? 9.5 : 13),
+            ),
+          ),
+        ),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[c.surfaceHigh, c.mono],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _GridPainter(c.border),
+        child: Center(
+          child: Icon(
+            protocolIcon(host.protocol),
+            size: small ? 22 : 40,
+            color: c.textFaint.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A faint grid, like a screen waiting for a picture.
+class _GridPainter extends CustomPainter {
+  const _GridPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color.withValues(alpha: 0.6)
+      ..strokeWidth = 1;
+    const step = 22.0;
+    for (var x = step; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
+    }
+    for (var y = step; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => old.color != color;
+}

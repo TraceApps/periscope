@@ -236,6 +236,71 @@ pub fn texture_stats(texture_id: i64) -> Result<TextureStats, String> {
     })
 }
 
+/// A small copy of what a texture is showing.
+pub struct TextureSnapshot {
+    pub width: u32,
+    pub height: u32,
+    /// RGBA, row order.
+    pub rgba: Vec<u8>,
+}
+
+/// A copy of the texture's current frame, at most `max_width` wide, for the
+/// host list's "as last seen" previews. None when nothing has been drawn.
+pub fn snapshot_texture(texture_id: i64, max_width: u32) -> Option<TextureSnapshot> {
+    let entry = registry().lock().unwrap().get(&texture_id).cloned()?;
+    let frame = entry.provider.frame.lock().unwrap();
+    if frame.width <= 0 || frame.height <= 0 || frame.data.iter().all(|b| *b == 0) {
+        return None;
+    }
+    let (w, h, rgba) = downscale(
+        &frame.data,
+        frame.width as u32,
+        frame.height as u32,
+        max_width.max(1),
+    );
+    Some(TextureSnapshot {
+        width: w,
+        height: h,
+        rgba,
+    })
+}
+
+/// Shrinks an RGBA image to at most `max_width` wide by averaging each block
+/// of source pixels, which keeps text as a readable blur rather than the
+/// sparkle nearest-neighbour gives.
+fn downscale(src: &[u8], width: u32, height: u32, max_width: u32) -> (u32, u32, Vec<u8>) {
+    if width <= max_width {
+        return (width, height, src.to_vec());
+    }
+    let out_w = max_width;
+    let out_h = ((u64::from(height) * u64::from(out_w)) / u64::from(width)).max(1) as u32;
+    let mut out = vec![0u8; (out_w * out_h * 4) as usize];
+    for oy in 0..out_h {
+        let y0 = oy * height / out_h;
+        let y1 = ((oy + 1) * height / out_h).max(y0 + 1).min(height);
+        for ox in 0..out_w {
+            let x0 = ox * width / out_w;
+            let x1 = ((ox + 1) * width / out_w).max(x0 + 1).min(width);
+            let mut sum = [0u32; 4];
+            for y in y0..y1 {
+                let row = (y * width) as usize * 4;
+                for x in x0..x1 {
+                    let i = row + x as usize * 4;
+                    for c in 0..4 {
+                        sum[c] += u32::from(src[i + c]);
+                    }
+                }
+            }
+            let n = (y1 - y0) * (x1 - x0);
+            let o = ((oy * out_w + ox) * 4) as usize;
+            for c in 0..4 {
+                out[o + c] = (sum[c] / n) as u8;
+            }
+        }
+    }
+    (out_w, out_h, out)
+}
+
 pub fn dispose_texture(texture_id: i64) -> Result<(), String> {
     if let Some(entry) = registry().lock().unwrap().remove(&texture_id) {
         *entry.stop.lock().unwrap() = true;
@@ -378,6 +443,32 @@ pub(crate) fn sink_for(texture_id: i64) -> Result<Arc<dyn periscope_core::FrameS
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn downscaling_averages_blocks_and_keeps_the_aspect_ratio() {
+        // 4x2: left half red, right half blue.
+        let mut src = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                src.extend_from_slice(if x < 2 {
+                    &[255, 0, 0, 255]
+                } else {
+                    &[0, 0, 255, 255]
+                });
+            }
+        }
+        let (w, h, out) = downscale(&src, 4, 2, 2);
+        assert_eq!((w, h), (2, 1));
+        assert_eq!(out, vec![255, 0, 0, 255, 0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn small_images_are_left_alone() {
+        let src = vec![9u8; 3 * 3 * 4];
+        let (w, h, out) = downscale(&src, 3, 3, 100);
+        assert_eq!((w, h), (3, 3));
+        assert_eq!(out, src);
+    }
 
     #[test]
     fn a_blank_frame_is_the_right_size() {

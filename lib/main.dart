@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
@@ -9,6 +11,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/previews/preview_store.dart';
 import 'features/sessions/session_manager.dart';
 import 'features/tunnels/tunnel_manager.dart';
 import 'features/vault/vault.dart';
@@ -20,6 +23,7 @@ import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(_fontLicenses);
 
   // Brings up the Rust core. Everything protocol-related lives behind this,
   // so it has to succeed before the first screen builds.
@@ -41,6 +45,7 @@ Future<void> main() async {
       keys: keys,
       tunnels: TunnelManager(),
       sessions: SessionManager(),
+      previews: PreviewStore(),
       child: const PeriscopeApp(),
     ),
   );
@@ -57,9 +62,32 @@ class PeriscopeApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Periscope',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: buildTheme(
+          Brightness.light,
+          accent: settings.accent,
+          compact: settings.compact,
+        ),
+        darkTheme: buildTheme(
+          Brightness.dark,
+          accent: settings.accent,
+          amoled: settings.amoled,
+          compact: settings.compact,
+        ),
         themeMode: settings.themeMode,
+        // The user's text size and motion choices sit on top of the system's
+        // rather than replacing them.
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(
+              textScaler: TextScaler.linear(
+                mq.textScaler.scale(1) * settings.textScale,
+              ),
+              disableAnimations: mq.disableAnimations || settings.reduceMotion,
+            ),
+            child: child!,
+          );
+        },
         // PERISCOPE_PIPELINE_TEST=1 boots straight into the frame benchmark,
         // so throughput can be measured from a script without driving the UI.
         home: _startupScreen(),
@@ -110,4 +138,16 @@ Widget _startupScreen() {
   }
 
   return const AppShell();
+}
+
+/// The bundled fonts' licences, for the licence page.
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (family, file) in <(String, String)>[
+    ('Inter', 'assets/fonts/Inter-OFL.txt'),
+    ('JetBrains Mono', 'assets/fonts/JetBrainsMono-OFL.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks(<String>[
+      family,
+    ], await rootBundle.loadString(file));
+  }
 }

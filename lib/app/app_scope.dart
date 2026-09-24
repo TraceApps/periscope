@@ -4,6 +4,7 @@ import '../core/settings/settings_store.dart';
 import '../features/hosts/data/host_store.dart';
 import '../features/hosts/data/reachability_probe.dart';
 import '../features/keys/key_store.dart';
+import '../features/previews/preview_store.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/tunnels/tunnel_manager.dart';
 import '../features/vault/vault.dart';
@@ -25,6 +26,7 @@ class AppScope extends InheritedWidget {
     required this.keys,
     required this.tunnels,
     required this.sessions,
+    required this.previews,
     required super.child,
     super.key,
   });
@@ -37,6 +39,7 @@ class AppScope extends InheritedWidget {
   final KeyStore keys;
   final TunnelManager tunnels;
   final SessionManager sessions;
+  final PreviewStore previews;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -53,5 +56,6 @@ class AppScope extends InheritedWidget {
       wake != oldWidget.wake ||
       keys != oldWidget.keys ||
       tunnels != oldWidget.tunnels ||
-      sessions != oldWidget.sessions;
+      sessions != oldWidget.sessions ||
+      previews != oldWidget.previews;
 }

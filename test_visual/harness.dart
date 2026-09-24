@@ -1,0 +1,232 @@
+// A design-review harness, test code in all but location.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+
+/// Renders screens with real fonts to PNGs for design review:
+///   flutter test test_visual --update-goldens
+/// Output lands in test_visual/shots/ (not committed).
+
+Future<void> loadFonts() async {
+  Future<void> family(String name, List<String> files) async {
+    final loader = FontLoader(name);
+    for (final f in files) {
+      loader.addFont(rootBundle.load(f));
+    }
+    await loader.load();
+  }
+
+  await family('Inter', <String>[
+    'assets/fonts/Inter-Regular.ttf',
+    'assets/fonts/Inter-Medium.ttf',
+    'assets/fonts/Inter-SemiBold.ttf',
+    'assets/fonts/Inter-Bold.ttf',
+  ]);
+  await family('JetBrains Mono', <String>[
+    'assets/fonts/JetBrainsMono-Regular.ttf',
+    'assets/fonts/JetBrainsMono-Medium.ttf',
+    'assets/fonts/JetBrainsMono-SemiBold.ttf',
+  ]);
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
+  final icons = File(
+    '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  final loader = FontLoader('MaterialIcons')
+    ..addFont(
+      Future<ByteData>.value(ByteData.sublistView(icons.readAsBytesSync())),
+    );
+  await loader.load();
+}
+
+class FakeProbe extends ReachabilityProbe {
+  const FakeProbe(this.states);
+
+  final Map<String, Reachability> states;
+
+  @override
+  Future<Reachability> probe(Host host, {Host? via}) async =>
+      states[host.label] ?? Reachability.unreachable;
+}
+
+/// A realistic host list: the mix a home lab actually has.
+Future<AppScope Function(Widget)> seededScope({bool empty = false}) async {
+  FlutterSecureStorage.setMockInitialValues(<String, String>{});
+  final dir = Directory.systemTemp.createTempSync('periscope-shots');
+  final hosts = HostStore(directoryOverride: dir);
+  final settings = SettingsStore(directoryOverride: dir);
+  await hosts.load();
+  await settings.load();
+  if (!empty) {
+    await hosts.add(
+      label: 'Office Desktop',
+      address: '198.51.100.159',
+      protocol: Protocol.rdp,
+      port: 33892,
+      macAddress: '00:00:5e:00:53:14',
+      authMode: AuthMode.tlsOnly,
+      tags: const <String>['home', 'kde'],
+    );
+    await hosts.add(
+      label: 'Mini PC',
+      address: '192.0.2.4',
+      protocol: Protocol.ssh,
+      username: 'sam',
+      tags: const <String>['server', 'docker'],
+    );
+    await hosts.add(
+      label: 'Media Server',
+      address: '192.0.2.3',
+      protocol: Protocol.ssh,
+      username: 'root',
+      macAddress: 'aa:bb:cc:dd:ee:01',
+      tags: const <String>['server'],
+    );
+    await hosts.add(
+      label: 'Work Laptop',
+      address: '100.101.12.7',
+      protocol: Protocol.rdp,
+      tags: const <String>['tailscale', 'work'],
+    );
+    await hosts.add(
+      label: 'Raspberry Pi',
+      address: 'pi.local',
+      protocol: Protocol.vnc,
+      tags: const <String>['lab'],
+    );
+  }
+  final previews = PreviewStore(directoryOverride: dir);
+  if (!empty) {
+    // A made-up desktop, so previews can be judged.
+    for (final (label, hue) in <(String, double)>[
+      ('Office Desktop', 215),
+      ('Raspberry Pi', 150),
+    ]) {
+      final host = hosts.hosts.firstWhere((h) => h.label == label);
+      await previews.save(host.id, 320, 180, fakeDesktop(320, 180, hue));
+    }
+  }
+  final vault = Vault();
+  final keys = KeyStore(vault: vault, directoryOverride: dir);
+  await keys.load();
+  return (Widget child) => AppScope(
+    hosts: hosts,
+    settings: settings,
+    vault: vault,
+    probe: const FakeProbe(<String, Reachability>{
+      'Office Desktop': Reachability.reachable,
+      'Mini PC': Reachability.reachable,
+      'Media Server': Reachability.sleeping,
+      'Work Laptop': Reachability.unreachable,
+      'Raspberry Pi': Reachability.reachable,
+    }),
+    wake: const WakeService(),
+    keys: keys,
+    tunnels: TunnelManager(),
+    sessions: SessionManager(),
+    previews: previews,
+    child: child,
+  );
+}
+
+enum Device {
+  phone(Size(412, 892), 2.625),
+  desktop(Size(1280, 800), 1.5);
+
+  const Device(this.logical, this.dpr);
+
+  final Size logical;
+  final double dpr;
+}
+
+Future<void> shot(
+  WidgetTester tester,
+  String name,
+  Widget screen, {
+  required AppScope Function(Widget) scope,
+  Device device = Device.phone,
+  Brightness brightness = Brightness.dark,
+}) async {
+  tester.view.physicalSize = device.logical * device.dpr;
+  tester.view.devicePixelRatio = device.dpr;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    scope(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(brightness),
+        home: screen,
+      ),
+    ),
+  );
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 200)),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump(const Duration(seconds: 1));
+  await expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('shots/${name}_${device.name}_${brightness.name}.png'),
+  );
+}
+
+/// A plausible desktop in RGBA: a gradient wallpaper, two windows and a
+/// taskbar.
+Uint8List fakeDesktop(int w, int h, double hue) {
+  final out = Uint8List(w * h * 4);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final t = (x + y) / (w + h);
+      var color = HSLColor.fromAHSL(
+        1,
+        (hue + t * 60) % 360,
+        0.55,
+        0.22 + t * 0.2,
+      ).toColor();
+      final inWin1 = x > 30 && x < 190 && y > 24 && y < 130;
+      final inWin2 = x > 150 && x < 290 && y > 60 && y < 150;
+      if (inWin2) {
+        color = y < 70 ? const Color(0xFF2B303B) : const Color(0xFFECEFF4);
+        if (y > 78 &&
+            y < 140 &&
+            x > 160 &&
+            (y ~/ 8).isEven &&
+            x < 160 + (y * 7 % 110)) {
+          color = const Color(0xFF9AA3B2);
+        }
+      } else if (inWin1) {
+        color = y < 34 ? const Color(0xFF1E222A) : const Color(0xFF12151B);
+        if (y > 40 &&
+            y < 124 &&
+            x > 38 &&
+            (y ~/ 7).isEven &&
+            x < 40 + (y * 13 % 120)) {
+          color = const Color(0xFF45D6C6);
+        }
+      }
+      if (y > h - 14) color = const Color(0xFF101318);
+      final i = (y * w + x) * 4;
+      out[i] = (color.r * 255).round();
+      out[i + 1] = (color.g * 255).round();
+      out[i + 2] = (color.b * 255).round();
+      out[i + 3] = 255;
+    }
+  }
+  return out;
+}

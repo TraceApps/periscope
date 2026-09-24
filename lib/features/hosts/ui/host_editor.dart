@@ -189,6 +189,7 @@ class _HostEditorState extends State<_HostEditor> {
 
     final scope = AppScope.of(context);
     await scope.vault.forget(host.id);
+    await scope.previews.forget(host.id);
     await scope.hosts.remove(host.id);
     if (mounted) Navigator.of(context).pop(true);
   }

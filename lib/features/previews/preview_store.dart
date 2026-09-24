@@ -1,0 +1,96 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Small pictures of each host's desktop as it was last seen, for the host
+/// list. One PNG per host, beside the host list, deleted with the host.
+class PreviewStore extends ChangeNotifier {
+  PreviewStore({@visibleForTesting this.directoryOverride});
+
+  @visibleForTesting
+  final Directory? directoryOverride;
+
+  final Map<String, Uint8List?> _cache = <String, Uint8List?>{};
+  Directory? _dir;
+
+  Future<Directory> _directory() async {
+    final base = directoryOverride ?? await getApplicationSupportDirectory();
+    final dir = _dir ??= Directory(
+      '${base.path}${Platform.pathSeparator}previews',
+    );
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    return dir;
+  }
+
+  File _file(Directory dir, String hostId) =>
+      File('${dir.path}${Platform.pathSeparator}$hostId.png');
+
+  /// The preview for [hostId] if one is loaded; starts loading it otherwise
+  /// and notifies when it arrives.
+  Uint8List? previewFor(String hostId) {
+    if (_cache.containsKey(hostId)) return _cache[hostId];
+    _cache[hostId] = null;
+    _load(hostId);
+    return null;
+  }
+
+  Future<void> _load(String hostId) async {
+    try {
+      final f = _file(await _directory(), hostId);
+      if (!f.existsSync()) return;
+      _cache[hostId] = await f.readAsBytes();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Saves raw RGBA as the host's preview.
+  Future<void> save(
+    String hostId,
+    int width,
+    int height,
+    Uint8List rgba,
+  ) async {
+    final png = await encodePng(width, height, rgba);
+    if (png == null) return;
+    final dir = await _directory();
+    final f = _file(dir, hostId);
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsBytes(png, flush: true);
+    await tmp.rename(f.path);
+    _cache[hostId] = png;
+    notifyListeners();
+  }
+
+  Future<void> forget(String hostId) async {
+    _cache.remove(hostId);
+    try {
+      final f = _file(await _directory(), hostId);
+      if (f.existsSync()) await f.delete();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  static Future<Uint8List?> encodePng(
+    int width,
+    int height,
+    Uint8List rgba,
+  ) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(rgba);
+    final descriptor = ui.ImageDescriptor.raw(
+      buffer,
+      width: width,
+      height: height,
+      pixelFormat: ui.PixelFormat.rgba8888,
+    );
+    final codec = await descriptor.instantiateCodec();
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+    frame.image.dispose();
+    codec.dispose();
+    descriptor.dispose();
+    buffer.dispose();
+    return data?.buffer.asUint8List();
+  }
+}

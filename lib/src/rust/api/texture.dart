@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`, `entry`, `registry`, `render_pattern`, `sink_for`
+// These functions are ignored because they are not marked as `pub`: `blank`, `downscale`, `entry`, `registry`, `render_pattern`, `sink_for`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `TextureEntry`, `TextureSink`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `fmt`, `get_payload`, `resize`
 
@@ -56,8 +56,45 @@ Future<void> stopTestPattern({required PlatformInt64 textureId}) =>
 Future<TextureStats> textureStats({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiTextureTextureStats(textureId: textureId);
 
+/// A copy of the texture's current frame, at most `max_width` wide, for the
+/// host list's "as last seen" previews. None when nothing has been drawn.
+Future<TextureSnapshot?> snapshotTexture({
+  required PlatformInt64 textureId,
+  required int maxWidth,
+}) => RustLib.instance.api.crateApiTextureSnapshotTexture(
+  textureId: textureId,
+  maxWidth: maxWidth,
+);
+
 Future<void> disposeTexture({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiTextureDisposeTexture(textureId: textureId);
+
+/// A small copy of what a texture is showing.
+class TextureSnapshot {
+  final int width;
+  final int height;
+
+  /// RGBA, row order.
+  final Uint8List rgba;
+
+  const TextureSnapshot({
+    required this.width,
+    required this.height,
+    required this.rgba,
+  });
+
+  @override
+  int get hashCode => width.hashCode ^ height.hashCode ^ rgba.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TextureSnapshot &&
+          runtimeType == other.runtimeType &&
+          width == other.width &&
+          height == other.height &&
+          rgba == other.rgba;
+}
 
 /// How the frame pipeline is performing, for the diagnostics panel.
 class TextureStats {

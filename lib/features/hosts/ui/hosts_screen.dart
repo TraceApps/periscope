@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -11,7 +12,10 @@ import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
 import 'host_editor.dart';
-import 'host_tile.dart';
+import '../../../core/settings/settings_store.dart';
+import '../../../core/widgets/periscope_mark.dart';
+import 'host_card.dart';
+import 'status_dot.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -193,203 +197,577 @@ class _HostsScreenState extends State<HostsScreen> {
     AppScope.of(context).sessions.open(host, SessionKind.files);
   }
 
+  /// Which quick filter is on. Status and protocol filters combine with
+  /// each other and with the search text.
+  bool _onlineOnly = false;
+  final Set<Protocol> _protocols = <Protocol>{};
+  final Set<String> _tags = <String>{};
+
+  bool get _filtering =>
+      _search.text.trim().isNotEmpty ||
+      _onlineOnly ||
+      _protocols.isNotEmpty ||
+      _tags.isNotEmpty;
+
   List<Host> _filtered(List<Host> hosts) {
     final q = _search.text.trim().toLowerCase();
-    if (q.isEmpty) return hosts;
     return hosts
-        .where(
-          (h) =>
-              h.label.toLowerCase().contains(q) ||
+        .where((h) {
+          if (_onlineOnly && _status[h.id] != Reachability.reachable) {
+            return false;
+          }
+          if (_protocols.isNotEmpty && !_protocols.contains(h.protocol)) {
+            return false;
+          }
+          if (_tags.isNotEmpty && !h.tags.any(_tags.contains)) return false;
+          if (q.isEmpty) return true;
+          return h.label.toLowerCase().contains(q) ||
               h.address.toLowerCase().contains(q) ||
-              h.tags.any((t) => t.toLowerCase().contains(q)),
-        )
+              h.tags.any((t) => t.toLowerCase().contains(q));
+        })
         .toList(growable: false);
   }
+
+  void _clearFilters() => setState(() {
+    _search.clear();
+    _onlineOnly = false;
+    _protocols.clear();
+    _tags.clear();
+  });
+
+  Future<void> _addHost() async {
+    if (await showHostEditor(context)) unawaited(_refresh());
+  }
+
+  void _findHosts() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()));
+
+  Future<void> _act(Host host, HostAction action) async {
+    final scope = AppScope.of(context);
+    switch (action) {
+      case HostAction.wake:
+        await _wake(host);
+      case HostAction.files:
+        await _openFiles(host);
+      case HostAction.tunnels:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => TunnelsScreen(hostId: host.id),
+          ),
+        );
+      case HostAction.edit:
+        if (await showHostEditor(context, existing: host)) {
+          unawaited(_refresh());
+        }
+      case HostAction.duplicate:
+        final copy = await scope.hosts.duplicate(host);
+        // The copy shares everything but its secrets, which live per host.
+        final password = await scope.vault.password(host.id);
+        if (password != null) await scope.vault.setPassword(copy.id, password);
+        if (mounted) {
+          setState(
+            () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
+          );
+        }
+      case HostAction.delete:
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('Delete ${host.label}?'),
+            content: const Text(
+              'Its saved password, preview and port forwards go with it. '
+              'This cannot be undone.',
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: PsColors.of(ctx).danger,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        );
+        if (go != true) return;
+        await scope.tunnels.stopAll(host);
+        await scope.vault.forget(host.id);
+        await scope.previews.forget(host.id);
+        await scope.hosts.remove(host.id);
+    }
+  }
+
+  bool _useGrid(double width) =>
+      switch (AppScope.of(context).settings.hostLayout) {
+        HostLayout.grid => true,
+        HostLayout.list => false,
+        HostLayout.auto => width >= 640,
+      };
 
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
-    final c = PsColors.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Periscope'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Find Hosts',
-            icon: const Icon(Icons.radar),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Recheck All Hosts',
-            onPressed: _probing ? null : _refresh,
-            icon: _probing
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: c.textSecondary,
-                    ),
-                  )
-                : const Icon(Icons.refresh),
-          ),
-          const SizedBox(width: Tk.s1),
-          Padding(
-            padding: const EdgeInsets.only(right: Tk.s4),
-            child: FilledButton.icon(
-              onPressed: () async {
-                if (await showHostEditor(context)) _refresh();
-              },
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Host'),
-            ),
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: Listenable.merge(<Listenable>[scope.hosts, scope.tunnels]),
-        builder: (context, _) {
-          if (!scope.hosts.isLoaded) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final all = scope.hosts.hosts;
-          if (all.isEmpty) return const _EmptyState();
+      body: SafeArea(
+        bottom: false,
+        child: ListenableBuilder(
+          listenable: Listenable.merge(<Listenable>[
+            scope.hosts,
+            scope.tunnels,
+            scope.previews,
+            scope.settings,
+          ]),
+          builder: (context, _) {
+            if (!scope.hosts.isLoaded) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final all = scope.hosts.hosts;
+            final hosts = _filtered(all);
+            final byId = <String, Host>{for (final h in all) h.id: h};
 
-          final hosts = _filtered(all);
-          return Column(
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final wide = width >= 640;
+                final pad = wide ? Tk.s6 : Tk.s4;
+                final grid = _useGrid(width);
+                final showPreviews = scope.settings.showPreviews;
+                final inner =
+                    math.min(width, Tk.maxContentWidth + 2 * Tk.s6) - 2 * pad;
+                final columns = math.max(
+                  1,
+                  ((inner + Tk.s4) / (340 + Tk.s4)).floor(),
+                );
+                final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
+
+                Widget card(Host host) => HostCard(
+                  key: ValueKey<String>(host.id),
+                  host: host,
+                  status: _status[host.id] ?? Reachability.unknown,
+                  preview: showPreviews && host.protocol != Protocol.ssh
+                      ? scope.previews.previewFor(host.id)
+                      : null,
+                  showPreview: showPreviews,
+                  compact: !grid,
+                  activeTunnels: scope.tunnels.activeCount(host),
+                  via: host.jumpHostId == null ? null : byId[host.jumpHostId],
+                  onConnect: () => _connect(host),
+                  onAction: (a) => _act(host, a),
+                );
+
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: Tk.maxContentWidth + 2 * Tk.s6,
+                      ),
+                      child: CustomScrollView(
+                        slivers: <Widget>[
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              pad,
+                              wide ? Tk.s5 : Tk.s3,
+                              pad,
+                              0,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _Header(
+                                hosts: all,
+                                status: _status,
+                                probing: _probing,
+                                wide: wide,
+                                onRefresh: _refresh,
+                                onAdd: _addHost,
+                                onFind: _findHosts,
+                              ),
+                            ),
+                          ),
+                          if (all.isEmpty)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: _EmptyState(
+                                onAdd: _addHost,
+                                onFind: _findHosts,
+                              ),
+                            )
+                          else ...<Widget>[
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                pad,
+                                Tk.s4,
+                                pad,
+                                Tk.s3,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: _filterBar(context, all),
+                              ),
+                            ),
+                            if (hosts.isEmpty)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: _NoMatches(onClear: _clearFilters),
+                              )
+                            else if (grid)
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  pad,
+                                  Tk.s1,
+                                  pad,
+                                  Tk.s7,
+                                ),
+                                sliver: SliverGrid(
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: columns,
+                                        mainAxisSpacing: Tk.s4,
+                                        crossAxisSpacing: Tk.s4,
+                                        // The preview is 16:9 of whatever width a
+                                        // column gets; the details below are fixed.
+                                        mainAxisExtent: showPreviews
+                                            ? cardWidth * 9 / 16 + 100
+                                            : 116,
+                                      ),
+                                  delegate: SliverChildBuilderDelegate(
+                                    (context, i) => card(hosts[i]),
+                                    childCount: hosts.length,
+                                  ),
+                                ),
+                              )
+                            else
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  pad,
+                                  Tk.s1,
+                                  pad,
+                                  Tk.s7,
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: hosts.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: Tk.s3),
+                                  itemBuilder: (context, i) => card(hosts[i]),
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _filterBar(BuildContext context, List<Host> all) {
+    final c = PsColors.of(context);
+    final tags = <String>{for (final h in all) ...h.tags}.toList()..sort();
+    final protocols = <Protocol>{for (final h in all) h.protocol};
+
+    Widget chip(String label, bool on, VoidCallback toggle, {IconData? icon}) =>
+        Padding(
+          padding: const EdgeInsets.only(right: Tk.s2),
+          child: FilterChip(
+            label: Text(label),
+            avatar: icon == null ? null : Icon(icon, size: 15),
+            selected: on,
+            showCheckmark: false,
+            onSelected: (_) => setState(toggle),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Search hosts, addresses and tags',
+            prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: () => setState(_search.clear),
+                  ),
+          ),
+        ),
+        const SizedBox(height: Tk.s3),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s4, Tk.s3),
-                child: TextField(
-                  controller: _search,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Filter by name, address or tag',
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: 18,
-                      color: c.textFaint,
-                    ),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close, size: 16),
-                            onPressed: () => setState(() => _search.clear()),
-                          ),
+                padding: const EdgeInsets.only(right: Tk.s2),
+                child: FilterChip(
+                  label: const Text('Online'),
+                  avatar: const StatusDot(
+                    status: Reachability.reachable,
+                    size: 8,
                   ),
+                  selected: _onlineOnly,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _onlineOnly = !_onlineOnly),
                 ),
               ),
-              Expanded(
-                child: hosts.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No host matches "${_search.text.trim()}"',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _refresh,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            // One column on a phone, more as width allows.
-                            // ~340px per tile keeps the endpoint readable
-                            // without wrapping.
-                            final columns = (constraints.maxWidth / 340)
-                                .floor()
-                                .clamp(1, 4);
-                            return GridView.builder(
-                              padding: const EdgeInsets.fromLTRB(
-                                Tk.s4,
-                                0,
-                                Tk.s4,
-                                Tk.s6,
-                              ),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: columns,
-                                    mainAxisSpacing: Tk.s3,
-                                    crossAxisSpacing: Tk.s3,
-                                    mainAxisExtent: 104,
-                                  ),
-                              itemCount: hosts.length,
-                              itemBuilder: (context, i) {
-                                final host = hosts[i];
-                                return HostTile(
-                                  host: host,
-                                  status:
-                                      _status[host.id] ?? Reachability.unknown,
-                                  onConnect: () => _connect(host),
-                                  onWake: () => _wake(host),
-                                  onFiles: host.protocol == Protocol.ssh
-                                      ? () => _openFiles(host)
-                                      : null,
-                                  onTunnels: host.protocol == Protocol.ssh
-                                      ? () => Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                TunnelsScreen(hostId: host.id),
-                                          ),
-                                        )
-                                      : null,
-                                  activeTunnels: scope.tunnels.activeCount(
-                                    host,
-                                  ),
-                                  onEdit: () async {
-                                    if (await showHostEditor(
-                                      context,
-                                      existing: host,
-                                    )) {
-                                      _refresh();
-                                    }
-                                  },
-                                );
-                              },
-                            );
-                          },
-                        ),
-                      ),
+              if (protocols.length > 1)
+                for (final p in Protocol.values.where(protocols.contains))
+                  chip(
+                    p.label,
+                    _protocols.contains(p),
+                    () => _protocols.contains(p)
+                        ? _protocols.remove(p)
+                        : _protocols.add(p),
+                    icon: protocolIcon(p),
+                  ),
+              for (final t in tags)
+                chip(
+                  '#$t',
+                  _tags.contains(t),
+                  () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+                ),
+              if (_filtering)
+                TextButton(
+                  onPressed: _clearFilters,
+                  child: const Text('Clear'),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.hosts,
+    required this.status,
+    required this.probing,
+    required this.wide,
+    required this.onRefresh,
+    required this.onAdd,
+    required this.onFind,
+  });
+
+  final List<Host> hosts;
+  final Map<String, Reachability> status;
+  final bool probing;
+  final bool wide;
+  final VoidCallback onRefresh;
+  final VoidCallback onAdd;
+  final VoidCallback onFind;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final online = hosts
+        .where((h) => status[h.id] == Reachability.reachable)
+        .length;
+    final asleep = hosts
+        .where((h) => status[h.id] == Reachability.sleeping)
+        .length;
+    final summary = hosts.isEmpty
+        ? 'Remote desktops, terminals and files'
+        : <String>[
+            '${hosts.length} ${hosts.length == 1 ? 'host' : 'hosts'}',
+            if (probing) 'checking' else '$online online',
+            if (!probing && asleep > 0) '$asleep asleep',
+          ].join('  ·  ');
+
+    return Row(
+      children: <Widget>[
+        PeriscopeMark(size: wide ? 40 : 34),
+        const SizedBox(width: Tk.s3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Periscope',
+                style: (wide ? t.headlineMedium : t.headlineSmall),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                summary,
+                style: t.bodySmall?.copyWith(color: c.textSecondary),
               ),
             ],
-          );
-        },
+          ),
+        ),
+        IconButton(
+          tooltip: 'Find Hosts',
+          onPressed: onFind,
+          icon: const Icon(Icons.radar),
+        ),
+        IconButton(
+          tooltip: 'Recheck All Hosts',
+          onPressed: probing ? null : onRefresh,
+          icon: probing
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: c.textSecondary,
+                  ),
+                )
+              : const Icon(Icons.refresh),
+        ),
+        const SizedBox(width: Tk.s2),
+        if (wide)
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add Host'),
+          )
+        else
+          IconButton.filled(
+            tooltip: 'Add Host',
+            onPressed: onAdd,
+            style: IconButton.styleFrom(
+              backgroundColor: c.accent,
+              foregroundColor: c.onAccent,
+            ),
+            icon: const Icon(Icons.add),
+          ),
+      ],
+    );
+  }
+}
+
+class _NoMatches extends StatelessWidget {
+  const _NoMatches({required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text('No hosts match', style: t.titleMedium),
+          const SizedBox(height: Tk.s2),
+          TextButton(onPressed: onClear, child: const Text('Clear Filters')),
+        ],
       ),
     );
   }
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({required this.onAdd, required this.onFind});
+
+  final VoidCallback onAdd;
+  final VoidCallback onFind;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final text = Theme.of(context).textTheme;
+    final t = Theme.of(context).textTheme;
+
+    Widget point(IconData icon, String title, String body) => Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: c.accentMuted,
+              borderRadius: BorderRadius.circular(Tk.radius),
+            ),
+            child: Icon(icon, size: 19, color: c.accent),
+          ),
+          const SizedBox(width: Tk.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title, style: t.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: t.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+        constraints: const BoxConstraints(maxWidth: 460),
         child: Padding(
-          padding: const EdgeInsets.all(Tk.s6),
+          padding: const EdgeInsets.all(Tk.s5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(Icons.travel_explore_outlined, size: 40, color: c.textFaint),
-              const SizedBox(height: Tk.s4),
-              Text('No Hosts Yet', style: text.titleLarge),
+              const PeriscopeMark(size: 88),
+              const SizedBox(height: Tk.s5),
+              Text(
+                'Everything you connect to, in one place',
+                style: t.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: Tk.s2),
               Text(
-                'Add a machine to connect to. Give it a MAC address and '
-                'Periscope can wake it before connecting.',
+                'Add a machine by hand, or let Periscope look for them on this '
+                'network and your tailnet.',
                 textAlign: TextAlign.center,
-                style: text.bodyMedium,
+                style: t.bodyMedium,
               ),
-              const SizedBox(height: Tk.s5),
-              FilledButton.icon(
-                onPressed: () => showHostEditor(context),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Your First Host'),
+              const SizedBox(height: Tk.s6),
+              point(
+                Icons.desktop_windows_outlined,
+                'Remote desktops',
+                'RDP and VNC, with sound, clipboard and a cursor that keeps up.',
+              ),
+              point(
+                Icons.terminal_rounded,
+                'Terminals and files',
+                'SSH with keys, port forwards and a file browser.',
+              ),
+              point(
+                Icons.bolt_outlined,
+                'Wake on LAN',
+                'Connecting to a sleeping machine wakes it first.',
+              ),
+              const SizedBox(height: Tk.s3),
+              Wrap(
+                spacing: Tk.s3,
+                runSpacing: Tk.s3,
+                alignment: WrapAlignment.center,
+                children: <Widget>[
+                  FilledButton.icon(
+                    onPressed: onFind,
+                    icon: const Icon(Icons.radar, size: 18),
+                    label: const Text('Find Hosts'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Host'),
+                  ),
+                ],
               ),
             ],
           ),

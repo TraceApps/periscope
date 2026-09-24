@@ -56,3 +56,6 @@ rust/target/
 
 # cargokit scratch
 rust_builder/cargokit/build_tool/.dart_tool/
+
+# Screenshots rendered by test_visual/ for design review
+test_visual/shots/

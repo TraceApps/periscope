@@ -9,6 +9,7 @@ import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -67,6 +68,7 @@ void main() {
         keys: KeyStore(vault: Vault(), directoryOverride: dir),
         tunnels: TunnelManager(),
         sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
         child: MaterialApp(
           theme: buildTheme(Brightness.dark),
           home: Builder(

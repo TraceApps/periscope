@@ -112,7 +112,9 @@ pub enum BridgeEvent {
     /// The server rang the bell.
     Bell,
     /// The monitors the remote desktop is made of, left to right.
-    Monitors { monitors: Vec<BridgeMonitor> },
+    Monitors {
+        monitors: Vec<BridgeMonitor>,
+    },
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
     /// `answer_rdp_certificate`.
