@@ -167,7 +167,11 @@ class SshClientService {
         // Keys are tried first; the server moves on to password only if it
         // declines them all.
         identities: identities,
-        onPasswordRequest: () => password ?? '',
+        // With no password to offer, decline rather than send an empty one:
+        // an empty attempt is still a failed login, which fail2ban and
+        // MaxAuthTries count against the user.
+        onPasswordRequest: () =>
+            (password == null || password.isEmpty) ? null : password,
         onVerifyHostKey: (type, fingerprint) {
           // dartssh2 hands over the OpenSSH-style fingerprint as UTF-8 bytes
           // of `SHA256:<base64>`, not a String.

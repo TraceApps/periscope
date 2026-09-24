@@ -42,9 +42,15 @@ class Vault {
       _writeOrDelete('app.$name', value);
 
   /// Called when a host is deleted so secrets do not outlive their host.
+  ///
+  /// Best effort: a locked keychain must not stop the host itself from being
+  /// deleted.
   Future<void> forget(String hostId) async {
-    await _storage.delete(key: _passwordKey(hostId));
-    await _storage.delete(key: _passphraseKey(hostId));
+    for (final key in <String>[_passwordKey(hostId), _passphraseKey(hostId)]) {
+      try {
+        await _storage.delete(key: key);
+      } catch (_) {}
+    }
   }
 
   /// A locked or unavailable keychain must not crash the app; the caller is
