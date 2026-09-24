@@ -38,6 +38,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   fetch;
 
   String? _currentVersion;
+  String? _buildNumber;
   GithubRelease? _latest;
   UpdateCheckState _state = UpdateCheckState.idle;
   UpdateCheckException? _error;
@@ -50,6 +51,16 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The running version, e.g. `1.0.0-dev02`; null until read.
   String? get currentVersion => _currentVersion;
+
+  /// The version with its build number, e.g. `1.0.0-dev02 (66)`, which tells
+  /// apart two builds published under the same version.
+  String? get displayVersion {
+    final v = _currentVersion;
+    if (v == null) return null;
+    final b = _buildNumber;
+    return b == null || b.isEmpty ? v : '$v ($b)';
+  }
+
   GithubRelease? get latest => _latest;
   UpdateCheckState get state => _state;
   UpdateCheckException? get error => _error;
@@ -68,7 +79,11 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   /// Reads the version, runs the startup check, and starts the half-hourly
   /// look while the app is in front.
   Future<void> start() async {
-    _currentVersion ??= (await PackageInfo.fromPlatform()).version;
+    if (_currentVersion == null) {
+      final info = await PackageInfo.fromPlatform();
+      _currentVersion = info.version;
+      _buildNumber = info.buildNumber;
+    }
     notifyListeners();
     unawaited(cleanUpdateArtifacts());
     WidgetsBinding.instance.addObserver(this);

@@ -477,7 +477,7 @@ where
     on_update(RdpUpdate::Authenticating);
 
     let should_upgrade = ironrdp_blocking::connect_begin(&mut framed, &mut connector)
-        .map_err(|e| format!("negotiation failed: {e}"))?;
+        .map_err(|e| format!("negotiation failed: {:#}", e.report()))?;
 
     let initial = framed.into_inner_no_leftover();
     let (upgraded_stream, server_public_key, certificate) =

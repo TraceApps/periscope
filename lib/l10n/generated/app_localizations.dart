@@ -3309,6 +3309,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.'**
   String get settingsTypeAsKeysBody;
+
+  /// No description provided for @settingsInputLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Input Log'**
+  String get settingsInputLog;
+
+  /// No description provided for @settingsInputLogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists each key the phone sends, over the remote desktop, to work out a keyboard that misbehaves.'**
+  String get settingsInputLogBody;
+
+  /// No description provided for @sessionInputLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Input log: type something.'**
+  String get sessionInputLogEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -1150,5 +1150,8 @@
     }
   },
   "settingsTypeAsKeys": "Type as Key Presses",
-  "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them."
+  "settingsTypeAsKeysBody": "On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.",
+  "settingsInputLog": "Show Input Log",
+  "settingsInputLogBody": "Lists each key the phone sends, over the remote desktop, to work out a keyboard that misbehaves.",
+  "sessionInputLogEmpty": "Input log: type something."
 }

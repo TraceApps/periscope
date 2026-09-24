@@ -1885,4 +1885,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsTypeAsKeysBody =>
       'On-screen keyboard text reaches RDP hosts as key presses on a US layout, which every server understands. Turn off to send characters instead, for a non-US layout on a server that supports them.';
+
+  @override
+  String get settingsInputLog => 'Show Input Log';
+
+  @override
+  String get settingsInputLogBody =>
+      'Lists each key the phone sends, over the remote desktop, to work out a keyboard that misbehaves.';
+
+  @override
+  String get sessionInputLogEmpty => 'Input log: type something.';
 }

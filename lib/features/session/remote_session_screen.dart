@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
@@ -73,6 +74,26 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     implements TouchActions {
   final FocusNode _focus = FocusNode(debugLabel: 'session');
   final FocusNode _imeFocus = FocusNode(debugLabel: 'soft keyboard');
+
+  /// The last few inputs this screen received, for the input log overlay
+  /// (Settings, Touch and Input). What the phone's keyboard really sends is
+  /// otherwise invisible, and differs between keyboards.
+  final ValueNotifier<List<String>> _inputLog = ValueNotifier<List<String>>(
+    const <String>[],
+  );
+  DateTime? _lastInputAt;
+
+  void _logInput(String line) {
+    if (!AppScope.of(context).settings.showInputLog) return;
+    final now = DateTime.now();
+    final gap = _lastInputAt == null
+        ? 0
+        : now.difference(_lastInputAt!).inMilliseconds;
+    _lastInputAt = now;
+    final next = <String>[..._inputLog.value, '+${'$gap'.padLeft(5)}ms  $line'];
+    _inputLog.value = next.length > 14 ? next.sublist(next.length - 14) : next;
+  }
+
   final ModifierLatch _latch = ModifierLatch();
   late final TouchInterpreter _touch = TouchInterpreter(this);
 
@@ -311,6 +332,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _latch.dispose();
     _focus.dispose();
     _imeFocus.dispose();
+    _inputLog.dispose();
     super.dispose();
   }
 
@@ -924,11 +946,55 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final input = _input;
     if (input == null) return KeyEventResult.ignored;
+    if (_imeFocus.hasFocus) return _onSoftKey(input, event);
+    _logInput('key ${_describe(event)}');
     final handled = input.keyEvent(event);
     if (handled && event is KeyDownEvent && !_isModifier(event.logicalKey)) {
       _latch.consumeOnce();
     }
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  /// A key event from the on-screen keyboard, which some keyboards (Samsung
+  /// Keyboard in a password field, for one) send instead of text.
+  ///
+  /// Sent as a tap, press and release together, and its own release is
+  /// ignored: forwarding the phone's press and release separately let a
+  /// late or missing release hold the key down on the remote, which then
+  /// repeated the letter. Repeats (a held Backspace) are further taps.
+  /// Characters go through the text path, which types capitals with Shift.
+  KeyEventResult _onSoftKey(SessionInput input, KeyEvent event) {
+    _logInput('soft ${_describe(event)}');
+    if (event is KeyUpEvent) return KeyEventResult.handled;
+    // The keyboard's own Shift: the characters already carry their case.
+    if (_isModifier(event.logicalKey)) return KeyEventResult.handled;
+    final char = event.character;
+    if (char != null && char.runes.length == 1 && char.runes.first >= 0x20) {
+      _sendText(char);
+      return KeyEventResult.handled;
+    }
+    final handled = input.keyEvent(event);
+    if (!handled) return KeyEventResult.ignored;
+    input.keyEvent(
+      KeyUpEvent(
+        physicalKey: event.physicalKey,
+        logicalKey: event.logicalKey,
+        timeStamp: event.timeStamp,
+      ),
+    );
+    _latch.consumeOnce();
+    return KeyEventResult.handled;
+  }
+
+  static String _describe(KeyEvent e) {
+    final kind = switch (e) {
+      KeyDownEvent() => 'down',
+      KeyUpEvent() => 'up',
+      _ => 'repeat',
+    };
+    final char = e.character;
+    return '$kind ${e.logicalKey.keyLabel.isEmpty ? e.logicalKey.debugName : e.logicalKey.keyLabel}'
+        '${char == null || char.isEmpty ? '' : ' "${char == '\n' ? r'\n' : char}"'}';
   }
 
   static final Set<LogicalKeyboardKey> _modifierKeys = <LogicalKeyboardKey>{
@@ -954,6 +1020,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _sendText(String text) {
     final input = _input;
     if (input == null) return;
+    _logInput('text "$text"');
     for (final char in text.split('')) {
       // With a modifier latched the character is a shortcut, and shortcuts
       // are keys, not text: Ctrl plus a Unicode "c" does nothing on Windows.
@@ -1350,6 +1417,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               children: <Widget>[
                 if (id != null)
                   Positioned.fill(child: _desktop(context, id, touchMode)),
+                if (AppScope.of(context).settings.showInputLog)
+                  Positioned(
+                    left: Tk.s2,
+                    top: top + 56,
+                    child: IgnorePointer(child: _InputLogView(log: _inputLog)),
+                  ),
                 if (stage != SessionStage.live)
                   Positioned.fill(
                     child: SessionStateOverlay(
@@ -1563,8 +1636,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       child: SoftKeyboardCapture(
                         focusNode: _imeFocus,
                         onText: _sendText,
-                        onBackspace: () => _sendKey(RemoteKey.backspace),
-                        onEnter: () => _sendKey(RemoteKey.enter),
+                        onBackspace: () {
+                          _logInput('text backspace');
+                          _sendKey(RemoteKey.backspace);
+                        },
+                        onEnter: () {
+                          _logInput('text enter');
+                          _sendKey(RemoteKey.enter);
+                        },
                       ),
                     ),
                   ],
@@ -1628,3 +1707,29 @@ class _ArrowPainter extends CustomPainter {
 }
 
 enum _SessionAction { ctrlAltDel, typeClipboard, screenshot, info, disconnect }
+
+/// The input log overlay: small, translucent, and out of the way of taps.
+class _InputLogView extends StatelessWidget {
+  const _InputLogView({required this.log});
+
+  final ValueListenable<List<String>> log;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: log,
+      builder: (context, lines, _) => Container(
+        constraints: const BoxConstraints(maxWidth: 340),
+        padding: const EdgeInsets.all(Tk.s2),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(Tk.radius),
+        ),
+        child: Text(
+          lines.isEmpty ? context.l10n.sessionInputLogEmpty : lines.join('\n'),
+          style: monoStyle(context, size: 11, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}

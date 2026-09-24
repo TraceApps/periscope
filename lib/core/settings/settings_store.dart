@@ -205,6 +205,11 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setTypeTextAsKeys(bool v) =>
       _set('typeTextAsKeys', v, typeTextAsKeys);
 
+  /// Shows what each key press sends, over the remote desktop. For
+  /// working out why a keyboard misbehaves.
+  bool get showInputLog => _get('showInputLog', false);
+  Future<void> setShowInputLog(bool v) => _set('showInputLog', v, showInputLog);
+
   /// The special-keys bar shows by default on touch screens.
   bool get showKeyBar => _get('showKeyBar', true);
   Future<void> setShowKeyBar(bool v) => _set('showKeyBar', v, showKeyBar);

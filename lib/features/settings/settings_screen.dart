@@ -523,6 +523,13 @@ class _SectionBody extends StatelessWidget {
           value: s.typeTextAsKeys,
           onChanged: s.setTypeTextAsKeys,
         ),
+        SettingsSwitch(
+          icon: Icons.receipt_long_outlined,
+          title: context.l10n.settingsInputLog,
+          subtitle: context.l10n.settingsInputLogBody,
+          value: s.showInputLog,
+          onChanged: s.setShowInputLog,
+        ),
       ],
     ),
   ];
@@ -646,7 +653,7 @@ class _SectionBody extends StatelessWidget {
   List<Widget> _about(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final appVersion =
-        AppScope.of(context).updates?.currentVersion ?? _fallbackVersion;
+        AppScope.of(context).updates?.displayVersion ?? _fallbackVersion;
     return <Widget>[
       SettingsGroup(
         children: <Widget>[

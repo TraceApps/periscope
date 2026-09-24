@@ -66,7 +66,7 @@ class UpdatesPanel extends StatelessWidget {
               icon: Icons.info_outline,
               title: l.updateCurrentVersion,
               trailing: Text(
-                updates.currentVersion ?? '…',
+                updates.displayVersion ?? '…',
                 style: monoStyle(context, size: 13),
               ),
             ),
