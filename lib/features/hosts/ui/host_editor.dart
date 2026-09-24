@@ -2,34 +2,57 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../core/settings/settings_store.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
-import '../model/host.dart';
+import '../../../l10n/l10n.dart';
 import '../../keys/keys_screen.dart';
+import '../model/host.dart';
+import 'host_card.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
 /// [template] (a discovered host, say).
+///
+/// Full screen on a phone, where a dialog would leave the keyboard no room;
+/// a roomy dialog anywhere wider.
 Future<bool> showHostEditor(
   BuildContext context, {
   Host? existing,
   Host? template,
 }) async {
+  final compact = MediaQuery.sizeOf(context).width < 600;
   final result = await showDialog<bool>(
     context: context,
-    builder: (_) => _HostEditor(existing: existing, template: template),
+    builder: (_) {
+      final editor = _HostEditor(
+        existing: existing,
+        template: template,
+        fullscreen: compact,
+      );
+      if (compact) return Dialog.fullscreen(child: editor);
+      return Dialog(
+        insetPadding: const EdgeInsets.all(Tk.s5),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600, maxHeight: 820),
+          child: editor,
+        ),
+      );
+    },
   );
   return result ?? false;
 }
 
 class _HostEditor extends StatefulWidget {
-  const _HostEditor({this.existing, this.template});
+  const _HostEditor({required this.fullscreen, this.existing, this.template});
 
   final Host? existing;
 
   /// Starting values for a new host.
   final Host? template;
+  final bool fullscreen;
 
   @override
   State<_HostEditor> createState() => _HostEditorState();
@@ -43,19 +66,24 @@ class _HostEditorState extends State<_HostEditor> {
   late final TextEditingController _username;
   late final TextEditingController _password;
   late final TextEditingController _mac;
-  late final TextEditingController _tags;
 
   late Protocol _protocol;
   late AuthMode _authMode;
+  late List<String> _tags;
   String? _sshKeyId;
   Resolution? _resolution;
   String? _jumpHostId;
+  QualityPreset? _quality;
+  bool? _playAudio;
+  bool? _shareClipboard;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
   /// protocol retargets the port to that protocol's default, which is what
   /// people expect; after they do, we never overwrite their value.
   bool _portTouched = false;
+
+  bool get _isEdit => widget.existing != null;
 
   @override
   void initState() {
@@ -66,13 +94,16 @@ class _HostEditorState extends State<_HostEditor> {
     _sshKeyId = h?.sshKeyId;
     _resolution = h?.resolution;
     _jumpHostId = h?.jumpHostId;
+    _quality = h?.quality;
+    _playAudio = h?.playAudio;
+    _shareClipboard = h?.shareClipboard;
+    _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
     _username = TextEditingController(text: h?.username ?? '');
     _password = TextEditingController();
     _mac = TextEditingController(text: h?.macAddress ?? '');
-    _tags = TextEditingController(text: h?.tags.join(', ') ?? '');
     _portTouched = h != null && h.port != h.protocol.defaultPort;
   }
 
@@ -85,7 +116,6 @@ class _HostEditorState extends State<_HostEditor> {
       _username,
       _password,
       _mac,
-      _tags,
     ]) {
       c.dispose();
     }
@@ -104,11 +134,13 @@ class _HostEditorState extends State<_HostEditor> {
     setState(() => _saving = true);
 
     final scope = AppScope.of(context);
-    final tags = _tags.text
-        .split(',')
-        .map((t) => t.trim())
-        .where((t) => t.isNotEmpty)
-        .toList(growable: false);
+    final ssh = _protocol == Protocol.ssh;
+    final rdp = _protocol == Protocol.rdp;
+    // Overrides only mean something for the protocols that use them; a host
+    // switched to SSH drops them rather than carrying them around unseen.
+    final quality = rdp ? _quality : null;
+    final playAudio = rdp ? _playAudio : null;
+    final shareClipboard = ssh ? null : _shareClipboard;
 
     final existing = widget.existing;
     final String id;
@@ -121,10 +153,13 @@ class _HostEditorState extends State<_HostEditor> {
         username: _username.text,
         macAddress: _mac.text.trim().isEmpty ? null : _mac.text,
         authMode: _authMode,
-        tags: tags,
-        sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
-        resolution: _protocol == Protocol.rdp ? _resolution : null,
-        jumpHostId: _protocol == Protocol.ssh ? null : _jumpHostId,
+        tags: _tags,
+        sshKeyId: ssh ? _sshKeyId : null,
+        resolution: rdp ? _resolution : null,
+        jumpHostId: ssh ? null : _jumpHostId,
+        quality: quality,
+        playAudio: playAudio,
+        shareClipboard: shareClipboard,
       );
       id = created.id;
     } else {
@@ -140,13 +175,19 @@ class _HostEditorState extends State<_HostEditor> {
           macAddress: normalizeMac(_mac.text),
           clearMac: _mac.text.trim().isEmpty,
           authMode: _authMode,
-          tags: tags,
-          sshKeyId: _protocol == Protocol.ssh ? _sshKeyId : null,
-          clearSshKey: _protocol != Protocol.ssh || _sshKeyId == null,
-          resolution: _protocol == Protocol.rdp ? _resolution : null,
-          clearResolution: _protocol != Protocol.rdp || _resolution == null,
-          jumpHostId: _protocol == Protocol.ssh ? null : _jumpHostId,
-          clearJumpHost: _protocol == Protocol.ssh || _jumpHostId == null,
+          tags: _tags,
+          sshKeyId: ssh ? _sshKeyId : null,
+          clearSshKey: !ssh || _sshKeyId == null,
+          resolution: rdp ? _resolution : null,
+          clearResolution: !rdp || _resolution == null,
+          jumpHostId: ssh ? null : _jumpHostId,
+          clearJumpHost: ssh || _jumpHostId == null,
+          quality: quality,
+          clearQuality: quality == null,
+          playAudio: playAudio,
+          clearPlayAudio: playAudio == null,
+          shareClipboard: shareClipboard,
+          clearShareClipboard: shareClipboard == null,
         ),
       );
     }
@@ -163,24 +204,23 @@ class _HostEditorState extends State<_HostEditor> {
   Future<void> _delete() async {
     final host = widget.existing;
     if (host == null) return;
+    final l = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Host?'),
-        content: Text(
-          '${host.label} will be removed, along with any saved password.',
-        ),
+        title: Text(l.editorDeleteTitle),
+        content: Text(l.editorDeleteBody(host.label)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l.commonCancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: PsColors.of(ctx).danger,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(l.commonDelete),
           ),
         ],
       ),
@@ -196,230 +236,623 @@ class _HostEditorState extends State<_HostEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final isEdit = widget.existing != null;
+    final l = context.l10n;
+    final title = _isEdit ? l.editorEditTitle : l.editorAddTitle;
+    final form = Form(
+      key: _formKey,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          widget.fullscreen ? Tk.s4 : Tk.s5,
+          0,
+          widget.fullscreen ? Tk.s4 : Tk.s5,
+          Tk.s6,
+        ),
+        children: _sections(context),
+      ),
+    );
 
-    return AlertDialog(
-      title: Text(isEdit ? 'Edit Host' : 'Add Host'),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (widget.fullscreen) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: l.commonClose,
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          title: Text(title),
+          actions: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(right: Tk.s2),
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_isEdit ? l.editorSave : l.editorAdd),
+              ),
+            ),
+          ],
+        ),
+        body: form,
+      );
+    }
+
+    final c = PsColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s5, Tk.s3, Tk.s2, 0),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: l.commonClose,
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(false),
+              ),
+            ],
+          ),
+        ),
+        Flexible(child: form),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: c.border)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s3),
+            child: Row(
               children: <Widget>[
-                TextFormField(
-                  controller: _label,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                if (_isEdit)
+                  TextButton.icon(
+                    onPressed: _saving ? null : _delete,
+                    style: TextButton.styleFrom(foregroundColor: c.danger),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: Text(l.commonDelete),
+                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                  child: Text(l.commonCancel),
                 ),
-                const SizedBox(height: Tk.s3),
+                const SizedBox(width: Tk.s2),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_isEdit ? l.editorSave : l.editorAdd),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _sections(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final mono = monoStyle(context, size: 14, color: c.textPrimary);
+    final ssh = _protocol == Protocol.ssh;
+    final rdp = _protocol == Protocol.rdp;
+    final settings = AppScope.of(context).settings;
+    String? required(String? v) =>
+        (v == null || v.trim().isEmpty) ? l.editorRequired : null;
+
+    return <Widget>[
+      _Section(title: l.editorSectionProtocol),
+      _ProtocolPicker(value: _protocol, onChanged: _onProtocolChanged),
+
+      _Section(title: l.editorSectionConnection),
+      TextFormField(
+        controller: _label,
+        autofocus: !_isEdit && widget.template == null,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(
+          labelText: l.editorName,
+          hintText: l.editorNameHint,
+        ),
+        validator: required,
+      ),
+      const SizedBox(height: Tk.s3),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            flex: 3,
+            child: TextFormField(
+              controller: _address,
+              style: mono,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: l.editorAddress,
+                hintText: '192.168.1.20',
+              ),
+              validator: required,
+            ),
+          ),
+          const SizedBox(width: Tk.s2),
+          Expanded(
+            child: TextFormField(
+              controller: _port,
+              onChanged: (_) => _portTouched = true,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              inputFormatters: <TextInputFormatter>[
+                FilteringTextInputFormatter.digitsOnly,
+              ],
+              style: mono,
+              decoration: InputDecoration(labelText: l.editorPort),
+              validator: (v) {
+                final n = int.tryParse(v ?? '');
+                if (n == null || n < 1 || n > 65535) {
+                  return l.editorPortInvalid;
+                }
+                return null;
+              },
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: Tk.s3),
+      TextFormField(
+        controller: _username,
+        autocorrect: false,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(labelText: l.editorUsername),
+      ),
+      const SizedBox(height: Tk.s3),
+      PasswordField(
+        controller: _password,
+        labelText: l.editorPassword,
+        hintText: _isEdit ? l.editorPasswordUnchanged : null,
+        helperText: l.editorPasswordHelper,
+      ),
+      if (ssh) ...<Widget>[
+        const SizedBox(height: Tk.s4),
+        _KeyPicker(
+          value: _sshKeyId,
+          onChanged: (id) => setState(() => _sshKeyId = id),
+        ),
+      ],
+      if (rdp) ...<Widget>[
+        const SizedBox(height: Tk.s4),
+        DropdownButtonFormField<AuthMode>(
+          initialValue: _authMode,
+          style: _fieldStyle(context),
+          decoration: InputDecoration(
+            labelText: l.editorAuth,
+            helperText: l.editorAuthHelp,
+            helperMaxLines: 3,
+          ),
+          items: <DropdownMenuItem<AuthMode>>[
+            for (final m in AuthMode.values)
+              DropdownMenuItem<AuthMode>(
+                value: m,
+                child: Text(authModeLabel(m, l)),
+              ),
+          ],
+          onChanged: (m) => setState(() => _authMode = m ?? AuthMode.auto),
+        ),
+      ],
+
+      if (rdp) ...<Widget>[
+        _Section(title: l.editorSectionDisplay),
+        DropdownButtonFormField<Resolution?>(
+          initialValue: _resolution,
+          style: _fieldStyle(context),
+          decoration: InputDecoration(
+            labelText: l.editorResolution,
+            helperText: _resolution == null
+                ? l.editorResolutionMatchBody
+                : l.editorResolutionFixedBody,
+            helperMaxLines: 3,
+          ),
+          items: <DropdownMenuItem<Resolution?>>[
+            DropdownMenuItem<Resolution?>(child: Text(l.editorResolutionMatch)),
+            for (final r in <Resolution>{...Resolution.presets, ?_resolution})
+              DropdownMenuItem<Resolution?>(value: r, child: Text(r.label)),
+          ],
+          onChanged: (r) => setState(() => _resolution = r),
+        ),
+      ],
+
+      _Section(title: l.editorSectionNetwork),
+      if (!ssh) ...<Widget>[
+        _JumpPicker(
+          value: _jumpHostId,
+          excludeId: widget.existing?.id,
+          onChanged: (id) => setState(() => _jumpHostId = id),
+        ),
+        const SizedBox(height: Tk.s3),
+      ],
+      TextFormField(
+        controller: _mac,
+        style: mono,
+        autocorrect: false,
+        decoration: InputDecoration(
+          labelText: l.editorMac,
+          hintText: '00:00:5e:00:53:11',
+          helperText: l.editorMacHelp,
+          helperMaxLines: 2,
+        ),
+        validator: (v) {
+          if (v == null || v.trim().isEmpty) return null;
+          return normalizeMac(v) == null ? l.editorMacInvalid : null;
+        },
+      ),
+
+      _Section(title: l.editorSectionTags),
+      _TagEditor(
+        tags: _tags,
+        suggestions: AppScope.of(context).hosts.allTags,
+        onChanged: (t) => setState(() => _tags = t),
+      ),
+
+      if (!ssh) ...<Widget>[
+        _Section(title: l.editorSectionOverrides),
+        Text(l.editorOverridesBody, style: small),
+        const SizedBox(height: Tk.s3),
+        if (rdp) ...<Widget>[
+          _Override<QualityPreset>(
+            icon: Icons.high_quality_outlined,
+            label: l.settingsQuality,
+            value: _quality,
+            appValue: settings.quality,
+            options: <QualityPreset, String>{
+              QualityPreset.auto: l.commonAutomatic,
+              QualityPreset.best: l.settingsQualityBest,
+              QualityPreset.balanced: l.settingsQualityBalanced,
+              QualityPreset.bandwidth: l.settingsQualityBandwidth,
+            },
+            onChanged: (v) => setState(() => _quality = v),
+          ),
+          const SizedBox(height: Tk.s3),
+          _Override<bool>(
+            icon: Icons.volume_up_outlined,
+            label: l.settingsPlayAudio,
+            value: _playAudio,
+            appValue: settings.playAudio,
+            options: <bool, String>{true: l.editorOn, false: l.editorOff},
+            onChanged: (v) => setState(() => _playAudio = v),
+          ),
+          const SizedBox(height: Tk.s3),
+        ],
+        _Override<bool>(
+          icon: Icons.content_paste_outlined,
+          label: l.settingsShareClipboard,
+          value: _shareClipboard,
+          appValue: settings.shareClipboard,
+          options: <bool, String>{true: l.editorOn, false: l.editorOff},
+          onChanged: (v) => setState(() => _shareClipboard = v),
+        ),
+      ],
+
+      if (_isEdit && widget.fullscreen) ...<Widget>[
+        const SizedBox(height: Tk.s6),
+        OutlinedButton.icon(
+          onPressed: _saving ? null : _delete,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: c.danger,
+            side: BorderSide(color: c.danger.withValues(alpha: 0.5)),
+          ),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: Text(l.editorDeleteHost),
+        ),
+      ],
+    ];
+  }
+}
+
+/// Dropdowns default to a heavier style than text fields; this keeps a
+/// chosen value looking like a typed one.
+TextStyle? _fieldStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyLarge
+        ?.copyWith(color: PsColors.of(context).textPrimary);
+
+/// Display name for an RDP security mode.
+String authModeLabel(AuthMode m, AppLocalizations l) => switch (m) {
+  AuthMode.auto => l.commonAutomatic,
+  AuthMode.tlsOnly => l.editorAuthTls,
+  AuthMode.nla => l.editorAuthNla,
+};
+
+/// A section heading, with the room above it that separates it from the
+/// section before.
+class _Section extends StatelessWidget {
+  const _Section({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: Tk.s5, bottom: Tk.s3),
+      child: Text(
+        title.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: c.accent, letterSpacing: 1.1),
+      ),
+    );
+  }
+}
+
+/// SSH, RDP and VNC as three cards, each saying what it is for.
+class _ProtocolPicker extends StatelessWidget {
+  const _ProtocolPicker({required this.value, required this.onChanged});
+
+  final Protocol value;
+  final ValueChanged<Protocol> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    String body(Protocol p) => switch (p) {
+      Protocol.ssh => l.editorProtocolSshBody,
+      Protocol.rdp => l.editorProtocolRdpBody,
+      Protocol.vnc => l.editorProtocolVncBody,
+    };
+    const order = <Protocol>[Protocol.ssh, Protocol.rdp, Protocol.vnc];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (var i = 0; i < order.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: Tk.s2),
+          Expanded(
+            child: _ProtocolCard(
+              protocol: order[i],
+              body: body(order[i]),
+              selected: value == order[i],
+              onTap: () => onChanged(order[i]),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ProtocolCard extends StatelessWidget {
+  const _ProtocolCard({
+    required this.protocol,
+    required this.body,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Protocol protocol;
+  final String body;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(Tk.radiusLg);
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? c.accentMuted : c.surface,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: Tk.fast,
+            padding: const EdgeInsets.all(Tk.s3),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: selected ? c.accent : c.border,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _address,
-                        style: monoStyle(
-                          context,
-                          size: 14,
-                          color: c.textPrimary,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Host or IP',
-                          hintText: '198.51.100.159',
-                        ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Required' : null,
-                      ),
+                    Icon(
+                      protocolIcon(protocol),
+                      size: 20,
+                      color: selected ? c.accent : c.textSecondary,
                     ),
-                    const SizedBox(width: Tk.s2),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _port,
-                        onChanged: (_) => _portTouched = true,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: <TextInputFormatter>[
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        style: monoStyle(
-                          context,
-                          size: 14,
-                          color: c.textPrimary,
-                        ),
-                        decoration: const InputDecoration(labelText: 'Port'),
-                        validator: (v) {
-                          final n = int.tryParse(v ?? '');
-                          if (n == null || n < 1 || n > 65535) {
-                            return '1-65535';
-                          }
-                          return null;
-                        },
+                    const Spacer(),
+                    AnimatedOpacity(
+                      duration: Tk.fast,
+                      opacity: selected ? 1 : 0,
+                      child: Icon(
+                        Icons.check_circle,
+                        size: 16,
+                        color: c.accent,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: Tk.s4),
-                _Label(text: 'Protocol'),
                 const SizedBox(height: Tk.s2),
-                SegmentedButton<Protocol>(
-                  segments: <ButtonSegment<Protocol>>[
-                    for (final p in Protocol.values)
-                      ButtonSegment<Protocol>(value: p, label: Text(p.label)),
-                  ],
-                  selected: <Protocol>{_protocol},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => _onProtocolChanged(s.first),
+                Text(
+                  protocol.label,
+                  style: t.titleSmall?.copyWith(
+                    color: selected ? c.textPrimary : c.textSecondary,
+                  ),
                 ),
-                const SizedBox(height: Tk.s4),
-                TextFormField(
-                  controller: _username,
-                  decoration: const InputDecoration(labelText: 'Username'),
-                ),
-                const SizedBox(height: Tk.s3),
-                PasswordField(
-                  controller: _password,
-                  hintText: isEdit ? 'Unchanged' : null,
-                  helperText:
-                      'Stored in the system keychain, not in hosts.json',
-                ),
-                const SizedBox(height: Tk.s3),
-                TextFormField(
-                  controller: _mac,
-                  style: monoStyle(context, size: 14, color: c.textPrimary),
-                  decoration: const InputDecoration(
-                    labelText: 'MAC Address',
-                    hintText: '00:00:5e:00:53:11',
-                    helperText: 'Enables Wake-on-LAN. Any separator works.',
-                    helperMaxLines: 2,
-                  ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return null;
-                    return normalizeMac(v) == null
-                        ? 'Needs 12 hex digits'
-                        : null;
-                  },
-                ),
-                if (_protocol == Protocol.ssh) ...<Widget>[
-                  const SizedBox(height: Tk.s4),
-                  _Label(text: 'Key'),
-                  const SizedBox(height: Tk.s2),
-                  _KeyPicker(
-                    value: _sshKeyId,
-                    onChanged: (id) => setState(() => _sshKeyId = id),
-                  ),
-                ],
-                if (_protocol != Protocol.ssh) ...<Widget>[
-                  const SizedBox(height: Tk.s4),
-                  _Label(text: 'Connect Through'),
-                  const SizedBox(height: Tk.s2),
-                  _JumpPicker(
-                    value: _jumpHostId,
-                    excludeId: widget.existing?.id,
-                    onChanged: (id) => setState(() => _jumpHostId = id),
-                  ),
-                ],
-                if (_protocol == Protocol.rdp) ...<Widget>[
-                  const SizedBox(height: Tk.s4),
-                  _Label(text: 'Authentication'),
-                  const SizedBox(height: Tk.s2),
-                  DropdownButtonFormField<AuthMode>(
-                    initialValue: _authMode,
-                    items: <DropdownMenuItem<AuthMode>>[
-                      for (final m in AuthMode.values)
-                        DropdownMenuItem<AuthMode>(
-                          value: m,
-                          child: Text(m.label),
-                        ),
-                    ],
-                    onChanged: (m) =>
-                        setState(() => _authMode = m ?? AuthMode.auto),
-                  ),
-                  const SizedBox(height: Tk.s1),
-                  Text(
-                    'Leave on Automatic unless the server refuses. KDE hosts '
-                    'need TLS only; most Windows hosts need NLA.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: Tk.s4),
-                  _Label(text: 'Resolution'),
-                  const SizedBox(height: Tk.s2),
-                  DropdownButtonFormField<Resolution?>(
-                    initialValue: _resolution,
-                    items: <DropdownMenuItem<Resolution?>>[
-                      const DropdownMenuItem<Resolution?>(
-                        child: Text('Match This Device'),
-                      ),
-                      for (final r in <Resolution>{
-                        ...Resolution.presets,
-                        ?_resolution,
-                      })
-                        DropdownMenuItem<Resolution?>(
-                          value: r,
-                          child: Text(r.label),
-                        ),
-                    ],
-                    onChanged: (r) => setState(() => _resolution = r),
-                  ),
-                  const SizedBox(height: Tk.s1),
-                  Text(
-                    _resolution == null
-                        ? 'Sized to this window, and resized with it where '
-                              'the server allows. KDE hosts always use their '
-                              'own screen size.'
-                        : 'Always this size; the window scales it to fit.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-                const SizedBox(height: Tk.s3),
-                TextFormField(
-                  controller: _tags,
-                  decoration: const InputDecoration(
-                    labelText: 'Tags',
-                    hintText: 'homelab, work',
-                  ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: t.bodySmall,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
         ),
       ),
-      actions: <Widget>[
-        if (isEdit)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: c.danger),
-            child: const Text('Delete'),
-          ),
-        const Spacer(),
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(isEdit ? 'Save' : 'Add'),
-        ),
-      ],
-      actionsPadding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s3),
     );
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label({required this.text});
+/// One setting this host can take its own way, or leave to the app. Null
+/// means "follow the app", and the app's current choice is shown beside it.
+class _Override<T extends Object> extends StatelessWidget {
+  const _Override({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.appValue,
+    required this.options,
+    required this.onChanged,
+  });
 
-  final String text;
+  final IconData icon;
+  final String label;
+  final T? value;
+  final T appValue;
+  final Map<T, String> options;
+  final ValueChanged<T?> onChanged;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: Theme.of(context).textTheme.labelSmall);
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return DropdownButtonFormField<T?>(
+      initialValue: value,
+      style: _fieldStyle(context),
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 20),
+      ),
+      items: <DropdownMenuItem<T?>>[
+        DropdownMenuItem<T?>(
+          child: Text(l.editorAppDefault(options[appValue] ?? '')),
+        ),
+        for (final e in options.entries)
+          DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// Tags as chips, added by typing and pressing Enter (or a comma), with the
+/// tags other hosts already use offered underneath.
+class _TagEditor extends StatefulWidget {
+  const _TagEditor({
+    required this.tags,
+    required this.suggestions,
+    required this.onChanged,
+  });
+
+  final List<String> tags;
+  final List<String> suggestions;
+  final ValueChanged<List<String>> onChanged;
+
+  @override
+  State<_TagEditor> createState() => _TagEditorState();
+}
+
+class _TagEditorState extends State<_TagEditor> {
+  final _input = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _add(String raw) {
+    final next = <String>[...widget.tags];
+    for (final part in raw.split(',')) {
+      final tag = part.trim();
+      if (tag.isEmpty) continue;
+      if (next.any((t) => t.toLowerCase() == tag.toLowerCase())) continue;
+      next.add(tag);
+    }
+    _input.clear();
+    if (next.length != widget.tags.length) widget.onChanged(next);
+  }
+
+  void _remove(String tag) =>
+      widget.onChanged(<String>[...widget.tags]..remove(tag));
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    final unused = widget.suggestions
+        .where(
+          (s) => !widget.tags.any((t) => t.toLowerCase() == s.toLowerCase()),
+        )
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _input,
+          focusNode: _focus,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            labelText: l.editorTags,
+            hintText: l.editorTagsHint,
+            prefixIcon: const Icon(Icons.sell_outlined, size: 20),
+          ),
+          onChanged: (v) {
+            if (v.contains(',')) _add(v);
+          },
+          onSubmitted: (v) {
+            _add(v);
+            _focus.requestFocus();
+          },
+        ),
+        if (widget.tags.isNotEmpty) ...<Widget>[
+          const SizedBox(height: Tk.s2),
+          Wrap(
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              for (final t in widget.tags)
+                InputChip(
+                  label: Text(t),
+                  onDeleted: () => _remove(t),
+                  deleteButtonTooltipMessage: l.editorRemoveTag(t),
+                  selected: true,
+                  showCheckmark: false,
+                  selectedColor: c.accentMuted,
+                  side: BorderSide(color: c.accent.withValues(alpha: 0.5)),
+                ),
+            ],
+          ),
+        ],
+        if (unused.isNotEmpty) ...<Widget>[
+          const SizedBox(height: Tk.s2),
+          Wrap(
+            spacing: Tk.s2,
+            runSpacing: Tk.s2,
+            children: <Widget>[
+              for (final s in unused.take(12))
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 16),
+                  label: Text(s),
+                  onPressed: () => _add(s),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// Chooses the SSH key a host signs in with, with a way to go and make one.
@@ -431,6 +864,7 @@ class _KeyPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final store = AppScope.of(context).keys;
     return ListenableBuilder(
       listenable: store,
@@ -444,10 +878,13 @@ class _KeyPicker extends StatelessWidget {
           children: <Widget>[
             DropdownButtonFormField<String?>(
               initialValue: current,
+              style: _fieldStyle(context),
+              decoration: InputDecoration(
+                labelText: l.editorKey,
+                prefixIcon: const Icon(Icons.key_outlined, size: 20),
+              ),
               items: <DropdownMenuItem<String?>>[
-                const DropdownMenuItem<String?>(
-                  child: Text('None, Password Only'),
-                ),
+                DropdownMenuItem<String?>(child: Text(l.editorKeyNone)),
                 for (final k in keys)
                   DropdownMenuItem<String?>(value: k.id, child: Text(k.label)),
               ],
@@ -458,9 +895,7 @@ class _KeyPicker extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    keys.isEmpty
-                        ? 'No keys yet. A key signs in without a password.'
-                        : 'The key is tried first, then the password.',
+                    keys.isEmpty ? l.editorKeyEmpty : l.editorKeyHelp,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -468,7 +903,7 @@ class _KeyPicker extends StatelessWidget {
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const KeysScreen()),
                   ),
-                  child: const Text('Manage Keys'),
+                  child: Text(l.editorManageKeys),
                 ),
               ],
             ),
@@ -493,35 +928,29 @@ class _JumpPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final ssh = AppScope.of(context).hosts.hosts
         .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
         .toList();
     final current = ssh.any((h) => h.id == value) ? value : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        DropdownButtonFormField<String?>(
-          initialValue: current,
-          items: <DropdownMenuItem<String?>>[
-            const DropdownMenuItem<String?>(child: Text('Direct')),
-            for (final h in ssh)
-              DropdownMenuItem<String?>(
-                value: h.id,
-                child: Text('${h.label} (SSH)'),
-              ),
-          ],
-          onChanged: onChanged,
-        ),
-        const SizedBox(height: Tk.s1),
-        Text(
-          ssh.isEmpty
-              ? 'Add an SSH host to tunnel through, for servers that only '
-                    'listen on localhost or sit behind a bastion.'
-              : 'Tunnelled through SSH: the address is resolved from that '
-                    'host, so localhost means the SSH host itself.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+    return DropdownButtonFormField<String?>(
+      initialValue: current,
+      style: _fieldStyle(context),
+      decoration: InputDecoration(
+        labelText: l.editorThrough,
+        prefixIcon: const Icon(Icons.alt_route_rounded, size: 20),
+        helperText: ssh.isEmpty ? l.editorThroughEmpty : l.editorThroughHelp,
+        helperMaxLines: 3,
+      ),
+      items: <DropdownMenuItem<String?>>[
+        DropdownMenuItem<String?>(child: Text(l.editorDirect)),
+        for (final h in ssh)
+          DropdownMenuItem<String?>(
+            value: h.id,
+            child: Text(l.editorThroughItem(h.label)),
+          ),
       ],
+      onChanged: onChanged,
     );
   }
 }

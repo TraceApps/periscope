@@ -912,4 +912,182 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyCapCtrlAltDel => 'Ctrl+Alt+Del';
+
+  @override
+  String get editorAddTitle => 'Add Host';
+
+  @override
+  String get editorEditTitle => 'Edit Host';
+
+  @override
+  String get editorSave => 'Save';
+
+  @override
+  String get editorAdd => 'Add';
+
+  @override
+  String get editorDeleteHost => 'Delete Host';
+
+  @override
+  String get editorDeleteTitle => 'Delete Host?';
+
+  @override
+  String editorDeleteBody(String name) {
+    return '$name will be removed, along with its saved password and preview.';
+  }
+
+  @override
+  String get editorSectionProtocol => 'Protocol';
+
+  @override
+  String get editorProtocolSshBody => 'Terminal, files and tunnels';
+
+  @override
+  String get editorProtocolRdpBody => 'Windows and KDE desktops';
+
+  @override
+  String get editorProtocolVncBody => 'Any shared screen';
+
+  @override
+  String get editorSectionConnection => 'Connection';
+
+  @override
+  String get editorName => 'Name';
+
+  @override
+  String get editorNameHint => 'Living Room PC';
+
+  @override
+  String get editorRequired => 'Required';
+
+  @override
+  String get editorAddress => 'Host or IP';
+
+  @override
+  String get editorPort => 'Port';
+
+  @override
+  String get editorPortInvalid => '1 to 65535';
+
+  @override
+  String get editorUsername => 'Username';
+
+  @override
+  String get editorPassword => 'Password';
+
+  @override
+  String get editorPasswordUnchanged => 'Unchanged';
+
+  @override
+  String get editorPasswordHelper =>
+      'Stored in the system keychain, never in the hosts file.';
+
+  @override
+  String get editorKey => 'SSH Key';
+
+  @override
+  String get editorKeyNone => 'None, Password Only';
+
+  @override
+  String get editorKeyEmpty =>
+      'No keys yet. A key signs in without a password.';
+
+  @override
+  String get editorKeyHelp => 'The key is tried first, then the password.';
+
+  @override
+  String get editorManageKeys => 'Manage Keys';
+
+  @override
+  String get editorAuth => 'Authentication';
+
+  @override
+  String get editorAuthHelp =>
+      'Leave on Automatic unless the server refuses. KDE hosts need TLS only; most Windows hosts need NLA.';
+
+  @override
+  String get editorAuthTls => 'TLS Only';
+
+  @override
+  String get editorAuthNla => 'NLA / CredSSP';
+
+  @override
+  String get editorSectionDisplay => 'Display';
+
+  @override
+  String get editorResolution => 'Resolution';
+
+  @override
+  String get editorResolutionMatch => 'Match This Device';
+
+  @override
+  String get editorResolutionMatchBody =>
+      'Sized to this window, and resized with it where the server allows. KDE hosts always use their own screen size.';
+
+  @override
+  String get editorResolutionFixedBody =>
+      'Always this size; the window scales it to fit.';
+
+  @override
+  String get editorSectionNetwork => 'Network';
+
+  @override
+  String get editorThrough => 'Connect Through';
+
+  @override
+  String get editorDirect => 'Direct';
+
+  @override
+  String editorThroughItem(String name) {
+    return '$name (SSH)';
+  }
+
+  @override
+  String get editorThroughEmpty =>
+      'Add an SSH host to tunnel through, for servers that only listen on localhost or sit behind a bastion.';
+
+  @override
+  String get editorThroughHelp =>
+      'The address is resolved from the SSH host, so localhost means the SSH host itself.';
+
+  @override
+  String get editorMac => 'MAC Address';
+
+  @override
+  String get editorMacHelp => 'Enables Wake-on-LAN. Any separator works.';
+
+  @override
+  String get editorMacInvalid => 'Needs 12 hex digits';
+
+  @override
+  String get editorSectionTags => 'Tags';
+
+  @override
+  String get editorTags => 'Add a Tag';
+
+  @override
+  String get editorTagsHint => 'Type a tag and press Enter';
+
+  @override
+  String editorRemoveTag(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get editorSectionOverrides => 'This Host Only';
+
+  @override
+  String get editorOverridesBody =>
+      'Anything left on App Default follows Settings.';
+
+  @override
+  String editorAppDefault(String value) {
+    return 'App Default ($value)';
+  }
+
+  @override
+  String get editorOn => 'On';
+
+  @override
+  String get editorOff => 'Off';
 }

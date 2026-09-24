@@ -486,5 +486,87 @@
   "keyCapInsert": "Ins",
   "keyCapDelete": "Del",
   "keyCapPrintScreen": "PrtSc",
-  "keyCapCtrlAltDel": "Ctrl+Alt+Del"
+  "keyCapCtrlAltDel": "Ctrl+Alt+Del",
+  "editorAddTitle": "Add Host",
+  "editorEditTitle": "Edit Host",
+  "editorSave": "Save",
+  "editorAdd": "Add",
+  "editorDeleteHost": "Delete Host",
+  "editorDeleteTitle": "Delete Host?",
+  "editorDeleteBody": "{name} will be removed, along with its saved password and preview.",
+  "@editorDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorSectionProtocol": "Protocol",
+  "editorProtocolSshBody": "Terminal, files and tunnels",
+  "editorProtocolRdpBody": "Windows and KDE desktops",
+  "editorProtocolVncBody": "Any shared screen",
+  "editorSectionConnection": "Connection",
+  "editorName": "Name",
+  "editorNameHint": "Living Room PC",
+  "editorRequired": "Required",
+  "editorAddress": "Host or IP",
+  "editorPort": "Port",
+  "editorPortInvalid": "1 to 65535",
+  "editorUsername": "Username",
+  "editorPassword": "Password",
+  "editorPasswordUnchanged": "Unchanged",
+  "editorPasswordHelper": "Stored in the system keychain, never in the hosts file.",
+  "editorKey": "SSH Key",
+  "editorKeyNone": "None, Password Only",
+  "editorKeyEmpty": "No keys yet. A key signs in without a password.",
+  "editorKeyHelp": "The key is tried first, then the password.",
+  "editorManageKeys": "Manage Keys",
+  "editorAuth": "Authentication",
+  "editorAuthHelp": "Leave on Automatic unless the server refuses. KDE hosts need TLS only; most Windows hosts need NLA.",
+  "editorAuthTls": "TLS Only",
+  "editorAuthNla": "NLA / CredSSP",
+  "editorSectionDisplay": "Display",
+  "editorResolution": "Resolution",
+  "editorResolutionMatch": "Match This Device",
+  "editorResolutionMatchBody": "Sized to this window, and resized with it where the server allows. KDE hosts always use their own screen size.",
+  "editorResolutionFixedBody": "Always this size; the window scales it to fit.",
+  "editorSectionNetwork": "Network",
+  "editorThrough": "Connect Through",
+  "editorDirect": "Direct",
+  "editorThroughItem": "{name} (SSH)",
+  "@editorThroughItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorThroughEmpty": "Add an SSH host to tunnel through, for servers that only listen on localhost or sit behind a bastion.",
+  "editorThroughHelp": "The address is resolved from the SSH host, so localhost means the SSH host itself.",
+  "editorMac": "MAC Address",
+  "editorMacHelp": "Enables Wake-on-LAN. Any separator works.",
+  "editorMacInvalid": "Needs 12 hex digits",
+  "editorSectionTags": "Tags",
+  "editorTags": "Add a Tag",
+  "editorTagsHint": "Type a tag and press Enter",
+  "editorRemoveTag": "Remove {name}",
+  "@editorRemoveTag": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editorSectionOverrides": "This Host Only",
+  "editorOverridesBody": "Anything left on App Default follows Settings.",
+  "editorAppDefault": "App Default ({value})",
+  "@editorAppDefault": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "editorOn": "On",
+  "editorOff": "Off"
 }

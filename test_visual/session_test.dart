@@ -9,7 +9,12 @@ import 'package:periscope/l10n/l10n.dart';
 
 import 'harness.dart';
 
-Future<void> _render(WidgetTester tester, String name, Widget body, {Device device = Device.phone}) async {
+Future<void> _render(
+  WidgetTester tester,
+  String name,
+  Widget body, {
+  Device device = Device.phone,
+}) async {
   tester.view.physicalSize = device.logical * device.dpr;
   tester.view.devicePixelRatio = device.dpr;
   addTearDown(tester.view.reset);
@@ -23,7 +28,10 @@ Future<void> _render(WidgetTester tester, String name, Widget body, {Device devi
     ),
   );
   await tester.pump(const Duration(milliseconds: 400));
-  await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/session_${name}_${device.name}.png'));
+  await expectLater(
+    find.byType(MaterialApp),
+    matchesGoldenFile('shots/session_${name}_${device.name}.png'),
+  );
 }
 
 void main() {
@@ -64,7 +72,9 @@ void main() {
     });
 
     testWidgets('live ${device.name}', (tester) async {
-      final png = (await tester.runAsync(() => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215))))!;
+      final png = (await tester.runAsync(
+        () => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215)),
+      ))!;
       await _render(
         tester,
         'live',
@@ -73,7 +83,9 @@ void main() {
             Expanded(
               child: Stack(
                 children: <Widget>[
-                  Positioned.fill(child: Image.memory(png!, fit: BoxFit.contain)),
+                  Positioned.fill(
+                    child: Image.memory(png, fit: BoxFit.contain),
+                  ),
                   Positioned(
                     top: 12,
                     left: 0,
@@ -83,11 +95,27 @@ void main() {
                         hostLabel: 'Office Desktop',
                         live: true,
                         actions: <Widget>[
-                          IconButton(onPressed: () {}, icon: const Icon(Icons.mouse_outlined)),
-                          IconButton(onPressed: () {}, icon: const Icon(Icons.zoom_in_map_outlined)),
-                          IconButton(onPressed: () {}, icon: const Icon(Icons.keyboard_outlined)),
-                          IconButton(onPressed: () {}, isSelected: true, icon: const Icon(Icons.keyboard_command_key)),
-                          IconButton(onPressed: () {}, icon: const Icon(Icons.more_vert)),
+                          IconButton(
+                            onPressed: () {},
+                            icon: const Icon(Icons.mouse_outlined),
+                          ),
+                          IconButton(
+                            onPressed: () {},
+                            icon: const Icon(Icons.zoom_in_map_outlined),
+                          ),
+                          IconButton(
+                            onPressed: () {},
+                            icon: const Icon(Icons.keyboard_outlined),
+                          ),
+                          IconButton(
+                            onPressed: () {},
+                            isSelected: true,
+                            icon: const Icon(Icons.keyboard_command_key),
+                          ),
+                          IconButton(
+                            onPressed: () {},
+                            icon: const Icon(Icons.more_vert),
+                          ),
                         ],
                       ),
                     ),

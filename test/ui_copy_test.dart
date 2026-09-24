@@ -1,5 +1,8 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/ui/host_editor.dart';
+import 'package:periscope/l10n/l10n.dart';
 import 'package:periscope/features/hosts/ui/status_dot.dart';
 
 /// UI labels use Chicago-style title case. Body prose, helper text, hints,
@@ -84,11 +87,12 @@ void main() {
   });
 
   test('auth mode labels are title case', () {
+    final l = lookupAppLocalizations(const Locale('en'));
     for (final m in AuthMode.values) {
-      expectTitleCase(m.label);
+      expectTitleCase(authModeLabel(m, l));
     }
     // Regression: this shipped as "TLS only".
-    expect(AuthMode.tlsOnly.label, 'TLS Only');
+    expect(authModeLabel(AuthMode.tlsOnly, l), 'TLS Only');
   });
 
   test('reachability labels are title case', () {

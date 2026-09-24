@@ -182,7 +182,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
-  bool get _sharingClipboard => AppScope.of(context).settings.shareClipboard;
+  bool get _sharingClipboard =>
+      widget.host.shareClipboard ??
+      AppScope.of(context).settings.shareClipboard;
 
   void _checkClipboard() {
     if (!mounted || !_hasFrame || !_sharingClipboard) return;
@@ -510,9 +512,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         width: remote.width.toInt(),
         height: remote.height.toInt(),
         certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
-        playAudio: !_isVnc && scope.settings.playAudio,
+        playAudio: !_isVnc && (host.playAudio ?? scope.settings.playAudio),
         scaleFactor: _isVnc ? null : scale,
-        quality: switch (scope.settings.quality) {
+        quality: switch (host.quality ?? scope.settings.quality) {
           QualityPreset.auto => rust.BridgeQuality.auto,
           QualityPreset.best => rust.BridgeQuality.best,
           QualityPreset.balanced => rust.BridgeQuality.balanced,

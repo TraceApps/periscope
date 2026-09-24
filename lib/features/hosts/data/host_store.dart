@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/settings/settings_store.dart';
 import '../model/host.dart';
 
 /// Persists the host list as a single JSON file.
@@ -85,6 +86,9 @@ class HostStore extends ChangeNotifier {
     String? sshKeyId,
     Resolution? resolution,
     String? jumpHostId,
+    QualityPreset? quality,
+    bool? playAudio,
+    bool? shareClipboard,
   }) async {
     final host = Host(
       id: _uuid.v4(),
@@ -99,6 +103,9 @@ class HostStore extends ChangeNotifier {
       sshKeyId: sshKeyId,
       resolution: resolution,
       jumpHostId: jumpHostId,
+      quality: quality,
+      playAudio: playAudio,
+      shareClipboard: shareClipboard,
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();

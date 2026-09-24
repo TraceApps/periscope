@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/settings/settings_store.dart';
 import '../../tunnels/port_forward.dart';
 
 /// Protocols Periscope can open a session with.
@@ -30,13 +31,9 @@ enum Protocol {
 /// supplies, while most Windows hosts expect NLA. One setting cannot serve
 /// both, and guessing wrong looks like an unexplained instant disconnect.
 enum AuthMode {
-  auto(label: 'Automatic'),
-  tlsOnly(label: 'TLS Only'),
-  nla(label: 'NLA / CredSSP');
-
-  const AuthMode({required this.label});
-
-  final String label;
+  auto,
+  tlsOnly,
+  nla;
 
   static AuthMode fromName(String name) => AuthMode.values.firstWhere(
     (m) => m.name == name,
@@ -76,6 +73,9 @@ class Host {
     this.resolution,
     this.jumpHostId,
     this.forwards = const <PortForward>[],
+    this.quality,
+    this.playAudio,
+    this.shareClipboard,
   });
 
   final String id;
@@ -109,6 +109,11 @@ class Host {
   /// Port forwards saved on an SSH host.
   final List<PortForward> forwards;
 
+  // Per-host overrides of the app-wide settings. Null follows the app.
+  final QualityPreset? quality;
+  final bool? playAudio;
+  final bool? shareClipboard;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -133,6 +138,12 @@ class Host {
     String? jumpHostId,
     bool clearJumpHost = false,
     List<PortForward>? forwards,
+    QualityPreset? quality,
+    bool clearQuality = false,
+    bool? playAudio,
+    bool clearPlayAudio = false,
+    bool? shareClipboard,
+    bool clearShareClipboard = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -152,6 +163,11 @@ class Host {
       resolution: clearResolution ? null : (resolution ?? this.resolution),
       jumpHostId: clearJumpHost ? null : (jumpHostId ?? this.jumpHostId),
       forwards: forwards ?? this.forwards,
+      quality: clearQuality ? null : (quality ?? this.quality),
+      playAudio: clearPlayAudio ? null : (playAudio ?? this.playAudio),
+      shareClipboard: clearShareClipboard
+          ? null
+          : (shareClipboard ?? this.shareClipboard),
     );
   }
 
@@ -170,6 +186,9 @@ class Host {
     'resolution': resolution?.toString(),
     'jumpHostId': jumpHostId,
     'forwards': <Object?>[for (final f in forwards) f.toJson()],
+    'quality': quality?.name,
+    'playAudio': playAudio,
+    'shareClipboard': shareClipboard,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -196,6 +215,11 @@ class Host {
             in (json['forwards'] as List<Object?>?) ?? const <Object?>[])
           ?PortForward.fromJson(raw),
       ],
+      quality: QualityPreset.values
+          .where((q) => q.name == json['quality'])
+          .firstOrNull,
+      playAudio: json['playAudio'] as bool?,
+      shareClipboard: json['shareClipboard'] as bool?,
     );
   }
 

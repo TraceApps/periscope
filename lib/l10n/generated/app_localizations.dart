@@ -1671,6 +1671,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+Alt+Del'**
   String get keyCapCtrlAltDel;
+
+  /// No description provided for @editorAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Host'**
+  String get editorAddTitle;
+
+  /// No description provided for @editorEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Host'**
+  String get editorEditTitle;
+
+  /// No description provided for @editorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get editorSave;
+
+  /// No description provided for @editorAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get editorAdd;
+
+  /// No description provided for @editorDeleteHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Host'**
+  String get editorDeleteHost;
+
+  /// No description provided for @editorDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Host?'**
+  String get editorDeleteTitle;
+
+  /// No description provided for @editorDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} will be removed, along with its saved password and preview.'**
+  String editorDeleteBody(String name);
+
+  /// No description provided for @editorSectionProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get editorSectionProtocol;
+
+  /// No description provided for @editorProtocolSshBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal, files and tunnels'**
+  String get editorProtocolSshBody;
+
+  /// No description provided for @editorProtocolRdpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows and KDE desktops'**
+  String get editorProtocolRdpBody;
+
+  /// No description provided for @editorProtocolVncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Any shared screen'**
+  String get editorProtocolVncBody;
+
+  /// No description provided for @editorSectionConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get editorSectionConnection;
+
+  /// No description provided for @editorName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get editorName;
+
+  /// No description provided for @editorNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Living Room PC'**
+  String get editorNameHint;
+
+  /// No description provided for @editorRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get editorRequired;
+
+  /// No description provided for @editorAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Host or IP'**
+  String get editorAddress;
+
+  /// No description provided for @editorPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get editorPort;
+
+  /// No description provided for @editorPortInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'1 to 65535'**
+  String get editorPortInvalid;
+
+  /// No description provided for @editorUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get editorUsername;
+
+  /// No description provided for @editorPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get editorPassword;
+
+  /// No description provided for @editorPasswordUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged'**
+  String get editorPasswordUnchanged;
+
+  /// No description provided for @editorPasswordHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored in the system keychain, never in the hosts file.'**
+  String get editorPasswordHelper;
+
+  /// No description provided for @editorKey.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH Key'**
+  String get editorKey;
+
+  /// No description provided for @editorKeyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None, Password Only'**
+  String get editorKeyNone;
+
+  /// No description provided for @editorKeyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No keys yet. A key signs in without a password.'**
+  String get editorKeyEmpty;
+
+  /// No description provided for @editorKeyHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The key is tried first, then the password.'**
+  String get editorKeyHelp;
+
+  /// No description provided for @editorManageKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Keys'**
+  String get editorManageKeys;
+
+  /// No description provided for @editorAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get editorAuth;
+
+  /// No description provided for @editorAuthHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave on Automatic unless the server refuses. KDE hosts need TLS only; most Windows hosts need NLA.'**
+  String get editorAuthHelp;
+
+  /// No description provided for @editorAuthTls.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS Only'**
+  String get editorAuthTls;
+
+  /// No description provided for @editorAuthNla.
+  ///
+  /// In en, this message translates to:
+  /// **'NLA / CredSSP'**
+  String get editorAuthNla;
+
+  /// No description provided for @editorSectionDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get editorSectionDisplay;
+
+  /// No description provided for @editorResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get editorResolution;
+
+  /// No description provided for @editorResolutionMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match This Device'**
+  String get editorResolutionMatch;
+
+  /// No description provided for @editorResolutionMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sized to this window, and resized with it where the server allows. KDE hosts always use their own screen size.'**
+  String get editorResolutionMatchBody;
+
+  /// No description provided for @editorResolutionFixedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Always this size; the window scales it to fit.'**
+  String get editorResolutionFixedBody;
+
+  /// No description provided for @editorSectionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get editorSectionNetwork;
+
+  /// No description provided for @editorThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Through'**
+  String get editorThrough;
+
+  /// No description provided for @editorDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get editorDirect;
+
+  /// No description provided for @editorThroughItem.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (SSH)'**
+  String editorThroughItem(String name);
+
+  /// No description provided for @editorThroughEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an SSH host to tunnel through, for servers that only listen on localhost or sit behind a bastion.'**
+  String get editorThroughEmpty;
+
+  /// No description provided for @editorThroughHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The address is resolved from the SSH host, so localhost means the SSH host itself.'**
+  String get editorThroughHelp;
+
+  /// No description provided for @editorMac.
+  ///
+  /// In en, this message translates to:
+  /// **'MAC Address'**
+  String get editorMac;
+
+  /// No description provided for @editorMacHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Enables Wake-on-LAN. Any separator works.'**
+  String get editorMacHelp;
+
+  /// No description provided for @editorMacInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs 12 hex digits'**
+  String get editorMacInvalid;
+
+  /// No description provided for @editorSectionTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get editorSectionTags;
+
+  /// No description provided for @editorTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Tag'**
+  String get editorTags;
+
+  /// No description provided for @editorTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a tag and press Enter'**
+  String get editorTagsHint;
+
+  /// No description provided for @editorRemoveTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String editorRemoveTag(String name);
+
+  /// No description provided for @editorSectionOverrides.
+  ///
+  /// In en, this message translates to:
+  /// **'This Host Only'**
+  String get editorSectionOverrides;
+
+  /// No description provided for @editorOverridesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything left on App Default follows Settings.'**
+  String get editorOverridesBody;
+
+  /// No description provided for @editorAppDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'App Default ({value})'**
+  String editorAppDefault(String value);
+
+  /// No description provided for @editorOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get editorOn;
+
+  /// No description provided for @editorOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get editorOff;
 }
 
 class _AppLocalizationsDelegate
