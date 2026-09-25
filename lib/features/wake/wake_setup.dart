@@ -101,14 +101,15 @@ class _WakeSetupState extends State<_WakeSetup> {
         hosts.hosts.where((h) => h.id == widget.host.id).firstOrNull ??
         widget.host;
     final mac = normalizeMac(_mac.text);
-    await hosts.update(
-      current.copyWith(
-        macAddress: mac,
-        clearMac: mac == null,
-        wakeViaId: _via,
-        clearWakeVia: _via == null,
-      ),
+    final updated = current.copyWith(
+      macAddress: mac,
+      clearMac: mac == null,
+      wakeViaId: _via,
+      clearWakeVia: _via == null,
     );
+    await hosts.update(updated);
+    if (!mounted) return;
+    await shareMacWithSameMachine(AppScope.of(context), updated);
     if (!mounted) return;
     Navigator.of(context).pop(
       wake && mac != null

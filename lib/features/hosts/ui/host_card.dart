@@ -422,9 +422,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     item(
       HostAction.favorite,
       host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-      host.favorite
-          ? context.l10n.hostUnfavorite
-          : context.l10n.hostFavorite,
+      host.favorite ? context.l10n.hostUnfavorite : context.l10n.hostFavorite,
     ),
     item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
     item(

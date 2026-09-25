@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/widgets.dart';
 
@@ -7,6 +9,7 @@ import '../terminal/known_hosts.dart';
 import '../terminal/ssh_client_service.dart';
 import '../terminal/ssh_connect_flow.dart';
 import 'mac_finder.dart';
+import 'mac_lookup.dart';
 
 /// Hosts already looked for this run, so a machine that cannot be found
 /// is not asked about again every time the host list refreshes.
@@ -14,8 +17,12 @@ final Set<String> _tried = <String>{};
 
 /// Looks for [host]'s MAC address without asking the user anything, and
 /// saves it when found. Returns the host as saved, or null when nothing was
-/// learned. Its Wake Through relay is used only if it can be reached with
-/// stored credentials and an already-trusted host key.
+/// learned.
+///
+/// In order: another saved host for the same machine that already knows it;
+/// what [MacFinder] can learn from here; then saved SSH hosts that can be
+/// reached with stored credentials and an already-trusted host key, which
+/// never asks anything (see [macRelayCandidates]).
 Future<Host?> learnMacQuietly(
   AppScope scope,
   Host host, {
@@ -24,18 +31,112 @@ Future<Host?> learnMacQuietly(
   if (host.canWake) return null;
   final key = '${host.id}@${host.address}';
   if (!_tried.add(key)) return null;
-  final relay = _relayOf(scope, host);
-  final client = relay == null ? null : await _openQuietly(scope, relay);
+  final mac =
+      macFromSameMachine(scope.hosts.hosts, host) ??
+      await finder.find(host) ??
+      await _askRelays(scope, host, finder);
+  if (mac == null) return null;
+  final current = scope.hosts.hosts.where((h) => h.id == host.id).firstOrNull;
+  if (current == null || current.canWake) return null;
+  final updated = current.copyWith(macAddress: mac);
+  await scope.hosts.update(updated);
+  await shareMacWithSameMachine(scope, updated);
+  return updated;
+}
+
+/// A MAC another saved host at the same address already has: one machine
+/// often has several entries (RDP and SSH, or one per screen).
+@visibleForTesting
+String? macFromSameMachine(List<Host> hosts, Host host) {
+  final address = host.address.trim().toLowerCase();
+  for (final h in hosts) {
+    if (h.id != host.id &&
+        h.canWake &&
+        h.jumpHostId == host.jumpHostId &&
+        h.address.trim().toLowerCase() == address) {
+      return h.macAddress;
+    }
+  }
+  return null;
+}
+
+/// Gives [host]'s MAC to the other saved hosts for the same machine that
+/// have none yet, with its Wake Through relay when they have none either:
+/// the same machine wakes the same way.
+Future<void> shareMacWithSameMachine(AppScope scope, Host host) async {
+  final mac = host.macAddress;
+  if (mac == null || mac.isEmpty) return;
+  final address = host.address.trim().toLowerCase();
+  for (final h in scope.hosts.hosts.toList()) {
+    if (h.id != host.id &&
+        !h.canWake &&
+        h.jumpHostId == host.jumpHostId &&
+        h.address.trim().toLowerCase() == address) {
+      await scope.hosts.update(
+        h.copyWith(macAddress: mac, wakeViaId: h.wakeViaId ?? host.wakeViaId),
+      );
+    }
+  }
+}
+
+/// The saved SSH hosts worth asking about [host]'s MAC, best first: its
+/// Wake Through relay, the machine itself (which can read its own), then
+/// machines on the same /24 as [ip], such as its router. Hosts reached
+/// through a jump host are left out; they cannot be opened quietly.
+@visibleForTesting
+List<Host> macRelayCandidates(List<Host> hosts, Host host, String? ip) {
+  final address = host.address.trim().toLowerCase();
+  final prefix = ip?.substring(0, ip.lastIndexOf('.') + 1);
+  final relay = hosts.where((h) => h.id == host.wakeViaId).firstOrNull;
+  final ssh = hosts.where(
+    (h) =>
+        h.protocol == Protocol.ssh &&
+        h.id != host.id &&
+        h.id != relay?.id &&
+        h.jumpHostId == null,
+  );
+  return <Host>[
+    ?relay,
+    ...ssh.where((h) => h.address.trim().toLowerCase() == address),
+    if (prefix != null && isLanAddress(ip!))
+      ...ssh.where(
+        (h) =>
+            h.address.trim().toLowerCase() != address &&
+            h.address.startsWith(prefix) &&
+            InternetAddress.tryParse(h.address) != null,
+      ),
+  ].take(3).toList();
+}
+
+Future<String?> _askRelays(AppScope scope, Host host, MacFinder finder) async {
+  final ip =
+      InternetAddress.tryParse(host.address)?.address ??
+      await _resolve(host.address);
+  final address = host.address.trim().toLowerCase();
+  for (final relay in macRelayCandidates(scope.hosts.hosts, host, ip)) {
+    final client = await _openQuietly(scope, relay);
+    if (client == null) continue;
+    try {
+      final mac = relay.address.trim().toLowerCase() == address
+          ? await macOverSsh(client)
+          : await finder.through(host, client);
+      if (mac != null) return mac;
+    } finally {
+      client.close();
+    }
+  }
+  return null;
+}
+
+Future<String?> _resolve(String name) async {
   try {
-    final mac = await finder.find(host, relay: client);
-    if (mac == null) return null;
-    final current = scope.hosts.hosts.where((h) => h.id == host.id).firstOrNull;
-    if (current == null || current.canWake) return null;
-    final updated = current.copyWith(macAddress: mac);
-    await scope.hosts.update(updated);
-    return updated;
-  } finally {
-    client?.close();
+    final found = await InternetAddress.lookup(
+      name,
+      type: InternetAddressType.IPv4,
+    ).timeout(const Duration(seconds: 2));
+    return found.firstOrNull?.address;
+  } catch (_) {
+    return null;
   }
 }
 
@@ -54,12 +155,6 @@ Future<String?> findMacFor(
   } finally {
     client?.close();
   }
-}
-
-Host? _relayOf(AppScope scope, Host host) {
-  final id = host.wakeViaId;
-  if (id == null) return null;
-  return scope.hosts.hosts.where((h) => h.id == id).firstOrNull;
 }
 
 Future<SSHClient?> _openQuietly(AppScope scope, Host relay) async {

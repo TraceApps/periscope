@@ -73,9 +73,9 @@ class _HostsScreenState extends State<HostsScreen> {
     for (final (kind, id) in HostRequests.instance.take()) {
       final host = scope.hosts.hosts.where((h) => h.id == id).firstOrNull;
       if (host == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.shortcutHostGone)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.shortcutHostGone)));
         continue;
       }
       switch (kind) {
@@ -313,23 +313,20 @@ class _HostsScreenState extends State<HostsScreen> {
       return byKey != 0 ? byKey : added[a.id]!.compareTo(added[b.id]!);
     }
 
-    return hosts
-        .where((h) {
-          if (_onlineOnly && _status[h.id] != Reachability.reachable) {
-            return false;
-          }
-          if (_protocols.isNotEmpty && !_protocols.contains(h.protocol)) {
-            return false;
-          }
-          if (_tags.isNotEmpty && !h.tags.any(_tags.contains)) return false;
-          if (q.isEmpty) return true;
-          return h.label.toLowerCase().contains(q) ||
-              h.address.toLowerCase().contains(q) ||
-              '${h.address}:${h.port}'.toLowerCase().contains(q) ||
-              h.tags.any((t) => t.toLowerCase().contains(q));
-        })
-        .toList()
-      ..sort(compare);
+    return hosts.where((h) {
+      if (_onlineOnly && _status[h.id] != Reachability.reachable) {
+        return false;
+      }
+      if (_protocols.isNotEmpty && !_protocols.contains(h.protocol)) {
+        return false;
+      }
+      if (_tags.isNotEmpty && !h.tags.any(_tags.contains)) return false;
+      if (q.isEmpty) return true;
+      return h.label.toLowerCase().contains(q) ||
+          h.address.toLowerCase().contains(q) ||
+          '${h.address}:${h.port}'.toLowerCase().contains(q) ||
+          h.tags.any((t) => t.toLowerCase().contains(q));
+    }).toList()..sort(compare);
   }
 
   void _clearFilters() => setState(() {

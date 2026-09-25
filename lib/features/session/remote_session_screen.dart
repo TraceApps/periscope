@@ -1563,7 +1563,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       detail: _status,
                       onReconnect: _reconnect,
                       onClose: () => closeSession(context),
-                      onEdit: widget.host.id.isEmpty || widget.host.id.startsWith('quick:')
+                      onEdit:
+                          widget.host.id.isEmpty ||
+                              widget.host.id.startsWith('quick:')
                           ? null
                           : () async {
                               final latest = AppScope.of(context).hosts.hosts

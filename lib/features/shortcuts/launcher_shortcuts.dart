@@ -124,13 +124,17 @@ class LauncherShortcuts {
     final key = items.toString();
     if (key != _lastShortcuts) {
       _lastShortcuts = key;
-      _channel.invokeMethod<void>('setDynamic', items).catchError((Object _) {});
+      _channel
+          .invokeMethod<void>('setDynamic', items)
+          .catchError((Object _) {});
     }
     final tileHost = tile(l);
     final tileKey = tileHost.toString();
     if (tileKey != _lastTile) {
       _lastTile = tileKey;
-      _channel.invokeMethod<void>('setTile', tileHost).catchError((Object _) {});
+      _channel
+          .invokeMethod<void>('setTile', tileHost)
+          .catchError((Object _) {});
     }
   }
 
@@ -166,8 +170,9 @@ class LauncherShortcuts {
 
   static Future<bool> addTile(String label) async {
     try {
-      return await const MethodChannel('app.periscope/shortcuts')
-              .invokeMethod<bool>('addTile', <String, String>{'label': label}) ??
+      return await const MethodChannel(
+            'app.periscope/shortcuts',
+          ).invokeMethod<bool>('addTile', <String, String>{'label': label}) ??
           false;
     } catch (_) {
       return false;

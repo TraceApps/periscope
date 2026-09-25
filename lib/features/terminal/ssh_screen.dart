@@ -18,6 +18,7 @@ import 'known_hosts.dart';
 import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
+import '../wake/mac_learning.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
@@ -85,7 +86,9 @@ class _SshScreenState extends State<SshScreen> {
     if (host == null || host.canWake) return;
     final mac = await macOverSsh(client);
     if (mac == null || !mounted) return;
-    await scope.hosts.update(host.copyWith(macAddress: mac));
+    final updated = host.copyWith(macAddress: mac);
+    await scope.hosts.update(updated);
+    await shareMacWithSameMachine(scope, updated);
     messenger.showSnackBar(
       SnackBar(content: Text(l.wakeLearnedMac(host.label))),
     );

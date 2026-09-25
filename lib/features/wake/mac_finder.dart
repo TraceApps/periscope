@@ -53,10 +53,16 @@ class MacFinder {
         if (mac != null) return mac;
       }
     }
-    if (relay != null && ip != null) {
-      return _quietly(() => macThroughRelay(relay, ip));
-    }
+    if (relay != null) return through(host, relay);
     return null;
+  }
+
+  /// Asks [relay], an SSH connection to another machine on [host]'s
+  /// network, to look [host] up in its address table.
+  Future<String?> through(Host host, SSHClient relay) async {
+    final ip = await _ipv4(host.address);
+    if (ip == null) return null;
+    return _quietly(() => macThroughRelay(relay, ip));
   }
 
   static Future<String?> _quietly(Future<String?> Function() step) async {
@@ -93,7 +99,6 @@ Future<String?> _ipv4(String address) async {
 /// A private network address: 10/8, 172.16/12 or 192.168/16. Not Tailscale's
 /// 100.64/10, where a machine answers from a virtual network card whose
 /// address is no use for waking it.
-@visibleForTesting
 bool isLanAddress(String ip) {
   final p = ip.split('.').map(int.tryParse).toList();
   if (p.length != 4 || p.any((x) => x == null)) return false;

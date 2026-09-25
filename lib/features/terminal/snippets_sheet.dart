@@ -235,9 +235,9 @@ class _SnippetEditorState extends State<_SnippetEditor> {
         ),
         FilledButton(
           onPressed: ready
-              ? () => Navigator.of(
-                  context,
-                ).pop((_name.text.trim(), _command.text, _run))
+              ? () =>
+                    Navigator.of(context)
+                        .pop((_name.text.trim(), _command.text, _run))
               : null,
           child: Text(l.editorSave),
         ),
