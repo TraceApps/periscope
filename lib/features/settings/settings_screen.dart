@@ -9,6 +9,8 @@ import '../../core/widgets/periscope_mark.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
 import '../diagnostics/diagnostics_screen.dart';
+import '../hosts/ui/host_editor.dart';
+import '../wake/wake_router.dart';
 import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
 import '../backup/backup_settings.dart';
@@ -386,6 +388,7 @@ class _SectionBody extends StatelessWidget {
         ),
         if (Theme.of(context).platform == TargetPlatform.android)
           ..._tileSettings(context, s),
+        const _WakeRouter(),
       ],
     ),
     SettingsGroup(
@@ -840,6 +843,51 @@ class _SectionBody extends StatelessWidget {
         children: const <Widget>[_EngineStatus()],
       ),
     ];
+  }
+}
+
+/// The network's designated router (Settings > Connections): waking any
+/// machine on the network goes through it, with no per-host setup.
+class _WakeRouter extends StatelessWidget {
+  const _WakeRouter();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[scope.hosts, scope.settings]),
+      builder: (context, _) {
+        final router = currentWakeRouter(scope);
+        if (router == null) {
+          return SettingsRow(
+            icon: Icons.router_outlined,
+            title: l.settingsWakeRouter,
+            subtitle: l.settingsWakeRouterBody,
+            onTap: () => addWakeRouter(context),
+          );
+        }
+        return SettingsRow(
+          icon: Icons.router,
+          title: l.settingsWakeRouter,
+          subtitle: l.settingsWakeRouterSet(router.label),
+          trailing: PopupMenuButton<int>(
+            icon: const Icon(Icons.more_vert, size: 20),
+            onSelected: (v) {
+              if (v == 0) {
+                showHostEditor(context, existing: router);
+              } else {
+                scope.settings.setWakeRouterId(null);
+              }
+            },
+            itemBuilder: (_) => <PopupMenuEntry<int>>[
+              PopupMenuItem<int>(value: 0, child: Text(l.commonEdit)),
+              PopupMenuItem<int>(value: 1, child: Text(l.settingsWakeRouterClear)),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

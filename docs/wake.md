@@ -37,10 +37,14 @@ walks you through finding and entering it.
 ## Waking from away
 
 A wake-up packet is a broadcast, and broadcasts don't cross networks or VPNs.
-To wake a machine from elsewhere (over Tailscale, say), save an SSH host
-that's on the machine's network, such as your router, and choose it as
-**Wake Through** in the host's settings. Periscope asks it to send the packet
-from inside the network.
+So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
+packet through a machine already on that network, usually your router.
+
+Set it up once in **Settings > Connections > Router**: turn on SSH on the
+router (on ASUS: Administration > System), then **Add your router**. After
+that, every machine on its network wakes through it, and Periscope looks up
+their addresses through it too, with no per-host setup. A single machine can
+still override this with **Wake Through** in its own settings.
 
 ## Shortcuts
 

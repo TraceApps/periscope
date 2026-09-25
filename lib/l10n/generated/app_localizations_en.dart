@@ -361,6 +361,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'A brief connection to each host to see if it is up. Turn off on metered connections.';
 
   @override
+  String get settingsWakeRouter => 'Router';
+
+  @override
+  String get settingsWakeRouterBody =>
+      'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.';
+
+  @override
+  String settingsWakeRouterSet(String name) {
+    return 'Waking goes through $name';
+  }
+
+  @override
+  String get settingsWakeRouterClear => 'Remove as Router';
+
+  @override
   String get settingsWakeOnConnect => 'Wake Before Connecting';
 
   @override

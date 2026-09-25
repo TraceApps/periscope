@@ -156,6 +156,14 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setDiagnosticLogging(bool v) =>
       _set('diagnosticLogging', v, diagnosticLogging);
 
+  /// A saved SSH host, usually the router, that wakes machines and looks up
+  /// their addresses for the whole network. A host with its own Wake Through
+  /// overrides it. Device-only: it points at one network's router, so it
+  /// shouldn't travel to another device in a backup.
+  String? get wakeRouterId => _get<String?>('wakeRouterId', null);
+  Future<void> setWakeRouterId(String? v) =>
+      _set('wakeRouterId', v, wakeRouterId);
+
   bool get confirmBeforeWake => _get('confirmBeforeWake', false);
   Future<void> setConfirmBeforeWake(bool v) =>
       _set('confirmBeforeWake', v, confirmBeforeWake);
@@ -357,6 +365,7 @@ class SettingsStore extends ChangeNotifier {
   /// app lock (its PIN stays behind, so its switch must too) and the
   /// updater's bookkeeping.
   static const Set<String> _deviceOnly = <String>{
+    'wakeRouterId',
     'appLock',
     'lockBiometric',
     'lockAfter',

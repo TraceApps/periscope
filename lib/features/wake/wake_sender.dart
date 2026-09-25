@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../terminal/ssh_connect_flow.dart';
 import '../terminal/ssh_client_service.dart';
+import 'wake_relay.dart';
 import 'wake_service.dart';
 
 /// Sends a host's magic packet the way the host is set up to be woken:
@@ -26,13 +27,7 @@ class WakeSender {
   final Host host;
   SSHClient? _relayClient;
 
-  Host? get _relay {
-    final id = host.wakeViaId;
-    if (id == null) return null;
-    return AppScope.of(context).hosts.hosts
-        .where((h) => h.id == id)
-        .firstOrNull;
-  }
+  Host? get _relay => effectiveWakeRelay(AppScope.of(context), host);
 
   Future<WakeResult> send() async {
     final mac = normalizeMac(host.macAddress ?? '');

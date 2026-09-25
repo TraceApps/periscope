@@ -682,6 +682,30 @@ abstract class AppLocalizations {
   /// **'A brief connection to each host to see if it is up. Turn off on metered connections.'**
   String get settingsProbeBody;
 
+  /// No description provided for @settingsWakeRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'Router'**
+  String get settingsWakeRouter;
+
+  /// No description provided for @settingsWakeRouterBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.'**
+  String get settingsWakeRouterBody;
+
+  /// No description provided for @settingsWakeRouterSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking goes through {name}'**
+  String settingsWakeRouterSet(String name);
+
+  /// No description provided for @settingsWakeRouterClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove as Router'**
+  String get settingsWakeRouterClear;
+
   /// No description provided for @settingsWakeOnConnect.
   ///
   /// In en, this message translates to:

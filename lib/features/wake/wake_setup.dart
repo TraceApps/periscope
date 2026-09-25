@@ -7,7 +7,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import 'mac_finder.dart';
 import 'mac_learning.dart';
-import '../hosts/ui/host_editor.dart';
+import 'wake_router.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -89,38 +89,12 @@ class _WakeSetupState extends State<_WakeSetup> {
     });
   }
 
-  /// The router most home networks have, at .1 of the host's /24; only a
-  /// guess to start the form with, so the user checks it.
-  static String? _routerGuess(String address) {
-    final p = address.trim().split('.');
-    if (p.length != 4 || p.any((x) => int.tryParse(x) == null)) return null;
-    return '${p[0]}.${p[1]}.${p[2]}.1';
-  }
-
-  /// Adds the host's router as an SSH host, chooses it to wake through, and
-  /// looks the address up through it: the one-time setup that makes both
-  /// finding MAC addresses and waking from away work.
+  /// Adds the network's router (Settings keeps it) and, for this host,
+  /// wakes through it and looks its address up through it: the one-time
+  /// setup that makes finding addresses and waking from away work.
   Future<void> _addRouter() async {
-    final scope = AppScope.of(context);
-    final l = context.l10n;
-    final before = <String>{for (final h in scope.hosts.hosts) h.id};
-    final added = await showHostEditor(
-      context,
-      template: Host(
-        id: '',
-        label: l.wakeRouterLabel,
-        address: _routerGuess(widget.host.address) ?? '',
-        protocol: Protocol.ssh,
-        port: 22,
-        username: 'admin',
-        notes: l.wakeRouterNote,
-      ),
-    );
-    if (!added || !mounted) return;
-    final router = scope.hosts.hosts
-        .where((h) => !before.contains(h.id) && h.protocol == Protocol.ssh)
-        .firstOrNull;
-    if (router == null) return;
+    final router = await addWakeRouter(context, near: widget.host.address);
+    if (router == null || !mounted) return;
     setState(() => _via = router.id);
     await _find(ask: true);
   }

@@ -22,6 +22,7 @@
 - **SFTP hosts:** a host type for files only. Tapping it opens its files rather than a terminal, for accounts with no shell or a machine you use as a file server.
 - **Notes on hosts:** a description for each machine; the first line shows on its card, and search finds it.
 - **Connected hosts:** a card shows when a session to it is open, and its menu offers **Go to Session** and **Disconnect**.
+- **One-time Wake-on-LAN setup:** Settings > Connections > Router adds your router over SSH, and then every machine on its network wakes through it (and gets its address found) with no per-host setup. **Add Your Router** also appears in a host's Wake-on-LAN panel.
 - **A Files tab** lists every machine you can browse (once each, with its logo) and the file browsers already open.
 - **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
 - **RDP hosts get a logo without SSH:** an RDP connection now reads the operating system the server declares, so Windows and Linux (KDE) hosts show their logo on the host list even with no SSH login saved. Windows hosts using NLA also show their edition (10 or 11) and build.
