@@ -194,25 +194,28 @@ Future<void> _installWindowsZip(
   final log = '$tmp\\periscope_update.log';
   await _download(asset, zip, token: token, onProgress: onProgress);
   await _verify(zip, asset);
+  // PowerShell string literals: a single quote inside one is doubled, so a
+  // folder such as C:\Users\O'Brien doesn't end the string early.
+  String q(String v) => "'${v.replaceAll("'", "''")}'";
   await File(script).writeAsString('''
-\$log = '$log'
+\$log = ${q(log)}
 function Log(\$m) { "[\$(Get-Date -Format o)] \$m" | Out-File -FilePath \$log -Append -Encoding utf8 }
 Log "waiting for PID $pid"
 \$n = 0
 while ((Get-Process -Id $pid -ErrorAction SilentlyContinue) -and (\$n -lt 200)) { Start-Sleep -Milliseconds 300; \$n++ }
 try {
-  if (Test-Path '$extract') { Remove-Item '$extract' -Recurse -Force }
-  Expand-Archive -Path '${zip.path}' -DestinationPath '$extract' -Force
-  \$src = Join-Path '$extract' 'Periscope'
-  if (-not (Test-Path \$src)) { \$src = '$extract' }
-  Copy-Item (Join-Path \$src '*') -Destination '$appDir' -Recurse -Force
-  Start-Process -FilePath (Join-Path '$appDir' '$exe') -WorkingDirectory '$appDir'
+  if (Test-Path ${q(extract)}) { Remove-Item ${q(extract)} -Recurse -Force }
+  Expand-Archive -Path ${q(zip.path)} -DestinationPath ${q(extract)} -Force
+  \$src = Join-Path ${q(extract)} 'Periscope'
+  if (-not (Test-Path \$src)) { \$src = ${q(extract)} }
+  Copy-Item (Join-Path \$src '*') -Destination ${q(appDir)} -Recurse -Force
+  Start-Process -FilePath (Join-Path ${q(appDir)} ${q(exe)}) -WorkingDirectory ${q(appDir)}
   Log "done"
 } catch {
   Log "ERROR: \$_"
 }
-Remove-Item '${zip.path}' -Force -ErrorAction SilentlyContinue
-Remove-Item '$extract' -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item ${q(zip.path)} -Force -ErrorAction SilentlyContinue
+Remove-Item ${q(extract)} -Recurse -Force -ErrorAction SilentlyContinue
 ''');
   // Through `cmd /c start`, so the helper outlives this process and stays in
   // the user's session (the relaunched window has to appear there).
