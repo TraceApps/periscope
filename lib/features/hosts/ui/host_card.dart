@@ -12,6 +12,8 @@ import 'os_badge.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction {
+  goToSession,
+  disconnect,
   wake,
   setUpWake,
   files,
@@ -91,8 +93,12 @@ class HostCard extends StatefulWidget {
     this.compact = false,
     this.activeTunnels = 0,
     this.via,
+    this.connected = false,
     super.key,
   });
+
+  /// A session to this host is open.
+  final bool connected;
 
   final Host host;
   final Reachability status;
@@ -159,6 +165,16 @@ class _HostCardState extends State<HostCard> {
     );
   }
 
+  /// The first line of the host's notes, to tell similar machines apart
+  /// at a glance; Edit Host has the rest.
+  String? get _noteLine {
+    final line = (widget.host.notes ?? '')
+        .split('\n')
+        .map((l) => l.trim())
+        .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+    return line.isEmpty ? null : line;
+  }
+
   String get _subtitle {
     final via = widget.via;
     return via == null
@@ -205,17 +221,23 @@ class _HostCardState extends State<HostCard> {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             Icon(
-                              host.protocol == Protocol.ssh
-                                  ? Icons.terminal_rounded
-                                  : Icons.play_arrow_rounded,
+                              switch (host.protocol) {
+                                Protocol.ssh => Icons.terminal_rounded,
+                                Protocol.sftp => Icons.folder_open_rounded,
+                                _ => Icons.play_arrow_rounded,
+                              },
                               size: 18,
                               color: c.onAccent,
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              host.protocol == Protocol.ssh
-                                  ? context.l10n.hostCardOpenTerminal
-                                  : context.l10n.commonConnect,
+                              switch (host.protocol) {
+                                Protocol.ssh =>
+                                  context.l10n.hostCardOpenTerminal,
+                                Protocol.sftp =>
+                                  context.l10n.hostCardBrowseFiles,
+                                _ => context.l10n.commonConnect,
+                              },
                               style: TextStyle(
                                 fontFamily: uiFont,
                                 fontWeight: FontWeight.w600,
@@ -286,14 +308,23 @@ class _HostCardState extends State<HostCard> {
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (_noteLine case final note?) ...<Widget>[
+                      const SizedBox(height: 2),
+                      _Note(note),
+                    ],
                     const SizedBox(height: Tk.s2),
-                    _MetaLine(host: host, activeTunnels: widget.activeTunnels),
+                    _MetaLine(
+                      host: host,
+                      activeTunnels: widget.activeTunnels,
+                      connected: widget.connected,
+                    ),
                   ],
                 ),
               ),
               _Menu(
                 host: host,
                 status: widget.status,
+                connected: widget.connected,
                 onAction: widget.onAction,
               ),
             ],
@@ -371,11 +402,16 @@ class _HostCardState extends State<HostCard> {
                   style: monoStyle(context, size: 12, color: c.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (_noteLine case final note?) ...<Widget>[
+                  const SizedBox(height: 2),
+                  _Note(note),
+                ],
                 const SizedBox(height: 5),
                 _MetaLine(
                   host: host,
                   activeTunnels: widget.activeTunnels,
                   withProtocol: true,
+                  connected: widget.connected,
                 ),
               ],
             ),
@@ -386,7 +422,12 @@ class _HostCardState extends State<HostCard> {
               onPressed: () => widget.onAction(HostAction.wake),
               icon: Icon(Icons.bolt_rounded, color: c.sleeping),
             ),
-          _Menu(host: host, status: widget.status, onAction: widget.onAction),
+          _Menu(
+            host: host,
+            status: widget.status,
+            connected: widget.connected,
+            onAction: widget.onAction,
+          ),
         ],
       ),
     );
@@ -401,7 +442,7 @@ class _HostCardState extends State<HostCard> {
         position & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
-      items: _menuItems(context, host, widget.status),
+      items: _menuItems(context, host, widget.status, widget.connected),
     );
     if (action != null) widget.onAction(action);
   }
@@ -411,6 +452,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
   BuildContext context,
   Host host,
   Reachability status,
+  bool connected,
 ) {
   PopupMenuItem<HostAction> item(HostAction a, IconData icon, String label) =>
       PopupMenuItem<HostAction>(
@@ -424,6 +466,20 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
       );
   return <PopupMenuEntry<HostAction>>[
+    // Straight to an open session, or out of it, without opening it first.
+    if (connected) ...<PopupMenuEntry<HostAction>>[
+      item(
+        HostAction.goToSession,
+        Icons.open_in_new_rounded,
+        context.l10n.hostGoToSession,
+      ),
+      item(
+        HostAction.disconnect,
+        Icons.link_off_rounded,
+        context.l10n.commonDisconnect,
+      ),
+      const PopupMenuDivider(),
+    ],
     if (host.canWake)
       item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake)
     else
@@ -472,10 +528,12 @@ class _Menu extends StatelessWidget {
     required this.host,
     required this.status,
     required this.onAction,
+    this.connected = false,
   });
 
   final Host host;
   final Reachability status;
+  final bool connected;
   final ValueChanged<HostAction> onAction;
 
   @override
@@ -484,9 +542,25 @@ class _Menu extends StatelessWidget {
       tooltip: context.l10n.commonMore,
       icon: const Icon(Icons.more_vert, size: 20),
       onSelected: onAction,
-      itemBuilder: (_) => _menuItems(context, host, status),
+      itemBuilder: (_) => _menuItems(context, host, status, connected),
     );
   }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: PsColors.of(context).textSecondary,
+      fontStyle: FontStyle.italic,
+    ),
+  );
 }
 
 class _MetaLine extends StatelessWidget {
@@ -494,11 +568,13 @@ class _MetaLine extends StatelessWidget {
     required this.host,
     required this.activeTunnels,
     this.withProtocol = false,
+    this.connected = false,
   });
 
   final Host host;
   final int activeTunnels;
   final bool withProtocol;
+  final bool connected;
 
   @override
   Widget build(BuildContext context) {
@@ -507,13 +583,14 @@ class _MetaLine extends StatelessWidget {
     final last = host.lastConnected;
     final parts = <Widget>[
       if (withProtocol) _ProtocolBadge(protocol: host.protocol),
-      for (final tag in host.tags.take(3)) _Tag(label: tag),
+      if (connected) _Tag(label: context.l10n.hostCardConnected, accent: true),
       if (activeTunnels > 0)
         _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
       // What it runs, in words; the logo on the preview says it at a glance,
       // and Edit Host > System has the rest.
       if (host.os case final os?)
         Text(os.name, style: t.bodySmall?.copyWith(color: c.textSecondary)),
+      for (final tag in host.tags.take(3)) _Tag(label: tag),
       Text(
         last == null
             ? context.l10n.hostCardNeverConnected
@@ -521,11 +598,18 @@ class _MetaLine extends StatelessWidget {
         style: t.bodySmall?.copyWith(color: c.textFaint),
       ),
     ];
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: parts,
+    // One line, most important first: grid cards have a fixed height, so
+    // what doesn't fit is left out rather than pushing the card open.
+    return ClipRect(
+      child: SizedBox(
+        height: 24,
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 24,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: parts,
+        ),
+      ),
     );
   }
 }
@@ -617,6 +701,7 @@ class _ProtocolTile extends StatelessWidget {
 
 IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.ssh => Icons.terminal_rounded,
+  Protocol.sftp => Icons.folder_copy_outlined,
   Protocol.rdp => Icons.desktop_windows_outlined,
   Protocol.vnc => Icons.screen_share_outlined,
 };
@@ -666,7 +751,7 @@ class HostPreview extends StatelessWidget {
         ],
       );
     }
-    if (host.protocol == Protocol.ssh) {
+    if (host.protocol.overSsh) {
       final user = host.username ?? 'user';
       final name = host.label.toLowerCase().replaceAll(
         RegExp(r'[^a-z0-9]+'),
@@ -675,7 +760,13 @@ class HostPreview extends StatelessWidget {
       return ColoredBox(
         color: c.mono,
         child: Padding(
-          padding: EdgeInsets.all(small ? 7 : Tk.s4),
+          // Clear of the OS logo in the bottom-right corner.
+          padding: EdgeInsets.fromLTRB(
+            small ? 7 : Tk.s4,
+            small ? 7 : Tk.s4,
+            host.os == null ? (small ? 7 : Tk.s4) : (small ? 24 : 44),
+            small ? 7 : Tk.s4,
+          ),
           child: Align(
             alignment: small ? Alignment.centerLeft : Alignment.bottomLeft,
             child: Text.rich(
@@ -686,7 +777,10 @@ class HostPreview extends StatelessWidget {
                     style: TextStyle(color: c.accent),
                   ),
                   TextSpan(
-                    text: ':~\$ ',
+                    // An SFTP host is a file server: its prompt says so.
+                    text: host.protocol == Protocol.sftp
+                        ? ':/ sftp> '
+                        : ':~\$ ',
                     style: TextStyle(color: c.textFaint),
                   ),
                   TextSpan(

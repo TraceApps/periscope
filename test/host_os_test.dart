@@ -88,6 +88,24 @@ BuildVersion:		24B83
     expect(hint.supersededBy(ssh), isTrue);
   });
 
+  test('notes and SFTP survive the host JSON round trip', () {
+    const host = Host(
+      id: 'o',
+      label: 'Oracle VM',
+      address: '150.136.150.39',
+      protocol: Protocol.sftp,
+      port: 22,
+      notes: 'Web server backups',
+    );
+    final back = Host.fromJson(host.toJson());
+    expect(back.protocol, Protocol.sftp);
+    expect(back.protocol.overSsh, isTrue);
+    expect(Protocol.ssh.overSsh, isTrue);
+    expect(Protocol.rdp.overSsh, isFalse);
+    expect(back.notes, 'Web server backups');
+    expect(back.copyWith(clearNotes: true).notes, isNull);
+  });
+
   test('survives the host JSON round trip', () {
     final os = parseOsProbe(
       File('test/fixtures/os_probe_arch.txt').readAsStringSync(),

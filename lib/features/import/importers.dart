@@ -197,19 +197,20 @@ ImportedHost? parseRemmina(String text) {
   final protocol = switch ((v['protocol'] ?? '').toUpperCase()) {
     'RDP' => Protocol.rdp,
     'VNC' || 'VNCI' => Protocol.vnc,
-    'SSH' || 'SFTP' => Protocol.ssh,
+    'SSH' => Protocol.ssh,
+    'SFTP' => Protocol.sftp,
     _ => null,
   };
   if (protocol == null) return null;
   var server = v['server'] ?? '';
   // SSH profiles sometimes carry the address only in the tunnel fields.
-  if (server.isEmpty && protocol == Protocol.ssh) {
+  if (server.isEmpty && protocol.overSsh) {
     server = v['ssh_server'] ?? '';
   }
   if (server.isEmpty) return null;
   final (address, port) = _hostPort(server);
   if (address.isEmpty) return null;
-  final user = protocol == Protocol.ssh
+  final user = protocol.overSsh
       ? (v['username'] ?? v['ssh_username'])
       : v['username'];
   final domain = v['domain'] ?? '';

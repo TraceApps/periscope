@@ -979,6 +979,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorProtocolSshBody => 'Terminal, files and tunnels';
 
   @override
+  String get editorProtocolSftpBody => 'Files only, over SSH';
+
+  @override
   String get editorProtocolRdpBody => 'Windows and KDE desktops';
 
   @override
@@ -2555,6 +2558,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostAddToHome => 'Add to Home Screen';
 
   @override
+  String get hostGoToSession => 'Go to Session';
+
+  @override
+  String get hostCardConnected => 'Connected';
+
+  @override
   String get hostAddToHomeFailed =>
       'This launcher doesn\'t take shortcuts from apps.';
 
@@ -2690,6 +2699,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vncNeedsUsername =>
       'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.';
+
+  @override
+  String get editorSectionNotes => 'Notes';
+
+  @override
+  String get editorNotesHint => 'Living room PC. BIOS is F2.';
+
+  @override
+  String get editorNotesHelper =>
+      'Anything that helps tell your machines apart. Not for passwords: notes aren\'t kept in the keychain.';
 
   @override
   String get editorSectionSystem => 'System';

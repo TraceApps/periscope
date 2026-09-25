@@ -8,12 +8,12 @@ import '../hosts/model/host.dart';
 /// credentials, which is the same account on most machines. That one keeps
 /// the desktop host's id, so its saved password is found.
 Host filesHostFor(List<Host> hosts, Host host) {
-  if (host.protocol == Protocol.ssh) return host;
+  if (host.protocol.overSsh) return host;
   final address = host.address.trim().toLowerCase();
   final saved = hosts
       .where(
         (h) =>
-            h.protocol == Protocol.ssh &&
+            h.protocol.overSsh &&
             h.address.trim().toLowerCase() == address &&
             h.jumpHostId == host.jumpHostId,
       )

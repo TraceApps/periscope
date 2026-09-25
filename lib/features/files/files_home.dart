@@ -26,8 +26,8 @@ class FilesHome extends StatelessWidget {
     final out = <Host>[];
     // SSH hosts first, so a machine with one is listed under it.
     final ordered = <Host>[
-      ...hosts.where((h) => h.protocol == Protocol.ssh),
-      ...hosts.where((h) => h.protocol != Protocol.ssh),
+      ...hosts.where((h) => h.protocol.overSsh),
+      ...hosts.where((h) => !h.protocol.overSsh),
     ];
     for (final h in ordered) {
       final key = '${h.address.trim().toLowerCase()}|${h.jumpHostId ?? ''}';
@@ -75,7 +75,7 @@ class FilesHome extends StatelessWidget {
               for (final h in list)
                 _MachineTile(
                   host: h,
-                  subtitle: h.protocol == Protocol.ssh
+                  subtitle: h.protocol.overSsh
                       ? '${h.username ?? ''}@${h.endpoint}'
                       : l.filesHomeOverSsh(h.address),
                   onTap: () => scope.sessions.open(

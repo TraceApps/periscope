@@ -68,6 +68,7 @@ class _HostEditorState extends State<_HostEditor> {
   late final TextEditingController _address;
   late final TextEditingController _port;
   late final TextEditingController _username;
+  late final TextEditingController _notes;
   late final TextEditingController _password;
   late final TextEditingController _mac;
   late final TextEditingController _gateway;
@@ -117,6 +118,7 @@ class _HostEditorState extends State<_HostEditor> {
     _address = TextEditingController(text: h?.address ?? '');
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
     _username = TextEditingController(text: h?.username ?? '');
+    _notes = TextEditingController(text: h?.notes ?? '');
     _password = TextEditingController();
     _mac = TextEditingController(text: h?.macAddress ?? '');
     _gateway = TextEditingController(text: h?.gateway ?? '');
@@ -132,6 +134,7 @@ class _HostEditorState extends State<_HostEditor> {
       _address,
       _port,
       _username,
+      _notes,
       _password,
       _mac,
       _gateway,
@@ -155,11 +158,13 @@ class _HostEditorState extends State<_HostEditor> {
     setState(() => _saving = true);
 
     final scope = AppScope.of(context);
-    final ssh = _protocol == Protocol.ssh;
+    final ssh = _protocol.overSsh;
     final rdp = _protocol == Protocol.rdp;
     // Overrides only mean something for the protocols that use them; a host
-    // switched to SSH drops them rather than carrying them around unseen.
-    final quality = rdp ? _quality : null;
+    // switched to SSH or SFTP drops them rather than carrying them around
+    // unseen.
+    // VNC uses quality too: how much JPEG a Tight server may send.
+    final quality = ssh ? null : _quality;
     final playAudio = rdp ? _playAudio : null;
     final keyboardLayout = rdp ? _keyboardLayout : null;
     final shareFolder = rdp ? _shareFolder : null;
@@ -171,6 +176,7 @@ class _HostEditorState extends State<_HostEditor> {
         ? _gatewayUser.text.trim()
         : null;
     final shareClipboard = ssh ? null : _shareClipboard;
+    final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
 
     final existing = widget.existing;
     final String id;
@@ -194,13 +200,17 @@ class _HostEditorState extends State<_HostEditor> {
         keyboardLayout: keyboardLayout,
       );
       id = created.id;
-      if (shareFolder != null || microphone != null || gateway != null) {
+      if (shareFolder != null ||
+          microphone != null ||
+          gateway != null ||
+          notes != null) {
         await scope.hosts.update(
           created.copyWith(
             shareFolder: shareFolder,
             microphone: microphone,
             gateway: gateway,
             gatewayUsername: gatewayUser,
+            notes: notes,
           ),
         );
       }
@@ -242,6 +252,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearGateway: gateway == null,
           gatewayUsername: gatewayUser,
           clearGatewayUsername: gatewayUser == null,
+          notes: notes,
+          clearNotes: notes == null,
         ),
       );
     }
@@ -397,7 +409,7 @@ class _HostEditorState extends State<_HostEditor> {
     final l = context.l10n;
     final small = Theme.of(context).textTheme.bodySmall;
     final mono = monoStyle(context, size: 14, color: c.textPrimary);
-    final ssh = _protocol == Protocol.ssh;
+    final ssh = _protocol.overSsh;
     final rdp = _protocol == Protocol.rdp;
     final settings = AppScope.of(context).settings;
     String? required(String? v) =>
@@ -605,6 +617,19 @@ class _HostEditorState extends State<_HostEditor> {
         onChanged: (t) => setState(() => _tags = t),
       ),
 
+      _Section(title: l.editorSectionNotes),
+      TextFormField(
+        controller: _notes,
+        minLines: 2,
+        maxLines: 6,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          hintText: l.editorNotesHint,
+          helperText: l.editorNotesHelper,
+          helperMaxLines: 2,
+        ),
+      ),
+
       if (widget.existing?.os case final os?) ...<Widget>[
         _Section(title: l.editorSectionSystem),
         _SystemInfo(os: os),
@@ -796,25 +821,44 @@ class _ProtocolPicker extends StatelessWidget {
     final l = context.l10n;
     String body(Protocol p) => switch (p) {
       Protocol.ssh => l.editorProtocolSshBody,
+      Protocol.sftp => l.editorProtocolSftpBody,
       Protocol.rdp => l.editorProtocolRdpBody,
       Protocol.vnc => l.editorProtocolVncBody,
     };
-    const order = <Protocol>[Protocol.ssh, Protocol.rdp, Protocol.vnc];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        for (var i = 0; i < order.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(width: Tk.s2),
-          Expanded(
-            child: _ProtocolCard(
-              protocol: order[i],
-              body: body(order[i]),
-              selected: value == order[i],
-              onTap: () => onChanged(order[i]),
-            ),
-          ),
+    const order = <Protocol>[
+      Protocol.ssh,
+      Protocol.sftp,
+      Protocol.rdp,
+      Protocol.vnc,
+    ];
+    Widget card(Protocol p) => _ProtocolCard(
+      protocol: p,
+      body: body(p),
+      selected: value == p,
+      onTap: () => onChanged(p),
+    );
+    Widget row(List<Protocol> ps) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < ps.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: Tk.s2),
+            Expanded(child: card(ps[i])),
+          ],
         ],
-      ],
+      ),
+    );
+    // Four across fits a tablet; a phone gets two rows of two.
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 520
+          ? row(order)
+          : Column(
+              children: <Widget>[
+                row(order.sublist(0, 2)),
+                const SizedBox(height: Tk.s2),
+                row(order.sublist(2)),
+              ],
+            ),
     );
   }
 }

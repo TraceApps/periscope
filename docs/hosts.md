@@ -10,12 +10,17 @@ MAC address for waking it, what it runs) between them.
 
 Tap **+** on the Hosts screen and fill in:
 
-- **Protocol**: RDP, VNC or SSH. The port fills in with the usual one (3389,
-  5900, 22); change it if the server listens elsewhere.
+- **Protocol**: SSH (a terminal, plus files and tunnels), SFTP (files only,
+  for accounts with no shell, or a machine you use as a file server), RDP or
+  VNC. The port fills in with the usual one (22, 3389, 5900); change it if
+  the server listens elsewhere.
 - **Address**: a hostname, an IP address, or a Tailscale name.
 - **Username and password**: optional. Anything left empty is asked for when
   you connect. Passwords are kept in the system keychain, never in a file.
 - **Tags**: group hosts ("Home", "Work") to filter by them.
+- **Notes**: anything that helps tell your machines apart ("Living room PC,
+  BIOS is F2"). The first line shows on the card, and search finds it. Notes
+  aren't kept in the keychain, so they're no place for passwords.
 
 The **This Host Only** section overrides app-wide settings, such as picture
 quality or the remote keyboard layout, for this host alone.
@@ -61,6 +66,8 @@ already have.
   what the server says about itself.
 - **Favorites** stay at the top. Sort by recent use, name, status or when
   added.
+- **Connected** shows on a card while a session to it is open, and its menu
+  then offers **Go to Session** and **Disconnect**.
 - **A card's menu** (the ⋮ button, or right-click on a computer) has
   everything else: Wake-on-LAN, Browse Files, port forwards, duplicate,
   favorite, delete, and **Add to Home Screen** on Android. Long-press a card

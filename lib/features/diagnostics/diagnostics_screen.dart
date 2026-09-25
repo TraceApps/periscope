@@ -107,7 +107,7 @@ class DiagnosticsScreen extends StatelessWidget {
       'App version': scope.updates?.displayVersion ?? '?',
       'Hosts':
           'RDP ${count(Protocol.rdp)}, VNC ${count(Protocol.vnc)}, '
-          'SSH ${count(Protocol.ssh)}',
+          'SSH ${count(Protocol.ssh)}, SFTP ${count(Protocol.sftp)}',
     });
   }
 

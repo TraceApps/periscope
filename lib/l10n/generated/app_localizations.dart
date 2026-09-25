@@ -1780,6 +1780,12 @@ abstract class AppLocalizations {
   /// **'Terminal, files and tunnels'**
   String get editorProtocolSshBody;
 
+  /// No description provided for @editorProtocolSftpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Files only, over SSH'**
+  String get editorProtocolSftpBody;
+
   /// No description provided for @editorProtocolRdpBody.
   ///
   /// In en, this message translates to:
@@ -4378,6 +4384,18 @@ abstract class AppLocalizations {
   /// **'Add to Home Screen'**
   String get hostAddToHome;
 
+  /// No description provided for @hostGoToSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Session'**
+  String get hostGoToSession;
+
+  /// No description provided for @hostCardConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get hostCardConnected;
+
   /// No description provided for @hostAddToHomeFailed.
   ///
   /// In en, this message translates to:
@@ -4611,6 +4629,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.'**
   String get vncNeedsUsername;
+
+  /// No description provided for @editorSectionNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get editorSectionNotes;
+
+  /// No description provided for @editorNotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Living room PC. BIOS is F2.'**
+  String get editorNotesHint;
+
+  /// No description provided for @editorNotesHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything that helps tell your machines apart. Not for passwords: notes aren\'t kept in the keychain.'**
+  String get editorNotesHelper;
 
   /// No description provided for @editorSectionSystem.
   ///

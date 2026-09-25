@@ -12,6 +12,11 @@ import 'host_os.dart';
 /// hardest.
 enum Protocol {
   ssh(label: 'SSH', defaultPort: 22),
+
+  /// Files only: SSH underneath, but the host opens its files rather than a
+  /// terminal. For accounts that allow SFTP and no shell (web hosting, NAS,
+  /// seedboxes), and for anyone who thinks of a machine as a file server.
+  sftp(label: 'SFTP', defaultPort: 22),
   vnc(label: 'VNC', defaultPort: 5900),
   rdp(label: 'RDP', defaultPort: 3389);
 
@@ -19,6 +24,11 @@ enum Protocol {
 
   final String label;
   final int defaultPort;
+
+  /// Reached with an SSH connection (SSH and SFTP hosts): keys, host key
+  /// checks and the file browser apply. Running commands does not; that
+  /// takes [ssh], since an SFTP account may have no shell.
+  bool get overSsh => this == ssh || this == sftp;
 
   static Protocol fromName(String name) => Protocol.values.firstWhere(
     (p) => p.name == name,
@@ -86,6 +96,7 @@ class Host {
     this.gatewayUsername,
     this.favorite = false,
     this.os,
+    this.notes,
   });
 
   final String id;
@@ -152,6 +163,10 @@ class Host {
   /// What the machine runs, once found out (see os_detection.dart).
   final HostOs? os;
 
+  /// The user's own description ("Living room PC, BIOS is F2"). Stored with
+  /// the host list, not the keychain, so never a place for passwords.
+  final String? notes;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -196,6 +211,8 @@ class Host {
     bool clearGatewayUsername = false,
     bool? favorite,
     HostOs? os,
+    String? notes,
+    bool clearNotes = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -232,6 +249,7 @@ class Host {
           : (gatewayUsername ?? this.gatewayUsername),
       favorite: favorite ?? this.favorite,
       os: os ?? this.os,
+      notes: clearNotes ? null : (notes ?? this.notes),
     );
   }
 
@@ -261,6 +279,7 @@ class Host {
     'gatewayUsername': gatewayUsername,
     'favorite': favorite,
     'os': os?.toJson(),
+    'notes': notes,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -300,6 +319,7 @@ class Host {
       gatewayUsername: json['gatewayUsername'] as String?,
       favorite: json['favorite'] as bool? ?? false,
       os: HostOs.fromJson(json['os']),
+      notes: json['notes'] as String?,
     );
   }
 

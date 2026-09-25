@@ -99,10 +99,10 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
 
   final address = host.address.trim().toLowerCase();
   final viaSsh = <Host>[
-    if (host.protocol == Protocol.ssh) host,
+    if (host.protocol.overSsh) host,
     ...scope.hosts.hosts.where(
       (h) =>
-          h.protocol == Protocol.ssh &&
+          h.protocol.overSsh &&
           h.id != host.id &&
           h.jumpHostId == null &&
           h.address.trim().toLowerCase() == address,
@@ -124,7 +124,7 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
 
   // Tunneled hosts are not reachable from here directly.
   if (known != null || host.jumpHostId != null) return;
-  final sshPort = host.protocol == Protocol.ssh ? host.port : 22;
+  final sshPort = host.protocol.overSsh ? host.port : 22;
   final banner = await readSshBanner(host.address, sshPort);
   final hint = banner == null ? null : osFromSshBanner(banner);
   if (hint != null) await saveHostOs(scope, host, hint);

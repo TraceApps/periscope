@@ -252,7 +252,7 @@ class _HostsScreenState extends State<HostsScreen> {
   }
 
   Future<void> _connect(Host host) async {
-    if (host.protocol == Protocol.ssh &&
+    if (host.protocol.overSsh &&
         (host.username == null || host.username!.isEmpty)) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -264,12 +264,12 @@ class _HostsScreenState extends State<HostsScreen> {
 
     if (!await _ensureAwake(host) || !mounted) return;
 
-    AppScope.of(context).sessions.open(
-      host,
-      host.protocol == Protocol.ssh
-          ? SessionKind.terminal
-          : SessionKind.desktop,
-    );
+    AppScope.of(context).sessions.open(host, switch (host.protocol) {
+      Protocol.ssh => SessionKind.terminal,
+      // A file server opens its files.
+      Protocol.sftp => SessionKind.files,
+      Protocol.rdp || Protocol.vnc => SessionKind.desktop,
+    });
   }
 
   Future<void> _openFiles(Host host) async {
@@ -334,7 +334,9 @@ class _HostsScreenState extends State<HostsScreen> {
       return h.label.toLowerCase().contains(q) ||
           h.address.toLowerCase().contains(q) ||
           '${h.address}:${h.port}'.toLowerCase().contains(q) ||
-          h.tags.any((t) => t.toLowerCase().contains(q));
+          h.tags.any((t) => t.toLowerCase().contains(q)) ||
+          (h.notes?.toLowerCase().contains(q) ?? false) ||
+          (h.os?.name.toLowerCase().contains(q) ?? false);
     }).toList()..sort(compare);
   }
 
@@ -401,6 +403,20 @@ class _HostsScreenState extends State<HostsScreen> {
   Future<void> _act(Host host, HostAction action) async {
     final scope = AppScope.of(context);
     switch (action) {
+      case HostAction.goToSession:
+        // open() brings the existing tab forward, and the view with it.
+        final s = scope.sessions.sessions
+            .where((s) => s.host.id == host.id)
+            .firstOrNull;
+        if (s != null) scope.sessions.open(s.host, s.kind);
+      case HostAction.disconnect:
+        for (final s
+            in scope.sessions.sessions
+                .where((s) => s.host.id == host.id)
+                .toList()) {
+          if (!mounted) return;
+          await requestCloseSession(context, s);
+        }
       case HostAction.wake:
         await _wake(host);
       case HostAction.files:
@@ -491,6 +507,8 @@ class _HostsScreenState extends State<HostsScreen> {
             scope.tunnels,
             scope.previews,
             scope.settings,
+            // For the Connected tag.
+            scope.sessions,
           ]),
           builder: (context, _) {
             if (!scope.hosts.isLoaded) {
@@ -521,13 +539,16 @@ class _HostsScreenState extends State<HostsScreen> {
                   key: ValueKey<String>(host.id),
                   host: host,
                   status: _status[host.id] ?? Reachability.unknown,
-                  preview: showPreviews && host.protocol != Protocol.ssh
+                  preview: showPreviews && !host.protocol.overSsh
                       ? scope.previews.previewFor(host.id)
                       : null,
                   showPreview: showPreviews,
                   compact: !grid,
                   activeTunnels: scope.tunnels.activeCount(host),
                   via: host.jumpHostId == null ? null : byId[host.jumpHostId],
+                  connected: scope.sessions.sessions.any(
+                    (s) => s.host.id == host.id,
+                  ),
                   onConnect: () => _connect(host),
                   onAction: (a) => _act(host, a),
                 );
@@ -621,9 +642,18 @@ class _HostsScreenState extends State<HostsScreen> {
                                         crossAxisSpacing: Tk.s4,
                                         // The preview is 16:9 of whatever width a
                                         // column gets; the details below are fixed.
-                                        mainAxisExtent: showPreviews
-                                            ? cardWidth * 9 / 16 + 100
-                                            : 116,
+                                        // A note line where any host has one.
+                                        mainAxisExtent:
+                                            (showPreviews
+                                                ? cardWidth * 9 / 16 + 100
+                                                : 116) +
+                                            (hosts.any(
+                                                  (h) => (h.notes ?? '')
+                                                      .trim()
+                                                      .isNotEmpty,
+                                                )
+                                                ? 18
+                                                : 0),
                                       ),
                                   delegate: SliverChildBuilderDelegate(
                                     (context, i) => Entrance(
