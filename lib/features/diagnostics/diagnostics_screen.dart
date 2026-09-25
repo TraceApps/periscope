@@ -1,0 +1,138 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/diagnostics.dart';
+import '../../core/platform/save_file.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/settings_widgets.dart';
+import '../../l10n/l10n.dart';
+import '../../src/rust/api/diagnostics.dart' as rust;
+import '../hosts/model/host.dart';
+
+/// Keeps the Rust core's detail level in step with the setting.
+void applyDiagnosticLogging(bool on) {
+  Diagnostics.instance.enabled = on;
+  rust.setDiagnosticLogging(enabled: on);
+}
+
+/// Troubleshooting: turns on Diagnostic Logging, and copies or saves what it
+/// recorded for a bug report.
+class DiagnosticsScreen extends StatelessWidget {
+  const DiagnosticsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final settings = AppScope.of(context).settings;
+    final c = PsColors.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(l.diagnosticsTitle)),
+      body: ListenableBuilder(
+        listenable: settings,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(Tk.s4),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s4),
+              child: Text(
+                l.diagnosticsIntro,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: c.textSecondary),
+              ),
+            ),
+            SettingsGroup(
+              footer: l.diagnosticsPrivacy,
+              children: <Widget>[
+                SettingsSwitch(
+                  icon: Icons.bug_report_outlined,
+                  title: l.diagnosticsLogging,
+                  subtitle: l.diagnosticsLoggingBody,
+                  value: settings.diagnosticLogging,
+                  onChanged: (v) {
+                    applyDiagnosticLogging(v);
+                    settings.setDiagnosticLogging(v);
+                  },
+                ),
+                SettingsRow(
+                  icon: Icons.content_copy_outlined,
+                  title: l.diagnosticsCopy,
+                  subtitle: l.diagnosticsCopyBody,
+                  onTap: () => _copy(context),
+                ),
+                SettingsRow(
+                  icon: Icons.save_alt_outlined,
+                  title: l.diagnosticsSave,
+                  onTap: () => _save(context),
+                ),
+                SettingsRow(
+                  icon: Icons.delete_outline,
+                  title: l.diagnosticsClear,
+                  onTap: () {
+                    Diagnostics.instance.clear();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l.diagnosticsCleared)),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _report(BuildContext context) {
+    final scope = AppScope.of(context);
+    final hosts = scope.hosts.hosts;
+    int count(Protocol p) => hosts.where((h) => h.protocol == p).length;
+    return Diagnostics.instance.report(<String, Object?>{
+      'App version': scope.updates?.displayVersion ?? '?',
+      'Hosts':
+          'RDP ${count(Protocol.rdp)}, VNC ${count(Protocol.vnc)}, '
+          'SSH ${count(Protocol.ssh)}',
+    });
+  }
+
+  Future<void> _copy(BuildContext context) async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    if (Diagnostics.instance.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: _report(context)));
+    messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsCopied)));
+  }
+
+  Future<void> _save(BuildContext context) async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    if (Diagnostics.instance.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
+      return;
+    }
+    final name =
+        'periscope-diagnostics-'
+        '${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.txt';
+    try {
+      final saved = await saveFileAs(
+        utf8.encode(_report(context)),
+        name,
+        mime: 'text/plain',
+        typeLabel: l.diagnosticsFileType,
+        extension: 'txt',
+      );
+      if (saved == null) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.diagnosticsSaved(saved))),
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsSaveFailed)));
+    }
+  }
+}

@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
+import '../diagnostics/diagnostics_screen.dart';
 import '../diagnostics/pipeline_test_screen.dart';
 import '../discovery/discovery_screen.dart';
 import '../backup/backup_settings.dart';
@@ -420,9 +421,9 @@ class _SectionBody extends StatelessWidget {
   /// add it on Android 13 and later.
   List<Widget> _tileSettings(BuildContext context, SettingsStore s) {
     final l = context.l10n;
-    final wakeable = AppScope.of(
-      context,
-    ).hosts.hosts.where((h) => h.canWake).toList();
+    final wakeable = AppScope.of(context).hosts.hosts
+        .where((h) => h.canWake)
+        .toList();
     final current = wakeable.any((h) => h.id == s.tileHostId)
         ? s.tileHostId!
         : '';
@@ -449,9 +450,9 @@ class _SectionBody extends StatelessWidget {
               if (snap.data != true ||
                   !await LauncherShortcuts.addTile(l.tileDefault)) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l.settingsTileAddBody)),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l.settingsTileAddBody)));
               }
             },
           ),
@@ -640,17 +641,17 @@ class _SectionBody extends StatelessWidget {
     final c = PsColors.of(context);
     return <Widget>[
       SettingsGroup(
-      children: <Widget>[
-        SettingsLink(
-          icon: Icons.bolt_outlined,
-          title: context.l10n.settingsSnippets,
-          subtitle: context.l10n.settingsSnippetsBody,
-          value: '${AppScope.of(context).snippets?.snippets.length ?? 0}',
-          onTap: () => showSnippets(context),
-        ),
-      ],
-    ),
-    SettingsGroup(
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.bolt_outlined,
+            title: context.l10n.settingsSnippets,
+            subtitle: context.l10n.settingsSnippetsBody,
+            value: '${AppScope.of(context).snippets?.snippets.length ?? 0}',
+            onTap: () => showSnippets(context),
+          ),
+        ],
+      ),
+      SettingsGroup(
         title: context.l10n.settingsColors,
         children: <Widget>[
           Padding(
@@ -804,6 +805,19 @@ class _SectionBody extends StatelessWidget {
             subtitle: context.l10n.settingsFindHostsBody,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()),
+            ),
+          ),
+          SettingsLink(
+            icon: Icons.bug_report_outlined,
+            title: context.l10n.diagnosticsTitle,
+            subtitle: context.l10n.diagnosticsSubtitle,
+            value: AppScope.of(context).settings.diagnosticLogging
+                ? context.l10n.diagnosticsOn
+                : null,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DiagnosticsScreen(),
+              ),
             ),
           ),
           SettingsLink(

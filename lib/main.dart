@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
+import 'core/diagnostics.dart';
 import 'core/platform/full_screen.dart';
 import 'core/platform/keep_alive.dart';
 import 'core/settings/settings_store.dart';
@@ -23,14 +24,40 @@ import 'features/previews/preview_store.dart';
 import 'features/sessions/session_manager.dart';
 import 'features/tunnels/tunnel_manager.dart';
 import 'features/vault/vault.dart';
+import 'features/diagnostics/diagnostics_screen.dart';
 import 'features/diagnostics/pipeline_test_screen.dart';
 import 'features/hosts/model/host.dart';
 import 'features/session/remote_session_screen.dart';
 import 'features/updates/update_controller.dart';
 import 'features/wake/wake_service.dart';
 import 'l10n/l10n.dart';
+import 'src/rust/api/diagnostics.dart' as rust_log;
 import 'src/rust/frb_generated.dart';
 import 'core/platform/hardware_keyboard_state.dart';
+
+/// Routes everything worth keeping into [Diagnostics], which records only
+/// while Diagnostic Logging is on: app logs, uncaught errors, and the Rust
+/// core's lines (which also reach the console this way).
+void _captureDiagnostics() {
+  final print = debugPrint;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    if (message != null) Diagnostics.instance.add('app', message);
+    print(message, wrapWidth: wrapWidth);
+  };
+  final priorOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    Diagnostics.instance.add('flutter', details.exceptionAsString());
+    priorOnError?.call(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    Diagnostics.instance.add('error', '$error\n$stack');
+    return false;
+  };
+  rust_log.diagnosticLog().listen((line) {
+    Diagnostics.instance.add('rust', line);
+    print('rust: $line');
+  });
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +66,7 @@ Future<void> main() async {
   // Brings up the Rust core. Everything protocol-related lives behind this,
   // so it has to succeed before the first screen builds.
   await RustLib.init();
+  _captureDiagnostics();
   await FullScreen.instance.install();
   unawaited(HardwareKeyboardState.instance.start());
 
@@ -53,6 +81,7 @@ Future<void> main() async {
     keys.load(),
     snippets.load(),
   ]);
+  applyDiagnosticLogging(settings.diagnosticLogging);
 
   final updates = UpdateController(settings: settings, vault: vault);
   unawaited(updates.start());

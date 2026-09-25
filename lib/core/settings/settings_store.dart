@@ -150,6 +150,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setProbeOnLaunch(bool v) =>
       _set('probeOnLaunch', v, probeOnLaunch);
 
+  /// Records a detailed log (see Diagnostics) for troubleshooting. Off by
+  /// default, and never carried by a backup.
+  bool get diagnosticLogging => _get('diagnosticLogging', false);
+  Future<void> setDiagnosticLogging(bool v) =>
+      _set('diagnosticLogging', v, diagnosticLogging);
+
   bool get confirmBeforeWake => _get('confirmBeforeWake', false);
   Future<void> setConfirmBeforeWake(bool v) =>
       _set('confirmBeforeWake', v, confirmBeforeWake);
@@ -359,6 +365,7 @@ class SettingsStore extends ChangeNotifier {
     'lockWaitUntil',
     'updateLastCheck',
     'updateBannerDismissed',
+    'diagnosticLogging',
   };
 
   /// The settings a backup carries.

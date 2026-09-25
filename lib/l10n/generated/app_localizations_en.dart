@@ -2633,4 +2633,61 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateErrorWrongFile =>
       'The download isn\'t a Periscope build for this computer. Your current version was kept.';
+
+  @override
+  String get diagnosticsTitle => 'Diagnostics';
+
+  @override
+  String get diagnosticsSubtitle => 'Detailed logs for troubleshooting';
+
+  @override
+  String get diagnosticsOn => 'On';
+
+  @override
+  String get diagnosticsIntro =>
+      'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging, make it happen again, then copy or save the log and attach it to a bug report.';
+
+  @override
+  String get diagnosticsLogging => 'Diagnostic Logging';
+
+  @override
+  String get diagnosticsLoggingBody =>
+      'Records each step of every connection in detail';
+
+  @override
+  String get diagnosticsPrivacy =>
+      'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.';
+
+  @override
+  String get diagnosticsCopy => 'Copy Log';
+
+  @override
+  String get diagnosticsCopyBody => 'To paste into a bug report';
+
+  @override
+  String get diagnosticsSave => 'Save Log';
+
+  @override
+  String get diagnosticsClear => 'Clear Log';
+
+  @override
+  String get diagnosticsCleared => 'Log cleared';
+
+  @override
+  String get diagnosticsCopied => 'Log copied';
+
+  @override
+  String get diagnosticsEmpty =>
+      'Nothing recorded yet. Turn on Diagnostic Logging and try again.';
+
+  @override
+  String diagnosticsSaved(String name) {
+    return 'Log saved: $name';
+  }
+
+  @override
+  String get diagnosticsSaveFailed => 'Couldn\'t save the log.';
+
+  @override
+  String get diagnosticsFileType => 'Text File';
 }

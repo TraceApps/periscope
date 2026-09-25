@@ -1,12 +1,10 @@
-import 'dart:io';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/save_file.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
@@ -103,51 +101,17 @@ class BackupSettings extends StatelessWidget {
     final name =
         'periscope-backup-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.periscope';
     try {
-      final saved = await _save(bytes, name);
+      final saved = await saveFileAs(
+        bytes,
+        name,
+        mime: 'application/octet-stream',
+        typeLabel: l.backupFileType,
+        extension: 'periscope',
+      );
       if (saved == null) return;
       messenger.showSnackBar(SnackBar(content: Text(l.backupSaved(saved))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
-    }
-  }
-
-  /// Saves [bytes] where the user picks: Android's file picker, which can
-  /// put it in Drive as easily as Downloads, or a desktop save dialog.
-  /// Resolves to the name it was saved under, or null when canceled.
-  Future<String?> _save(Uint8List bytes, String name) async {
-    final temp = File(
-      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}$name',
-    );
-    await temp.writeAsBytes(bytes, flush: true);
-    try {
-      if (Platform.isAndroid) {
-        return await leavingBriefly(
-          () => const MethodChannel('app.periscope/documents')
-              .invokeMethod<String>('create', <String, String>{
-                'path': temp.path,
-                'name': name,
-                'mime': 'application/octet-stream',
-              }),
-        );
-      }
-      final location = await leavingBriefly(
-        () => getSaveLocation(
-          suggestedName: name,
-          acceptedTypeGroups: <XTypeGroup>[
-            XTypeGroup(
-              label: tr.backupFileType,
-              extensions: <String>['periscope'],
-            ),
-          ],
-        ),
-      );
-      if (location == null) return null;
-      await temp.copy(location.path);
-      return location.path;
-    } finally {
-      try {
-        await temp.delete();
-      } catch (_) {}
     }
   }
 

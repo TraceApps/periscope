@@ -1,3 +1,4 @@
+pub mod diagnostics;
 pub mod init;
 pub mod rdp;
 pub mod secrets;

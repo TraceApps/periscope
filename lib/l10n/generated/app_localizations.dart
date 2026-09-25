@@ -4515,6 +4515,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The download isn\'t a Periscope build for this computer. Your current version was kept.'**
   String get updateErrorWrongFile;
+
+  /// No description provided for @diagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get diagnosticsTitle;
+
+  /// No description provided for @diagnosticsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed logs for troubleshooting'**
+  String get diagnosticsSubtitle;
+
+  /// No description provided for @diagnosticsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get diagnosticsOn;
+
+  /// No description provided for @diagnosticsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging, make it happen again, then copy or save the log and attach it to a bug report.'**
+  String get diagnosticsIntro;
+
+  /// No description provided for @diagnosticsLogging.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic Logging'**
+  String get diagnosticsLogging;
+
+  /// No description provided for @diagnosticsLoggingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Records each step of every connection in detail'**
+  String get diagnosticsLoggingBody;
+
+  /// No description provided for @diagnosticsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.'**
+  String get diagnosticsPrivacy;
+
+  /// No description provided for @diagnosticsCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Log'**
+  String get diagnosticsCopy;
+
+  /// No description provided for @diagnosticsCopyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To paste into a bug report'**
+  String get diagnosticsCopyBody;
+
+  /// No description provided for @diagnosticsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Log'**
+  String get diagnosticsSave;
+
+  /// No description provided for @diagnosticsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Log'**
+  String get diagnosticsClear;
+
+  /// No description provided for @diagnosticsCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Log cleared'**
+  String get diagnosticsCleared;
+
+  /// No description provided for @diagnosticsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Log copied'**
+  String get diagnosticsCopied;
+
+  /// No description provided for @diagnosticsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded yet. Turn on Diagnostic Logging and try again.'**
+  String get diagnosticsEmpty;
+
+  /// No description provided for @diagnosticsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Log saved: {name}'**
+  String diagnosticsSaved(String name);
+
+  /// No description provided for @diagnosticsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the log.'**
+  String get diagnosticsSaveFailed;
+
+  /// No description provided for @diagnosticsFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Text File'**
+  String get diagnosticsFileType;
 }
 
 class _AppLocalizationsDelegate

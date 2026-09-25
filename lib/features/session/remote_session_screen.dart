@@ -656,6 +656,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         gatewayPassword: rdpExtras?.gatewayPassword,
       );
 
+      // For Diagnostics: what was asked for, never the credentials.
+      debugPrint(
+        'SESSIONOPEN ${_isVnc ? 'vnc' : 'rdp'} $_endpoint '
+        '${request.width}x${request.height} auth=${host.authMode.name}'
+        '${rdpExtras?.gateway == null ? '' : ' via gateway'}'
+        '${password.isEmpty ? ' no password' : ''}',
+      );
       final stream = _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
           : rdp.openRdpSession(request: request, textureId: id);
