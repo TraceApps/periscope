@@ -20,6 +20,7 @@ import 'downloads.dart';
 import 'local_browser.dart';
 import 'sftp_browser.dart';
 import '../lock/app_lock.dart';
+import '../../core/file_names.dart';
 
 /// Browses an SSH host's files over SFTP.
 ///
@@ -284,7 +285,7 @@ class _FilesScreenState extends State<FilesScreen> {
         },
       );
       await sink.close();
-      final where = await saveDownload(temp, entry.name);
+      final where = await saveDownload(temp, safeFileName(entry.name));
       transfer.finished = true;
       if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
@@ -297,17 +298,26 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   /// Copies a remote file or folder into the local folder [dir], never
-  /// replacing what is there.
-  Future<void> _copyToLocal(RemoteEntry entry, String dir) async {
+  /// replacing what is there. The server's names are made safe first: a
+  /// name like `../x` from it must not land outside [dir]. Links to folders
+  /// inside a copied folder are left out, since one pointing back up would
+  /// never end.
+  Future<void> _copyToLocal(
+    RemoteEntry entry,
+    String dir, {
+    int depth = 0,
+  }) async {
     final browser = _browser;
     final local = _local;
     if (browser == null || local == null) return;
-    final target = local.join(dir, LocalBrowser.freeName(dir, entry.name));
+    if (entry.isDirectory && (depth > 0 && entry.isLink || depth > 64)) return;
+    final name = safeFileName(entry.name);
+    final target = local.join(dir, LocalBrowser.freeName(dir, name));
     if (entry.isDirectory) {
       try {
         await Directory(target).create(recursive: true);
         for (final child in await browser.list(entry.path)) {
-          await _copyToLocal(child, target);
+          await _copyToLocal(child, target, depth: depth + 1);
         }
       } catch (e) {
         _toast(tr.filesDownloadFailed('$e'));
@@ -337,11 +347,17 @@ class _FilesScreenState extends State<FilesScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Copies a local file or folder into the remote folder [dir].
-  Future<void> _copyToRemote(RemoteEntry entry, String dir) async {
+  /// Copies a local file or folder into the remote folder [dir]. As with
+  /// downloads, links to folders inside a copied folder are left out.
+  Future<void> _copyToRemote(
+    RemoteEntry entry,
+    String dir, {
+    int depth = 0,
+  }) async {
     final browser = _browser;
     final local = _local;
     if (browser == null || local == null) return;
+    if (entry.isDirectory && (depth > 0 && entry.isLink || depth > 64)) return;
     final target = SftpBrowser.join(dir, entry.name);
     if (entry.isDirectory) {
       try {
@@ -351,7 +367,7 @@ class _FilesScreenState extends State<FilesScreen> {
           // Already there: files go into it.
         }
         for (final child in await local.list(entry.path)) {
-          await _copyToRemote(child, target);
+          await _copyToRemote(child, target, depth: depth + 1);
         }
       } catch (e) {
         _toast(tr.filesUploadFailed('$e'));
@@ -393,7 +409,10 @@ class _FilesScreenState extends State<FilesScreen> {
     if (picked.isEmpty || local == null) return;
     for (final f in picked) {
       await f.saveTo(
-        local.join(_localPath, LocalBrowser.freeName(_localPath, f.name)),
+        local.join(
+          _localPath,
+          LocalBrowser.freeName(_localPath, safeFileName(f.name)),
+        ),
       );
     }
     await _openLocal(_localPath);

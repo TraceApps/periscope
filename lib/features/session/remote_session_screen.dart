@@ -57,6 +57,7 @@ import '../transfer/transfer_folder.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../lock/app_lock.dart';
+import '../../core/file_names.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -831,7 +832,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (os != null) {
           unawaited(saveHostOs(AppScope.of(context), _host, os));
         }
-            case rust.BridgeEvent_FilesSupported(:final supported):
+      case rust.BridgeEvent_FilesSupported(:final supported):
         setState(() => _filesSupported = supported);
       case rust.BridgeEvent_RemoteFiles(:final files):
         setState(() {
@@ -1372,7 +1373,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         'rdp-send-${DateTime.now().millisecondsSinceEpoch}',
       ).create(recursive: true);
       final target =
-          '${staging.path}${Platform.pathSeparator}${f.name.isEmpty ? 'file' : f.name}';
+          '${staging.path}${Platform.pathSeparator}${safeFileName(f.name)}';
       await f.saveTo(target);
       paths.add(target);
     }

@@ -12,6 +12,7 @@ import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
 import '../lock/app_lock.dart';
 import 'transfer_folder.dart';
+import '../../core/file_names.dart';
 
 /// The transfer folder, from inside a session: what is in it, a way to add
 /// files for the remote to pick up, and a way to keep files it left there.
@@ -62,7 +63,9 @@ class _SharedFilesState extends State<_SharedFiles> {
     if (picked.isEmpty) return;
     setState(() => _busy = true);
     for (final f in picked) {
-      final target = File('${dir.path}${Platform.pathSeparator}${f.name}');
+      final target = File(
+        '${dir.path}${Platform.pathSeparator}${safeFileName(f.name)}',
+      );
       await target.writeAsBytes(await f.readAsBytes(), flush: true);
     }
     if (!mounted) return;
