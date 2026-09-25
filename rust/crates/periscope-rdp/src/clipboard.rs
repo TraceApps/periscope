@@ -265,6 +265,23 @@ impl CliprdrBackend for SessionClipboard {
 
     fn on_remote_copy(&mut self, available_formats: &[ClipboardFormat]) {
         let mut shared = self.shared.lock().unwrap();
+        let file_list = available_formats.iter().find(|f| {
+            f.name()
+                .is_some_and(|n| n.value() == ClipboardFormatName::FILE_LIST.value())
+        });
+        // Files: fetch the list (names and sizes only) so the UI can offer
+        // to save them; the contents wait until the user asks. Only the list:
+        // IronRDP matches each reply to the latest request, so asking for
+        // text as well would hand the list's reply to the text handler.
+        if let Some(f) = file_list {
+            shared.actions.push_back(ClipAction::Fetch(f.id()));
+            return;
+        }
+        if shared.remote_files.take().is_some() {
+            shared
+                .file_events
+                .push_back(FileClipEvent::RemoteFiles(Vec::new()));
+        }
         // Fetch text straight away rather than waiting for a paste, so the
         // local clipboard follows the remote one like a shared clipboard.
         if available_formats
@@ -274,22 +291,6 @@ impl CliprdrBackend for SessionClipboard {
             shared
                 .actions
                 .push_back(ClipAction::Fetch(ClipboardFormatId::CF_UNICODETEXT));
-        }
-        // Files: fetch the list (names and sizes only) so the UI can offer
-        // to save them. The contents wait until the user asks.
-        let file_list = available_formats.iter().find(|f| {
-            f.name()
-                .is_some_and(|n| n.value() == ClipboardFormatName::FILE_LIST.value())
-        });
-        match file_list {
-            Some(f) => shared.actions.push_back(ClipAction::Fetch(f.id())),
-            None => {
-                if shared.remote_files.take().is_some() {
-                    shared
-                        .file_events
-                        .push_back(FileClipEvent::RemoteFiles(Vec::new()));
-                }
-            }
         }
     }
 
@@ -364,6 +365,22 @@ mod tests {
         assert_eq!(
             shared.lock().unwrap().actions.pop_front(),
             Some(ClipAction::Fetch(ClipboardFormatId::CF_UNICODETEXT))
+        );
+    }
+
+    #[test]
+    fn a_copy_with_files_fetches_only_the_file_list() {
+        let (mut b, shared) = backend();
+        let list = ClipboardFormat::new(ClipboardFormatId::new(49_158))
+            .with_name(ClipboardFormatName::FILE_LIST);
+        b.on_remote_copy(&[
+            ClipboardFormat::new(ClipboardFormatId::CF_UNICODETEXT),
+            list,
+        ]);
+        let s = shared.lock().unwrap();
+        assert_eq!(
+            s.actions.iter().cloned().collect::<Vec<_>>(),
+            vec![ClipAction::Fetch(ClipboardFormatId::new(49_158))]
         );
     }
 
