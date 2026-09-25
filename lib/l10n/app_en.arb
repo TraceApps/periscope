@@ -344,6 +344,8 @@
   "sessionEditHost": "Edit Host",
   "sessionReconnect": "Reconnect",
   "sessionClosedByServer": "The connection was closed.",
+  "sessionEndedRemotely": "The session was ended on {host}.",
+  "@sessionEndedRemotely": {"placeholders": {"host": {"type": "String"}}},
   "sessionCertRejected": "Certificate not trusted. Nothing was sent to the server.",
   "sessionTouchTrackpad": "Touch Mode: Trackpad",
   "sessionTouchDirect": "Touch Mode: Direct",

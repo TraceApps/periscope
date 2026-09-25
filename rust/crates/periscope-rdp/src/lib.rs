@@ -464,6 +464,12 @@ pub fn run_session_with_audio<F, T>(
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
+/// How a session the server ended on purpose is reported, as opposed to a
+/// connection that failed: the app reconnects after a failure, never after
+/// these.
+pub const SERVER_ENDED: &str = "server ended the session";
+pub const SERVER_CLOSED: &str = "server closed the connection";
+
 /// When to nudge a connection that has not drawn anything yet, and how often.
 const NUDGE_AFTER: Duration = Duration::from_secs(2);
 const NUDGE_EVERY: Duration = Duration::from_secs(3);
@@ -923,6 +929,11 @@ where
             // A read timeout just gives the loop a chance to present.
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
             Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
+            // A clean close is the server's decision (someone ended the
+            // session there), not the network failing.
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Err(SERVER_CLOSED.to_owned());
+            }
             Err(e) => return Err(format!("read failed: {e}")),
         };
 
@@ -939,7 +950,7 @@ where
                     .map_err(|e| format!("write failed: {e}"))?,
                 ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
                 ActiveStageOutput::Terminate(reason) => {
-                    return Err(format!("server ended the session: {reason}"));
+                    return Err(format!("{SERVER_ENDED}: {reason}"));
                 }
                 ActiveStageOutput::DeactivateAll => {
                     // Servers without the graphics pipeline resize by tearing

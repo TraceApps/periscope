@@ -721,6 +721,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionClosedByServer => 'The connection was closed.';
 
   @override
+  String sessionEndedRemotely(String host) {
+    return 'The session was ended on $host.';
+  }
+
+  @override
   String get sessionCertRejected =>
       'Certificate not trusted. Nothing was sent to the server.';
 

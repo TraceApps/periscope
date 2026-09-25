@@ -361,6 +361,14 @@ impl ServerClipboard {
         }
     }
 
+    /// Ends the session from the server's side, as someone disconnecting it
+    /// there would.
+    fn quit(&self) {
+        if let Some(tx) = self.sender.lock().unwrap().as_ref() {
+            let _ = tx.send(ServerEvent::Quit("ended on the server".to_owned()));
+        }
+    }
+
     /// Acts as if someone copied files on the server.
     fn copy_files(&self) {
         self.send(ClipboardMessage::SendInitiateFileCopy(
@@ -872,6 +880,39 @@ fn a_desktop_that_waits_for_input_is_nudged_into_drawing() {
         .filter(|s| matches!(s, Seen::Move(..)))
         .count();
     assert!(moves >= 1, "the server saw no pointer move");
+}
+
+#[test]
+fn a_session_the_server_ends_says_so() {
+    let server = start_server("quit");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame"
+    );
+    server.clipboard.quit();
+    let updates = client.updates.clone();
+    assert!(
+        wait_for(Duration::from_secs(10), || updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u.starts_with("Disconnected("))),
+        "never disconnected: {:?}",
+        updates.lock().unwrap()
+    );
+    let end = updates
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|u| u.starts_with("Disconnected("))
+        .cloned()
+        .unwrap();
+    assert!(
+        end.contains(periscope_rdp::SERVER_CLOSED) || end.contains(periscope_rdp::SERVER_ENDED),
+        "reported as a failure, which the app would retry: {end}"
+    );
 }
 
 #[test]

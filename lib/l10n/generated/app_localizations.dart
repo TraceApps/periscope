@@ -1324,6 +1324,12 @@ abstract class AppLocalizations {
   /// **'The connection was closed.'**
   String get sessionClosedByServer;
 
+  /// No description provided for @sessionEndedRemotely.
+  ///
+  /// In en, this message translates to:
+  /// **'The session was ended on {host}.'**
+  String sessionEndedRemotely(String host);
+
   /// No description provided for @sessionCertRejected.
   ///
   /// In en, this message translates to:

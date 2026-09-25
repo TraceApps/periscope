@@ -518,6 +518,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// waits, when the setting allows. A session that never worked is not
   /// retried: the cause (a wrong password, a refused certificate) will not
   /// fix itself. Returns whether a retry was scheduled.
+  /// Whether the server ended the session deliberately, as the Rust side
+  /// reports it (`SERVER_ENDED`, `SERVER_CLOSED` in periscope-rdp).
+  static bool _endedOnPurpose(String? reason) =>
+      reason != null &&
+      (reason.startsWith('server ended the session') ||
+          reason.startsWith('server closed the connection'));
+
   bool _maybeReconnect(String why) {
     if (!mounted || !_wasLive || !AppScope.of(context).settings.autoReconnect) {
       return false;
@@ -845,7 +852,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         _clipPoll?.cancel();
         _clipPoll = null;
-        if (_maybeReconnect(reason ?? context.l10n.sessionClosedByServer)) {
+        // Ended on purpose over there (someone disconnected this session on
+        // the remote machine): coming straight back would undo their choice.
+        // Only a failed connection is retried.
+        final onPurpose = _endedOnPurpose(reason);
+        if (!onPurpose &&
+            _maybeReconnect(reason ?? context.l10n.sessionClosedByServer)) {
           return;
         }
         // Dropped by the server after the handshake but before anything was
@@ -864,6 +876,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ? context.l10n.sessionSignInRefused(
                   reason ?? context.l10n.sessionClosedByServer,
                 )
+              : onPurpose && _wasLive
+              ? context.l10n.sessionEndedRemotely(_host.label)
               : (reason == null
                     ? context.l10n.sessionClosedByServer
                     : describeNetworkError(
