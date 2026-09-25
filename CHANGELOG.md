@@ -31,6 +31,7 @@
 - The desktop resizes when a foldable folds or unfolds.
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
+- Android's own cloud backup no longer copies Periscope's data; **Backup and Restore** (always encrypted) is the way to move to a new phone.
 
 ### Fixed
 
