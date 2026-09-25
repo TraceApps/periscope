@@ -4552,6 +4552,42 @@ abstract class AppLocalizations {
   /// **'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.'**
   String get vncNeedsUsername;
 
+  /// No description provided for @editorSectionSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get editorSectionSystem;
+
+  /// No description provided for @editorSystemName.
+  ///
+  /// In en, this message translates to:
+  /// **'Operating System'**
+  String get editorSystemName;
+
+  /// No description provided for @editorSystemKernel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel'**
+  String get editorSystemKernel;
+
+  /// No description provided for @editorSystemArch.
+  ///
+  /// In en, this message translates to:
+  /// **'Architecture'**
+  String get editorSystemArch;
+
+  /// No description provided for @editorSystemFromSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked over SSH on {date}'**
+  String editorSystemFromSsh(String date);
+
+  /// No description provided for @editorSystemFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Going by what the server says about itself. A saved SSH login for this machine gives the full details.'**
+  String get editorSystemFromHint;
+
   /// No description provided for @editorVncUsernameHelper.
   ///
   /// In en, this message translates to:

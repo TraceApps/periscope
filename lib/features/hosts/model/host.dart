@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../tunnels/port_forward.dart';
 import '../../session/keyboard_layouts.dart';
+import 'host_os.dart';
 
 /// Protocols Periscope can open a session with.
 ///
@@ -84,6 +85,7 @@ class Host {
     this.gateway,
     this.gatewayUsername,
     this.favorite = false,
+    this.os,
   });
 
   final String id;
@@ -147,6 +149,9 @@ class Host {
   /// Starred: kept at the top of the list whatever the sort.
   final bool favorite;
 
+  /// What the machine runs, once found out (see os_detection.dart).
+  final HostOs? os;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -190,6 +195,7 @@ class Host {
     String? gatewayUsername,
     bool clearGatewayUsername = false,
     bool? favorite,
+    HostOs? os,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -225,6 +231,7 @@ class Host {
           ? null
           : (gatewayUsername ?? this.gatewayUsername),
       favorite: favorite ?? this.favorite,
+      os: os ?? this.os,
     );
   }
 
@@ -253,6 +260,7 @@ class Host {
     'gateway': gateway,
     'gatewayUsername': gatewayUsername,
     'favorite': favorite,
+    'os': os?.toJson(),
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -291,6 +299,7 @@ class Host {
       gateway: json['gateway'] as String?,
       gatewayUsername: json['gatewayUsername'] as String?,
       favorite: json['favorite'] as bool? ?? false,
+      os: HostOs.fromJson(json['os']),
     );
   }
 

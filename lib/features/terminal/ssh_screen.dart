@@ -20,6 +20,7 @@ import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_learning.dart';
 import 'terminal_folder.dart';
+import '../hosts/os_detection.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
@@ -99,6 +100,17 @@ class _SshScreenState extends State<SshScreen> {
     );
   }
 
+  /// Asks the machine what it runs, for its card and its settings.
+  Future<void> _learnOs(SSHClient client) async {
+    final scope = AppScope.of(context);
+    final os = await osOverSsh(client);
+    if (os == null || !mounted) return;
+    final host = scope.hosts.hosts
+        .where((h) => h.id == widget.host.id)
+        .firstOrNull;
+    if (host != null) await saveHostOs(scope, host, os);
+  }
+
   void _status(String s) {
     if (mounted) setState(() => _state = s);
   }
@@ -162,6 +174,7 @@ class _SshScreenState extends State<SshScreen> {
         _attach(shell);
         await scope.hosts.markConnected(host.id);
         unawaited(_learnMac(client));
+        unawaited(_learnOs(client));
         _status(tr.sshConnected);
         if (mounted) setState(() => _connected = true);
         unawaited(SessionKeepAlive.askForNotifications());

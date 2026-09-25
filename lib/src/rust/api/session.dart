@@ -101,6 +101,10 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.monitors({required List<BridgeMonitor> monitors}) =
       BridgeEvent_Monitors;
 
+  /// The protocol version a VNC server announced, for telling a Mac.
+  const factory BridgeEvent.serverVersion({required String version}) =
+      BridgeEvent_ServerVersion;
+
   /// Whether the server takes files over the clipboard (Windows does).
   const factory BridgeEvent.filesSupported({required bool supported}) =
       BridgeEvent_FilesSupported;

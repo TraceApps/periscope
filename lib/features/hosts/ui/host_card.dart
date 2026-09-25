@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
+import 'os_badge.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction {
@@ -238,6 +239,12 @@ class _HostCardState extends State<HostCard> {
                   top: Tk.s2,
                   child: _ProtocolBadge(protocol: host.protocol, onImage: true),
                 ),
+                if (host.os case final os?)
+                  Positioned(
+                    left: Tk.s2,
+                    bottom: Tk.s2,
+                    child: OsBadge(os: os),
+                  ),
               ],
             ),
           ),
@@ -309,15 +316,33 @@ class _HostCardState extends State<HostCard> {
               child: SizedBox(
                 width: 92,
                 height: 58,
-                child: HostPreview(
-                  host: host,
-                  image: widget.preview,
-                  small: true,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    HostPreview(host: host, image: widget.preview, small: true),
+                    if (host.os case final os?)
+                      Positioned(
+                        left: 3,
+                        bottom: 3,
+                        child: OsBadge(os: os, size: 18),
+                      ),
+                  ],
                 ),
               ),
             )
           else
-            _ProtocolTile(protocol: host.protocol),
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                _ProtocolTile(protocol: host.protocol),
+                if (host.os case final os?)
+                  Positioned(
+                    right: -4,
+                    bottom: -4,
+                    child: OsBadge(os: os, size: 18),
+                  ),
+              ],
+            ),
           const SizedBox(width: Tk.s3),
           Expanded(
             child: Column(

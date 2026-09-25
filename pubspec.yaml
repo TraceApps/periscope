@@ -60,6 +60,7 @@ dependencies:
   xml: ^7.0.1
   share_plus: ^13.3.0
   path: ^1.9.1
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -95,6 +96,8 @@ flutter:
   assets:
     - assets/fonts/Inter-OFL.txt
     - assets/fonts/JetBrainsMono-OFL.txt
+    # Operating system logos from Simple Icons (CC0), for host cards.
+    - assets/os/
 
   fonts:
     - family: Inter

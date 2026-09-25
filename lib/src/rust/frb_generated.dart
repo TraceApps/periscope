@@ -1546,16 +1546,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           monitors: dco_decode_list_bridge_monitor(raw[1]),
         );
       case 13:
-        return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
+        return BridgeEvent_ServerVersion(version: dco_decode_String(raw[1]));
       case 14:
+        return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
+      case 15:
         return BridgeEvent_RemoteFiles(
           files: dco_decode_list_bridge_remote_file(raw[1]),
         );
-      case 15:
+      case 16:
         return BridgeEvent_FileTransfer(
           progress: dco_decode_box_autoadd_bridge_transfer(raw[1]),
         );
-      case 16:
+      case 17:
         return BridgeEvent_Certificate(
           sha256: dco_decode_String(raw[1]),
           subject: dco_decode_String(raw[2]),
@@ -1934,15 +1936,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_monitors = sse_decode_list_bridge_monitor(deserializer);
         return BridgeEvent_Monitors(monitors: var_monitors);
       case 13:
+        var var_version = sse_decode_String(deserializer);
+        return BridgeEvent_ServerVersion(version: var_version);
+      case 14:
         var var_supported = sse_decode_bool(deserializer);
         return BridgeEvent_FilesSupported(supported: var_supported);
-      case 14:
+      case 15:
         var var_files = sse_decode_list_bridge_remote_file(deserializer);
         return BridgeEvent_RemoteFiles(files: var_files);
-      case 15:
+      case 16:
         var var_progress = sse_decode_box_autoadd_bridge_transfer(deserializer);
         return BridgeEvent_FileTransfer(progress: var_progress);
-      case 16:
+      case 17:
         var var_sha256 = sse_decode_String(deserializer);
         var var_subject = sse_decode_String(deserializer);
         var var_issuer = sse_decode_String(deserializer);
@@ -2424,14 +2429,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_Monitors(monitors: final monitors):
         sse_encode_i_32(12, serializer);
         sse_encode_list_bridge_monitor(monitors, serializer);
-      case BridgeEvent_FilesSupported(supported: final supported):
+      case BridgeEvent_ServerVersion(version: final version):
         sse_encode_i_32(13, serializer);
+        sse_encode_String(version, serializer);
+      case BridgeEvent_FilesSupported(supported: final supported):
+        sse_encode_i_32(14, serializer);
         sse_encode_bool(supported, serializer);
       case BridgeEvent_RemoteFiles(files: final files):
-        sse_encode_i_32(14, serializer);
+        sse_encode_i_32(15, serializer);
         sse_encode_list_bridge_remote_file(files, serializer);
       case BridgeEvent_FileTransfer(progress: final progress):
-        sse_encode_i_32(15, serializer);
+        sse_encode_i_32(16, serializer);
         sse_encode_box_autoadd_bridge_transfer(progress, serializer);
       case BridgeEvent_Certificate(
         sha256: final sha256,
@@ -2440,7 +2448,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         notAfter: final notAfter,
         previous: final previous,
       ):
-        sse_encode_i_32(16, serializer);
+        sse_encode_i_32(17, serializer);
         sse_encode_String(sha256, serializer);
         sse_encode_String(subject, serializer);
         sse_encode_String(issuer, serializer);

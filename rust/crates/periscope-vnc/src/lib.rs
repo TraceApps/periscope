@@ -15,14 +15,23 @@ use vnc::{ClientKeyEvent, ClientMouseEvent, PixelFormat, VncConnector, VncEvent,
 pub enum VncUpdate {
     Connecting,
     Authenticating,
-    Connected { width: u16, height: u16 },
+    Connected {
+        width: u16,
+        height: u16,
+    },
     FirstFrame,
-    Resized { width: u16, height: u16 },
+    Resized {
+        width: u16,
+        height: u16,
+    },
     Clipboard(String),
     Cursor(periscope_core::CursorUpdate),
     Bell,
     Disconnected(Option<String>),
     Error(String),
+    /// The protocol version the server announced ("RFB 003.889" is a Mac),
+    /// once signed in.
+    ServerVersion(String),
 }
 
 /// Input traveling the other way, from the UI to the server.
@@ -96,6 +105,7 @@ pub async fn run_session<F>(
     };
 
     on_update(VncUpdate::Authenticating);
+    let (tcp, version) = VersionTap::new(tcp);
 
     let password = config.credentials.password.clone();
     let mut connector = VncConnector::new(tcp)
@@ -156,6 +166,10 @@ pub async fn run_session<F>(
             return;
         }
     };
+
+    if let Some(v) = version.get() {
+        on_update(VncUpdate::ServerVersion(v));
+    }
 
     // RFB only sends updates the client asks for, so prime the pump before
     // entering the loop or nothing ever arrives.
@@ -272,6 +286,80 @@ pub async fn run_session<F>(
     }
 }
 
+/// Passes a stream through, keeping the first 12 bytes it reads: the
+/// server's protocol version line, which vnc-rs does not hand on.
+struct VersionTap<S> {
+    inner: S,
+    seen: Arc<std::sync::Mutex<Vec<u8>>>,
+}
+
+#[derive(Clone)]
+struct VersionSeen(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl VersionSeen {
+    fn get(&self) -> Option<String> {
+        let bytes = self.0.lock().unwrap();
+        (bytes.len() == 12).then(|| String::from_utf8_lossy(&bytes).trim().to_owned())
+    }
+}
+
+impl<S> VersionTap<S> {
+    fn new(inner: S) -> (Self, VersionSeen) {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::with_capacity(12)));
+        (
+            Self {
+                inner,
+                seen: seen.clone(),
+            },
+            VersionSeen(seen),
+        )
+    }
+}
+
+impl<S: tokio::io::AsyncRead + Unpin> tokio::io::AsyncRead for VersionTap<S> {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        let before = buf.filled().len();
+        let result = std::pin::Pin::new(&mut self.inner).poll_read(cx, buf);
+        if result.is_ready() {
+            let mut seen = self.seen.lock().unwrap();
+            if seen.len() < 12 {
+                let fresh = &buf.filled()[before..];
+                let take = (12 - seen.len()).min(fresh.len());
+                seen.extend_from_slice(&fresh[..take]);
+            }
+        }
+        result
+    }
+}
+
+impl<S: tokio::io::AsyncWrite + Unpin> tokio::io::AsyncWrite for VersionTap<S> {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.inner).poll_write(cx, buf)
+    }
+
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
 /// The Tight quality and compression levels to ask for, by preset. Without
 /// a quality level Tight servers never use JPEG, and a desktop with photos
 /// or video on it crawls over anything slower than a LAN. Best stays
@@ -307,6 +395,20 @@ pub const WIRE_FORMAT_IS_RGBA: bool = true;
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn the_version_tap_keeps_the_first_line() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut server, client) = tokio::io::duplex(64);
+        let (mut tap, seen) = super::VersionTap::new(client);
+        server.write_all(b"RFB 003.889\nmore").await.unwrap();
+        let mut buf = [0u8; 5];
+        tap.read_exact(&mut buf).await.unwrap();
+        assert_eq!(seen.get(), None, "only part of it read so far");
+        let mut rest = [0u8; 11];
+        tap.read_exact(&mut rest).await.unwrap();
+        assert_eq!(seen.get().as_deref(), Some("RFB 003.889"));
+    }
+
     #[test]
     fn requests_rgba_from_the_server() {
         let f = vnc::PixelFormat::rgba();

@@ -12,6 +12,8 @@ import '../model/host.dart';
 import 'host_card.dart';
 import '../../session/keyboard_layouts.dart';
 import '../../session/layout_names.dart';
+import '../model/host_os.dart';
+import 'os_badge.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -603,25 +605,31 @@ class _HostEditorState extends State<_HostEditor> {
         onChanged: (t) => setState(() => _tags = t),
       ),
 
+      if (widget.existing?.os case final os?) ...<Widget>[
+        _Section(title: l.editorSectionSystem),
+        _SystemInfo(os: os),
+      ],
+
       if (!ssh) ...<Widget>[
         _Section(title: l.editorSectionOverrides),
         Text(l.editorOverridesBody, style: small),
         const SizedBox(height: Tk.s3),
+        // VNC too: it picks how much JPEG a Tight server may use.
+        _Override<QualityPreset>(
+          icon: Icons.high_quality_outlined,
+          label: l.settingsQuality,
+          value: _quality,
+          appValue: settings.quality,
+          options: <QualityPreset, String>{
+            QualityPreset.auto: l.commonAutomatic,
+            QualityPreset.best: l.settingsQualityBest,
+            QualityPreset.balanced: l.settingsQualityBalanced,
+            QualityPreset.bandwidth: l.settingsQualityBandwidth,
+          },
+          onChanged: (v) => setState(() => _quality = v),
+        ),
+        const SizedBox(height: Tk.s3),
         if (rdp) ...<Widget>[
-          _Override<QualityPreset>(
-            icon: Icons.high_quality_outlined,
-            label: l.settingsQuality,
-            value: _quality,
-            appValue: settings.quality,
-            options: <QualityPreset, String>{
-              QualityPreset.auto: l.commonAutomatic,
-              QualityPreset.best: l.settingsQualityBest,
-              QualityPreset.balanced: l.settingsQualityBalanced,
-              QualityPreset.bandwidth: l.settingsQualityBandwidth,
-            },
-            onChanged: (v) => setState(() => _quality = v),
-          ),
-          const SizedBox(height: Tk.s3),
           _Override<bool>(
             icon: Icons.volume_up_outlined,
             label: l.settingsPlayAudio,
@@ -700,6 +708,63 @@ String authModeLabel(AuthMode m, AppLocalizations l) => switch (m) {
 
 /// A section heading, with the room above it that separates it from the
 /// section before.
+/// What the host runs, as found out (see os_detection.dart). Read-only.
+class _SystemInfo extends StatelessWidget {
+  const _SystemInfo({required this.os});
+
+  final HostOs os;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.only(bottom: Tk.s1),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: t.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
+          Expanded(child: SelectableText(value, style: t.bodyMedium)),
+        ],
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        OsBadge(os: os, size: 40),
+        const SizedBox(width: Tk.s4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              row(l.editorSystemName, os.name),
+              if (os.kernel case final k?) row(l.editorSystemKernel, k),
+              if (os.arch case final a?) row(l.editorSystemArch, a),
+              const SizedBox(height: Tk.s1),
+              Text(
+                os.source == OsSource.ssh
+                    ? l.editorSystemFromSsh(
+                        MaterialLocalizations.of(context)
+                            .formatMediumDate(os.checked),
+                      )
+                    : l.editorSystemFromHint,
+                style: t.bodySmall?.copyWith(color: c.textFaint),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Section extends StatelessWidget {
   const _Section({required this.title});
 

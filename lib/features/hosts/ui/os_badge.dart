@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../model/host_os.dart';
+
+/// A logo for an os-release `ID` (or `windows`, `macos`...): the Simple
+/// Icons file under assets/os/ and its brand color. Anything not here is
+/// shown as Linux's penguin, or as a generic computer for non-Linux systems.
+const Map<String, (String, int)> _logos = <String, (String, int)>{
+  'arch': ('archlinux', 0xFF1793D1),
+  'archarm': ('archlinux', 0xFF1793D1),
+  'ubuntu': ('ubuntu', 0xFFE95420),
+  'kubuntu': ('kubuntu', 0xFF0079C1),
+  'debian': ('debian', 0xFFA81D33),
+  'fedora': ('fedora', 0xFF51A2DA),
+  'linuxmint': ('linuxmint', 0xFF86BE43),
+  'pop': ('popos', 0xFF48B9C7),
+  'opensuse': ('opensuse', 0xFF73BA25),
+  'opensuse-leap': ('opensuse', 0xFF73BA25),
+  'opensuse-tumbleweed': ('opensuse', 0xFF73BA25),
+  'opensuse-microos': ('opensuse', 0xFF73BA25),
+  'manjaro': ('manjaro', 0xFF35BFA4),
+  'manjaro-arm': ('manjaro', 0xFF35BFA4),
+  'endeavouros': ('endeavouros', 0xFF7F7FFF),
+  'raspbian': ('raspberrypi', 0xFFA22846),
+  'kali': ('kalilinux', 0xFF557C94),
+  'gentoo': ('gentoo', 0xFF54487A),
+  'nixos': ('nixos', 0xFF5277C3),
+  'alpine': ('alpinelinux', 0xFF0D597F),
+  'rhel': ('redhat', 0xFFEE0000),
+  'centos': ('centos', 0xFF262577),
+  'rocky': ('rockylinux', 0xFF10B981),
+  'almalinux': ('almalinux', 0xFF1A1A1A),
+  'elementary': ('elementary', 0xFF64BAFF),
+  'zorin': ('zorin', 0xFF15A6F0),
+  'deepin': ('deepin', 0xFF007CFF),
+  'void': ('voidlinux', 0xFF478061),
+  'garuda': ('garudalinux', 0xFF8839EF),
+  'cachyos': ('cachyos', 0xFF00AA88),
+  'steamos': ('steam', 0xFF1A1A1A),
+  'slackware': ('slackware', 0xFF1A1A1A),
+  'unraid': ('unraid', 0xFFF15A2C),
+  'unraid-os': ('unraid', 0xFFF15A2C),
+  'truenas': ('truenas', 0xFF0095D5),
+  'openwrt': ('openwrt', 0xFF00B5E2),
+  'freebsd': ('freebsd', 0xFFAB2B28),
+  'openbsd': ('openbsd', 0xFFB8961F),
+  'macos': ('apple', 0xFF1A1A1A),
+  'linux': ('linux', 0xFF1A1A1A),
+};
+
+/// A small round logo for what a host runs, with its name on hover or long
+/// press. Drawn on white so every brand color reads on any preview.
+class OsBadge extends StatelessWidget {
+  const OsBadge({required this.os, this.size = 26, super.key});
+
+  final HostOs os;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final inner = size * 0.62;
+    final Widget logo;
+    final known = _logos[os.id];
+    if (os.id == 'windows') {
+      // Simple Icons carries no Microsoft logos; Material's window is close
+      // enough to say Windows without using theirs.
+      logo = Icon(Icons.window, size: inner, color: const Color(0xFF0078D4));
+    } else if (known != null) {
+      logo = SvgPicture.asset(
+        'assets/os/${known.$1}.svg',
+        width: inner,
+        height: inner,
+        colorFilter: ColorFilter.mode(Color(known.$2), BlendMode.srcIn),
+      );
+    } else {
+      // An unknown distro is still Linux as long as the kernel says so.
+      final linux = (os.kernel ?? '').startsWith('Linux');
+      logo = linux
+          ? SvgPicture.asset(
+              'assets/os/linux.svg',
+              width: inner,
+              height: inner,
+              colorFilter: const ColorFilter.mode(
+                Color(0xFF1A1A1A),
+                BlendMode.srcIn,
+              ),
+            )
+          : Icon(Icons.computer_outlined, size: inner, color: Colors.black87);
+    }
+    return Tooltip(
+      message: os.name,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: logo,
+      ),
+    );
+  }
+}

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../files/files_host.dart';
+import '../os_detection.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -110,8 +111,11 @@ class _HostsScreenState extends State<HostsScreen> {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    for (final host in scope.hosts.hosts) {
-      if (host.canWake || results[host.id] != Reachability.reachable) continue;
+    for (final host in scope.hosts.hosts.toList()) {
+      if (results[host.id] != Reachability.reachable) continue;
+      // And what it runs, for the logo on its card.
+      await learnOsQuietly(scope, host);
+      if (host.canWake || !mounted) continue;
       final learned = await learnMacQuietly(scope, host);
       if (learned == null || !mounted) continue;
       messenger.showSnackBar(

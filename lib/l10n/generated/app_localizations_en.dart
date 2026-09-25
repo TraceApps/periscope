@@ -2656,6 +2656,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.';
 
   @override
+  String get editorSectionSystem => 'System';
+
+  @override
+  String get editorSystemName => 'Operating System';
+
+  @override
+  String get editorSystemKernel => 'Kernel';
+
+  @override
+  String get editorSystemArch => 'Architecture';
+
+  @override
+  String editorSystemFromSsh(String date) {
+    return 'Checked over SSH on $date';
+  }
+
+  @override
+  String get editorSystemFromHint =>
+      'Going by what the server says about itself. A saved SSH login for this machine gives the full details.';
+
+  @override
   String get editorVncUsernameHelper =>
       'For a Mac, its username. Leave empty for a VNC password.';
 

@@ -35,6 +35,7 @@ fn to_bridge(update: VncUpdate) -> BridgeEvent {
         VncUpdate::Bell => BridgeEvent::Bell,
         VncUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         VncUpdate::Error(message) => BridgeEvent::Error { message },
+        VncUpdate::ServerVersion(version) => BridgeEvent::ServerVersion { version },
     }
 }
 

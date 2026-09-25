@@ -46,6 +46,8 @@ import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
 import '../files/files_host.dart';
 import '../files/files_screen.dart';
+import '../hosts/model/host_os.dart';
+import '../hosts/os_detection.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import '../wake/mac_learning.dart';
@@ -822,7 +824,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _clip.remoteChanged(text);
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
-      case rust.BridgeEvent_FilesSupported(:final supported):
+      case rust.BridgeEvent_ServerVersion(:final version):
+        // A Mac says so in its protocol version; worth a logo until SSH
+        // can say more.
+        final os = osFromRfbVersion(version);
+        if (os != null) {
+          unawaited(saveHostOs(AppScope.of(context), _host, os));
+        }
+            case rust.BridgeEvent_FilesSupported(:final supported):
         setState(() => _filesSupported = supported);
       case rust.BridgeEvent_RemoteFiles(:final files):
         setState(() {

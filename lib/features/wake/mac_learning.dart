@@ -114,7 +114,7 @@ Future<String?> _askRelays(AppScope scope, Host host, MacFinder finder) async {
       await _resolve(host.address);
   final address = host.address.trim().toLowerCase();
   for (final relay in macRelayCandidates(scope.hosts.hosts, host, ip)) {
-    final client = await _openQuietly(scope, relay);
+    final client = await openSshQuietly(scope, relay);
     if (client == null) continue;
     try {
       final mac = relay.address.trim().toLowerCase() == address
@@ -157,7 +157,9 @@ Future<String?> findMacFor(
   }
 }
 
-Future<SSHClient?> _openQuietly(AppScope scope, Host relay) async {
+/// Opens [host] over SSH only if that needs nothing from the user: stored
+/// credentials and an already-trusted host key. Null otherwise.
+Future<SSHClient?> openSshQuietly(AppScope scope, Host relay) async {
   final username = relay.username;
   if (username == null || username.isEmpty) return null;
   try {

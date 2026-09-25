@@ -1,0 +1,131 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../app/app_scope.dart';
+import '../wake/mac_learning.dart';
+import 'model/host.dart';
+import 'model/host_os.dart';
+
+/// How long an OS found over SSH stands before it is checked again, for
+/// the upgrades and kernel updates that change it.
+const Duration _recheckAfter = Duration(days: 7);
+
+/// Hosts already asked about this run, so an unreachable answer isn't
+/// retried on every refresh of the host list.
+final Set<String> _tried = <String>{};
+
+/// Asks an SSH connection what the machine runs: `os-release`, `uname` and
+/// `sw_vers` on anything POSIX, `ver` on Windows.
+Future<HostOs?> osOverSsh(SSHClient client) async {
+  Future<String?> run(String command) async {
+    try {
+      final out = await client.run(command).timeout(const Duration(seconds: 5));
+      return utf8.decode(out, allowMalformed: true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final posix = await run(osProbeCommand);
+  final os = posix == null ? null : parseOsProbe(posix);
+  if (os != null) return os;
+  final ver = await run('cmd /c ver');
+  return ver == null ? null : parseWindowsVer(ver);
+}
+
+/// The first line an SSH server sends, before any sign-in.
+@visibleForTesting
+Future<String?> readSshBanner(String address, int port) async {
+  Socket? socket;
+  try {
+    socket = await Socket.connect(
+      address,
+      port,
+      timeout: const Duration(seconds: 2),
+    );
+    final bytes = <int>[];
+    await for (final chunk in socket.timeout(const Duration(seconds: 2))) {
+      bytes.addAll(chunk);
+      final nl = bytes.indexOf(10);
+      if (nl >= 0 || bytes.length > 255) {
+        return latin1.decode(bytes.sublist(0, nl < 0 ? bytes.length : nl));
+      }
+    }
+    return null;
+  } catch (_) {
+    return null;
+  } finally {
+    socket?.destroy();
+  }
+}
+
+/// Saves [os] to [host], and to the other saved hosts for the same machine,
+/// unless what they have came from a better source.
+Future<void> saveHostOs(AppScope scope, Host host, HostOs os) async {
+  final address = host.address.trim().toLowerCase();
+  for (final h in scope.hosts.hosts.toList()) {
+    final same =
+        h.id == host.id ||
+        (h.address.trim().toLowerCase() == address &&
+            h.jumpHostId == host.jumpHostId);
+    if (!same) continue;
+    final current = h.os;
+    if (current != null && !current.supersededBy(os)) continue;
+    if (current == os &&
+        DateTime.now().difference(current!.checked) < const Duration(days: 1)) {
+      continue;
+    }
+    await scope.hosts.update(h.copyWith(os: os));
+  }
+}
+
+/// Finds out what [host] runs without asking the user anything: over SSH
+/// when there is a way in that needs nothing (the host itself, or a saved
+/// SSH host for the same machine, with stored credentials and a trusted
+/// key), otherwise from the SSH banner on port 22. Quietly does nothing when
+/// neither works.
+Future<void> learnOsQuietly(AppScope scope, Host host) async {
+  final known = host.os;
+  if (known != null &&
+      known.source == OsSource.ssh &&
+      DateTime.now().difference(known.checked) < _recheckAfter) {
+    return;
+  }
+  if (!_tried.add('${host.id}@${host.address}')) return;
+
+  final address = host.address.trim().toLowerCase();
+  final viaSsh = <Host>[
+    if (host.protocol == Protocol.ssh) host,
+    ...scope.hosts.hosts.where(
+      (h) =>
+          h.protocol == Protocol.ssh &&
+          h.id != host.id &&
+          h.jumpHostId == null &&
+          h.address.trim().toLowerCase() == address,
+    ),
+  ].where((h) => h.jumpHostId == null);
+  for (final candidate in viaSsh) {
+    final client = await openSshQuietly(scope, candidate);
+    if (client == null) continue;
+    try {
+      final os = await osOverSsh(client);
+      if (os != null) {
+        await saveHostOs(scope, host, os);
+        return;
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  // Tunneled hosts are not reachable from here directly.
+  if (known != null || host.jumpHostId != null) return;
+  final sshPort = host.protocol == Protocol.ssh ? host.port : 22;
+  final banner = await readSshBanner(host.address, sshPort);
+  final hint = banner == null ? null : osFromSshBanner(banner);
+  if (hint != null) await saveHostOs(scope, host, hint);
+}

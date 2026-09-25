@@ -205,6 +205,10 @@ pub enum BridgeEvent {
     Monitors {
         monitors: Vec<BridgeMonitor>,
     },
+    /// The protocol version a VNC server announced, for telling a Mac.
+    ServerVersion {
+        version: String,
+    },
     /// Whether the server takes files over the clipboard (Windows does).
     FilesSupported {
         supported: bool,
