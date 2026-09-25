@@ -1,0 +1,71 @@
+# Remote Desktop (RDP)
+
+RDP reaches **Windows** (Pro, Enterprise and Server editions have the
+server built in) and **Linux with KDE Plasma**, whose built-in Remote Desktop
+(krdp) speaks RDP too. Periscope uses H.264 and RemoteFX, so the desktop
+stays smooth and sharp even over mobile data.
+
+## Signing in
+
+- **Authentication** in Edit Host: leave it on **Automatic** unless the
+  server refuses. Most Windows machines need **NLA / CredSSP**; KDE hosts
+  need **TLS Only**.
+- **Certificates**: the first time you connect, Periscope shows the server's
+  certificate fingerprint and asks whether to trust it. If it ever changes,
+  Periscope warns you before sending your password. Trusted certificates are
+  listed under **Settings > Security**.
+
+## The desktop
+
+- **Resolution**: **Match This Device** sizes the desktop to your screen and
+  follows it when you rotate, resize the window, or fold and unfold a
+  foldable. Or pick a fixed size. KDE hosts always use their own screen size.
+- **Scaling** (Settings > Remote Desktop): **Fit** shows the whole desktop,
+  **Fill** fills the screen and pans, **Actual Size** is sharpest for text.
+  Pinch to zoom any time.
+- **Monitors**: a machine with several screens can be shown all at once or
+  one at a time from the toolbar's **Monitors** button.
+- **Quality**: **Automatic**, **Best**, **Balanced** or **Low Bandwidth**,
+  app-wide or per host.
+
+Tap the handle at the top of the screen to bring back the toolbar. Its menu
+has **Send Ctrl+Alt+Del**, **Type Clipboard Text** (for login screens and
+password prompts that won't take a paste), **Send Files**, **Browse Files**,
+**Shared Files**, **Save Screenshot** and session info.
+
+## Sound, microphone and clipboard
+
+- **Play Remote Audio** brings the remote's sound to this device.
+- **Send Microphone** lets the remote hear this device's microphone, for
+  calls on the remote machine. Android asks for permission the first time.
+- **Share Clipboard** keeps text in step both ways: copy on one side, paste
+  on the other.
+
+All three can be set app-wide or per host.
+
+## Files
+
+With Windows, **files copy and paste like text**:
+
+- **From the remote**: copy files in Explorer, and a card offers to
+  **Save** them. On a phone they go to **Downloads** (folders included); on a
+  computer, to Periscope's folder in Downloads.
+- **To the remote**: choose **Send Files** from the session menu, pick the
+  files, then paste in Explorer, or tap **Paste Now** to send Ctrl+V.
+
+KDE's krdp shares text only. See [Files](files.md) for the other ways,
+including a folder the remote sees as a drive (**Share a Folder**) and the
+SFTP file browser.
+
+## Remote Desktop Gateway
+
+For machines behind a Remote Desktop Gateway (common at work), fill in the
+**Remote Desktop Gateway** section of Edit Host: its address, and its account
+if different from the host's.
+
+## Keyboard
+
+Keys go to the remote as the keys they are, so shortcuts and games work.
+Set **Remote Keyboard Layout** (app-wide or per host) to the layout the
+remote machine uses, so symbols come out right. See
+[Touch, keyboard and mouse](input.md).

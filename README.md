@@ -4,6 +4,9 @@ A remote access client for Android, Linux and Windows. RDP, VNC, SSH and
 Wake-on-LAN in one place, built to be fast, legible and honest about what it is
 doing.
 
+**How to use it:** the user guide is in [`docs/`](docs/index.md) (an MkDocs
+site; `mkdocs serve` previews it).
+
 ## Status
 
 Early, but every protocol works end to end with keyboard and mouse input.
@@ -15,12 +18,17 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | SSH terminal with host key verification | Working |
 | SSH keys: generate, import, install on host | Working |
 | SFTP file browser: upload, download, rename, delete | Working |
+| Two-pane file browser on wide screens; Files from RDP and VNC hosts | Working |
+| RDP clipboard files, both directions | Working against IronRDP's server; untested against Windows |
+| Operating system detection and logos | Working (SSH, SSH banner, VNC version) |
+| Diagnostic logging, shared, copied or saved | Working |
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
 | Several sessions at once, as tabs | Working |
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
-| VNC | Working (Tight, ZRLE, CopyRect, Raw) |
+| VNC | Working (Tight with JPEG by quality, ZRLE, CopyRect, Raw) |
+| VNC sign-in with a Mac's own account (Apple Remote Desktop auth) | Written; tested against a simulated Mac only |
 | RDP | Working (EGFX: RemoteFX Progressive, H.264 AVC420, planar, ClearCodec; keyboard, mouse, wheel) |
 | Clipboard sharing (text, both directions, VNC and RDP) | Working |
 | Remote pointer shapes (VNC and RDP) | Working |
@@ -41,7 +49,7 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | RDP microphone | Written; untested against Windows |
 | Remote Desktop Gateway | Written; untested against a gateway |
 | Foldable and tablet layouts | Working |
-| In-app updates | Working: APK on Android, AppImage on Linux, zip on Windows |
+| In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows |
 
 ## Architecture
 

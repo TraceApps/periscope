@@ -1,0 +1,77 @@
+# Adding hosts
+
+A **host** is one way into one machine: its address, the protocol (RDP, VNC
+or SSH), the port, and how to sign in. One computer often has more than one,
+such as RDP for its desktop and SSH for a terminal; Periscope knows they're
+the same machine when the address matches, and shares what it learns (the
+MAC address for waking it, what it runs) between them.
+
+## Add a host
+
+Tap **+** on the Hosts screen and fill in:
+
+- **Protocol**: RDP, VNC or SSH. The port fills in with the usual one (3389,
+  5900, 22); change it if the server listens elsewhere.
+- **Address**: a hostname, an IP address, or a Tailscale name.
+- **Username and password**: optional. Anything left empty is asked for when
+  you connect. Passwords are kept in the system keychain, never in a file.
+- **Tags**: group hosts ("Home", "Work") to filter by them.
+
+The **This Host Only** section overrides app-wide settings, such as picture
+quality or the remote keyboard layout, for this host alone.
+
+## Quick Connect
+
+To connect without saving anything, type an address in the search bar at
+the top of the Hosts screen and choose **Connect to** it.
+
+## Find Hosts
+
+**Find Hosts** (on an empty host list, and under **Settings > About**) looks
+for SSH, RDP and VNC servers:
+
+- **This Network** scans the network you're on.
+- **Tailnet** lists your Tailscale devices, from the Tailscale client on a
+  computer, or through a Tailscale API access token on a phone.
+
+Tap **Add** next to one to start a host from it.
+
+## Import from other apps
+
+Periscope reads:
+
+- **`.rdp` files** from Windows' Remote Desktop and most RDP apps. On a
+  phone, opening a `.rdp` file offers it to Periscope.
+- **Remmina** profiles. On Linux, Periscope also finds the ones in Remmina's
+  own folder.
+- **aRDP and bVNC** exports (their settings XML).
+
+Import shows what it found before adding anything, and skips hosts you
+already have.
+
+## The host list
+
+- **Previews** show each desktop as you last saw it, with a dot for whether
+  the machine is online, asleep or unreachable.
+- **What it runs**: once Periscope knows a machine's operating system, its
+  logo sits in the corner of the card, and **Edit Host > System** shows the
+  details (name, version, kernel and architecture). Periscope finds this out
+  over SSH when there's a saved login for the machine, and otherwise from
+  what the server says about itself.
+- **Favorites** stay at the top. Sort by recent use, name, status or when
+  added.
+- **A card's menu** (the ⋮ button, or right-click on a computer) has
+  everything else: Wake-on-LAN, Browse Files, port forwards, duplicate,
+  favorite, delete, and **Add to Home Screen** on Android. Long-press a card
+  to edit it.
+
+On Android, the app icon's shortcuts list your recent hosts, and a Quick
+Settings tile wakes a machine.
+
+## Sessions
+
+Each connection opens in a tab, so you can have several machines open and
+switch between them. Sessions stay connected while you use other apps; a
+notification shows what's open, with **Disconnect All**. If a connection
+drops, Periscope reconnects on its own (**Settings > Connections >
+Reconnect Automatically**).

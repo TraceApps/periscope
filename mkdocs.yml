@@ -1,0 +1,79 @@
+site_name: Periscope
+site_description: >-
+  Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and
+  Wake-on-LAN, on Android, Linux and Windows.
+# site_url is set once the docs have a home (the repository is private).
+repo_url: https://github.com/thebigjoe1/periscope
+repo_name: thebigjoe1/periscope
+edit_uri: edit/dev/docs/
+copyright: Periscope is free software under the GNU AGPL-3.0 license.
+
+theme:
+  name: material
+  logo: assets/periscope.png
+  favicon: assets/periscope.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install: install.md
+      - Adding hosts: hosts.md
+      - Updates: updates.md
+  - Connecting:
+      - Remote Desktop (RDP): rdp.md
+      - VNC and Macs: vnc.md
+      - SSH terminal: ssh.md
+      - Touch, keyboard and mouse: input.md
+  - Features:
+      - Files: files.md
+      - Wake-on-LAN: wake.md
+      - Security and backups: security.md
+  - Help:
+      - Troubleshooting: troubleshooting.md

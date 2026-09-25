@@ -1,0 +1,53 @@
+# SSH terminal
+
+SSH hosts open a full terminal: colors, mouse support for programs like
+`htop` and `vim`, and a scrollback you can pinch to resize (the size sticks).
+
+## Signing in with a key
+
+Keys sign you in without a password and can't be guessed. Under
+**Settings > Security > SSH Keys**:
+
+- **Generate Key** makes a new one on this device, or **Import Key** brings
+  in one you have (a passphrase is asked once, then the keychain keeps it).
+- **Install on Host** adds the public key to a host's `authorized_keys` for
+  you, or **Copy Public Key** to add it yourself.
+
+Then pick the key in the host's settings. Periscope offers it first and falls
+back to the password.
+
+The first time you connect, Periscope shows the server's host key fingerprint
+to check and trust. A changed key is flagged loudly. Trusted keys are under
+**Settings > Security**.
+
+## The key bar
+
+A bar above the keyboard has Esc, Tab, sticky **Ctrl** and **Alt**, arrows
+and common symbols. It hides itself when a hardware keyboard is connected.
+
+## Snippets
+
+Save commands you type often under **Settings > Terminal > Snippets**, then
+send one from the terminal's lightning button.
+
+## Files
+
+The folder button in the terminal opens the [file browser](files.md) at the
+folder you're in.
+
+## Port forwards
+
+From a host's menu, **Port Forwards** sets up tunnels that run while the host
+is connected:
+
+| Kind | Like | What it does |
+| --- | --- | --- |
+| Local | `ssh -L` | A port on this device reaches something from the server's side |
+| Remote | `ssh -R` | A port on the server reaches something on this side |
+| SOCKS | `ssh -D` | A proxy on this device that goes out through the server |
+
+## Reaching desktops through SSH
+
+An RDP or VNC host can connect **through an SSH host** (set it in Edit Host
+under Network), for servers that only listen on localhost or sit behind a
+bastion.

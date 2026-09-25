@@ -1,0 +1,59 @@
+# Files
+
+Periscope moves files three ways. Which to use depends on the machine:
+
+| | Works with | Best for |
+| --- | --- | --- |
+| [File browser](#file-browser) | Anything with SSH: Linux, Macs, Windows with OpenSSH | Browsing, and moving lots of files |
+| [Copy and paste](#copy-and-paste-over-rdp) | Windows over RDP | A few files, right from the desktop |
+| [Shared folder](#shared-folder) | Windows over RDP | A folder the remote sees as a drive |
+
+## File browser
+
+**Browse Files** is in every host's menu, in the RDP and VNC session menu,
+and on the terminal's toolbar. It connects over SFTP (part of SSH), so the
+machine needs SSH turned on:
+
+- **Linux**: install and start OpenSSH (`sshd`).
+- **Mac**: System Settings > General > Sharing > **Remote Login**.
+- **Windows**: Settings > System > Optional features > **OpenSSH Server**.
+
+For an RDP or VNC host, Periscope uses a saved SSH host for the same
+machine if there is one, and otherwise the same address on port 22 with the
+host's own username and password.
+
+**On a phone** you see the remote's files. Tap a file to save it to
+**Downloads**; **Upload Files** sends files from the phone. Rename, delete
+and new folders are in each file's menu.
+
+**On a wide screen** (an unfolded foldable, a tablet, a computer) this
+device's files sit beside the remote's, like FileZilla. Tap a file, or drag
+it across, to copy it to the folder open on the other side; folders copy
+with everything in them. Copies never overwrite: a name that's taken gets a
+number. On a phone or tablet, "this device" is Periscope's own folder; use
+**+** to bring files in and **Save to Downloads** to take them out.
+
+Opened from a terminal, the browser starts in the folder the terminal is in.
+
+## Copy and paste over RDP
+
+With a **Windows** machine, files copy and paste like text:
+
+- **Remote to here**: copy files or folders in Explorer. A card appears
+  saying what was copied; tap **Save**. On a phone they go to **Downloads**,
+  keeping folders; on a computer, to Periscope's folder in Downloads.
+- **Here to remote**: choose **Send Files** in the session menu and pick the
+  files. Then paste where you want them in Explorer (Ctrl+V), or tap
+  **Paste Now**.
+
+KDE's Remote Desktop shares text only, and VNC has no file transfer; use the
+file browser for those.
+
+## Shared folder
+
+**Share a Folder** (Settings > Remote Desktop, or per host) shows a folder
+from this device to a Windows remote as a drive: it appears under This PC as
+*Periscope on (your device)*, and at `\\tsclient\Periscope`. Files go in and
+out through **Shared Files** in the session menu. On a computer the folder
+is Periscope's folder in Downloads unless you choose another. (Periscope
+on Windows can't share a folder yet.)
