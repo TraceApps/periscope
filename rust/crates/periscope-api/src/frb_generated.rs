@@ -1451,30 +1451,36 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 };
             }
             13 => {
+                let mut var_platform = <String>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::ServerPlatform {
+                    platform: var_platform,
+                };
+            }
+            14 => {
                 let mut var_version = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::ServerVersion {
                     version: var_version,
                 };
             }
-            14 => {
+            15 => {
                 let mut var_supported = <bool>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::FilesSupported {
                     supported: var_supported,
                 };
             }
-            15 => {
+            16 => {
                 let mut var_files =
                     <Vec<crate::api::session::BridgeRemoteFile>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::RemoteFiles { files: var_files };
             }
-            16 => {
+            17 => {
                 let mut var_progress =
                     <crate::api::session::BridgeTransfer>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::FileTransfer {
                     progress: var_progress,
                 };
             }
-            17 => {
+            18 => {
                 let mut var_sha256 = <String>::sse_decode(deserializer);
                 let mut var_subject = <String>::sse_decode(deserializer);
                 let mut var_issuer = <String>::sse_decode(deserializer);
@@ -1986,17 +1992,20 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::Monitors { monitors } => {
                 [12.into_dart(), monitors.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::ServerPlatform { platform } => {
+                [13.into_dart(), platform.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::ServerVersion { version } => {
-                [13.into_dart(), version.into_into_dart().into_dart()].into_dart()
+                [14.into_dart(), version.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::FilesSupported { supported } => {
-                [14.into_dart(), supported.into_into_dart().into_dart()].into_dart()
+                [15.into_dart(), supported.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::RemoteFiles { files } => {
-                [15.into_dart(), files.into_into_dart().into_dart()].into_dart()
+                [16.into_dart(), files.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::FileTransfer { progress } => {
-                [16.into_dart(), progress.into_into_dart().into_dart()].into_dart()
+                [17.into_dart(), progress.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
@@ -2005,7 +2014,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => [
-                17.into_dart(),
+                18.into_dart(),
                 sha256.into_into_dart().into_dart(),
                 subject.into_into_dart().into_dart(),
                 issuer.into_into_dart().into_dart(),
@@ -2360,20 +2369,24 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(12, serializer);
                 <Vec<crate::api::session::BridgeMonitor>>::sse_encode(monitors, serializer);
             }
-            crate::api::session::BridgeEvent::ServerVersion { version } => {
+            crate::api::session::BridgeEvent::ServerPlatform { platform } => {
                 <i32>::sse_encode(13, serializer);
+                <String>::sse_encode(platform, serializer);
+            }
+            crate::api::session::BridgeEvent::ServerVersion { version } => {
+                <i32>::sse_encode(14, serializer);
                 <String>::sse_encode(version, serializer);
             }
             crate::api::session::BridgeEvent::FilesSupported { supported } => {
-                <i32>::sse_encode(14, serializer);
+                <i32>::sse_encode(15, serializer);
                 <bool>::sse_encode(supported, serializer);
             }
             crate::api::session::BridgeEvent::RemoteFiles { files } => {
-                <i32>::sse_encode(15, serializer);
+                <i32>::sse_encode(16, serializer);
                 <Vec<crate::api::session::BridgeRemoteFile>>::sse_encode(files, serializer);
             }
             crate::api::session::BridgeEvent::FileTransfer { progress } => {
-                <i32>::sse_encode(16, serializer);
+                <i32>::sse_encode(17, serializer);
                 <crate::api::session::BridgeTransfer>::sse_encode(progress, serializer);
             }
             crate::api::session::BridgeEvent::Certificate {
@@ -2383,7 +2396,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => {
-                <i32>::sse_encode(17, serializer);
+                <i32>::sse_encode(18, serializer);
                 <String>::sse_encode(sha256, serializer);
                 <String>::sse_encode(subject, serializer);
                 <String>::sse_encode(issuer, serializer);

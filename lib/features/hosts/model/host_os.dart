@@ -54,7 +54,16 @@ class HostOs {
 
   /// Whether [next] should replace this: a better or equal source, or this
   /// one only guessed a family [next] narrows down.
-  bool supersededBy(HostOs next) => next.source.index <= source.index;
+  bool supersededBy(HostOs next) {
+    // Two guesses at the same system: the one that knows the version stays.
+    if (next.source == source &&
+        next.id == id &&
+        version != null &&
+        next.version == null) {
+      return false;
+    }
+    return next.source.index <= source.index;
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
@@ -226,6 +235,34 @@ HostOs? osFromSshBanner(String banner, {DateTime? now}) {
   if (b.contains('freebsd')) return hint('freebsd', 'FreeBSD');
   if (b.contains('for_windows')) return hint('windows', 'Windows');
   return null;
+}
+
+/// What an RDP server says it runs, from its capabilities (see
+/// periscope-rdp's platform.rs): krdp and other FreeRDP servers say Unix,
+/// which on a desktop is almost always Linux.
+HostOs? osFromRdpPlatform(String platform, {DateTime? now}) {
+  final checked = now ?? DateTime.now();
+  return switch (platform) {
+    'windows' => HostOs(
+      id: 'windows',
+      name: 'Windows',
+      source: OsSource.hint,
+      checked: checked,
+    ),
+    'unix' => HostOs(
+      id: 'linux',
+      name: 'Linux',
+      source: OsSource.hint,
+      checked: checked,
+    ),
+    'mac' => HostOs(
+      id: 'macos',
+      name: 'macOS',
+      source: OsSource.hint,
+      checked: checked,
+    ),
+    _ => null,
+  };
 }
 
 /// A VNC server's protocol version as a hint: only macOS says 3.889.

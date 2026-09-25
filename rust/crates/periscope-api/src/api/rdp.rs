@@ -10,7 +10,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use periscope_rdp::{FileClipEvent, RdpInput, RdpUpdate, run_session};
+use periscope_rdp::{FileClipEvent, RdpInput, RdpUpdate, ServerPlatform, run_session};
 
 use super::session::{BridgeEvent, BridgeRemoteFile, BridgeTransfer, SessionRequest};
 use super::texture::sink_for;
@@ -52,6 +52,15 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
                     height: r.height,
                 })
                 .collect(),
+        },
+        RdpUpdate::Platform(p) => BridgeEvent::ServerPlatform {
+            platform: match p {
+                ServerPlatform::Windows => "windows",
+                ServerPlatform::Unix => "unix",
+                ServerPlatform::Mac => "mac",
+                ServerPlatform::Other => "other",
+            }
+            .to_owned(),
         },
         RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
             BridgeEvent::FilesSupported { supported }

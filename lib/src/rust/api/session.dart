@@ -101,6 +101,10 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.monitors({required List<BridgeMonitor> monitors}) =
       BridgeEvent_Monitors;
 
+  /// What an RDP server says it runs: "windows", "unix", "mac" or "other".
+  const factory BridgeEvent.serverPlatform({required String platform}) =
+      BridgeEvent_ServerPlatform;
+
   /// The protocol version a VNC server announced, for telling a Mac.
   const factory BridgeEvent.serverVersion({required String version}) =
       BridgeEvent_ServerVersion;

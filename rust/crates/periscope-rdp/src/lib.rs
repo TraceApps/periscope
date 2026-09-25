@@ -38,6 +38,12 @@ pub mod files;
 mod gateway;
 pub mod h264;
 mod monitors;
+mod platform;
+use platform::PlatformTap;
+pub use platform::ServerPlatform;
+
+/// What the server said it runs, once connected; see platform.rs.
+type PlatformSeen = Arc<Mutex<Option<ServerPlatform>>>;
 pub use clipboard::FileClipEvent;
 use clipboard::{ClipAction, ClipShared, SessionClipboard};
 pub use monitors::MonitorRect;
@@ -75,6 +81,8 @@ pub enum RdpUpdate {
     Monitors(Vec<MonitorRect>),
     /// Files on the clipboard, and how transfers are going.
     Files(FileClipEvent),
+    /// What the server says it runs, from its capabilities.
+    Platform(ServerPlatform),
 }
 
 /// Input traveling from the UI to the server.
@@ -436,11 +444,15 @@ pub fn run_session_with_audio<F, T>(
         monitors.clone(),
         outbox,
     ) {
-        Ok((result, framed)) => {
+        Ok((result, framed, platform)) => {
             let width = result.desktop_size.width;
             let height = result.desktop_size.height;
             sink.resize(width, height);
             on_update(RdpUpdate::Connected { width, height });
+            if let Some(p) = *platform.lock().unwrap() {
+                tracing::info!("server platform: {p:?}");
+                on_update(RdpUpdate::Platform(p));
+            }
 
             if let Err(e) = pump(
                 result,
@@ -476,7 +488,7 @@ const NUDGE_EVERY: Duration = Duration::from_secs(3);
 const NUDGE_LIMIT: u32 = 5;
 
 type UpgradedFramed =
-    ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
+    ironrdp_blocking::Framed<PlatformTap<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>>;
 
 /// A TCP connection to the host itself, trying each address it resolves to.
 fn connect_direct(config: &ConnectionConfig) -> Result<TcpStream, String> {
@@ -509,7 +521,7 @@ fn connect<F, T>(
     audio: Option<AudioHandler>,
     monitors: Arc<Mutex<MonitorTracker>>,
     outbox: DvcOutbox,
-) -> Result<(ConnectionResult, UpgradedFramed), String>
+) -> Result<(ConnectionResult, UpgradedFramed, PlatformSeen), String>
 where
     F: FnMut(RdpUpdate),
     T: FnMut(&ServerCertificate) -> bool,
@@ -607,7 +619,9 @@ where
     }
 
     let upgraded = ironrdp_blocking::mark_as_upgraded(should_upgrade, &mut connector);
-    let mut upgraded_framed = ironrdp_blocking::Framed::new(upgraded_stream);
+    // Reads what the server says it runs on the way past; see platform.rs.
+    let (tapped, platform) = PlatformTap::new(upgraded_stream);
+    let mut upgraded_framed = ironrdp_blocking::Framed::new(tapped);
 
     let mut network_client = sspi::network_client::reqwest_network_client::ReqwestNetworkClient;
     let result = ironrdp_blocking::connect_finalize(
@@ -633,10 +647,11 @@ where
         .get_inner()
         .0
         .get_ref()
+        .get_ref()
         .set_read_timeout(Some(POLL_INTERVAL))
         .map_err(|e| format!("could not set read timeout: {e}"))?;
 
-    Ok((result, upgraded_framed))
+    Ok((result, upgraded_framed, platform))
 }
 
 #[expect(

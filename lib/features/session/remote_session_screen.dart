@@ -832,6 +832,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _clip.remoteChanged(text);
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
+      case rust.BridgeEvent_ServerPlatform(:final platform):
+        final os = osFromRdpPlatform(platform);
+        if (os != null) {
+          unawaited(saveHostOs(AppScope.of(context), _host, os));
+        }
       case rust.BridgeEvent_ServerVersion(:final version):
         // A Mac says so in its protocol version; worth a logo until SSH
         // can say more.

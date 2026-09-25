@@ -79,6 +79,21 @@ BuildVersion:		24B83
     expect(osFromRfbVersion('RFB 003.008\n'), isNull);
   });
 
+  test('RDP platforms, and vague hints keep a detailed one', () {
+    expect(osFromRdpPlatform('unix')!.id, 'linux');
+    expect(osFromRdpPlatform('windows')!.name, 'Windows');
+    expect(osFromRdpPlatform('other'), isNull);
+    final detailed = HostOs(
+      id: 'windows',
+      name: 'Windows 11',
+      version: 'build 22631',
+      source: OsSource.hint,
+      checked: DateTime(2026),
+    );
+    expect(detailed.supersededBy(osFromRdpPlatform('windows')!), isFalse);
+    expect(osFromRdpPlatform('windows')!.supersededBy(detailed), isTrue);
+  });
+
   test('a hint never replaces what SSH found', () {
     final ssh = parseOsProbe(
       File('test/fixtures/os_probe_arch.txt').readAsStringSync(),

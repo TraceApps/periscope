@@ -205,6 +205,10 @@ pub enum BridgeEvent {
     Monitors {
         monitors: Vec<BridgeMonitor>,
     },
+    /// What an RDP server says it runs: "windows", "unix", "mac" or "other".
+    ServerPlatform {
+        platform: String,
+    },
     /// The protocol version a VNC server announced, for telling a Mac.
     ServerVersion {
         version: String,
