@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 /// What a wake attempt actually did, so the UI can explain itself rather than
 /// showing a spinner and hoping.
@@ -139,11 +140,13 @@ class WakeService {
         }
         sentLabels.add('${labels[i]}:${_ports.join('/')}');
       }
+      debugPrint('WAKE packet $mac sent to ${sentLabels.join(', ')}');
       return WakeResult(
         targets: sentLabels,
         arpCaveat: usedUnicast && !sameSubnet,
       );
     } catch (e) {
+      debugPrint('WAKE packet $mac not sent: $e');
       return WakeResult(targets: const <String>[], arpCaveat: false, error: e);
     } finally {
       socket?.close();

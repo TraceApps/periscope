@@ -31,10 +31,12 @@ Future<Host?> learnMacQuietly(
   if (host.canWake) return null;
   final key = '${host.id}@${host.address}';
   if (!_tried.add(key)) return null;
+  debugPrint('MAC ${host.label}: looking for it (${host.address})');
   final mac =
       macFromSameMachine(scope.hosts.hosts, host) ??
       await finder.find(host) ??
       await _askRelays(scope, host, finder);
+  debugPrint('MAC ${host.label}: ${mac ?? 'not found'}');
   if (mac == null) return null;
   final current = scope.hosts.hosts.where((h) => h.id == host.id).firstOrNull;
   if (current == null || current.canWake) return null;
@@ -113,7 +115,11 @@ Future<String?> _askRelays(AppScope scope, Host host, MacFinder finder) async {
       InternetAddress.tryParse(host.address)?.address ??
       await _resolve(host.address);
   final address = host.address.trim().toLowerCase();
-  for (final relay in macRelayCandidates(scope.hosts.hosts, host, ip)) {
+  final relays = macRelayCandidates(scope.hosts.hosts, host, ip);
+  debugPrint(
+    'MAC ${host.label}: asking ${relays.isEmpty ? 'no SSH hosts' : relays.map((r) => r.label).join(', ')}',
+  );
+  for (final relay in relays) {
     final client = await openSshQuietly(scope, relay);
     if (client == null) continue;
     try {
@@ -161,7 +167,10 @@ Future<String?> findMacFor(
 /// credentials and an already-trusted host key. Null otherwise.
 Future<SSHClient?> openSshQuietly(AppScope scope, Host relay) async {
   final username = relay.username;
-  if (username == null || username.isEmpty) return null;
+  if (username == null || username.isEmpty) {
+    debugPrint('SSH ${relay.label}: skipped, no username saved');
+    return null;
+  }
   try {
     final result = await const SshClientService().openClient(
       host: relay.address,
@@ -178,9 +187,13 @@ Future<SSHClient?> openSshQuietly(AppScope scope, Host relay) async {
         shell.close();
         return client;
       default:
+        debugPrint(
+          'SSH ${relay.label}: not opened quietly (${result.runtimeType})',
+        );
         return null;
     }
-  } catch (_) {
+  } catch (e) {
+    debugPrint('SSH ${relay.label}: not opened quietly: $e');
     return null;
   }
 }

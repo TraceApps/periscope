@@ -42,11 +42,54 @@ Interface: 198.51.100.50 --- 0x5
   test('the relay command runs, and exits 127 with no wake tool', () async {
     final out = await Process.run(
       '/bin/sh',
-      <String>['-c', relayWakeCommand('02:00:00:00:00:01')],
+      <String>['-c', relayWakeCommand('02:00:00:00:00:01', extraPath: '')],
       environment: <String, String>{'PATH': '/nonexistent'},
       includeParentEnvironment: false,
     );
     expect(out.exitCode, 127);
     expect('${out.stderr}', contains('no wake tool'));
+  }, skip: !Platform.isLinux);
+
+  // As on an ASUS router: only ether-wake, only in a folder the command's
+  // search path lacks until the command adds it. No command -v needed.
+  test('the relay command finds ether-wake off the default path', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-wake-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final log = File('${dir.path}/called');
+    File('${dir.path}/ether-wake')
+      ..writeAsStringSync(
+        '#!/bin/sh\necho "\$@" >> ${log.path}\n[ "\$2" = br0 ]\n',
+      )
+      ..setLastModifiedSync(DateTime.now());
+    await Process.run('chmod', <String>['+x', '${dir.path}/ether-wake']);
+    final out = await Process.run(
+      '/bin/sh',
+      <String>[
+        '-c',
+        relayWakeCommand('02:00:00:00:00:01', extraPath: dir.path),
+      ],
+      environment: <String, String>{'PATH': '/usr/bin:/bin'},
+      includeParentEnvironment: false,
+    );
+    expect(out.exitCode, 0, reason: '${out.stderr}');
+    expect(log.readAsStringSync(), contains('-i br0 02:00:00:00:00:01'));
+  }, skip: !Platform.isLinux);
+
+  test('a wake tool that runs but fails is not "no tool"', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-wake-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File('${dir.path}/ether-wake').writeAsStringSync('#!/bin/sh\nexit 1\n');
+    await Process.run('chmod', <String>['+x', '${dir.path}/ether-wake']);
+    final out = await Process.run(
+      '/bin/sh',
+      <String>[
+        '-c',
+        relayWakeCommand('02:00:00:00:00:01', extraPath: dir.path),
+      ],
+      environment: <String, String>{'PATH': '/nonexistent'},
+      includeParentEnvironment: false,
+    );
+    expect(out.exitCode, 1);
+    expect('${out.stderr}', contains('ran but failed'));
   }, skip: !Platform.isLinux);
 }

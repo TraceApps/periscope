@@ -110,30 +110,31 @@ class HostOs {
 /// Run over SSH on anything POSIX. Sections are marked, so a missing tool
 /// just leaves its section empty.
 const String osProbeCommand =
+    // Admin tools live in the sbin folders, which an SSH command's search
+    // path often leaves out (a router's especially).
+    r'PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin"; export PATH; '
     'echo @@OSRELEASE; cat /etc/os-release 2>/dev/null; '
     'echo @@UNAME; uname -srm 2>/dev/null; '
     'echo @@SWVERS; sw_vers 2>/dev/null; '
-    // Routers and NAS boxes say who made them in their own places. Each line
-    // runs only where its tool or file exists (BusyBox included).
+    // Routers and NAS boxes say who made them in their own places. Each tool
+    // is simply run, not looked up with `command -v` (a router's BusyBox
+    // shell may lack it): a missing one prints an empty value.
     'echo @@DEVICE; '
-    r'if command -v nvram >/dev/null 2>&1 && [ "$(uname -s)" != Darwin ]; then '
+    r'if [ "$(uname -s)" != Darwin ]; then '
     r'for k in productid firmver buildno extendno DD_BOARD; do '
     r'echo "nvram.$k=$(nvram get $k 2>/dev/null)"; done; fi; '
     r'[ -r /tmp/sysinfo/model ] && echo "model=$(cat /tmp/sysinfo/model)"; '
     r'[ -r /etc/board.info ] && grep "^board.name=" /etc/board.info '
     r'| sed "s/^board.name=/ubnt.board=/"; '
-    r'command -v ubnt-device-info >/dev/null 2>&1 && '
     r'echo "ubnt.model=$(ubnt-device-info model 2>/dev/null)"; '
     r'[ -d /opt/vyatta ] && echo edgeos=1; '
     r'[ -r /etc/platform ] && echo "platform=$(cat /etc/platform)"; '
     r'[ -r /etc/version ] && echo "etcversion=$(head -n1 /etc/version)"; '
-    r'command -v opnsense-version >/dev/null 2>&1 && '
     r'echo "opnsense=$(opnsense-version 2>/dev/null)"; '
     r'[ -r /etc.defaults/VERSION ] && '
     r'''sed -n 's/^\([a-z_]*\)="\(.*\)"$/syno.\1=\2/p' /etc.defaults/VERSION; '''
     r'[ -r /proc/sys/kernel/syno_hw_version ] && '
     r'echo "syno.model=$(cat /proc/sys/kernel/syno_hw_version)"; '
-    r'command -v getcfg >/dev/null 2>&1 && '
     r'echo "qnap.model=$(getcfg System Model 2>/dev/null)"; '
     r'[ -d /home/pi/firewalla ] && echo firewalla=1; '
     'echo @@END';

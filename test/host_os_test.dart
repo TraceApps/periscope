@@ -256,6 +256,29 @@ BuildVersion:		24B83
       );
     });
 
+    // The real probe, run by the shell against a stand-in for Asuswrt's
+    // nvram: the whole chain from command to name.
+    test('the probe itself names an ASUS router', () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-asus-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      File('${dir.path}/nvram').writeAsStringSync(
+        '#!/bin/sh\n'
+        'case "\$2" in productid) echo RT-AC68U;; firmver) echo 3.0.0.4;; '
+        'buildno) echo 386;; extendno) echo 51529-gbad6a4b;; esac\n',
+      );
+      await Process.run('chmod', <String>['+x', '${dir.path}/nvram']);
+      final out = await Process.run(
+        '/bin/sh',
+        <String>['-c', osProbeCommand],
+        environment: <String, String>{'PATH': '${dir.path}:/usr/bin:/bin'},
+        includeParentEnvironment: false,
+      );
+      final os = parseOsProbe('${out.stdout}')!;
+      expect(os.id, 'asus');
+      expect(os.name, 'ASUS RT-AC68U');
+      expect(os.version, '3.0.0.4.386_51529-gbad6a4b');
+    }, skip: !Platform.isLinux);
+
     test('an ordinary machine is left to os-release', () {
       final os = parseOsProbe(
         probe(

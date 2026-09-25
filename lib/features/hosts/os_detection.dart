@@ -25,16 +25,35 @@ Future<HostOs?> osOverSsh(SSHClient client) async {
     try {
       final out = await client.run(command).timeout(const Duration(seconds: 5));
       return utf8.decode(out, allowMalformed: true);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('OS probe command failed: $e');
       return null;
     }
   }
 
   final posix = await run(osProbeCommand);
+  if (posix != null) debugPrint('OS probe output:\n${_clip(posix)}');
   final os = posix == null ? null : parseOsProbe(posix);
+  debugPrint('OS probe result: ${_describe(os)}');
   if (os != null) return os;
   final ver = await run('cmd /c ver');
-  return ver == null ? null : parseWindowsVer(ver);
+  final win = ver == null ? null : parseWindowsVer(ver);
+  debugPrint('OS Windows ver result: ${_describe(win)}');
+  return win;
+}
+
+String _describe(HostOs? os) => os == null
+    ? 'nothing recognized'
+    : '${os.id} "${os.name}" ${os.version ?? ''} (${os.source.name})';
+
+/// The probe's output for the log, without the whole os-release file.
+String _clip(String out) {
+  final lines = out
+      .split('\n')
+      .where((l) => l.trim().isNotEmpty)
+      .take(40)
+      .map((l) => l.length > 160 ? '${l.substring(0, 160)}...' : l);
+  return lines.join('\n');
 }
 
 /// The first line an SSH server sends, before any sign-in.
@@ -74,11 +93,17 @@ Future<void> saveHostOs(AppScope scope, Host host, HostOs os) async {
             h.jumpHostId == host.jumpHostId);
     if (!same) continue;
     final current = h.os;
-    if (current != null && !current.supersededBy(os)) continue;
+    if (current != null && !current.supersededBy(os)) {
+      debugPrint(
+        'OS ${h.label}: kept ${_describe(current)} over ${_describe(os)}',
+      );
+      continue;
+    }
     if (current == os &&
         DateTime.now().difference(current!.checked) < const Duration(days: 1)) {
       continue;
     }
+    debugPrint('OS ${h.label}: saved ${_describe(os)}');
     await scope.hosts.update(h.copyWith(os: os));
   }
 }
@@ -99,6 +124,10 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
     return;
   }
   if (!_tried.add('${host.id}@${host.address}')) return;
+  debugPrint(
+    'OS ${host.label}: checking (${host.address}), '
+    'known ${_describe(known)}',
+  );
 
   final address = host.address.trim().toLowerCase();
   final viaSsh = <Host>[
@@ -113,7 +142,10 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
   ].where((h) => h.jumpHostId == null);
   for (final candidate in viaSsh) {
     final client = await openSshQuietly(scope, candidate);
-    if (client == null) continue;
+    if (client == null) {
+      debugPrint('OS ${host.label}: could not sign in to ${candidate.label}');
+      continue;
+    }
     try {
       final os = await osOverSsh(client);
       if (os != null) {
@@ -130,5 +162,8 @@ Future<void> learnOsQuietly(AppScope scope, Host host) async {
   final sshPort = host.protocol.overSsh ? host.port : 22;
   final banner = await readSshBanner(host.address, sshPort);
   final hint = banner == null ? null : osFromSshBanner(banner);
+  debugPrint(
+    'OS ${host.label}: SSH banner ${banner ?? 'none'}, ${_describe(hint)}',
+  );
   if (hint != null) await saveHostOs(scope, host, hint);
 }

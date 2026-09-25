@@ -44,14 +44,20 @@ class MacFinder {
     final local = host.jumpHostId == null;
     final ip = await _ipv4(host.address);
     if (local && ip != null) {
-      for (final step in <Future<String?> Function(String)>[
-        arp,
-        if (isLanAddress(ip)) netbios,
-        mdns,
+      for (final (name, step) in <(String, Future<String?> Function(String))>[
+        ('ARP', arp),
+        if (isLanAddress(ip)) ('NetBIOS', netbios),
+        ('mDNS', mdns),
       ]) {
         final mac = await _quietly(() => step(ip));
+        debugPrint('MAC ${host.label} ($ip) by $name: ${mac ?? 'none'}');
         if (mac != null) return mac;
       }
+    } else {
+      debugPrint(
+        'MAC ${host.label}: not looked up here '
+        '(${ip == null ? 'no IPv4 address' : 'tunneled'})',
+      );
     }
     if (relay != null) return through(host, relay);
     return null;
@@ -62,7 +68,9 @@ class MacFinder {
   Future<String?> through(Host host, SSHClient relay) async {
     final ip = await _ipv4(host.address);
     if (ip == null) return null;
-    return _quietly(() => macThroughRelay(relay, ip));
+    final mac = await _quietly(() => macThroughRelay(relay, ip));
+    debugPrint('MAC ${host.label} ($ip) through SSH: ${mac ?? 'none'}');
+    return mac;
   }
 
   static Future<String?> _quietly(Future<String?> Function() step) async {
@@ -74,7 +82,8 @@ class MacFinder {
         return null;
       }
       return mac;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('MAC lookup failed: $e');
       return null;
     }
   }

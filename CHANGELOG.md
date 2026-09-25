@@ -18,7 +18,7 @@
 - **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
 - **Favorites and sorting** for the host list.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
-- **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to share, copy or save for a bug report. Off by default, and never holds passwords.
+- **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.
 - **SFTP hosts:** a host type for files only. Tapping it opens its files rather than a terminal, for accounts with no shell or a machine you use as a file server.
 - **Notes on hosts:** a description for each machine; the first line shows on its card, and search finds it.
 - **Connected hosts:** a card shows when a session to it is open, and its menu offers **Go to Session** and **Disconnect**.

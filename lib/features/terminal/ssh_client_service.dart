@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../core/net_errors.dart';
 import 'known_hosts.dart';
@@ -150,6 +151,11 @@ class SshClientService {
     await knownHosts.load();
     final endpoint = '$host:$port';
     final expected = knownHosts.fingerprintFor(endpoint);
+    debugPrint(
+      'SSH connect $username@$endpoint: keys ${identities?.length ?? 0}, '
+      'password ${password == null || password.isEmpty ? 'no' : 'yes'}, '
+      'host key ${expected == null ? 'not yet trusted' : 'trusted'}',
+    );
 
     String? seenFingerprint;
     var rejected = false;
@@ -187,9 +193,14 @@ class SshClientService {
       );
 
       await client.authenticated;
+      debugPrint('SSH connect $username@$endpoint: signed in');
       return SshClientOpen(client);
     } catch (e) {
       client?.close();
+      debugPrint(
+        'SSH connect $username@$endpoint failed: '
+        '${rejected ? 'host key not trusted' : e.runtimeType}: $e',
+      );
 
       // A rejected host key surfaces as a generic handshake error, so classify
       // it from what the callback recorded rather than from the exception.
