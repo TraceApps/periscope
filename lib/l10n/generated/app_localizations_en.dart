@@ -2685,6 +2685,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This copy of Periscope isn\'t running as an AppImage, so it can\'t replace itself. Download the new version from the release page.';
 
   @override
+  String get updateErrorChecksum =>
+      'The download didn\'t match the release\'s checksum, so it wasn\'t installed. Your current version was kept.';
+
+  @override
   String get updateErrorWrongFile =>
       'The download isn\'t a Periscope build for this computer. Your current version was kept.';
 

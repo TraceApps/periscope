@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -117,13 +120,31 @@ Future<void> _download(
 
 /// Refuses a download that does not match the release's own size: a
 /// truncated APK would fail in the installer with a far less useful message.
-Future<void> _verify(File file, ReleaseAsset asset) async {
-  final length = await file.length();
-  if (asset.size > 0 && length != asset.size) {
+Future<void> _verify(File file, ReleaseAsset asset) =>
+    verifyDownload(file, asset);
+
+/// Checks a finished download before anything installs it: its size, and
+/// its SHA-256 against the one GitHub recorded for the release file. A
+/// mismatch deletes it and keeps the current version. The checksum comes
+/// from the API over its own connection, so a download altered on its way
+/// from the file host is caught.
+@visibleForTesting
+Future<void> verifyDownload(File file, ReleaseAsset asset) async {
+  Future<Never> reject(String why) async {
     try {
       await file.delete();
     } catch (_) {}
-    throw StateError(tr.updateErrorIncomplete('$length', '${asset.size}'));
+    throw StateError(why);
+  }
+
+  final length = await file.length();
+  if (asset.size > 0 && length != asset.size) {
+    await reject(tr.updateErrorIncomplete('$length', '${asset.size}'));
+  }
+  final want = asset.sha256;
+  if (want != null) {
+    final got = (await sha256.bind(file.openRead()).first).toString();
+    if (got != want) await reject(tr.updateErrorChecksum);
   }
 }
 

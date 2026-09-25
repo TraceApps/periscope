@@ -4600,6 +4600,12 @@ abstract class AppLocalizations {
   /// **'This copy of Periscope isn\'t running as an AppImage, so it can\'t replace itself. Download the new version from the release page.'**
   String get updateErrorNotAppImage;
 
+  /// No description provided for @updateErrorChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'The download didn\'t match the release\'s checksum, so it wasn\'t installed. Your current version was kept.'**
+  String get updateErrorChecksum;
+
   /// No description provided for @updateErrorWrongFile.
   ///
   /// In en, this message translates to:

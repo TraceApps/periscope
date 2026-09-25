@@ -1401,6 +1401,7 @@
   "editorSystemFromHint": "Going by what the server says about itself. A saved SSH login for this machine gives the full details.",
   "editorVncUsernameHelper": "For a Mac, its username. Leave empty for a VNC password.",
   "updateErrorNotAppImage": "This copy of Periscope isn't running as an AppImage, so it can't replace itself. Download the new version from the release page.",
+  "updateErrorChecksum": "The download didn't match the release's checksum, so it wasn't installed. Your current version was kept.",
   "updateErrorWrongFile": "The download isn't a Periscope build for this computer. Your current version was kept.",
   "diagnosticsTitle": "Diagnostics",
   "diagnosticsSubtitle": "Detailed logs for troubleshooting",

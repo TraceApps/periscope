@@ -14,6 +14,7 @@ class ReleaseAsset {
     required this.url,
     required this.apiUrl,
     required this.size,
+    this.sha256,
   });
 
   factory ReleaseAsset.fromJson(Map<String, dynamic> j) => ReleaseAsset(
@@ -21,6 +22,11 @@ class ReleaseAsset {
     url: j['browser_download_url'] as String? ?? '',
     apiUrl: j['url'] as String? ?? '',
     size: (j['size'] as num?)?.toInt() ?? 0,
+    sha256: switch (j['digest']) {
+      final String d when d.startsWith('sha256:') =>
+        d.substring(7).toLowerCase(),
+      _ => null,
+    },
   );
 
   final String name;
@@ -35,6 +41,11 @@ class ReleaseAsset {
 
   /// Bytes, to check the download against.
   final int size;
+
+  /// The SHA-256 GitHub recorded when the file was uploaded (lowercase hex),
+  /// to check the download against; null for files from before GitHub kept
+  /// one.
+  final String? sha256;
 }
 
 /// A published release, from the GitHub Releases API.
