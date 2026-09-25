@@ -19,6 +19,7 @@ import 'terminal_themes.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_learning.dart';
+import 'terminal_folder.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
@@ -54,6 +55,10 @@ class _SshScreenState extends State<SshScreen> {
   String? _failure;
   double _pinchBase = 13;
   bool _connected = false;
+
+  /// The shell's folder, when it reports it (OSC 7), so Files can open
+  /// there.
+  String? _folder;
 
   @override
   void initState() {
@@ -221,11 +226,35 @@ class _SshScreenState extends State<SshScreen> {
     }
   }
 
+  /// Files, opened at the folder the shell is in: as the shell reported
+  /// it, or as the connection can find out.
+  Future<void> _browseFiles() async {
+    final client = _client;
+    final folder =
+        _folder ?? (client == null ? null : await shellFolder(client));
+    if (!mounted) return;
+    // A tab of its own when this terminal is a tab; a new screen when it
+    // was opened standalone.
+    if (SessionFrame.maybeOf(context) != null) {
+      AppScope.of(context).sessions
+          .open(widget.host, SessionKind.files, path: folder);
+    } else {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FilesScreen(host: widget.host, initialPath: folder),
+        ),
+      );
+    }
+  }
+
   void _attach(SSHSession shell) {
     // Typed characters pick up a Ctrl or Alt held on the key bar.
     _terminal.onOutput = (data) =>
         shell.write(utf8.encode(_modifiers.apply(data)));
     _terminal.onResize = (w, h, _, _) => shell.resizeTerminal(w, h);
+    _terminal.onPrivateOSC = (code, args) {
+      if (code == '7') _folder = folderFromOsc7(args) ?? _folder;
+    };
 
     _stdoutSub = shell.stdout.listen(
       (data) => _terminal.write(terminalDecoder.convert(data)),
@@ -323,20 +352,7 @@ class _SshScreenState extends State<SshScreen> {
           IconButton(
             tooltip: context.l10n.sshBrowseFiles,
             icon: const Icon(Icons.folder_open_outlined),
-            onPressed: () {
-              // A tab of its own when this terminal is a tab; a new screen
-              // when it was opened standalone.
-              if (SessionFrame.maybeOf(context) != null) {
-                AppScope.of(context).sessions
-                    .open(widget.host, SessionKind.files);
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => FilesScreen(host: widget.host),
-                  ),
-                );
-              }
-            },
+            onPressed: _browseFiles,
           ),
         ],
       ),

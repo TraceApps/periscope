@@ -15,11 +15,18 @@ class OpenSession {
     required this.host,
     required this.kind,
     this.password,
+    this.path,
+    this.pathRequest = 0,
   });
 
   final String id;
   final Host host;
   final SessionKind kind;
+
+  /// For a files tab: the folder to show. [pathRequest] changes with every
+  /// request, so asking for the same folder again still goes there.
+  final String? path;
+  final int pathRequest;
 
   /// A password given for this session only (Quick Connect); saved hosts
   /// keep theirs in the keychain instead.
@@ -48,19 +55,40 @@ class SessionManager extends ChangeNotifier {
   /// Opens [host] as [kind], or brings forward the tab already showing it:
   /// two terminals to one host are rarely wanted, and a second desktop view of
   /// the same machine never is.
-  OpenSession open(Host host, SessionKind kind, {String? password}) {
+  ///
+  /// [path] opens a files tab at that folder, and moves one already open
+  /// there.
+  OpenSession open(
+    Host host,
+    SessionKind kind, {
+    String? password,
+    String? path,
+  }) {
     final existing = _sessions
         .where((s) => s.host.id == host.id && s.kind == kind)
         .firstOrNull;
-    final session =
+    var session =
         existing ??
         OpenSession(
           id: 's${++_counter}',
           host: host,
           kind: kind,
           password: password,
+          path: path,
         );
-    if (existing == null) _sessions.add(session);
+    if (existing == null) {
+      _sessions.add(session);
+    } else if (path != null) {
+      session = OpenSession(
+        id: existing.id,
+        host: existing.host,
+        kind: existing.kind,
+        password: existing.password,
+        path: path,
+        pathRequest: existing.pathRequest + 1,
+      );
+      _sessions[_sessions.indexOf(existing)] = session;
+    }
     _selectedId = session.id;
     openedGeneration++;
     notifyListeners();

@@ -113,7 +113,11 @@ class _SessionSlot extends StatelessWidget {
         passwordOverride: session.password,
       ),
       SessionKind.terminal => SshScreen(host: session.host),
-      SessionKind.files => FilesScreen(host: session.host),
+      SessionKind.files => FilesScreen(
+        host: session.host,
+        initialPath: session.path,
+        pathRequest: session.pathRequest,
+      ),
     };
     // A tab in the background keeps running but must not take keystrokes or
     // spend frames animating something nobody can see.

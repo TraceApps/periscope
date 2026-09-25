@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../files/files_host.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -269,7 +270,11 @@ class _HostsScreenState extends State<HostsScreen> {
 
   Future<void> _openFiles(Host host) async {
     if (!await _ensureAwake(host) || !mounted) return;
-    AppScope.of(context).sessions.open(host, SessionKind.files);
+    final scope = AppScope.of(context);
+    scope.sessions.open(
+      filesHostFor(scope.hosts.hosts, host),
+      SessionKind.files,
+    );
   }
 
   /// Which quick filter is on. Status and protocol filters combine with

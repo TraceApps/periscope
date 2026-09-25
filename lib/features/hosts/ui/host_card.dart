@@ -407,12 +407,13 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         Icons.bolt_outlined,
         context.l10n.hostSetUpWake,
       ),
+    // Any host: a desktop host's files come over SSH to the same machine.
+    item(
+      HostAction.files,
+      Icons.folder_open_outlined,
+      context.l10n.hostCardBrowseFiles,
+    ),
     if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
-      item(
-        HostAction.files,
-        Icons.folder_open_outlined,
-        context.l10n.hostCardBrowseFiles,
-      ),
       item(
         HostAction.tunnels,
         Icons.alt_route,

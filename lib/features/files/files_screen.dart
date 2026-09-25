@@ -18,9 +18,19 @@ import '../lock/app_lock.dart';
 
 /// Browses an SSH host's files over SFTP.
 class FilesScreen extends StatefulWidget {
-  const FilesScreen({required this.host, super.key});
+  const FilesScreen({
+    required this.host,
+    this.initialPath,
+    this.pathRequest = 0,
+    super.key,
+  });
 
   final Host host;
+
+  /// The folder to show first, instead of the home folder; see
+  /// [OpenSession.path].
+  final String? initialPath;
+  final int pathRequest;
 
   @override
   State<FilesScreen> createState() => _FilesScreenState();
@@ -55,6 +65,15 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   @override
+  void didUpdateWidget(FilesScreen old) {
+    super.didUpdateWidget(old);
+    final path = widget.initialPath;
+    if (path != null && widget.pathRequest != old.pathRequest) {
+      unawaited(_open(path));
+    }
+  }
+
+  @override
   void dispose() {
     _client?.close();
     super.dispose();
@@ -82,7 +101,9 @@ class _FilesScreenState extends State<FilesScreen> {
       }
       _client = client;
       _browser = browser;
-      await _open(home);
+      await _open(widget.initialPath ?? home);
+      // A folder that has gone, or can't be read: home instead.
+      if (_error != null && widget.initialPath != null) await _open(home);
     } catch (e) {
       client.close();
       if (mounted) {

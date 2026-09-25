@@ -44,6 +44,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
+import '../files/files_host.dart';
+import '../files/files_screen.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import '../wake/mac_learning.dart';
@@ -1225,6 +1227,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await showSharedFiles(context);
       case _SessionAction.sendFiles:
         await _sendFiles();
+      case _SessionAction.browseFiles:
+        _browseFiles();
       case _SessionAction.info:
         await _showSessionInfo();
       case _SessionAction.disconnect:
@@ -1318,6 +1322,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ),
       ),
     );
+  }
+
+  /// This machine's files over SSH, in a tab of their own beside this one,
+  /// or a screen over it when this session is not a tab.
+  void _browseFiles() {
+    final scope = AppScope.of(context);
+    final host = filesHostFor(scope.hosts.hosts, _host);
+    if (SessionFrame.maybeOf(context) != null) {
+      scope.sessions.open(host, SessionKind.files);
+    } else {
+      unawaited(
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => FilesScreen(host: host)),
+        ),
+      );
+    }
   }
 
   /// Puts files from this device on the remote's clipboard, then offers to
@@ -1678,6 +1698,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 Icons.upload_file_outlined,
                 l.fileClipSendFiles,
               ),
+            item(
+              _SessionAction.browseFiles,
+              Icons.folder_open_outlined,
+              l.hostCardBrowseFiles,
+            ),
             if (!_isVnc &&
                 (_host.shareFolder ??
                     AppScope.of(context).settings.shareFolder))
@@ -2036,6 +2061,7 @@ enum _SessionAction {
   typeClipboard,
   screenshot,
   sendFiles,
+  browseFiles,
   sharedFiles,
   info,
   disconnect,
