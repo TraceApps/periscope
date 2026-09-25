@@ -855,6 +855,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() => _transfer = progress.finished ? null : progress);
         if (progress.finished) unawaited(_onTransferFinished(progress));
       case rust.BridgeEvent_Disconnected(:final reason):
+        // Why it ended, for the log: what decides whether it reconnects.
+        debugPrint('SESSIONEND $reason');
         _clipPoll?.cancel();
         _clipPoll = null;
         // Ended on purpose over there (someone disconnected this session on

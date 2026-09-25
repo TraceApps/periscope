@@ -483,6 +483,25 @@ const POLL_INTERVAL: Duration = Duration::from_millis(8);
 pub const SERVER_ENDED: &str = "server ended the session";
 pub const SERVER_CLOSED: &str = "server closed the connection";
 
+/// Whether [e] means the server closed its end: a clean end of stream, or a
+/// broken pipe on the next write. That is the server's decision, not the
+/// network failing, which shows up as a timeout or an unreachable host.
+fn closed_by_peer(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::BrokenPipe
+    )
+}
+
+/// A failed write, reported as [SERVER_CLOSED] when the server closed its end.
+fn write_failed(e: std::io::Error) -> String {
+    if closed_by_peer(&e) {
+        SERVER_CLOSED.to_owned()
+    } else {
+        format!("write failed: {e}")
+    }
+}
+
 /// When to nudge a connection that has not drawn anything yet, and how often.
 const NUDGE_AFTER: Duration = Duration::from_secs(2);
 const NUDGE_EVERY: Duration = Duration::from_secs(3);
@@ -762,7 +781,7 @@ where
                 if let ActiveStageOutput::ResponseFrame(frame) = out {
                     framed
                         .write_all(&frame)
-                        .map_err(|e| format!("write failed: {e}"))?;
+                        .map_err(write_failed)?;
                 }
             }
         }
@@ -808,7 +827,7 @@ where
                 match out {
                     ActiveStageOutput::ResponseFrame(frame) => framed
                         .write_all(&frame)
-                        .map_err(|e| format!("write failed: {e}"))?,
+                        .map_err(write_failed)?,
                     // Client-side pointer rendering can change the image.
                     ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
                     _ => {}
@@ -821,7 +840,7 @@ where
                 Some(Ok(frame)) => {
                     framed
                         .write_all(&frame)
-                        .map_err(|e| format!("write failed: {e}"))?;
+                        .map_err(write_failed)?;
                     pending_resize = None;
                 }
                 Some(Err(e)) => {
@@ -838,7 +857,7 @@ where
             match active_stage.encode_dvc_messages(messages) {
                 Ok(frame) => framed
                     .write_all(&frame)
-                    .map_err(|e| format!("write failed: {e}"))?,
+                    .map_err(write_failed)?,
                 Err(e) => tracing::warn!("microphone data dropped: {e}"),
             }
         }
@@ -895,7 +914,7 @@ where
                 .map_err(|e| format!("clipboard error: {e}"))?;
             framed
                 .write_all(&frame)
-                .map_err(|e| format!("write failed: {e}"))?;
+                .map_err(write_failed)?;
         }
 
         // The next piece of a download, if one is waiting for it.
@@ -911,7 +930,7 @@ where
                         .map_err(|e| format!("clipboard error: {e}"))?;
                     framed
                         .write_all(&frame)
-                        .map_err(|e| format!("write failed: {e}"))?;
+                        .map_err(write_failed)?;
                 }
                 Err(e) => {
                     tracing::warn!("file request refused: {e}");
@@ -935,7 +954,7 @@ where
                 if !frame.is_empty() {
                     framed
                         .write_all(&frame)
-                        .map_err(|e| format!("write failed: {e}"))?;
+                        .map_err(write_failed)?;
                 }
             }
         }
@@ -947,9 +966,7 @@ where
             Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
             // A clean close is the server's decision (someone ended the
             // session there), not the network failing.
-            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                return Err(SERVER_CLOSED.to_owned());
-            }
+            Err(e) if closed_by_peer(&e) => return Err(SERVER_CLOSED.to_owned()),
             Err(e) => return Err(format!("read failed: {e}")),
         };
 
@@ -963,7 +980,7 @@ where
             match out {
                 ActiveStageOutput::ResponseFrame(frame) => framed
                     .write_all(&frame)
-                    .map_err(|e| format!("write failed: {e}"))?,
+                    .map_err(write_failed)?,
                 ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
                 ActiveStageOutput::Terminate(reason) => {
                     return Err(format!("{SERVER_ENDED}: {reason}"));
@@ -1043,9 +1060,25 @@ fn reactivate(
                                 return Err("the server did not finish resizing".to_owned());
                             }
                         }
+                        // Closed right after deactivating: how FreeRDP servers
+                        // (KDE's krdp) end a session on purpose, a Deactivate All
+                        // then the disconnect. Not a failed resize to retry.
+                        Err(e)
+                            if matches!(
+                                e.kind(),
+                                std::io::ErrorKind::UnexpectedEof
+                                    | std::io::ErrorKind::ConnectionReset
+                                    | std::io::ErrorKind::ConnectionAborted
+                            ) =>
+                        {
+                            return Err(format!("{SERVER_ENDED}: closed after deactivating"));
+                        }
                         Err(e) => return Err(format!("read failed while resizing: {e}")),
                     }
                 };
+                if ends_session(&pdu) {
+                    return Err(format!("{SERVER_ENDED}: after deactivating"));
+                }
                 let head: String = pdu.iter().take(24).map(|b| format!("{b:02x}")).collect();
                 sequence
                     .step(&pdu, None, &mut buf)
@@ -1058,7 +1091,7 @@ fn reactivate(
         if written.size().is_some() {
             framed
                 .write_all(buf.filled())
-                .map_err(|e| format!("write failed: {e}"))?;
+                .map_err(write_failed)?;
         }
         if let ConnectionActivationState::Finalized {
             desktop_size,
@@ -1088,6 +1121,30 @@ fn reactivate(
             ));
         }
     }
+}
+
+/// Whether [frame] is the server ending the session rather than bringing the
+/// desktop back: a Disconnect Provider Ultimatum, or the Set Error Info PDU
+/// that FreeRDP servers send just before one.
+fn ends_session(frame: &[u8]) -> bool {
+    use ironrdp_pdu::mcs::McsMessage;
+    use ironrdp_pdu::rdp::headers::{ShareControlPdu, ShareDataPdu};
+    if let Ok(ironrdp_pdu::x224::X224(McsMessage::DisconnectProviderUltimatum(_))) =
+        ironrdp_core::decode::<ironrdp_pdu::x224::X224<McsMessage<'_>>>(frame)
+    {
+        return true;
+    }
+    let Ok(ctx) = ironrdp_pdu::mcs::decode_send_data_indication(frame) else {
+        return false;
+    };
+    let Ok(share) = ironrdp_pdu::rdp::headers::decode_share_control(ctx) else {
+        return false;
+    };
+    matches!(
+        share.pdu,
+        ShareControlPdu::Data(ref d)
+            if matches!(d.share_data_pdu, ShareDataPdu::ServerSetErrorInfo(_))
+    )
 }
 
 /// Converts IronRDP's decoded pointer. The accelerated target is straight
@@ -1267,6 +1324,55 @@ fn extract_public_key(cert: &rustls::pki_types::CertificateDer<'_>) -> Result<Ve
 
 #[cfg(test)]
 mod tests {
+    /// FreeRDP servers (KDE's krdp) end a session with a Deactivate All,
+    /// then Set Error Info and a Disconnect Provider Ultimatum. Both of the
+    /// last two must read as the server ending it, so it isn't retried.
+    #[test]
+    fn a_server_shutdown_is_recognised() {
+        use ironrdp_pdu::mcs::{DisconnectProviderUltimatum, DisconnectReason, SendDataIndication};
+        use ironrdp_pdu::rdp::client_info::CompressionType;
+        use ironrdp_pdu::rdp::headers::{
+            CompressionFlags, ShareControlHeader, ShareControlPdu, ShareDataHeader, ShareDataPdu,
+            StreamPriority,
+        };
+        use ironrdp_pdu::rdp::server_error_info::{
+            ErrorInfo, ProtocolIndependentCode, ServerSetErrorInfoPdu,
+        };
+        use ironrdp_pdu::x224::X224;
+
+        let dpu = ironrdp_core::encode_vec(&X224(DisconnectProviderUltimatum::from_reason(
+            DisconnectReason::UserRequested,
+        )))
+        .unwrap();
+        assert!(super::ends_session(&dpu));
+
+        let info = ironrdp_core::encode_vec(&ShareControlHeader {
+            share_control_pdu: ShareControlPdu::Data(ShareDataHeader {
+                share_data_pdu: ShareDataPdu::ServerSetErrorInfo(ServerSetErrorInfoPdu(
+                    ErrorInfo::ProtocolIndependentCode(
+                        ProtocolIndependentCode::RpcInitiatedDisconnect,
+                    ),
+                )),
+                stream_priority: StreamPriority::Medium,
+                compression_flags: CompressionFlags::empty(),
+                compression_type: CompressionType::K8,
+            }),
+            pdu_source: 1002,
+            share_id: 0x0001_03ea,
+        })
+        .unwrap();
+        let frame = ironrdp_core::encode_vec(&X224(SendDataIndication {
+            initiator_id: 1002,
+            channel_id: 1003,
+            user_data: info.into(),
+        }))
+        .unwrap();
+        assert!(super::ends_session(&frame));
+
+        // Anything else, such as the Demand Active a resize brings, is not.
+        assert!(!super::ends_session(&[0x03, 0x00, 0x00, 0x07, 0x02, 0xf0, 0x80]));
+    }
+
     use super::*;
     use periscope_core::Credentials as CoreCredentials;
 
