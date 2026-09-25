@@ -241,7 +241,7 @@ class _HostCardState extends State<HostCard> {
                 ),
                 if (host.os case final os?)
                   Positioned(
-                    left: Tk.s2,
+                    right: Tk.s2,
                     bottom: Tk.s2,
                     child: OsBadge(os: os),
                   ),
@@ -322,7 +322,7 @@ class _HostCardState extends State<HostCard> {
                     HostPreview(host: host, image: widget.preview, small: true),
                     if (host.os case final os?)
                       Positioned(
-                        left: 3,
+                        right: 3,
                         bottom: 3,
                         child: OsBadge(os: os, size: 18),
                       ),
