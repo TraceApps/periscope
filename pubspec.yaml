@@ -99,6 +99,8 @@ flutter:
     - assets/fonts/JetBrainsMono-OFL.txt
     # Operating system logos from Simple Icons (CC0), for host cards.
     - assets/os/
+    # The Rust crates' licenses, from tool/rust_licenses.py.
+    - assets/licenses/rust.json.gz
 
   fonts:
     - family: Inter

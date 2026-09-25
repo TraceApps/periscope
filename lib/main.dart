@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -62,6 +63,7 @@ void _captureDiagnostics() {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(_fontLicenses);
+  LicenseRegistry.addLicense(_rustLicenses);
 
   // Brings up the Rust core. Everything protocol-related lives behind this,
   // so it has to succeed before the first screen builds.
@@ -245,6 +247,27 @@ Widget _startupScreen() {
   }
 
   return const AppShell();
+}
+
+/// The Rust crates' licenses, gathered by tool/rust_licenses.py, plus the
+/// operating system logos' source.
+Stream<LicenseEntry> _rustLicenses() async* {
+  final data = await rootBundle.load('assets/licenses/rust.json.gz');
+  final json = jsonDecode(
+    utf8.decode(gzip.decode(data.buffer.asUint8List())),
+  ) as Map<String, Object?>;
+  for (final entry in (json['entries'] as List<Object?>).cast<Map>()) {
+    yield LicenseEntryWithLineBreaks(<String>[
+      for (final p in (entry['packages'] as List<Object?>).cast<String>())
+        p.split(' ').first,
+    ], entry['text'] as String);
+  }
+  yield const LicenseEntryWithLineBreaks(
+    <String>['Simple Icons'],
+    'Operating system logos from Simple Icons (https://simpleicons.org), '
+    'released under CC0 1.0 Universal. The logos remain the trademarks of '
+    'their owners and are shown only to say what a host runs.',
+  );
 }
 
 /// The bundled fonts' licenses, for the license page.
