@@ -29,6 +29,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** A file opened with Periscope before Dart asked for it. */
     private var pendingOpen: Map<String, Any>? = null
+
+    /** Whether Dart has asked for [pendingOpen]; later arrivals go straight to it. */
+    private var pendingTaken = false
     private var intents: MethodChannel? = null
 
     /** Tells Dart when a hardware keyboard comes or goes. */
@@ -204,18 +207,20 @@ class MainActivity : FlutterFragmentActivity() {
             }
         // Files opened or shared with Periscope (.rdp), for import, and the
         // shortcut or tile that started the app.
-        pendingOpen = readShortcut(intent) ?: readOpenedFile(intent)
+        pendingOpen = readShortcut(intent)
         intents = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/intents")
             .apply {
                 setMethodCallHandler { call, result ->
                     if (call.method == "takePending") {
                         result.success(pendingOpen)
                         pendingOpen = null
+                        pendingTaken = true
                     } else {
                         result.notImplemented()
                     }
                 }
             }
+        if (pendingOpen == null) readOpenedFileInBackground(intent)
         // Saving a file where the user chooses (Drive, Downloads, a USB
         // stick): Android's own picker, which needs no storage permission.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/documents")
@@ -295,8 +300,31 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val opened = readShortcut(intent) ?: readOpenedFile(intent) ?: return
-        intents?.invokeMethod("opened", opened)
+        val shortcut = readShortcut(intent)
+        if (shortcut != null) {
+            intents?.invokeMethod("opened", shortcut)
+        } else {
+            readOpenedFileInBackground(intent)
+        }
+    }
+
+    /**
+     * Reads an opened or shared file off the main thread (a file from a cloud
+     * provider can take a while), then hands it to Dart: held for its first
+     * ask, or sent straight over once it has asked.
+     */
+    private fun readOpenedFileInBackground(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW && intent?.action != Intent.ACTION_SEND) return
+        Thread {
+            val opened = readOpenedFile(intent) ?: return@Thread
+            runOnUiThread {
+                if (pendingTaken) {
+                    intents?.invokeMethod("opened", opened)
+                } else {
+                    pendingOpen = opened
+                }
+            }
+        }.start()
     }
 
     /**
@@ -313,6 +341,16 @@ class MainActivity : FlutterFragmentActivity() {
             }
             else -> null
         } ?: return null
+        // A file:// link into Periscope's own storage would have it read its
+        // private files on another app's say-so.
+        if (uri.scheme == "file") {
+            val path = uri.path?.let { File(it).canonicalPath } ?: return null
+            val own = listOfNotNull(
+                File(applicationInfo.dataDir),
+                getExternalFilesDir(null)?.parentFile,
+            ).map { it.canonicalPath }
+            if (own.any { path == it || path.startsWith("$it/") }) return null
+        }
         return try {
             val bytes = contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
