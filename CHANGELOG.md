@@ -31,6 +31,8 @@
 - The desktop resizes when a foldable folds or unfolds.
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
+- SSH hosts with no key chosen try every saved key before asking for a password, as `ssh` does, so a server that only accepts keys lets you in.
+- The operating system's logo sits in the bottom-right corner of a host's preview.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
 - A session ended on the remote machine (someone disconnecting it there) stays ended; only a dropped connection reconnects on its own.
 - With fingerprint or face unlock on, the lock screen waits on it; the PIN pad appears if you cancel it or tap **Use PIN**.

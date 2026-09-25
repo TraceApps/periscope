@@ -115,6 +115,17 @@ void main() {
     expect(await store.identities(key.id), isNull);
   });
 
+  test('with no key chosen, every saved key is offered, up to five', () async {
+    expect(await store.identities(null), isNull, reason: 'none saved yet');
+    for (var i = 0; i < 7; i++) {
+      await store.generate('Key $i');
+    }
+    final offered = await store.identities(null);
+    expect(offered, hasLength(5));
+    final chosen = await store.identities(store.keys.last.id);
+    expect(chosen, hasLength(1), reason: 'a chosen key is offered alone');
+  });
+
   test('comments stay a single token', () async {
     final key = await store.generate('My Work Laptop');
     expect(key.publicKey.split(' ').last, 'My-Work-Laptop');

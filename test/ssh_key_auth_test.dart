@@ -78,6 +78,12 @@ void main() {
 
     final withKey = await open(keyId: key.id);
     expect(withKey, isA<SshClientOpen>());
+
+    // No key chosen for the host: the saved keys are offered anyway, as ssh
+    // offers ~/.ssh, so a server that takes only keys still lets it in.
+    final unchosen = await open();
+    expect(unchosen, isA<SshClientOpen>());
+    (unchosen as SshClientOpen).client.close();
     (withKey as SshClientOpen).client.close();
   }, skip: skip);
 }
