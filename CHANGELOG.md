@@ -44,7 +44,7 @@
 
 ### Not tested yet
 
-Folder sharing, the microphone and gateways haven't been tried against a real Windows machine or gateway.
+Folder sharing, the microphone, gateways and copying files over RDP haven't been tried against a real Windows machine or gateway, nor the Mac sign-in against a real Mac.
 
 ## [1.0.0-dev02] - 2026-09-24
 
