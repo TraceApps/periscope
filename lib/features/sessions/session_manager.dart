@@ -67,6 +67,22 @@ class SessionManager extends ChangeNotifier {
     final existing = _sessions
         .where((s) => s.host.id == host.id && s.kind == kind)
         .firstOrNull;
+    // A tab opened before the host was edited still points where the host
+    // used to: it gives way to a fresh one rather than being brought back.
+    if (existing != null && !sameConnection(existing.host, host)) {
+      final fresh = OpenSession(
+        id: 's${++_counter}',
+        host: host,
+        kind: kind,
+        password: password,
+        path: path,
+      );
+      _sessions[_sessions.indexOf(existing)] = fresh;
+      _selectedId = fresh.id;
+      openedGeneration++;
+      notifyListeners();
+      return fresh;
+    }
     var session =
         existing ??
         OpenSession(
@@ -123,6 +139,19 @@ class SessionManager extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Whether [a] and [b] reach the same place the same way: what a session
+/// was opened with. A new label or tag doesn't matter; a new address does.
+bool sameConnection(Host a, Host b) =>
+    a.address == b.address &&
+    a.port == b.port &&
+    a.protocol == b.protocol &&
+    a.username == b.username &&
+    a.authMode == b.authMode &&
+    a.sshKeyId == b.sshKeyId &&
+    a.jumpHostId == b.jumpHostId &&
+    a.gateway == b.gateway &&
+    a.gatewayUsername == b.gatewayUsername;
 
 /// Tells a session screen how it is being shown.
 class SessionFrame extends InheritedWidget {

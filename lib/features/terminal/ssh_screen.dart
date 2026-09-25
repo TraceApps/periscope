@@ -124,9 +124,17 @@ class _SshScreenState extends State<SshScreen> {
     }
   }
 
+  /// The host as it is now, not as it was when the tab opened, so a fix
+  /// made through Edit Host (the address, a port) applies on Try Again.
+  Host get _host =>
+      AppScope.of(context).hosts.hosts
+          .where((h) => h.id == widget.host.id)
+          .firstOrNull ??
+      widget.host;
+
   Future<void> _connect({String? passwordOverride}) async {
     final scope = AppScope.of(context);
-    final host = widget.host;
+    final host = _host;
 
     final username = host.username;
     if (username == null || username.isEmpty) {
@@ -250,11 +258,11 @@ class _SshScreenState extends State<SshScreen> {
     // was opened standalone.
     if (SessionFrame.maybeOf(context) != null) {
       AppScope.of(context).sessions
-          .open(widget.host, SessionKind.files, path: folder);
+          .open(_host, SessionKind.files, path: folder);
     } else {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => FilesScreen(host: widget.host, initialPath: folder),
+          builder: (_) => FilesScreen(host: _host, initialPath: folder),
         ),
       );
     }
@@ -306,7 +314,7 @@ class _SshScreenState extends State<SshScreen> {
 
   Future<String?> _promptPassword() => promptPassword(
     context,
-    title: context.l10n.sshPasswordFor(widget.host.username ?? ''),
+    title: context.l10n.sshPasswordFor(_host.username ?? ''),
   );
 
   @override
@@ -339,7 +347,7 @@ class _SshScreenState extends State<SshScreen> {
                 const SizedBox(width: Tk.s2),
                 Flexible(
                   child: Text(
-                    widget.host.label,
+                    _host.label,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -347,7 +355,7 @@ class _SshScreenState extends State<SshScreen> {
             ),
             Text(
               _connected || _failure != null
-                  ? '${widget.host.username}@${widget.host.endpoint}'
+                  ? '${_host.username}@${_host.endpoint}'
                   : _state,
               overflow: TextOverflow.ellipsis,
               style: monoStyle(context, size: 11, color: c.textFaint),

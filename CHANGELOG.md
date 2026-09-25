@@ -31,6 +31,7 @@
 - The desktop resizes when a foldable folds or unfolds.
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
+- After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
 - A session ended on the remote machine (someone disconnecting it there) stays ended; only a dropped connection reconnects on its own.
 - With fingerprint or face unlock on, the lock screen waits on it; the PIN pad appears if you cancel it or tap **Use PIN**.
 - Updates are checked against the checksum GitHub keeps for each release file before they install.

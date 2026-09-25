@@ -29,6 +29,24 @@ void main() {
     expect(m.selectedId, first.id);
   });
 
+  test('a host edited since its tab opened gets a fresh tab', () {
+    final m = SessionManager();
+    final stale = m.open(_a, SessionKind.terminal);
+    m.open(_b, SessionKind.desktop);
+    final fixed = _a.copyWith(address: '192.0.2.20');
+    final fresh = m.open(fixed, SessionKind.terminal);
+    expect(fresh.id, isNot(stale.id));
+    expect(fresh.host.address, '192.0.2.20');
+    expect(m.sessions, hasLength(2), reason: 'it replaces the stale tab');
+    expect(m.selectedId, fresh.id);
+    // A new label alone keeps the tab.
+    final renamed = m.open(
+      fixed.copyWith(label: 'Renamed'),
+      SessionKind.terminal,
+    );
+    expect(renamed.id, fresh.id);
+  });
+
   test('a different kind for the same host is its own tab', () {
     final m = SessionManager()
       ..open(_a, SessionKind.terminal)
