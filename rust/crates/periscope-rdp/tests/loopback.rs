@@ -50,7 +50,7 @@ enum Seen {
 }
 
 #[derive(Clone, Default)]
-struct Recorder(Arc<Mutex<Vec<Seen>>>);
+struct Recorder(Arc<Mutex<Vec<Seen>>>, Arc<tokio::sync::Notify>);
 
 impl RdpServerInputHandler for Recorder {
     fn keyboard(&mut self, event: KeyboardEvent) {
@@ -75,6 +75,7 @@ impl RdpServerInputHandler for Recorder {
             _ => return,
         };
         self.0.lock().unwrap().push(seen);
+        self.1.notify_one();
     }
 }
 
@@ -87,6 +88,9 @@ struct RedDesktop {
     // Shared because the server asks for a new update stream after every
     // reactivation, and each must still hear about later resizes.
     resize_rx: Arc<tokio::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<(u16, u16)>>>,
+    /// Set for a desktop that draws nothing until input arrives, as krdp
+    /// can when its screens are asleep.
+    wait_for_input: Option<Arc<tokio::sync::Notify>>,
 }
 
 impl RedDesktop {
@@ -97,12 +101,14 @@ impl RedDesktop {
             layouts,
             resize_tx,
             resize_rx: Arc::new(tokio::sync::Mutex::new(resize_rx)),
+            wait_for_input: None,
         }
     }
 }
 
 struct OneFrame {
     step: u8,
+    wait_for_input: Option<Arc<tokio::sync::Notify>>,
     /// The desktop size this stream paints: red at the original size, green
     /// after a resize, so the test can tell which one it is looking at.
     size: (u16, u16),
@@ -138,6 +144,9 @@ impl RdpServerDisplayUpdates for OneFrame {
         self.step += 1;
         match self.step {
             1 => {
+                if let Some(input) = &self.wait_for_input {
+                    input.notified().await;
+                }
                 let (w, h) = self.size;
                 // BgrA32 lays bytes out as B, G, R, A: red is [0, 0, 255, 255].
                 let color = if self.size == (WIDTH, HEIGHT) {
@@ -195,6 +204,7 @@ impl RdpServerDisplay for RedDesktop {
     async fn updates(&mut self) -> ServerResult<Box<dyn RdpServerDisplayUpdates>> {
         Ok(Box::new(OneFrame {
             step: 0,
+            wait_for_input: self.wait_for_input.clone(),
             size: self.size,
             resizes: self.resize_rx.clone(),
         }))
@@ -528,6 +538,10 @@ impl Drop for TestServer {
 }
 
 fn start_server(tag: &str) -> TestServer {
+    start_server_with(tag, false)
+}
+
+fn start_server_with(tag: &str, wait_for_input: bool) -> TestServer {
     // RUST_LOG=debug shows both ends of the handshake when a test fails.
     let _ = tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
@@ -540,6 +554,7 @@ fn start_server(tag: &str) -> TestServer {
     let addr: SocketAddr = ([127, 0, 0, 1], free_port()).into();
     let recorder = Recorder::default();
     let seen = recorder.0.clone();
+    let input = recorder.1.clone();
     let credential_checks = Arc::new(AtomicUsize::new(0));
     let validator = CountingValidator(credential_checks.clone());
     let clipboard = ServerClipboard::default();
@@ -559,7 +574,10 @@ fn start_server(tag: &str) -> TestServer {
                 .with_addr(addr)
                 .with_tls(identity.make_acceptor().unwrap())
                 .with_input_handler(recorder)
-                .with_display_handler(RedDesktop::new(layouts_for_server))
+                .with_display_handler(RedDesktop {
+                    wait_for_input: wait_for_input.then_some(input),
+                    ..RedDesktop::new(layouts_for_server)
+                })
                 .with_credential_validator(Some(Arc::new(validator)))
                 .with_cliprdr_factory(Some(Box::new(server_clipboard)))
                 .with_sound_factory(Some(Box::new(ToneFactory::default())))
@@ -747,6 +765,26 @@ fn renders_red_and_delivers_input() {
     drop(client.tx);
     let done = wait_for(Duration::from_secs(5), || client.thread.is_finished());
     assert!(done, "session did not exit after the input channel closed");
+}
+
+#[test]
+fn a_desktop_that_waits_for_input_is_nudged_into_drawing() {
+    let server = start_server_with("nudge", true);
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    let moves = server
+        .seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| matches!(s, Seen::Move(..)))
+        .count();
+    assert!(moves >= 1, "the server saw no pointer move");
 }
 
 #[test]

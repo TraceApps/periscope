@@ -449,6 +449,10 @@ pub fn run_session_with_audio<F, T>(
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 const POLL_INTERVAL: Duration = Duration::from_millis(8);
+/// When to nudge a connection that has not drawn anything yet, and how often.
+const NUDGE_AFTER: Duration = Duration::from_secs(2);
+const NUDGE_EVERY: Duration = Duration::from_secs(3);
+const NUDGE_LIMIT: u32 = 5;
 
 type UpgradedFramed =
     ironrdp_blocking::Framed<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>;
@@ -506,6 +510,11 @@ where
     let client_addr = stream
         .local_addr()
         .map_err(|e| format!("no local address: {e}"))?;
+    tracing::info!(
+        "connected to {}:{} from {client_addr}",
+        config.host,
+        config.port
+    );
 
     let mut framed = ironrdp_blocking::Framed::new(stream);
 
@@ -562,9 +571,11 @@ where
     let should_upgrade = ironrdp_blocking::connect_begin(&mut framed, &mut connector)
         .map_err(|e| format!("negotiation failed: {:#}", e.report()))?;
 
+    tracing::info!("negotiated; starting TLS");
     let initial = framed.into_inner_no_leftover();
     let (upgraded_stream, server_public_key, certificate) =
         tls_upgrade(initial, config.host.clone()).map_err(|e| format!("TLS failed: {e}"))?;
+    tracing::info!("TLS up");
 
     // Identity check. Everything after this point (the TLS-only credentials
     // PDU, or CredSSP) hands the server a password, so an unverified server
@@ -588,6 +599,11 @@ where
         None,
     )
     .map_err(|e| format!("could not finalize connection: {:#}", e.report()))?;
+    tracing::info!(
+        "signed in; desktop {}x{}, waiting for the first picture",
+        result.desktop_size.width,
+        result.desktop_size.height
+    );
 
     // The read timeout now bounds input latency, since input is forwarded
     // between reads. 8ms keeps typing and pointer movement immediate without
@@ -647,6 +663,8 @@ where
     let mut pending_resize: Option<(u32, u32, Option<u32>)> = None;
 
     let mut announced_first_frame = false;
+    let started = std::time::Instant::now();
+    let mut nudges = 0u32;
     let mut last_commit = std::time::Instant::now();
     let mut dirty = false;
     // Size the sink was last told about. EGFX can reset the image to a size
@@ -674,7 +692,37 @@ where
             dirty = false;
             if !announced_first_frame {
                 announced_first_frame = true;
+                tracing::info!("first picture after {:?}", started.elapsed());
                 on_update(RdpUpdate::FirstFrame);
+            }
+        }
+
+        // No picture yet: nudge the pointer. krdp can sit on a new connection
+        // until something arrives from the client (its session loop only
+        // looks at the graphics channel when woken), and a desktop whose
+        // screens have gone to sleep sends nothing until there is input.
+        // Either way the connection hangs at the last step until the user
+        // gives up; a small pointer move gets it going.
+        if !announced_first_frame
+            && nudges < NUDGE_LIMIT
+            && started.elapsed() >= NUDGE_AFTER + NUDGE_EVERY * nudges
+        {
+            nudges += 1;
+            let x = (width / 2).saturating_add((nudges % 2) as u16);
+            let y = height / 2;
+            tracing::info!("no picture after {:?}; nudging the pointer", started.elapsed());
+            let events = input_db.apply([ironrdp::input::Operation::MouseMove(
+                ironrdp::input::MousePosition { x, y },
+            )]);
+            for out in active_stage
+                .process_fastpath_input(&mut image, &events)
+                .map_err(|e| format!("input error: {e}"))?
+            {
+                if let ActiveStageOutput::ResponseFrame(frame) = out {
+                    framed
+                        .write_all(&frame)
+                        .map_err(|e| format!("write failed: {e}"))?;
+                }
             }
         }
 
