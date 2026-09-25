@@ -19,6 +19,7 @@
 - **Favorites and sorting** for the host list.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to share, copy or save for a bug report. Off by default, and never holds passwords.
+- **A Files tab** lists every machine you can browse (once each, with its logo) and the file browsers already open.
 - **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
 - **Knows what each machine runs:** host cards show the operating system's logo (Arch, Ubuntu, Fedora, Windows, macOS and many more), and Edit Host shows its name, version, kernel and architecture. Found over SSH where there's a saved login, otherwise from what the server says about itself.
 - **Faster VNC:** servers using Tight (TigerVNC, TightVNC, libvncserver and others) now send JPEG for photos and video, following the quality setting (Best stays lossless).
@@ -32,7 +33,7 @@
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
 - SSH tries the host's chosen key and then your other saved keys before asking for a password, as `ssh` does, so a server that only accepts keys lets you in even when the key isn't chosen (or the wrong one is).
-- The operating system's logo sits in the bottom-right corner of a host's preview.
+- The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
 - A session ended on the remote machine (someone disconnecting it there) stays ended; only a dropped connection reconnects on its own.
 - With fingerprint or face unlock on, the lock screen waits on it; the PIN pad appears if you cancel it or tap **Use PIN**.

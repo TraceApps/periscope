@@ -196,6 +196,12 @@ abstract class AppLocalizations {
   /// **'Hosts'**
   String get navHosts;
 
+  /// No description provided for @navFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get navFiles;
+
   /// No description provided for @navSessions.
   ///
   /// In en, this message translates to:
@@ -2367,6 +2373,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Transfers'**
   String get filesTransfers;
+
+  /// No description provided for @filesHomeOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get filesHomeOpen;
+
+  /// No description provided for @filesHomeMachines.
+  ///
+  /// In en, this message translates to:
+  /// **'Machines'**
+  String get filesHomeMachines;
+
+  /// No description provided for @filesHomeOverSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'Over SSH to {address}'**
+  String filesHomeOverSsh(String address);
+
+  /// No description provided for @filesHomeFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Files are browsed over SSH (SFTP). A desktop host uses the same machine\'s saved SSH host if there is one, otherwise port 22 with the host\'s own sign-in.'**
+  String get filesHomeFooter;
+
+  /// No description provided for @filesHomeEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Machines Yet'**
+  String get filesHomeEmptyTitle;
+
+  /// No description provided for @filesHomeEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a host on the Hosts tab. Any machine with SSH turned on can be browsed here.'**
+  String get filesHomeEmptyBody;
 
   /// No description provided for @filesCopyHere.
   ///

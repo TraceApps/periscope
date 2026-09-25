@@ -510,6 +510,10 @@ class _MetaLine extends StatelessWidget {
       for (final tag in host.tags.take(3)) _Tag(label: tag),
       if (activeTunnels > 0)
         _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
+      // What it runs, in words; the logo on the preview says it at a glance,
+      // and Edit Host > System has the rest.
+      if (host.os case final os?)
+        Text(os.name, style: t.bodySmall?.copyWith(color: c.textSecondary)),
       Text(
         last == null
             ? context.l10n.hostCardNeverConnected

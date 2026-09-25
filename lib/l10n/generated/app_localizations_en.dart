@@ -100,6 +100,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHosts => 'Hosts';
 
   @override
+  String get navFiles => 'Files';
+
+  @override
   String get navSessions => 'Sessions';
 
   @override
@@ -1320,6 +1323,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesTransfers => 'Transfers';
+
+  @override
+  String get filesHomeOpen => 'Open';
+
+  @override
+  String get filesHomeMachines => 'Machines';
+
+  @override
+  String filesHomeOverSsh(String address) {
+    return 'Over SSH to $address';
+  }
+
+  @override
+  String get filesHomeFooter =>
+      'Files are browsed over SSH (SFTP). A desktop host uses the same machine\'s saved SSH host if there is one, otherwise port 22 with the host\'s own sign-in.';
+
+  @override
+  String get filesHomeEmptyTitle => 'No Machines Yet';
+
+  @override
+  String get filesHomeEmptyBody =>
+      'Add a host on the Hosts tab. Any machine with SSH turned on can be browsed here.';
 
   @override
   String filesCopyHere(String place) {

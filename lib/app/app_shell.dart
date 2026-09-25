@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/motion.dart';
+import '../features/files/files_home.dart';
 import '../features/hosts/ui/hosts_screen.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
@@ -44,8 +45,8 @@ class _AppShellState extends State<AppShell> {
   /// A phone in either orientation, as opposed to a tablet or a window.
   static bool _isPhone(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide < 600;
-  static const int _sessionsIndex = 1;
-  static const int _settingsIndex = 2;
+  static const int _sessionsIndex = 2;
+  static const int _settingsIndex = 3;
 
   @override
   void initState() {
@@ -102,6 +103,11 @@ class _AppShellState extends State<AppShell> {
       selectedIcon: Icons.dns,
     ),
     _Destination(
+      label: (l) => l.navFiles,
+      icon: Icons.folder_outlined,
+      selectedIcon: Icons.folder,
+    ),
+    _Destination(
       label: (l) => l.navSessions,
       icon: Icons.layers_outlined,
       selectedIcon: Icons.layers,
@@ -131,6 +137,7 @@ class _AppShellState extends State<AppShell> {
             index: _index,
             children: <Widget>[
               const HostsScreen(),
+              const FilesHome(),
               LayoutBuilder(
                 builder: (context, box) => SessionsView(
                   active: _index == _sessionsIndex,

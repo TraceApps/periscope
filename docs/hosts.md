@@ -54,8 +54,9 @@ already have.
 - **Previews** show each desktop as you last saw it, with a dot for whether
   the machine is online, asleep or unreachable.
 - **What it runs**: once Periscope knows a machine's operating system, its
-  logo sits in the corner of the card, and **Edit Host > System** shows the
-  details (name, version, kernel and architecture). Periscope finds this out
+  logo sits in the bottom-right corner of the preview and its name is on the
+  card, and **Edit Host > System** shows the details (name, version, kernel
+  and architecture). Periscope finds this out
   over SSH when there's a saved login for the machine, and otherwise from
   what the server says about itself.
 - **Favorites** stay at the top. Sort by recent use, name, status or when

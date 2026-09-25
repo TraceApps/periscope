@@ -10,8 +10,9 @@ Periscope moves files three ways. Which to use depends on the machine:
 
 ## File browser
 
-**Browse Files** is in every host's menu, in the RDP and VNC session menu,
-and on the terminal's toolbar. It connects over SFTP (part of SSH), so the
+The **Files** tab lists every machine you can browse, once each, with the
+file browsers you have open at the top. **Browse Files** is also in every
+host's menu, in the RDP and VNC session menu, and on the terminal's toolbar. It connects over SFTP (part of SSH), so the
 machine needs SSH turned on:
 
 - **Linux**: install and start OpenSSH (`sshd`).
