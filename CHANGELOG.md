@@ -19,6 +19,7 @@
 - **Favorites and sorting** for the host list.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to share, copy or save for a bug report. Off by default, and never holds passwords.
+- **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
 - **Copy and paste files over RDP:** files copied on a Windows PC can be saved to the phone (Downloads) or computer, and **Send Files** puts files from here on the remote's clipboard to paste. KDE's krdp shares text only.
 
 ### Changed

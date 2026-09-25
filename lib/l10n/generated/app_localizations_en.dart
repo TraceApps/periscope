@@ -1317,6 +1317,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesTransfers => 'Transfers';
 
   @override
+  String filesCopyHere(String place) {
+    return 'Copy to $place';
+  }
+
+  @override
+  String get filesOpen => 'Open';
+
+  @override
+  String get filesSaveToDownloads => 'Save to Downloads';
+
+  @override
+  String get filesThisPhone => 'This Phone';
+
+  @override
+  String get filesThisComputer => 'This Computer';
+
+  @override
+  String get filesThisDevice => 'this device';
+
+  @override
+  String filesUploadFailed(String error) {
+    return 'Upload failed: $error';
+  }
+
+  @override
   String get filesFailed => 'Failed';
 
   @override

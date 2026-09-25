@@ -2362,6 +2362,48 @@ abstract class AppLocalizations {
   /// **'Transfers'**
   String get filesTransfers;
 
+  /// No description provided for @filesCopyHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to {place}'**
+  String filesCopyHere(String place);
+
+  /// No description provided for @filesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get filesOpen;
+
+  /// No description provided for @filesSaveToDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Downloads'**
+  String get filesSaveToDownloads;
+
+  /// No description provided for @filesThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'This Phone'**
+  String get filesThisPhone;
+
+  /// No description provided for @filesThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This Computer'**
+  String get filesThisComputer;
+
+  /// No description provided for @filesThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'this device'**
+  String get filesThisDevice;
+
+  /// No description provided for @filesUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload failed: {error}'**
+  String filesUploadFailed(String error);
+
   /// No description provided for @filesFailed.
   ///
   /// In en, this message translates to:

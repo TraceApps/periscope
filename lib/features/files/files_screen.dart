@@ -1,22 +1,33 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
 import '../sessions/session_manager.dart';
 import '../terminal/ssh_connect_flow.dart';
+import '../transfer/transfer_folder.dart';
 import 'downloads.dart';
+import 'local_browser.dart';
 import 'sftp_browser.dart';
 import '../lock/app_lock.dart';
 
 /// Browses an SSH host's files over SFTP.
+///
+/// On a wide screen (an unfolded foldable, a tablet, a computer) this
+/// device's files sit beside the host's, as in FileZilla: tapping a file, or
+/// dragging it across, copies it to the folder open on the other side. On a
+/// phone it is the host's files alone, and a tapped file is saved to
+/// Downloads.
 class FilesScreen extends StatefulWidget {
   const FilesScreen({
     required this.host,
@@ -36,6 +47,9 @@ class FilesScreen extends StatefulWidget {
   State<FilesScreen> createState() => _FilesScreenState();
 }
 
+/// Width from which both panes show: the same point the side rail appears.
+const double _twoPaneWidth = 600;
+
 class _Transfer {
   _Transfer({required this.name, required this.upload, required this.total});
 
@@ -47,7 +61,17 @@ class _Transfer {
   bool finished = false;
 }
 
-enum _EntryAction { download, rename, delete }
+enum _EntryAction { download, upload, open, saveToDownloads, rename, delete }
+
+/// Which pane something came from.
+enum _Side { local, remote }
+
+/// An entry being dragged between panes.
+class _Dragged {
+  const _Dragged(this.side, this.entry);
+  final _Side side;
+  final RemoteEntry entry;
+}
 
 class _FilesScreenState extends State<FilesScreen> {
   SSHClient? _client;
@@ -56,12 +80,24 @@ class _FilesScreenState extends State<FilesScreen> {
   List<RemoteEntry> _entries = const <RemoteEntry>[];
   bool _loading = true;
   String? _error;
+
+  LocalBrowser? _local;
+  String _localPath = '';
+  List<RemoteEntry> _localEntries = const <RemoteEntry>[];
+  bool _localLoading = false;
+  String? _localError;
+
   final List<_Transfer> _transfers = <_Transfer>[];
+
+  bool get _phone => Platform.isAndroid || Platform.isIOS;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_connect());
+      unawaited(_startLocal());
+    });
   }
 
   @override
@@ -78,6 +114,8 @@ class _FilesScreenState extends State<FilesScreen> {
     _client?.close();
     super.dispose();
   }
+
+  // Remote ---------------------------------------------------------------------
 
   Future<void> _connect() async {
     final client = await openSshClient(context, widget.host);
@@ -139,6 +177,51 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  // Local ----------------------------------------------------------------------
+
+  /// A phone browses Periscope's transfer folder and no higher; a computer
+  /// starts in the home folder.
+  Future<void> _startLocal() async {
+    final LocalBrowser local;
+    if (_phone) {
+      final dir = await transferFolder(AppScope.of(context).settings);
+      local = LocalBrowser(start: dir.path, root: dir.path);
+    } else {
+      final home =
+          Platform.environment['HOME'] ??
+          Platform.environment['USERPROFILE'] ??
+          (await getApplicationDocumentsDirectory()).path;
+      local = LocalBrowser(start: home);
+    }
+    if (!mounted) return;
+    _local = local;
+    await _openLocal(local.start);
+  }
+
+  Future<void> _openLocal(String path) async {
+    final local = _local;
+    if (local == null) return;
+    setState(() {
+      _localLoading = true;
+      _localError = null;
+    });
+    try {
+      final entries = await local.list(path);
+      if (!mounted) return;
+      setState(() {
+        _localPath = path;
+        _localEntries = entries;
+        _localLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _localLoading = false;
+        _localError = tr.filesOpenFailed(path, '$e');
+      });
+    }
+  }
+
   void _toast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -146,17 +229,25 @@ class _FilesScreenState extends State<FilesScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // Transfers ------------------------------------------------------------------
+
+  _Transfer _track(String name, {required bool upload, int? total}) {
+    final t = _Transfer(name: name, upload: upload, total: total);
+    setState(() => _transfers.add(t));
+    return t;
+  }
+
+  /// Files picked from anywhere on this device, sent to the remote folder.
   Future<void> _upload() async {
     final browser = _browser;
     if (browser == null) return;
     final files = await leavingBriefly(openFiles);
     for (final file in files) {
-      final transfer = _Transfer(
-        name: file.name,
+      final transfer = _track(
+        file.name,
         upload: true,
         total: await file.length(),
       );
-      setState(() => _transfers.add(transfer));
       try {
         await browser.upload(
           file.openRead(),
@@ -174,15 +265,11 @@ class _FilesScreenState extends State<FilesScreen> {
     if (files.isNotEmpty) await _open(_path);
   }
 
+  /// On a phone without the local pane: a remote file saved to Downloads.
   Future<void> _download(RemoteEntry entry) async {
     final browser = _browser;
     if (browser == null) return;
-    final transfer = _Transfer(
-      name: entry.name,
-      upload: false,
-      total: entry.size,
-    );
-    setState(() => _transfers.add(transfer));
+    final transfer = _track(entry.name, upload: false, total: entry.size);
     final dir = await getTemporaryDirectory();
     final temp = File(
       '${dir.path}${Platform.pathSeparator}periscope-${DateTime.now().microsecondsSinceEpoch}',
@@ -209,6 +296,120 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
+  /// Copies a remote file or folder into the local folder [dir], never
+  /// replacing what is there.
+  Future<void> _copyToLocal(RemoteEntry entry, String dir) async {
+    final browser = _browser;
+    final local = _local;
+    if (browser == null || local == null) return;
+    final target = local.join(dir, LocalBrowser.freeName(dir, entry.name));
+    if (entry.isDirectory) {
+      try {
+        await Directory(target).create(recursive: true);
+        for (final child in await browser.list(entry.path)) {
+          await _copyToLocal(child, target);
+        }
+      } catch (e) {
+        _toast(tr.filesDownloadFailed('$e'));
+      }
+      return;
+    }
+    final transfer = _track(entry.name, upload: false, total: entry.size);
+    final file = File(target);
+    try {
+      final sink = file.openWrite();
+      try {
+        await browser.download(
+          entry.path,
+          sink,
+          onProgress: (n) {
+            if (mounted) setState(() => transfer.done = n);
+          },
+        );
+      } finally {
+        await sink.close();
+      }
+      transfer.finished = true;
+    } catch (e) {
+      transfer.error = '$e';
+      if (file.existsSync()) await file.delete();
+    }
+    if (mounted) setState(() {});
+  }
+
+  /// Copies a local file or folder into the remote folder [dir].
+  Future<void> _copyToRemote(RemoteEntry entry, String dir) async {
+    final browser = _browser;
+    final local = _local;
+    if (browser == null || local == null) return;
+    final target = SftpBrowser.join(dir, entry.name);
+    if (entry.isDirectory) {
+      try {
+        try {
+          await browser.mkdir(target);
+        } catch (_) {
+          // Already there: files go into it.
+        }
+        for (final child in await local.list(entry.path)) {
+          await _copyToRemote(child, target);
+        }
+      } catch (e) {
+        _toast(tr.filesUploadFailed('$e'));
+      }
+      return;
+    }
+    final transfer = _track(entry.name, upload: true, total: entry.size);
+    try {
+      await browser.upload(
+        File(entry.path).openRead().map(
+          (chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk),
+        ),
+        target,
+        onProgress: (n) {
+          if (mounted) setState(() => transfer.done = n);
+        },
+      );
+      transfer.finished = true;
+    } catch (e) {
+      transfer.error = '$e';
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _send(_Side from, RemoteEntry entry) async {
+    if (from == _Side.remote) {
+      await _copyToLocal(entry, _localPath);
+      await _openLocal(_localPath);
+    } else {
+      await _copyToRemote(entry, _path);
+      await _open(_path);
+    }
+  }
+
+  /// Files picked on the phone, copied into the local pane's folder.
+  Future<void> _addLocal() async {
+    final picked = await leavingBriefly(openFiles);
+    final local = _local;
+    if (picked.isEmpty || local == null) return;
+    for (final f in picked) {
+      await f.saveTo(
+        local.join(_localPath, LocalBrowser.freeName(_localPath, f.name)),
+      );
+    }
+    await _openLocal(_localPath);
+  }
+
+  Future<void> _saveLocalToDownloads(RemoteEntry entry) async {
+    // saveDownload moves what it is given; the copy here stays.
+    final temp = await File(entry.path).copy(
+      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}${entry.name}',
+    );
+    final where = await saveDownload(temp, entry.name);
+    if (where != null) _toast(tr.filesSaved(where));
+  }
+
+  // Dialogs and actions --------------------------------------------------------
+
   Future<String?> _askName({
     required String title,
     required String initial,
@@ -221,7 +422,9 @@ class _FilesScreenState extends State<FilesScreen> {
         builder: (ctx) {
           void submit() {
             final v = controller.text.trim();
-            if (v.isNotEmpty && !v.contains('/')) Navigator.of(ctx).pop(v);
+            if (v.isNotEmpty && !v.contains('/') && !v.contains(r'\')) {
+              Navigator.of(ctx).pop(v);
+            }
           }
 
           return AlertDialog(
@@ -247,7 +450,7 @@ class _FilesScreenState extends State<FilesScreen> {
     }
   }
 
-  Future<void> _newFolder() async {
+  Future<void> _newFolder(_Side side) async {
     final name = await _askName(
       title: context.l10n.filesNewFolder,
       initial: '',
@@ -255,19 +458,68 @@ class _FilesScreenState extends State<FilesScreen> {
     );
     if (name == null) return;
     try {
-      await _browser?.mkdir(SftpBrowser.join(_path, name));
-      await _open(_path);
+      if (side == _Side.remote) {
+        await _browser?.mkdir(SftpBrowser.join(_path, name));
+        await _open(_path);
+      } else {
+        final local = _local;
+        if (local == null) return;
+        await local.mkdir(local.join(_localPath, name));
+        await _openLocal(_localPath);
+      }
     } catch (e) {
       _toast(tr.filesMkdirFailed('$e'));
     }
   }
 
-  Future<void> _act(RemoteEntry entry, _EntryAction action) async {
+  Future<bool> _confirmDelete(RemoteEntry entry, String where) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          entry.isDirectory
+              ? context.l10n.filesDeleteFolderTitle
+              : context.l10n.filesDeleteFileTitle,
+        ),
+        content: Text(
+          entry.isDirectory && !entry.isLink
+              ? context.l10n.filesDeleteFolderBody(entry.name, where)
+              : context.l10n.filesDeleteFileBody(entry.name, where),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(context.l10n.commonCancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: PsColors.of(ctx).danger,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(context.l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    return go == true;
+  }
+
+  Future<void> _act(_Side side, RemoteEntry entry, _EntryAction action) async {
     final browser = _browser;
-    if (browser == null) return;
+    final local = _local;
     switch (action) {
       case _EntryAction.download:
-        await _download(entry);
+        if (_twoPane) {
+          await _send(_Side.remote, entry);
+        } else {
+          await _download(entry);
+        }
+      case _EntryAction.upload:
+        await _send(_Side.local, entry);
+      case _EntryAction.open:
+        await launchUrl(Uri.file(entry.path));
+      case _EntryAction.saveToDownloads:
+        await _saveLocalToDownloads(entry);
       case _EntryAction.rename:
         final name = await _askName(
           title: context.l10n.filesRename,
@@ -276,129 +528,346 @@ class _FilesScreenState extends State<FilesScreen> {
         );
         if (name == null || name == entry.name) return;
         try {
-          await browser.rename(entry.path, SftpBrowser.join(_path, name));
-          await _open(_path);
+          if (side == _Side.remote && browser != null) {
+            await browser.rename(entry.path, SftpBrowser.join(_path, name));
+            await _open(_path);
+          } else if (local != null) {
+            await local.rename(entry.path, local.join(_localPath, name));
+            await _openLocal(_localPath);
+          }
         } catch (e) {
           _toast(tr.filesRenameFailed('$e'));
         }
       case _EntryAction.delete:
-        final go = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(
-              entry.isDirectory
-                  ? context.l10n.filesDeleteFolderTitle
-                  : context.l10n.filesDeleteFileTitle,
-            ),
-            content: Text(
-              entry.isDirectory && !entry.isLink
-                  ? context.l10n.filesDeleteFolderBody(
-                      entry.name,
-                      widget.host.label,
-                    )
-                  : context.l10n.filesDeleteFileBody(
-                      entry.name,
-                      widget.host.label,
-                    ),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(context.l10n.commonCancel),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: PsColors.of(ctx).danger,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(context.l10n.commonDelete),
-              ),
-            ],
-          ),
-        );
-        if (go != true) return;
+        final where = side == _Side.remote
+            ? widget.host.label
+            : context.l10n.filesThisDevice;
+        if (!await _confirmDelete(entry, where)) return;
         try {
-          await browser.delete(entry);
-          await _open(_path);
+          if (side == _Side.remote && browser != null) {
+            await browser.delete(entry);
+            await _open(_path);
+          } else if (local != null) {
+            await local.delete(entry);
+            await _openLocal(_localPath);
+          }
         } catch (e) {
           _toast(tr.filesDeleteFailed('$e'));
         }
     }
   }
 
+  List<_EntryAction> _actionsFor(_Side side, RemoteEntry e) {
+    if (side == _Side.remote) {
+      return <_EntryAction>[
+        if (!e.isDirectory || _twoPane) _EntryAction.download,
+        _EntryAction.rename,
+        _EntryAction.delete,
+      ];
+    }
+    return <_EntryAction>[
+      _EntryAction.upload,
+      if (!e.isDirectory && !_phone) _EntryAction.open,
+      if (!e.isDirectory && Platform.isAndroid) _EntryAction.saveToDownloads,
+      _EntryAction.rename,
+      _EntryAction.delete,
+    ];
+  }
+
+  String _actionLabel(_EntryAction a) {
+    final l = context.l10n;
+    return switch (a) {
+      _EntryAction.download =>
+        _twoPane ? l.filesCopyHere(_localName) : l.filesDownload,
+      _EntryAction.upload => l.filesCopyHere(widget.host.label),
+      _EntryAction.open => l.filesOpen,
+      _EntryAction.saveToDownloads => l.filesSaveToDownloads,
+      _EntryAction.rename => l.filesRename,
+      _EntryAction.delete => l.commonDelete,
+    };
+  }
+
+  String get _localName =>
+      _phone ? context.l10n.filesThisPhone : context.l10n.filesThisComputer;
+
+  // Layout ---------------------------------------------------------------------
+
+  bool _twoPane = false;
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
-    final atRoot = _path == '/';
     final ready = _browser != null;
-
-    return PopScope(
-      // Back goes up a directory before it leaves the screen, as in any file
-      // manager.
-      // A tab in the background must not swallow back presses meant for
-      // the one in front.
-      canPop: atRoot || !ready || !isSessionVisible(context),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(_open(SftpBrowser.parent(_path)));
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                context.l10n.filesTitle(widget.host.label),
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                _path,
-                overflow: TextOverflow.ellipsis,
-                style: monoStyle(context, size: 11, color: c.textFaint),
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            IconButton(
-              tooltip: context.l10n.filesUpload,
-              icon: const Icon(Icons.upload_outlined),
-              onPressed: ready ? _upload : null,
-            ),
-            IconButton(
-              tooltip: context.l10n.filesNewFolder,
-              icon: const Icon(Icons.create_new_folder_outlined),
-              onPressed: ready ? _newFolder : null,
-            ),
-            IconButton(
-              tooltip: context.l10n.filesRefresh,
-              icon: const Icon(Icons.refresh),
-              onPressed: ready ? () => _open(_path) : null,
-            ),
-            const SizedBox(width: Tk.s1),
-          ],
-        ),
-        body: Column(
-          children: <Widget>[
-            if (_loading) const LinearProgressIndicator(minHeight: 2),
-            Expanded(child: _body(context)),
-            if (_transfers.isNotEmpty)
-              _TransferPanel(
-                transfers: _transfers,
-                onClear: () => setState(
-                  () => _transfers.removeWhere(
-                    (t) => t.finished || t.error != null,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _twoPane = constraints.maxWidth >= _twoPaneWidth;
+        final remoteAtRoot = _path == '/';
+        final localAtRoot = _local?.isRoot(_localPath) ?? true;
+        return PopScope(
+          // Back goes up a directory before it leaves the screen, as in any
+          // file manager. A tab in the background must not swallow back
+          // presses meant for the one in front.
+          canPop: remoteAtRoot || !ready || !isSessionVisible(context),
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) unawaited(_open(SftpBrowser.parent(_path)));
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    context.l10n.filesTitle(widget.host.label),
+                    overflow: TextOverflow.ellipsis,
                   ),
+                  if (!_twoPane)
+                    Text(
+                      _path,
+                      overflow: TextOverflow.ellipsis,
+                      style: monoStyle(context, size: 11, color: c.textFaint),
+                    ),
+                ],
+              ),
+              actions: <Widget>[
+                IconButton(
+                  tooltip: context.l10n.filesUpload,
+                  icon: const Icon(Icons.upload_outlined),
+                  onPressed: ready ? _upload : null,
+                ),
+                if (!_twoPane) ...<Widget>[
+                  IconButton(
+                    tooltip: context.l10n.filesNewFolder,
+                    icon: const Icon(Icons.create_new_folder_outlined),
+                    onPressed: ready ? () => _newFolder(_Side.remote) : null,
+                  ),
+                  IconButton(
+                    tooltip: context.l10n.filesRefresh,
+                    icon: const Icon(Icons.refresh),
+                    onPressed: ready ? () => _open(_path) : null,
+                  ),
+                ],
+                const SizedBox(width: Tk.s1),
+              ],
+            ),
+            body: Column(
+              children: <Widget>[
+                Expanded(
+                  child: _twoPane
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Expanded(child: _localPane(localAtRoot)),
+                            VerticalDivider(width: 1, color: c.border),
+                            Expanded(child: _remotePane(remoteAtRoot)),
+                          ],
+                        )
+                      : _remotePane(remoteAtRoot),
+                ),
+                if (_transfers.isNotEmpty)
+                  _TransferPanel(
+                    transfers: _transfers,
+                    onClear: () => setState(
+                      () => _transfers.removeWhere(
+                        (t) => t.finished || t.error != null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _remotePane(bool atRoot) => _Pane(
+    side: _Side.remote,
+    title: widget.host.label,
+    icon: Icons.dns_outlined,
+    path: _path,
+    entries: _entries,
+    loading: _loading,
+    error: _error,
+    ready: _browser != null,
+    atRoot: atRoot,
+    showHeader: _twoPane,
+    draggable: _twoPane,
+    onUp: () => _open(SftpBrowser.parent(_path)),
+    onRefresh: () => _open(_path),
+    onOpenFolder: (e) => _open(e.path),
+    onFile: (e) => _twoPane ? _send(_Side.remote, e) : _download(e),
+    onDrop: (d) => _send(d.side, d.entry),
+    actionsFor: (e) => _actionsFor(_Side.remote, e),
+    actionLabel: _actionLabel,
+    onAction: (e, a) => _act(_Side.remote, e, a),
+    headerActions: <Widget>[
+      IconButton(
+        tooltip: context.l10n.filesNewFolder,
+        icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+        onPressed: _browser == null ? null : () => _newFolder(_Side.remote),
+      ),
+      IconButton(
+        tooltip: context.l10n.filesRefresh,
+        icon: const Icon(Icons.refresh, size: 20),
+        onPressed: _browser == null ? null : () => _open(_path),
+      ),
+    ],
+  );
+
+  Widget _localPane(bool atRoot) => _Pane(
+    side: _Side.local,
+    title: _localName,
+    icon: _phone ? Icons.smartphone_outlined : Icons.computer_outlined,
+    path: _localPath,
+    entries: _localEntries,
+    loading: _localLoading,
+    error: _localError,
+    ready: _local != null,
+    atRoot: atRoot,
+    showHeader: true,
+    draggable: true,
+    onUp: () => _openLocal(_local!.parent(_localPath)),
+    onRefresh: () => _openLocal(_localPath),
+    onOpenFolder: (e) => _openLocal(e.path),
+    onFile: (e) => _send(_Side.local, e),
+    onDrop: (d) => _send(d.side, d.entry),
+    actionsFor: (e) => _actionsFor(_Side.local, e),
+    actionLabel: _actionLabel,
+    onAction: (e, a) => _act(_Side.local, e, a),
+    headerActions: <Widget>[
+      if (_phone)
+        IconButton(
+          tooltip: context.l10n.sharedAdd,
+          icon: const Icon(Icons.add, size: 20),
+          onPressed: _local == null ? null : _addLocal,
+        ),
+      IconButton(
+        tooltip: context.l10n.filesNewFolder,
+        icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+        onPressed: _local == null ? null : () => _newFolder(_Side.local),
+      ),
+      IconButton(
+        tooltip: context.l10n.filesRefresh,
+        icon: const Icon(Icons.refresh, size: 20),
+        onPressed: _local == null ? null : () => _openLocal(_localPath),
+      ),
+    ],
+  );
+}
+
+/// One side's list: a header naming it (two-pane only), Up, then its
+/// folders and files. Takes drops from the other side.
+class _Pane extends StatelessWidget {
+  const _Pane({
+    required this.side,
+    required this.title,
+    required this.icon,
+    required this.path,
+    required this.entries,
+    required this.loading,
+    required this.error,
+    required this.ready,
+    required this.atRoot,
+    required this.showHeader,
+    required this.draggable,
+    required this.onUp,
+    required this.onRefresh,
+    required this.onOpenFolder,
+    required this.onFile,
+    required this.onDrop,
+    required this.actionsFor,
+    required this.actionLabel,
+    required this.onAction,
+    required this.headerActions,
+  });
+
+  final _Side side;
+  final String title;
+  final IconData icon;
+  final String path;
+  final List<RemoteEntry> entries;
+  final bool loading;
+  final String? error;
+  final bool ready;
+  final bool atRoot;
+  final bool showHeader;
+  final bool draggable;
+  final VoidCallback onUp;
+  final Future<void> Function() onRefresh;
+  final void Function(RemoteEntry) onOpenFolder;
+  final void Function(RemoteEntry) onFile;
+  final void Function(_Dragged) onDrop;
+  final List<_EntryAction> Function(RemoteEntry) actionsFor;
+  final String Function(_EntryAction) actionLabel;
+  final void Function(RemoteEntry, _EntryAction) onAction;
+  final List<Widget> headerActions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return DragTarget<_Dragged>(
+      onWillAcceptWithDetails: (d) => ready && d.data.side != side,
+      onAcceptWithDetails: (d) => onDrop(d.data),
+      builder: (context, candidates, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: candidates.isEmpty ? null : c.accent.withValues(alpha: 0.08),
+          border: candidates.isEmpty
+              ? null
+              : Border.all(color: c.accent, width: 2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (showHeader)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s1, 0),
+                child: Row(
+                  children: <Widget>[
+                    Icon(icon, size: 18, color: c.accent),
+                    const SizedBox(width: Tk.s2),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            title,
+                            style: t.titleSmall,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            path,
+                            overflow: TextOverflow.ellipsis,
+                            style: monoStyle(
+                              context,
+                              size: 11,
+                              color: c.textFaint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ...headerActions,
+                  ],
                 ),
               ),
+            SizedBox(
+              height: 2,
+              child: loading
+                  ? const LinearProgressIndicator(minHeight: 2)
+                  : null,
+            ),
+            Expanded(child: _list(context)),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(BuildContext context) {
+  Widget _list(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    final error = _error;
+    final error = this.error;
     if (error != null) {
       return Center(
         child: Padding(
@@ -411,28 +880,30 @@ class _FilesScreenState extends State<FilesScreen> {
         ),
       );
     }
-    if (_browser == null) return const SizedBox.shrink();
+    if (!ready) return const SizedBox.shrink();
+    final touch = Platform.isAndroid || Platform.isIOS;
     return RefreshIndicator(
-      onRefresh: () => _open(_path),
+      onRefresh: onRefresh,
       child: ListView.builder(
-        itemCount: _entries.length + (_path == '/' ? 0 : 1),
+        itemCount: entries.length + (atRoot ? 0 : 1),
         itemBuilder: (context, i) {
-          if (_path != '/' && i == 0) {
+          if (!atRoot && i == 0) {
             return ListTile(
               leading: Icon(
                 Icons.drive_folder_upload_outlined,
                 color: c.textSecondary,
               ),
               title: Text(context.l10n.filesUp),
-              onTap: () => _open(SftpBrowser.parent(_path)),
+              onTap: onUp,
             );
           }
-          final e = _entries[_path == '/' ? i : i - 1];
+          final e = entries[atRoot ? i : i - 1];
           final meta = <String>[
             if (!e.isDirectory && e.size != null) formatBytes(e.size!),
             if (e.modified != null) _date(e.modified!),
           ].join('  ·  ');
-          return ListTile(
+          final actions = actionsFor(e);
+          final Widget tile = ListTile(
             leading: Icon(
               e.isDirectory
                   ? (e.isLink
@@ -448,29 +919,59 @@ class _FilesScreenState extends State<FilesScreen> {
                     meta,
                     style: monoStyle(context, size: 11, color: c.textFaint),
                   ),
-            onTap: () =>
-                e.isDirectory ? _open(e.path) : _act(e, _EntryAction.download),
+            onTap: () => e.isDirectory ? onOpenFolder(e) : onFile(e),
             trailing: PopupMenuButton<_EntryAction>(
               tooltip: context.l10n.filesActions,
-              onSelected: (a) => _act(e, a),
+              onSelected: (a) => onAction(e, a),
               itemBuilder: (_) => <PopupMenuEntry<_EntryAction>>[
-                if (!e.isDirectory)
-                  PopupMenuItem(
-                    value: _EntryAction.download,
-                    child: Text(context.l10n.filesDownload),
-                  ),
-                PopupMenuItem(
-                  value: _EntryAction.rename,
-                  child: Text(context.l10n.filesRename),
-                ),
-                const PopupMenuDivider(),
-                PopupMenuItem(
-                  value: _EntryAction.delete,
-                  child: Text(context.l10n.commonDelete),
-                ),
+                for (final a in actions) ...<PopupMenuEntry<_EntryAction>>[
+                  if (a == _EntryAction.delete) const PopupMenuDivider(),
+                  PopupMenuItem(value: a, child: Text(actionLabel(a))),
+                ],
               ],
             ),
           );
+          if (!draggable) return tile;
+          final feedback = Material(
+            color: c.surface,
+            elevation: 6,
+            borderRadius: BorderRadius.circular(Tk.radius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Tk.s3,
+                vertical: Tk.s2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    e.isDirectory ? Icons.folder_outlined : _iconFor(e.name),
+                    size: 18,
+                    color: c.accent,
+                  ),
+                  const SizedBox(width: Tk.s2),
+                  Text(e.name, style: t.bodyMedium),
+                ],
+              ),
+            ),
+          );
+          final data = _Dragged(side, e);
+          final dragging = Opacity(opacity: 0.4, child: tile);
+          // A touch screen needs the long press, or dragging would fight
+          // scrolling.
+          return touch
+              ? LongPressDraggable<_Dragged>(
+                  data: data,
+                  feedback: feedback,
+                  childWhenDragging: dragging,
+                  child: tile,
+                )
+              : Draggable<_Dragged>(
+                  data: data,
+                  feedback: feedback,
+                  childWhenDragging: dragging,
+                  child: tile,
+                );
         },
       ),
     );
