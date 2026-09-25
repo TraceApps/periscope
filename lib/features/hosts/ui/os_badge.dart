@@ -47,6 +47,25 @@ const Map<String, (String, int)> _logos = <String, (String, int)>{
   'openbsd': ('openbsd', 0xFFB8961F),
   'macos': ('apple', 0xFF1A1A1A),
   'linux': ('linux', 0xFF1A1A1A),
+  'turrisos': ('openwrt', 0xFF00B5E2),
+  // Routers and NAS boxes, by maker.
+  'asus': ('asus', 0xFF1A1A1A),
+  'ubiquiti': ('ubiquiti', 0xFF0559C9),
+  'mikrotik': ('mikrotik', 0xFF293239),
+  'pfsense': ('pfsense', 0xFF212121),
+  'opnsense': ('opnsense', 0xFFE44A20),
+  'synology': ('synology', 0xFF4A4A4A),
+  'qnap': ('qnap', 0xFF0C2E82),
+  'tplink': ('tplink', 0xFF2BA3B3),
+  'netgear': ('netgear', 0xFF2C262D),
+  'linksys': ('linksys', 0xFF1A1A1A),
+  'avm': ('avm', 0xFFE2001A),
+  'gldotinet': ('gldotinet', 0xFF636363),
+  'firewalla': ('firewalla', 0xFFC8332D),
+  'cisco': ('cisco', 0xFF1BA0D7),
+  'fortinet': ('fortinet', 0xFFEE3124),
+  'huawei': ('huawei', 0xFFE60012),
+  'xiaomi': ('xiaomi', 0xFFFF6900),
 };
 
 /// A small round logo for what a host runs, with its name on hover or long
@@ -62,7 +81,10 @@ class OsBadge extends StatelessWidget {
     final inner = size * 0.62;
     final Widget logo;
     final known = _logos[os.id];
-    if (os.id == 'windows') {
+    if (os.id == 'ddwrt') {
+      // No DD-WRT logo to use; a router says what it is.
+      logo = Icon(Icons.router, size: inner, color: const Color(0xFF1A1A1A));
+    } else if (os.id == 'windows') {
       // Simple Icons carries no Microsoft logos; Material's window is close
       // enough to say Windows without using theirs.
       logo = Icon(Icons.window, size: inner, color: const Color(0xFF0078D4));

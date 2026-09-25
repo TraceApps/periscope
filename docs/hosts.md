@@ -63,7 +63,10 @@ already have.
   card, and **Edit Host > System** shows the details (name, version, kernel
   and architecture). Periscope finds this out
   over SSH when there's a saved login for the machine, and otherwise from
-  what the server says about itself.
+  what the server says about itself. Routers and NAS boxes show their maker
+  and model: ASUS, Ubiquiti, MikroTik, pfSense, OPNsense, Synology, QNAP,
+  Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and
+  others.
 - **Favorites** stay at the top. Sort by recent use, name, status or when
   added.
 - **Connected** shows on a card while a session to it is open, and its menu

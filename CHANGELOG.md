@@ -25,6 +25,7 @@
 - **One-time Wake-on-LAN setup:** Settings > Connections > Router adds your router over SSH, and then every machine on its network wakes through it (and gets its address found) with no per-host setup. **Add Your Router** also appears in a host's Wake-on-LAN panel.
 - **A Files tab** lists every machine you can browse (once each, with its logo) and the file browsers already open.
 - **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
+- **Routers and NAS boxes show their maker:** over SSH, a router or NAS gets its maker's logo and its model and firmware (ASUS, Ubiquiti, MikroTik, pfSense, OPNsense, Synology, QNAP, Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and more).
 - **RDP hosts get a logo without SSH:** an RDP connection now reads the operating system the server declares, so Windows and Linux (KDE) hosts show their logo on the host list even with no SSH login saved. Windows hosts using NLA also show their edition (10 or 11) and build.
 - **Knows what each machine runs:** host cards show the operating system's logo (Arch, Ubuntu, Fedora, Windows, macOS and many more), and Edit Host shows its name, version, kernel and architecture. Found over SSH where there's a saved login, otherwise from what the server says about itself.
 - **Faster VNC:** servers using Tight (TigerVNC, TightVNC, libvncserver and others) now send JPEG for photos and video, following the quality setting (Best stays lossless).
@@ -40,7 +41,7 @@
 - SSH tries the host's chosen key and then your other saved keys before asking for a password, as `ssh` does, so a server that only accepts keys lets you in even when the key isn't chosen (or the wrong one is).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
-- A session ended on the remote machine (someone disconnecting it there) stays ended; only a dropped connection reconnects on its own.
+- A session ended on the remote machine (someone disconnecting it there, including stopping the screen share on a KDE desktop) stays ended; only a dropped connection reconnects on its own.
 - With fingerprint or face unlock on, the lock screen waits on it; the PIN pad appears if you cancel it or tap **Use PIN**.
 - Updates are checked against the checksum GitHub keeps for each release file before they install.
 - The Licenses page (Settings, About) lists every open-source component, the Rust ones included.

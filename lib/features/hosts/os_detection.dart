@@ -90,8 +90,11 @@ Future<void> saveHostOs(AppScope scope, Host host, HostOs os) async {
 /// neither works.
 Future<void> learnOsQuietly(AppScope scope, Host host) async {
   final known = host.os;
+  // A generic "Linux" from uname alone is looked at again: newer detection
+  // can tell a router or NAS inside it.
   if (known != null &&
       known.source == OsSource.ssh &&
+      known.id != 'linux' &&
       DateTime.now().difference(known.checked) < _recheckAfter) {
     return;
   }

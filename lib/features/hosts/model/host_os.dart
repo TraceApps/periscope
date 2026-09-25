@@ -112,7 +112,31 @@ class HostOs {
 const String osProbeCommand =
     'echo @@OSRELEASE; cat /etc/os-release 2>/dev/null; '
     'echo @@UNAME; uname -srm 2>/dev/null; '
-    'echo @@SWVERS; sw_vers 2>/dev/null; echo @@END';
+    'echo @@SWVERS; sw_vers 2>/dev/null; '
+    // Routers and NAS boxes say who made them in their own places. Each line
+    // runs only where its tool or file exists (BusyBox included).
+    'echo @@DEVICE; '
+    r'if command -v nvram >/dev/null 2>&1 && [ "$(uname -s)" != Darwin ]; then '
+    r'for k in productid firmver buildno extendno DD_BOARD; do '
+    r'echo "nvram.$k=$(nvram get $k 2>/dev/null)"; done; fi; '
+    r'[ -r /tmp/sysinfo/model ] && echo "model=$(cat /tmp/sysinfo/model)"; '
+    r'[ -r /etc/board.info ] && grep "^board.name=" /etc/board.info '
+    r'| sed "s/^board.name=/ubnt.board=/"; '
+    r'command -v ubnt-device-info >/dev/null 2>&1 && '
+    r'echo "ubnt.model=$(ubnt-device-info model 2>/dev/null)"; '
+    r'[ -d /opt/vyatta ] && echo edgeos=1; '
+    r'[ -r /etc/platform ] && echo "platform=$(cat /etc/platform)"; '
+    r'[ -r /etc/version ] && echo "etcversion=$(head -n1 /etc/version)"; '
+    r'command -v opnsense-version >/dev/null 2>&1 && '
+    r'echo "opnsense=$(opnsense-version 2>/dev/null)"; '
+    r'[ -r /etc.defaults/VERSION ] && '
+    r'''sed -n 's/^\([a-z_]*\)="\(.*\)"$/syno.\1=\2/p' /etc.defaults/VERSION; '''
+    r'[ -r /proc/sys/kernel/syno_hw_version ] && '
+    r'echo "syno.model=$(cat /proc/sys/kernel/syno_hw_version)"; '
+    r'command -v getcfg >/dev/null 2>&1 && '
+    r'echo "qnap.model=$(getcfg System Model 2>/dev/null)"; '
+    r'[ -d /home/pi/firewalla ] && echo firewalla=1; '
+    'echo @@END';
 
 /// Reads [osProbeCommand]'s output, or null if it didn't run (a Windows
 /// shell, say).
@@ -151,6 +175,16 @@ HostOs? parseOsProbe(String out, {DateTime? now}) {
   final kernel = uname.length >= 2 ? '${uname[0]} ${uname[1]}' : null;
   final arch = uname.length >= 3 ? uname.last : null;
   final checked = now ?? DateTime.now();
+
+  final device = <String, String>{};
+  for (final line in section('DEVICE').split('\n')) {
+    final eq = line.indexOf('=');
+    if (eq > 0) {
+      device[line.substring(0, eq).trim()] = line.substring(eq + 1).trim();
+    }
+  }
+  final box = _deviceOs(device, release, kernel, arch, checked);
+  if (box != null) return box;
 
   final product = sw['ProductName'];
   if (product != null && product.isNotEmpty) {
@@ -199,6 +233,120 @@ HostOs? parseOsProbe(String out, {DateTime? now}) {
   return null;
 }
 
+/// A router or NAS, from what [osProbeCommand]'s @@DEVICE section found: its
+/// maker, model and firmware. Null for an ordinary machine.
+HostOs? _deviceOs(
+  Map<String, String> r,
+  Map<String, String> release,
+  String? kernel,
+  String? arch,
+  DateTime checked,
+) {
+  String? v(String k) {
+    final x = r[k]?.trim();
+    return x == null || x.isEmpty ? null : x;
+  }
+
+  HostOs os(String id, String name, {String? version}) => HostOs(
+    id: id,
+    name: name,
+    version: version,
+    kernel: kernel,
+    arch: arch,
+    source: OsSource.ssh,
+    checked: checked,
+  );
+
+  final ddwrt = v('nvram.DD_BOARD');
+  if (ddwrt != null) return os('ddwrt', 'DD-WRT ($ddwrt)');
+  final asus = v('nvram.productid');
+  final firmver = v('nvram.firmver');
+  if (asus != null && firmver != null) {
+    final build = [firmver, ?v('nvram.buildno')].join('.');
+    final ext = v('nvram.extendno');
+    return os(
+      'asus',
+      'ASUS $asus',
+      version: ext == null ? build : '${build}_$ext',
+    );
+  }
+  if ((v('platform') ?? '').toLowerCase().contains('pfsense')) {
+    final ver = v('etcversion');
+    return os(
+      'pfsense',
+      ver == null ? 'pfSense' : 'pfSense $ver',
+      version: ver,
+    );
+  }
+  final opn = v('opnsense');
+  if (opn != null) {
+    final name = opn.startsWith('OPNsense') ? opn : 'OPNsense $opn';
+    return os('opnsense', name, version: name.split(' ').skip(1).firstOrNull);
+  }
+  final ubnt = v('ubnt.model') ?? v('ubnt.board');
+  if (ubnt != null || r.containsKey('edgeos')) {
+    return os('ubiquiti', 'Ubiquiti ${ubnt ?? 'EdgeRouter'}');
+  }
+  final syno = v('syno.os_name');
+  if (syno != null) {
+    final ver = v('syno.productversion');
+    return os(
+      'synology',
+      [
+        'Synology',
+        ?v('syno.model'),
+        '($syno${ver == null ? '' : ' $ver'})',
+      ].join(' '),
+      version: ver,
+    );
+  }
+  final qnap = v('qnap.model');
+  if (qnap != null) return os('qnap', 'QNAP $qnap');
+  if (r.containsKey('firewalla')) return os('firewalla', 'Firewalla');
+
+  // OpenWrt and its forks on a known maker's hardware: the maker's logo, and
+  // both named ("TP-Link Archer C7 v5 (OpenWrt 23.05.4)").
+  final model = v('model');
+  final rid = release['ID']?.toLowerCase();
+  if (model != null && (rid == null || rid == 'openwrt' || rid == 'turrisos')) {
+    final osName = release['PRETTY_NAME'] ?? 'OpenWrt';
+    return os(
+      _makerOf(model) ?? rid ?? 'openwrt',
+      '$model ($osName)',
+      version: release['VERSION_ID'],
+    );
+  }
+  return null;
+}
+
+/// The logo id for the maker a router model starts with, if it is one
+/// Periscope has a logo for.
+String? _makerOf(String model) {
+  final m = model.toLowerCase();
+  const makers = <String, String>{
+    'tp-link': 'tplink',
+    'tplink': 'tplink',
+    'netgear': 'netgear',
+    'linksys': 'linksys',
+    'gl.inet': 'gldotinet',
+    'gl-inet': 'gldotinet',
+    'glinet': 'gldotinet',
+    'xiaomi': 'xiaomi',
+    'asus': 'asus',
+    'ubiquiti': 'ubiquiti',
+    'huawei': 'huawei',
+    'cisco': 'cisco',
+    'avm': 'avm',
+    'fritz': 'avm',
+    'mikrotik': 'mikrotik',
+    'fortinet': 'fortinet',
+  };
+  for (final e in makers.entries) {
+    if (m.startsWith(e.key)) return e.value;
+  }
+  return null;
+}
+
 /// Reads `ver` on Windows: "Microsoft Windows [Version 10.0.22631.4317]".
 /// Build 22000 and up is Windows 11, which still calls itself 10.0.
 HostOs? parseWindowsVer(String out, {DateTime? now}) {
@@ -234,6 +382,10 @@ HostOs? osFromSshBanner(String banner, {DateTime? now}) {
   if (b.contains('debian')) return hint('debian', 'Debian');
   if (b.contains('freebsd')) return hint('freebsd', 'FreeBSD');
   if (b.contains('for_windows')) return hint('windows', 'Windows');
+  // Network gear whose SSH server names its maker.
+  if (b.contains('rosssh')) return hint('mikrotik', 'MikroTik RouterOS');
+  if (b.contains('cisco')) return hint('cisco', 'Cisco');
+  if (b.contains('huawei')) return hint('huawei', 'Huawei');
   return null;
 }
 

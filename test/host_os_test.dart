@@ -82,9 +82,18 @@ BuildVersion:		24B83
   test('RDP platforms, and vague hints keep a detailed one', () {
     expect(osFromRdpPlatform('unix')!.id, 'linux');
     expect(osFromRdpPlatform('windows')!.name, 'Windows');
-    expect(osFromRdpPlatform('windows', windowsBuild: 22631)!.name, 'Windows 11');
-    expect(osFromRdpPlatform('windows', windowsBuild: 19045)!.name, 'Windows 10');
-    expect(osFromRdpPlatform('windows', windowsBuild: 22631)!.version, 'build 22631');
+    expect(
+      osFromRdpPlatform('windows', windowsBuild: 22631)!.name,
+      'Windows 11',
+    );
+    expect(
+      osFromRdpPlatform('windows', windowsBuild: 19045)!.name,
+      'Windows 10',
+    );
+    expect(
+      osFromRdpPlatform('windows', windowsBuild: 22631)!.version,
+      'build 22631',
+    );
     expect(osFromRdpPlatform('other'), isNull);
     final detailed = HostOs(
       id: 'windows',
@@ -142,5 +151,125 @@ BuildVersion:		24B83
       Host.fromJson(<String, Object?>{...host.toJson(), 'os': null}).os,
       isNull,
     );
+  });
+
+  group('routers and NAS boxes', () {
+    String probe({
+      String release = '',
+      String uname = '',
+      String device = '',
+    }) =>
+        '@@OSRELEASE\n$release\n@@UNAME\n$uname\n@@SWVERS\n@@DEVICE\n$device\n@@END';
+
+    test('ASUS (Asuswrt): model and firmware from nvram', () {
+      final os = parseOsProbe(
+        probe(
+          uname: 'Linux 2.6.36.4brcmarm armv7l',
+          device:
+              'nvram.productid=RT-AC68U\nnvram.firmver=3.0.0.4\n'
+              'nvram.buildno=386\nnvram.extendno=51529\nnvram.DD_BOARD=',
+        ),
+      )!;
+      expect(os.id, 'asus');
+      expect(os.name, 'ASUS RT-AC68U');
+      expect(os.version, '3.0.0.4.386_51529');
+      expect(os.arch, 'armv7l');
+    });
+
+    test('DD-WRT is told apart from ASUS', () {
+      final os = parseOsProbe(
+        probe(
+          uname: 'Linux 4.4.302 armv7l',
+          device:
+              'nvram.productid=\nnvram.firmver=\nnvram.DD_BOARD=Netgear R7000',
+        ),
+      )!;
+      expect(os.id, 'ddwrt');
+      expect(os.name, 'DD-WRT (Netgear R7000)');
+    });
+
+    test('OpenWrt shows the hardware maker', () {
+      final os = parseOsProbe(
+        probe(
+          release: 'ID="openwrt"\nPRETTY_NAME="OpenWrt 23.05.4"\nVERSION_ID="23.05.4"',
+          uname: 'Linux 5.15.162 mips',
+          device: 'model=TP-Link Archer C7 v5',
+        ),
+      )!;
+      expect(os.id, 'tplink');
+      expect(os.name, 'TP-Link Archer C7 v5 (OpenWrt 23.05.4)');
+      final gl = parseOsProbe(
+        probe(
+          release: 'ID="openwrt"\nPRETTY_NAME="OpenWrt 21.02"',
+          device: 'model=GL.iNet GL-MT3000',
+        ),
+      )!;
+      expect(gl.id, 'gldotinet');
+      final plain = parseOsProbe(
+        probe(
+          release: 'ID="openwrt"\nPRETTY_NAME="OpenWrt 23.05"',
+          device: 'model=Some Unknown Board',
+        ),
+      )!;
+      expect(plain.id, 'openwrt');
+    });
+
+    test('pfSense, OPNsense, Ubiquiti, Synology, QNAP and Firewalla', () {
+      expect(
+        parseOsProbe(
+          probe(
+            uname: 'FreeBSD 14.0-CURRENT amd64',
+            device: 'platform=pfSense\netcversion=2.7.2-RELEASE',
+          ),
+        )!.name,
+        'pfSense 2.7.2-RELEASE',
+      );
+      final opn = parseOsProbe(
+        probe(
+          uname: 'FreeBSD 14.1-RELEASE-p5 amd64',
+          device: 'opnsense=OPNsense 24.7.9',
+        ),
+      )!;
+      expect(opn.id, 'opnsense');
+      expect(opn.version, '24.7.9');
+      expect(
+        parseOsProbe(probe(device: 'ubnt.model=UDM-Pro'))!.name,
+        'Ubiquiti UDM-Pro',
+      );
+      expect(
+        parseOsProbe(probe(device: 'edgeos=1'))!.name,
+        'Ubiquiti EdgeRouter',
+      );
+      final syno = parseOsProbe(
+        probe(
+          release: 'ID=debian',
+          device:
+              'syno.os_name=DSM\nsyno.productversion=7.2.2\nsyno.model=DS920+',
+        ),
+      )!;
+      expect(syno.id, 'synology');
+      expect(syno.name, 'Synology DS920+ (DSM 7.2.2)');
+      expect(parseOsProbe(probe(device: 'qnap.model=TS-453D'))!.id, 'qnap');
+      expect(
+        parseOsProbe(probe(release: 'ID=ubuntu', device: 'firewalla=1'))!.id,
+        'firewalla',
+      );
+    });
+
+    test('an ordinary machine is left to os-release', () {
+      final os = parseOsProbe(
+        probe(
+          release: 'ID=arch\nPRETTY_NAME="Arch Linux"',
+          uname: 'Linux 7.2.6-arch2-1 x86_64',
+        ),
+      )!;
+      expect(os.id, 'arch');
+    });
+
+    test('banners name MikroTik, Cisco and Huawei', () {
+      expect(osFromSshBanner('SSH-2.0-ROSSSH')!.id, 'mikrotik');
+      expect(osFromSshBanner('SSH-2.0-Cisco-1.25')!.id, 'cisco');
+      expect(osFromSshBanner('SSH-2.0-HUAWEI-1.5')!.id, 'huawei');
+    });
   });
 }
