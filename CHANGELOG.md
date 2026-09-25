@@ -31,6 +31,9 @@
 - The desktop resizes when a foldable folds or unfolds.
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
+- With fingerprint or face unlock on, the lock screen waits on it; the PIN pad appears if you cancel it or tap **Use PIN**.
+- Updates are checked against the checksum GitHub keeps for each release file before they install.
+- The Licenses page (Settings, About) lists every open-source component, the Rust ones included.
 - Android's own cloud backup no longer copies Periscope's data; **Backup and Restore** (always encrypted) is the way to move to a new phone.
 
 ### Fixed

@@ -1192,6 +1192,8 @@
   "@lockWait": {"placeholders": {"time": {"type": "String"}}},
   "lockWaitShort": "Too many wrong PINs. Wait a moment, then try again.",
   "lockUseBiometrics": "Use Fingerprint or Face",
+  "lockBiometricHint": "Use your fingerprint or face to unlock.",
+  "lockUsePin": "Use PIN",
   "lockBiometricReason": "Unlock Periscope",
   "lockForgot": "Forgot Your PIN?",
   "lockForgotTitle": "Forgot Your PIN?",

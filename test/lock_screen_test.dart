@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,10 +42,26 @@ class _NoBiometrics extends Biometrics {
   Future<bool> authenticate(String reason) async => false;
 }
 
+/// A fingerprint prompt the test answers when it likes.
+class _PromptBiometrics extends Biometrics {
+  Completer<bool>? pending;
+  int prompts = 0;
+  @override
+  Future<bool> available() async => true;
+  @override
+  Future<bool> authenticate(String reason) {
+    prompts++;
+    return (pending = Completer<bool>()).future;
+  }
+}
+
 void main() {
   /// A locked app with PIN 2580. The settings file is real I/O, which a
   /// widget test's fake clock does not run, hence runAsync.
-  Future<(AppLock, Directory)> locked(WidgetTester tester) async {
+  Future<(AppLock, Directory)> locked(
+    WidgetTester tester, {
+    Biometrics? biometrics,
+  }) async {
     final result = await tester.runAsync(() async {
       final dir = Directory.systemTemp.createTempSync('periscope_lockui_');
       final settings = SettingsStore(directoryOverride: dir);
@@ -53,7 +70,7 @@ void main() {
         settings: settings,
         vault: _MemoryVault(),
         hasher: const _PlainHasher(),
-        biometrics: _NoBiometrics(),
+        biometrics: biometrics ?? _NoBiometrics(),
         privacyChannel: const MethodChannel('test/privacy'),
       );
       await lock.start();
@@ -122,6 +139,41 @@ void main() {
     expect(lock.locked, isFalse);
     expect(find.text('Periscope Is Locked'), findsNothing);
     expect(behind, isEmpty);
+  });
+
+  testWidgets('with biometrics, the PIN pad waits behind the prompt', (
+    tester,
+  ) async {
+    final bio = _PromptBiometrics();
+    final (lock, _) = await locked(tester, biometrics: bio);
+    await pump(tester, lock);
+    expect(bio.prompts, 1);
+    expect(
+      find.text('Use your fingerprint or face to unlock.'),
+      findsOneWidget,
+    );
+    expect(find.text('Use PIN'), findsOneWidget);
+    expect(find.text('Forgot Your PIN?'), findsNothing);
+
+    // Canceled: now the PIN pad.
+    bio.pending!.complete(false);
+    await settleIo(tester);
+    expect(find.text('Enter your PIN.'), findsOneWidget);
+    expect(find.text('Forgot Your PIN?'), findsOneWidget);
+  });
+
+  testWidgets('Use PIN shows the pad; a fingerprint still unlocks', (
+    tester,
+  ) async {
+    final bio = _PromptBiometrics();
+    final (lock, _) = await locked(tester, biometrics: bio);
+    await pump(tester, lock);
+    await tester.tap(find.text('Use PIN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your PIN.'), findsOneWidget);
+    bio.pending!.complete(true);
+    await settleIo(tester);
+    expect(lock.locked, isFalse);
   });
 
   testWidgets('a wrong PIN says so and stays locked', (tester) async {

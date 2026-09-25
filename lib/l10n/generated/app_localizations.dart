@@ -3478,6 +3478,18 @@ abstract class AppLocalizations {
   /// **'Use Fingerprint or Face'**
   String get lockUseBiometrics;
 
+  /// No description provided for @lockBiometricHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your fingerprint or face to unlock.'**
+  String get lockBiometricHint;
+
+  /// No description provided for @lockUsePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Use PIN'**
+  String get lockUsePin;
+
   /// No description provided for @lockBiometricReason.
   ///
   /// In en, this message translates to:

@@ -75,6 +75,11 @@ class _LockScreenState extends State<LockScreen> {
   int _prompted = -1;
   Timer? _tick;
 
+  /// Whether the PIN pad shows. With biometrics on it waits behind the
+  /// system prompt, and appears only if that is canceled or fails, or the
+  /// user asks for it.
+  late bool _showPin = !widget.lock.useBiometrics;
+
   AppLock get _lock => widget.lock;
 
   @override
@@ -98,11 +103,16 @@ class _LockScreenState extends State<LockScreen> {
     if (!mounted || !_lock.useBiometrics) return;
     if (_prompted == _lock.biometricPrompt) return;
     _prompted = _lock.biometricPrompt;
+    // Each return to the app starts again at the fingerprint.
+    if (_showPin) setState(() => _showPin = false);
     _biometric();
   }
 
   Future<void> _biometric() async {
-    await _lock.unlockWithBiometrics(context.l10n.lockBiometricReason);
+    final ok = await _lock.unlockWithBiometrics(
+      context.l10n.lockBiometricReason,
+    );
+    if (!ok && mounted && !_showPin) setState(() => _showPin = true);
   }
 
   /// Counts down a wait for wrong PINs, and stops once it is over.
@@ -140,6 +150,7 @@ class _LockScreenState extends State<LockScreen> {
       return l.lockWait(time);
     }
     if (_wrong) return l.lockWrong(_lock.triesLeft);
+    if (!_showPin) return l.lockBiometricHint;
     return l.lockEnterPin;
   }
 
@@ -208,7 +219,28 @@ class _LockScreenState extends State<LockScreen> {
         onBiometric: _lock.useBiometrics ? _biometric : null,
       ),
     );
-    final forgot = TextButton(onPressed: _forgot, child: Text(l.lockForgot));
+    final Widget unlock = _showPin
+        ? pad
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              IconButton.filledTonal(
+                tooltip: l.lockUseBiometrics,
+                iconSize: 44,
+                padding: const EdgeInsets.all(Tk.s5),
+                onPressed: _biometric,
+                icon: const Icon(Icons.fingerprint_rounded),
+              ),
+              const SizedBox(height: Tk.s4),
+              TextButton(
+                onPressed: () => setState(() => _showPin = true),
+                child: Text(l.lockUsePin),
+              ),
+            ],
+          );
+    final Widget forgot = _showPin
+        ? TextButton(onPressed: _forgot, child: Text(l.lockForgot))
+        : const SizedBox.shrink();
 
     return Material(
       color: c.canvas,
@@ -235,7 +267,7 @@ class _LockScreenState extends State<LockScreen> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(Tk.s3),
-                      child: Center(child: pad),
+                      child: Center(child: unlock),
                     ),
                   ),
                 ],
@@ -251,7 +283,7 @@ class _LockScreenState extends State<LockScreen> {
                       const Spacer(),
                       heading,
                       const SizedBox(height: Tk.s6),
-                      Flexible(flex: 6, child: pad),
+                      Flexible(flex: 6, child: unlock),
                       const SizedBox(height: Tk.s3),
                       forgot,
                       const Spacer(),

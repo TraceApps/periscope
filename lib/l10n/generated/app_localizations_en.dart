@@ -1999,6 +1999,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lockUseBiometrics => 'Use Fingerprint or Face';
 
   @override
+  String get lockBiometricHint => 'Use your fingerprint or face to unlock.';
+
+  @override
+  String get lockUsePin => 'Use PIN';
+
+  @override
   String get lockBiometricReason => 'Unlock Periscope';
 
   @override
