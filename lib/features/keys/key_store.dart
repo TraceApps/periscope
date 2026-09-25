@@ -257,14 +257,17 @@ class KeyStore extends ChangeNotifier {
   /// The signing identities for [id], or null when the key is gone or the
   /// keychain cannot be read.
   Future<List<SSHKeyPair>?> identities(String? id) async {
-    // No key chosen for the host: offer every saved one, as ssh and
-    // Remmina do with ~/.ssh. A server that takes keys only would otherwise
-    // be asked for a password it refuses whatever it is. At most
-    // [_maxOffered], since servers give up after a handful of attempts
-    // (OpenSSH's MaxAuthTries is 6) and a password still has to fit.
-    final ids = id != null
-        ? <String>[id]
-        : <String>[for (final k in _keys.take(_maxOffered)) k.id];
+    // The host's chosen key first, then the other saved ones, as ssh offers
+    // its IdentityFile and then ~/.ssh: a key-only server would otherwise
+    // be asked for a password it refuses whatever it is, when the right key
+    // is saved but not chosen (or another was). At most [_maxOffered], since
+    // servers give up after a handful of attempts (OpenSSH's MaxAuthTries is
+    // 6) and a password still has to fit.
+    final ids = <String>[
+      if (id != null && _keys.any((k) => k.id == id)) id,
+      for (final k in _keys)
+        if (k.id != id) k.id,
+    ].take(_maxOffered);
     final pairs = <SSHKeyPair>[];
     for (final i in ids) {
       final pem = await _vault.sshKey(i);

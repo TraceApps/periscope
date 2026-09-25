@@ -122,8 +122,14 @@ void main() {
     }
     final offered = await store.identities(null);
     expect(offered, hasLength(5));
-    final chosen = await store.identities(store.keys.last.id);
-    expect(chosen, hasLength(1), reason: 'a chosen key is offered alone');
+    // A chosen key goes first, and the others still follow it.
+    final last = store.keys.last;
+    final chosen = await store.identities(last.id);
+    expect(chosen, hasLength(5));
+    expect(
+      chosen!.first.toPublicKey().encode(),
+      isNot(offered!.first.toPublicKey().encode()),
+    );
   });
 
   test('comments stay a single token', () async {
