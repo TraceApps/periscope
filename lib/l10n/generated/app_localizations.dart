@@ -3589,7 +3589,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAppLockFooter.
   ///
   /// In en, this message translates to:
-  /// **'While the lock is on, Android\'s Recent Apps shows no picture of Periscope.'**
+  /// **'While the lock is on, Android 13 and later show no picture of Periscope in Recent Apps.'**
   String get settingsAppLockFooter;
 
   /// No description provided for @settingsLockBiometric.

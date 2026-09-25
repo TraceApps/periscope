@@ -1211,7 +1211,7 @@
   "settingsAppLockTitle": "App Lock",
   "settingsAppLock": "Lock Periscope",
   "settingsAppLockBody": "Ask for a PIN or your fingerprint to open Periscope. Open sessions keep running while it's locked.",
-  "settingsAppLockFooter": "While the lock is on, Android's Recent Apps shows no picture of Periscope.",
+  "settingsAppLockFooter": "While the lock is on, Android 13 and later show no picture of Periscope in Recent Apps.",
   "settingsLockBiometric": "Unlock With Fingerprint or Face",
   "settingsLockBiometricBody": "Instead of typing the PIN each time.",
   "settingsLockAfter": "Lock After",

@@ -2065,7 +2065,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppLockFooter =>
-      'While the lock is on, Android\'s Recent Apps shows no picture of Periscope.';
+      'While the lock is on, Android 13 and later show no picture of Periscope in Recent Apps.';
 
   @override
   String get settingsLockBiometric => 'Unlock With Fingerprint or Face';

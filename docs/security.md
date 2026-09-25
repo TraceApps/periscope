@@ -14,8 +14,8 @@
 **Settings > Security > Lock Periscope** asks for a PIN (and, if you like,
 your fingerprint or face) to open the app. **Lock After** chooses how long it
 can be in the background first: immediately, 1, 5 or 15 minutes. Open
-sessions keep running while it's locked, and Android's Recent Apps shows no
-picture of it.
+sessions keep running while it's locked, and on Android 13 and later Recent
+Apps shows no picture of it.
 
 A forgotten PIN can't be recovered. The only way back in is **Erase
 Everything**, which removes all of Periscope's data from the device.
