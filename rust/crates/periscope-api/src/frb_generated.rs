@@ -1452,8 +1452,10 @@ impl SseDecode for crate::api::session::BridgeEvent {
             }
             13 => {
                 let mut var_platform = <String>::sse_decode(deserializer);
+                let mut var_windowsBuild = <Option<u32>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::ServerPlatform {
                     platform: var_platform,
+                    windows_build: var_windowsBuild,
                 };
             }
             14 => {
@@ -1992,9 +1994,15 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::Monitors { monitors } => {
                 [12.into_dart(), monitors.into_into_dart().into_dart()].into_dart()
             }
-            crate::api::session::BridgeEvent::ServerPlatform { platform } => {
-                [13.into_dart(), platform.into_into_dart().into_dart()].into_dart()
-            }
+            crate::api::session::BridgeEvent::ServerPlatform {
+                platform,
+                windows_build,
+            } => [
+                13.into_dart(),
+                platform.into_into_dart().into_dart(),
+                windows_build.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::session::BridgeEvent::ServerVersion { version } => {
                 [14.into_dart(), version.into_into_dart().into_dart()].into_dart()
             }
@@ -2369,9 +2377,13 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(12, serializer);
                 <Vec<crate::api::session::BridgeMonitor>>::sse_encode(monitors, serializer);
             }
-            crate::api::session::BridgeEvent::ServerPlatform { platform } => {
+            crate::api::session::BridgeEvent::ServerPlatform {
+                platform,
+                windows_build,
+            } => {
                 <i32>::sse_encode(13, serializer);
                 <String>::sse_encode(platform, serializer);
+                <Option<u32>>::sse_encode(windows_build, serializer);
             }
             crate::api::session::BridgeEvent::ServerVersion { version } => {
                 <i32>::sse_encode(14, serializer);

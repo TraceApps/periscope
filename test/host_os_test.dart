@@ -82,6 +82,9 @@ BuildVersion:		24B83
   test('RDP platforms, and vague hints keep a detailed one', () {
     expect(osFromRdpPlatform('unix')!.id, 'linux');
     expect(osFromRdpPlatform('windows')!.name, 'Windows');
+    expect(osFromRdpPlatform('windows', windowsBuild: 22631)!.name, 'Windows 11');
+    expect(osFromRdpPlatform('windows', windowsBuild: 19045)!.name, 'Windows 10');
+    expect(osFromRdpPlatform('windows', windowsBuild: 22631)!.version, 'build 22631');
     expect(osFromRdpPlatform('other'), isNull);
     final detailed = HostOs(
       id: 'windows',

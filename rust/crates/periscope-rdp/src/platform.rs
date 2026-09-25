@@ -1,11 +1,20 @@
-//! What the server says it runs.
+//! What the server says it runs, read while the connection is set up.
 //!
-//! Every RDP server sends its capabilities while the connection is set up,
-//! and the General capability set names its platform: Windows servers say
-//! Windows, while KDE's krdp and other FreeRDP servers say Unix. IronRDP
-//! reads them to set the session up and doesn't hand them on, so this taps
-//! the decrypted stream, finds the server's Demand Active PDU, and keeps the
-//! platform. It stops looking once it has it, or after the first few frames.
+//! Two signals travel over the TLS stream before the desktop appears, and
+//! IronRDP reads them for its own use without handing them on, so this taps
+//! the decrypted stream and keeps them:
+//!
+//! * The **General capability set** in the server's Demand Active PDU names a
+//!   platform: Windows servers say Windows, KDE's krdp and other FreeRDP
+//!   servers say Unix. This is the signal for a Linux or Mac RDP host.
+//!
+//! * With NLA (most Windows hosts), the **NTLM CHALLENGE** carries the
+//!   server's exact version, the same field `nmap`'s `rdp-ntlm-info` reads.
+//!   Its build number tells Windows 10 from 11.
+//!
+//! The tap scans rather than frames, so it copes with the CredSSP bytes that
+//! come before the RDP PDUs on an NLA connection. It stops once it has an
+//! answer, or after a cap, and never alters a byte.
 
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
@@ -35,29 +44,38 @@ impl ServerPlatform {
     }
 }
 
-/// Frames looked at before giving up: the Demand Active comes early, after
-/// licensing.
-const MAX_FRAMES: usize = 64;
+/// What the tap found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerOs {
+    pub platform: ServerPlatform,
+    /// The Windows build, from the NTLM CHALLENGE, when there was one.
+    pub windows_build: Option<u16>,
+}
 
-/// A stream that passes everything through, reading the server's platform
-/// from its Demand Active PDU on the way.
+/// Give up after this much: both signals come within the first frames, well
+/// under this, so a stream that never carries them cannot make the tap hold
+/// bytes forever.
+const MAX_SCAN: usize = 64 * 1024;
+
+/// A stream that passes everything through, reading the server's platform and
+/// (with NLA) Windows version on the way.
 #[derive(Debug)]
 pub(crate) struct PlatformTap<S> {
     inner: S,
-    pending: Vec<u8>,
-    frames: usize,
+    buf: Vec<u8>,
+    scanned: usize,
     done: bool,
-    found: Arc<Mutex<Option<ServerPlatform>>>,
+    found: Arc<Mutex<Option<ServerOs>>>,
 }
 
 impl<S> PlatformTap<S> {
-    pub(crate) fn new(inner: S) -> (Self, Arc<Mutex<Option<ServerPlatform>>>) {
+    pub(crate) fn new(inner: S) -> (Self, Arc<Mutex<Option<ServerOs>>>) {
         let found = Arc::new(Mutex::new(None));
         (
             Self {
                 inner,
-                pending: Vec::new(),
-                frames: 0,
+                buf: Vec::new(),
+                scanned: 0,
                 done: false,
                 found: found.clone(),
             },
@@ -70,39 +88,87 @@ impl<S> PlatformTap<S> {
     }
 
     fn look(&mut self, bytes: &[u8]) {
-        if self.done {
+        if self.done || bytes.is_empty() {
             return;
         }
-        self.pending.extend_from_slice(bytes);
-        // Slow-path frames only (TPKT, version 3); fast-path doesn't come
-        // before activation, so reaching one means it was missed.
-        while self.pending.len() >= 4 {
-            if self.pending[0] != 0x03 {
-                self.stop();
-                return;
-            }
-            let len = usize::from(u16::from_be_bytes([self.pending[2], self.pending[3]]));
-            if len < 4 || self.pending.len() < len {
-                return;
-            }
-            let frame: Vec<u8> = self.pending.drain(..len).collect();
-            if let Some(platform) = demand_active_platform(&frame) {
-                *self.found.lock().unwrap() = Some(platform);
-                self.stop();
-                return;
-            }
-            self.frames += 1;
-            if self.frames >= MAX_FRAMES {
-                self.stop();
-                return;
-            }
+        self.buf.extend_from_slice(bytes);
+        if let Some(os) = scan(&self.buf, &mut self.scanned) {
+            *self.found.lock().unwrap() = Some(os);
+            self.stop();
+        } else if self.buf.len() >= MAX_SCAN {
+            self.stop();
         }
     }
 
     fn stop(&mut self) {
         self.done = true;
-        self.pending = Vec::new();
+        self.buf = Vec::new();
     }
+}
+
+/// The NTLMSSP CHALLENGE fixed header: signature, message type 2, then the
+/// fields up to the optional Version at offset 48.
+const NTLM_CHALLENGE: &[u8] = b"NTLMSSP\0\x02\x00\x00\x00";
+const NTLM_NEGOTIATE_VERSION: u32 = 0x0200_0000;
+
+/// Looks through `buf` for either signal. `from` is how far the caller has
+/// already searched for the Demand Active, so a growing buffer is not
+/// re-decoded from the start each time; the (short) NTLM scan always runs.
+fn scan(buf: &[u8], from: &mut usize) -> Option<ServerOs> {
+    // The NTLM CHALLENGE is the most specific: it names Windows and its
+    // build. Present only with NLA.
+    if let Some(build) = windows_build(buf) {
+        return Some(ServerOs {
+            platform: ServerPlatform::Windows,
+            windows_build: Some(build),
+        });
+    }
+    // The Demand Active's platform, for everything else. Each TPKT frame
+    // starts with 0x03 0x00; scanning for that resynchronises past the
+    // CredSSP bytes that precede it on an NLA connection.
+    let mut i = *from;
+    while i + 4 <= buf.len() {
+        if buf[i] != 0x03 || buf[i + 1] != 0x00 {
+            i += 1;
+            continue;
+        }
+        let len = usize::from(u16::from_be_bytes([buf[i + 2], buf[i + 3]]));
+        if !(7..=8192).contains(&len) {
+            i += 1;
+            continue;
+        }
+        if i + len > buf.len() {
+            break; // the rest of this frame has not arrived
+        }
+        if let Some(platform) = demand_active_platform(&buf[i..i + len]) {
+            return Some(ServerOs {
+                platform,
+                windows_build: None,
+            });
+        }
+        i += len;
+    }
+    *from = i;
+    None
+}
+
+/// The Windows build in an NTLM CHALLENGE anywhere in `buf`, when it carries
+/// a version. The Version is at a fixed offset 48 from the signature, present
+/// when the NEGOTIATE_VERSION flag (at offset 20) is set.
+fn windows_build(buf: &[u8]) -> Option<u16> {
+    let start = buf
+        .windows(NTLM_CHALLENGE.len())
+        .position(|w| w == NTLM_CHALLENGE)?;
+    let msg = &buf[start..];
+    if msg.len() < 56 {
+        return None;
+    }
+    let flags = u32::from_le_bytes([msg[20], msg[21], msg[22], msg[23]]);
+    if flags & NTLM_NEGOTIATE_VERSION == 0 {
+        return None;
+    }
+    // Version: major(1), minor(1), build(2, LE) at offset 48.
+    Some(u16::from_le_bytes([msg[50], msg[51]]))
 }
 
 /// The platform in a server Demand Active frame, or None for any other.
@@ -174,37 +240,76 @@ mod tests {
         )
     }
 
-    /// The tap reads a Demand Active that arrives in pieces, after other
-    /// frames, and passes every byte through untouched.
+    /// An NTLM CHALLENGE reporting Windows 11 (build 22631), version flag set.
+    fn ntlm_challenge(build: u16) -> Vec<u8> {
+        let mut m = Vec::new();
+        m.extend_from_slice(NTLM_CHALLENGE); // signature + type 2 (12 bytes)
+        m.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0]); // TargetNameFields
+        m.extend_from_slice(&NTLM_NEGOTIATE_VERSION.to_le_bytes()); // flags @20
+        m.extend_from_slice(&[0u8; 8]); // ServerChallenge
+        m.extend_from_slice(&[0u8; 8]); // Reserved
+        m.extend_from_slice(&[0u8; 8]); // TargetInfoFields
+        m.push(10); // major @48
+        m.push(0); // minor @49
+        m.extend_from_slice(&build.to_le_bytes()); // build @50
+        m.extend_from_slice(&[0, 0, 0, 15]); // reserved + revision
+        m
+    }
+
+    fn read_all(wire: Vec<u8>, chunk: usize) -> (Vec<u8>, Option<ServerOs>) {
+        let (mut tap, found) = PlatformTap::new(std::io::Cursor::new(wire));
+        let mut out = Vec::new();
+        let mut b = vec![0u8; chunk];
+        loop {
+            let n = tap.read(&mut b).unwrap();
+            if n == 0 {
+                break;
+            }
+            out.extend_from_slice(&b[..n]);
+        }
+        let os = found.lock().unwrap().clone();
+        (out, os)
+    }
+
     #[test]
     fn a_unix_server_is_seen_as_unix() {
         let mut wire = frame(vec![0u8; 12]);
         wire.extend(demand_active(MajorPlatformType::UNIX));
         wire.extend(frame(vec![7u8; 5]));
-        let (mut tap, found) = PlatformTap::new(std::io::Cursor::new(wire.clone()));
-        let mut out = Vec::new();
-        let mut chunk = [0u8; 7];
-        loop {
-            let n = tap.read(&mut chunk).unwrap();
-            if n == 0 {
-                break;
-            }
-            out.extend_from_slice(&chunk[..n]);
-        }
-        assert_eq!(out, wire);
-        assert_eq!(*found.lock().unwrap(), Some(ServerPlatform::Unix));
+        let (out, os) = read_all(wire.clone(), 7);
+        assert_eq!(out, wire, "every byte passes through untouched");
+        assert_eq!(os.unwrap().platform, ServerPlatform::Unix);
     }
 
     #[test]
-    fn windows_and_unspecified() {
-        assert_eq!(
-            demand_active_platform(&demand_active(MajorPlatformType::WINDOWS)),
-            Some(ServerPlatform::Windows)
-        );
-        assert_eq!(
-            demand_active_platform(&demand_active(MajorPlatformType::UNSPECIFIED)),
-            None
-        );
-        assert_eq!(demand_active_platform(&frame(vec![1, 2, 3])), None);
+    fn a_windows_host_behind_credssp_gives_its_build() {
+        // CredSSP DER-ish bytes first (start 0x30, no TPKT), then the NTLM
+        // CHALLENGE inside them: what an NLA connection looks like.
+        let mut wire = vec![0x30, 0x82, 0x01, 0x00];
+        wire.extend(vec![0xAB; 20]);
+        wire.extend(ntlm_challenge(22631));
+        wire.extend(vec![0xCD; 8]);
+        let (out, os) = read_all(wire.clone(), 5);
+        assert_eq!(out, wire);
+        let os = os.unwrap();
+        assert_eq!(os.platform, ServerPlatform::Windows);
+        assert_eq!(os.windows_build, Some(22631));
+    }
+
+    #[test]
+    fn the_demand_active_survives_a_credssp_prefix() {
+        // No NTLM version, but the Demand Active still follows the CredSSP
+        // bytes: resync past them to the TPKT frame.
+        let mut wire = vec![0x30, 0x05, 0x01, 0x02, 0x03];
+        wire.extend(demand_active(MajorPlatformType::WINDOWS));
+        let (_, os) = read_all(wire, 3);
+        assert_eq!(os.unwrap().platform, ServerPlatform::Windows);
+    }
+
+    #[test]
+    fn nothing_to_find() {
+        let (out, os) = read_all(frame(vec![1, 2, 3, 4, 5]), 4);
+        assert!(os.is_none());
+        assert_eq!(out.len(), frame(vec![1, 2, 3, 4, 5]).len());
     }
 }

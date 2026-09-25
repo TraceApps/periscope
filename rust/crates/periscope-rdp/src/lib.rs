@@ -40,10 +40,10 @@ pub mod h264;
 mod monitors;
 mod platform;
 use platform::PlatformTap;
-pub use platform::ServerPlatform;
+pub use platform::{ServerOs, ServerPlatform};
 
 /// What the server said it runs, once connected; see platform.rs.
-type PlatformSeen = Arc<Mutex<Option<ServerPlatform>>>;
+type PlatformSeen = Arc<Mutex<Option<ServerOs>>>;
 pub use clipboard::FileClipEvent;
 use clipboard::{ClipAction, ClipShared, SessionClipboard};
 pub use monitors::MonitorRect;
@@ -81,8 +81,9 @@ pub enum RdpUpdate {
     Monitors(Vec<MonitorRect>),
     /// Files on the clipboard, and how transfers are going.
     Files(FileClipEvent),
-    /// What the server says it runs, from its capabilities.
-    Platform(ServerPlatform),
+    /// What the server says it runs, from its capabilities and (with NLA)
+    /// the NTLM challenge.
+    Platform(ServerOs),
 }
 
 /// Input traveling from the UI to the server.
@@ -449,9 +450,9 @@ pub fn run_session_with_audio<F, T>(
             let height = result.desktop_size.height;
             sink.resize(width, height);
             on_update(RdpUpdate::Connected { width, height });
-            if let Some(p) = *platform.lock().unwrap() {
-                tracing::info!("server platform: {p:?}");
-                on_update(RdpUpdate::Platform(p));
+            if let Some(os) = platform.lock().unwrap().clone() {
+                tracing::info!("server platform: {os:?}");
+                on_update(RdpUpdate::Platform(os));
             }
 
             if let Err(e) = pump(

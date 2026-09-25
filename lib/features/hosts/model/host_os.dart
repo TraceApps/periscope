@@ -239,13 +239,17 @@ HostOs? osFromSshBanner(String banner, {DateTime? now}) {
 
 /// What an RDP server says it runs, from its capabilities (see
 /// periscope-rdp's platform.rs): krdp and other FreeRDP servers say Unix,
-/// which on a desktop is almost always Linux.
-HostOs? osFromRdpPlatform(String platform, {DateTime? now}) {
+/// which on a desktop is almost always Linux. [windowsBuild], from the NTLM
+/// challenge on an NLA connection, tells Windows 10 from 11.
+HostOs? osFromRdpPlatform(String platform, {int? windowsBuild, DateTime? now}) {
   final checked = now ?? DateTime.now();
   return switch (platform) {
     'windows' => HostOs(
       id: 'windows',
-      name: 'Windows',
+      name: windowsBuild == null
+          ? 'Windows'
+          : (windowsBuild >= 22000 ? 'Windows 11' : 'Windows 10'),
+      version: windowsBuild == null ? null : 'build $windowsBuild',
       source: OsSource.hint,
       checked: checked,
     ),

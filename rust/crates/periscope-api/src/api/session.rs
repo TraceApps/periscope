@@ -208,6 +208,8 @@ pub enum BridgeEvent {
     /// What an RDP server says it runs: "windows", "unix", "mac" or "other".
     ServerPlatform {
         platform: String,
+        /// The Windows build, from the NTLM challenge, when there was one.
+        windows_build: Option<u32>,
     },
     /// The protocol version a VNC server announced, for telling a Mac.
     ServerVersion {

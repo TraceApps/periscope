@@ -1546,7 +1546,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           monitors: dco_decode_list_bridge_monitor(raw[1]),
         );
       case 13:
-        return BridgeEvent_ServerPlatform(platform: dco_decode_String(raw[1]));
+        return BridgeEvent_ServerPlatform(
+          platform: dco_decode_String(raw[1]),
+          windowsBuild: dco_decode_opt_box_autoadd_u_32(raw[2]),
+        );
       case 14:
         return BridgeEvent_ServerVersion(version: dco_decode_String(raw[1]));
       case 15:
@@ -1939,7 +1942,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         return BridgeEvent_Monitors(monitors: var_monitors);
       case 13:
         var var_platform = sse_decode_String(deserializer);
-        return BridgeEvent_ServerPlatform(platform: var_platform);
+        var var_windowsBuild = sse_decode_opt_box_autoadd_u_32(deserializer);
+        return BridgeEvent_ServerPlatform(
+          platform: var_platform,
+          windowsBuild: var_windowsBuild,
+        );
       case 14:
         var var_version = sse_decode_String(deserializer);
         return BridgeEvent_ServerVersion(version: var_version);
@@ -2434,9 +2441,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_Monitors(monitors: final monitors):
         sse_encode_i_32(12, serializer);
         sse_encode_list_bridge_monitor(monitors, serializer);
-      case BridgeEvent_ServerPlatform(platform: final platform):
+      case BridgeEvent_ServerPlatform(
+        platform: final platform,
+        windowsBuild: final windowsBuild,
+      ):
         sse_encode_i_32(13, serializer);
         sse_encode_String(platform, serializer);
+        sse_encode_opt_box_autoadd_u_32(windowsBuild, serializer);
       case BridgeEvent_ServerVersion(version: final version):
         sse_encode_i_32(14, serializer);
         sse_encode_String(version, serializer);

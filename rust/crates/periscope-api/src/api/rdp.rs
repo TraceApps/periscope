@@ -53,14 +53,15 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
                 })
                 .collect(),
         },
-        RdpUpdate::Platform(p) => BridgeEvent::ServerPlatform {
-            platform: match p {
+        RdpUpdate::Platform(os) => BridgeEvent::ServerPlatform {
+            platform: match os.platform {
                 ServerPlatform::Windows => "windows",
                 ServerPlatform::Unix => "unix",
                 ServerPlatform::Mac => "mac",
                 ServerPlatform::Other => "other",
             }
             .to_owned(),
+            windows_build: os.windows_build.map(u32::from),
         },
         RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
             BridgeEvent::FilesSupported { supported }

@@ -24,6 +24,7 @@
 - **Connected hosts:** a card shows when a session to it is open, and its menu offers **Go to Session** and **Disconnect**.
 - **A Files tab** lists every machine you can browse (once each, with its logo) and the file browsers already open.
 - **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
+- **RDP hosts get a logo without SSH:** an RDP connection now reads the operating system the server declares, so Windows and Linux (KDE) hosts show their logo on the host list even with no SSH login saved. Windows hosts using NLA also show their edition (10 or 11) and build.
 - **Knows what each machine runs:** host cards show the operating system's logo (Arch, Ubuntu, Fedora, Windows, macOS and many more), and Edit Host shows its name, version, kernel and architecture. Found over SSH where there's a saved login, otherwise from what the server says about itself.
 - **Faster VNC:** servers using Tight (TigerVNC, TightVNC, libvncserver and others) now send JPEG for photos and video, following the quality setting (Best stays lossless).
 - **Macs sign in with their own account over VNC:** enter the Mac's username and password; the separate VNC password option is no longer needed.
