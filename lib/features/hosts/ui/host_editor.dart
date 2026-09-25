@@ -464,7 +464,12 @@ class _HostEditorState extends State<_HostEditor> {
         controller: _username,
         autocorrect: false,
         textInputAction: TextInputAction.next,
-        decoration: InputDecoration(labelText: l.editorUsername),
+        decoration: InputDecoration(
+          labelText: l.editorUsername,
+          helperText: _protocol == Protocol.vnc
+              ? l.editorVncUsernameHelper
+              : null,
+        ),
       ),
       const SizedBox(height: Tk.s3),
       PasswordField(

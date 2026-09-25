@@ -43,3 +43,20 @@ paths from the server are confined to the shared folder (upstream lets `..`
 walk out of it), and truncation uses `File::set_len`, since libc's
 `ftruncate` takes a different integer on Android. Its license is in
 `ironrdp-rdpdr-native/LICENSE-MIT`.
+
+## vnc-rs
+
+`vnc-rs` 0.6.0 (MIT OR Apache-2.0, licenses alongside), used through
+`[patch.crates-io]` in `rust/Cargo.toml`. The first commit that added it is
+the published crate unchanged, so `git log -p third_party/vnc-rs` shows
+exactly what Periscope changed:
+
+- **Tight JPEG quality and compression levels** (pseudo-encodings -32..-23
+  and -256..-247). Without a quality level, Tight servers never use JPEG.
+- **Apple Remote Desktop sign-in** (security type 30, `client/security/ard.rs`)
+  so a Mac's Screen Sharing takes its own username and password, chosen when a
+  username is set (`VncConnector::set_username`).
+- **Version 003.889** (macOS) and any later 3.x handled as 3.8, as libvncclient
+  and TigerVNC do, instead of falling back to 3.3.
+- The crate's examples, integration tests and dev-dependencies are left out, and
+  doctests are off.

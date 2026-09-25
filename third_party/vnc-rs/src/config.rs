@@ -17,6 +17,30 @@ pub enum VncEncoding {
     DesktopSizePseudo = -223,
     LastRectPseudo = -224,
     ExtendedDesktopSizePseudo = -308,
+    // Periscope: Tight's JPEG quality (0 worst to 9 best) and zlib
+    // compression level (0 fastest to 9 smallest). Without a quality level
+    // Tight servers never use JPEG, and photos and video go lossless, which
+    // is slow over anything but a LAN.
+    JpegQuality0 = -32,
+    JpegQuality1 = -31,
+    JpegQuality2 = -30,
+    JpegQuality3 = -29,
+    JpegQuality4 = -28,
+    JpegQuality5 = -27,
+    JpegQuality6 = -26,
+    JpegQuality7 = -25,
+    JpegQuality8 = -24,
+    JpegQuality9 = -23,
+    CompressLevel0 = -256,
+    CompressLevel1 = -255,
+    CompressLevel2 = -254,
+    CompressLevel3 = -253,
+    CompressLevel4 = -252,
+    CompressLevel5 = -251,
+    CompressLevel6 = -250,
+    CompressLevel7 = -249,
+    CompressLevel8 = -248,
+    CompressLevel9 = -247,
 }
 
 impl From<u32> for VncEncoding {
@@ -26,6 +50,40 @@ impl From<u32> for VncEncoding {
 }
 
 impl VncEncoding {
+    /// Tight's JPEG quality level, 0 to 9 (clamped).
+    pub fn jpeg_quality(level: u8) -> Self {
+        const LEVELS: [VncEncoding; 10] = [
+            VncEncoding::JpegQuality0,
+            VncEncoding::JpegQuality1,
+            VncEncoding::JpegQuality2,
+            VncEncoding::JpegQuality3,
+            VncEncoding::JpegQuality4,
+            VncEncoding::JpegQuality5,
+            VncEncoding::JpegQuality6,
+            VncEncoding::JpegQuality7,
+            VncEncoding::JpegQuality8,
+            VncEncoding::JpegQuality9,
+        ];
+        LEVELS[usize::from(level.min(9))]
+    }
+
+    /// Tight's compression level, 0 to 9 (clamped).
+    pub fn compress_level(level: u8) -> Self {
+        const LEVELS: [VncEncoding; 10] = [
+            VncEncoding::CompressLevel0,
+            VncEncoding::CompressLevel1,
+            VncEncoding::CompressLevel2,
+            VncEncoding::CompressLevel3,
+            VncEncoding::CompressLevel4,
+            VncEncoding::CompressLevel5,
+            VncEncoding::CompressLevel6,
+            VncEncoding::CompressLevel7,
+            VncEncoding::CompressLevel8,
+            VncEncoding::CompressLevel9,
+        ];
+        LEVELS[usize::from(level.min(9))]
+    }
+
     pub(crate) fn from_wire(num: u32) -> Result<Self, VncError> {
         match num as i32 {
             0 => Ok(Self::Raw),
@@ -37,6 +95,8 @@ impl VncEncoding {
             -223 => Ok(Self::DesktopSizePseudo),
             -224 => Ok(Self::LastRectPseudo),
             -308 => Ok(Self::ExtendedDesktopSizePseudo),
+            n @ -32..=-23 => Ok(Self::jpeg_quality((n + 32) as u8)),
+            n @ -256..=-247 => Ok(Self::compress_level((n + 256) as u8)),
             _ => Err(VncError::InvalidImageData),
         }
     }
@@ -64,6 +124,17 @@ impl From<[u8; 12]> for VncVersion {
             b"RFB 003.003\n" => VncVersion::RFB33,
             b"RFB 003.007\n" => VncVersion::RFB37,
             b"RFB 003.008\n" => VncVersion::RFB38,
+            // Periscope: macOS Screen Sharing says 003.889 and speaks 3.8, as
+            // libvncclient and TigerVNC treat it (they answer 003.008). The
+            // same goes for any later 3.x.
+            v if v.starts_with(b"RFB 003.")
+                && std::str::from_utf8(&v[8..11])
+                    .ok()
+                    .and_then(|m| m.parse::<u16>().ok())
+                    .is_some_and(|m| m > 8) =>
+            {
+                VncVersion::RFB38
+            }
             // https://www.rfc-editor.org/rfc/rfc6143#section-7.1.1
             //  Other version numbers are reported by some servers and clients,
             //  but should be interpreted as 3.3 since they do not implement the

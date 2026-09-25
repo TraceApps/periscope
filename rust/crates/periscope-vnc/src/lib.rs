@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use periscope_core::{ConnectionConfig, FrameSink};
+use periscope_core::{ConnectionConfig, FrameSink, Quality};
 use tokio::net::TcpStream;
 use vnc::{ClientKeyEvent, ClientMouseEvent, PixelFormat, VncConnector, VncEvent, X11Event};
 
@@ -98,7 +98,7 @@ pub async fn run_session<F>(
     on_update(VncUpdate::Authenticating);
 
     let password = config.credentials.password.clone();
-    let connector = VncConnector::new(tcp)
+    let mut connector = VncConnector::new(tcp)
         .set_auth_method(async move { Ok(password) })
         // Ordered by preference. Tight and ZRLE are the ones worth having on a
         // slow link; Raw is mandatory per RFC 6143 and is the fallback.
@@ -108,7 +108,17 @@ pub async fn run_session<F>(
         .add_encoding(vnc::VncEncoding::Raw)
         // Pointer shapes sent separately, so the pointer is drawn locally and
         // moves without waiting for the server to redraw it.
-        .add_encoding(vnc::VncEncoding::CursorPseudo)
+        .add_encoding(vnc::VncEncoding::CursorPseudo);
+    for level in tight_levels(config.quality) {
+        connector = connector.add_encoding(level);
+    }
+    // A Mac signs in with an account; "vnc" is what the app sends when the
+    // host has no username, which a plain VNC password doesn't need.
+    let username = config.credentials.username.trim();
+    if !username.is_empty() && username != "vnc" {
+        connector = connector.set_username(username.to_owned());
+    }
+    let connector = connector
         .allow_shared(true)
         // RGBA because irondash_texture expects RGBA on every platform (Linux,
         // Android, Windows, macOS). Asking the server for it means no per
@@ -210,6 +220,15 @@ pub async fn run_session<F>(
                     sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
                     dirty = true;
                 }
+                VncEvent::JpegImage(rect, data) => {
+                    match decode_jpeg(&data, rect.width, rect.height) {
+                        Some(rgba) => {
+                            sink.blit(rect.x, rect.y, rect.width, rect.height, &rgba);
+                            dirty = true;
+                        }
+                        None => tracing::warn!("undecodable JPEG rectangle {rect:?}"),
+                    }
+                }
                 VncEvent::Copy(dst, src) => {
                     sink.copy_rect(src.x, src.y, dst.x, dst.y, src.width, src.height);
                     dirty = true;
@@ -251,6 +270,35 @@ pub async fn run_session<F>(
             }
         }
     }
+}
+
+/// The Tight quality and compression levels to ask for, by preset. Without
+/// a quality level Tight servers never use JPEG, and a desktop with photos
+/// or video on it crawls over anything slower than a LAN. Best stays
+/// lossless.
+pub fn tight_levels(quality: Quality) -> Vec<vnc::VncEncoding> {
+    use vnc::VncEncoding as E;
+    match quality {
+        Quality::Best => vec![E::compress_level(1)],
+        Quality::Auto => vec![E::jpeg_quality(8), E::compress_level(2)],
+        Quality::Balanced => vec![E::jpeg_quality(6), E::compress_level(6)],
+        Quality::Bandwidth => vec![E::jpeg_quality(3), E::compress_level(9)],
+    }
+}
+
+/// A Tight JPEG rectangle as RGBA, or None if it isn't a JPEG of the size
+/// the rectangle says.
+pub fn decode_jpeg(data: &[u8], width: u16, height: u16) -> Option<Vec<u8>> {
+    use zune_core::colorspace::ColorSpace;
+    use zune_core::options::DecoderOptions;
+    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(
+        std::io::Cursor::new(data),
+        DecoderOptions::default().jpeg_set_out_colorspace(ColorSpace::RGBA),
+    );
+    let pixels = decoder.decode().ok()?;
+    let (w, h) = decoder.dimensions()?;
+    (w == usize::from(width) && h == usize::from(height) && pixels.len() == w * h * 4)
+        .then_some(pixels)
 }
 
 /// The texture layer is RGBA on every platform. Asserted so a future change to

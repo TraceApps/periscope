@@ -4543,8 +4543,20 @@ abstract class AppLocalizations {
   /// No description provided for @vncUnsupportedSecurity.
   ///
   /// In en, this message translates to:
-  /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet. On a Mac, turn on \"VNC viewers may control screen with password\" in Screen Sharing settings and set a password there.'**
+  /// **'This VNC server asks for a kind of sign-in Periscope doesn\'t support yet.'**
   String get vncUnsupportedSecurity;
+
+  /// No description provided for @vncNeedsUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.'**
+  String get vncNeedsUsername;
+
+  /// No description provided for @editorVncUsernameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'For a Mac, its username. Leave empty for a VNC password.'**
+  String get editorVncUsernameHelper;
 
   /// No description provided for @updateErrorNotAppImage.
   ///

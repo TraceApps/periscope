@@ -60,6 +60,7 @@ String? describeVncError(String message, AppLocalizations l) {
     return l.vncWrongPassword;
   }
   if (lower.contains('no password provided')) return l.vncNeedsPassword;
+  if (lower.contains('needs a username')) return l.vncNeedsUsername;
   if (lower.contains('security type')) return l.vncUnsupportedSecurity;
   return null;
 }

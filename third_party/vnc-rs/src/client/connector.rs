@@ -89,6 +89,36 @@ where
                                 }
                             }
                         }
+                    } else if security_types.contains(&SecurityType::AppleRemoteDesktop)
+                        && connector.rfb_version != VncVersion::RFB33
+                        && (connector.username.is_some()
+                            || !security_types.contains(&SecurityType::VncAuth))
+                    {
+                        // Periscope: a Mac's own sign-in, with its account.
+                        // Chosen when a username was given, or when there is
+                        // nothing else; a plain VNC password is the fallback.
+                        let Some(username) = connector.username.take() else {
+                            return Err(VncError::General(
+                                "needs a username: this server signs in with an account"
+                                    .to_owned(),
+                            ));
+                        };
+                        if connector.auth_methond.is_none() {
+                            return Err(VncError::NoPassword);
+                        }
+                        let password = (connector.auth_methond.take().unwrap()).await?;
+                        SecurityType::write(&SecurityType::AppleRemoteDesktop, &mut connector.stream)
+                            .await?;
+                        super::security::ard::authenticate(
+                            &mut connector.stream,
+                            &username,
+                            &password,
+                        )
+                        .await?;
+                        let result: AuthResult = connector.stream.read_u32().await?.try_into()?;
+                        if let AuthResult::Failed = result {
+                            return Err(VncError::WrongPassword);
+                        }
                     } else {
                         // choose a auth method
                         if security_types.contains(&SecurityType::VncAuth) {
@@ -175,6 +205,8 @@ where
 {
     stream: S,
     auth_methond: Option<F>,
+    /// Periscope: for Apple's sign-in, which takes an account.
+    username: Option<String>,
     rfb_version: VncVersion,
     allow_shared: bool,
     pixel_format: Option<PixelFormat>,
@@ -217,11 +249,19 @@ where
         Self {
             stream,
             auth_methond: None,
+            username: None,
             allow_shared: true,
             rfb_version: VncVersion::RFB38,
             pixel_format: None,
             encodings: Vec::new(),
         }
+    }
+
+    /// Periscope: the account to sign in with where the server asks for one
+    /// (a Mac's Screen Sharing). A plain VNC password needs none.
+    pub fn set_username(mut self, username: String) -> Self {
+        self.username = Some(username);
+        self
     }
 
     /// An async callback which is used to query credentials if the vnc server has set

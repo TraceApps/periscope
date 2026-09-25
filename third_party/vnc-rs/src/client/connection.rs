@@ -582,6 +582,9 @@ where
                         VncEncoding::LastRectPseudo => {
                             break;
                         }
+                        // Periscope: quality and compression levels are only
+                        // ever asked for; a rectangle claiming one is bad data.
+                        _ => return Err(VncError::InvalidImageData),
                     }
                 }
                 for update in updates.into_updates() {

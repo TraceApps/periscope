@@ -38,10 +38,20 @@ opt-level = "s"
 [lib]
 name = "vnc"
 path = "src/lib.rs"
+# Periscope: the crate docs' example needs dev-dependencies left out here.
+doctest = false
 
-[[test]]
-name = "authentication"
-path = "tests/authentication.rs"
+[dependencies.aes]
+version = "0.9"
+
+[dependencies.md-5]
+version = "0.10"
+
+[dependencies.num-bigint]
+version = "0.4"
+
+[dependencies.getrandom]
+version = "0.3"
 
 [dependencies.async_io_stream]
 version = "0.3"
@@ -66,14 +76,8 @@ features = ["compat"]
 version = "^0.1"
 features = ["log"]
 
-[dev-dependencies.anyhow]
-version = "^1"
 
-[dev-dependencies.minifb]
-version = "0.25.0"
 
-[dev-dependencies.tracing-subscriber]
-version = "^0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio]
 version = "^1"

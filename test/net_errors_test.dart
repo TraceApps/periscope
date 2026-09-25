@@ -57,8 +57,16 @@ void main() {
       contains('needs a password'),
     );
     expect(
-      describeVncError('Unknow VNC security type: 30', l),
-      contains('Screen Sharing'),
+      describeVncError('Unknow VNC security type: 35', l),
+      contains("doesn't support"),
+    );
+    expect(
+      describeVncError(
+        'VNC Error with message: needs a username: this server signs in '
+        'with an account',
+        l,
+      ),
+      contains('Mac username'),
     );
     expect(describeVncError('Channel closed', l), isNull);
   });
