@@ -12,12 +12,13 @@
 - **Quick Connect:** type an address in the host search bar to connect without adding the host first.
 - **Import from other apps:** `.rdp` files, Remmina profiles and aRDP exports; opening a `.rdp` file on the phone offers it to Periscope.
 - **Remote keyboard layouts:** 11 layouts, AltGr included, set from the phone's language or per host.
-- **Wake-on-LAN finds MAC addresses itself**, from Windows PCs, from Linux machines that announce them, or from your router over SSH. Set Up Wake-on-LAN opens a short panel.
+- **Wake-on-LAN finds MAC addresses itself**, from Windows PCs, from Linux machines that announce them, or over SSH from the machine itself or your router, whichever you have saved. A machine's other hosts (one per screen, say) get the address too. Set Up Wake-on-LAN opens a short panel.
 - **Quick Settings tile and launcher shortcuts:** wake a machine from the tile; recent hosts on the app icon; any host on the home screen.
 - **SSH snippets and a terminal key bar** with Esc, Tab, Ctrl, Alt and arrows.
 - **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
 - **Favorites and sorting** for the host list.
-- **Linux and Windows builds:** each release carries AppImages and a Windows zip, and both update themselves.
+- **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
+- **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to copy or save for a bug report. Off by default, and never holds passwords.
 
 ### Changed
 
@@ -33,6 +34,7 @@
 - A mouse right-click could act as Back and leave the session.
 - Some keyboards' keys went as characters, which KDE mishandles.
 - The first trackpad tap clicked the top-left corner.
+- An RDP connection could hang before the desktop appeared until you backed out and tried again (seen with KDE's krdp).
 - The MAC Address field's example looked like a real address.
 
 ### Not tested yet
