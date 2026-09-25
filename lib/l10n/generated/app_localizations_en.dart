@@ -1999,7 +1999,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeSetupNoRelays =>
-      'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.';
+      'Sent from this device, which only works on the same network. Add Your Router lets Periscope find the address and wake the machine from anywhere.';
+
+  @override
+  String get wakeAddRouter => 'Add Your Router';
+
+  @override
+  String get wakeRouterLabel => 'Router';
+
+  @override
+  String get wakeRouterNote =>
+      'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration, System).';
 
   @override
   String get lockTitle => 'Periscope Is Locked';

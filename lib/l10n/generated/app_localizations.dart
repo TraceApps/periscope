@@ -3493,8 +3493,26 @@ abstract class AppLocalizations {
   /// No description provided for @wakeSetupNoRelays.
   ///
   /// In en, this message translates to:
-  /// **'Sent from this device. To wake it from outside its network, add an SSH host on that network (its router, say), then choose it here.'**
+  /// **'Sent from this device, which only works on the same network. Add Your Router lets Periscope find the address and wake the machine from anywhere.'**
   String get wakeSetupNoRelays;
+
+  /// No description provided for @wakeAddRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Your Router'**
+  String get wakeAddRouter;
+
+  /// No description provided for @wakeRouterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Router'**
+  String get wakeRouterLabel;
+
+  /// No description provided for @wakeRouterNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration, System).'**
+  String get wakeRouterNote;
 
   /// No description provided for @lockTitle.
   ///

@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import 'mac_finder.dart';
 import 'mac_learning.dart';
+import '../hosts/ui/host_editor.dart';
 
 /// What the Wake-on-LAN setup ended with.
 enum WakeSetupResult { canceled, saved, savedAndWake }
@@ -86,6 +87,42 @@ class _WakeSetupState extends State<_WakeSetup> {
         _findNote = l.wakeFindNotFound;
       }
     });
+  }
+
+  /// The router most home networks have, at .1 of the host's /24; only a
+  /// guess to start the form with, so the user checks it.
+  static String? _routerGuess(String address) {
+    final p = address.trim().split('.');
+    if (p.length != 4 || p.any((x) => int.tryParse(x) == null)) return null;
+    return '${p[0]}.${p[1]}.${p[2]}.1';
+  }
+
+  /// Adds the host's router as an SSH host, chooses it to wake through, and
+  /// looks the address up through it: the one-time setup that makes both
+  /// finding MAC addresses and waking from away work.
+  Future<void> _addRouter() async {
+    final scope = AppScope.of(context);
+    final l = context.l10n;
+    final before = <String>{for (final h in scope.hosts.hosts) h.id};
+    final added = await showHostEditor(
+      context,
+      template: Host(
+        id: '',
+        label: l.wakeRouterLabel,
+        address: _routerGuess(widget.host.address) ?? '',
+        protocol: Protocol.ssh,
+        port: 22,
+        username: 'admin',
+        notes: l.wakeRouterNote,
+      ),
+    );
+    if (!added || !mounted) return;
+    final router = scope.hosts.hosts
+        .where((h) => !before.contains(h.id) && h.protocol == Protocol.ssh)
+        .firstOrNull;
+    if (router == null) return;
+    setState(() => _via = router.id);
+    await _find(ask: true);
   }
 
   @override
@@ -246,6 +283,17 @@ class _WakeSetupState extends State<_WakeSetup> {
                 ],
                 onChanged: (v) => setState(() => _via = v),
               ),
+              // No way into this host's network yet: the router is the usual
+              // one, and setting it up here saves hunting for how.
+              if (via == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _finding ? null : _addRouter,
+                    icon: const Icon(Icons.router_outlined, size: 18),
+                    label: Text(l.wakeAddRouter),
+                  ),
+                ),
               const SizedBox(height: Tk.s5),
               FilledButton.icon(
                 onPressed: () => _save(wake: true),
