@@ -10,11 +10,14 @@ import '../lock/app_lock.dart';
 ///
 /// Desktop platforms ask with a save dialog. Android has none, so the file
 /// goes to Downloads through the platform side (see MainActivity).
-Future<String?> saveDownload(File temp, String name) async {
+///
+/// [folder], on Android, puts it in a folder inside Downloads (`/`-separated),
+/// for files that arrived in one.
+Future<String?> saveDownload(File temp, String name, {String? folder}) async {
   if (Platform.isAndroid) {
     return const MethodChannel('app.periscope/downloads').invokeMethod<String>(
       'save',
-      <String, String>{'path': temp.path, 'name': name},
+      <String, String>{'path': temp.path, 'name': name, 'folder': ?folder},
     );
   }
   final location = await leavingBriefly(

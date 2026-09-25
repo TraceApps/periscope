@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/diagnostics.dart';
@@ -12,6 +15,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/diagnostics.dart' as rust;
 import '../hosts/model/host.dart';
+import '../lock/app_lock.dart';
 
 /// Keeps the Rust core's detail level in step with the setting.
 void applyDiagnosticLogging(bool on) {
@@ -57,6 +61,15 @@ class DiagnosticsScreen extends StatelessWidget {
                     settings.setDiagnosticLogging(v);
                   },
                 ),
+                // A phone's share sheet reaches email, messages and the
+                // rest; a computer has Save and Copy for those.
+                if (Platform.isAndroid || Platform.isIOS)
+                  SettingsRow(
+                    icon: Icons.share_outlined,
+                    title: l.diagnosticsShare,
+                    subtitle: l.diagnosticsShareBody,
+                    onTap: () => _share(context),
+                  ),
                 SettingsRow(
                   icon: Icons.content_copy_outlined,
                   title: l.diagnosticsCopy,
@@ -109,6 +122,35 @@ class DiagnosticsScreen extends StatelessWidget {
     messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsCopied)));
   }
 
+  String _fileName() =>
+      'periscope-diagnostics-'
+      '${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.txt';
+
+  /// Shares the log as a text file, so it arrives whole even where a
+  /// message would cut it short.
+  Future<void> _share(BuildContext context) async {
+    final l = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    if (Diagnostics.instance.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
+      return;
+    }
+    final report = _report(context);
+    final file = File(
+      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+      '${_fileName()}',
+    );
+    await file.writeAsString(report, flush: true);
+    await leavingBriefly(
+      () => SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(file.path, mimeType: 'text/plain')],
+          subject: l.diagnosticsShareSubject,
+        ),
+      ),
+    );
+  }
+
   Future<void> _save(BuildContext context) async {
     final l = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
@@ -116,9 +158,7 @@ class DiagnosticsScreen extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
       return;
     }
-    final name =
-        'periscope-diagnostics-'
-        '${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.txt';
+    final name = _fileName();
     try {
       final saved = await saveFileAs(
         utf8.encode(_report(context)),

@@ -252,6 +252,8 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 val path = call.argument<String>("path")
                 val name = call.argument<String>("name")
+                // A folder inside Downloads, for files that came in one.
+                val folder = call.argument<String>("folder")
                 if (path == null || name == null) {
                     result.error("bad_args", "path and name are required", null)
                     return@setMethodCallHandler
@@ -259,7 +261,7 @@ class MainActivity : FlutterFragmentActivity() {
                 // Copying a large download must not block the UI thread.
                 Thread {
                     try {
-                        val saved = saveToDownloads(File(path), name)
+                        val saved = saveToDownloads(File(path), name, folder)
                         runOnUiThread { result.success(saved) }
                     } catch (e: Exception) {
                         runOnUiThread { result.error("save_failed", e.message, null) }
@@ -402,12 +404,21 @@ class MainActivity : FlutterFragmentActivity() {
      * permission for that, so there the file goes to the app's own Downloads
      * folder instead and the returned path says so.
      */
-    private fun saveToDownloads(source: File, name: String): String {
+    private fun saveToDownloads(source: File, name: String, folder: String? = null): String {
+        // Only plain folder names: nothing that climbs out of Downloads.
+        val sub = folder
+            ?.split('/')
+            ?.filter { it.isNotBlank() && it != "." && it != ".." }
+            ?.joinToString("/")
+            ?.takeIf { it.isNotEmpty() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.IS_PENDING, 1)
+                if (sub != null) {
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$sub")
+                }
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IOException("could not create the download")
@@ -422,9 +433,10 @@ class MainActivity : FlutterFragmentActivity() {
                 resolver.delete(uri, null, null)
                 throw e
             }
-            return "Downloads/$name"
+            return if (sub == null) "Downloads/$name" else "Downloads/$sub/$name"
         }
-        val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val base = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+        val dir = if (sub == null) base else File(base, sub).apply { mkdirs() }
         val target = File(dir, name)
         source.copyTo(target, overwrite = true)
         return target.absolutePath

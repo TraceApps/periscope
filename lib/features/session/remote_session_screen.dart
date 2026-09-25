@@ -31,13 +31,16 @@ import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
 import 'keysym.dart';
 import 'view/desktop_view.dart';
+import 'widgets/file_clip_card.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
 import 'widgets/soft_keyboard.dart';
 
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
@@ -49,6 +52,7 @@ import '../transfer/shared_files_sheet.dart';
 import '../transfer/transfer_folder.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
+import '../lock/app_lock.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -108,6 +112,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   StreamSubscription<rust.BridgeEvent>? _events;
   late String _status = tr.sshConnecting;
   bool _hasFrame = false;
+
+  // Files on the RDP clipboard. Windows servers support them; krdp doesn't.
+  bool _filesSupported = false;
+  List<rust.BridgeRemoteFile> _remoteFiles = const <rust.BridgeRemoteFile>[];
+  bool _remoteFilesDismissed = false;
+  rust.BridgeTransfer? _transfer;
+
+  /// Where downloads are staged on Android before going to Downloads, and
+  /// where picked files are copied before being offered; removed on close.
+  final List<Directory> _fileStaging = <Directory>[];
 
   /// The session has ended, one way or another, and can be reconnected.
   bool _ended = false;
@@ -343,6 +357,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _focus.dispose();
     _imeFocus.dispose();
     _inputLog.dispose();
+    for (final dir in _fileStaging) {
+      unawaited(dir.delete(recursive: true).catchError((Object _) => dir));
+    }
     super.dispose();
   }
 
@@ -803,6 +820,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _clip.remoteChanged(text);
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
+      case rust.BridgeEvent_FilesSupported(:final supported):
+        setState(() => _filesSupported = supported);
+      case rust.BridgeEvent_RemoteFiles(:final files):
+        setState(() {
+          _remoteFiles = files;
+          _remoteFilesDismissed = false;
+        });
+      case rust.BridgeEvent_FileTransfer(:final progress):
+        setState(() => _transfer = progress.finished ? null : progress);
+        if (progress.finished) unawaited(_onTransferFinished(progress));
       case rust.BridgeEvent_Disconnected(:final reason):
         _clipPoll?.cancel();
         _clipPoll = null;
@@ -1196,11 +1223,147 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await _saveScreenshot();
       case _SessionAction.sharedFiles:
         await showSharedFiles(context);
+      case _SessionAction.sendFiles:
+        await _sendFiles();
       case _SessionAction.info:
         await _showSessionInfo();
       case _SessionAction.disconnect:
         closeSession(context);
     }
+  }
+
+  // Clipboard files ----------------------------------------------------------
+
+  /// Saves what the remote copied. A computer saves straight into the
+  /// transfer folder (Downloads/Periscope unless changed); a phone stages
+  /// the files and then hands each to Downloads, keeping folders.
+  Future<void> _saveRemoteFiles() async {
+    final id = _textureId;
+    if (id == null || _transfer != null) return;
+    setState(() => _remoteFilesDismissed = true);
+    final Directory dir;
+    if (Platform.isAndroid || Platform.isIOS) {
+      dir = Directory(
+        '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+        'rdp-files-${DateTime.now().millisecondsSinceEpoch}',
+      );
+      _fileStaging.add(dir);
+    } else {
+      if (!mounted) return;
+      dir = await transferFolder(AppScope.of(context).settings);
+    }
+    debugPrint('FILES saving ${_remoteFiles.length} entries to ${dir.path}');
+    rdp.saveRdpFiles(textureId: id, dir: dir.path);
+  }
+
+  Future<void> _onTransferFinished(rust.BridgeTransfer done) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    debugPrint(
+      'FILES ${done.upload ? 'sent' : 'saved'} ${done.filesDone}/'
+      '${done.filesTotal} error=${done.error}',
+    );
+    final error = done.error;
+    if (error != null) {
+      if (error != 'Canceled') {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.fileClipFailed(error))),
+        );
+      }
+      return;
+    }
+    if (done.upload) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.fileClipSent(done.filesTotal))),
+      );
+      return;
+    }
+    final root = done.root;
+    if (root == null) return;
+    var where = root;
+    if (Platform.isAndroid) {
+      // Staged: each file goes on to Downloads, in its folder if it came
+      // in one.
+      try {
+        for (final rel in done.saved) {
+          final parts = rel.split('/');
+          final name = parts.removeLast();
+          final saved = await saveDownload(
+            File('$root/$rel'),
+            name,
+            folder: parts.isEmpty ? null : parts.join('/'),
+          );
+          if (done.saved.length == 1 && saved != null) where = saved;
+        }
+        if (done.saved.length != 1) where = l.fileClipDownloads;
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+        return;
+      } finally {
+        unawaited(
+          Directory(root).delete(recursive: true).catchError((Object _) {
+            return Directory(root);
+          }),
+        );
+      }
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l.fileClipSaved(done.filesDone, where)),
+        action: Platform.isAndroid
+            ? null
+            : SnackBarAction(
+                label: l.sharedOpenFolder,
+                onPressed: () => launchUrl(Uri.directory(root)),
+              ),
+      ),
+    );
+  }
+
+  /// Puts files from this device on the remote's clipboard, then offers to
+  /// paste them where the remote's focus is.
+  Future<void> _sendFiles() async {
+    final id = _textureId;
+    if (id == null) return;
+    final picked = await leavingBriefly(() => openFiles());
+    if (picked.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    // Picked files on a phone may be content the app can only read once
+    // (not a path), so they are copied somewhere the session can reopen.
+    Directory? staging;
+    final paths = <String>[];
+    for (final f in picked) {
+      if (!Platform.isAndroid && File(f.path).existsSync()) {
+        paths.add(f.path);
+        continue;
+      }
+      staging ??= await Directory(
+        '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+        'rdp-send-${DateTime.now().millisecondsSinceEpoch}',
+      ).create(recursive: true);
+      final target =
+          '${staging.path}${Platform.pathSeparator}${f.name.isEmpty ? 'file' : f.name}';
+      await f.saveTo(target);
+      paths.add(target);
+    }
+    if (staging != null) _fileStaging.add(staging);
+    if (!mounted || paths.isEmpty) return;
+    debugPrint('FILES offering ${paths.length} files');
+    rdp.offerRdpFiles(textureId: id, paths: paths);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(l.fileClipReady(paths.length)),
+        action: SnackBarAction(
+          label: l.fileClipPasteNow,
+          onPressed: () {
+            final v = RemoteKey.forShortcutChar('v');
+            if (v != null) _sendChord(const <RemoteKey>[RemoteKey.control], v);
+          },
+        ),
+      ),
+    );
   }
 
   /// Types [text], turning line breaks and tabs into their keys so multi-line
@@ -1509,6 +1672,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               Icons.photo_camera_outlined,
               l.sessionSaveScreenshot,
             ),
+            if (!_isVnc && _filesSupported)
+              item(
+                _SessionAction.sendFiles,
+                Icons.upload_file_outlined,
+                l.fileClipSendFiles,
+              ),
             if (!_isVnc &&
                 (_host.shareFolder ??
                     AppScope.of(context).settings.shareFolder))
@@ -1611,6 +1780,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                             ),
                           ),
                         ),
+                      ),
+                    ),
+                  ),
+                if (stage == SessionStage.live &&
+                    !_isVnc &&
+                    (_transfer != null ||
+                        (_remoteFiles.isNotEmpty && !_remoteFilesDismissed)))
+                  Positioned(
+                    left: Tk.s4,
+                    right: Tk.s4,
+                    bottom: Tk.s4,
+                    child: Center(
+                      child: FileClipCard(
+                        hostLabel: _host.label,
+                        remoteFiles: _remoteFiles,
+                        transfer: _transfer,
+                        onSave: () => unawaited(_saveRemoteFiles()),
+                        onDismiss: () =>
+                            setState(() => _remoteFilesDismissed = true),
+                        onCancel: () {
+                          final id = _textureId;
+                          if (id != null) rdp.cancelRdpFiles(textureId: id);
+                        },
                       ),
                     ),
                   ),
@@ -1843,6 +2035,7 @@ enum _SessionAction {
   ctrlAltDel,
   typeClipboard,
   screenshot,
+  sendFiles,
   sharedFiles,
   info,
   disconnect,

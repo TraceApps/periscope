@@ -113,6 +113,27 @@ void sendRdpClipboard({
   text: text,
 );
 
+/// Saves the files the remote copied (see `BridgeEvent::RemoteFiles`) into
+/// `dir`. Progress arrives as `BridgeEvent::FileTransfer`.
+void saveRdpFiles({required PlatformInt64 textureId, required String dir}) =>
+    RustLib.instance.api.crateApiRdpSaveRdpFiles(
+      textureId: textureId,
+      dir: dir,
+    );
+
+/// Stops saving the remote's files.
+void cancelRdpFiles({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiRdpCancelRdpFiles(textureId: textureId);
+
+/// Puts local files on the remote's clipboard, to paste there.
+void offerRdpFiles({
+  required PlatformInt64 textureId,
+  required List<String> paths,
+}) => RustLib.instance.api.crateApiRdpOfferRdpFiles(
+  textureId: textureId,
+  paths: paths,
+);
+
 /// Answers a `BridgeEvent::Certificate` question.
 Future<void> answerRdpCertificate({
   required PlatformInt64 textureId,

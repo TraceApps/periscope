@@ -1,4 +1,6 @@
-//! Plain-text clipboard sharing over the RDP clipboard channel (cliprdr).
+//! Clipboard sharing over the RDP clipboard channel (cliprdr): text both
+//! ways, and files both ways where the server supports it (Windows does;
+//! KDE's krdp is text only). See `files.rs` for the transfers themselves.
 //!
 //! The channel is callback-driven: IronRDP calls the backend while it is
 //! processing a PDU, when the backend has no way to send anything. So the
@@ -8,12 +10,20 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+use std::path::Path;
+use std::time::{Duration, Instant};
+
 use ironrdp_cliprdr::backend::CliprdrBackend;
 use ironrdp_cliprdr::pdu::{
-    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
-    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
-    OwnedFormatDataResponse,
+    ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
+    FileContentsRequest, FileContentsResponse, FileDescriptor, FormatDataRequest,
+    FormatDataResponse, LockDataId, OwnedFormatDataResponse,
 };
+
+use crate::files::{Download, RemoteFile, TransferProgress, Upload};
+
+/// How often progress is reported while a transfer runs.
+const PROGRESS_EVERY: Duration = Duration::from_millis(200);
 
 /// Work for the session loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +34,20 @@ pub(crate) enum ClipAction {
     Fetch(ClipboardFormatId),
     /// Answer the server's request for our clipboard.
     Respond(Option<String>),
+    /// Put these files on the remote's clipboard.
+    OfferFiles(Vec<FileDescriptor>),
+    /// Answer the server's request for part of a file we offered.
+    ServeFile(FileContentsRequest),
+}
+
+/// News about files for the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FileClipEvent {
+    /// Whether the server takes files over the clipboard.
+    Supported(bool),
+    /// What the remote's clipboard holds now; empty when no files.
+    RemoteFiles(Vec<RemoteFile>),
+    Progress(TransferProgress),
 }
 
 /// State shared between the backend and the session loop.
@@ -34,6 +58,13 @@ pub(crate) struct ClipShared {
     pub(crate) actions: VecDeque<ClipAction>,
     /// Text that arrived from the server, for the UI.
     pub(crate) received: VecDeque<String>,
+    /// File news for the UI.
+    pub(crate) file_events: VecDeque<FileClipEvent>,
+    /// The files on the remote's clipboard, and the lock that keeps them.
+    remote_files: Option<(Vec<FileDescriptor>, Option<u32>)>,
+    download: Option<Download>,
+    upload: Option<Upload>,
+    last_progress: Option<Instant>,
 }
 
 impl ClipShared {
@@ -54,6 +85,116 @@ impl ClipShared {
         }
     }
 
+    /// Starts saving the remote's copied files into `dir`.
+    pub(crate) fn start_download(&mut self, dir: &str) {
+        if self.download.as_ref().is_some_and(|d| !d.is_finished()) {
+            return;
+        }
+        let Some((files, data_id)) = self.remote_files.clone() else {
+            return;
+        };
+        match Download::plan(Path::new(dir), &files, data_id) {
+            Ok(d) => {
+                self.download = Some(d);
+                self.report(true);
+            }
+            Err(e) => self
+                .file_events
+                .push_back(FileClipEvent::Progress(TransferProgress {
+                    finished: true,
+                    error: Some(format!("Couldn't save the files: {e}")),
+                    ..TransferProgress::default()
+                })),
+        }
+    }
+
+    /// Stops a download under way, keeping the files already saved.
+    pub(crate) fn cancel_download(&mut self) {
+        if let Some(d) = self.download.as_mut()
+            && !d.is_finished()
+        {
+            d.fail("Canceled");
+            self.report(true);
+        }
+    }
+
+    /// Puts files from this device on the remote's clipboard.
+    pub(crate) fn offer_files(&mut self, paths: &[String]) {
+        let (upload, descriptors) = Upload::offer(paths);
+        if upload.is_empty() {
+            return;
+        }
+        // The server now pastes files, not the text offered before.
+        self.local = None;
+        self.upload = Some(upload);
+        self.actions.push_back(ClipAction::OfferFiles(descriptors));
+    }
+
+    /// The next file request to send, if a download is waiting for one.
+    pub(crate) fn next_file_request(&mut self) -> Option<FileContentsRequest> {
+        let d = self.download.as_mut()?;
+        match d.next_request() {
+            Ok(Some(r)) => Some(r),
+            Ok(None) => {
+                if d.is_finished() {
+                    self.report(true);
+                    self.download = None;
+                }
+                None
+            }
+            Err(e) => {
+                d.fail(&format!("Couldn't save a file: {e}"));
+                self.report(true);
+                self.download = None;
+                None
+            }
+        }
+    }
+
+    /// Stops the download after the server refused a request.
+    pub(crate) fn fail_download(&mut self, why: &str) {
+        if let Some(d) = self.download.as_mut() {
+            d.fail(why);
+            self.report(true);
+            self.download = None;
+        }
+    }
+
+    /// Answers the server's request for part of an offered file.
+    pub(crate) fn serve_file(
+        &mut self,
+        request: &FileContentsRequest,
+    ) -> FileContentsResponse<'static> {
+        let Some(up) = self.upload.as_mut() else {
+            return FileContentsResponse::new_error(request.stream_id);
+        };
+        let response = up.serve(request);
+        let finished = up.progress.finished;
+        self.report(finished);
+        response
+    }
+
+    /// Queues progress for the UI, at most every [`PROGRESS_EVERY`] unless
+    /// [`force`]d.
+    fn report(&mut self, force: bool) {
+        if !force
+            && self
+                .last_progress
+                .is_some_and(|t| t.elapsed() < PROGRESS_EVERY)
+        {
+            return;
+        }
+        let progress = self
+            .download
+            .as_ref()
+            .map(|d| d.progress.clone())
+            .or_else(|| self.upload.as_ref().map(|u| u.progress.clone()));
+        if let Some(p) = progress {
+            self.last_progress = Some(Instant::now());
+            self.file_events.push_back(FileClipEvent::Progress(p));
+        }
+    }
+
     /// The reply to a server request for `format`.
     pub(crate) fn response_for(text: Option<String>) -> OwnedFormatDataResponse {
         match text {
@@ -64,14 +205,14 @@ impl ClipShared {
 }
 
 #[derive(Debug)]
-pub(crate) struct TextClipboard {
+pub(crate) struct SessionClipboard {
     shared: Arc<Mutex<ClipShared>>,
-    // Required by the trait for file transfers, which this backend does not
-    // offer; the empty path is never used.
+    // Required by the trait, for clients that hand the server local paths.
+    // This one serves file contents itself, so the path is never used.
     temp_dir: String,
 }
 
-impl TextClipboard {
+impl SessionClipboard {
     pub(crate) fn new(shared: Arc<Mutex<ClipShared>>) -> Self {
         Self {
             shared,
@@ -84,7 +225,7 @@ impl TextClipboard {
     }
 }
 
-impl ironrdp_core::AsAny for TextClipboard {
+impl ironrdp_core::AsAny for SessionClipboard {
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -94,13 +235,17 @@ impl ironrdp_core::AsAny for TextClipboard {
     }
 }
 
-impl CliprdrBackend for TextClipboard {
+impl CliprdrBackend for SessionClipboard {
     fn temporary_directory(&self) -> &str {
         &self.temp_dir
     }
 
     fn client_capabilities(&self) -> ClipboardGeneralCapabilityFlags {
         ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
+            | ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED
+            | ClipboardGeneralCapabilityFlags::FILECLIP_NO_FILE_PATHS
+            | ClipboardGeneralCapabilityFlags::CAN_LOCK_CLIPDATA
+            | ClipboardGeneralCapabilityFlags::HUGE_FILE_SUPPORT_ENABLED
     }
 
     fn on_ready(&mut self) {}
@@ -109,17 +254,51 @@ impl CliprdrBackend for TextClipboard {
         self.push(ClipAction::Advertise);
     }
 
-    fn on_process_negotiated_capabilities(&mut self, _: ClipboardGeneralCapabilityFlags) {}
+    fn on_process_negotiated_capabilities(&mut self, flags: ClipboardGeneralCapabilityFlags) {
+        let files = flags.contains(ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED);
+        self.shared
+            .lock()
+            .unwrap()
+            .file_events
+            .push_back(FileClipEvent::Supported(files));
+    }
 
     fn on_remote_copy(&mut self, available_formats: &[ClipboardFormat]) {
+        let mut shared = self.shared.lock().unwrap();
         // Fetch text straight away rather than waiting for a paste, so the
         // local clipboard follows the remote one like a shared clipboard.
         if available_formats
             .iter()
             .any(|f| f.id() == ClipboardFormatId::CF_UNICODETEXT)
         {
-            self.push(ClipAction::Fetch(ClipboardFormatId::CF_UNICODETEXT));
+            shared
+                .actions
+                .push_back(ClipAction::Fetch(ClipboardFormatId::CF_UNICODETEXT));
         }
+        // Files: fetch the list (names and sizes only) so the UI can offer
+        // to save them. The contents wait until the user asks.
+        let file_list = available_formats.iter().find(|f| {
+            f.name()
+                .is_some_and(|n| n.value() == ClipboardFormatName::FILE_LIST.value())
+        });
+        match file_list {
+            Some(f) => shared.actions.push_back(ClipAction::Fetch(f.id())),
+            None => {
+                if shared.remote_files.take().is_some() {
+                    shared
+                        .file_events
+                        .push_back(FileClipEvent::RemoteFiles(Vec::new()));
+                }
+            }
+        }
+    }
+
+    fn on_remote_file_list(&mut self, files: &[FileDescriptor], clip_data_id: Option<u32>) {
+        let mut shared = self.shared.lock().unwrap();
+        shared.remote_files = Some((files.to_vec(), clip_data_id));
+        shared.file_events.push_back(FileClipEvent::RemoteFiles(
+            files.iter().map(RemoteFile::from_descriptor).collect(),
+        ));
     }
 
     fn on_format_data_request(&mut self, request: FormatDataRequest) {
@@ -145,9 +324,21 @@ impl CliprdrBackend for TextClipboard {
         }
     }
 
-    fn on_file_contents_request(&mut self, _: FileContentsRequest) {}
+    fn on_file_contents_request(&mut self, request: FileContentsRequest) {
+        self.push(ClipAction::ServeFile(request));
+    }
 
-    fn on_file_contents_response(&mut self, _: FileContentsResponse<'_>) {}
+    fn on_file_contents_response(&mut self, response: FileContentsResponse<'_>) {
+        let mut shared = self.shared.lock().unwrap();
+        let Some(d) = shared.download.as_mut() else {
+            return;
+        };
+        let failed = d.on_response(&response).is_err();
+        shared.report(failed);
+        if failed {
+            shared.download = None;
+        }
+    }
 
     fn on_lock(&mut self, _: LockDataId) {}
 
@@ -158,9 +349,9 @@ impl CliprdrBackend for TextClipboard {
 mod tests {
     use super::*;
 
-    fn backend() -> (TextClipboard, Arc<Mutex<ClipShared>>) {
+    fn backend() -> (SessionClipboard, Arc<Mutex<ClipShared>>) {
         let shared = Arc::new(Mutex::new(ClipShared::default()));
-        (TextClipboard::new(shared.clone()), shared)
+        (SessionClipboard::new(shared.clone()), shared)
     }
 
     #[test]

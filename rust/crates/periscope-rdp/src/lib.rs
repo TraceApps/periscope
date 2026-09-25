@@ -34,10 +34,12 @@ use periscope_core::{AuthMode, ConnectionConfig, FrameSink};
 mod clipboard;
 #[cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))]
 mod drive_nix;
+pub mod files;
 mod gateway;
 pub mod h264;
 mod monitors;
-use clipboard::{ClipAction, ClipShared, TextClipboard};
+pub use clipboard::FileClipEvent;
+use clipboard::{ClipAction, ClipShared, SessionClipboard};
 pub use monitors::MonitorRect;
 use monitors::{EgfxHandler, MonitorTracker};
 use std::sync::Mutex;
@@ -71,6 +73,8 @@ pub enum RdpUpdate {
     },
     /// The monitors the desktop is made of, when the server says.
     Monitors(Vec<MonitorRect>),
+    /// Files on the clipboard, and how transfers are going.
+    Files(FileClipEvent),
 }
 
 /// Input traveling from the UI to the server.
@@ -123,6 +127,12 @@ pub enum RdpInput {
         height: u32,
         scale: Option<u32>,
     },
+    /// Save the files the remote copied into this folder.
+    SaveFiles(String),
+    /// Stop saving them.
+    CancelFiles,
+    /// Put these local files on the remote's clipboard.
+    OfferFiles(Vec<String>),
 }
 
 /// Turns queued input into IronRDP operations.
@@ -182,7 +192,12 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                 }
             }
             // Not fast-path input; the session loop handles these itself.
-            RdpInput::Clipboard(_) | RdpInput::Resize { .. } | RdpInput::ReleaseAgain { .. } => {}
+            RdpInput::Clipboard(_)
+            | RdpInput::Resize { .. }
+            | RdpInput::ReleaseAgain { .. }
+            | RdpInput::SaveFiles(_)
+            | RdpInput::CancelFiles
+            | RdpInput::OfferFiles(_) => {}
         }
     }
     ops
@@ -301,9 +316,9 @@ impl ironrdp_dvc::DvcChannelListener for MicListener {
         Some(Box::new(ironrdp_rdpeai::client::RdpeaiClient::new(
             Box::new(ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new()),
             Box::new(move |_channel_id, messages| {
-                outbox.send(messages).map_err(|_| {
-                    ironrdp_pdu::pdu_other_err!("the session has ended")
-                })
+                outbox
+                    .send(messages)
+                    .map_err(|_| ironrdp_pdu::pdu_other_err!("the session has ended"))
             }),
         )))
     }
@@ -552,7 +567,7 @@ where
         connector::ClientConnector::new(build_connector_config(config), client_addr)
             .with_static_channel(drdynvc)
             .with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
-                TextClipboard::new(clip),
+                SessionClipboard::new(clip),
             )));
     if let Some(handler) = audio {
         connector.attach_static_channel(ironrdp_rdpsnd::client::Rdpsnd::new(handler));
@@ -665,6 +680,7 @@ where
     let mut announced_first_frame = false;
     let started = std::time::Instant::now();
     let mut nudges = 0u32;
+    let mut last_clip_timeouts = std::time::Instant::now();
     let mut last_commit = std::time::Instant::now();
     let mut dirty = false;
     // Size the sink was last told about. EGFX can reset the image to a size
@@ -710,7 +726,10 @@ where
             nudges += 1;
             let x = (width / 2).saturating_add((nudges % 2) as u16);
             let y = height / 2;
-            tracing::info!("no picture after {:?}; nudging the pointer", started.elapsed());
+            tracing::info!(
+                "no picture after {:?}; nudging the pointer",
+                started.elapsed()
+            );
             let events = input_db.apply([ironrdp::input::Operation::MouseMove(
                 ironrdp::input::MousePosition { x, y },
             )]);
@@ -732,6 +751,9 @@ where
         loop {
             match input.try_recv() {
                 Ok(RdpInput::Clipboard(text)) => clip.lock().unwrap().set_local(text),
+                Ok(RdpInput::SaveFiles(dir)) => clip.lock().unwrap().start_download(&dir),
+                Ok(RdpInput::CancelFiles) => clip.lock().unwrap().cancel_download(),
+                Ok(RdpInput::OfferFiles(paths)) => clip.lock().unwrap().offer_files(&paths),
                 Ok(RdpInput::Resize {
                     width,
                     height,
@@ -804,16 +826,20 @@ where
         }
 
         // Clipboard work queued by the channel backend, or by a local copy.
-        let (actions, received, formats) = {
+        let (actions, received, formats, file_events) = {
             let mut shared = clip.lock().unwrap();
             (
                 shared.actions.drain(..).collect::<Vec<_>>(),
                 shared.received.drain(..).collect::<Vec<_>>(),
                 shared.local_formats(),
+                shared.file_events.drain(..).collect::<Vec<_>>(),
             )
         };
         for text in received {
             on_update(RdpUpdate::Clipboard(text));
+        }
+        for event in file_events {
+            on_update(RdpUpdate::Files(event));
         }
         for action in actions {
             let Some(cliprdr) =
@@ -827,6 +853,19 @@ where
                 ClipAction::Respond(text) => {
                     cliprdr.submit_format_data(ClipShared::response_for(text))
                 }
+                // File trouble is reported to the user, never fatal to the
+                // session.
+                ClipAction::OfferFiles(files) => match cliprdr.initiate_file_copy(files) {
+                    Ok(m) => Ok(m),
+                    Err(e) => {
+                        tracing::warn!("offering files failed: {e}");
+                        continue;
+                    }
+                },
+                ClipAction::ServeFile(request) => {
+                    let response = clip.lock().unwrap().serve_file(&request);
+                    cliprdr.submit_file_contents(response)
+                }
             }
             .map_err(|e| format!("clipboard error: {e}"))?;
             let frame = active_stage
@@ -835,6 +874,48 @@ where
             framed
                 .write_all(&frame)
                 .map_err(|e| format!("write failed: {e}"))?;
+        }
+
+        // The next piece of a download, if one is waiting for it.
+        let file_request = clip.lock().unwrap().next_file_request();
+        if let Some(request) = file_request
+            && let Some(cliprdr) =
+                active_stage.get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+        {
+            match cliprdr.request_file_contents(request) {
+                Ok(messages) => {
+                    let frame = active_stage
+                        .process_svc_processor_messages(messages)
+                        .map_err(|e| format!("clipboard error: {e}"))?;
+                    framed
+                        .write_all(&frame)
+                        .map_err(|e| format!("write failed: {e}"))?;
+                }
+                Err(e) => {
+                    tracing::warn!("file request refused: {e}");
+                    clip.lock().unwrap().fail_download(
+                        "The remote's clipboard changed before the files were saved.",
+                    );
+                }
+            }
+        }
+
+        // Lets clipboard locks the remote no longer needs go.
+        if last_clip_timeouts.elapsed() >= Duration::from_secs(1) {
+            last_clip_timeouts = std::time::Instant::now();
+            if let Some(cliprdr) =
+                active_stage.get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+                && let Ok(messages) = cliprdr.drive_timeouts()
+            {
+                let frame = active_stage
+                    .process_svc_processor_messages(messages)
+                    .map_err(|e| format!("clipboard error: {e}"))?;
+                if !frame.is_empty() {
+                    framed
+                        .write_all(&frame)
+                        .map_err(|e| format!("write failed: {e}"))?;
+                }
+            }
         }
 
         let (action, payload) = match framed.read_pdu() {

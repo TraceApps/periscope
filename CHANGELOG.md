@@ -18,7 +18,8 @@
 - **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
 - **Favorites and sorting** for the host list.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
-- **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to copy or save for a bug report. Off by default, and never holds passwords.
+- **Diagnostics:** Settings, About, Diagnostics records each step of every connection, to share, copy or save for a bug report. Off by default, and never holds passwords.
+- **Copy and paste files over RDP:** files copied on a Windows PC can be saved to the phone (Downloads) or computer, and **Send Files** puts files from here on the remote's clipboard to paste. KDE's krdp shares text only.
 
 ### Changed
 

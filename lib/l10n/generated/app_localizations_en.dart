@@ -2659,6 +2659,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.';
 
   @override
+  String get diagnosticsShare => 'Share Log';
+
+  @override
+  String get diagnosticsShareBody => 'By email, message or any app';
+
+  @override
+  String get diagnosticsShareSubject => 'Periscope diagnostics';
+
+  @override
   String get diagnosticsCopy => 'Copy Log';
 
   @override
@@ -2690,4 +2699,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsFileType => 'Text File';
+
+  @override
+  String get fileClipSendFiles => 'Send Files';
+
+  @override
+  String fileClipCopiedOne(String name, String host) {
+    return '$name copied on $host';
+  }
+
+  @override
+  String fileClipCopiedMany(int count, String host) {
+    return '$count items copied on $host';
+  }
+
+  @override
+  String get fileClipSave => 'Save';
+
+  @override
+  String fileClipSaving(int current, int total) {
+    return 'Saving $current of $total';
+  }
+
+  @override
+  String fileClipSending(int current, int total, String host) {
+    return 'Sending $current of $total to $host';
+  }
+
+  @override
+  String fileClipBytes(String done, String total) {
+    return '$done of $total';
+  }
+
+  @override
+  String fileClipSaved(int count, String where) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved $count files to $where',
+      one: 'Saved to $where',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileClipDownloads => 'Downloads';
+
+  @override
+  String fileClipSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files sent',
+      one: 'File sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fileClipReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files ready to paste on the remote',
+      one: 'File ready to paste on the remote',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fileClipPasteNow => 'Paste Now';
+
+  @override
+  String fileClipFailed(String reason) {
+    return 'Files didn\'t transfer: $reason';
+  }
 }

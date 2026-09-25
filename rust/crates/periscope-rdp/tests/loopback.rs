@@ -23,9 +23,9 @@ use ironrdp::server::{
 };
 use ironrdp_cliprdr::backend::{ClipboardMessage, CliprdrBackend, CliprdrBackendFactory};
 use ironrdp_cliprdr::pdu::{
-    ClipboardFormat, ClipboardFormatId, ClipboardGeneralCapabilityFlags, FileContentsRequest,
-    FileContentsResponse, FormatDataRequest, FormatDataResponse, LockDataId,
-    OwnedFormatDataResponse,
+    ClipboardFormat, ClipboardFormatId, ClipboardFormatName, ClipboardGeneralCapabilityFlags,
+    FileContentsFlags, FileContentsRequest, FileContentsResponse, FileDescriptor,
+    FormatDataRequest, FormatDataResponse, LockDataId, OwnedFormatDataResponse,
 };
 use ironrdp_rdpsnd::client::RdpsndClientHandler;
 use ironrdp_rdpsnd::pdu::{AudioFormat, PitchPdu, VolumePdu, WaveFormat};
@@ -332,6 +332,24 @@ impl CredentialValidator for CountingValidator {
 struct ServerClipboard {
     sender: Arc<Mutex<Option<tokio::sync::mpsc::UnboundedSender<ServerEvent>>>>,
     received: Arc<Mutex<Vec<String>>>,
+    /// Files the client pasted here.
+    received_files: Arc<Mutex<Vec<PastedFile>>>,
+    pasting: Arc<Mutex<Vec<FileDescriptor>>>,
+}
+
+/// A file's name and contents.
+type PastedFile = (String, Vec<u8>);
+
+/// What the server "copies" when a test copies files there: a small file,
+/// and one big enough to take several requests.
+fn server_files() -> Vec<(&'static str, Vec<u8>)> {
+    vec![
+        ("notes.txt", b"from the server".to_vec()),
+        (
+            "big.bin",
+            (0..2_500_000u32).map(|i| (i % 251) as u8).collect(),
+        ),
+    ]
 }
 
 const SERVER_TEXT: &str = "copied on the server ✓";
@@ -341,6 +359,16 @@ impl ServerClipboard {
         if let Some(tx) = self.sender.lock().unwrap().as_ref() {
             let _ = tx.send(ServerEvent::Clipboard(message));
         }
+    }
+
+    /// Acts as if someone copied files on the server.
+    fn copy_files(&self) {
+        self.send(ClipboardMessage::SendInitiateFileCopy(
+            server_files()
+                .into_iter()
+                .map(|(name, data)| FileDescriptor::new(name).with_file_size(data.len() as u64))
+                .collect(),
+        ));
     }
 
     /// Acts as if someone copied text on the server.
@@ -388,6 +416,9 @@ impl CliprdrBackend for ServerClipboardBackend {
     }
     fn client_capabilities(&self) -> ClipboardGeneralCapabilityFlags {
         ClipboardGeneralCapabilityFlags::USE_LONG_FORMAT_NAMES
+            | ClipboardGeneralCapabilityFlags::STREAM_FILECLIP_ENABLED
+            | ClipboardGeneralCapabilityFlags::FILECLIP_NO_FILE_PATHS
+            | ClipboardGeneralCapabilityFlags::CAN_LOCK_CLIPDATA
     }
     fn on_ready(&mut self) {}
     fn on_request_format_list(&mut self) {}
@@ -401,6 +432,29 @@ impl CliprdrBackend for ServerClipboardBackend {
                 ClipboardFormatId::CF_UNICODETEXT,
             ));
         }
+        // Pastes files at once, as Explorer would on Ctrl+V.
+        if let Some(f) = formats.iter().find(|f| {
+            f.name()
+                .is_some_and(|n| n.value() == ClipboardFormatName::FILE_LIST.value())
+        }) {
+            self.0.send(ClipboardMessage::SendInitiatePaste(f.id()));
+        }
+    }
+    fn on_remote_file_list(&mut self, files: &[FileDescriptor], clip_data_id: Option<u32>) {
+        *self.0.pasting.lock().unwrap() = files.to_vec();
+        // Small files: one range each is enough.
+        for (i, f) in files.iter().enumerate() {
+            self.0.send(ClipboardMessage::SendFileContentsRequest(
+                FileContentsRequest {
+                    stream_id: 100 + i as u32,
+                    index: i as i32,
+                    flags: FileContentsFlags::RANGE,
+                    position: 0,
+                    requested_size: f.file_size.unwrap_or(0) as u32,
+                    data_id: clip_data_id,
+                },
+            ));
+        }
     }
     fn on_format_data_request(&mut self, _: FormatDataRequest) {
         self.0.send(ClipboardMessage::SendFormatData(
@@ -412,8 +466,41 @@ impl CliprdrBackend for ServerClipboardBackend {
             self.0.received.lock().unwrap().push(text);
         }
     }
-    fn on_file_contents_request(&mut self, _: FileContentsRequest) {}
-    fn on_file_contents_response(&mut self, _: FileContentsResponse<'_>) {}
+    fn on_file_contents_request(&mut self, request: FileContentsRequest) {
+        let files = server_files();
+        let response = match files.get(request.index as usize) {
+            None => FileContentsResponse::new_error(request.stream_id),
+            Some((_, data)) if request.flags.contains(FileContentsFlags::SIZE) => {
+                FileContentsResponse::new_size_response(request.stream_id, data.len() as u64)
+            }
+            Some((_, data)) => {
+                let start = request.position as usize;
+                let end = (start + request.requested_size as usize).min(data.len());
+                FileContentsResponse::new_data_response(
+                    request.stream_id,
+                    data[start..end].to_vec(),
+                )
+            }
+        };
+        self.0
+            .send(ClipboardMessage::SendFileContentsResponse(response));
+    }
+    fn on_file_contents_response(&mut self, response: FileContentsResponse<'_>) {
+        let index = response.stream_id().wrapping_sub(100) as usize;
+        let name = self
+            .0
+            .pasting
+            .lock()
+            .unwrap()
+            .get(index)
+            .map(|f| f.name.clone())
+            .unwrap_or_default();
+        self.0
+            .received_files
+            .lock()
+            .unwrap()
+            .push((name, response.data().to_vec()));
+    }
     fn on_lock(&mut self, _: LockDataId) {}
     fn on_unlock(&mut self, _: LockDataId) {}
 }
@@ -860,6 +947,114 @@ fn clipboard_text_travels_both_ways() {
             .has(&RdpUpdate::Clipboard(SERVER_TEXT.to_owned()))),
         "updates: {:?}",
         client.updates.lock().unwrap()
+    );
+}
+
+#[test]
+fn files_copied_on_the_server_are_saved_here() {
+    let server = start_server("files-in");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame"
+    );
+    let updates = client.updates.clone();
+    assert!(
+        wait_for(Duration::from_secs(5), || updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u == "Files(Supported(true))")),
+        "file transfer was not negotiated: {:?}",
+        updates.lock().unwrap()
+    );
+
+    server.clipboard.copy_files();
+    assert!(
+        wait_for(Duration::from_secs(10), || updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u.starts_with(
+                "Files(RemoteFiles([RemoteFile { path: \"notes.txt\""
+            ))),
+        "the file list never arrived: {:?}",
+        updates.lock().unwrap()
+    );
+
+    let dest = server.dir.join("saved");
+    client
+        .tx
+        .send(RdpInput::SaveFiles(dest.to_string_lossy().into_owned()))
+        .unwrap();
+    assert!(
+        wait_for(Duration::from_secs(20), || updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u.contains("finished: true"))),
+        "the download never finished: {:?}",
+        updates.lock().unwrap()
+    );
+    let last = updates
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .find(|u| u.contains("finished: true"))
+        .cloned()
+        .unwrap();
+    assert!(last.contains("error: None"), "{last}");
+    for (name, data) in server_files() {
+        assert_eq!(
+            std::fs::read(dest.join(name)).unwrap(),
+            data,
+            "{name} arrived damaged"
+        );
+    }
+}
+
+#[test]
+fn files_offered_here_are_pasted_on_the_server() {
+    let server = start_server("files-out");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame"
+    );
+    let local = server.dir.join("photo.jpg");
+    let data: Vec<u8> = (0..70_000u32).map(|i| (i * 7 % 256) as u8).collect();
+    std::fs::write(&local, &data).unwrap();
+    client
+        .tx
+        .send(RdpInput::OfferFiles(vec![
+            local.to_string_lossy().into_owned(),
+        ]))
+        .unwrap();
+    let received = server.clipboard.received_files.clone();
+    assert!(
+        wait_for(Duration::from_secs(10), || !received
+            .lock()
+            .unwrap()
+            .is_empty()),
+        "the server never got the file; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
+    let got = received.lock().unwrap()[0].clone();
+    assert_eq!(got.0, "photo.jpg");
+    assert_eq!(got.1, data);
+    assert!(
+        wait_for(Duration::from_secs(5), || client
+            .updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(
+                |u| u.contains("upload: true") && u.contains("finished: true")
+            )),
+        "no finished upload progress"
     );
 }
 

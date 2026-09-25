@@ -205,6 +205,18 @@ pub enum BridgeEvent {
     Monitors {
         monitors: Vec<BridgeMonitor>,
     },
+    /// Whether the server takes files over the clipboard (Windows does).
+    FilesSupported {
+        supported: bool,
+    },
+    /// The files on the remote's clipboard; empty once it holds none.
+    RemoteFiles {
+        files: Vec<BridgeRemoteFile>,
+    },
+    /// How a clipboard file transfer is going.
+    FileTransfer {
+        progress: BridgeTransfer,
+    },
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
     /// `answer_rdp_certificate`.
@@ -216,6 +228,31 @@ pub enum BridgeEvent {
         /// What was pinned before; `None` on first contact.
         previous: Option<String>,
     },
+}
+
+/// A file or folder on the remote's clipboard.
+#[derive(Debug, Clone)]
+pub struct BridgeRemoteFile {
+    /// Its path within what was copied, `/`-separated.
+    pub path: String,
+    pub size: Option<u64>,
+    pub directory: bool,
+}
+
+/// How a clipboard file transfer is going.
+#[derive(Debug, Clone)]
+pub struct BridgeTransfer {
+    /// Sending to the remote, rather than saving its files.
+    pub upload: bool,
+    pub done: u64,
+    pub total: u64,
+    pub files_done: u32,
+    pub files_total: u32,
+    pub finished: bool,
+    pub error: Option<String>,
+    /// Where a finished download went, and each saved file within it.
+    pub root: Option<String>,
+    pub saved: Vec<String>,
 }
 
 /// Which protocol backends are compiled in and usable.

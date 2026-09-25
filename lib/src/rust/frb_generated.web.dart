@@ -49,6 +49,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  BridgeTransfer dco_decode_box_autoadd_bridge_transfer(dynamic raw);
+
+  @protected
   SessionRequest dco_decode_box_autoadd_session_request(dynamic raw);
 
   @protected
@@ -56,6 +59,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
   BridgeAuthMode dco_decode_bridge_auth_mode(dynamic raw);
@@ -71,6 +77,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeQuality dco_decode_bridge_quality(dynamic raw);
+
+  @protected
+  BridgeRemoteFile dco_decode_bridge_remote_file(dynamic raw);
+
+  @protected
+  BridgeTransfer dco_decode_bridge_transfer(dynamic raw);
 
   @protected
   double dco_decode_f_64(dynamic raw);
@@ -91,6 +103,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BridgeMonitor> dco_decode_list_bridge_monitor(dynamic raw);
 
   @protected
+  List<BridgeRemoteFile> dco_decode_list_bridge_remote_file(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
@@ -104,6 +119,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   SessionRequest dco_decode_session_request(dynamic raw);
@@ -152,6 +170,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  BridgeTransfer sse_decode_box_autoadd_bridge_transfer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SessionRequest sse_decode_box_autoadd_session_request(
     SseDeserializer deserializer,
   );
@@ -163,6 +186,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   BridgeAuthMode sse_decode_bridge_auth_mode(SseDeserializer deserializer);
@@ -178,6 +204,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeQuality sse_decode_bridge_quality(SseDeserializer deserializer);
+
+  @protected
+  BridgeRemoteFile sse_decode_bridge_remote_file(SseDeserializer deserializer);
+
+  @protected
+  BridgeTransfer sse_decode_bridge_transfer(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
@@ -200,6 +232,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BridgeRemoteFile> sse_decode_list_bridge_remote_file(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
@@ -215,6 +252,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   SessionRequest sse_decode_session_request(SseDeserializer deserializer);
@@ -271,6 +311,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_bridge_transfer(
+    BridgeTransfer self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_session_request(
     SessionRequest self,
     SseSerializer serializer,
@@ -284,6 +330,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_bridge_auth_mode(
@@ -307,6 +356,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bridge_quality(BridgeQuality self, SseSerializer serializer);
 
   @protected
+  void sse_encode_bridge_remote_file(
+    BridgeRemoteFile self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_transfer(
+    BridgeTransfer self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
@@ -324,6 +385,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_monitor(
     List<BridgeMonitor> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_remote_file(
+    List<BridgeRemoteFile> self,
     SseSerializer serializer,
   );
 
@@ -347,6 +414,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_session_request(

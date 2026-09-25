@@ -4558,6 +4558,24 @@ abstract class AppLocalizations {
   /// **'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.'**
   String get diagnosticsPrivacy;
 
+  /// No description provided for @diagnosticsShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Log'**
+  String get diagnosticsShare;
+
+  /// No description provided for @diagnosticsShareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'By email, message or any app'**
+  String get diagnosticsShareBody;
+
+  /// No description provided for @diagnosticsShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope diagnostics'**
+  String get diagnosticsShareSubject;
+
   /// No description provided for @diagnosticsCopy.
   ///
   /// In en, this message translates to:
@@ -4617,6 +4635,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text File'**
   String get diagnosticsFileType;
+
+  /// No description provided for @fileClipSendFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Files'**
+  String get fileClipSendFiles;
+
+  /// No description provided for @fileClipCopiedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} copied on {host}'**
+  String fileClipCopiedOne(String name, String host);
+
+  /// No description provided for @fileClipCopiedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items copied on {host}'**
+  String fileClipCopiedMany(int count, String host);
+
+  /// No description provided for @fileClipSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get fileClipSave;
+
+  /// No description provided for @fileClipSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving {current} of {total}'**
+  String fileClipSaving(int current, int total);
+
+  /// No description provided for @fileClipSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {current} of {total} to {host}'**
+  String fileClipSending(int current, int total, String host);
+
+  /// No description provided for @fileClipBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String fileClipBytes(String done, String total);
+
+  /// No description provided for @fileClipSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved to {where}} other{Saved {count} files to {where}}}'**
+  String fileClipSaved(int count, String where);
+
+  /// No description provided for @fileClipDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get fileClipDownloads;
+
+  /// No description provided for @fileClipSent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{File sent} other{{count} files sent}}'**
+  String fileClipSent(int count);
+
+  /// No description provided for @fileClipReady.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{File ready to paste on the remote} other{{count} files ready to paste on the remote}}'**
+  String fileClipReady(int count);
+
+  /// No description provided for @fileClipPasteNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Now'**
+  String get fileClipPasteNow;
+
+  /// No description provided for @fileClipFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Files didn\'t transfer: {reason}'**
+  String fileClipFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

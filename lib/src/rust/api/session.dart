@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -101,6 +101,19 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.monitors({required List<BridgeMonitor> monitors}) =
       BridgeEvent_Monitors;
 
+  /// Whether the server takes files over the clipboard (Windows does).
+  const factory BridgeEvent.filesSupported({required bool supported}) =
+      BridgeEvent_FilesSupported;
+
+  /// The files on the remote's clipboard; empty once it holds none.
+  const factory BridgeEvent.remoteFiles({
+    required List<BridgeRemoteFile> files,
+  }) = BridgeEvent_RemoteFiles;
+
+  /// How a clipboard file transfer is going.
+  const factory BridgeEvent.fileTransfer({required BridgeTransfer progress}) =
+      BridgeEvent_FileTransfer;
+
   /// The server's certificate is not the pinned one. The session is paused
   /// before sending credentials until Dart answers with
   /// `answer_rdp_certificate`.
@@ -149,6 +162,87 @@ enum BridgeProtocol { vnc, rdp }
 
 /// Mirrors `periscope_core::Quality` for the bridge.
 enum BridgeQuality { auto, best, balanced, bandwidth }
+
+/// A file or folder on the remote's clipboard.
+class BridgeRemoteFile {
+  /// Its path within what was copied, `/`-separated.
+  final String path;
+  final BigInt? size;
+  final bool directory;
+
+  const BridgeRemoteFile({
+    required this.path,
+    this.size,
+    required this.directory,
+  });
+
+  @override
+  int get hashCode => path.hashCode ^ size.hashCode ^ directory.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRemoteFile &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          size == other.size &&
+          directory == other.directory;
+}
+
+/// How a clipboard file transfer is going.
+class BridgeTransfer {
+  /// Sending to the remote, rather than saving its files.
+  final bool upload;
+  final BigInt done;
+  final BigInt total;
+  final int filesDone;
+  final int filesTotal;
+  final bool finished;
+  final String? error;
+
+  /// Where a finished download went, and each saved file within it.
+  final String? root;
+  final List<String> saved;
+
+  const BridgeTransfer({
+    required this.upload,
+    required this.done,
+    required this.total,
+    required this.filesDone,
+    required this.filesTotal,
+    required this.finished,
+    this.error,
+    this.root,
+    required this.saved,
+  });
+
+  @override
+  int get hashCode =>
+      upload.hashCode ^
+      done.hashCode ^
+      total.hashCode ^
+      filesDone.hashCode ^
+      filesTotal.hashCode ^
+      finished.hashCode ^
+      error.hashCode ^
+      root.hashCode ^
+      saved.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeTransfer &&
+          runtimeType == other.runtimeType &&
+          upload == other.upload &&
+          done == other.done &&
+          total == other.total &&
+          filesDone == other.filesDone &&
+          filesTotal == other.filesTotal &&
+          finished == other.finished &&
+          error == other.error &&
+          root == other.root &&
+          saved == other.saved;
+}
 
 /// What Dart sends to open a session.
 class SessionRequest {

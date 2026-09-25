@@ -10,9 +10,9 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use periscope_rdp::{RdpInput, RdpUpdate, run_session};
+use periscope_rdp::{FileClipEvent, RdpInput, RdpUpdate, run_session};
 
-use super::session::{BridgeEvent, SessionRequest};
+use super::session::{BridgeEvent, BridgeRemoteFile, BridgeTransfer, SessionRequest};
 use super::texture::sink_for;
 use crate::frb_generated::StreamSink;
 
@@ -52,6 +52,32 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
                     height: r.height,
                 })
                 .collect(),
+        },
+        RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
+            BridgeEvent::FilesSupported { supported }
+        }
+        RdpUpdate::Files(FileClipEvent::RemoteFiles(files)) => BridgeEvent::RemoteFiles {
+            files: files
+                .into_iter()
+                .map(|f| BridgeRemoteFile {
+                    path: f.path,
+                    size: f.size,
+                    directory: f.directory,
+                })
+                .collect(),
+        },
+        RdpUpdate::Files(FileClipEvent::Progress(p)) => BridgeEvent::FileTransfer {
+            progress: BridgeTransfer {
+                upload: p.upload,
+                done: p.done,
+                total: p.total,
+                files_done: p.files_done,
+                files_total: p.files_total,
+                finished: p.finished,
+                error: p.error,
+                root: p.root,
+                saved: p.saved,
+            },
         },
     }
 }
@@ -200,6 +226,25 @@ pub fn resize_rdp_desktop(
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_clipboard(texture_id: i64, text: String) -> Result<(), String> {
     send(texture_id, RdpInput::Clipboard(text))
+}
+
+/// Saves the files the remote copied (see `BridgeEvent::RemoteFiles`) into
+/// `dir`. Progress arrives as `BridgeEvent::FileTransfer`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn save_rdp_files(texture_id: i64, dir: String) -> Result<(), String> {
+    send(texture_id, RdpInput::SaveFiles(dir))
+}
+
+/// Stops saving the remote's files.
+#[flutter_rust_bridge::frb(sync)]
+pub fn cancel_rdp_files(texture_id: i64) -> Result<(), String> {
+    send(texture_id, RdpInput::CancelFiles)
+}
+
+/// Puts local files on the remote's clipboard, to paste there.
+#[flutter_rust_bridge::frb(sync)]
+pub fn offer_rdp_files(texture_id: i64, paths: Vec<String>) -> Result<(), String> {
+    send(texture_id, RdpInput::OfferFiles(paths))
 }
 
 /// Answers a `BridgeEvent::Certificate` question.
