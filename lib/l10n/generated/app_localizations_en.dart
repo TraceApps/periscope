@@ -3132,4 +3132,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsLatency => 'Round Trip';
+
+  @override
+  String get commonShare => 'Share';
 }

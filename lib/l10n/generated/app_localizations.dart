@@ -5289,6 +5289,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Round Trip'**
   String get statsLatency;
+
+  /// No description provided for @commonShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get commonShare;
 }
 
 class _AppLocalizationsDelegate

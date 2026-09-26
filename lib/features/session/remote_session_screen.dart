@@ -63,6 +63,8 @@ import 'widgets/desktop_minimap.dart';
 import 'widgets/magnifier_loupe.dart';
 import 'widgets/stats_overlay.dart';
 
+import 'package:share_plus/share_plus.dart';
+
 /// A live remote desktop session, VNC or RDP.
 ///
 /// Pixels arrive in a platform texture written by Rust, so nothing about the
@@ -216,6 +218,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// The performance overlay's measurements.
   final StatsHistory _stats = StatsHistory();
+
+  /// A camera flash over the desktop as a screenshot is taken.
+  bool _flash = false;
 
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
@@ -1634,6 +1639,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     try {
       final shot = await tex.snapshotTexture(textureId: id, maxWidth: 8192);
       if (shot == null) return;
+      unawaited(HapticFeedback.lightImpact());
+      if (mounted) setState(() => _flash = true);
+      Future<void>.delayed(const Duration(milliseconds: 90), () {
+        if (mounted) setState(() => _flash = false);
+      });
       final png = await PreviewStore.encodePng(
         shot.width,
         shot.height,
@@ -1652,7 +1662,23 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       final where = await saveDownload(temp, '${_host.label} $stamp.png');
       if (where != null) {
         messenger.showSnackBar(
-          SnackBar(content: Text(l.sessionScreenshotSaved(where))),
+          SnackBar(
+            content: Text(l.sessionScreenshotSaved(where)),
+            // A phone's share sheet reaches messages, mail and the rest.
+            action: Platform.isAndroid || Platform.isIOS
+                ? SnackBarAction(
+                    label: l.commonShare,
+                    // Not a reason to lock the app on the way back.
+                    onPressed: () => unawaited(
+                      leavingBriefly(
+                        () => SharePlus.instance.share(
+                          ShareParams(files: <XFile>[XFile(temp.path)]),
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
+          ),
         );
       }
     } catch (e) {
@@ -2196,6 +2222,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                 scale: _viewport.scale,
                               ),
                           ],
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: _flash ? 0.55 : 0,
+                          duration: Duration(milliseconds: _flash ? 60 : 260),
+                          child: const ColoredBox(color: Colors.white),
                         ),
                       ),
                     ),

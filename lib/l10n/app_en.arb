@@ -1545,5 +1545,6 @@
   "statsHide": "Hide Performance",
   "statsFps": "FPS",
   "statsBandwidth": "Bandwidth",
-  "statsLatency": "Round Trip"
+  "statsLatency": "Round Trip",
+  "commonShare": "Share"
 }
