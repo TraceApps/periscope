@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_shell.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/features/power/power_sheet.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/ui/host_actions.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
 
 import 'harness.dart';
@@ -38,6 +40,33 @@ void main() {
                   showPower(
                     context,
                     hosts.firstWhere((h) => h.label == 'Mini PC'),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+        scope: scope,
+        device: device,
+        then: (tester) => tester.tap(find.text('Open')),
+      );
+    });
+    testWidgets('actions ${device.name}', (tester) async {
+      final scope = (await tester.runAsync(seededScope))!;
+      await shot(
+        tester,
+        'actions',
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () {
+                  final hosts = AppScope.of(context).hosts.hosts;
+                  showHostActions(
+                    context,
+                    host: hosts.firstWhere((h) => h.label == 'Office Desktop'),
+                    status: Reachability.reachable,
                   );
                 },
                 child: const Text('Open'),

@@ -9,9 +9,11 @@ import '../model/host.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
 import 'os_badge.dart';
+import 'host_actions.dart';
 
 /// What a host card can do, beyond connecting.
 enum HostAction {
+  connect,
   goToSession,
   disconnect,
   wake,
@@ -162,7 +164,17 @@ class _HostCardState extends State<HostCard> {
           child: InkWell(
             borderRadius: BorderRadius.circular(Tk.radiusLg),
             onTap: widget.onConnect,
-            onLongPress: () => widget.onAction(HostAction.edit),
+            // Long-press is where people look for more on a touch screen;
+            // it opens the actions, never an editor by accident.
+            onLongPress: () async {
+              final a = await showHostActions(
+                context,
+                host: host,
+                status: widget.status,
+                connected: widget.connected,
+              );
+              if (a != null) widget.onAction(a);
+            },
             onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
             child: body,
           ),
@@ -480,69 +492,92 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           ],
         ),
       );
+  // In groups, most used first: the session, the machine, its files, where
+  // it sits in the list, the host itself, and deleting it well apart.
+  final groups = <List<PopupMenuEntry<HostAction>>>[
+    if (connected)
+      <PopupMenuEntry<HostAction>>[
+        item(
+          HostAction.goToSession,
+          Icons.login_rounded,
+          context.l10n.hostGoToSession,
+        ),
+        item(
+          HostAction.disconnect,
+          Icons.logout,
+          context.l10n.commonDisconnect,
+        ),
+      ],
+    <PopupMenuEntry<HostAction>>[
+      if (host.canWake)
+        item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake)
+      else
+        item(
+          HostAction.setUpWake,
+          Icons.bolt_outlined,
+          context.l10n.hostSetUpWake,
+        ),
+      item(
+        HostAction.power,
+        Icons.settings_power_rounded,
+        context.l10n.powerMenu,
+      ),
+    ],
+    <PopupMenuEntry<HostAction>>[
+      // Any host: a desktop host's files come over SSH to the same machine.
+      item(
+        HostAction.files,
+        Icons.folder_open_outlined,
+        context.l10n.hostCardBrowseFiles,
+      ),
+      if (host.protocol == Protocol.ssh)
+        item(
+          HostAction.tunnels,
+          Icons.compare_arrows_rounded,
+          context.l10n.hostCardPortForwards,
+        ),
+    ],
+    <PopupMenuEntry<HostAction>>[
+      item(
+        HostAction.favorite,
+        host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+        host.favorite ? context.l10n.hostUnfavorite : context.l10n.hostFavorite,
+      ),
+      item(
+        HostAction.moveToGroup,
+        Icons.workspaces_outlined,
+        context.l10n.hostMoveToGroup,
+      ),
+    ],
+    <PopupMenuEntry<HostAction>>[
+      item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
+      item(
+        HostAction.duplicate,
+        Icons.copy_all_outlined,
+        context.l10n.commonDuplicate,
+      ),
+      if (Theme.of(context).platform == TargetPlatform.android)
+        item(
+          HostAction.addToHome,
+          Icons.add_to_home_screen_outlined,
+          context.l10n.hostAddToHome,
+        ),
+    ],
+    <PopupMenuEntry<HostAction>>[
+      item(HostAction.delete, Icons.delete_outline, context.l10n.commonDelete),
+    ],
+  ];
   return <PopupMenuEntry<HostAction>>[
-    // Straight to an open session, or out of it, without opening it first.
-    if (connected) ...<PopupMenuEntry<HostAction>>[
-      item(
-        HostAction.goToSession,
-        Icons.login_rounded,
-        context.l10n.hostGoToSession,
-      ),
-      item(HostAction.disconnect, Icons.logout, context.l10n.commonDisconnect),
-      const PopupMenuDivider(),
+    for (final (i, g) in groups.indexed) ...<PopupMenuEntry<HostAction>>[
+      if (i > 0) const PopupMenuDivider(),
+      ...g,
     ],
-    if (host.canWake)
-      item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake)
-    else
-      item(
-        HostAction.setUpWake,
-        Icons.bolt_outlined,
-        context.l10n.hostSetUpWake,
-      ),
-    item(
-      HostAction.power,
-      Icons.settings_power_rounded,
-      context.l10n.powerMenu,
-    ),
-    // Any host: a desktop host's files come over SSH to the same machine.
-    item(
-      HostAction.files,
-      Icons.folder_open_outlined,
-      context.l10n.hostCardBrowseFiles,
-    ),
-    if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
-      item(
-        HostAction.tunnels,
-        Icons.compare_arrows_rounded,
-        context.l10n.hostCardPortForwards,
-      ),
-    ],
-    item(
-      HostAction.favorite,
-      host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-      host.favorite ? context.l10n.hostUnfavorite : context.l10n.hostFavorite,
-    ),
-    item(
-      HostAction.moveToGroup,
-      Icons.workspaces_outlined,
-      context.l10n.hostMoveToGroup,
-    ),
-    item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
-    item(
-      HostAction.duplicate,
-      Icons.copy_all_outlined,
-      context.l10n.commonDuplicate,
-    ),
-    if (Theme.of(context).platform == TargetPlatform.android)
-      item(
-        HostAction.addToHome,
-        Icons.add_to_home_screen_outlined,
-        context.l10n.hostAddToHome,
-      ),
-    const PopupMenuDivider(),
-    item(HostAction.delete, Icons.delete_outline, context.l10n.commonDelete),
   ];
 }
+
+/// A phone gets its actions as a sheet with the host at the top and the big
+/// four within thumb's reach; a wide window keeps the menu.
+bool _useSheet(BuildContext context) => MediaQuery.sizeOf(context).width < 600;
 
 class _Menu extends StatelessWidget {
   const _Menu({
@@ -559,6 +594,21 @@ class _Menu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_useSheet(context)) {
+      return IconButton(
+        tooltip: context.l10n.commonMore,
+        icon: const Icon(Icons.more_vert, size: 20),
+        onPressed: () async {
+          final a = await showHostActions(
+            context,
+            host: host,
+            status: status,
+            connected: connected,
+          );
+          if (a != null) onAction(a);
+        },
+      );
+    }
     return PopupMenuButton<HostAction>(
       tooltip: context.l10n.commonMore,
       icon: const Icon(Icons.more_vert, size: 20),

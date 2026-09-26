@@ -521,6 +521,8 @@ class _HostsScreenState extends State<HostsScreen> {
   Future<void> _act(Host host, HostAction action) async {
     final scope = AppScope.of(context);
     switch (action) {
+      case HostAction.connect:
+        await _connect(host);
       case HostAction.goToSession:
         // open() brings the existing tab forward, and the view with it.
         final s = scope.sessions.sessions
