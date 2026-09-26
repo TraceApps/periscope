@@ -414,7 +414,7 @@ class _SshScreenState extends State<SshScreen> {
           if (AppScope.of(context).snippets != null)
             IconButton(
               tooltip: context.l10n.snippetsTitle,
-              icon: const Icon(Icons.bolt_outlined),
+              icon: const Icon(Icons.text_snippet_outlined),
               onPressed: _openSnippets,
             ),
           IconButton(

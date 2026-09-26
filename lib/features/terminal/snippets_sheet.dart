@@ -45,7 +45,7 @@ class _Snippets extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(Icons.bolt_outlined, color: c.accent),
+                    Icon(Icons.text_snippet_outlined, color: c.accent),
                     const SizedBox(width: Tk.s2),
                     Expanded(child: Text(l.snippetsTitle, style: t.titleLarge)),
                     TextButton.icon(

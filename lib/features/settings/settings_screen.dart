@@ -656,7 +656,7 @@ class _SectionBody extends StatelessWidget {
       SettingsGroup(
         children: <Widget>[
           SettingsLink(
-            icon: Icons.bolt_outlined,
+            icon: Icons.text_snippet_outlined,
             title: context.l10n.settingsSnippets,
             subtitle: context.l10n.settingsSnippetsBody,
             value: '${AppScope.of(context).snippets?.snippets.length ?? 0}',

@@ -124,7 +124,7 @@ class TerminalKeyBar extends StatelessWidget {
               ),
               children: <Widget>[
                 _Cap(
-                  icon: Icons.bolt_outlined,
+                  icon: Icons.text_snippet_outlined,
                   tooltip: l.snippetsTitle,
                   onTap: onSnippets,
                 ),
