@@ -1787,7 +1787,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           tooltip: l.sessionMonitors,
           icon: Icon(
             _monitorShown == null
-                ? Icons.desktop_windows_outlined
+                ? Icons.view_quilt_outlined
                 : Icons.monitor_outlined,
           ),
           onSelected: (i) => _showMonitor(i < 0 ? null : i),
@@ -1899,7 +1899,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 Icons.folder_shared_outlined,
                 l.sessionSharedFiles,
               ),
-            item(_SessionAction.info, Icons.info_outline, l.sessionInfoTitle),
+            item(
+              _SessionAction.info,
+              Icons.article_outlined,
+              l.sessionInfoTitle,
+            ),
             item(
               _SessionAction.stats,
               AppScope.of(context).settings.showStats
@@ -1912,7 +1916,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             if (!_host.id.startsWith('quick:'))
               item(
                 _SessionAction.power,
-                Icons.power_settings_new_rounded,
+                Icons.settings_power_rounded,
                 l.powerMenu,
               ),
             const PopupMenuDivider(),

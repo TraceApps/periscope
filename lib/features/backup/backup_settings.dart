@@ -43,7 +43,7 @@ class BackupSettings extends StatelessWidget {
             ),
             if (remmina)
               SettingsLink(
-                icon: Icons.desktop_windows_outlined,
+                icon: Icons.input_rounded,
                 title: l.importRemmina,
                 subtitle: l.importRemminaBody,
                 onTap: () => importFromRemmina(context),

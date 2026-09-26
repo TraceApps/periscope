@@ -1024,7 +1024,7 @@ class _GroupField extends StatelessWidget {
                 labelText: l.editorGroup,
                 hintText: l.editorGroupHint,
                 helperText: l.editorGroupHelp,
-                prefixIcon: const Icon(Icons.folder_outlined, size: 19),
+                prefixIcon: const Icon(Icons.workspaces_outlined, size: 19),
                 suffixIcon: value.text.isEmpty
                     ? null
                     : IconButton(
@@ -1042,7 +1042,7 @@ class _GroupField extends StatelessWidget {
                 children: <Widget>[
                   for (final g in offered)
                     ActionChip(
-                      avatar: const Icon(Icons.folder_outlined, size: 15),
+                      avatar: const Icon(Icons.workspaces_outlined, size: 15),
                       label: Text(g),
                       onPressed: () => controller.text = g,
                     ),
@@ -1193,7 +1193,7 @@ class _KeyPicker extends StatelessWidget {
               style: _fieldStyle(context),
               decoration: InputDecoration(
                 labelText: l.editorKey,
-                prefixIcon: const Icon(Icons.key_outlined, size: 20),
+                prefixIcon: const Icon(Icons.vpn_key_outlined, size: 20),
               ),
               items: <DropdownMenuItem<String?>>[
                 DropdownMenuItem<String?>(child: Text(l.editorKeyNone)),
@@ -1291,7 +1291,7 @@ class _WakeViaPicker extends StatelessWidget {
       style: _fieldStyle(context),
       decoration: InputDecoration(
         labelText: l.editorWakeThrough,
-        prefixIcon: const Icon(Icons.bolt_outlined, size: 20),
+        prefixIcon: const Icon(Icons.cell_tower_rounded, size: 20),
         helperText: l.editorWakeThroughHelp,
         helperMaxLines: 4,
       ),

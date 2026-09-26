@@ -63,7 +63,7 @@ class UpdatesPanel extends StatelessWidget {
         SettingsGroup(
           children: <Widget>[
             SettingsRow(
-              icon: Icons.info_outline,
+              icon: Icons.tag_rounded,
               title: l.updateCurrentVersion,
               trailing: Text(
                 updates.displayVersion ?? '…',
@@ -71,7 +71,7 @@ class UpdatesPanel extends StatelessWidget {
               ),
             ),
             SettingsChoice<UpdateChannel>(
-              icon: Icons.alt_route_rounded,
+              icon: Icons.fork_right_rounded,
               title: l.updateChannel,
               subtitle: l.updateChannelHelp,
               value: s.updateChannel,
@@ -116,7 +116,7 @@ class UpdatesPanel extends StatelessWidget {
                   dimension: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.refresh_rounded, size: 18),
+              : const Icon(Icons.youtube_searched_for_rounded, size: 18),
           label: Text(checking ? l.updateChecking : l.updateCheckNow),
         ),
         const SizedBox(height: Tk.s4),
@@ -234,7 +234,7 @@ class UpdatesPanel extends StatelessWidget {
         ],
         FilledButton.icon(
           onPressed: updates.install,
-          icon: const Icon(Icons.download_rounded, size: 18),
+          icon: const Icon(Icons.system_update_alt_rounded, size: 18),
           label: Text(l.updateDownloadInstall),
         ),
         const SizedBox(height: Tk.s2),
@@ -327,7 +327,7 @@ class _TokenGroupState extends State<_TokenGroup> {
       title: l.updatePrivateReleases,
       children: <Widget>[
         SettingsRow(
-          icon: Icons.key_outlined,
+          icon: Icons.token_outlined,
           title: l.updateToken,
           subtitle: has ? l.updateTokenSet : l.updateTokenHelp,
           onTap: _edit,

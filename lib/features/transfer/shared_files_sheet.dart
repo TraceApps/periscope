@@ -134,7 +134,7 @@ class _SharedFilesState extends State<_SharedFiles> {
                 if (desktop && _dir != null)
                   OutlinedButton.icon(
                     onPressed: () => launchUrl(Uri.directory(_dir!.path)),
-                    icon: const Icon(Icons.folder_open_rounded, size: 18),
+                    icon: const Icon(Icons.source_outlined, size: 18),
                     label: Text(l.sharedOpenFolder),
                   ),
               ],

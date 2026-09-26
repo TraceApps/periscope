@@ -82,7 +82,7 @@ class _Snippets extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               leading: Icon(
                                 s.run
-                                    ? Icons.play_arrow_rounded
+                                    ? Icons.send_rounded
                                     : Icons.short_text_rounded,
                                 color: c.accent,
                               ),

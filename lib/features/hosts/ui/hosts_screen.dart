@@ -424,20 +424,20 @@ class _HostsScreenState extends State<HostsScreen> {
         children: <Widget>[
           for (final g in hosts.allGroups)
             _GroupOption(
-              icon: Icons.folder_outlined,
+              icon: Icons.workspaces_outlined,
               label: g,
               selected: host.group == g,
               onTap: () => Navigator.of(ctx).pop((true, g)),
             ),
           _GroupOption(
-            icon: Icons.folder_off_outlined,
+            icon: Icons.remove_circle_outline,
             label: l.hostNoGroup,
             selected: host.group == null,
             onTap: () => Navigator.of(ctx).pop((true, null)),
           ),
           const Divider(),
           _GroupOption(
-            icon: Icons.create_new_folder_outlined,
+            icon: Icons.add,
             label: l.hostNewGroup,
             selected: false,
             onTap: () => Navigator.of(ctx).pop((false, null)),
@@ -1520,7 +1520,7 @@ class _GroupHeader extends StatelessWidget {
                       ),
                       _headerItem(
                         onUngroup!,
-                        Icons.folder_off_outlined,
+                        Icons.remove_circle_outline,
                         l.hostsGroupUngroup,
                       ),
                     ],

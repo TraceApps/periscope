@@ -154,8 +154,8 @@ class _WakeDialogState extends State<_WakeDialog>
                         done
                             ? Icons.check_rounded
                             : stopped
-                            ? Icons.power_off_outlined
-                            : Icons.power_settings_new_rounded,
+                            ? Icons.timer_off_outlined
+                            : Icons.bolt_rounded,
                         key: ValueKey<bool>(done || stopped),
                         size: 36,
                         color: beaconColor,

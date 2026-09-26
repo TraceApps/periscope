@@ -192,7 +192,7 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: Tk.s6),
       child: Column(
         children: <Widget>[
-          Icon(Icons.key_outlined, size: 40, color: c.textFaint),
+          Icon(Icons.vpn_key_outlined, size: 40, color: c.textFaint),
           const SizedBox(height: Tk.s3),
           Text(context.l10n.keysEmptyTitle, style: t.titleMedium),
           const SizedBox(height: Tk.s2),
@@ -362,7 +362,7 @@ class _KeyCard extends StatelessWidget {
             ),
             for (final h in hosts)
               ListTile(
-                leading: const Icon(Icons.terminal),
+                leading: const Icon(Icons.terminal_rounded),
                 title: Text(h.label),
                 subtitle: Text(
                   '${h.username ?? '?'}@${h.endpoint}',
@@ -475,7 +475,7 @@ class _ImportDialogState extends State<_ImportDialog> {
               const SizedBox(height: Tk.s2),
               TextButton.icon(
                 onPressed: _pick,
-                icon: const Icon(Icons.folder_open_outlined, size: 18),
+                icon: const Icon(Icons.file_open_outlined, size: 18),
                 label: Text(context.l10n.keysChooseFile),
               ),
             ],

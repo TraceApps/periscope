@@ -736,7 +736,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Widget _localPane(bool atRoot) => _Pane(
     side: _Side.local,
     title: _localName,
-    icon: _phone ? Icons.smartphone_outlined : Icons.computer_outlined,
+    icon: _phone ? Icons.smartphone_outlined : Icons.laptop_outlined,
     path: _localPath,
     entries: _localEntries,
     loading: _localLoading,

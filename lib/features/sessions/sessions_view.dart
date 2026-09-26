@@ -149,7 +149,7 @@ class _TabStrip extends StatelessWidget {
 
   static IconData _icon(SessionKind kind) => switch (kind) {
     SessionKind.desktop => Icons.desktop_windows_outlined,
-    SessionKind.terminal => Icons.terminal,
+    SessionKind.terminal => Icons.terminal_rounded,
     SessionKind.files => Icons.folder_outlined,
   };
 

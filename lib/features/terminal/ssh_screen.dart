@@ -425,7 +425,7 @@ class _SshScreenState extends State<SshScreen> {
           if (!_host.id.startsWith('quick:'))
             IconButton(
               tooltip: context.l10n.powerMenu,
-              icon: const Icon(Icons.power_settings_new_rounded),
+              icon: const Icon(Icons.settings_power_rounded),
               onPressed: () => showPower(context, _host),
             ),
         ],
@@ -510,7 +510,7 @@ class _FailureCard extends StatelessWidget {
                   const SizedBox(height: Tk.s4),
                   FilledButton.icon(
                     onPressed: onRetry,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    icon: const Icon(Icons.replay_rounded, size: 18),
                     label: Text(context.l10n.sshReconnect),
                   ),
                 ],

@@ -49,6 +49,7 @@
 - The host list's tag filters are one **Tags** menu, and on phones the header keeps Wake and Add, with the rest in its menu (pull down to recheck).
 - Screenshots (a desktop session's menu) flash as they're taken, and a phone offers to share them.
 - Connecting shows the machine's own logo, over a soft blur of its desktop as last seen, and fades into the live desktop.
+- Every icon means one thing: snippets, groups, port forwards, Wake Through, Power, Reconnect and others no longer share an icon with something else.
 - SSH host cards show the terminal as you left it, like desktop hosts show their last screen (Settings, Appearance, Screen Previews turns both off).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.

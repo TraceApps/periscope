@@ -339,7 +339,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setHostLayout,
         ),
         SettingsSwitch(
-          icon: Icons.image_outlined,
+          icon: Icons.preview_outlined,
           title: context.l10n.settingsPreviews,
           subtitle: context.l10n.settingsPreviewsBody,
           value: s.showPreviews,
@@ -380,7 +380,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setWakeOnConnect,
         ),
         SettingsSwitch(
-          icon: Icons.help_outline,
+          icon: Icons.front_hand_outlined,
           title: context.l10n.settingsConfirmWake,
           subtitle: context.l10n.settingsConfirmWakeBody,
           value: s.confirmBeforeWake,
@@ -557,7 +557,7 @@ class _SectionBody extends StatelessWidget {
       title: context.l10n.settingsScreen,
       children: <Widget>[
         SettingsSwitch(
-          icon: Icons.fullscreen,
+          icon: Icons.crop_free_rounded,
           title: context.l10n.settingsImmersive,
           subtitle: context.l10n.settingsImmersiveBody,
           value: s.immersive,
@@ -604,7 +604,7 @@ class _SectionBody extends StatelessWidget {
         ),
         if (s.touchMode == TouchMode.direct)
           SettingsSwitch(
-            icon: Icons.search_rounded,
+            icon: Icons.zoom_in_rounded,
             title: context.l10n.settingsMagnifier,
             subtitle: context.l10n.settingsMagnifierBody,
             value: s.magnifier,
@@ -625,7 +625,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setShowKeyBar,
         ),
         SettingsSwitch(
-          icon: Icons.keyboard_outlined,
+          icon: Icons.text_fields_rounded,
           title: context.l10n.settingsTypeAsKeys,
           subtitle: context.l10n.settingsTypeAsKeysBody,
           value: s.typeTextAsKeys,

@@ -148,7 +148,7 @@ class _PowerSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(Tk.radius),
                     ),
                     child: Icon(
-                      Icons.power_settings_new_rounded,
+                      Icons.settings_power_rounded,
                       color: c.accent,
                       size: 22,
                     ),
@@ -184,7 +184,7 @@ class _PowerSheet extends StatelessWidget {
               const SizedBox(height: Tk.s4),
               Row(
                 children: <Widget>[
-                  Icon(Icons.info_outline, size: 16, color: c.textFaint),
+                  Icon(Icons.logout, size: 16, color: c.textFaint),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(

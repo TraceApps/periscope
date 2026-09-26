@@ -241,7 +241,7 @@ class _WakeSetupState extends State<_WakeSetup> {
                 initialValue: via,
                 decoration: InputDecoration(
                   labelText: l.editorWakeThrough,
-                  prefixIcon: const Icon(Icons.alt_route_rounded, size: 20),
+                  prefixIcon: const Icon(Icons.cell_tower_rounded, size: 20),
                   helperText: relays.isEmpty
                       ? l.wakeSetupNoRelays
                       : l.editorWakeThroughHelp,

@@ -485,14 +485,10 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     if (connected) ...<PopupMenuEntry<HostAction>>[
       item(
         HostAction.goToSession,
-        Icons.open_in_new_rounded,
+        Icons.login_rounded,
         context.l10n.hostGoToSession,
       ),
-      item(
-        HostAction.disconnect,
-        Icons.link_off_rounded,
-        context.l10n.commonDisconnect,
-      ),
+      item(HostAction.disconnect, Icons.logout, context.l10n.commonDisconnect),
       const PopupMenuDivider(),
     ],
     if (host.canWake)
@@ -505,7 +501,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       ),
     item(
       HostAction.power,
-      Icons.power_settings_new_rounded,
+      Icons.settings_power_rounded,
       context.l10n.powerMenu,
     ),
     // Any host: a desktop host's files come over SSH to the same machine.
@@ -517,7 +513,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     if (host.protocol == Protocol.ssh) ...<PopupMenuEntry<HostAction>>[
       item(
         HostAction.tunnels,
-        Icons.alt_route,
+        Icons.compare_arrows_rounded,
         context.l10n.hostCardPortForwards,
       ),
     ],
@@ -528,7 +524,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
     ),
     item(
       HostAction.moveToGroup,
-      Icons.drive_file_move_outline,
+      Icons.workspaces_outlined,
       context.l10n.hostMoveToGroup,
     ),
     item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),

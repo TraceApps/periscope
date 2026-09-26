@@ -86,7 +86,7 @@ class _Empty extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.alt_route, size: 40, color: c.textFaint),
+            Icon(Icons.compare_arrows_rounded, size: 40, color: c.textFaint),
             const SizedBox(height: Tk.s3),
             Text(context.l10n.tunnelsEmptyTitle, style: t.titleMedium),
             const SizedBox(height: Tk.s2),

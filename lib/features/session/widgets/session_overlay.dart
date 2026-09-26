@@ -306,7 +306,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
               ),
             FilledButton.icon(
               onPressed: widget.onReconnect,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: const Icon(Icons.replay_rounded, size: 18),
               label: Text(l.sessionReconnect),
             ),
           ],
