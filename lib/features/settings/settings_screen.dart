@@ -882,7 +882,10 @@ class _WakeRouter extends StatelessWidget {
             },
             itemBuilder: (_) => <PopupMenuEntry<int>>[
               PopupMenuItem<int>(value: 0, child: Text(l.commonEdit)),
-              PopupMenuItem<int>(value: 1, child: Text(l.settingsWakeRouterClear)),
+              PopupMenuItem<int>(
+                value: 1,
+                child: Text(l.settingsWakeRouterClear),
+              ),
             ],
           ),
         );

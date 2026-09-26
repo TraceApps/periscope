@@ -337,11 +337,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsList => 'List';
 
   @override
-  String get settingsPreviews => 'Desktop Previews';
+  String get settingsPreviews => 'Screen Previews';
 
   @override
   String get settingsPreviewsBody =>
-      'Host cards show each desktop as it was when you last left it.';
+      'Host cards show each desktop or terminal as it was when you last left it.';
 
   @override
   String get settingsReduceMotion => 'Reduce Motion';

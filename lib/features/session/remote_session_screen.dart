@@ -832,7 +832,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _clip.remoteChanged(text);
           unawaited(Clipboard.setData(ClipboardData(text: text)));
         }
-      case rust.BridgeEvent_ServerPlatform(:final platform, :final windowsBuild):
+      case rust.BridgeEvent_ServerPlatform(
+        :final platform,
+        :final windowsBuild,
+      ):
         final os = osFromRdpPlatform(platform, windowsBuild: windowsBuild);
         if (os != null) {
           unawaited(saveHostOs(AppScope.of(context), _host, os));

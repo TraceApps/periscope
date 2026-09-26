@@ -13,6 +13,7 @@ class PreviewStore extends ChangeNotifier {
   final Directory? directoryOverride;
 
   final Map<String, Uint8List?> _cache = <String, Uint8List?>{};
+  final Map<String, String?> _text = <String, String?>{};
   Directory? _dir;
 
   Future<Directory> _directory() async {
@@ -45,6 +46,40 @@ class PreviewStore extends ChangeNotifier {
     } catch (_) {}
   }
 
+  File _textFile(Directory dir, String hostId) =>
+      File('${dir.path}${Platform.pathSeparator}$hostId.txt');
+
+  /// A terminal host's screen as last seen, as text; starts loading it
+  /// otherwise and notifies when it arrives.
+  String? textFor(String hostId) {
+    if (_text.containsKey(hostId)) return _text[hostId];
+    _text[hostId] = null;
+    _loadText(hostId);
+    return null;
+  }
+
+  Future<void> _loadText(String hostId) async {
+    try {
+      final f = _textFile(await _directory(), hostId);
+      if (!f.existsSync()) return;
+      _text[hostId] = await f.readAsString();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Saves the last lines of a terminal as the host's preview.
+  Future<void> saveText(String hostId, String text) async {
+    if (_text[hostId] == text) return;
+    _text[hostId] = text;
+    notifyListeners();
+    try {
+      final f = _textFile(await _directory(), hostId);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {}
+  }
+
   /// Saves raw RGBA as the host's preview.
   Future<void> save(
     String hostId,
@@ -65,9 +100,12 @@ class PreviewStore extends ChangeNotifier {
 
   Future<void> forget(String hostId) async {
     _cache.remove(hostId);
+    _text.remove(hostId);
     try {
-      final f = _file(await _directory(), hostId);
-      if (f.existsSync()) await f.delete();
+      final dir = await _directory();
+      for (final f in <File>[_file(dir, hostId), _textFile(dir, hostId)]) {
+        if (f.existsSync()) await f.delete();
+      }
     } catch (_) {}
     notifyListeners();
   }

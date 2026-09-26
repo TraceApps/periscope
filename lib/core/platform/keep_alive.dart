@@ -59,9 +59,8 @@ class SessionKeepAlive {
   static Future<void> askForNotifications() async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
-      await const MethodChannel(
-        'app.periscope/keepalive',
-      ).invokeMethod<void>('askNotifications');
+      await const MethodChannel('app.periscope/keepalive')
+          .invokeMethod<void>('askNotifications');
     } catch (_) {}
   }
 

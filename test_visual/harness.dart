@@ -137,6 +137,18 @@ Future<AppScope Function(Widget)> seededScope({
       final host = hosts.hosts.firstWhere((h) => h.label == label);
       await previews.save(host.id, 320, 180, fakeDesktop(320, 180, hue));
     }
+    final mini = hosts.hosts.firstWhere((h) => h.label == 'Mini PC');
+    await previews.saveText(
+      mini.id,
+      "sam@home-server:~\$ docker ps --format 'table {{.Names}}\\t{{.Status}}'\n"
+      'NAMES          STATUS\n'
+      'jellyfin       Up 3 days\n'
+      'romm           Up 3 days\n'
+      'nutritrace     Up 2 days (healthy)\n'
+      'sam@home-server:~\$ uptime\n'
+      ' 16:42:07 up 12 days,  4:18,  1 user,  load average: 0.21, 0.30\n'
+      'sam@home-server:~\$',
+    );
   }
   final vault = Vault();
   final keys = KeyStore(vault: vault, directoryOverride: dir);

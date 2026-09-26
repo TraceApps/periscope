@@ -26,6 +26,27 @@ import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
+import '../previews/preview_store.dart';
+
+/// The visible screen of [terminal] as plain text, for a host card: its
+/// last [maxLines] lines with anything after the last written line left
+/// off. Null when the screen is blank.
+@visibleForTesting
+String? terminalSnapshot(Terminal terminal, {int maxLines = 14}) {
+  final buffer = terminal.buffer;
+  final start = (buffer.height - terminal.viewHeight).clamp(0, buffer.height);
+  final lines = <String>[
+    for (var i = start; i < buffer.height; i++)
+      buffer.lines[i].getText().trimRight(),
+  ];
+  while (lines.isNotEmpty && lines.last.isEmpty) {
+    lines.removeLast();
+  }
+  if (lines.isEmpty) return null;
+  return lines
+      .skip(lines.length > maxLines ? lines.length - maxLines : 0)
+      .join('\n');
+}
 
 class SshScreen extends StatefulWidget {
   const SshScreen({required this.host, super.key});
@@ -57,6 +78,10 @@ class _SshScreenState extends State<SshScreen> {
   double _pinchBase = 13;
   bool _connected = false;
 
+  /// Where the screen is kept for the host card, once output settles.
+  PreviewStore? _previews;
+  Timer? _previewTimer;
+
   /// The shell's folder, when it reports it (OSC 7), so Files can open
   /// there.
   String? _folder;
@@ -69,7 +94,30 @@ class _SshScreenState extends State<SshScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _previews = AppScope.of(context).previews;
+  }
+
+  /// Keeps the terminal's screen for the host card: a few seconds after
+  /// output stops, rather than on every byte, and once more on closing.
+  void _schedulePreview() {
+    _previewTimer?.cancel();
+    _previewTimer = Timer(const Duration(seconds: 4), _savePreview);
+  }
+
+  void _savePreview() {
+    _previewTimer?.cancel();
+    final previews = _previews;
+    if (previews == null || widget.host.id.startsWith('quick:')) return;
+    final text = terminalSnapshot(_terminal);
+    if (text != null) unawaited(previews.saveText(widget.host.id, text));
+  }
+
+  @override
   void dispose() {
+    if (_connected) _savePreview();
+    _previewTimer?.cancel();
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
     _shell?.close();
@@ -277,9 +325,10 @@ class _SshScreenState extends State<SshScreen> {
       if (code == '7') _folder = folderFromOsc7(args) ?? _folder;
     };
 
-    _stdoutSub = shell.stdout.listen(
-      (data) => _terminal.write(terminalDecoder.convert(data)),
-    );
+    _stdoutSub = shell.stdout.listen((data) {
+      _terminal.write(terminalDecoder.convert(data));
+      _schedulePreview();
+    });
     _stderrSub = shell.stderr.listen(
       (data) => _terminal.write(terminalDecoder.convert(data)),
     );
@@ -346,10 +395,7 @@ class _SshScreenState extends State<SshScreen> {
                 ),
                 const SizedBox(width: Tk.s2),
                 Flexible(
-                  child: Text(
-                    _host.label,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(_host.label, overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),

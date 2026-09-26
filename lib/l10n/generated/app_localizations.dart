@@ -643,13 +643,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPreviews.
   ///
   /// In en, this message translates to:
-  /// **'Desktop Previews'**
+  /// **'Screen Previews'**
   String get settingsPreviews;
 
   /// No description provided for @settingsPreviewsBody.
   ///
   /// In en, this message translates to:
-  /// **'Host cards show each desktop as it was when you last left it.'**
+  /// **'Host cards show each desktop or terminal as it was when you last left it.'**
   String get settingsPreviewsBody;
 
   /// No description provided for @settingsReduceMotion.

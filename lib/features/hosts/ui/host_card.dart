@@ -90,6 +90,7 @@ class HostCard extends StatefulWidget {
     required this.onConnect,
     required this.onAction,
     this.preview,
+    this.terminalText,
     this.showPreview = true,
     this.compact = false,
     this.activeTunnels = 0,
@@ -104,6 +105,9 @@ class HostCard extends StatefulWidget {
   final Host host;
   final Reachability status;
   final Uint8List? preview;
+
+  /// A terminal host's screen as last seen (see [PreviewStore.textFor]).
+  final String? terminalText;
   final bool showPreview;
 
   /// A row rather than a card: phones, and anyone who prefers a list.
@@ -199,7 +203,11 @@ class _HostCardState extends State<HostCard> {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(Tk.radiusLg - 1),
                   ),
-                  child: HostPreview(host: host, image: widget.preview),
+                  child: HostPreview(
+                    host: host,
+                    image: widget.preview,
+                    text: widget.terminalText,
+                  ),
                 ),
                 // Hover says what a click does.
                 AnimatedOpacity(
@@ -351,7 +359,12 @@ class _HostCardState extends State<HostCard> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: <Widget>[
-                    HostPreview(host: host, image: widget.preview, small: true),
+                    HostPreview(
+                      host: host,
+                      image: widget.preview,
+                      text: widget.terminalText,
+                      small: true,
+                    ),
                     if (host.os case final os?)
                       Positioned(
                         right: 3,
@@ -719,12 +732,14 @@ class HostPreview extends StatelessWidget {
   const HostPreview({
     required this.host,
     this.image,
+    this.text,
     this.small = false,
     super.key,
   });
 
   final Host host;
   final Uint8List? image;
+  final String? text;
   final bool small;
 
   @override
@@ -756,6 +771,13 @@ class HostPreview extends StatelessWidget {
               ),
             ),
         ],
+      );
+    }
+    if (text case final text? when host.protocol == Protocol.ssh) {
+      return _TerminalPreview(
+        text: text,
+        small: small,
+        clearOfLogo: host.os != null,
       );
     }
     if (host.protocol.overSsh) {
@@ -819,6 +841,126 @@ class HostPreview extends StatelessWidget {
             protocolIcon(host.protocol),
             size: small ? 22 : 40,
             color: c.textFaint.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A terminal's last screen, in miniature: the newest lines at the bottom,
+/// fading out at the top, prompts in the accent color as a shell draws
+/// them.
+class _TerminalPreview extends StatelessWidget {
+  const _TerminalPreview({
+    required this.text,
+    required this.small,
+    required this.clearOfLogo,
+  });
+
+  final String text;
+  final bool small;
+  final bool clearOfLogo;
+
+  static final RegExp _prompt = RegExp(
+    r'^(\S*?[\w.-]+@[\w.-]+)(:[^$#%>]*[$#%>])(.*)$',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final size = small ? 6.5 : 10.5;
+    final style = monoStyle(
+      context,
+      size: size,
+      color: c.textSecondary,
+    ).copyWith(height: 1.3);
+    final lines = text.split('\n');
+
+    InlineSpan line(String l, bool last) {
+      final cursor = last
+          ? <InlineSpan>[
+              TextSpan(
+                text: '▍',
+                style: TextStyle(color: c.textSecondary),
+              ),
+            ]
+          : const <InlineSpan>[];
+      final m = _prompt.firstMatch(l);
+      if (m == null) {
+        return TextSpan(
+          children: <InlineSpan>[
+            TextSpan(text: last ? '$l ' : l),
+            ...cursor,
+          ],
+        );
+      }
+      return TextSpan(
+        children: <InlineSpan>[
+          TextSpan(
+            text: m.group(1),
+            style: TextStyle(color: c.accent),
+          ),
+          TextSpan(
+            text: m.group(2),
+            style: TextStyle(color: c.textFaint),
+          ),
+          TextSpan(
+            text: last ? '${m.group(3)} ' : m.group(3),
+            style: TextStyle(color: c.textPrimary),
+          ),
+          ...cursor,
+        ],
+      );
+    }
+
+    return ColoredBox(
+      color: c.mono,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Colors.transparent, Colors.transparent, Colors.black],
+          // Clear under the status pill at the top of a large card.
+          stops: <double>[0, 0.12, 0.5],
+        ).createShader(r),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            small ? 6 : Tk.s3,
+            small ? 4 : 36,
+            clearOfLogo ? (small ? 22 : 40) : (small ? 6 : Tk.s3),
+            small ? 5 : Tk.s3,
+          ),
+          // Whole lines only, as many as fit, newest last.
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final probe = TextPainter(
+                text: TextSpan(text: 'M', style: style),
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final fit = (box.maxHeight / probe.height).floor().clamp(
+                1,
+                lines.length,
+              );
+              probe.dispose();
+              final shown = lines.sublist(lines.length - fit);
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < shown.length; i++)
+                    Text.rich(
+                      line(shown[i], i == shown.length - 1),
+                      style: style,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),

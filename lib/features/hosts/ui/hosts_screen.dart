@@ -628,6 +628,9 @@ class _HostsScreenState extends State<HostsScreen> {
                   preview: showPreviews && !host.protocol.overSsh
                       ? scope.previews.previewFor(host.id)
                       : null,
+                  terminalText: showPreviews && host.protocol == Protocol.ssh
+                      ? scope.previews.textFor(host.id)
+                      : null,
                   showPreview: showPreviews,
                   compact: !grid,
                   activeTunnels: scope.tunnels.activeCount(host),
