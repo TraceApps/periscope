@@ -12,6 +12,10 @@
 
 - H.264 color conversion on computers uses the processor's vector instructions, for smoother H.264 at high resolutions.
 
+### Fixed
+
+- Connected to a server that keeps its own screen size (KDE's krdp), Periscope asked it to resize many times a second for as long as the session lasted.
+
 ### Security
 
 - No security changes in this release.

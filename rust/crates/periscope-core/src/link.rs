@@ -86,6 +86,9 @@ mod tests {
         };
         let ours = super::tcp_rtt(client.as_raw_fd()).unwrap().as_micros() as u32;
         // The kernel may update it between the two reads, but not by much.
-        assert!(ours.abs_diff(rtt) <= rtt.max(ours) / 2 + 50, "{ours} vs {rtt}");
+        assert!(
+            ours.abs_diff(rtt) <= rtt.max(ours) / 2 + 50,
+            "{ours} vs {rtt}"
+        );
     }
 }

@@ -309,8 +309,8 @@ pub async fn run_session<F>(
             let (w, h) = size.unwrap_or((0, 0));
             on_update(VncUpdate::Stats(periscope_core::LinkStats {
                 fps: frames as f32 / secs,
-                kbps: ((bytes.saturating_sub(bytes_then) as f32 * 8.0 / 1000.0) / secs)
-                    .round() as u32,
+                kbps: ((bytes.saturating_sub(bytes_then) as f32 * 8.0 / 1000.0) / secs).round()
+                    as u32,
                 rtt_ms: fd
                     .and_then(periscope_core::tcp_rtt)
                     .map(|d| d.as_millis().min(u128::from(u32::MAX)) as u32),

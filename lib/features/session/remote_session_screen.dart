@@ -818,8 +818,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   void _onEvent(rust.BridgeEvent event) {
-    // Printed so a scripted run can assert on the lifecycle without a UI.
-    debugPrint('SESSIONEVENT ${event.runtimeType}');
+    // Printed so a scripted run can assert on the lifecycle without a UI;
+    // not the ones that come every second or with every pointer move.
+    if (event is! rust.BridgeEvent_Stats &&
+        event is! rust.BridgeEvent_CursorShape &&
+        event is! rust.BridgeEvent_CursorDefault) {
+      debugPrint('SESSIONEVENT ${event.runtimeType}');
+    }
     if (!mounted) return;
     switch (event) {
       case rust.BridgeEvent_Connecting():

@@ -83,6 +83,13 @@ fn allowed(level: Level, target: &str, verbose: bool) -> bool {
     }
 }
 
+/// Routine lines that come many times a second and say nothing useful,
+/// which would use up the budget before anything that does.
+fn is_noise(text: &str) -> bool {
+    text.starts_with("Responded to auto-detect RTT request")
+        || text.starts_with("Received network characteristics")
+}
+
 /// A line that may hold a password or something that can be turned into
 /// one: PDU dumps (`message=...`) and anything naming credentials.
 fn looks_secret(text: &str) -> bool {
@@ -152,7 +159,7 @@ impl Log for BridgeLogger {
             return;
         }
         let text = record.args().to_string();
-        if looks_secret(&text) {
+        if looks_secret(&text) || is_noise(&text) {
             return;
         }
         let (send, dropped) = spend();

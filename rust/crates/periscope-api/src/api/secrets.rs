@@ -145,7 +145,10 @@ mod tests {
     fn backup_round_trip() {
         let sealed = seal_backup("correct horse".into(), b"hosts".to_vec()).unwrap();
         assert!(is_sealed_backup(sealed.clone()));
-        assert_eq!(open_backup("correct horse".into(), sealed.clone()).unwrap(), b"hosts");
+        assert_eq!(
+            open_backup("correct horse".into(), sealed.clone()).unwrap(),
+            b"hosts"
+        );
         assert!(open_backup("wrong".into(), sealed.clone()).is_err());
     }
 

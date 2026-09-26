@@ -739,6 +739,11 @@ where
     // and replaced by any newer request, so a burst of window resizes sends
     // one request rather than one per frame.
     let mut pending_resize: Option<(u32, u32, Option<u32>)> = None;
+    // When a held resize was asked for, and last tried. A server without the
+    // channel (krdp keeps its own size) would otherwise be asked on every
+    // pass of this loop, forever.
+    let mut resize_asked = std::time::Instant::now();
+    let mut resize_tried: Option<std::time::Instant> = None;
 
     let mut announced_first_frame = false;
     let started = std::time::Instant::now();
@@ -854,6 +859,8 @@ where
                             width, height,
                         );
                     pending_resize = Some((w, h, scale));
+                    resize_asked = std::time::Instant::now();
+                    resize_tried = None;
                 }
                 Ok(event) => pending.push(event),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -887,7 +894,10 @@ where
             }
         }
 
-        if let Some((w, h, scale)) = pending_resize {
+        if let Some((w, h, scale)) = pending_resize
+            && resize_tried.is_none_or(|t| t.elapsed() >= Duration::from_millis(500))
+        {
+            resize_tried = Some(std::time::Instant::now());
             match active_stage.encode_resize(w, h, scale, None) {
                 Some(Ok(frame)) => {
                     framed.write_all(&frame).map_err(write_failed)?;
@@ -897,7 +907,12 @@ where
                     tracing::warn!("resize request failed: {e}");
                     pending_resize = None;
                 }
-                // Channel not ready yet, or the server has none: keep it.
+                // Channel not ready yet: keep it a while. The server may
+                // have none, and then it keeps its own size.
+                None if resize_asked.elapsed() > Duration::from_secs(15) => {
+                    tracing::info!("the server doesn't resize; keeping its size");
+                    pending_resize = None;
+                }
                 None => {}
             }
         }
