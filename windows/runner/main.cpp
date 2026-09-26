@@ -24,8 +24,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // One Periscope at a time: a second launch (a link clicked while it runs)
   // hands its arguments to the window already open and brings it forward.
-  HANDLE instance = ::CreateMutexW(nullptr, TRUE, L"Local\\app.periscope.periscope");
-  if (instance != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+  HANDLE single_instance = ::CreateMutexW(nullptr, TRUE, L"Local\\app.periscope.periscope");
+  if (single_instance != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing =
         ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Periscope");
     if (existing != nullptr) {
@@ -40,7 +40,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
       ::SetForegroundWindow(existing);
     }
-    ::CloseHandle(instance);
+    ::CloseHandle(single_instance);
     return EXIT_SUCCESS;
   }
 
