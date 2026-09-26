@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import '../../l10n/l10n.dart';
 import '../../src/rust/api/diagnostics.dart' as rust;
 import '../hosts/model/host.dart';
 import '../lock/app_lock.dart';
+import '../settings/settings_screen.dart';
 
 /// Keeps the Rust core's detail level in step with the setting.
 void applyDiagnosticLogging(bool on) {
@@ -38,7 +40,14 @@ class DiagnosticsScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: settings,
         builder: (context, _) => ListView(
-          padding: const EdgeInsets.all(Tk.s4),
+          // Readable lines on a tablet or an unfolded foldable.
+          padding: EdgeInsets.symmetric(
+            horizontal: math.max(
+              Tk.s4,
+              (MediaQuery.sizeOf(context).width - 720) / 2,
+            ),
+            vertical: Tk.s4,
+          ),
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s4),
@@ -92,6 +101,22 @@ class DiagnosticsScreen extends StatelessWidget {
                   },
                 ),
               ],
+            ),
+            SettingsGroup(
+              title: l.diagnosticsTools,
+              children: <Widget>[
+                SettingsSwitch(
+                  icon: Icons.receipt_long_outlined,
+                  title: l.settingsInputLog,
+                  subtitle: l.settingsInputLogBody,
+                  value: settings.showInputLog,
+                  onChanged: settings.setShowInputLog,
+                ),
+              ],
+            ),
+            SettingsGroup(
+              title: l.settingsEngine,
+              children: const <Widget>[EngineStatus()],
             ),
           ],
         ),

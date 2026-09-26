@@ -69,7 +69,7 @@ rust/crates/
 Decoded frames never cross the Dart FFI boundary. Rust writes them into a
 platform texture (`irondash_texture`) that Flutter composites directly, because
 copying 1080p frames across the bridge at 60fps would mean pushing roughly half
-a gigabyte a second through it. Settings has a **Frame Pipeline Test** that
+a gigabyte a second through it. Diagnostics has a **Frame Pipeline Test** that
 renders an animated pattern from a Rust thread and reports produced versus
 rasterized frame counts, so the path can be measured rather than assumed.
 

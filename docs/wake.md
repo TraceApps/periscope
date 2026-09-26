@@ -1,7 +1,7 @@
 # Wake-on-LAN
 
 Periscope can wake a machine that's asleep, then connect once it's up.
-**Wake Before Connecting** (Settings > Connections, on by default) does it
+**Wake Before Connecting** (Settings > Wake on LAN, on by default) does it
 automatically when you open an asleep host that Periscope can wake.
 
 ## Getting the machine ready
@@ -40,7 +40,7 @@ A wake-up packet is a broadcast, and broadcasts don't cross networks or VPNs.
 So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
 packet through a machine already on that network, usually your router.
 
-Set it up once in **Settings > Connections > Router**: turn on SSH on the
+Set it up once in **Settings > Wake on LAN > Router**: turn on SSH on the
 router (on ASUS: Administration > System), then **Add your router**. After
 that, every machine on its network wakes through it, and Periscope looks up
 their addresses through it too, with no per-host setup. A single machine can
@@ -49,7 +49,7 @@ still override this with **Wake Through** in its own settings.
 ## Shortcuts
 
 - **Quick Settings tile** (Android): wakes a chosen host without opening the
-  app. Set it up under Settings > Connections.
+  app. Set it up under Settings > Wake on LAN.
 - **Wake** on a host's menu, and on the home screen shortcuts.
 - **Home screen widget** (Android): long-press the home screen, choose
   **Widgets**, and drag **Periscope** out. It lists your hosts (favorites

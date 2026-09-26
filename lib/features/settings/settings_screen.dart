@@ -12,7 +12,6 @@ import '../diagnostics/diagnostics_screen.dart';
 import '../hosts/ui/host_editor.dart';
 import '../wake/wake_router.dart';
 import '../diagnostics/pipeline_test_screen.dart';
-import '../discovery/discovery_screen.dart';
 import '../backup/backup_settings.dart';
 import '../keys/keys_screen.dart';
 import '../shortcuts/launcher_shortcuts.dart';
@@ -33,6 +32,7 @@ const String _fallbackVersion = '1.0.0';
 enum _Section {
   appearance,
   connections,
+  wake,
   desktop,
   input,
   terminal,
@@ -44,6 +44,7 @@ enum _Section {
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
     connections => Icons.cable_outlined,
+    wake => Icons.bolt_outlined,
     desktop => Icons.desktop_windows_outlined,
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
@@ -56,6 +57,7 @@ enum _Section {
   String title(AppLocalizations l) => switch (this) {
     appearance => l.settingsAppearance,
     connections => l.settingsConnections,
+    wake => l.hostsPointWakeTitle,
     desktop => l.settingsRemoteDesktop,
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
@@ -68,6 +70,7 @@ enum _Section {
   String summary(AppLocalizations l) => switch (this) {
     appearance => l.settingsAppearanceSummary,
     connections => l.settingsConnectionsSummary,
+    wake => l.settingsWakeSummary,
     desktop => l.settingsRemoteDesktopSummary,
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
@@ -247,6 +250,7 @@ class _SectionBody extends StatelessWidget {
               ...switch (section) {
                 _Section.appearance => _appearance(context, settings),
                 _Section.connections => _connections(context, settings),
+                _Section.wake => _wake(context, settings),
                 _Section.desktop => _desktop(context, settings),
                 _Section.input => _input(context, settings),
                 _Section.terminal => _terminal(context, settings),
@@ -370,28 +374,6 @@ class _SectionBody extends StatelessWidget {
       ],
     ),
     SettingsGroup(
-      title: context.l10n.hostsPointWakeTitle,
-      children: <Widget>[
-        SettingsSwitch(
-          icon: Icons.bolt_outlined,
-          title: context.l10n.settingsWakeOnConnect,
-          subtitle: context.l10n.settingsWakeOnConnectBody,
-          value: s.wakeOnConnect,
-          onChanged: s.setWakeOnConnect,
-        ),
-        SettingsSwitch(
-          icon: Icons.front_hand_outlined,
-          title: context.l10n.settingsConfirmWake,
-          subtitle: context.l10n.settingsConfirmWakeBody,
-          value: s.confirmBeforeWake,
-          onChanged: s.setConfirmBeforeWake,
-        ),
-        if (Theme.of(context).platform == TargetPlatform.android)
-          ..._tileSettings(context, s),
-        const _WakeRouter(),
-      ],
-    ),
-    SettingsGroup(
       title: context.l10n.navSessions,
       children: <Widget>[
         SettingsSwitch(
@@ -419,6 +401,45 @@ class _SectionBody extends StatelessWidget {
       ],
     ),
   ];
+
+  /// Wake-on-LAN, in one place: the router that wakes the whole network,
+  /// how waking behaves, and the ways to wake from outside the app.
+  List<Widget> _wake(BuildContext context, SettingsStore s) {
+    final l = context.l10n;
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    return <Widget>[
+      SettingsGroup(
+        title: l.settingsWakeRouter,
+        footer: l.settingsWakeRouterFooter,
+        children: const <Widget>[_WakeRouter()],
+      ),
+      SettingsGroup(
+        title: l.settingsWaking,
+        children: <Widget>[
+          SettingsSwitch(
+            icon: Icons.bolt_outlined,
+            title: l.settingsWakeOnConnect,
+            subtitle: l.settingsWakeOnConnectBody,
+            value: s.wakeOnConnect,
+            onChanged: s.setWakeOnConnect,
+          ),
+          SettingsSwitch(
+            icon: Icons.front_hand_outlined,
+            title: l.settingsConfirmWake,
+            subtitle: l.settingsConfirmWakeBody,
+            value: s.confirmBeforeWake,
+            onChanged: s.setConfirmBeforeWake,
+          ),
+        ],
+      ),
+      if (android)
+        SettingsGroup(
+          title: l.settingsWakeShortcuts,
+          footer: l.settingsWidgetHint,
+          children: _tileSettings(context, s),
+        ),
+    ];
+  }
 
   /// The Wake-on-LAN Quick Settings tile: which host it wakes, and a way to
   /// add it on Android 13 and later.
@@ -504,6 +525,13 @@ class _SectionBody extends StatelessWidget {
             QualityPreset.bandwidth: context.l10n.settingsQualityBandwidth,
           },
           onChanged: s.setQuality,
+        ),
+        SettingsSwitch(
+          icon: Icons.insights_outlined,
+          title: context.l10n.statsShow,
+          subtitle: context.l10n.settingsStatsBody,
+          value: s.showStats,
+          onChanged: s.setShowStats,
         ),
       ],
     ),
@@ -638,13 +666,6 @@ class _SectionBody extends StatelessWidget {
           value: s.remoteLayout,
           options: layoutOptions(context.l10n),
           onChanged: s.setRemoteLayout,
-        ),
-        SettingsSwitch(
-          icon: Icons.receipt_long_outlined,
-          title: context.l10n.settingsInputLog,
-          subtitle: context.l10n.settingsInputLogBody,
-          value: s.showInputLog,
-          onChanged: s.setShowInputLog,
         ),
       ],
     ),
@@ -813,14 +834,6 @@ class _SectionBody extends StatelessWidget {
             ),
           ),
           SettingsLink(
-            icon: Icons.radar,
-            title: context.l10n.hostsFind,
-            subtitle: context.l10n.settingsFindHostsBody,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const DiscoveryScreen()),
-            ),
-          ),
-          SettingsLink(
             icon: Icons.bug_report_outlined,
             title: context.l10n.diagnosticsTitle,
             subtitle: context.l10n.diagnosticsSubtitle,
@@ -847,10 +860,6 @@ class _SectionBody extends StatelessWidget {
             ),
           ),
         ],
-      ),
-      SettingsGroup(
-        title: context.l10n.settingsEngine,
-        children: const <Widget>[_EngineStatus()],
       ),
     ];
   }
@@ -1288,14 +1297,15 @@ class _CustomColorDialogState extends State<_CustomColorDialog> {
   }
 }
 
-class _EngineStatus extends StatefulWidget {
-  const _EngineStatus();
+/// The Rust core's health and what it supports, for Diagnostics.
+class EngineStatus extends StatefulWidget {
+  const EngineStatus({super.key});
 
   @override
-  State<_EngineStatus> createState() => _EngineStatusState();
+  State<EngineStatus> createState() => _EngineStatusState();
 }
 
-class _EngineStatusState extends State<_EngineStatus> {
+class _EngineStatusState extends State<EngineStatus> {
   late final Future<rust.BackendSupport> _future = _load();
 
   Future<rust.BackendSupport> _load() async {

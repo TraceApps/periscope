@@ -50,5 +50,5 @@ scrolls directly.
 (US, German, French and eight more), so symbols land where the keycaps say.
 It follows your phone's language by default and can be set per host.
 
-If a key misbehaves, **Show Input Log** lists every key Periscope sends,
-which is useful in a bug report.
+If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
+lists every key Periscope sends, which is useful in a bug report.

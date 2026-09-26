@@ -511,7 +511,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsConnectionsSummary.
   ///
   /// In en, this message translates to:
-  /// **'Checking, waking and reconnecting'**
+  /// **'Checking hosts and keeping sessions going'**
   String get settingsConnectionsSummary;
 
   /// No description provided for @settingsRemoteDesktopSummary.
@@ -529,7 +529,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTerminalSummary.
   ///
   /// In en, this message translates to:
-  /// **'Colors and font size'**
+  /// **'Snippets, colors and font size'**
   String get settingsTerminalSummary;
 
   /// No description provided for @settingsSecuritySummary.
@@ -541,7 +541,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutSummary.
   ///
   /// In en, this message translates to:
-  /// **'Version, engine and licenses'**
+  /// **'Version, diagnostics and licenses'**
   String get settingsAboutSummary;
 
   /// No description provided for @settingsVersion.
@@ -5307,6 +5307,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add a host in Periscope to see it here.'**
   String get widgetEmpty;
+
+  /// No description provided for @settingsWakeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your router, waking before connecting, tile and widget'**
+  String get settingsWakeSummary;
+
+  /// No description provided for @settingsWakeRouterFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Every machine on the router\'s network wakes through it, unless its own Wake Through says otherwise.'**
+  String get settingsWakeRouterFooter;
+
+  /// No description provided for @settingsWaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking'**
+  String get settingsWaking;
+
+  /// No description provided for @settingsWakeShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'From Outside the App'**
+  String get settingsWakeShortcuts;
+
+  /// No description provided for @settingsWidgetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s also a home screen widget: long-press your home screen, choose Widgets, then Periscope.'**
+  String get settingsWidgetHint;
+
+  /// No description provided for @diagnosticsTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get diagnosticsTools;
+
+  /// No description provided for @settingsStatsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.'**
+  String get settingsStatsBody;
 }
 
 class _AppLocalizationsDelegate

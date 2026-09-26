@@ -29,7 +29,7 @@
 - **SFTP hosts:** a host type for files only. Tapping it opens its files rather than a terminal, for accounts with no shell or a machine you use as a file server.
 - **Notes on hosts:** a description for each machine; the first line shows on its card, and search finds it.
 - **Connected hosts:** a card shows when a session to it is open, and its menu offers **Go to Session** and **Disconnect**.
-- **One-time Wake-on-LAN setup:** Settings > Connections > Router adds your router over SSH, and then every machine on its network wakes through it (and gets its address found) with no per-host setup. **Add Your Router** also appears in a host's Wake-on-LAN panel.
+- **One-time Wake-on-LAN setup:** Settings > Wake on LAN > Router adds your router over SSH, and then every machine on its network wakes through it (and gets its address found) with no per-host setup. **Add Your Router** also appears in a host's Wake-on-LAN panel.
 - **A Files tab** lists every machine you can browse (once each, with its logo) and the file browsers already open.
 - **Files for every host:** Browse Files now works from RDP and VNC hosts and from a session's menu, over SSH to the same machine. On wide screens (unfolded foldables, tablets, computers) this device's files sit beside the host's: tap or drag to copy either way. From a terminal, Files opens in the folder you're in.
 - **Routers and NAS boxes show their maker:** over SSH, a router or NAS gets its maker's logo and its model and firmware (ASUS, Ubiquiti, MikroTik, pfSense, OPNsense, Synology, QNAP, Firewalla, DD-WRT, and OpenWrt on TP-Link, NETGEAR, Linksys, GL.iNet and more).
@@ -49,6 +49,8 @@
 - The host list's tag filters are one **Tags** menu, and on phones the header keeps Wake and Add, with the rest in its menu (pull down to recheck).
 - Screenshots (a desktop session's menu) flash as they're taken, and a phone offers to share them.
 - Connecting shows the machine's own logo, over a soft blur of its desktop as last seen, and fades into the live desktop.
+- Settings has a **Wake on LAN** section (router, waking, tile and widget); Protocol Engine and Show Input Log moved to Diagnostics; **Show Performance** can be left on from Remote Desktop settings.
+- A host's **...** or long-press opens a sheet on phones with Connect, Wake, Files and Power up top, and grouped menus on wide screens; long-press no longer opens Edit. A session's menu is grouped too.
 - Every icon means one thing: snippets, groups, port forwards, Wake Through, Power, Reconnect and others no longer share an icon with something else.
 - SSH host cards show the terminal as you left it, like desktop hosts show their last screen (Settings, Appearance, Screen Previews turns both off).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.

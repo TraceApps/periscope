@@ -261,7 +261,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceSummary => 'Theme, accent, text size and layout';
 
   @override
-  String get settingsConnectionsSummary => 'Checking, waking and reconnecting';
+  String get settingsConnectionsSummary =>
+      'Checking hosts and keeping sessions going';
 
   @override
   String get settingsRemoteDesktopSummary =>
@@ -271,14 +272,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTouchInputSummary => 'Trackpad, pointer speed and keys';
 
   @override
-  String get settingsTerminalSummary => 'Colors and font size';
+  String get settingsTerminalSummary => 'Snippets, colors and font size';
 
   @override
   String get settingsSecuritySummary =>
       'App lock, SSH keys and trusted servers';
 
   @override
-  String get settingsAboutSummary => 'Version, engine and licenses';
+  String get settingsAboutSummary => 'Version, diagnostics and licenses';
 
   @override
   String settingsVersion(String version) {
@@ -3141,4 +3142,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetEmpty => 'Add a host in Periscope to see it here.';
+
+  @override
+  String get settingsWakeSummary =>
+      'Your router, waking before connecting, tile and widget';
+
+  @override
+  String get settingsWakeRouterFooter =>
+      'Every machine on the router\'s network wakes through it, unless its own Wake Through says otherwise.';
+
+  @override
+  String get settingsWaking => 'Waking';
+
+  @override
+  String get settingsWakeShortcuts => 'From Outside the App';
+
+  @override
+  String get settingsWidgetHint =>
+      'There\'s also a home screen widget: long-press your home screen, choose Widgets, then Periscope.';
+
+  @override
+  String get diagnosticsTools => 'Tools';
+
+  @override
+  String get settingsStatsBody =>
+      'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.';
 }

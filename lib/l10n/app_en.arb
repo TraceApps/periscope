@@ -161,12 +161,12 @@
   "settingsSecurity": "Security",
   "settingsAbout": "About",
   "settingsAppearanceSummary": "Theme, accent, text size and layout",
-  "settingsConnectionsSummary": "Checking, waking and reconnecting",
+  "settingsConnectionsSummary": "Checking hosts and keeping sessions going",
   "settingsRemoteDesktopSummary": "Scaling, quality, sound and clipboard",
   "settingsTouchInputSummary": "Trackpad, pointer speed and keys",
-  "settingsTerminalSummary": "Colors and font size",
+  "settingsTerminalSummary": "Snippets, colors and font size",
   "settingsSecuritySummary": "App lock, SSH keys and trusted servers",
-  "settingsAboutSummary": "Version, engine and licenses",
+  "settingsAboutSummary": "Version, diagnostics and licenses",
   "settingsVersion": "Version {version}",
   "@settingsVersion": {
     "placeholders": {
@@ -1548,5 +1548,12 @@
   "statsLatency": "Round Trip",
   "commonShare": "Share",
   "linkUnreadable": "Periscope couldn't read that link.",
-  "widgetEmpty": "Add a host in Periscope to see it here."
+  "widgetEmpty": "Add a host in Periscope to see it here.",
+  "settingsWakeSummary": "Your router, waking before connecting, tile and widget",
+  "settingsWakeRouterFooter": "Every machine on the router's network wakes through it, unless its own Wake Through says otherwise.",
+  "settingsWaking": "Waking",
+  "settingsWakeShortcuts": "From Outside the App",
+  "settingsWidgetHint": "There's also a home screen widget: long-press your home screen, choose Widgets, then Periscope.",
+  "diagnosticsTools": "Tools",
+  "settingsStatsBody": "Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too."
 }
