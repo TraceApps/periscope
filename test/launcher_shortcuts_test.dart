@@ -33,7 +33,12 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   Future<Host> add(String label, {String? mac, Protocol p = Protocol.rdp}) =>
-      hosts.add(label: label, address: '10.0.0.1', protocol: p, macAddress: mac);
+      hosts.add(
+        label: label,
+        address: '10.0.0.1',
+        protocol: p,
+        macAddress: mac,
+      );
 
   test('most recent first, three to connect and one to wake', () async {
     final a = await add('A');
@@ -75,6 +80,30 @@ void main() {
     await hosts.update(b.copyWith(clearMac: true));
     expect(shortcuts.tile(l), isNull);
   });
+
+  test(
+    'the widget lists favorites first, then recent, with its words',
+    () async {
+      final a = await add('A');
+      final b = await add('B', mac: '00:00:5e:00:53:11');
+      final c = await add('C', p: Protocol.ssh);
+      await hosts.markConnected(a.id);
+      await hosts.update(
+        hosts.hosts.firstWhere((h) => h.id == c.id).copyWith(favorite: true),
+      );
+      final data = shortcuts.widget(l);
+      final list = (data['hosts']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      expect(list.map((h) => h['label']), <String>['C', 'A', 'B']);
+      expect(list[0]['subtitle'], '10.0.0.1 · SSH');
+      expect(list[2]['mac'], '00:00:5e:00:53:11');
+      expect(list[1]['mac'], isNull);
+      expect(list[2]['relay'], isFalse);
+      final labels = data['labels']! as Map<String, Object?>;
+      expect(labels['sent'], 'Magic packet sent to {host}');
+      expect(b.id, isNotEmpty);
+    },
+  );
 
   test('requests queue until taken', () {
     HostRequests.instance

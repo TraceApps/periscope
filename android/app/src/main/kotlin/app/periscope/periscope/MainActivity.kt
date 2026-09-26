@@ -180,6 +180,10 @@ class MainActivity : FlutterFragmentActivity() {
                                 result.success(ShortcutManagerCompat.requestPinShortcut(this, info, null))
                             }
                         }
+                        "setWidget" -> {
+                            WidgetData.save(this, call.arguments as? Map<*, *>)
+                            result.success(null)
+                        }
                         "setTile" -> {
                             @Suppress("UNCHECKED_CAST")
                             TileHost.save(this, call.arguments as? Map<String, Any?>)

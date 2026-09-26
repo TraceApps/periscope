@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only for the widget picker; the widget itself shows the app's own
+         (translated) words, which the app hands over. -->
+    <string name="widget_hosts_description">Your machines at a glance: connect or wake one in a tap.</string>
+    <string name="widget_hosts_title">Periscope</string>
+    <string name="widget_refresh">Check Again</string>
+    <string name="widget_wake">Wake</string>
+    <string name="widget_empty">Add a host in Periscope to see it here.</string>
+</resources>

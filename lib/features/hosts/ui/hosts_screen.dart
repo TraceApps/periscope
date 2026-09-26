@@ -136,6 +136,7 @@ class _HostsScreenState extends State<HostsScreen> {
         ..addAll(results);
       _probing = false;
     });
+    unawaited(LauncherShortcuts.reportStatus(results));
     unawaited(_learnMacs(results));
   }
 

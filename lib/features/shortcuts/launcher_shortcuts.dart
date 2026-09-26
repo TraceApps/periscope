@@ -7,6 +7,7 @@ import '../../core/settings/settings_store.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/data/host_store.dart';
 import '../hosts/model/host.dart';
+import '../wake/wake_relay.dart';
 
 /// What a launcher shortcut, the Quick Settings tile or a link asks for.
 enum HostRequestKind {
@@ -57,6 +58,7 @@ class LauncherShortcuts {
 
   String? _lastShortcuts;
   String? _lastTile;
+  String? _lastWidget;
 
   void start() {
     if (!_enabled) return;
@@ -124,9 +126,80 @@ class LauncherShortcuts {
     };
   }
 
+  /// The home screen widget's hosts, best first (favorites, then the most
+  /// recently used), and the words it shows, in the app's language.
+  @visibleForTesting
+  Map<String, Object?> widget(AppLocalizations l) {
+    final list = <Host>[...hosts.hosts]
+      ..sort((a, b) {
+        if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
+        final at = a.lastConnected, bt = b.lastConnected;
+        if (at == null && bt == null) return 0;
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        return bt.compareTo(at);
+      });
+    return <String, Object?>{
+      'hosts': <Map<String, Object?>>[
+        for (final h in list.take(20))
+          <String, Object?>{
+            'id': h.id,
+            'label': h.label,
+            'subtitle': '${h.endpoint} · ${h.protocol.label}',
+            'address': h.address,
+            'port': h.port,
+            'mac': h.canWake ? h.macAddress : null,
+            'relay':
+                wakeRelayFor(h, hosts.hosts, settings.wakeRouterId) != null,
+            'tunneled': h.jumpHostId != null,
+          },
+      ],
+      'labels': <String, Object?>{
+        'title': 'Periscope',
+        'empty': l.widgetEmpty,
+        'refresh': l.hostsRecheckAll,
+        'wake': l.commonWake,
+        'sent': l.hostsMagicPacketSent('{host}'),
+        'failed': l.tileFailed,
+        'status': <String, String>{
+          'online': l.statusOnline,
+          'asleep': l.statusAsleep,
+          'offline': l.statusOffline,
+        },
+      },
+    };
+  }
+
+  /// Tells the widget what the host list's check found.
+  static Future<void> reportStatus(Map<String, Reachability> status) async {
+    if (kIsWeb || !Platform.isAndroid || status.isEmpty) return;
+    try {
+      await const MethodChannel('app.periscope/shortcuts')
+          .invokeMethod<void>('setWidget', <String, Object?>{
+            'status': <String, String>{
+              for (final e in status.entries)
+                if (e.value != Reachability.unknown)
+                  e.key: switch (e.value) {
+                    Reachability.reachable => 'online',
+                    Reachability.sleeping => 'asleep',
+                    _ => 'offline',
+                  },
+            },
+          });
+    } catch (_) {}
+  }
+
   void _update() {
     if (!hosts.isLoaded) return;
     final l = tr;
+    final widgetData = widget(l);
+    final widgetKey = widgetData.toString();
+    if (widgetKey != _lastWidget) {
+      _lastWidget = widgetKey;
+      _channel
+          .invokeMethod<void>('setWidget', widgetData)
+          .catchError((Object _) {});
+    }
     final items = shortcuts(l);
     final key = items.toString();
     if (key != _lastShortcuts) {

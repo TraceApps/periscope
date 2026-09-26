@@ -22,6 +22,7 @@
 - **Magnifier:** pointing directly at a small desktop, holding or dragging a finger shows a close-up above it with a crosshair on the exact spot.
 - **Performance overlay:** **Show Performance** in a desktop session's menu shows frames a second with a half-minute trace, bandwidth, the network's round trip, the codec and the desktop's size, for RDP and VNC.
 - **Opens ssh://, vnc:// and rdp:// links:** a link to a saved machine connects to it; any other opens in Quick Connect. Microsoft's `rdp://full address=...` links work too. On Linux and Windows, Periscope now runs once: opening it again, or a link, brings the open window forward.
+- **Home screen widget (Android):** your hosts with whether each is up; tap to connect, or the bolt to wake one without opening the app.
 - **Groups:** the host list in sections (Home, Work, Lab) that fold away, set in Edit Host or with **Move to Group**. Remmina's groups come across on import.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.

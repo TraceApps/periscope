@@ -5301,6 +5301,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Periscope couldn\'t read that link.'**
   String get linkUnreadable;
+
+  /// No description provided for @widgetEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a host in Periscope to see it here.'**
+  String get widgetEmpty;
 }
 
 class _AppLocalizationsDelegate

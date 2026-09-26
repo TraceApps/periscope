@@ -3138,4 +3138,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkUnreadable => 'Periscope couldn\'t read that link.';
+
+  @override
+  String get widgetEmpty => 'Add a host in Periscope to see it here.';
 }

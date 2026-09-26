@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#F5F7FA</color>
+    <!-- The home screen widget, in the app's own palette. -->
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_row">#FFF5F7FA</color>
+    <color name="widget_text">#FF0F151D</color>
+    <color name="widget_text_secondary">#FF526071</color>
+    <color name="widget_accent">#FF0B9484</color>
+    <color name="widget_accent_muted">#FFD5F3EF</color>
+    <color name="widget_online">#FF16803C</color>
+    <color name="widget_asleep">#FFB45309</color>
+    <color name="widget_offline">#FF8A95A5</color>
 </resources>

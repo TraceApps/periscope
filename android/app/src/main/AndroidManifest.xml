@@ -74,6 +74,31 @@
                 <data android:mimeType="application/rdp"/>
             </intent-filter>
         </activity>
+        <!-- The home screen widget: hosts, their status, connect and wake. -->
+        <receiver
+            android:name=".HostsWidget"
+            android:exported="false"
+            android:label="@string/widget_hosts_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hosts_widget_info" />
+        </receiver>
+        <service
+            android:name=".HostsWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <!-- A widget tap passes through here: wakes without opening the app,
+             or hands a connect to MainActivity. Never visible. -->
+        <activity
+            android:name=".WidgetActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

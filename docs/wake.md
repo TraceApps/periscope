@@ -51,6 +51,12 @@ still override this with **Wake Through** in its own settings.
 - **Quick Settings tile** (Android): wakes a chosen host without opening the
   app. Set it up under Settings > Connections.
 - **Wake** on a host's menu, and on the home screen shortcuts.
+- **Home screen widget** (Android): long-press the home screen, choose
+  **Widgets**, and drag **Periscope** out. It lists your hosts (favorites
+  first) with a dot for whether each is up. Tap one to connect, or its bolt
+  to wake it without opening the app. It checks again every half hour, when
+  the app checks, or when you tap its refresh button. Resize it for more
+  rows.
 
 ## Sleep, restart and shut down
 

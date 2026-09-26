@@ -1547,5 +1547,6 @@
   "statsBandwidth": "Bandwidth",
   "statsLatency": "Round Trip",
   "commonShare": "Share",
-  "linkUnreadable": "Periscope couldn't read that link."
+  "linkUnreadable": "Periscope couldn't read that link.",
+  "widgetEmpty": "Add a host in Periscope to see it here."
 }
