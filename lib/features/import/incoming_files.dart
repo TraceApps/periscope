@@ -43,6 +43,11 @@ class IncomingFiles {
       );
       return;
     }
+    final link = file['link'];
+    if (link is String) {
+      HostRequests.instance.add(HostRequestKind.link, link);
+      return;
+    }
     final name = file['name'];
     final bytes = file['bytes'];
     if (name is! String || bytes is! Uint8List) return;

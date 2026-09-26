@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -14,6 +16,9 @@ class FlutterWindow : public Win32Window {
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
+
+  // WM_COPYDATA's tag for a link handed over by a second launch.
+  static constexpr ULONG_PTR kLinkMessage = 0x50455249;  // "PERI"
 
  protected:
   // Win32Window:
@@ -28,6 +33,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Links (ssh://, vnc://, rdp://) from later launches, for Dart.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> links_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

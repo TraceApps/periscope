@@ -21,6 +21,7 @@
 - **A wide desktop fills an upright phone:** the new **Automatic** scaling fills the screen top to bottom instead of leaving most of it black, and fits again when you turn the phone. An overview in the corner shows where you are on a zoomed desktop; drag on it to move.
 - **Magnifier:** pointing directly at a small desktop, holding or dragging a finger shows a close-up above it with a crosshair on the exact spot.
 - **Performance overlay:** **Show Performance** in a desktop session's menu shows frames a second with a half-minute trace, bandwidth, the network's round trip, the codec and the desktop's size, for RDP and VNC.
+- **Opens ssh://, vnc:// and rdp:// links:** a link to a saved machine connects to it; any other opens in Quick Connect. Microsoft's `rdp://full address=...` links work too. On Linux and Windows, Periscope now runs once: opening it again, or a link, brings the open window forward.
 - **Groups:** the host list in sections (Home, Work, Lab) that fold away, set in Edit Host or with **Move to Group**. Remmina's groups come across on import.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.
@@ -45,6 +46,7 @@
 - The notification permission is asked once a session is running.
 - SSH tries the host's chosen key and then your other saved keys before asking for a password, as `ssh` does, so a server that only accepts keys lets you in even when the key isn't chosen (or the wrong one is).
 - The host list's tag filters are one **Tags** menu, and on phones the header keeps Wake and Add, with the rest in its menu (pull down to recheck).
+- Screenshots (a desktop session's menu) flash as they're taken, and a phone offers to share them.
 - SSH host cards show the terminal as you left it, like desktop hosts show their last screen (Settings, Appearance, Screen Previews turns both off).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.

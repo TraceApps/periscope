@@ -8,8 +8,15 @@ import '../../l10n/l10n.dart';
 import '../hosts/data/host_store.dart';
 import '../hosts/model/host.dart';
 
-/// What a launcher shortcut or the Quick Settings tile asks for.
-enum HostRequestKind { connect, wake }
+/// What a launcher shortcut, the Quick Settings tile or a link asks for.
+enum HostRequestKind {
+  connect,
+  wake,
+
+  /// An `ssh://`, `vnc://` or `rdp://` link; the request carries the link
+  /// rather than a host id.
+  link,
+}
 
 /// Requests from outside the app (a shortcut, the tile) for the Hosts
 /// screen to carry out, since it holds the wake-then-connect logic.

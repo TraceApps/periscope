@@ -22,6 +22,28 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  // One Periscope at a time: a second launch (a link clicked while it runs)
+  // hands its arguments to the window already open and brings it forward.
+  HANDLE instance = ::CreateMutexW(nullptr, TRUE, L"Local\\app.periscope.periscope");
+  if (instance != nullptr && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND existing =
+        ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Periscope");
+    if (existing != nullptr) {
+      for (const std::string& arg : command_line_arguments) {
+        COPYDATASTRUCT data{};
+        data.dwData = FlutterWindow::kLinkMessage;
+        data.cbData = static_cast<DWORD>(arg.size());
+        data.lpData = const_cast<char*>(arg.data());
+        ::SendMessageW(existing, WM_COPYDATA, 0,
+                       reinterpret_cast<LPARAM>(&data));
+      }
+      if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
+      ::SetForegroundWindow(existing);
+    }
+    ::CloseHandle(instance);
+    return EXIT_SUCCESS;
+  }
+
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);

@@ -74,6 +74,11 @@ class _HostsScreenState extends State<HostsScreen> {
     if (!mounted) return;
     final scope = AppScope.of(context);
     for (final (kind, id) in HostRequests.instance.take()) {
+      if (kind == HostRequestKind.link) {
+        await _openLink(id);
+        if (!mounted) return;
+        continue;
+      }
       final host = scope.hosts.hosts.where((h) => h.id == id).firstOrNull;
       if (host == null) {
         ScaffoldMessenger.of(
@@ -86,8 +91,36 @@ class _HostsScreenState extends State<HostsScreen> {
           await _connect(host);
         case HostRequestKind.wake:
           await _wake(host);
+        case HostRequestKind.link:
+          break;
       }
       if (!mounted) return;
+    }
+  }
+
+  /// An `ssh://`, `vnc://` or `rdp://` link: a saved host for that machine
+  /// connects; anything else opens in Quick Connect to check first.
+  Future<void> _openLink(String link) async {
+    final target = linkTarget(link);
+    final parsed = target == null ? null : QuickTarget.parse(target);
+    debugPrint('LINK $link -> ${target ?? 'unreadable'}');
+    if (parsed == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.linkUnreadable)));
+      return;
+    }
+    final protocol = parsed.protocol;
+    final saved = AppScope.of(context).hosts.hosts.where(
+      (h) =>
+          h.address.toLowerCase() == parsed.address.toLowerCase() &&
+          (protocol == null || h.protocol == protocol) &&
+          h.port == (parsed.port ?? h.protocol.defaultPort) &&
+          (parsed.username == null || h.username == parsed.username),
+    );
+    if (saved.firstOrNull case final host?) {
+      await _connect(host);
+    } else {
+      await showQuickConnect(context, initial: target!);
     }
   }
 

@@ -98,6 +98,55 @@ class QuickTarget {
   }
 }
 
+/// Turns an `ssh://`, `vnc://` or `rdp://` link into what Quick Connect
+/// reads, or null when it isn't one. Understands Microsoft's
+/// `rdp://full%20address=s:host:3389&username=s:me` form, an SSH link's
+/// `;fingerprint=` and any query, and percent escapes.
+String? linkTarget(String link) {
+  final m = RegExp(
+    r'^(ssh|vnc|rdp)://(.*)$',
+    caseSensitive: false,
+  ).firstMatch(link.trim());
+  if (m == null) return null;
+  final scheme = m.group(1)!.toLowerCase();
+  var rest = m.group(2)!;
+  String decode(String v) {
+    try {
+      return Uri.decodeComponent(v);
+    } catch (_) {
+      return v;
+    }
+  }
+
+  if (scheme == 'rdp' && rest.contains('=')) {
+    String? address;
+    String? user;
+    for (final part in rest.split('&')) {
+      final eq = part.indexOf('=');
+      if (eq < 0) continue;
+      final key = decode(part.substring(0, eq)).toLowerCase().trim();
+      var value = decode(part.substring(eq + 1));
+      // Values are typed: "s:" for a string.
+      if (value.length > 2 && value[1] == ':') value = value.substring(2);
+      if (key == 'full address') address = value;
+      if (key == 'username') user = value;
+    }
+    if (address == null || address.isEmpty) return null;
+    // "DOMAIN\user" signs in as that user; the domain goes with it.
+    rest = user == null || user.isEmpty ? address : '$user@$address';
+  } else {
+    rest = rest.split('?').first.split('#').first;
+    final at = rest.lastIndexOf('@');
+    if (at >= 0) {
+      // ssh://user;fingerprint=...@host
+      final user = rest.substring(0, at).split(';').first;
+      rest = '${decode(user)}@${rest.substring(at + 1)}';
+    }
+  }
+  final target = '$scheme://$rest';
+  return QuickTarget.parse(target) == null ? null : target;
+}
+
 /// Connects to a machine without saving it first, or saves it on the way.
 /// [initial] fills the address, as typed in the search bar.
 Future<void> showQuickConnect(BuildContext context, {String initial = ''}) =>

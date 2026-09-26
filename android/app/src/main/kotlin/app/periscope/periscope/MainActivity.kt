@@ -333,6 +333,14 @@ class MainActivity : FlutterFragmentActivity() {
      * over a megabyte is not one of them and is left alone.
      */
     private fun readOpenedFile(intent: Intent?): Map<String, Any>? {
+        // A link to a machine rather than a file: Dart reads it.
+        val link = intent?.data
+        val scheme = link?.scheme?.lowercase()
+        if (intent?.action == Intent.ACTION_VIEW && link != null &&
+            (scheme == "ssh" || scheme == "vnc" || scheme == "rdp")
+        ) {
+            return mapOf("link" to link.toString())
+        }
         val uri: Uri = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> {

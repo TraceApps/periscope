@@ -35,6 +35,16 @@ quality or the remote keyboard layout, for this host alone.
 To connect without saving anything, type an address in the search bar at
 the top of the Hosts screen and choose **Connect to** it.
 
+## Links
+
+Periscope opens `ssh://`, `vnc://` and `rdp://` links, such as
+`ssh://sam@192.0.2.4` or Microsoft's `rdp://full%20address=s:desk:3389`
+form. A link to a machine you've saved connects to it; any other link opens
+in Quick Connect so you can check it first. On Android, links open
+Periscope directly. On Linux, it offers itself for them once installed (set
+the default in System Settings). On Windows, pick it for them under
+**Settings > Apps > Default Apps > Periscope**.
+
 ## Find Hosts
 
 **Find Hosts** (on an empty host list, and under **Settings > About**) looks

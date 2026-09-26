@@ -35,6 +35,7 @@ import 'l10n/l10n.dart';
 import 'src/rust/api/diagnostics.dart' as rust_log;
 import 'src/rust/frb_generated.dart';
 import 'core/platform/hardware_keyboard_state.dart';
+import 'features/hosts/ui/quick_connect.dart';
 
 /// Routes everything worth keeping into [Diagnostics], which records only
 /// while Diagnostic Logging is on: app logs, uncaught errors, and the Rust
@@ -60,8 +61,20 @@ void _captureDiagnostics() {
   });
 }
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Started for a link (Linux and Windows pass it on the command line), or
+  // handed one by a later launch while running.
+  void link(Object? arg) {
+    if (arg is String && linkTarget(arg) != null) {
+      HostRequests.instance.add(HostRequestKind.link, arg);
+    }
+  }
+
+  args.forEach(link);
+  const MethodChannel('app.periscope/links').setMethodCallHandler((call) async {
+    if (call.method == 'open') link(call.arguments);
+  });
   LicenseRegistry.addLicense(_fontLicenses);
   LicenseRegistry.addLicense(_rustLicenses);
 

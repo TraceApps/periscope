@@ -5295,6 +5295,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share'**
   String get commonShare;
+
+  /// No description provided for @linkUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope couldn\'t read that link.'**
+  String get linkUnreadable;
 }
 
 class _AppLocalizationsDelegate

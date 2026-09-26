@@ -166,11 +166,14 @@ Future<void> _installAppImage(
   await _verifyElf(staged);
   await Process.run('chmod', <String>['+x', staged.path]);
   await staged.rename(appImage);
-  await Process.start(
+  // Started once this one has gone: Periscope runs one instance at a time,
+  // so a new one starting now would hand over to this one and quit.
+  await Process.start('/bin/sh', <String>[
+    '-c',
+    'while kill -0 $pid 2>/dev/null; do sleep 0.2; done; exec "\$1"',
+    'periscope-update',
     appImage,
-    const <String>[],
-    mode: ProcessStartMode.detached,
-  );
+  ], mode: ProcessStartMode.detached);
   exit(0);
 }
 

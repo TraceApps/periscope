@@ -47,6 +47,20 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; The whole build, so a new DLL is picked up without editing this.
 Source: "{#ReleaseDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+; Offered for ssh://, vnc:// and rdp:// links as a capable app, so Windows
+; asks rather than Periscope taking them over (Settings, Default Apps).
+Root: HKCU; Subkey: "Software\Classes\Periscope.Url"; ValueType: string; ValueData: "Periscope link"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Periscope.Url"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Periscope.Url\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExeName},0"
+Root: HKCU; Subkey: "Software\Classes\Periscope.Url\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExeName}"" ""%1"""
+Root: HKCU; Subkey: "Software\Periscope\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Periscope\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Remote desktop, VNC and SSH"
+Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "ssh"; ValueData: "Periscope.Url"
+Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "vnc"; ValueData: "Periscope.Url"
+Root: HKCU; Subkey: "Software\Periscope\Capabilities\URLAssociations"; ValueType: string; ValueName: "rdp"; ValueData: "Periscope.Url"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Periscope"; ValueData: "Software\Periscope\Capabilities"; Flags: uninsdeletevalue
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"

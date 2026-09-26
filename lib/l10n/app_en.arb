@@ -1546,5 +1546,6 @@
   "statsFps": "FPS",
   "statsBandwidth": "Bandwidth",
   "statsLatency": "Round Trip",
-  "commonShare": "Share"
+  "commonShare": "Share",
+  "linkUnreadable": "Periscope couldn't read that link."
 }

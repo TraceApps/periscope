@@ -57,6 +57,16 @@
                 <data android:mimeType="application/x-rdp"/>
                 <data android:mimeType="application/rdp"/>
             </intent-filter>
+            <!-- ssh://, vnc:// and rdp:// links open the machine (or offer it
+                 in Quick Connect). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="ssh"/>
+                <data android:scheme="vnc"/>
+                <data android:scheme="rdp"/>
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

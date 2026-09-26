@@ -3135,4 +3135,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonShare => 'Share';
+
+  @override
+  String get linkUnreadable => 'Periscope couldn\'t read that link.';
 }
