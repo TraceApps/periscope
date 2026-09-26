@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/periscope_mark.dart';
+import '../../hosts/model/host_os.dart';
+import '../../hosts/ui/os_badge.dart';
 import '../../../l10n/l10n.dart';
 
 /// Where a session is, for everything before the first picture and after
@@ -32,8 +35,17 @@ class SessionStateOverlay extends StatefulWidget {
     required this.onReconnect,
     required this.onClose,
     this.onEdit,
+    this.backdrop,
+    this.os,
     super.key,
   });
+
+  /// The desktop as last seen, drawn softly behind while connecting: the
+  /// picture on the host's card, carried into its session.
+  final Uint8List? backdrop;
+
+  /// What the machine runs; its logo stands in for Periscope's.
+  final HostOs? os;
 
   final SessionStage stage;
   final String hostLabel;
@@ -111,31 +123,58 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     final l = context.l10n;
     final ended = widget.stage == SessionStage.ended;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0, -0.2),
-          radius: 1.1,
-          colors: <Color>[
-            Color.lerp(c.canvas, ended ? c.danger : c.accent, 0.08)!,
-            c.canvas,
-          ],
-        ),
-      ),
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(Tk.s5),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: AnimatedSwitcher(
-              duration: Tk.medium,
-              child: ended
-                  ? _ended(context, c, t, l)
-                  : _connecting(context, c, t, l),
+    final backdrop = widget.backdrop;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        ColoredBox(color: c.canvas),
+        if (backdrop != null)
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: 36,
+              sigmaY: 36,
+              tileMode: TileMode.clamp,
+            ),
+            child: Opacity(
+              opacity: ended ? 0.25 : 0.55,
+              child: Image.memory(
+                backdrop,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            ),
+          ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -0.2),
+              radius: 1.1,
+              colors: <Color>[
+                Color.lerp(
+                  c.canvas,
+                  ended ? c.danger : c.accent,
+                  0.08,
+                )!.withValues(alpha: backdrop == null ? 1 : 0.55),
+                c.canvas.withValues(alpha: backdrop == null ? 1 : 0.85),
+              ],
+            ),
+          ),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Tk.s5),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: AnimatedSwitcher(
+                  duration: Tk.medium,
+                  child: ended
+                      ? _ended(context, c, t, l)
+                      : _connecting(context, c, t, l),
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -154,10 +193,26 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
       key: const ValueKey<String>('connecting'),
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) => PeriscopeMark(size: 84, pulse: _pulse.value),
-        ),
+        if (widget.os case final os?)
+          // The machine's own logo, with the same sonar going out from it.
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, child) => CustomPaint(
+              painter: _Sonar(_pulse.value, c.accent),
+              child: child,
+            ),
+            child: SizedBox(
+              width: 84,
+              height: 84,
+              child: Center(child: OsBadge(os: os, size: 64)),
+            ),
+          )
+        else
+          AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, _) =>
+                PeriscopeMark(size: 84, pulse: _pulse.value),
+          ),
         const SizedBox(height: Tk.s5),
         Text(
           widget.hostLabel,
@@ -355,4 +410,32 @@ class SessionToolbar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rings going out from the middle, one after another, fading as they go.
+class _Sonar extends CustomPainter {
+  const _Sonar(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final base = size.shortestSide / 2 - 8;
+    for (final phase in <double>[0, 0.5]) {
+      final p = (t + phase) % 1;
+      canvas.drawCircle(
+        center,
+        base + p * 26,
+        Paint()
+          ..color = color.withValues(alpha: (1 - p) * 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Sonar old) => old.t != t || old.color != color;
 }

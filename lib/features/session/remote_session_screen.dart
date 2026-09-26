@@ -1951,29 +1951,45 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     top: top + 56,
                     child: IgnorePointer(child: _InputLogView(log: _inputLog)),
                   ),
-                if (stage != SessionStage.live)
-                  Positioned.fill(
-                    child: SessionStateOverlay(
-                      stage: stage,
-                      hostLabel: _host.label,
-                      endpoint: _host.endpoint,
-                      detail: _status,
-                      onReconnect: _reconnect,
-                      onClose: () => closeSession(context),
-                      onEdit:
-                          widget.host.id.isEmpty ||
-                              widget.host.id.startsWith('quick:')
-                          ? null
-                          : () async {
-                              final latest = AppScope.of(context).hosts.hosts
-                                  .where((h) => h.id == widget.host.id)
-                                  .firstOrNull;
-                              if (latest != null) {
-                                await showHostEditor(context, existing: latest);
-                              }
-                            },
-                    ),
+                Positioned.fill(
+                  // Fades away as the desktop appears, rather than
+                  // vanishing.
+                  child: AnimatedSwitcher(
+                    duration: motion,
+                    child: stage == SessionStage.live
+                        ? const SizedBox.shrink()
+                        : SessionStateOverlay(
+                            backdrop: widget.host.id.startsWith('quick:')
+                                ? null
+                                : AppScope.of(context).previews
+                                      .previewFor(widget.host.id),
+                            os: _host.os,
+                            stage: stage,
+                            hostLabel: _host.label,
+                            endpoint: _host.endpoint,
+                            detail: _status,
+                            onReconnect: _reconnect,
+                            onClose: () => closeSession(context),
+                            onEdit:
+                                widget.host.id.isEmpty ||
+                                    widget.host.id.startsWith('quick:')
+                                ? null
+                                : () async {
+                                    final latest = AppScope.of(context)
+                                        .hosts
+                                        .hosts
+                                        .where((h) => h.id == widget.host.id)
+                                        .firstOrNull;
+                                    if (latest != null) {
+                                      await showHostEditor(
+                                        context,
+                                        existing: latest,
+                                      );
+                                    }
+                                  },
+                          ),
                   ),
+                ),
                 if (stage == SessionStage.live)
                   Positioned(
                     top: top,

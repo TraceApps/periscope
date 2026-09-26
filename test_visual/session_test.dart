@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/model/host_os.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/session/input/modifier_latch.dart';
 import 'package:periscope/features/session/view/desktop_view.dart';
@@ -50,10 +51,20 @@ void main() {
 
   for (final device in Device.values) {
     testWidgets('connecting ${device.name}', (tester) async {
+      final png = (await tester.runAsync(
+        () => PreviewStore.encodePng(320, 180, fakeDesktop(320, 180, 215)),
+      ))!;
       await _render(
         tester,
         'connecting',
         SessionStateOverlay(
+          backdrop: png,
+          os: HostOs(
+            id: 'arch',
+            name: 'Arch Linux',
+            source: OsSource.ssh,
+            checked: DateTime(2026),
+          ),
           stage: SessionStage.signingIn,
           hostLabel: 'Office Desktop',
           endpoint: '198.51.100.159:33892',
@@ -62,6 +73,7 @@ void main() {
           onClose: () {},
         ),
         device: device,
+        precache: MemoryImage(png),
       );
     });
 

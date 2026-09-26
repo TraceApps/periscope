@@ -48,6 +48,7 @@
 - SSH tries the host's chosen key and then your other saved keys before asking for a password, as `ssh` does, so a server that only accepts keys lets you in even when the key isn't chosen (or the wrong one is).
 - The host list's tag filters are one **Tags** menu, and on phones the header keeps Wake and Add, with the rest in its menu (pull down to recheck).
 - Screenshots (a desktop session's menu) flash as they're taken, and a phone offers to share them.
+- Connecting shows the machine's own logo, over a soft blur of its desktop as last seen, and fades into the live desktop.
 - SSH host cards show the terminal as you left it, like desktop hosts show their last screen (Settings, Appearance, Screen Previews turns both off).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
