@@ -20,9 +20,13 @@ stays smooth and sharp even over mobile data.
 - **Resolution**: **Match This Device** sizes the desktop to your screen and
   follows it when you rotate, resize the window, or fold and unfold a
   foldable. Or pick a fixed size. KDE hosts always use their own screen size.
-- **Scaling** (Settings > Remote Desktop): **Fit** shows the whole desktop,
-  **Fill** fills the screen and pans, **Actual Size** is sharpest for text.
-  Pinch to zoom any time.
+- **Scaling** (Settings > Remote Desktop): **Automatic** fits the desktop,
+  except on a phone held upright with a wide desktop, where it fills the
+  screen top to bottom instead of leaving most of it black; turn the phone
+  and it fits again. **Fit** always shows the whole desktop, **Fill** fills
+  the screen and pans, **Actual Size** is sharpest for text. Pinch to zoom
+  any time. While a zoomed desktop moves, an overview in the corner shows
+  where you are; drag on it to go somewhere else.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
 - **Quality**: **Automatic**, **Best**, **Balanced** or **Low Bandwidth**,

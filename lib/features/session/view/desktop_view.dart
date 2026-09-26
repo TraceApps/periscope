@@ -39,6 +39,46 @@ class DesktopView {
 
   bool get isFitted => (_zoom - 1).abs() < 0.001;
 
+  /// The part of the desktop on screen, in remote pixels.
+  Rect get visibleRemote {
+    final s = scale;
+    if (s <= 0) return Rect.zero;
+    return Rect.fromLTWH(
+      -_origin.dx / s,
+      -_origin.dy / s,
+      _area.width / s,
+      _area.height / s,
+    ).intersect(Offset.zero & _remote);
+  }
+
+  /// The zoom that fills the area edge to edge, cropping the longer side.
+  double get coverZoom {
+    final fit = fitScale;
+    if (fit <= 0 || _remote.isEmpty) return 1;
+    return math.max(
+      _area.width / (_remote.width * fit),
+      _area.height / (_remote.height * fit),
+    );
+  }
+
+  /// Whether fitting wastes much of the area: a desktop held the other way
+  /// round from the screen, such as a wide desktop on an upright phone.
+  bool get fitWastesArea {
+    if (_remote.isEmpty || _area.isEmpty) return false;
+    final crossed =
+        (_area.height > _area.width) != (_remote.height > _remote.width);
+    final shown = (_remote * fitScale);
+    final used = shown.width * shown.height / (_area.width * _area.height);
+    return crossed && used < 0.6;
+  }
+
+  /// Pans so [remotePoint] is in the middle of the area, as far as the
+  /// edges allow.
+  void centerOn(Offset remotePoint) {
+    _origin = _area.center(Offset.zero) - remotePoint * scale;
+    _clamp();
+  }
+
   /// The zoom at which one remote pixel is one physical screen pixel.
   double actualSizeZoom(double devicePixelRatio) {
     final fit = fitScale;

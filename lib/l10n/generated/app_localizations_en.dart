@@ -3097,4 +3097,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String powerFailed(String host) {
     return '$host didn\'t accept the request.';
   }
+
+  @override
+  String get settingsScalingAuto => 'Automatic';
+
+  @override
+  String get settingsScalingAutoBody =>
+      'Fits the window, or fills an upright phone with a wide desktop; drag to see the rest.';
+
+  @override
+  String get settingsMagnifier => 'Magnifier';
+
+  @override
+  String get settingsMagnifierBody =>
+      'A close-up under your finger while you hold or drag, for small buttons and text.';
+
+  @override
+  String get sessionMinimap => 'Desktop overview; drag to move around';
 }

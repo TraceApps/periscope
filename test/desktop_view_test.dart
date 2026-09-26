@@ -159,4 +159,37 @@ void main() {
       expect(v.toRemote(const Offset(1599, 899)).dx, closeTo(1918.8, 1));
     });
   });
+
+  test('a wide desktop on an upright phone wastes the screen; fill fixes it', () {
+    final v = DesktopView(
+      remote: const Size(1920, 1080),
+      area: const Size(412, 800),
+    );
+    expect(v.fitWastesArea, isTrue);
+    v.setZoom(v.coverZoom);
+    // Filled top to bottom, the rest off to the side.
+    expect(v.contentRect.height, closeTo(800, 0.5));
+    expect(v.visibleRemote.height, closeTo(1080, 0.5));
+    expect(v.visibleRemote.width, lessThan(1920));
+  });
+
+  test('a desktop the same way round as the screen just fits', () {
+    final v = DesktopView(
+      remote: const Size(1920, 1080),
+      area: const Size(1280, 800),
+    );
+    expect(v.fitWastesArea, isFalse);
+  });
+
+  test('centering on a point moves the view there, within the edges', () {
+    final v = DesktopView(
+      remote: const Size(1920, 1080),
+      area: const Size(412, 800),
+    )..setZoom(3);
+    v.centerOn(const Offset(960, 540));
+    expect(v.visibleRemote.center.dx, closeTo(960, 1));
+    v.centerOn(Offset.zero);
+    expect(v.visibleRemote.left, closeTo(0, 0.01));
+    expect(v.visibleRemote.top, closeTo(0, 0.01));
+  });
 }

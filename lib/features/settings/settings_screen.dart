@@ -472,12 +472,14 @@ class _SectionBody extends StatelessWidget {
           icon: Icons.aspect_ratio,
           title: context.l10n.settingsScaling,
           subtitle: switch (s.scaling) {
+            ScalingMode.auto => context.l10n.settingsScalingAutoBody,
             ScalingMode.fit => context.l10n.settingsScalingFitBody,
             ScalingMode.fill => context.l10n.settingsScalingFillBody,
             ScalingMode.actual => context.l10n.settingsScalingActualBody,
           },
           value: s.scaling,
           options: <ScalingMode, String>{
+            ScalingMode.auto: context.l10n.settingsScalingAuto,
             ScalingMode.fit: context.l10n.settingsScalingFit,
             ScalingMode.fill: context.l10n.settingsScalingFill,
             ScalingMode.actual: context.l10n.settingsScalingActual,
@@ -600,6 +602,14 @@ class _SectionBody extends StatelessWidget {
           label: (v) => '${v.toStringAsFixed(1)}×',
           onChanged: s.setPointerSpeed,
         ),
+        if (s.touchMode == TouchMode.direct)
+          SettingsSwitch(
+            icon: Icons.search_rounded,
+            title: context.l10n.settingsMagnifier,
+            subtitle: context.l10n.settingsMagnifierBody,
+            value: s.magnifier,
+            onChanged: s.setMagnifier,
+          ),
         SettingsSwitch(
           icon: Icons.swipe_vertical_outlined,
           title: context.l10n.settingsNaturalScroll,

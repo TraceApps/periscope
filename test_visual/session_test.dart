@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/session/input/modifier_latch.dart';
+import 'package:periscope/features/session/view/desktop_view.dart';
+import 'package:periscope/features/session/widgets/desktop_minimap.dart';
+import 'package:periscope/features/session/widgets/magnifier_loupe.dart';
 import 'package:periscope/features/session/widgets/key_bar.dart';
 import 'package:periscope/features/session/widgets/session_overlay.dart';
 import 'package:periscope/l10n/l10n.dart';
@@ -75,6 +78,54 @@ void main() {
           onEdit: () {},
         ),
         device: device,
+      );
+    });
+
+    testWidgets('filled ${device.name}', (tester) async {
+      final png = (await tester.runAsync(
+        () => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215)),
+      ))!;
+      final desktop = MemoryImage(png);
+      await _render(
+        tester,
+        'filled',
+        LayoutBuilder(
+          builder: (context, box) {
+            final view = DesktopView(
+              remote: const Size(1280, 720),
+              area: box.biggest,
+            );
+            if (view.fitWastesArea) view.setZoom(view.coverZoom);
+            view.centerOn(const Offset(300, 250));
+            final rect = view.contentRect;
+            final finger = view.toScreen(const Offset(214, 112));
+            Widget picture() => Image(image: desktop, fit: BoxFit.fill);
+            return Stack(
+              children: <Widget>[
+                Positioned.fromRect(rect: rect, child: picture()),
+                MagnifierLoupe(
+                  desktop: picture(),
+                  contentRect: rect,
+                  at: finger,
+                  area: box.biggest,
+                  scale: view.scale,
+                ),
+                Positioned(
+                  right: 12,
+                  top: 76,
+                  child: DesktopMinimap(
+                    desktop: picture(),
+                    view: view,
+                    maxWidth: box.maxWidth >= 600 ? 200 : 140,
+                    onMove: (_) {},
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        device: device,
+        precache: desktop,
       );
     });
 

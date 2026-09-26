@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -60,6 +59,8 @@ import '../../core/platform/hardware_keyboard_state.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
+import 'widgets/desktop_minimap.dart';
+import 'widgets/magnifier_loupe.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -192,6 +193,25 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// view is the user's.
   bool _scalingApplied = false;
   double _lastPanZoomScale = 1;
+
+  /// Set once the user zooms or pans the view themselves; until then the
+  /// default scaling follows the screen turning.
+  bool _userZoomed = false;
+  bool? _areaPortrait;
+
+  /// The overview of a zoomed desktop, shown while it is being moved.
+  bool _minimapShown = false;
+  Timer? _minimapTimer;
+
+  /// The magnifier: where the finger is while it shows, and which finger.
+  final ValueNotifier<Offset?> _loupeAt = ValueNotifier<Offset?>(null);
+  int? _loupeFinger;
+  Offset _loupeStart = Offset.zero;
+  bool _loupeArmed = false;
+
+  /// Pointers that went down on the overview, which moves the view rather
+  /// than touching the desktop under it.
+  final Set<int> _overlayPointers = <int>{};
 
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
@@ -354,6 +374,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _reconnectTimer?.cancel();
     _previewTimer?.cancel();
     _chromeTimer?.cancel();
+    _minimapTimer?.cancel();
+    _loupeAt.dispose();
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
@@ -556,6 +578,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final dpr = MediaQuery.devicePixelRatioOf(context);
     setState(() {
       switch (settings.scaling) {
+        case ScalingMode.auto:
+          _viewport.setZoom(_viewport.fitWastesArea ? _viewport.coverZoom : 1);
         case ScalingMode.fit:
           _viewport.setZoom(1);
         case ScalingMode.fill:
@@ -573,6 +597,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ..setMinZoom(z)
             ..setZoom(z);
       }
+    });
+    // Say so when the desktop starts larger than the screen.
+    if (!_viewport.isFitted) _pokeMinimap(const Duration(milliseconds: 2500));
+  }
+
+  /// Shows the overview for a moment after the view moves.
+  void _pokeMinimap([Duration hold = const Duration(milliseconds: 1400)]) {
+    if (!mounted || _viewport.isFitted) return;
+    if (!_minimapShown) setState(() => _minimapShown = true);
+    _minimapTimer?.cancel();
+    _minimapTimer = Timer(hold, () {
+      if (mounted) setState(() => _minimapShown = false);
     });
   }
 
@@ -1021,7 +1057,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final factor = e.scale / _lastPanZoomScale;
     _lastPanZoomScale = e.scale;
     if ((factor - 1).abs() > 0.001) {
+      _userZoomed = true;
       setState(() => _viewport.zoomAt(factor, e.localPosition));
+      _pokeMinimap();
       return;
     }
     _input?.wheel(dy: e.localPanDelta.dy / 40, dx: -e.localPanDelta.dx / 40);
@@ -1063,7 +1101,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         moved.dx.clamp(0, r.width - 1),
         moved.dy.clamp(0, r.height - 1),
       );
-      if (!_viewport.isFitted) _viewport.ensureVisible(_cursor);
+      if (!_viewport.isFitted) {
+        final before = _viewport.origin;
+        _viewport.ensureVisible(_cursor);
+        if (_viewport.origin != before) _pokeMinimap();
+      }
     });
     _input?.moveTo(_cursor);
   }
@@ -1099,7 +1141,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // any other zoomed thing on a phone. Otherwise they scroll the remote,
     // with the content following the fingers.
     if (_touch.mode == TouchMode.direct && !_viewport.isFitted) {
+      _userZoomed = true;
       setState(() => _viewport.panBy(delta));
+      _pokeMinimap();
       return;
     }
     // Natural: content follows the fingers. Otherwise, as a wheel.
@@ -1109,6 +1153,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void pinch(double scale, Offset focal, Offset focalDelta) {
+    _userZoomed = true;
+    _pokeMinimap();
     setState(() {
       _monitorShown = null;
       _viewport
@@ -1118,7 +1164,56 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   @override
-  void longPressArmed() => unawaited(HapticFeedback.mediumImpact());
+  void longPressArmed() {
+    unawaited(HapticFeedback.mediumImpact());
+    _loupeArmed = true;
+    _showLoupe(_loupeLast);
+  }
+
+  // Magnifier ----------------------------------------------------------------
+
+  Offset _loupeLast = Offset.zero;
+
+  /// Pointing directly at a desktop drawn small, the finger hides what it
+  /// aims at; the magnifier shows it once the finger is held or dragged.
+  bool get _loupeWanted =>
+      _touch.mode == TouchMode.direct &&
+      _hasFrame &&
+      _viewport.scale < 1.0 &&
+      AppScope.of(context).settings.magnifier;
+
+  void _showLoupe(Offset at) {
+    if (_loupeFinger == null || !_loupeWanted) return;
+    _loupeAt.value = at;
+  }
+
+  void _loupeDown(PointerDownEvent e) {
+    if (_loupeFinger != null) {
+      // A second finger: a pinch or a scroll, not aiming.
+      _loupeFinger = null;
+      _loupeAt.value = null;
+      return;
+    }
+    _loupeFinger = e.pointer;
+    _loupeStart = e.localPosition;
+    _loupeLast = e.localPosition;
+    _loupeArmed = false;
+  }
+
+  void _loupeMove(PointerMoveEvent e) {
+    if (e.pointer != _loupeFinger) return;
+    _loupeLast = e.localPosition;
+    if (_loupeArmed ||
+        (e.localPosition - _loupeStart).distance > TouchInterpreter.tapSlop) {
+      _showLoupe(e.localPosition);
+    }
+  }
+
+  void _loupeUp(PointerEvent e) {
+    if (e.pointer != _loupeFinger) return;
+    _loupeFinger = null;
+    _loupeAt.value = null;
+  }
 
   @override
   void threeFingerTap() => _toggleSoftKeyboard();
@@ -1453,6 +1548,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   // View ---------------------------------------------------------------------
 
   void _showMonitor(int? index) {
+    _userZoomed = true;
     setState(() {
       _monitorShown = index;
       if (index == null) {
@@ -1464,6 +1560,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   void _toggleZoom() {
+    _userZoomed = true;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     setState(() {
       _monitorShown = null;
@@ -1930,6 +2027,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewport.resize(area: constraints.biggest);
+        // Turning the phone re-decides the default, until the user has
+        // zoomed or panned for themselves.
+        final portrait = constraints.maxHeight > constraints.maxWidth;
+        if (_areaPortrait != null &&
+            portrait != _areaPortrait &&
+            _scalingApplied &&
+            !_userZoomed) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _applyDefaultScaling(),
+          );
+        }
+        _areaPortrait = portrait;
         final shown = _monitorShown;
         // Keep the chosen monitor framed as the window changes size.
         if (shown != null && shown < _monitors.length) {
@@ -1962,29 +2071,39 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             child: Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
+                if (_overlayPointers.contains(e.pointer)) return;
                 if (!_imeFocus.hasFocus) _focus.requestFocus();
                 if (_isTouch(e)) {
+                  _loupeDown(e);
                   _touchDown(e);
                 } else {
                   _mouseButtons(e);
                 }
               },
               onPointerMove: (e) {
+                if (_overlayPointers.contains(e.pointer)) return;
                 if (_isTouch(e)) {
                   _touch.move(e.pointer, e.localPosition);
+                  _loupeMove(e);
                 } else {
                   _mouseMove(e.localPosition);
                 }
               },
               onPointerUp: (e) {
+                if (_overlayPointers.remove(e.pointer)) return;
                 if (_isTouch(e)) {
                   _touch.up(e.pointer);
+                  _loupeUp(e);
                 } else {
                   _mouseButtons(e);
                 }
               },
               onPointerCancel: (e) {
-                if (_isTouch(e)) _touch.cancel(e.pointer);
+                if (_overlayPointers.remove(e.pointer)) return;
+                if (_isTouch(e)) {
+                  _touch.cancel(e.pointer);
+                  _loupeUp(e);
+                }
               },
               onPointerHover: (e) => _mouseMove(e.localPosition),
               onPointerSignal: (e) {
@@ -2022,6 +2141,63 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           position: _mouseAt,
                           // Physical size, like any other pointer on screen.
                           scale: 1 / MediaQuery.devicePixelRatioOf(context),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: ValueListenableBuilder<Offset?>(
+                        valueListenable: _loupeAt,
+                        builder: (context, at, _) => Stack(
+                          children: <Widget>[
+                            if (at != null)
+                              MagnifierLoupe(
+                                desktop: Texture(
+                                  textureId: id,
+                                  filterQuality: FilterQuality.none,
+                                ),
+                                contentRect: _viewport.contentRect,
+                                at: at,
+                                area: constraints.biggest,
+                                scale: _viewport.scale,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_hasFrame && !_viewport.isFitted)
+                      Positioned(
+                        right: Tk.s3,
+                        top: 76,
+                        child: AnimatedOpacity(
+                          opacity: _minimapShown ? 1 : 0,
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : Tk.medium,
+                          curve: Tk.ease,
+                          child: IgnorePointer(
+                            ignoring: !_minimapShown,
+                            child: Listener(
+                              // Its own drags aren't the desktop's.
+                              onPointerDown: (e) {
+                                _overlayPointers.add(e.pointer);
+                                _pokeMinimap();
+                              },
+                              onPointerMove: (_) => _pokeMinimap(),
+                              child: DesktopMinimap(
+                                desktop: Texture(
+                                  textureId: id,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                                view: _viewport,
+                                maxWidth: constraints.maxWidth >= 600
+                                    ? 200
+                                    : 140,
+                                onMove: (p) {
+                                  _userZoomed = true;
+                                  setState(() => _viewport.centerOn(p));
+                                },
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     Positioned(

@@ -51,9 +51,7 @@ void main() {
       );
     });
     testWidgets('grouped ${device.name}', (tester) async {
-      final scope = (await tester.runAsync(
-        () => seededScope(grouped: true),
-      ))!;
+      final scope = (await tester.runAsync(() => seededScope(grouped: true)))!;
       await shot(
         tester,
         'grouped',

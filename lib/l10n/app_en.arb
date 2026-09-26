@@ -1534,5 +1534,10 @@
   "powerShuttingDown": "{host} is shutting down.",
   "@powerShuttingDown": {"placeholders": {"host": {"type": "String"}}},
   "powerFailed": "{host} didn't accept the request.",
-  "@powerFailed": {"placeholders": {"host": {"type": "String"}}}
+  "@powerFailed": {"placeholders": {"host": {"type": "String"}}},
+  "settingsScalingAuto": "Automatic",
+  "settingsScalingAutoBody": "Fits the window, or fills an upright phone with a wide desktop; pan to see the rest.",
+  "settingsMagnifier": "Magnifier",
+  "settingsMagnifierBody": "A close-up under your finger while you hold or drag, for small buttons and text.",
+  "sessionMinimap": "Desktop overview; drag to move around"
 }

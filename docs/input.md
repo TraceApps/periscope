@@ -25,6 +25,12 @@ drag, or long press then slide; in **Direct**, just drag.
 
 **Pointer Speed** and **Natural Scrolling** tune the trackpad.
 
+In **Direct** mode on a desktop drawn small, holding or dragging a finger
+shows a **magnifier** above it with a crosshair on the exact spot, since a
+fingertip covers what it's aiming at. Turn it off with **Magnifier**
+(Settings > Touch and Input). When a desktop is zoomed in, two fingers pan
+it instead of scrolling.
+
 ## The on-screen keyboard
 
 Type normally; text reaches the remote as key presses in the remote's

@@ -15,6 +15,10 @@ enum HostSort { recent, name, status, added }
 
 /// How a remote desktop fills the window by default.
 enum ScalingMode {
+  /// Fit, except where fitting leaves most of the screen empty (a wide
+  /// desktop on an upright phone): then fill, and pan to see the rest.
+  auto,
+
   /// The whole desktop, letterboxed.
   fit,
 
@@ -232,7 +236,7 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setMicrophone(bool v) => _set('microphone', v, microphone);
 
   ScalingMode get scaling =>
-      _enum('scaling', ScalingMode.values, ScalingMode.fit);
+      _enum('scaling', ScalingMode.values, ScalingMode.auto);
   Future<void> setScaling(ScalingMode v) =>
       _set('scaling', v.name, scaling.name);
 
@@ -259,6 +263,11 @@ class SettingsStore extends ChangeNotifier {
       _set('touchMode', v.name, touchMode.name);
 
   /// Trackpad cursor speed, 0.5 to 2.
+  /// A magnifier under the finger while pointing directly at a desktop too
+  /// small to aim at.
+  bool get magnifier => _get('magnifier', true);
+  Future<void> setMagnifier(bool v) => _set('magnifier', v, magnifier);
+
   double get pointerSpeed => _get('pointerSpeed', 1.0).clamp(0.5, 2.0);
   Future<void> setPointerSpeed(double v) =>
       _set('pointerSpeed', v, pointerSpeed);

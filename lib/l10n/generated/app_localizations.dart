@@ -5223,6 +5223,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{host} didn\'t accept the request.'**
   String powerFailed(String host);
+
+  /// No description provided for @settingsScalingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get settingsScalingAuto;
+
+  /// No description provided for @settingsScalingAutoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Fits the window, or fills an upright phone with a wide desktop; drag to see the rest.'**
+  String get settingsScalingAutoBody;
+
+  /// No description provided for @settingsMagnifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnifier'**
+  String get settingsMagnifier;
+
+  /// No description provided for @settingsMagnifierBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A close-up under your finger while you hold or drag, for small buttons and text.'**
+  String get settingsMagnifierBody;
+
+  /// No description provided for @sessionMinimap.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop overview; drag to move around'**
+  String get sessionMinimap;
 }
 
 class _AppLocalizationsDelegate
