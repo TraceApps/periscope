@@ -31,7 +31,8 @@ stays smooth and sharp even over mobile data.
   Windows PCs send, is decoded by the phone's video hardware instead of its
   processor, which saves battery and heat. Periscope compares the first
   frames against its own decoder and only switches when they match and
-  arrive on time. KDE's krdp sends RemoteFX instead, so it isn't used there.
+  arrive on time. KDE's krdp sends H.264 too (encoded on the PC's graphics
+  card where it can), as do most Windows PCs and GNOME.
 - **Performance** (in the toolbar's **...** menu) shows how the session is
   doing: frames a second with a half-minute trace, bandwidth, the network's
   round trip (Android and Linux), the codec and the desktop's size. It

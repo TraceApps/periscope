@@ -16,7 +16,10 @@ void main() {
         scope: scope,
         device: device,
       );
+      // Long-press opens the host's actions; Edit is one of them.
       await tester.longPress(find.text('Office Desktop').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit').last);
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),

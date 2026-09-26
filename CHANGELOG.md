@@ -6,7 +6,7 @@
 
 ### Added
 
-- **Hardware video decoding on Android:** H.264 from a remote desktop (most Windows PCs, and GNOME's server) is decoded by the phone's video hardware, for less battery and heat in long sessions. Periscope checks the first frames against its own decoder and switches only when every picture matches and arrives on time; otherwise it keeps decoding on the processor. Settings, Remote Desktop, **Hardware Video Decoding**, and **Show Performance** says "hardware" while it's in use.
+- **Hardware video decoding on Android:** H.264 from a remote desktop (KDE's krdp, most Windows PCs and GNOME) is decoded by the phone's video hardware, for less battery and heat in long sessions. Periscope checks the first frames against its own decoder and switches only when every picture matches and arrives on time; otherwise it keeps decoding on the processor. Settings, Remote Desktop, **Hardware Video Decoding**, and **Show Performance** says "hardware" while it's in use.
 
 ### Changed
 

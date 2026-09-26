@@ -520,7 +520,7 @@
   "editorSectionProtocol": "Protocol",
   "editorProtocolSshBody": "Terminal, files and tunnels",
   "editorProtocolSftpBody": "Files only, over SSH",
-  "editorProtocolRdpBody": "Windows and KDE desktops",
+  "editorProtocolRdpBody": "Windows and Linux desktops",
   "editorProtocolVncBody": "Any shared screen",
   "editorSectionConnection": "Connection",
   "editorName": "Name",

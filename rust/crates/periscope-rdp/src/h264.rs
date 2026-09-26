@@ -202,6 +202,35 @@ pub struct AnyFramingDecoder {
     frame: i64,
     annex_b: Vec<u8>,
     counters: Option<Arc<LinkCounters>>,
+    timing: Timing,
+}
+
+/// Where each frame's time goes, logged now and then for Diagnostics.
+#[derive(Default)]
+struct Timing {
+    frames: u32,
+    decode: std::time::Duration,
+    convert: std::time::Duration,
+}
+
+impl Timing {
+    const EVERY: u32 = 240;
+
+    fn add(&mut self, how: &str, decode: std::time::Duration, convert: std::time::Duration) {
+        self.frames += 1;
+        self.decode += decode;
+        self.convert += convert;
+        if self.frames >= Self::EVERY {
+            let per = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / f64::from(self.frames);
+            tracing::info!(
+                "H.264 {how}: {} frames, decode {:.1} ms, convert {:.1} ms on average",
+                self.frames,
+                per(self.decode),
+                per(self.convert)
+            );
+            *self = Self::default();
+        }
+    }
 }
 
 impl AnyFramingDecoder {
@@ -212,6 +241,7 @@ impl AnyFramingDecoder {
             frame: 0,
             annex_b: Vec::new(),
             counters: None,
+            timing: Timing::default(),
         })
     }
 
@@ -253,6 +283,7 @@ impl AnyFramingDecoder {
             frame: 0,
             annex_b: Vec::new(),
             counters: None,
+            timing: Timing::default(),
         })
     }
 
@@ -300,7 +331,11 @@ impl H264Decoder for AnyFramingDecoder {
         );
         let (mode, result) = match mode {
             Mode::Software(mut sw) => {
+                let started = std::time::Instant::now();
                 let r = sw.decode(avc);
+                // OpenH264 converts as it decodes; the whole of it counts.
+                self.timing
+                    .add("software", started.elapsed(), std::time::Duration::ZERO);
                 (Mode::Software(sw), r)
             }
             Mode::Probing {
@@ -371,35 +406,43 @@ impl H264Decoder for AnyFramingDecoder {
                 mut hw,
                 layout,
                 mut missed,
-            } => match hw
-                .decode(&self.annex_b, pts)
-                .and_then(|p| to_rgba(&p, layout))
-            {
-                Some(frame) => (
-                    Mode::Hardware {
-                        hw,
-                        layout,
-                        missed: 0,
-                    },
-                    Ok(frame),
-                ),
-                None => {
-                    missed += 1;
-                    let error = Err(DecoderError::msg("hardware decoder returned no picture"));
-                    if missed >= MISSES_TO_GIVE_UP {
-                        // Back to the CPU. It joins mid-stream, so the
-                        // picture may be wrong until the next key frame.
-                        tracing::warn!("H.264: {} stopped answering; back to OpenH264", hw.name());
-                        self.set_hardware(false);
-                        match OpenH264Decoder::new() {
-                            Ok(sw) => (Mode::Software(sw), error),
-                            Err(e) => (Mode::Hardware { hw, layout, missed }, Err(e)),
+            } => {
+                let started = std::time::Instant::now();
+                let picture = hw.decode(&self.annex_b, pts);
+                let decoded = started.elapsed();
+                let frame = picture.and_then(|p| to_rgba(&p, layout));
+                self.timing
+                    .add("hardware", decoded, started.elapsed() - decoded);
+                match frame {
+                    Some(frame) => (
+                        Mode::Hardware {
+                            hw,
+                            layout,
+                            missed: 0,
+                        },
+                        Ok(frame),
+                    ),
+                    None => {
+                        missed += 1;
+                        let error = Err(DecoderError::msg("hardware decoder returned no picture"));
+                        if missed >= MISSES_TO_GIVE_UP {
+                            // Back to the CPU. It joins mid-stream, so the
+                            // picture may be wrong until the next key frame.
+                            tracing::warn!(
+                                "H.264: {} stopped answering; back to OpenH264",
+                                hw.name()
+                            );
+                            self.set_hardware(false);
+                            match OpenH264Decoder::new() {
+                                Ok(sw) => (Mode::Software(sw), error),
+                                Err(e) => (Mode::Hardware { hw, layout, missed }, Err(e)),
+                            }
+                        } else {
+                            (Mode::Hardware { hw, layout, missed }, error)
                         }
-                    } else {
-                        (Mode::Hardware { hw, layout, missed }, error)
                     }
                 }
-            },
+            }
         };
         self.mode = mode;
         result

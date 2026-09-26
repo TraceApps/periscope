@@ -15,10 +15,10 @@
 //!    compares a cleartext password out of the FreeRDP settings, which NLA
 //!    never supplies, while most Windows hosts expect NLA. Guessing wrong
 //!    looks like an instant unexplained disconnect.
-//! 4. **The codec that matters first is RemoteFX Progressive, not H.264.**
-//!    krdp only picks AVC when the client advertises it, and IronRDP ships a
-//!    complete Progressive decoder, so no external decoder is needed to talk
-//!    to KDE hosts.
+//! 4. **krdp sends H.264 when the client offers it**, encoded on the PC's
+//!    graphics card through VAAPI, and RemoteFX Progressive otherwise. Both
+//!    are decoded here: Progressive by IronRDP, H.264 by OpenH264 or the
+//!    phone's hardware (see h264.rs).
 
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::Arc;
@@ -751,6 +751,8 @@ where
     // this tracks the image rather than trusting the negotiated value.
     let mut presented_size = (width, height);
     let mut meter = Meter::new();
+    // For Diagnostics: the time spent handing pictures to the screen.
+    let (mut drawn, mut draws) = (Duration::ZERO, 0u32);
 
     loop {
         let tcp = framed.get_inner().0.get_ref().get_ref();
@@ -781,9 +783,19 @@ where
                     height: size.1,
                 });
             }
+            let drawing = std::time::Instant::now();
             present(&image, &sink);
             sink.commit();
             meter.presented();
+            drawn += drawing.elapsed();
+            draws += 1;
+            if draws >= 240 {
+                tracing::info!(
+                    "drawing: {:.1} ms a frame on average",
+                    drawn.as_secs_f64() * 1000.0 / f64::from(draws)
+                );
+                (drawn, draws) = (Duration::ZERO, 0);
+            }
             last_commit = std::time::Instant::now();
             dirty = false;
             if !announced_first_frame {

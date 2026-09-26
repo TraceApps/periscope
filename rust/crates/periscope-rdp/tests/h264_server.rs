@@ -9,7 +9,7 @@
 //! streams a moving 1280x720 test pattern as AVC420 at 30 frames a second:
 //! color bars, a sweeping gradient, a bouncing square and a frame counter,
 //! so a frame shown late, out of order or in the wrong colors is plain to
-//! see. KDE's krdp sends RemoteFX Progressive, so it can't test this.
+//! see, and without needing a login to a real desktop.
 
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{Arc, Mutex};
