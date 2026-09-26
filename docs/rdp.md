@@ -1,9 +1,13 @@
 # Remote Desktop (RDP)
 
 RDP reaches **Windows** (Pro, Enterprise and Server editions have the
-server built in) and **Linux with KDE Plasma**, whose built-in Remote Desktop
-(krdp) speaks RDP too. Periscope uses H.264 and RemoteFX, so the desktop
-stays smooth and sharp even over mobile data.
+server built in) and **Linux**: GNOME and KDE Plasma both have a Remote
+Desktop server built in, and **xrdp** adds one to almost any other desktop.
+Periscope uses H.264 and RemoteFX, so the desktop stays smooth and sharp
+even over mobile data.
+
+Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
+(krdp) doesn't send sound yet.
 
 ## Signing in
 
