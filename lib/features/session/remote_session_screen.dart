@@ -728,6 +728,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         sharedFolderPath: rdpExtras?.folder,
         sharedFolderName: rdpExtras?.folder == null ? null : transferDriveName,
         microphone: rdpExtras?.microphone ?? false,
+        hardwareDecode: scope.settings.hardwareDecode,
         gatewayEndpoint: rdpExtras?.gateway,
         gatewayUsername: rdpExtras?.gatewayUsername,
         gatewayPassword: rdpExtras?.gatewayPassword,

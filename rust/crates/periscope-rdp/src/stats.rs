@@ -12,6 +12,8 @@ pub use periscope_core::LinkStats;
 pub(crate) struct LinkCounters {
     pub(crate) bytes: AtomicU64,
     codec: AtomicU8,
+    /// H.264 is being decoded by the device's video hardware.
+    hardware: std::sync::atomic::AtomicBool,
 }
 
 /// The codecs a session can report, by the number [LinkCounters] keeps.
@@ -53,8 +55,17 @@ impl LinkCounters {
             .compare_exchange(0, 9, Ordering::Relaxed, Ordering::Relaxed);
     }
 
+    pub(crate) fn set_hardware(&self, on: bool) {
+        self.hardware.store(on, Ordering::Relaxed);
+    }
+
     fn codec(&self) -> Option<&'static str> {
-        match self.codec.load(Ordering::Relaxed) {
+        let n = self.codec.load(Ordering::Relaxed);
+        // H.264, and the hardware is doing it.
+        if n == 3 && self.hardware.load(Ordering::Relaxed) {
+            return Some("H.264 (AVC420, hardware)");
+        }
+        match n {
             0 => None,
             n => CODECS.get(usize::from(n) - 1).copied(),
         }
@@ -160,7 +171,9 @@ mod tests {
         m.since -= Duration::from_secs(2);
         c.bytes.store(250_000, Ordering::Relaxed);
         m.presented();
-        let s = m.tick(&c, || Some(Duration::from_millis(12)), (800, 600)).unwrap();
+        let s = m
+            .tick(&c, || Some(Duration::from_millis(12)), (800, 600))
+            .unwrap();
         assert!((s.fps - 1.0).abs() < 0.05, "{}", s.fps);
         assert!(s.kbps.abs_diff(1000) < 20, "{}", s.kbps);
         assert_eq!(s.rtt_ms, Some(12));

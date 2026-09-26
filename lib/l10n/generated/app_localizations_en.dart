@@ -3216,4 +3216,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsType => 'Type';
+
+  @override
+  String get settingsHardwareDecode => 'Hardware Video Decoding';
+
+  @override
+  String get settingsHardwareDecodeBody =>
+      'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.';
 }

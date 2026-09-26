@@ -1,4 +1,5 @@
-//! H.264 in whichever framing the server sends.
+//! H.264 decoding: in whichever framing the server sends, and on the
+//! device's own video hardware where it has some and it can be trusted.
 //!
 //! IronRDP's decoder expects each NAL unit behind a four-byte length (the
 //! AVC form) and converts that to start codes for OpenH264. FreeRDP-based
@@ -6,17 +7,23 @@
 //! encoder produced it. Read as lengths, `00 00 00 01` is a one-byte unit
 //! followed by garbage, the frame decodes to nothing, and the session ends
 //! with a PDU error before the first picture. This accepts both.
+//!
+//! On Android, a phone's hardware decoder (MediaCodec) does the work that
+//! OpenH264 does on the CPU, for a fraction of the battery and heat. It is
+//! not taken on trust: for the first frames both decode, and the hardware
+//! is used only once its pictures match OpenH264's and arrive on time.
+//! Decoders differ in how they lay out their output, and some hold frames
+//! back, which in a remote desktop would leave the screen a frame behind.
+//! Any doubt, and the session stays on OpenH264.
 
-use ironrdp_egfx::decode::{DecodedFrame, DecoderResult, H264Decoder, OpenH264Decoder};
-use ironrdp_egfx::pdu::annex_b_to_avc;
+use std::sync::Arc;
 
-pub struct AnyFramingDecoder(OpenH264Decoder);
+use ironrdp_egfx::decode::{
+    DecodedFrame, DecoderError, DecoderResult, H264Decoder, OpenH264Decoder,
+};
+use ironrdp_egfx::pdu::{annex_b_to_avc, avc_to_annex_b_into};
 
-impl AnyFramingDecoder {
-    pub fn new() -> DecoderResult<Self> {
-        OpenH264Decoder::new().map(Self)
-    }
-}
+use crate::stats::LinkCounters;
 
 /// Starts with a start code. A length-prefixed stream beginning the same
 /// way would describe a one-byte NAL unit, which no encoder produces.
@@ -24,16 +31,586 @@ pub fn is_annex_b(data: &[u8]) -> bool {
     data.starts_with(&[0, 0, 0, 1]) || data.starts_with(&[0, 0, 1])
 }
 
+/// A picture as a hardware decoder hands it over: YUV 4:2:0 in one buffer.
+pub(crate) struct HwPicture {
+    pub data: Vec<u8>,
+    /// The visible size.
+    pub width: u32,
+    pub height: u32,
+    /// Bytes per luma row, and luma rows before the chroma starts.
+    pub stride: u32,
+    pub slice_height: u32,
+    pub format: HwFormat,
+}
+
+/// What the decoder says its output is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    not(target_os = "android"),
+    allow(dead_code, reason = "made by the Android decoder")
+)]
+pub(crate) enum HwFormat {
+    Planar,
+    SemiPlanar,
+    /// "Flexible": 4:2:0, but the layout isn't said. Worked out by
+    /// comparing against OpenH264.
+    Flexible,
+}
+
+/// How the chroma of a [HwPicture] is laid out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Layout {
+    I420,
+    Nv12,
+    Nv21,
+}
+
+impl HwFormat {
+    fn candidates(self) -> &'static [Layout] {
+        match self {
+            Self::Planar => &[Layout::I420],
+            Self::SemiPlanar => &[Layout::Nv12],
+            Self::Flexible => &[Layout::Nv12, Layout::I420, Layout::Nv21],
+        }
+    }
+}
+
+/// A hardware decoder, one access unit at a time.
+pub(crate) trait HwDecoder: Send {
+    fn name(&self) -> &str;
+
+    /// Decodes one Annex B access unit tagged [pts], and returns its picture
+    /// if it came out in time. A picture for an earlier unit, or none at
+    /// all, is a decoder holding frames back.
+    fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture>;
+}
+
+/// MS-RDPEGFX AVC420 is full-range BT.709, whatever a decoder assumes.
+const RANGE: yuv::YuvRange = yuv::YuvRange::Full;
+const MATRIX: yuv::YuvStandardMatrix = yuv::YuvStandardMatrix::Bt709;
+
+/// Converts [pic] to RGBA as [layout], or None when its buffer is too
+/// small to be laid out that way.
+pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
+    let (w, h) = (pic.width & !1, pic.height & !1);
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let stride = pic.stride.max(w) as usize;
+    let slice = pic.slice_height.max(h) as usize;
+    let (wu, hu) = (w as usize, h as usize);
+    let y_len = stride * slice;
+    let data = &pic.data;
+    // The last row of each plane need not be padded out to the stride.
+    let needed = |start: usize, row: usize, rows: usize, used: usize| {
+        start + row * rows.saturating_sub(1) + used
+    };
+    let mut rgba = vec![0u8; wu * hu * 4];
+    let ok = match layout {
+        Layout::I420 => {
+            let c_stride = stride / 2;
+            let u_start = y_len;
+            let v_start = u_start + c_stride * (slice / 2);
+            if data.len() < needed(v_start, c_stride, hu / 2, wu / 2) {
+                return None;
+            }
+            let image = yuv::YuvPlanarImage {
+                y_plane: &data[..u_start],
+                y_stride: stride as u32,
+                u_plane: &data[u_start..v_start],
+                u_stride: c_stride as u32,
+                v_plane: &data[v_start..],
+                v_stride: c_stride as u32,
+                width: w,
+                height: h,
+            };
+            yuv::yuv420_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX).is_ok()
+        }
+        Layout::Nv12 | Layout::Nv21 => {
+            if data.len() < needed(y_len, stride, hu / 2, wu) {
+                return None;
+            }
+            let image = yuv::YuvBiPlanarImage {
+                y_plane: &data[..y_len],
+                y_stride: stride as u32,
+                uv_plane: &data[y_len..],
+                uv_stride: stride as u32,
+                width: w,
+                height: h,
+            };
+            let mode = yuv::YuvConversionMode::default();
+            if layout == Layout::Nv12 {
+                yuv::yuv_nv12_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX, mode).is_ok()
+            } else {
+                yuv::yuv_nv21_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX, mode).is_ok()
+            }
+        }
+    };
+    ok.then(|| DecodedFrame::new(rgba, w, h))
+}
+
+/// Whether two decodes of the same frame look the same: the average
+/// difference over a grid of samples, within what two correct decoders'
+/// rounding can account for.
+pub(crate) fn similar(a: &DecodedFrame, b: &DecodedFrame) -> bool {
+    let (w, h) = (a.width().min(b.width()), a.height().min(b.height()));
+    if w < 16 || h < 16 {
+        return false;
+    }
+    let (ad, bd) = (a.data(), b.data());
+    let (aw, bw) = (a.width() as usize * 4, b.width() as usize * 4);
+    let mut total = 0u64;
+    let mut count = 0u64;
+    for gy in 0..32u32 {
+        for gx in 0..48u32 {
+            let x = (gx * (w - 1) / 47) as usize;
+            let y = (gy * (h - 1) / 31) as usize;
+            for c in 0..3 {
+                let pa = ad[y * aw + x * 4 + c];
+                let pb = bd[y * bw + x * 4 + c];
+                total += u64::from(pa.abs_diff(pb));
+                count += 1;
+            }
+        }
+    }
+    total / count.max(1) <= 6
+}
+
+/// Agreeing frames needed before the hardware takes over, and misses
+/// (late, missing or different pictures) that rule it out.
+const AGREE_TO_SWITCH: u32 = 6;
+const MISSES_TO_GIVE_UP: u32 = 3;
+
+enum Mode {
+    Software(OpenH264Decoder),
+    Probing {
+        sw: OpenH264Decoder,
+        hw: Box<dyn HwDecoder>,
+        layout: Option<Layout>,
+        agreed: u32,
+        missed: u32,
+    },
+    Hardware {
+        hw: Box<dyn HwDecoder>,
+        layout: Layout,
+        missed: u32,
+    },
+}
+
+pub struct AnyFramingDecoder {
+    mode: Mode,
+    frame: i64,
+    annex_b: Vec<u8>,
+    counters: Option<Arc<LinkCounters>>,
+}
+
+impl AnyFramingDecoder {
+    /// OpenH264 alone.
+    pub fn new() -> DecoderResult<Self> {
+        Ok(Self {
+            mode: Mode::Software(OpenH264Decoder::new()?),
+            frame: 0,
+            annex_b: Vec::new(),
+            counters: None,
+        })
+    }
+
+    /// With the device's hardware decoder on trial, when it has one and
+    /// [hardware] allows it.
+    pub(crate) fn with_hardware(
+        hardware: bool,
+        counters: Arc<LinkCounters>,
+    ) -> DecoderResult<Self> {
+        let mut decoder = Self::new()?;
+        decoder.counters = Some(counters);
+        if hardware
+            && let Some(hw) = platform_decoder()
+            && let Mode::Software(sw) =
+                std::mem::replace(&mut decoder.mode, Mode::Software(OpenH264Decoder::new()?))
+        {
+            tracing::info!("H.264: trying hardware decoder {}", hw.name());
+            decoder.mode = Mode::Probing {
+                sw,
+                hw,
+                layout: None,
+                agreed: 0,
+                missed: 0,
+            };
+        }
+        Ok(decoder)
+    }
+
+    #[cfg(test)]
+    fn with_decoder(hw: Box<dyn HwDecoder>) -> DecoderResult<Self> {
+        Ok(Self {
+            mode: Mode::Probing {
+                sw: OpenH264Decoder::new()?,
+                hw,
+                layout: None,
+                agreed: 0,
+                missed: 0,
+            },
+            frame: 0,
+            annex_b: Vec::new(),
+            counters: None,
+        })
+    }
+
+    /// Whether the hardware has taken over.
+    pub fn on_hardware(&self) -> bool {
+        matches!(self.mode, Mode::Hardware { .. })
+    }
+
+    fn set_hardware(&self, on: bool) {
+        if let Some(c) = &self.counters {
+            c.set_hardware(on);
+        }
+    }
+}
+
 impl H264Decoder for AnyFramingDecoder {
     fn decode(&mut self, data: &[u8]) -> DecoderResult<DecodedFrame> {
-        if is_annex_b(data) {
-            self.0.decode(&annex_b_to_avc(data))
+        let pts = self.frame;
+        self.frame += 1;
+        // OpenH264 takes the length-prefixed form; hardware, start codes.
+        let avc_owned;
+        let avc: &[u8] = if is_annex_b(data) {
+            avc_owned = annex_b_to_avc(data);
+            &avc_owned
         } else {
-            self.0.decode(data)
+            data
+        };
+        let needs_annex_b = !matches!(self.mode, Mode::Software(_));
+        if needs_annex_b {
+            if is_annex_b(data) {
+                self.annex_b.clear();
+                self.annex_b.extend_from_slice(data);
+            } else {
+                avc_to_annex_b_into(data, &mut self.annex_b);
+            }
         }
+
+        let mode = std::mem::replace(
+            &mut self.mode,
+            Mode::Hardware {
+                hw: Box::new(NoDecoder),
+                layout: Layout::I420,
+                missed: 0,
+            },
+        );
+        let (mode, result) = match mode {
+            Mode::Software(mut sw) => {
+                let r = sw.decode(avc);
+                (Mode::Software(sw), r)
+            }
+            Mode::Probing {
+                mut sw,
+                mut hw,
+                mut layout,
+                mut agreed,
+                mut missed,
+            } => {
+                let reference = sw.decode(avc);
+                if let Ok(frame) = &reference {
+                    match hw.decode(&self.annex_b, pts) {
+                        Some(pic) => {
+                            let found = pic
+                                .format
+                                .candidates()
+                                .iter()
+                                .copied()
+                                .filter(|l| layout.is_none_or(|known| known == *l))
+                                .find(|l| to_rgba(&pic, *l).is_some_and(|f| similar(&f, frame)));
+                            match found {
+                                Some(l) => {
+                                    layout = Some(l);
+                                    agreed += 1;
+                                }
+                                None => {
+                                    missed += 1;
+                                    tracing::info!(
+                                        "H.264: hardware picture {pts} differs from OpenH264's ({:?})",
+                                        pic.format
+                                    );
+                                }
+                            }
+                        }
+                        None => {
+                            missed += 1;
+                            tracing::info!("H.264: hardware picture {pts} came late or not at all");
+                        }
+                    }
+                }
+                let next = if missed >= MISSES_TO_GIVE_UP {
+                    tracing::info!(
+                        "H.264: staying on OpenH264; {} isn't reliable here",
+                        hw.name()
+                    );
+                    Mode::Software(sw)
+                } else if agreed >= AGREE_TO_SWITCH {
+                    let layout = layout.unwrap_or(Layout::I420);
+                    tracing::info!("H.264: hardware decoder {} in use ({layout:?})", hw.name());
+                    self.set_hardware(true);
+                    Mode::Hardware {
+                        hw,
+                        layout,
+                        missed: 0,
+                    }
+                } else {
+                    Mode::Probing {
+                        sw,
+                        hw,
+                        layout,
+                        agreed,
+                        missed,
+                    }
+                };
+                (next, reference)
+            }
+            Mode::Hardware {
+                mut hw,
+                layout,
+                mut missed,
+            } => match hw
+                .decode(&self.annex_b, pts)
+                .and_then(|p| to_rgba(&p, layout))
+            {
+                Some(frame) => (
+                    Mode::Hardware {
+                        hw,
+                        layout,
+                        missed: 0,
+                    },
+                    Ok(frame),
+                ),
+                None => {
+                    missed += 1;
+                    let error = Err(DecoderError::msg("hardware decoder returned no picture"));
+                    if missed >= MISSES_TO_GIVE_UP {
+                        // Back to the CPU. It joins mid-stream, so the
+                        // picture may be wrong until the next key frame.
+                        tracing::warn!("H.264: {} stopped answering; back to OpenH264", hw.name());
+                        self.set_hardware(false);
+                        match OpenH264Decoder::new() {
+                            Ok(sw) => (Mode::Software(sw), error),
+                            Err(e) => (Mode::Hardware { hw, layout, missed }, Err(e)),
+                        }
+                    } else {
+                        (Mode::Hardware { hw, layout, missed }, error)
+                    }
+                }
+            },
+        };
+        self.mode = mode;
+        result
     }
 
     fn reset(&mut self) {
-        self.0.reset();
+        // A new stream: whatever decoder is in use starts over.
+        if let Mode::Software(sw) | Mode::Probing { sw, .. } = &mut self.mode {
+            sw.reset();
+        }
+    }
+}
+
+/// Stands in while a decode swaps modes; never decodes anything.
+struct NoDecoder;
+
+impl HwDecoder for NoDecoder {
+    fn name(&self) -> &str {
+        "none"
+    }
+
+    fn decode(&mut self, _: &[u8], _: i64) -> Option<HwPicture> {
+        None
+    }
+}
+
+#[cfg(target_os = "android")]
+fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
+    match crate::h264_android::MediaCodecDecoder::new() {
+        Ok(d) => Some(Box::new(d)),
+        Err(e) => {
+            tracing::info!("H.264: no hardware decoder: {e}");
+            None
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn platform_decoder() -> Option<Box<dyn HwDecoder>> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ironrdp_egfx::encode::{EncodeFrame, H264Encoder, OpenH264Encoder};
+
+    /// A moving pattern, so frames differ.
+    fn picture(i: u32, w: u32, h: u32) -> Vec<u8> {
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let o = ((y * w + x) * 4) as usize;
+                rgba[o] = ((x + i * 7) % 256) as u8;
+                rgba[o + 1] = ((y * 2 + i * 3) % 256) as u8;
+                rgba[o + 2] = (((x / 16 + y / 16 + i) % 2) * 200) as u8;
+                rgba[o + 3] = 255;
+            }
+        }
+        rgba
+    }
+
+    fn stream(frames: u32) -> Vec<Vec<u8>> {
+        let mut enc = OpenH264Encoder::new().unwrap();
+        (0..frames)
+            .map(|i| {
+                let data = picture(i, 320, 240);
+                enc.encode(EncodeFrame {
+                    data: &data,
+                    width: 320,
+                    height: 240,
+                })
+                .unwrap()
+            })
+            .collect()
+    }
+
+    /// Decodes with OpenH264 and hands out the YUV as a hardware decoder
+    /// would: in [layout], [late] frames behind.
+    struct Fake {
+        sw: openh264::decoder::Decoder,
+        layout: Layout,
+        format: HwFormat,
+        late: usize,
+        queue: std::collections::VecDeque<(i64, HwPicture)>,
+    }
+
+    impl Fake {
+        fn new(layout: Layout, format: HwFormat, late: usize) -> Self {
+            Self {
+                sw: openh264::decoder::Decoder::new().unwrap(),
+                layout,
+                format,
+                late,
+                queue: Default::default(),
+            }
+        }
+    }
+
+    impl HwDecoder for Fake {
+        fn name(&self) -> &str {
+            "fake"
+        }
+
+        fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture> {
+            use openh264::formats::YUVSource;
+            let yuv = self.sw.decode(annex_b).ok()??;
+            let (w, h) = yuv.dimensions();
+            let (ys, us, vs) = yuv.strides();
+            let mut data = Vec::new();
+            for r in 0..h {
+                data.extend_from_slice(&yuv.y()[r * ys..r * ys + w]);
+            }
+            match self.layout {
+                Layout::I420 => {
+                    for r in 0..h / 2 {
+                        data.extend_from_slice(&yuv.u()[r * us..r * us + w / 2]);
+                    }
+                    for r in 0..h / 2 {
+                        data.extend_from_slice(&yuv.v()[r * vs..r * vs + w / 2]);
+                    }
+                }
+                Layout::Nv12 | Layout::Nv21 => {
+                    for r in 0..h / 2 {
+                        for c in 0..w / 2 {
+                            let (u, v) = (yuv.u()[r * us + c], yuv.v()[r * vs + c]);
+                            if self.layout == Layout::Nv12 {
+                                data.extend_from_slice(&[u, v]);
+                            } else {
+                                data.extend_from_slice(&[v, u]);
+                            }
+                        }
+                    }
+                }
+            }
+            self.queue.push_back((
+                pts,
+                HwPicture {
+                    data,
+                    width: w as u32,
+                    height: h as u32,
+                    stride: w as u32,
+                    slice_height: h as u32,
+                    format: self.format,
+                },
+            ));
+            if self.queue.len() > self.late {
+                let (p, pic) = self.queue.pop_front()?;
+                (p == pts).then_some(pic)
+            } else {
+                None
+            }
+        }
+    }
+
+    #[test]
+    fn a_hardware_decoder_that_keeps_up_takes_over() {
+        for layout in [Layout::Nv12, Layout::I420, Layout::Nv21] {
+            let mut d =
+                AnyFramingDecoder::with_decoder(Box::new(Fake::new(layout, HwFormat::Flexible, 0)))
+                    .unwrap();
+            for unit in stream(12) {
+                let frame = d.decode(&unit).unwrap();
+                assert_eq!((frame.width(), frame.height()), (320, 240));
+            }
+            assert!(d.on_hardware(), "{layout:?}");
+            if let Mode::Hardware { layout: found, .. } = &d.mode {
+                assert_eq!(*found, layout);
+            }
+        }
+    }
+
+    #[test]
+    fn a_decoder_that_holds_frames_back_is_not_used() {
+        let mut d = AnyFramingDecoder::with_decoder(Box::new(Fake::new(
+            Layout::Nv12,
+            HwFormat::SemiPlanar,
+            1,
+        )))
+        .unwrap();
+        for unit in stream(12) {
+            d.decode(&unit).unwrap();
+        }
+        assert!(!d.on_hardware());
+        assert!(matches!(d.mode, Mode::Software(_)));
+    }
+
+    #[test]
+    fn a_decoder_whose_pictures_differ_is_not_used() {
+        // Says semi-planar, delivers planar: the colors come out wrong.
+        let mut d = AnyFramingDecoder::with_decoder(Box::new(Fake::new(
+            Layout::I420,
+            HwFormat::SemiPlanar,
+            0,
+        )))
+        .unwrap();
+        for unit in stream(12) {
+            d.decode(&unit).unwrap();
+        }
+        assert!(matches!(d.mode, Mode::Software(_)));
+    }
+
+    #[test]
+    fn hardware_pictures_convert_like_openh264s() {
+        let units = stream(1);
+        let mut sw = AnyFramingDecoder::new().unwrap();
+        let reference = sw.decode(&units[0]).unwrap();
+        let mut fake = Fake::new(Layout::Nv12, HwFormat::SemiPlanar, 0);
+        let pic = fake.decode(&units[0], 0).unwrap();
+        let frame = to_rgba(&pic, Layout::Nv12).unwrap();
+        assert!(similar(&frame, &reference));
+        assert!(!similar(&to_rgba(&pic, Layout::Nv21).unwrap(), &reference));
     }
 }

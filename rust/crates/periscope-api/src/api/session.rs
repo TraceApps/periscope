@@ -58,6 +58,8 @@ pub struct SessionRequest {
     pub shared_folder_name: Option<String>,
     /// Send this device's microphone to the remote.
     pub microphone: bool,
+    /// Let the device's video hardware decode H.264 where it can.
+    pub hardware_decode: bool,
     /// A Remote Desktop Gateway to go through: host, with a port if not 443.
     pub gateway_endpoint: Option<String>,
     pub gateway_username: Option<String>,
@@ -84,6 +86,7 @@ impl std::fmt::Debug for SessionRequest {
             .field("shared_folder_path", &self.shared_folder_path)
             .field("shared_folder_name", &self.shared_folder_name)
             .field("microphone", &self.microphone)
+            .field("hardware_decode", &self.hardware_decode)
             .field("gateway_endpoint", &self.gateway_endpoint)
             .field("gateway_username", &self.gateway_username)
             .field("gateway_password", &"<redacted>")
@@ -139,6 +142,7 @@ impl SessionRequest {
                 _ => None,
             },
             microphone: self.microphone,
+            hardware_decode: self.hardware_decode,
             gateway: match &self.gateway_endpoint {
                 Some(endpoint) if !endpoint.trim().is_empty() => Some(Gateway {
                     endpoint: endpoint.trim().to_owned(),
@@ -366,6 +370,7 @@ mod tests {
             shared_folder_path: None,
             shared_folder_name: None,
             microphone: false,
+            hardware_decode: true,
             gateway_endpoint: None,
             gateway_username: None,
             gateway_password: None,

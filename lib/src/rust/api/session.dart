@@ -300,6 +300,9 @@ class SessionRequest {
   /// Send this device's microphone to the remote.
   final bool microphone;
 
+  /// Let the device's video hardware decode H.264 where it can.
+  final bool hardwareDecode;
+
   /// A Remote Desktop Gateway to go through: host, with a port if not 443.
   final String? gatewayEndpoint;
   final String? gatewayUsername;
@@ -322,6 +325,7 @@ class SessionRequest {
     this.sharedFolderPath,
     this.sharedFolderName,
     required this.microphone,
+    required this.hardwareDecode,
     this.gatewayEndpoint,
     this.gatewayUsername,
     this.gatewayPassword,
@@ -345,6 +349,7 @@ class SessionRequest {
       sharedFolderPath.hashCode ^
       sharedFolderName.hashCode ^
       microphone.hashCode ^
+      hardwareDecode.hashCode ^
       gatewayEndpoint.hashCode ^
       gatewayUsername.hashCode ^
       gatewayPassword.hashCode;
@@ -370,6 +375,7 @@ class SessionRequest {
           sharedFolderPath == other.sharedFolderPath &&
           sharedFolderName == other.sharedFolderName &&
           microphone == other.microphone &&
+          hardwareDecode == other.hardwareDecode &&
           gatewayEndpoint == other.gatewayEndpoint &&
           gatewayUsername == other.gatewayUsername &&
           gatewayPassword == other.gatewayPassword;

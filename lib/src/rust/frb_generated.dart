@@ -1730,8 +1730,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 19)
-      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
+    if (arr.length != 20)
+      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1749,9 +1749,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sharedFolderPath: dco_decode_opt_String(arr[13]),
       sharedFolderName: dco_decode_opt_String(arr[14]),
       microphone: dco_decode_bool(arr[15]),
-      gatewayEndpoint: dco_decode_opt_String(arr[16]),
-      gatewayUsername: dco_decode_opt_String(arr[17]),
-      gatewayPassword: dco_decode_opt_String(arr[18]),
+      hardwareDecode: dco_decode_bool(arr[16]),
+      gatewayEndpoint: dco_decode_opt_String(arr[17]),
+      gatewayUsername: dco_decode_opt_String(arr[18]),
+      gatewayPassword: dco_decode_opt_String(arr[19]),
     );
   }
 
@@ -2223,6 +2224,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_sharedFolderPath = sse_decode_opt_String(deserializer);
     var var_sharedFolderName = sse_decode_opt_String(deserializer);
     var var_microphone = sse_decode_bool(deserializer);
+    var var_hardwareDecode = sse_decode_bool(deserializer);
     var var_gatewayEndpoint = sse_decode_opt_String(deserializer);
     var var_gatewayUsername = sse_decode_opt_String(deserializer);
     var var_gatewayPassword = sse_decode_opt_String(deserializer);
@@ -2243,6 +2245,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sharedFolderPath: var_sharedFolderPath,
       sharedFolderName: var_sharedFolderName,
       microphone: var_microphone,
+      hardwareDecode: var_hardwareDecode,
       gatewayEndpoint: var_gatewayEndpoint,
       gatewayUsername: var_gatewayUsername,
       gatewayPassword: var_gatewayPassword,
@@ -2729,6 +2732,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.sharedFolderPath, serializer);
     sse_encode_opt_String(self.sharedFolderName, serializer);
     sse_encode_bool(self.microphone, serializer);
+    sse_encode_bool(self.hardwareDecode, serializer);
     sse_encode_opt_String(self.gatewayEndpoint, serializer);
     sse_encode_opt_String(self.gatewayUsername, serializer);
     sse_encode_opt_String(self.gatewayPassword, serializer);

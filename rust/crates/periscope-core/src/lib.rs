@@ -143,6 +143,9 @@ pub struct ConnectionConfig {
     pub shared_folder: Option<SharedFolder>,
     /// Send this device's microphone to the remote (RDP only).
     pub microphone: bool,
+    /// Let the device's video hardware decode H.264 where it can (RDP;
+    /// Android for now). Off keeps it on the CPU.
+    pub hardware_decode: bool,
     /// Reach the host through a Remote Desktop Gateway (RDP only).
     pub gateway: Option<Gateway>,
 }
@@ -255,6 +258,7 @@ mod tests {
             keyboard_layout: 0,
             shared_folder: None,
             microphone: false,
+            hardware_decode: true,
             gateway: None,
         };
         for printed in [

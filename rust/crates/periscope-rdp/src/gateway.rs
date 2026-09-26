@@ -58,7 +58,8 @@ pub fn connect(
                 }
             };
             runtime.block_on(async move {
-                let mut tunnel = match GwClient::connect_with_port(&target, &client_name, port).await
+                let mut tunnel = match GwClient::connect_with_port(&target, &client_name, port)
+                    .await
                 {
                     Ok((tunnel, _)) => tunnel,
                     Err(e) => {

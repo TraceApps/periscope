@@ -65,6 +65,7 @@ fn main() {
         keyboard_layout: 0,
         shared_folder: None,
         microphone: false,
+        hardware_decode: true,
         gateway: None,
     };
     let (tx, rx) = std::sync::mpsc::channel();

@@ -227,6 +227,12 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     ],
     _Entry(_Section.desktop, l.settingsScaling),
     _Entry(_Section.desktop, l.settingsQuality),
+    if (android)
+      _Entry(
+        _Section.desktop,
+        l.settingsHardwareDecode,
+        l.settingsHardwareDecodeBody,
+      ),
     _Entry(_Section.desktop, l.statsShow, l.settingsStatsBody),
     _Entry(_Section.desktop, l.settingsPlayAudio, l.settingsPlayAudioBody),
     _Entry(
@@ -846,6 +852,14 @@ class _SectionBody extends StatelessWidget {
           },
           onChanged: s.setQuality,
         ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SettingsSwitch(
+            icon: Icons.video_settings_rounded,
+            title: context.l10n.settingsHardwareDecode,
+            subtitle: context.l10n.settingsHardwareDecodeBody,
+            value: s.hardwareDecode,
+            onChanged: s.setHardwareDecode,
+          ),
         SettingsSwitch(
           icon: Icons.insights_outlined,
           title: context.l10n.statsShow,

@@ -37,13 +37,15 @@ mod drive_nix;
 pub mod files;
 mod gateway;
 pub mod h264;
+#[cfg(target_os = "android")]
+mod h264_android;
 mod monitors;
 mod platform;
 mod stats;
 use platform::PlatformTap;
+pub use platform::{ServerOs, ServerPlatform};
 pub use stats::LinkStats;
 use stats::{LinkCounters, Meter};
-pub use platform::{ServerOs, ServerPlatform};
 
 /// What the server said it runs, once connected; see platform.rs.
 type PlatformSeen = Arc<Mutex<Option<ServerOs>>>;
@@ -591,7 +593,7 @@ where
     // fails to start, the session carries on with the other codecs rather
     // than failing.
     let h264: Option<Box<dyn ironrdp_egfx::decode::H264Decoder>> =
-        match h264::AnyFramingDecoder::new() {
+        match h264::AnyFramingDecoder::with_hardware(config.hardware_decode, counters.clone()) {
             Ok(decoder) => Some(Box::new(decoder)),
             Err(e) => {
                 tracing::warn!("H.264 decoding unavailable: {e}");
@@ -754,7 +756,13 @@ where
         let tcp = framed.get_inner().0.get_ref().get_ref();
         if let Some(stats) = meter.tick(
             counters,
-            || if measure_rtt { stats::tcp_rtt(tcp) } else { None },
+            || {
+                if measure_rtt {
+                    stats::tcp_rtt(tcp)
+                } else {
+                    None
+                }
+            },
             presented_size,
         ) {
             on_update(RdpUpdate::Stats(stats));
@@ -810,9 +818,7 @@ where
                 .map_err(|e| format!("input error: {e}"))?
             {
                 if let ActiveStageOutput::ResponseFrame(frame) = out {
-                    framed
-                        .write_all(&frame)
-                        .map_err(write_failed)?;
+                    framed.write_all(&frame).map_err(write_failed)?;
                 }
             }
         }
@@ -856,9 +862,9 @@ where
                 .map_err(|e| format!("input error: {e}"))?;
             for out in outputs {
                 match out {
-                    ActiveStageOutput::ResponseFrame(frame) => framed
-                        .write_all(&frame)
-                        .map_err(write_failed)?,
+                    ActiveStageOutput::ResponseFrame(frame) => {
+                        framed.write_all(&frame).map_err(write_failed)?
+                    }
                     // Client-side pointer rendering can change the image.
                     ActiveStageOutput::GraphicsUpdate(_) => {
                         counters.saw_bitmap();
@@ -872,9 +878,7 @@ where
         if let Some((w, h, scale)) = pending_resize {
             match active_stage.encode_resize(w, h, scale, None) {
                 Some(Ok(frame)) => {
-                    framed
-                        .write_all(&frame)
-                        .map_err(write_failed)?;
+                    framed.write_all(&frame).map_err(write_failed)?;
                     pending_resize = None;
                 }
                 Some(Err(e)) => {
@@ -889,9 +893,7 @@ where
         // Microphone audio, captured on its own thread since the last pass.
         while let Ok(messages) = outgoing.try_recv() {
             match active_stage.encode_dvc_messages(messages) {
-                Ok(frame) => framed
-                    .write_all(&frame)
-                    .map_err(write_failed)?,
+                Ok(frame) => framed.write_all(&frame).map_err(write_failed)?,
                 Err(e) => tracing::warn!("microphone data dropped: {e}"),
             }
         }
@@ -946,9 +948,7 @@ where
             let frame = active_stage
                 .process_svc_processor_messages(messages)
                 .map_err(|e| format!("clipboard error: {e}"))?;
-            framed
-                .write_all(&frame)
-                .map_err(write_failed)?;
+            framed.write_all(&frame).map_err(write_failed)?;
         }
 
         // The next piece of a download, if one is waiting for it.
@@ -962,9 +962,7 @@ where
                     let frame = active_stage
                         .process_svc_processor_messages(messages)
                         .map_err(|e| format!("clipboard error: {e}"))?;
-                    framed
-                        .write_all(&frame)
-                        .map_err(write_failed)?;
+                    framed.write_all(&frame).map_err(write_failed)?;
                 }
                 Err(e) => {
                     tracing::warn!("file request refused: {e}");
@@ -986,9 +984,7 @@ where
                     .process_svc_processor_messages(messages)
                     .map_err(|e| format!("clipboard error: {e}"))?;
                 if !frame.is_empty() {
-                    framed
-                        .write_all(&frame)
-                        .map_err(write_failed)?;
+                    framed.write_all(&frame).map_err(write_failed)?;
                 }
             }
         }
@@ -1012,13 +1008,13 @@ where
 
         for out in outputs {
             match out {
-                ActiveStageOutput::ResponseFrame(frame) => framed
-                    .write_all(&frame)
-                    .map_err(write_failed)?,
+                ActiveStageOutput::ResponseFrame(frame) => {
+                    framed.write_all(&frame).map_err(write_failed)?
+                }
                 ActiveStageOutput::GraphicsUpdate(_) => {
-                        counters.saw_bitmap();
-                        dirty = true;
-                    }
+                    counters.saw_bitmap();
+                    dirty = true;
+                }
                 ActiveStageOutput::Terminate(reason) => {
                     return Err(format!("{SERVER_ENDED}: {reason}"));
                 }
@@ -1126,9 +1122,7 @@ fn reactivate(
                 .map_err(|e| format!("resize failed: {:#}", e.report())),
         }?;
         if written.size().is_some() {
-            framed
-                .write_all(buf.filled())
-                .map_err(write_failed)?;
+            framed.write_all(buf.filled()).map_err(write_failed)?;
         }
         if let ConnectionActivationState::Finalized {
             desktop_size,
@@ -1407,7 +1401,9 @@ mod tests {
         assert!(super::ends_session(&frame));
 
         // Anything else, such as the Demand Active a resize brings, is not.
-        assert!(!super::ends_session(&[0x03, 0x00, 0x00, 0x07, 0x02, 0xf0, 0x80]));
+        assert!(!super::ends_session(&[
+            0x03, 0x00, 0x00, 0x07, 0x02, 0xf0, 0x80
+        ]));
     }
 
     use super::*;
@@ -1438,6 +1434,7 @@ mod tests {
             keyboard_layout: 0,
             shared_folder: None,
             microphone: false,
+            hardware_decode: true,
             gateway: None,
         }
     }

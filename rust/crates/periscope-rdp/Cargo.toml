@@ -45,13 +45,24 @@ tokio-rustls = "0.26"
 x509-cert = { version = "0.3", features = ["std"] }
 # Already the rustls crypto provider; used directly for certificate fingerprints.
 aws-lc-rs = "1"
+# YUV to RGBA for pictures from the phone's hardware decoder (the same
+# crate IronRDP's OpenH264 path uses; its default SIMD features speed both).
+yuv = "0.8"
 
 # The POSIX drive backend (src/drive_nix.rs, from ironrdp-rdpdr-native,
 # which leaves out Android).
 [target.'cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))'.dependencies]
 nix = { version = "0.31", features = ["fs", "dir"] }
 
+# The phone's hardware H.264 decoder (MediaCodec).
+[target.'cfg(target_os = "android")'.dependencies]
+ndk = { version = "0.9", default-features = false, features = ["media", "api-level-26"] }
+
 [dev-dependencies]
+# Stands in for a hardware decoder in the H.264 tests.
+openh264 = { version = "0.9", features = ["source"] }
+# The H.264 test server (tests/h264_server.rs) needs the server's EGFX.
+ironrdp-server = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["egfx"] }
 # A real in-process RDP server for the loopback test, pinned to the same
 # IronRDP revision as the client so the two always speak the same dialect.
 ironrdp = { git = "https://github.com/Devolutions/IronRDP.git", rev = "b149f500b85124c513646494335fb6cee525d897", features = ["server", "cliprdr", "rdpsnd", "displaycontrol"] }

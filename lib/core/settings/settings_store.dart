@@ -263,6 +263,12 @@ class SettingsStore extends ChangeNotifier {
       _set('touchMode', v.name, touchMode.name);
 
   /// Trackpad cursor speed, 0.5 to 2.
+  /// Let the device's video hardware decode H.264 (Android), after checking
+  /// it decodes correctly and on time. Off keeps decoding on the CPU.
+  bool get hardwareDecode => _get('hardwareDecode', true);
+  Future<void> setHardwareDecode(bool v) =>
+      _set('hardwareDecode', v, hardwareDecode);
+
   /// The performance overlay on remote desktops.
   bool get showStats => _get('showStats', false);
   Future<void> setShowStats(bool v) => _set('showStats', v, showStats);

@@ -1568,5 +1568,7 @@
   "settingsKeywordsBackup": "export import restore move phone migrate rdp remmina ardp",
   "settingsKeywordsUpdates": "update version channel dev stable beta github token automatic",
   "settingsKeywordsAbout": "version logs diagnostics bug report licenses open source engine rust input log",
-  "hostsType": "Type"
+  "hostsType": "Type",
+  "settingsHardwareDecode": "Hardware Video Decoding",
+  "settingsHardwareDecodeBody": "H.264 from the remote is decoded by this phone's video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection."
 }

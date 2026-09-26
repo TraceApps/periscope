@@ -72,6 +72,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         keyboard_layout: 0,
         shared_folder: None,
         microphone: false,
+        hardware_decode: true,
         gateway: None,
     };
 
@@ -153,6 +154,7 @@ async fn clipboard_text_travels_both_ways() {
         keyboard_layout: 0,
         shared_folder: None,
         microphone: false,
+        hardware_decode: true,
         gateway: None,
     };
     let sink: Arc<dyn FrameSink> = Arc::new(Capture::default());

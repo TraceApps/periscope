@@ -48,7 +48,10 @@ impl NixRdpdrBackend {
 impl_as_any!(NixRdpdrBackend);
 
 impl RdpdrBackend for NixRdpdrBackend {
-    fn handle_server_device_announce_response(&mut self, _pdu: ServerDeviceAnnounceResponse) -> PduResult<()> {
+    fn handle_server_device_announce_response(
+        &mut self,
+        _pdu: ServerDeviceAnnounceResponse,
+    ) -> PduResult<()> {
         Ok(())
     }
     fn handle_scard_call(
@@ -62,24 +65,37 @@ impl RdpdrBackend for NixRdpdrBackend {
         debug!("handle_drive_io_request:{:?}", req);
         match req {
             ServerDriveIoRequest::DeviceWriteRequest(req_inner) => write_device(self, req_inner),
-            ServerDriveIoRequest::ServerCreateDriveRequest(req_inner) => create_drive(self, req_inner),
+            ServerDriveIoRequest::ServerCreateDriveRequest(req_inner) => {
+                create_drive(self, req_inner)
+            }
             ServerDriveIoRequest::DeviceReadRequest(req_inner) => read_device(self, req_inner),
             ServerDriveIoRequest::DeviceCloseRequest(req_inner) => close_device(self, req_inner),
-            ServerDriveIoRequest::DeviceFlushBuffersRequest(req_inner) => Ok(vec![SvcMessage::from(
-                RdpdrPdu::DeviceFlushBuffersResponse(DeviceFlushBuffersResponse {
-                    device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NOT_SUPPORTED),
-                }),
-            )]),
+            ServerDriveIoRequest::DeviceFlushBuffersRequest(req_inner) => {
+                Ok(vec![SvcMessage::from(
+                    RdpdrPdu::DeviceFlushBuffersResponse(DeviceFlushBuffersResponse {
+                        device_io_response: DeviceIoResponse::new(
+                            req_inner.device_io_request,
+                            NtStatus::NOT_SUPPORTED,
+                        ),
+                    }),
+                )])
+            }
             ServerDriveIoRequest::ServerDriveNotifyChangeDirectoryRequest(_) => {
                 // TODO
                 Ok(Vec::new())
             }
-            ServerDriveIoRequest::ServerDriveQueryDirectoryRequest(req_inner) => query_directory(self, req_inner),
-            ServerDriveIoRequest::ServerDriveQueryInformationRequest(req_inner) => query_information(self, req_inner),
+            ServerDriveIoRequest::ServerDriveQueryDirectoryRequest(req_inner) => {
+                query_directory(self, req_inner)
+            }
+            ServerDriveIoRequest::ServerDriveQueryInformationRequest(req_inner) => {
+                query_information(self, req_inner)
+            }
             ServerDriveIoRequest::ServerDriveQueryVolumeInformationRequest(req_inner) => {
                 query_volume_information(self, req_inner)
             }
-            ServerDriveIoRequest::ServerDriveSetInformationRequest(req_inner) => set_information(self, req_inner),
+            ServerDriveIoRequest::ServerDriveSetInformationRequest(req_inner) => {
+                set_information(self, req_inner)
+            }
             ServerDriveIoRequest::DeviceControlRequest(req_inner) => Ok(vec![SvcMessage::from(
                 RdpdrPdu::DeviceControlResponse(DeviceControlResponse {
                     device_io_reply: DeviceIoResponse::new(req_inner.header, NtStatus::SUCCESS),
@@ -90,24 +106,33 @@ impl RdpdrBackend for NixRdpdrBackend {
                 // TODO
                 Ok(Vec::new())
             }
-            ServerDriveIoRequest::ServerDriveQuerySecurityRequest(req_inner) => Ok(vec![SvcMessage::from(
-                RdpdrPdu::ClientDriveQuerySecurityResponse(ClientDriveQuerySecurityResponse {
-                    device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NOT_SUPPORTED),
-                    security_descriptor: None,
-                }),
-            )]),
+            ServerDriveIoRequest::ServerDriveQuerySecurityRequest(req_inner) => {
+                Ok(vec![SvcMessage::from(
+                    RdpdrPdu::ClientDriveQuerySecurityResponse(ClientDriveQuerySecurityResponse {
+                        device_io_response: DeviceIoResponse::new(
+                            req_inner.device_io_request,
+                            NtStatus::NOT_SUPPORTED,
+                        ),
+                        security_descriptor: None,
+                    }),
+                )])
+            }
             ServerDriveIoRequest::ServerDriveSetSecurityRequest(req_inner) => {
-                let response = ClientDriveSetSecurityResponse::new(&req_inner, NtStatus::NOT_SUPPORTED)
-                    .map_err(|error| encode_err!(error))?;
-                Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveSetSecurityResponse(
-                    response,
-                ))])
+                let response =
+                    ClientDriveSetSecurityResponse::new(&req_inner, NtStatus::NOT_SUPPORTED)
+                        .map_err(|error| encode_err!(error))?;
+                Ok(vec![SvcMessage::from(
+                    RdpdrPdu::ClientDriveSetSecurityResponse(response),
+                )])
             }
         }
     }
 }
 
-pub(crate) fn write_device(backend: &mut NixRdpdrBackend, req_inner: DeviceWriteRequest) -> PduResult<Vec<SvcMessage>> {
+pub(crate) fn write_device(
+    backend: &mut NixRdpdrBackend,
+    req_inner: DeviceWriteRequest,
+) -> PduResult<Vec<SvcMessage>> {
     return process_dependent_file(
         backend,
         req_inner.device_io_request,
@@ -150,7 +175,11 @@ pub(crate) fn write_device(backend: &mut NixRdpdrBackend, req_inner: DeviceWrite
             }
         },
     );
-    fn write_inner(file: &mut std::fs::File, offset: u64, write_data: &[u8]) -> std::io::Result<usize> {
+    fn write_inner(
+        file: &mut std::fs::File,
+        offset: u64,
+        write_data: &[u8],
+    ) -> std::io::Result<usize> {
         let sf = SeekFrom::Start(offset);
         file.seek(sf)?;
         let length = file.write(write_data)?;
@@ -159,7 +188,10 @@ pub(crate) fn write_device(backend: &mut NixRdpdrBackend, req_inner: DeviceWrite
     }
 }
 
-pub(crate) fn read_device(backend: &mut NixRdpdrBackend, req_inner: DeviceReadRequest) -> PduResult<Vec<SvcMessage>> {
+pub(crate) fn read_device(
+    backend: &mut NixRdpdrBackend,
+    req_inner: DeviceReadRequest,
+) -> PduResult<Vec<SvcMessage>> {
     return process_dependent_file(
         backend,
         req_inner.device_io_request,
@@ -170,7 +202,11 @@ pub(crate) fn read_device(backend: &mut NixRdpdrBackend, req_inner: DeviceReadRe
             });
             Ok(vec![SvcMessage::from(res)])
         },
-        |file, request| match read_inner(file, req_inner.offset, usize::try_from(req_inner.length).unwrap()) {
+        |file, request| match read_inner(
+            file,
+            req_inner.offset,
+            usize::try_from(req_inner.length).unwrap(),
+        ) {
             Ok(buf) => {
                 let res = RdpdrPdu::DeviceReadResponse(DeviceReadResponse {
                     device_io_reply: DeviceIoResponse::new(request, NtStatus::SUCCESS),
@@ -188,7 +224,11 @@ pub(crate) fn read_device(backend: &mut NixRdpdrBackend, req_inner: DeviceReadRe
             }
         },
     );
-    fn read_inner(file: &mut std::fs::File, offset: u64, length: usize) -> std::io::Result<Vec<u8>> {
+    fn read_inner(
+        file: &mut std::fs::File,
+        offset: u64,
+        length: usize,
+    ) -> std::io::Result<Vec<u8>> {
         let sf = SeekFrom::Start(offset);
         file.seek(sf)?;
         let mut buf = vec![0; length];
@@ -199,10 +239,19 @@ pub(crate) fn read_device(backend: &mut NixRdpdrBackend, req_inner: DeviceReadRe
     }
 }
 
-pub(crate) fn close_device(backend: &mut NixRdpdrBackend, req_inner: DeviceCloseRequest) -> PduResult<Vec<SvcMessage>> {
-    backend.file_map.remove(&req_inner.device_io_request.file_id);
-    backend.file_path_map.remove(&req_inner.device_io_request.file_id);
-    backend.file_dir_map.remove(&req_inner.device_io_request.file_id);
+pub(crate) fn close_device(
+    backend: &mut NixRdpdrBackend,
+    req_inner: DeviceCloseRequest,
+) -> PduResult<Vec<SvcMessage>> {
+    backend
+        .file_map
+        .remove(&req_inner.device_io_request.file_id);
+    backend
+        .file_path_map
+        .remove(&req_inner.device_io_request.file_id);
+    backend
+        .file_dir_map
+        .remove(&req_inner.device_io_request.file_id);
     let res = RdpdrPdu::DeviceCloseResponse(DeviceCloseResponse {
         device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
     });
@@ -229,7 +278,9 @@ pub(crate) fn query_information(
                 };
                 let name = &path[name_index..];
                 let file_attribute = get_file_attributes(&meta, name);
-                if FileInformationClassLevel::FILE_BASIC_INFORMATION == req_inner.file_info_class_lvl {
+                if FileInformationClassLevel::FILE_BASIC_INFORMATION
+                    == req_inner.file_info_class_lvl
+                {
                     let basic_info = FileBasicInformation {
                         creation_time: transform_to_filetime(meta.ctime()),
                         last_access_time: transform_to_filetime(meta.atime()),
@@ -237,13 +288,24 @@ pub(crate) fn query_information(
                         change_time: transform_to_filetime(meta.ctime()),
                         file_attributes: file_attribute,
                     };
-                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                        device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
-                        buffer: Some(FileInformationClass::Basic(basic_info)),
-                    });
+                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                        ClientDriveQueryInformationResponse {
+                            device_io_response: DeviceIoResponse::new(
+                                req_inner.device_io_request,
+                                NtStatus::SUCCESS,
+                            ),
+                            buffer: Some(FileInformationClass::Basic(basic_info)),
+                        },
+                    );
                     Ok(vec![SvcMessage::from(res)])
-                } else if FileInformationClassLevel::FILE_STANDARD_INFORMATION == req_inner.file_info_class_lvl {
-                    let dir = if meta.is_dir() { Boolean::True } else { Boolean::False };
+                } else if FileInformationClassLevel::FILE_STANDARD_INFORMATION
+                    == req_inner.file_info_class_lvl
+                {
+                    let dir = if meta.is_dir() {
+                        Boolean::True
+                    } else {
+                        Boolean::False
+                    };
                     let standard_info = FileStandardInformation {
                         allocation_size: i64::try_from(meta.size()).unwrap(),
                         end_of_file: i64::try_from(meta.size()).unwrap(),
@@ -251,45 +313,72 @@ pub(crate) fn query_information(
                         delete_pending: Boolean::False,
                         directory: dir,
                     };
-                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                        device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
-                        buffer: Some(FileInformationClass::Standard(standard_info)),
-                    });
+                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                        ClientDriveQueryInformationResponse {
+                            device_io_response: DeviceIoResponse::new(
+                                req_inner.device_io_request,
+                                NtStatus::SUCCESS,
+                            ),
+                            buffer: Some(FileInformationClass::Standard(standard_info)),
+                        },
+                    );
                     Ok(vec![SvcMessage::from(res)])
-                } else if FileInformationClassLevel::FILE_ATTRIBUTE_TAG_INFORMATION == req_inner.file_info_class_lvl {
+                } else if FileInformationClassLevel::FILE_ATTRIBUTE_TAG_INFORMATION
+                    == req_inner.file_info_class_lvl
+                {
                     let info = FileAttributeTagInformation {
                         file_attributes: file_attribute,
                         reparse_tag: 0,
                     };
-                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                        device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
-                        buffer: Some(FileInformationClass::AttributeTag(info)),
-                    });
+                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                        ClientDriveQueryInformationResponse {
+                            device_io_response: DeviceIoResponse::new(
+                                req_inner.device_io_request,
+                                NtStatus::SUCCESS,
+                            ),
+                            buffer: Some(FileInformationClass::AttributeTag(info)),
+                        },
+                    );
                     Ok(vec![SvcMessage::from(res)])
                 } else {
                     warn!("unsupported file class");
-                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                        device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL),
-                        buffer: None,
-                    });
+                    let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                        ClientDriveQueryInformationResponse {
+                            device_io_response: DeviceIoResponse::new(
+                                req_inner.device_io_request,
+                                NtStatus::UNSUCCESSFUL,
+                            ),
+                            buffer: None,
+                        },
+                    );
                     Ok(vec![SvcMessage::from(res)])
                 }
             }
             Err(error) => {
                 warn!(?error, "Get file metadata error");
-                let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                    device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL),
-                    buffer: None,
-                });
+                let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                    ClientDriveQueryInformationResponse {
+                        device_io_response: DeviceIoResponse::new(
+                            req_inner.device_io_request,
+                            NtStatus::UNSUCCESSFUL,
+                        ),
+                        buffer: None,
+                    },
+                );
                 Ok(vec![SvcMessage::from(res)])
             }
         },
         None => {
             warn!("no such file");
-            let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NO_SUCH_FILE),
-                buffer: None,
-            });
+            let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                ClientDriveQueryInformationResponse {
+                    device_io_response: DeviceIoResponse::new(
+                        req_inner.device_io_request,
+                        NtStatus::NO_SUCH_FILE,
+                    ),
+                    buffer: None,
+                },
+            );
             Ok(vec![SvcMessage::from(res)])
         }
     }
@@ -302,12 +391,19 @@ pub(crate) fn query_volume_information(
     match backend.file_map.get(&req_inner.device_io_request.file_id) {
         Some(file) => {
             if let Ok(statvfs) = nix::sys::statvfs::fstatvfs(file.as_fd()) {
-                if FileSystemInformationClassLevel::FILE_FS_FULL_SIZE_INFORMATION == req_inner.fs_info_class_lvl {
-                    #[cfg_attr(target_os = "macos", expect(clippy::unnecessary_fallible_conversions))]
+                if FileSystemInformationClassLevel::FILE_FS_FULL_SIZE_INFORMATION
+                    == req_inner.fs_info_class_lvl
+                {
+                    #[cfg_attr(
+                        target_os = "macos",
+                        expect(clippy::unnecessary_fallible_conversions)
+                    )]
                     let info = FileFsFullSizeInformation {
                         total_alloc_units: i64::try_from(statvfs.blocks()).unwrap(),
-                        caller_available_alloc_units: i64::try_from(statvfs.blocks_available()).unwrap(),
-                        actual_available_alloc_units: i64::try_from(statvfs.blocks_available()).unwrap(),
+                        caller_available_alloc_units: i64::try_from(statvfs.blocks_available())
+                            .unwrap(),
+                        actual_available_alloc_units: i64::try_from(statvfs.blocks_available())
+                            .unwrap(),
                         sectors_per_alloc_unit: u32::try_from(statvfs.fragment_size()).unwrap(),
                         bytes_per_sector: 1,
                     };
@@ -315,12 +411,18 @@ pub(crate) fn query_volume_information(
                     Ok(vec![SvcMessage::from(
                         RdpdrPdu::ClientDriveQueryVolumeInformationResponse(
                             ClientDriveQueryVolumeInformationResponse {
-                                device_io_reply: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
-                                buffer: Some(FileSystemInformationClass::FileFsFullSizeInformation(info)),
+                                device_io_reply: DeviceIoResponse::new(
+                                    req_inner.device_io_request,
+                                    NtStatus::SUCCESS,
+                                ),
+                                buffer: Some(
+                                    FileSystemInformationClass::FileFsFullSizeInformation(info),
+                                ),
                             },
                         ),
                     )])
-                } else if FileSystemInformationClassLevel::FILE_FS_ATTRIBUTE_INFORMATION == req_inner.fs_info_class_lvl
+                } else if FileSystemInformationClassLevel::FILE_FS_ATTRIBUTE_INFORMATION
+                    == req_inner.fs_info_class_lvl
                 {
                     Ok(vec![SvcMessage::from(
                         RdpdrPdu::ClientDriveQueryVolumeInformationResponse(
@@ -338,14 +440,21 @@ pub(crate) fn query_volume_information(
                             },
                         ),
                     )])
-                } else if FileSystemInformationClassLevel::FILE_FS_VOLUME_INFORMATION == req_inner.fs_info_class_lvl {
+                } else if FileSystemInformationClassLevel::FILE_FS_VOLUME_INFORMATION
+                    == req_inner.fs_info_class_lvl
+                {
                     Ok(vec![SvcMessage::from(
                         RdpdrPdu::ClientDriveQueryVolumeInformationResponse(
                             ClientDriveQueryVolumeInformationResponse {
-                                device_io_reply: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
+                                device_io_reply: DeviceIoResponse::new(
+                                    req_inner.device_io_request,
+                                    NtStatus::SUCCESS,
+                                ),
                                 buffer: Some(FileSystemInformationClass::FileFsVolumeInformation(
                                     FileFsVolumeInformation {
-                                        volume_creation_time: transform_to_filetime(file.metadata().unwrap().ctime()),
+                                        volume_creation_time: transform_to_filetime(
+                                            file.metadata().unwrap().ctime(),
+                                        ),
                                         // blocks_available() may have different integer type on different platforms.
                                         // so we need to cast it to u32 uniformly. so if it is u32, it will emit 'useless conversion'
                                         // warning, i choose to mute it.
@@ -354,7 +463,10 @@ pub(crate) fn query_volume_information(
                                             reason = "we have to use allow as the useless_conversion isn't triggered on some platforms"
                                         )]
                                         #[allow(clippy::useless_conversion)]
-                                        volume_serial_number: u32::try_from(statvfs.blocks_available()).unwrap(),
+                                        volume_serial_number: u32::try_from(
+                                            statvfs.blocks_available(),
+                                        )
+                                        .unwrap(),
                                         supports_objects: Boolean::False,
                                         volume_label: "IRON_RDP".to_owned(),
                                     },
@@ -362,17 +474,29 @@ pub(crate) fn query_volume_information(
                             },
                         ),
                     )])
-                } else if FileSystemInformationClassLevel::FILE_FS_SIZE_INFORMATION == req_inner.fs_info_class_lvl {
+                } else if FileSystemInformationClassLevel::FILE_FS_SIZE_INFORMATION
+                    == req_inner.fs_info_class_lvl
+                {
                     Ok(vec![SvcMessage::from(
                         RdpdrPdu::ClientDriveQueryVolumeInformationResponse(
                             ClientDriveQueryVolumeInformationResponse {
-                                device_io_reply: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::SUCCESS),
-                                #[cfg_attr(target_os = "macos", expect(clippy::unnecessary_fallible_conversions))]
+                                device_io_reply: DeviceIoResponse::new(
+                                    req_inner.device_io_request,
+                                    NtStatus::SUCCESS,
+                                ),
+                                #[cfg_attr(
+                                    target_os = "macos",
+                                    expect(clippy::unnecessary_fallible_conversions)
+                                )]
                                 buffer: Some(FileSystemInformationClass::FileFsSizeInformation(
                                     FileFsSizeInformation {
                                         total_alloc_units: i64::try_from(statvfs.blocks()).unwrap(),
-                                        available_alloc_units: i64::try_from(statvfs.blocks_free()).unwrap(),
-                                        sectors_per_alloc_unit: u32::try_from(statvfs.fragment_size()).unwrap(),
+                                        available_alloc_units: i64::try_from(statvfs.blocks_free())
+                                            .unwrap(),
+                                        sectors_per_alloc_unit: u32::try_from(
+                                            statvfs.fragment_size(),
+                                        )
+                                        .unwrap(),
                                         bytes_per_sector: 1,
                                     },
                                 )),
@@ -395,19 +519,29 @@ pub(crate) fn query_volume_information(
                 }
             } else {
                 warn!("no such file");
-                let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                    device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NO_SUCH_FILE),
-                    buffer: None,
-                });
+                let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                    ClientDriveQueryInformationResponse {
+                        device_io_response: DeviceIoResponse::new(
+                            req_inner.device_io_request,
+                            NtStatus::NO_SUCH_FILE,
+                        ),
+                        buffer: None,
+                    },
+                );
                 Ok(vec![SvcMessage::from(res)])
             }
         }
         None => {
             warn!("no such file");
-            let res = RdpdrPdu::ClientDriveQueryInformationResponse(ClientDriveQueryInformationResponse {
-                device_io_response: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NO_SUCH_FILE),
-                buffer: None,
-            });
+            let res = RdpdrPdu::ClientDriveQueryInformationResponse(
+                ClientDriveQueryInformationResponse {
+                    device_io_response: DeviceIoResponse::new(
+                        req_inner.device_io_request,
+                        NtStatus::NO_SUCH_FILE,
+                    ),
+                    buffer: None,
+                },
+            );
             Ok(vec![SvcMessage::from(res)])
         }
     }
@@ -417,7 +551,10 @@ pub(crate) fn set_information(
     backend: &mut NixRdpdrBackend,
     req_inner: ServerDriveSetInformationRequest,
 ) -> PduResult<Vec<SvcMessage>> {
-    match backend.file_path_map.get(&req_inner.device_io_request.file_id) {
+    match backend
+        .file_path_map
+        .get(&req_inner.device_io_request.file_id)
+    {
         Some(file) => {
             match &req_inner.set_buffer {
                 FileInformationClass::Rename(info) => {
@@ -426,8 +563,11 @@ pub(crate) fn set_information(
                     if let Err(error) = std::fs::rename(file, to) {
                         warn!(?error, "Rename file error");
                         let res = RdpdrPdu::ClientDriveSetInformationResponse(
-                            ClientDriveSetInformationResponse::new(&req_inner, NtStatus::UNSUCCESSFUL)
-                                .map_err(|e| encode_err!(e))?,
+                            ClientDriveSetInformationResponse::new(
+                                &req_inner,
+                                NtStatus::UNSUCCESSFUL,
+                            )
+                            .map_err(|e| encode_err!(e))?,
                         );
                         return Ok(vec![SvcMessage::from(res)]);
                     }
@@ -439,8 +579,11 @@ pub(crate) fn set_information(
                     if let Err(error) = std::fs::remove_file(file) {
                         warn!(?error, "Remove file error");
                         let res = RdpdrPdu::ClientDriveSetInformationResponse(
-                            ClientDriveSetInformationResponse::new(&req_inner, NtStatus::UNSUCCESSFUL)
-                                .map_err(|e| encode_err!(e))?,
+                            ClientDriveSetInformationResponse::new(
+                                &req_inner,
+                                NtStatus::UNSUCCESSFUL,
+                            )
+                            .map_err(|e| encode_err!(e))?,
                         );
                         return Ok(vec![SvcMessage::from(res)]);
                     }
@@ -455,16 +598,22 @@ pub(crate) fn set_information(
                         if let Err(error) = set_end {
                             warn!(%error, "Failed to set end of file");
                             let res = RdpdrPdu::ClientDriveSetInformationResponse(
-                                ClientDriveSetInformationResponse::new(&req_inner, NtStatus::UNSUCCESSFUL)
-                                    .map_err(|e| encode_err!(e))?,
+                                ClientDriveSetInformationResponse::new(
+                                    &req_inner,
+                                    NtStatus::UNSUCCESSFUL,
+                                )
+                                .map_err(|e| encode_err!(e))?,
                             );
                             return Ok(vec![SvcMessage::from(res)]);
                         }
                     } else {
                         warn!("no such file");
                         let res = RdpdrPdu::ClientDriveSetInformationResponse(
-                            ClientDriveSetInformationResponse::new(&req_inner, NtStatus::NO_SUCH_FILE)
-                                .map_err(|e| encode_err!(e))?,
+                            ClientDriveSetInformationResponse::new(
+                                &req_inner,
+                                NtStatus::NO_SUCH_FILE,
+                            )
+                            .map_err(|e| encode_err!(e))?,
                         );
                         return Ok(vec![SvcMessage::from(res)]);
                     }
@@ -483,9 +632,12 @@ pub(crate) fn set_information(
             return Ok(vec![SvcMessage::from(res)]);
         }
     }
-    Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveSetInformationResponse(
-        ClientDriveSetInformationResponse::new(&req_inner, NtStatus::SUCCESS).map_err(|e| encode_err!(e))?,
-    ))])
+    Ok(vec![SvcMessage::from(
+        RdpdrPdu::ClientDriveSetInformationResponse(
+            ClientDriveSetInformationResponse::new(&req_inner, NtStatus::SUCCESS)
+                .map_err(|e| encode_err!(e))?,
+        ),
+    )])
 }
 
 // in fact, it is time in secs which is very small
@@ -526,12 +678,12 @@ pub(crate) fn make_query_dir_resp(
         NtStatus::NO_MORE_FILES
     };
     match find_file_name {
-        None => Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveQueryDirectoryResponse(
-            ClientDriveQueryDirectoryResponse {
+        None => Ok(vec![SvcMessage::from(
+            RdpdrPdu::ClientDriveQueryDirectoryResponse(ClientDriveQueryDirectoryResponse {
                 device_io_reply: DeviceIoResponse::new(device_io_request, not_found_status),
                 buffer: None,
-            },
-        ))]),
+            }),
+        )]),
         Some(file_full_path) => {
             // in fact, it represents file name, so it is not very large
             #[expect(clippy::arithmetic_side_effects)]
@@ -555,30 +707,45 @@ pub(crate) fn make_query_dir_resp(
                             file_name.to_owned(),
                         );
                         let info2 = FileInformationClass::BothDirectory(info);
-                        Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveQueryDirectoryResponse(
-                            ClientDriveQueryDirectoryResponse {
-                                device_io_reply: DeviceIoResponse::new(device_io_request, NtStatus::SUCCESS),
-                                buffer: Some(info2),
-                            },
-                        ))])
+                        Ok(vec![SvcMessage::from(
+                            RdpdrPdu::ClientDriveQueryDirectoryResponse(
+                                ClientDriveQueryDirectoryResponse {
+                                    device_io_reply: DeviceIoResponse::new(
+                                        device_io_request,
+                                        NtStatus::SUCCESS,
+                                    ),
+                                    buffer: Some(info2),
+                                },
+                            ),
+                        )])
                     } else {
                         warn!("unsupported file class for query directory");
-                        Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveQueryDirectoryResponse(
-                            ClientDriveQueryDirectoryResponse {
-                                device_io_reply: DeviceIoResponse::new(device_io_request, NtStatus::NOT_SUPPORTED),
-                                buffer: None,
-                            },
-                        ))])
+                        Ok(vec![SvcMessage::from(
+                            RdpdrPdu::ClientDriveQueryDirectoryResponse(
+                                ClientDriveQueryDirectoryResponse {
+                                    device_io_reply: DeviceIoResponse::new(
+                                        device_io_request,
+                                        NtStatus::NOT_SUPPORTED,
+                                    ),
+                                    buffer: None,
+                                },
+                            ),
+                        )])
                     }
                 }
                 Err(error) => {
                     warn!(%error, "Get metadata error");
-                    Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveQueryDirectoryResponse(
-                        ClientDriveQueryDirectoryResponse {
-                            device_io_reply: DeviceIoResponse::new(device_io_request, not_found_status),
-                            buffer: None,
-                        },
-                    ))])
+                    Ok(vec![SvcMessage::from(
+                        RdpdrPdu::ClientDriveQueryDirectoryResponse(
+                            ClientDriveQueryDirectoryResponse {
+                                device_io_reply: DeviceIoResponse::new(
+                                    device_io_request,
+                                    not_found_status,
+                                ),
+                                buffer: None,
+                            },
+                        ),
+                    )])
                 }
             }
         }
@@ -589,7 +756,10 @@ pub(crate) fn query_directory(
     backend: &mut NixRdpdrBackend,
     req_inner: ServerDriveQueryDirectoryRequest,
 ) -> PduResult<Vec<SvcMessage>> {
-    match backend.file_path_map.get(&req_inner.device_io_request.file_id) {
+    match backend
+        .file_path_map
+        .get(&req_inner.device_io_request.file_id)
+    {
         Some(parent_pos_for_next) => {
             let mut find_file_name = None;
             if req_inner.initial_query > 0 {
@@ -617,7 +787,9 @@ pub(crate) fn query_directory(
                             find_file_name = Some(parent);
                             break;
                         }
-                        backend.file_dir_map.insert(req_inner.device_io_request.file_id, iter);
+                        backend
+                            .file_dir_map
+                            .insert(req_inner.device_io_request.file_id, iter);
                     }
                 } else {
                     let mut full_path = backend.file_base.clone();
@@ -632,7 +804,10 @@ pub(crate) fn query_directory(
                     true,
                 )
             } else {
-                if let Some(dirp_iter) = backend.file_dir_map.get_mut(&req_inner.device_io_request.file_id) {
+                if let Some(dirp_iter) = backend
+                    .file_dir_map
+                    .get_mut(&req_inner.device_io_request.file_id)
+                {
                     if let Some(Ok(next)) = dirp_iter.next() {
                         let file_name = next.file_name();
                         let mut full_path = parent_pos_for_next.clone();
@@ -653,12 +828,15 @@ pub(crate) fn query_directory(
         }
         None => {
             warn!("no file to query directory");
-            Ok(vec![SvcMessage::from(RdpdrPdu::ClientDriveQueryDirectoryResponse(
-                ClientDriveQueryDirectoryResponse {
-                    device_io_reply: DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NO_SUCH_FILE),
+            Ok(vec![SvcMessage::from(
+                RdpdrPdu::ClientDriveQueryDirectoryResponse(ClientDriveQueryDirectoryResponse {
+                    device_io_reply: DeviceIoResponse::new(
+                        req_inner.device_io_request,
+                        NtStatus::NO_SUCH_FILE,
+                    ),
                     buffer: None,
-                },
-            ))])
+                }),
+            )])
         }
     }
 }
@@ -699,7 +877,8 @@ pub(crate) fn create_drive(
             if meta.is_dir() {
                 if req_inner.create_disposition == CreateDisposition::FILE_CREATE {
                     warn!("Attempt to create directory, but it exists");
-                    let io_response = DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
+                    let io_response =
+                        DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
                     let res = RdpdrPdu::DeviceCreateResponse(DeviceCreateResponse {
                         device_io_reply: io_response,
                         file_id,
@@ -707,9 +886,12 @@ pub(crate) fn create_drive(
                     });
                     return Ok(vec![SvcMessage::from(res)]);
                 }
-                if req_inner.create_options.bits() & CreateOptions::FILE_NON_DIRECTORY_FILE.bits() != 0 {
+                if req_inner.create_options.bits() & CreateOptions::FILE_NON_DIRECTORY_FILE.bits()
+                    != 0
+                {
                     warn!("Attempt to create a file, but it is a directory");
-                    let io_response = DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
+                    let io_response =
+                        DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
                     let res = RdpdrPdu::DeviceCreateResponse(DeviceCreateResponse {
                         device_io_reply: io_response,
                         file_id,
@@ -719,9 +901,12 @@ pub(crate) fn create_drive(
                 }
                 // Return afterwards
                 // This can be unified with the condition for opening the file.
-            } else if req_inner.create_options.bits() & CreateOptions::FILE_DIRECTORY_FILE.bits() != 0 {
+            } else if req_inner.create_options.bits() & CreateOptions::FILE_DIRECTORY_FILE.bits()
+                != 0
+            {
                 warn!("Attempt to create a directory, but it is a file");
-                let io_response = DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NOT_A_DIRECTORY);
+                let io_response =
+                    DeviceIoResponse::new(req_inner.device_io_request, NtStatus::NOT_A_DIRECTORY);
                 let res = RdpdrPdu::DeviceCreateResponse(DeviceCreateResponse {
                     device_io_reply: io_response,
                     file_id,
@@ -755,7 +940,8 @@ pub(crate) fn create_drive(
                     }
                 }
                 //create disposition is not correct
-                let io_response = DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
+                let io_response =
+                    DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
                 let res = RdpdrPdu::DeviceCreateResponse(DeviceCreateResponse {
                     device_io_reply: io_response,
                     file_id,
@@ -791,11 +977,16 @@ pub(crate) fn create_drive(
             debug!("create drive file_id:{},path:{}", file_id, path);
             backend.file_map.insert(file_id, file);
             backend.file_path_map.insert(file_id, path.clone());
-            make_create_drive_resp(req_inner.device_io_request, req_inner.create_disposition, file_id)
+            make_create_drive_resp(
+                req_inner.device_io_request,
+                req_inner.create_disposition,
+                file_id,
+            )
         }
         Err(error) => {
             warn!(?error, "Open file error for path:{}", path);
-            let io_response = DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
+            let io_response =
+                DeviceIoResponse::new(req_inner.device_io_request, NtStatus::UNSUCCESSFUL);
             let res = RdpdrPdu::DeviceCreateResponse(DeviceCreateResponse {
                 device_io_reply: io_response,
                 file_id,

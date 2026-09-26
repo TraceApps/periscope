@@ -5427,6 +5427,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type'**
   String get hostsType;
+
+  /// No description provided for @settingsHardwareDecode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware Video Decoding'**
+  String get settingsHardwareDecode;
+
+  /// No description provided for @settingsHardwareDecodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.'**
+  String get settingsHardwareDecodeBody;
 }
 
 class _AppLocalizationsDelegate

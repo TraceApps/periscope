@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.0.0-dev04] - 2026-09-26
+
+**Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.
+
+### Added
+
+- **Hardware video decoding on Android:** H.264 from a remote desktop (most Windows PCs, and GNOME's server) is decoded by the phone's video hardware, for less battery and heat in long sessions. Periscope checks the first frames against its own decoder and switches only when every picture matches and arrives on time; otherwise it keeps decoding on the processor. Settings, Remote Desktop, **Hardware Video Decoding**, and **Show Performance** says "hardware" while it's in use.
+
+### Changed
+
+- H.264 color conversion on computers uses the processor's vector instructions, for smoother H.264 at high resolutions.
+
+### Security
+
+- No security changes in this release.
+
 ## [1.0.0-dev03] - 2026-09-24
 
 **Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.

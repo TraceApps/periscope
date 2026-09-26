@@ -735,6 +735,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         keyboard_layout: 0,
         shared_folder: None,
         microphone: false,
+        hardware_decode: true,
         gateway: None,
     };
 
@@ -1215,7 +1216,8 @@ fn reports_how_the_session_is_doing() {
     let server = start_server("stats");
     let client = connect(&server, None, true);
     assert!(
-        wait_for(Duration::from_secs(15), || client.has(&RdpUpdate::FirstFrame)),
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
         "no first frame"
     );
     // Updates are kept as their debug text.
@@ -1238,4 +1240,3 @@ fn reports_how_the_session_is_doing() {
     #[cfg(target_os = "linux")]
     assert!(s.contains("rtt_ms: Some"), "{s}");
 }
-
