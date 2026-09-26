@@ -146,7 +146,6 @@
   "commonEdit": "Edit",
   "commonDuplicate": "Duplicate",
   "commonMore": "More",
-  "hostCardNeverConnected": "Never connected",
   "commonClose": "Close",
   "sessionsEmptyTitle": "No open sessions",
   "sessionsEmptyBody": "Sessions you open stay here, running, while you start others.",
@@ -1471,5 +1470,9 @@
   "@fileClipReady": {"placeholders": {"count": {"type": "int"}}},
   "fileClipPasteNow": "Paste Now",
   "fileClipFailed": "Files didn't transfer: {reason}",
-  "@fileClipFailed": {"placeholders": {"reason": {"type": "String"}}}
+  "@fileClipFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "hostsTags": "Tags",
+  "hostsTagsCount": "{count} Tags",
+  "@hostsTagsCount": {"placeholders": {"count": {"type": "int"}}},
+  "hostsClearTags": "Clear Tags"
 }

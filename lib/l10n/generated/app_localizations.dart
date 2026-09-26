@@ -418,12 +418,6 @@ abstract class AppLocalizations {
   /// **'More'**
   String get commonMore;
 
-  /// No description provided for @hostCardNeverConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Never connected'**
-  String get hostCardNeverConnected;
-
   /// No description provided for @commonClose.
   ///
   /// In en, this message translates to:
@@ -4947,6 +4941,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Files didn\'t transfer: {reason}'**
   String fileClipFailed(String reason);
+
+  /// No description provided for @hostsTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get hostsTags;
+
+  /// No description provided for @hostsTagsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Tags'**
+  String hostsTagsCount(int count);
+
+  /// No description provided for @hostsClearTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Tags'**
+  String get hostsClearTags;
 }
 
 class _AppLocalizationsDelegate

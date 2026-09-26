@@ -591,12 +591,13 @@ class _MetaLine extends StatelessWidget {
       if (host.os case final os?)
         Text(os.name, style: t.bodySmall?.copyWith(color: c.textSecondary)),
       for (final tag in host.tags.take(3)) _Tag(label: tag),
-      Text(
-        last == null
-            ? context.l10n.hostCardNeverConnected
-            : timeAgo(last, context.l10n),
-        style: t.bodySmall?.copyWith(color: c.textFaint),
-      ),
+      // Only once there is something to say: "Never connected" on every new
+      // host crowded out its tags.
+      if (last != null)
+        Text(
+          timeAgo(last, context.l10n),
+          style: t.bodySmall?.copyWith(color: c.textFaint),
+        ),
     ];
     // One line, most important first: grid cards have a fixed height, so
     // what doesn't fit is left out rather than pushing the card open.

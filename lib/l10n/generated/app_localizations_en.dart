@@ -214,9 +214,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonMore => 'More';
 
   @override
-  String get hostCardNeverConnected => 'Never connected';
-
-  @override
   String get commonClose => 'Close';
 
   @override
@@ -2912,4 +2909,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String fileClipFailed(String reason) {
     return 'Files didn\'t transfer: $reason';
   }
+
+  @override
+  String get hostsTags => 'Tags';
+
+  @override
+  String hostsTagsCount(int count) {
+    return '$count Tags';
+  }
+
+  @override
+  String get hostsClearTags => 'Clear Tags';
 }

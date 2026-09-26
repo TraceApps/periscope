@@ -579,6 +579,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                 onAdd: _addHost,
                                 onFind: _findHosts,
                                 onWake: _openWake,
+                                onImport: _import,
                               ),
                             ),
                           ),
@@ -769,11 +770,14 @@ class _HostsScreenState extends State<HostsScreen> {
                         : _protocols.add(p),
                     icon: protocolIcon(p),
                   ),
-              for (final t in tags)
-                chip(
-                  context.l10n.hostsTagFilter(t),
-                  _tags.contains(t),
-                  () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+              if (tags.isNotEmpty)
+                _TagsButton(
+                  tags: tags,
+                  selected: _tags,
+                  onToggle: (t) => setState(
+                    () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+                  ),
+                  onClear: () => setState(_tags.clear),
                 ),
               if (_filtering)
                 TextButton(
@@ -798,6 +802,7 @@ class _Header extends StatelessWidget {
     required this.onAdd,
     required this.onFind,
     required this.onWake,
+    required this.onImport,
   });
 
   final List<Host> hosts;
@@ -808,11 +813,13 @@ class _Header extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onFind;
   final VoidCallback onWake;
+  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
+    final l = context.l10n;
     final online = hosts
         .where((h) => status[h.id] == Reachability.reachable)
         .length;
@@ -828,7 +835,7 @@ class _Header extends StatelessWidget {
             else
               context.l10n.hostsOnlineCount(online),
             if (!probing && asleep > 0) context.l10n.hostsAsleepCount(asleep),
-          ].join('  ·  ');
+          ].join(' · ');
 
     return Row(
       children: <Widget>[
@@ -845,35 +852,56 @@ class _Header extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: t.bodySmall?.copyWith(color: c.textSecondary),
               ),
             ],
           ),
         ),
         IconButton(
-          tooltip: context.l10n.wakeScreenTitle,
+          tooltip: l.wakeScreenTitle,
           onPressed: onWake,
           icon: const Icon(Icons.bolt_outlined),
         ),
-        IconButton(
-          tooltip: context.l10n.hostsFind,
-          onPressed: onFind,
-          icon: const Icon(Icons.radar),
-        ),
-        IconButton(
-          tooltip: context.l10n.hostsRecheckAll,
-          onPressed: probing ? null : onRefresh,
-          icon: probing
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: c.textSecondary,
-                  ),
-                )
-              : const Icon(Icons.refresh),
-        ),
+        // A phone has pull to refresh and little room, so the rest waits in
+        // a menu there; a wide window shows it all.
+        if (wide) ...<Widget>[
+          IconButton(
+            tooltip: l.hostsFind,
+            onPressed: onFind,
+            icon: const Icon(Icons.radar),
+          ),
+          IconButton(
+            tooltip: l.hostsRecheckAll,
+            onPressed: probing ? null : onRefresh,
+            icon: probing
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.textSecondary,
+                    ),
+                  )
+                : const Icon(Icons.refresh),
+          ),
+        ] else
+          PopupMenuButton<VoidCallback>(
+            tooltip: l.commonMore,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+              _headerItem(onFind, Icons.radar, l.hostsFind),
+              _headerItem(
+                onImport,
+                Icons.move_to_inbox_outlined,
+                l.hostsEmptyImport,
+              ),
+              if (!probing)
+                _headerItem(onRefresh, Icons.refresh, l.hostsRecheckAll),
+            ],
+          ),
         const SizedBox(width: Tk.s2),
         if (wide)
           FilledButton.icon(
@@ -895,6 +923,21 @@ class _Header extends StatelessWidget {
     );
   }
 }
+
+PopupMenuItem<VoidCallback> _headerItem(
+  VoidCallback action,
+  IconData icon,
+  String label,
+) => PopupMenuItem<VoidCallback>(
+  value: action,
+  child: Row(
+    children: <Widget>[
+      Icon(icon, size: 18),
+      const SizedBox(width: Tk.s3),
+      Text(label),
+    ],
+  ),
+);
 
 class _NoMatches extends StatelessWidget {
   const _NoMatches({required this.onClear});
@@ -1127,6 +1170,73 @@ class _SortButton extends StatelessWidget {
         child: Chip(
           avatar: const Icon(Icons.sort_rounded, size: 16),
           label: Text(labels[value]!),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tag filters as one menu: a row of chips, one per tag, grows with every
+/// tag someone adds and soon runs off the screen. Stays open while tags are
+/// ticked, since picking several is the point.
+class _TagsButton extends StatelessWidget {
+  const _TagsButton({
+    required this.tags,
+    required this.selected,
+    required this.onToggle,
+    required this.onClear,
+  });
+
+  final List<String> tags;
+  final Set<String> selected;
+  final ValueChanged<String> onToggle;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final on = selected.where(tags.contains).toList();
+    final label = switch (on.length) {
+      0 => l.hostsTags,
+      1 => l.hostsTagFilter(on.single),
+      _ => l.hostsTagsCount(on.length),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(right: Tk.s2),
+      child: MenuAnchor(
+        alignmentOffset: const Offset(0, Tk.s1),
+        menuChildren: <Widget>[
+          for (final t in tags)
+            CheckboxMenuButton(
+              value: selected.contains(t),
+              closeOnActivate: false,
+              onChanged: (_) => onToggle(t),
+              child: Text(l.hostsTagFilter(t)),
+            ),
+          if (on.isNotEmpty) ...<Widget>[
+            const Divider(height: Tk.s2),
+            MenuItemButton(
+              leadingIcon: const Icon(Icons.close, size: 18),
+              onPressed: onClear,
+              child: Text(l.hostsClearTags),
+            ),
+          ],
+        ],
+        builder: (context, menu, _) => FilterChip(
+          avatar: Icon(Icons.sell_outlined, size: 15, color: c.textSecondary),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(label),
+              const SizedBox(width: 2),
+              const Icon(Icons.arrow_drop_down_rounded, size: 18),
+            ],
+          ),
+          selected: on.isNotEmpty,
+          showCheckmark: false,
+          tooltip: l.hostsTags,
+          onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
         ),
       ),
     );
