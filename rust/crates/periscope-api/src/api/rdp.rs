@@ -63,6 +63,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
             .to_owned(),
             windows_build: os.windows_build.map(u32::from),
         },
+        RdpUpdate::Stats(stats) => stats.into(),
         RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
             BridgeEvent::FilesSupported { supported }
         }

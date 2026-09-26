@@ -8,3 +8,7 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 tracing.workspace = true
+
+# The TCP round trip for the performance overlay (TCP_INFO).
+[target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
+libc = "0.2"

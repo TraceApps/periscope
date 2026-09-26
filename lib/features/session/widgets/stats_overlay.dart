@@ -1,0 +1,231 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../l10n/l10n.dart';
+
+/// One second of a session's measurements.
+@immutable
+class SessionStats {
+  const SessionStats({
+    required this.fps,
+    required this.kbps,
+    this.rttMs,
+    this.codec,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  final double fps;
+  final int kbps;
+  final int? rttMs;
+  final String? codec;
+  final int width;
+  final int height;
+}
+
+/// The last half minute of measurements, newest last.
+class StatsHistory extends ValueNotifier<List<SessionStats>> {
+  StatsHistory() : super(const <SessionStats>[]);
+
+  static const int keep = 30;
+
+  void add(SessionStats s) {
+    final next = <SessionStats>[...value, s];
+    value = next.length > keep ? next.sublist(next.length - keep) : next;
+  }
+
+  void clear() => value = const <SessionStats>[];
+}
+
+/// "4.2 Mb/s", "830 kb/s".
+String formatKbps(int kbps) => kbps >= 1000
+    ? '${(kbps / 1000).toStringAsFixed(kbps >= 10000 ? 0 : 1)} Mb/s'
+    : '$kbps kb/s';
+
+/// A small see-through panel of how the session is doing: frames a second
+/// with a half-minute trace, bandwidth, the network's round trip, and what
+/// the picture is encoded with.
+class StatsOverlay extends StatelessWidget {
+  const StatsOverlay({required this.history, super.key});
+
+  final StatsHistory history;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    return ValueListenableBuilder<List<SessionStats>>(
+      valueListenable: history,
+      builder: (context, all, _) {
+        final now = all.isEmpty ? null : all.last;
+        final rtt = now?.rttMs;
+        final rttColor = rtt == null
+            ? Colors.white54
+            : rtt < 30
+            ? c.reachable
+            : rtt < 90
+            ? c.sleeping
+            : c.danger;
+        final label = TextStyle(
+          fontFamily: uiFont,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w500,
+          letterSpacing: 0.2,
+          color: Colors.white.withValues(alpha: 0.62),
+        );
+        final value = monoStyle(
+          context,
+          size: 12,
+          weight: FontWeight.w600,
+          color: Colors.white,
+        );
+
+        Widget cell(String title, String text, {Color? dot}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(title, style: label),
+            const SizedBox(height: 1),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (dot != null) ...<Widget>[
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(text, style: value),
+              ],
+            ),
+          ],
+        );
+
+        return Semantics(
+          container: true,
+          label: l.statsTitle,
+          // Frosted, so it reads over a white window as well as a dark one.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Tk.radius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s2, Tk.s3, Tk.s2),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(Tk.radius),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: <Widget>[
+                        cell(
+                          l.statsFps,
+                          now == null ? '–' : now.fps.round().toString(),
+                        ),
+                        const SizedBox(width: Tk.s3),
+                        SizedBox(
+                          width: 64,
+                          height: 22,
+                          child: CustomPaint(
+                            painter: _Spark(<double>[
+                              for (final s in all) s.fps,
+                            ], c.accent),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Tk.s2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        cell(
+                          l.statsBandwidth,
+                          now == null ? '–' : formatKbps(now.kbps),
+                        ),
+                        const SizedBox(width: Tk.s3),
+                        cell(
+                          l.statsLatency,
+                          rtt == null ? '–' : '$rtt ms',
+                          dot: rttColor,
+                        ),
+                      ],
+                    ),
+                    if (now != null && (now.codec != null || now.width > 0))
+                      Padding(
+                        padding: const EdgeInsets.only(top: Tk.s2),
+                        child: Text(
+                          <String>[
+                            ?now.codec,
+                            if (now.width > 0) '${now.width}×${now.height}',
+                          ].join(' · '),
+                          style: label,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Frames a second over the last half minute, as a line with a soft fill.
+class _Spark extends CustomPainter {
+  const _Spark(this.values, this.color);
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final top = math.max(30.0, values.reduce(math.max));
+    final step = size.width / (StatsHistory.keep - 1);
+    final start = size.width - step * (values.length - 1);
+    Offset at(int i) => Offset(
+      start + step * i,
+      size.height - (values[i] / top).clamp(0.0, 1.0) * size.height,
+    );
+    final line = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      line.lineTo(at(i).dx, at(i).dy);
+    }
+    final fill = Path.from(line)
+      ..lineTo(at(values.length - 1).dx, size.height)
+      ..lineTo(start, size.height)
+      ..close();
+    canvas
+      ..drawPath(fill, Paint()..color = color.withValues(alpha: 0.18))
+      ..drawPath(
+        line,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Spark old) => old.values != values || old.color != color;
+}

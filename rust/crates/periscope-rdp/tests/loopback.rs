@@ -1209,3 +1209,33 @@ fn a_resize_request_reaches_the_server_and_the_desktop_follows() {
         client.capture.commits.lock().unwrap()
     );
 }
+
+#[test]
+fn reports_how_the_session_is_doing() {
+    let server = start_server("stats");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client.has(&RdpUpdate::FirstFrame)),
+        "no first frame"
+    );
+    // Updates are kept as their debug text.
+    let stats = || {
+        client
+            .updates
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|u| u.starts_with("Stats("))
+            .cloned()
+    };
+    assert!(
+        wait_for(Duration::from_secs(5), || stats().is_some()),
+        "no stats arrived"
+    );
+    let s = stats().unwrap();
+    assert!(!s.contains("kbps: 0,"), "{s}");
+    assert!(!s.contains("width: 0"), "{s}");
+    #[cfg(target_os = "linux")]
+    assert!(s.contains("rtt_ms: Some"), "{s}");
+}
+

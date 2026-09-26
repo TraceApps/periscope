@@ -61,6 +61,7 @@ import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
 import 'widgets/desktop_minimap.dart';
 import 'widgets/magnifier_loupe.dart';
+import 'widgets/stats_overlay.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -212,6 +213,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Pointers that went down on the overview, which moves the view rather
   /// than touching the desktop under it.
   final Set<int> _overlayPointers = <int>{};
+
+  /// The performance overlay's measurements.
+  final StatsHistory _stats = StatsHistory();
 
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
@@ -376,6 +380,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _chromeTimer?.cancel();
     _minimapTimer?.cancel();
     _loupeAt.dispose();
+    _stats.dispose();
     _lifecycle.dispose();
     _remoteCursor.dispose();
     _mouseAt.dispose();
@@ -979,6 +984,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.showSystem();
       case rust.BridgeEvent_CursorHidden():
         _remoteCursor.hide();
+      case rust.BridgeEvent_Stats(
+        :final fps,
+        :final kbps,
+        :final rttMs,
+        :final codec,
+        :final width,
+        :final height,
+      ):
+        _stats.add(
+          SessionStats(
+            fps: fps,
+            kbps: kbps,
+            rttMs: rttMs,
+            codec: codec,
+            width: width,
+            height: height,
+          ),
+        );
       case rust.BridgeEvent_Bell():
         unawaited(SystemSound.play(SystemSoundType.alert));
       case rust.BridgeEvent_Monitors(:final monitors):
@@ -1362,6 +1385,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _browseFiles();
       case _SessionAction.info:
         await _showSessionInfo();
+      case _SessionAction.stats:
+        final settings = AppScope.of(context).settings;
+        await settings.setShowStats(!settings.showStats);
+        if (mounted) setState(() {});
       case _SessionAction.power:
         await showPower(context, _host);
       case _SessionAction.disconnect:
@@ -1847,6 +1874,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionSharedFiles,
               ),
             item(_SessionAction.info, Icons.info_outline, l.sessionInfoTitle),
+            item(
+              _SessionAction.stats,
+              AppScope.of(context).settings.showStats
+                  ? Icons.insights_rounded
+                  : Icons.insights_outlined,
+              AppScope.of(context).settings.showStats
+                  ? l.statsHide
+                  : l.statsShow,
+            ),
             if (!_host.id.startsWith('quick:'))
               item(
                 _SessionAction.power,
@@ -2163,6 +2199,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                         ),
                       ),
                     ),
+                    if (_hasFrame && AppScope.of(context).settings.showStats)
+                      Positioned(
+                        left: Tk.s3,
+                        top: 76,
+                        child: IgnorePointer(
+                          child: StatsOverlay(history: _stats),
+                        ),
+                      ),
                     if (_hasFrame && !_viewport.isFitted)
                       Positioned(
                         right: Tk.s3,
@@ -2284,6 +2328,7 @@ enum _SessionAction {
   browseFiles,
   sharedFiles,
   info,
+  stats,
   power,
   disconnect,
 }

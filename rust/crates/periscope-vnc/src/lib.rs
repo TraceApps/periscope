@@ -32,6 +32,8 @@ pub enum VncUpdate {
     /// The protocol version the server announced ("RFB 003.889" is a Mac),
     /// once signed in.
     ServerVersion(String),
+    /// How the session is doing, once a second.
+    Stats(periscope_core::LinkStats),
 }
 
 /// Input traveling the other way, from the UI to the server.
@@ -105,7 +107,16 @@ pub async fn run_session<F>(
     };
 
     on_update(VncUpdate::Authenticating);
+    // Kept for the round trip; the stream itself goes to vnc-rs.
+    #[cfg(unix)]
+    let fd = {
+        use std::os::fd::AsRawFd;
+        Some(tcp.as_raw_fd())
+    };
+    #[cfg(not(unix))]
+    let fd: Option<i32> = None;
     let (tcp, version) = VersionTap::new(tcp);
+    let received = version.1.clone();
 
     let password = config.credentials.password.clone();
     let mut connector = VncConnector::new(tcp)
@@ -183,6 +194,10 @@ pub async fn run_session<F>(
 
     let mut announced_first_frame = false;
     let mut dirty = false;
+    let mut frames = 0u32;
+    let mut jpeg = false;
+    let mut since = std::time::Instant::now();
+    let mut bytes_then = 0u64;
     let mut size: Option<(u16, u16)> = None;
     let mut last_commit = std::time::Instant::now();
 
@@ -239,6 +254,7 @@ pub async fn run_session<F>(
                         Some(rgba) => {
                             sink.blit(rect.x, rect.y, rect.width, rect.height, &rgba);
                             dirty = true;
+                            jpeg = true;
                         }
                         None => tracing::warn!("undecodable JPEG rectangle {rect:?}"),
                     }
@@ -276,12 +292,35 @@ pub async fn run_session<F>(
         // would tear and burn vsyncs on partial updates.
         if dirty && last_commit.elapsed().as_millis() >= 16 {
             sink.commit();
+            frames += 1;
             last_commit = std::time::Instant::now();
             dirty = false;
             if !announced_first_frame {
                 announced_first_frame = true;
                 on_update(VncUpdate::FirstFrame);
             }
+        }
+
+        // For the performance overlay.
+        let elapsed = since.elapsed();
+        if elapsed.as_secs() >= 1 {
+            let secs = elapsed.as_secs_f32();
+            let bytes = received.load(std::sync::atomic::Ordering::Relaxed);
+            let (w, h) = size.unwrap_or((0, 0));
+            on_update(VncUpdate::Stats(periscope_core::LinkStats {
+                fps: frames as f32 / secs,
+                kbps: ((bytes.saturating_sub(bytes_then) as f32 * 8.0 / 1000.0) / secs)
+                    .round() as u32,
+                rtt_ms: fd
+                    .and_then(periscope_core::tcp_rtt)
+                    .map(|d| d.as_millis().min(u128::from(u32::MAX)) as u32),
+                codec: jpeg.then_some("Tight (JPEG)"),
+                width: w,
+                height: h,
+            }));
+            since = std::time::Instant::now();
+            frames = 0;
+            bytes_then = bytes;
         }
     }
 }
@@ -291,10 +330,15 @@ pub async fn run_session<F>(
 struct VersionTap<S> {
     inner: S,
     seen: Arc<std::sync::Mutex<Vec<u8>>>,
+    /// Everything read, for the performance overlay.
+    received: Arc<std::sync::atomic::AtomicU64>,
 }
 
 #[derive(Clone)]
-struct VersionSeen(Arc<std::sync::Mutex<Vec<u8>>>);
+struct VersionSeen(
+    Arc<std::sync::Mutex<Vec<u8>>>,
+    Arc<std::sync::atomic::AtomicU64>,
+);
 
 impl VersionSeen {
     fn get(&self) -> Option<String> {
@@ -306,12 +350,14 @@ impl VersionSeen {
 impl<S> VersionTap<S> {
     fn new(inner: S) -> (Self, VersionSeen) {
         let seen = Arc::new(std::sync::Mutex::new(Vec::with_capacity(12)));
+        let received = Arc::new(std::sync::atomic::AtomicU64::new(0));
         (
             Self {
                 inner,
                 seen: seen.clone(),
+                received: received.clone(),
             },
-            VersionSeen(seen),
+            VersionSeen(seen, received),
         )
     }
 }
@@ -325,6 +371,9 @@ impl<S: tokio::io::AsyncRead + Unpin> tokio::io::AsyncRead for VersionTap<S> {
         let before = buf.filled().len();
         let result = std::pin::Pin::new(&mut self.inner).poll_read(cx, buf);
         if result.is_ready() {
+            let fresh = (buf.filled().len() - before) as u64;
+            self.received
+                .fetch_add(fresh, std::sync::atomic::Ordering::Relaxed);
             let mut seen = self.seen.lock().unwrap();
             if seen.len() < 12 {
                 let fresh = &buf.filled()[before..];

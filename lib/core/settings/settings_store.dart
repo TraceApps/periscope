@@ -263,6 +263,10 @@ class SettingsStore extends ChangeNotifier {
       _set('touchMode', v.name, touchMode.name);
 
   /// Trackpad cursor speed, 0.5 to 2.
+  /// The performance overlay on remote desktops.
+  bool get showStats => _get('showStats', false);
+  Future<void> setShowStats(bool v) => _set('showStats', v, showStats);
+
   /// A magnifier under the finger while pointing directly at a desktop too
   /// small to aim at.
   bool get magnifier => _get('magnifier', true);

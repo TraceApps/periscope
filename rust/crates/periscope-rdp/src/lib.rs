@@ -39,7 +39,10 @@ mod gateway;
 pub mod h264;
 mod monitors;
 mod platform;
+mod stats;
 use platform::PlatformTap;
+pub use stats::LinkStats;
+use stats::{LinkCounters, Meter};
 pub use platform::{ServerOs, ServerPlatform};
 
 /// What the server said it runs, once connected; see platform.rs.
@@ -84,6 +87,8 @@ pub enum RdpUpdate {
     /// What the server says it runs, from its capabilities and (with NLA)
     /// the NTLM challenge.
     Platform(ServerOs),
+    /// How the session is doing, once a second.
+    Stats(LinkStats),
 }
 
 /// Input traveling from the UI to the server.
@@ -434,6 +439,7 @@ pub fn run_session_with_audio<F, T>(
 
     let clip = Arc::new(Mutex::new(ClipShared::default()));
     let monitors = Arc::new(Mutex::new(MonitorTracker::default()));
+    let counters = Arc::new(LinkCounters::default());
     let (outbox, outgoing) = std::sync::mpsc::channel();
 
     match connect(
@@ -444,6 +450,7 @@ pub fn run_session_with_audio<F, T>(
         audio,
         monitors.clone(),
         outbox,
+        counters.clone(),
     ) {
         Ok((result, framed, platform)) => {
             let width = result.desktop_size.width;
@@ -464,6 +471,10 @@ pub fn run_session_with_audio<F, T>(
                 &clip,
                 &monitors,
                 outgoing,
+                &counters,
+                // Through a gateway the socket is a local bridge, whose
+                // round trip says nothing about the network.
+                config.gateway.is_none(),
             ) {
                 on_update(RdpUpdate::Disconnected(Some(e)));
             } else {
@@ -533,6 +544,10 @@ fn connect_direct(config: &ConnectionConfig) -> Result<TcpStream, String> {
     })
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is a separate channel into the one session"
+)]
 fn connect<F, T>(
     config: &ConnectionConfig,
     on_update: &mut F,
@@ -541,6 +556,7 @@ fn connect<F, T>(
     audio: Option<AudioHandler>,
     monitors: Arc<Mutex<MonitorTracker>>,
     outbox: DvcOutbox,
+    counters: Arc<LinkCounters>,
 ) -> Result<(ConnectionResult, UpgradedFramed, PlatformSeen), String>
 where
     F: FnMut(RdpUpdate),
@@ -590,6 +606,7 @@ where
             Box::new(EgfxHandler {
                 monitors,
                 h264: h264.is_some(),
+                counters: counters.clone(),
             }),
             h264,
         ))
@@ -641,6 +658,7 @@ where
     let upgraded = ironrdp_blocking::mark_as_upgraded(should_upgrade, &mut connector);
     // Reads what the server says it runs on the way past; see platform.rs.
     let (tapped, platform) = PlatformTap::new(upgraded_stream);
+    let tapped = tapped.counting(counters.clone());
     let mut upgraded_framed = ironrdp_blocking::Framed::new(tapped);
 
     let mut network_client = sspi::network_client::reqwest_network_client::ReqwestNetworkClient;
@@ -687,6 +705,8 @@ fn pump<F>(
     clip: &Arc<Mutex<ClipShared>>,
     monitors: &Arc<Mutex<MonitorTracker>>,
     outgoing: std::sync::mpsc::Receiver<Vec<ironrdp_svc::SvcMessage>>,
+    counters: &Arc<LinkCounters>,
+    measure_rtt: bool,
 ) -> Result<(), String>
 where
     F: FnMut(RdpUpdate),
@@ -728,8 +748,18 @@ where
     // the connect sequence never mentioned (krdp always dictates its own), so
     // this tracks the image rather than trusting the negotiated value.
     let mut presented_size = (width, height);
+    let mut meter = Meter::new();
 
     loop {
+        let tcp = framed.get_inner().0.get_ref().get_ref();
+        if let Some(stats) = meter.tick(
+            counters,
+            || if measure_rtt { stats::tcp_rtt(tcp) } else { None },
+            presented_size,
+        ) {
+            on_update(RdpUpdate::Stats(stats));
+        }
+
         // Presentation is checked on every iteration, not only when a read
         // times out. Under continuous traffic reads never time out, so a
         // timeout-only check would never present anything on a busy desktop.
@@ -745,6 +775,7 @@ where
             }
             present(&image, &sink);
             sink.commit();
+            meter.presented();
             last_commit = std::time::Instant::now();
             dirty = false;
             if !announced_first_frame {
@@ -829,7 +860,10 @@ where
                         .write_all(&frame)
                         .map_err(write_failed)?,
                     // Client-side pointer rendering can change the image.
-                    ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
+                    ActiveStageOutput::GraphicsUpdate(_) => {
+                        counters.saw_bitmap();
+                        dirty = true;
+                    }
                     _ => {}
                 }
             }
@@ -981,7 +1015,10 @@ where
                 ActiveStageOutput::ResponseFrame(frame) => framed
                     .write_all(&frame)
                     .map_err(write_failed)?,
-                ActiveStageOutput::GraphicsUpdate(_) => dirty = true,
+                ActiveStageOutput::GraphicsUpdate(_) => {
+                        counters.saw_bitmap();
+                        dirty = true;
+                    }
                 ActiveStageOutput::Terminate(reason) => {
                     return Err(format!("{SERVER_ENDED}: {reason}"));
                 }

@@ -27,6 +27,10 @@ stays smooth and sharp even over mobile data.
   the screen and pans, **Actual Size** is sharpest for text. Pinch to zoom
   any time. While a zoomed desktop moves, an overview in the corner shows
   where you are; drag on it to go somewhere else.
+- **Performance** (in the toolbar's **...** menu) shows how the session is
+  doing: frames a second with a half-minute trace, bandwidth, the network's
+  round trip (Android and Linux), the codec and the desktop's size. It
+  stays on until you hide it, for VNC too.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
 - **Quality**: **Automatic**, **Best**, **Balanced** or **Low Bandwidth**,

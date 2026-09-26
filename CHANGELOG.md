@@ -20,6 +20,7 @@
 - **Sleep, Restart and Shut Down:** **Power** in a host's menu, a session's menu or an SSH terminal puts the machine to sleep, restarts it or shuts it down over SSH, asking for the administrator password only when the machine needs it (never saved). Routers restart only.
 - **A wide desktop fills an upright phone:** the new **Automatic** scaling fills the screen top to bottom instead of leaving most of it black, and fits again when you turn the phone. An overview in the corner shows where you are on a zoomed desktop; drag on it to move.
 - **Magnifier:** pointing directly at a small desktop, holding or dragging a finger shows a close-up above it with a crosshair on the exact spot.
+- **Performance overlay:** **Show Performance** in a desktop session's menu shows frames a second with a half-minute trace, bandwidth, the network's round trip, the codec and the desktop's size, for RDP and VNC.
 - **Groups:** the host list in sections (Home, Work, Lab) that fold away, set in Edit Host or with **Move to Group**. Remmina's groups come across on import.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.

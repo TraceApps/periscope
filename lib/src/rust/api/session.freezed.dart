@@ -56,7 +56,7 @@ extension BridgeEventPatterns on BridgeEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,TResult Function( BridgeEvent_CursorShape value)?  cursorShape,TResult Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult Function( BridgeEvent_Bell value)?  bell,TResult Function( BridgeEvent_Monitors value)?  monitors,TResult Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult Function( BridgeEvent_Certificate value)?  certificate,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( BridgeEvent_Connecting value)?  connecting,TResult Function( BridgeEvent_Authenticating value)?  authenticating,TResult Function( BridgeEvent_Connected value)?  connected,TResult Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult Function( BridgeEvent_Resized value)?  resized,TResult Function( BridgeEvent_Clipboard value)?  clipboard,TResult Function( BridgeEvent_Disconnected value)?  disconnected,TResult Function( BridgeEvent_Error value)?  error,TResult Function( BridgeEvent_CursorShape value)?  cursorShape,TResult Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult Function( BridgeEvent_Bell value)?  bell,TResult Function( BridgeEvent_Monitors value)?  monitors,TResult Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult Function( BridgeEvent_Stats value)?  stats,TResult Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult Function( BridgeEvent_Certificate value)?  certificate,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -74,7 +74,8 @@ return cursorHidden(_that);case BridgeEvent_Bell() when bell != null:
 return bell(_that);case BridgeEvent_Monitors() when monitors != null:
 return monitors(_that);case BridgeEvent_ServerPlatform() when serverPlatform != null:
 return serverPlatform(_that);case BridgeEvent_ServerVersion() when serverVersion != null:
-return serverVersion(_that);case BridgeEvent_FilesSupported() when filesSupported != null:
+return serverVersion(_that);case BridgeEvent_Stats() when stats != null:
+return stats(_that);case BridgeEvent_FilesSupported() when filesSupported != null:
 return filesSupported(_that);case BridgeEvent_RemoteFiles() when remoteFiles != null:
 return remoteFiles(_that);case BridgeEvent_FileTransfer() when fileTransfer != null:
 return fileTransfer(_that);case BridgeEvent_Certificate() when certificate != null:
@@ -96,7 +97,7 @@ return certificate(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,required TResult Function( BridgeEvent_CursorShape value)  cursorShape,required TResult Function( BridgeEvent_CursorDefault value)  cursorDefault,required TResult Function( BridgeEvent_CursorHidden value)  cursorHidden,required TResult Function( BridgeEvent_Bell value)  bell,required TResult Function( BridgeEvent_Monitors value)  monitors,required TResult Function( BridgeEvent_ServerPlatform value)  serverPlatform,required TResult Function( BridgeEvent_ServerVersion value)  serverVersion,required TResult Function( BridgeEvent_FilesSupported value)  filesSupported,required TResult Function( BridgeEvent_RemoteFiles value)  remoteFiles,required TResult Function( BridgeEvent_FileTransfer value)  fileTransfer,required TResult Function( BridgeEvent_Certificate value)  certificate,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( BridgeEvent_Connecting value)  connecting,required TResult Function( BridgeEvent_Authenticating value)  authenticating,required TResult Function( BridgeEvent_Connected value)  connected,required TResult Function( BridgeEvent_FirstFrame value)  firstFrame,required TResult Function( BridgeEvent_Resized value)  resized,required TResult Function( BridgeEvent_Clipboard value)  clipboard,required TResult Function( BridgeEvent_Disconnected value)  disconnected,required TResult Function( BridgeEvent_Error value)  error,required TResult Function( BridgeEvent_CursorShape value)  cursorShape,required TResult Function( BridgeEvent_CursorDefault value)  cursorDefault,required TResult Function( BridgeEvent_CursorHidden value)  cursorHidden,required TResult Function( BridgeEvent_Bell value)  bell,required TResult Function( BridgeEvent_Monitors value)  monitors,required TResult Function( BridgeEvent_ServerPlatform value)  serverPlatform,required TResult Function( BridgeEvent_ServerVersion value)  serverVersion,required TResult Function( BridgeEvent_Stats value)  stats,required TResult Function( BridgeEvent_FilesSupported value)  filesSupported,required TResult Function( BridgeEvent_RemoteFiles value)  remoteFiles,required TResult Function( BridgeEvent_FileTransfer value)  fileTransfer,required TResult Function( BridgeEvent_Certificate value)  certificate,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
@@ -114,7 +115,8 @@ return cursorHidden(_that);case BridgeEvent_Bell():
 return bell(_that);case BridgeEvent_Monitors():
 return monitors(_that);case BridgeEvent_ServerPlatform():
 return serverPlatform(_that);case BridgeEvent_ServerVersion():
-return serverVersion(_that);case BridgeEvent_FilesSupported():
+return serverVersion(_that);case BridgeEvent_Stats():
+return stats(_that);case BridgeEvent_FilesSupported():
 return filesSupported(_that);case BridgeEvent_RemoteFiles():
 return remoteFiles(_that);case BridgeEvent_FileTransfer():
 return fileTransfer(_that);case BridgeEvent_Certificate():
@@ -132,7 +134,7 @@ return certificate(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,TResult? Function( BridgeEvent_CursorShape value)?  cursorShape,TResult? Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult? Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult? Function( BridgeEvent_Bell value)?  bell,TResult? Function( BridgeEvent_Monitors value)?  monitors,TResult? Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult? Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult? Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult? Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult? Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult? Function( BridgeEvent_Certificate value)?  certificate,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( BridgeEvent_Connecting value)?  connecting,TResult? Function( BridgeEvent_Authenticating value)?  authenticating,TResult? Function( BridgeEvent_Connected value)?  connected,TResult? Function( BridgeEvent_FirstFrame value)?  firstFrame,TResult? Function( BridgeEvent_Resized value)?  resized,TResult? Function( BridgeEvent_Clipboard value)?  clipboard,TResult? Function( BridgeEvent_Disconnected value)?  disconnected,TResult? Function( BridgeEvent_Error value)?  error,TResult? Function( BridgeEvent_CursorShape value)?  cursorShape,TResult? Function( BridgeEvent_CursorDefault value)?  cursorDefault,TResult? Function( BridgeEvent_CursorHidden value)?  cursorHidden,TResult? Function( BridgeEvent_Bell value)?  bell,TResult? Function( BridgeEvent_Monitors value)?  monitors,TResult? Function( BridgeEvent_ServerPlatform value)?  serverPlatform,TResult? Function( BridgeEvent_ServerVersion value)?  serverVersion,TResult? Function( BridgeEvent_Stats value)?  stats,TResult? Function( BridgeEvent_FilesSupported value)?  filesSupported,TResult? Function( BridgeEvent_RemoteFiles value)?  remoteFiles,TResult? Function( BridgeEvent_FileTransfer value)?  fileTransfer,TResult? Function( BridgeEvent_Certificate value)?  certificate,}){
 final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
@@ -150,7 +152,8 @@ return cursorHidden(_that);case BridgeEvent_Bell() when bell != null:
 return bell(_that);case BridgeEvent_Monitors() when monitors != null:
 return monitors(_that);case BridgeEvent_ServerPlatform() when serverPlatform != null:
 return serverPlatform(_that);case BridgeEvent_ServerVersion() when serverVersion != null:
-return serverVersion(_that);case BridgeEvent_FilesSupported() when filesSupported != null:
+return serverVersion(_that);case BridgeEvent_Stats() when stats != null:
+return stats(_that);case BridgeEvent_FilesSupported() when filesSupported != null:
 return filesSupported(_that);case BridgeEvent_RemoteFiles() when remoteFiles != null:
 return remoteFiles(_that);case BridgeEvent_FileTransfer() when fileTransfer != null:
 return fileTransfer(_that);case BridgeEvent_Certificate() when certificate != null:
@@ -171,7 +174,7 @@ return certificate(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult Function()?  cursorDefault,TResult Function()?  cursorHidden,TResult Function()?  bell,TResult Function( List<BridgeMonitor> monitors)?  monitors,TResult Function( String platform,  int? windowsBuild)?  serverPlatform,TResult Function( String version)?  serverVersion,TResult Function( bool supported)?  filesSupported,TResult Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult Function( BridgeTransfer progress)?  fileTransfer,TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  connecting,TResult Function()?  authenticating,TResult Function( int width,  int height)?  connected,TResult Function()?  firstFrame,TResult Function( int width,  int height)?  resized,TResult Function( String text)?  clipboard,TResult Function( String? reason)?  disconnected,TResult Function( String message)?  error,TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult Function()?  cursorDefault,TResult Function()?  cursorHidden,TResult Function()?  bell,TResult Function( List<BridgeMonitor> monitors)?  monitors,TResult Function( String platform,  int? windowsBuild)?  serverPlatform,TResult Function( String version)?  serverVersion,TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  int width,  int height)?  stats,TResult Function( bool supported)?  filesSupported,TResult Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult Function( BridgeTransfer progress)?  fileTransfer,TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -188,7 +191,8 @@ return cursorHidden();case BridgeEvent_Bell() when bell != null:
 return bell();case BridgeEvent_Monitors() when monitors != null:
 return monitors(_that.monitors);case BridgeEvent_ServerPlatform() when serverPlatform != null:
 return serverPlatform(_that.platform,_that.windowsBuild);case BridgeEvent_ServerVersion() when serverVersion != null:
-return serverVersion(_that.version);case BridgeEvent_FilesSupported() when filesSupported != null:
+return serverVersion(_that.version);case BridgeEvent_Stats() when stats != null:
+return stats(_that.fps,_that.kbps,_that.rttMs,_that.codec,_that.width,_that.height);case BridgeEvent_FilesSupported() when filesSupported != null:
 return filesSupported(_that.supported);case BridgeEvent_RemoteFiles() when remoteFiles != null:
 return remoteFiles(_that.files);case BridgeEvent_FileTransfer() when fileTransfer != null:
 return fileTransfer(_that.progress);case BridgeEvent_Certificate() when certificate != null:
@@ -210,7 +214,7 @@ return certificate(_that.sha256,_that.subject,_that.issuer,_that.notAfter,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,required TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)  cursorShape,required TResult Function()  cursorDefault,required TResult Function()  cursorHidden,required TResult Function()  bell,required TResult Function( List<BridgeMonitor> monitors)  monitors,required TResult Function( String platform,  int? windowsBuild)  serverPlatform,required TResult Function( String version)  serverVersion,required TResult Function( bool supported)  filesSupported,required TResult Function( List<BridgeRemoteFile> files)  remoteFiles,required TResult Function( BridgeTransfer progress)  fileTransfer,required TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)  certificate,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  connecting,required TResult Function()  authenticating,required TResult Function( int width,  int height)  connected,required TResult Function()  firstFrame,required TResult Function( int width,  int height)  resized,required TResult Function( String text)  clipboard,required TResult Function( String? reason)  disconnected,required TResult Function( String message)  error,required TResult Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)  cursorShape,required TResult Function()  cursorDefault,required TResult Function()  cursorHidden,required TResult Function()  bell,required TResult Function( List<BridgeMonitor> monitors)  monitors,required TResult Function( String platform,  int? windowsBuild)  serverPlatform,required TResult Function( String version)  serverVersion,required TResult Function( double fps,  int kbps,  int? rttMs,  String? codec,  int width,  int height)  stats,required TResult Function( bool supported)  filesSupported,required TResult Function( List<BridgeRemoteFile> files)  remoteFiles,required TResult Function( BridgeTransfer progress)  fileTransfer,required TResult Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)  certificate,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting():
 return connecting();case BridgeEvent_Authenticating():
@@ -227,7 +231,8 @@ return cursorHidden();case BridgeEvent_Bell():
 return bell();case BridgeEvent_Monitors():
 return monitors(_that.monitors);case BridgeEvent_ServerPlatform():
 return serverPlatform(_that.platform,_that.windowsBuild);case BridgeEvent_ServerVersion():
-return serverVersion(_that.version);case BridgeEvent_FilesSupported():
+return serverVersion(_that.version);case BridgeEvent_Stats():
+return stats(_that.fps,_that.kbps,_that.rttMs,_that.codec,_that.width,_that.height);case BridgeEvent_FilesSupported():
 return filesSupported(_that.supported);case BridgeEvent_RemoteFiles():
 return remoteFiles(_that.files);case BridgeEvent_FileTransfer():
 return fileTransfer(_that.progress);case BridgeEvent_Certificate():
@@ -245,7 +250,7 @@ return certificate(_that.sha256,_that.subject,_that.issuer,_that.notAfter,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,TResult? Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult? Function()?  cursorDefault,TResult? Function()?  cursorHidden,TResult? Function()?  bell,TResult? Function( List<BridgeMonitor> monitors)?  monitors,TResult? Function( String platform,  int? windowsBuild)?  serverPlatform,TResult? Function( String version)?  serverVersion,TResult? Function( bool supported)?  filesSupported,TResult? Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult? Function( BridgeTransfer progress)?  fileTransfer,TResult? Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  connecting,TResult? Function()?  authenticating,TResult? Function( int width,  int height)?  connected,TResult? Function()?  firstFrame,TResult? Function( int width,  int height)?  resized,TResult? Function( String text)?  clipboard,TResult? Function( String? reason)?  disconnected,TResult? Function( String message)?  error,TResult? Function( int width,  int height,  int hotX,  int hotY,  Uint8List rgba)?  cursorShape,TResult? Function()?  cursorDefault,TResult? Function()?  cursorHidden,TResult? Function()?  bell,TResult? Function( List<BridgeMonitor> monitors)?  monitors,TResult? Function( String platform,  int? windowsBuild)?  serverPlatform,TResult? Function( String version)?  serverVersion,TResult? Function( double fps,  int kbps,  int? rttMs,  String? codec,  int width,  int height)?  stats,TResult? Function( bool supported)?  filesSupported,TResult? Function( List<BridgeRemoteFile> files)?  remoteFiles,TResult? Function( BridgeTransfer progress)?  fileTransfer,TResult? Function( String sha256,  String subject,  String issuer,  String notAfter,  String? previous)?  certificate,}) {final _that = this;
 switch (_that) {
 case BridgeEvent_Connecting() when connecting != null:
 return connecting();case BridgeEvent_Authenticating() when authenticating != null:
@@ -262,7 +267,8 @@ return cursorHidden();case BridgeEvent_Bell() when bell != null:
 return bell();case BridgeEvent_Monitors() when monitors != null:
 return monitors(_that.monitors);case BridgeEvent_ServerPlatform() when serverPlatform != null:
 return serverPlatform(_that.platform,_that.windowsBuild);case BridgeEvent_ServerVersion() when serverVersion != null:
-return serverVersion(_that.version);case BridgeEvent_FilesSupported() when filesSupported != null:
+return serverVersion(_that.version);case BridgeEvent_Stats() when stats != null:
+return stats(_that.fps,_that.kbps,_that.rttMs,_that.codec,_that.width,_that.height);case BridgeEvent_FilesSupported() when filesSupported != null:
 return filesSupported(_that.supported);case BridgeEvent_RemoteFiles() when remoteFiles != null:
 return remoteFiles(_that.files);case BridgeEvent_FileTransfer() when fileTransfer != null:
 return fileTransfer(_that.progress);case BridgeEvent_Certificate() when certificate != null:
@@ -1093,6 +1099,84 @@ class _$BridgeEvent_ServerVersionCopyWithImpl<$Res>
   return _then(BridgeEvent_ServerVersion(
 version: null == version ? _self.version : version // ignore: cast_nullable_to_non_nullable
 as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class BridgeEvent_Stats extends BridgeEvent {
+  const BridgeEvent_Stats({required this.fps, required this.kbps, this.rttMs, this.codec, required this.width, required this.height}): super._();
+  
+
+ final  double fps;
+ final  int kbps;
+ final  int? rttMs;
+ final  String? codec;
+ final  int width;
+ final  int height;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BridgeEvent_StatsCopyWith<BridgeEvent_Stats> get copyWith => _$BridgeEvent_StatsCopyWithImpl<BridgeEvent_Stats>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is BridgeEvent_Stats&&(identical(other.fps, fps) || other.fps == fps)&&(identical(other.kbps, kbps) || other.kbps == kbps)&&(identical(other.rttMs, rttMs) || other.rttMs == rttMs)&&(identical(other.codec, codec) || other.codec == codec)&&(identical(other.width, width) || other.width == width)&&(identical(other.height, height) || other.height == height));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,fps,kbps,rttMs,codec,width,height);
+}
+
+@override
+String toString() {
+    return 'BridgeEvent.stats(fps: $fps, kbps: $kbps, rttMs: $rttMs, codec: $codec, width: $width, height: $height)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BridgeEvent_StatsCopyWith<$Res> implements $BridgeEventCopyWith<$Res> {
+  factory $BridgeEvent_StatsCopyWith(BridgeEvent_Stats value, $Res Function(BridgeEvent_Stats) _then) = _$BridgeEvent_StatsCopyWithImpl;
+@useResult
+$Res call({
+ double fps, int kbps, int? rttMs, String? codec, int width, int height
+});
+
+
+
+
+}
+/// @nodoc
+class _$BridgeEvent_StatsCopyWithImpl<$Res>
+    implements $BridgeEvent_StatsCopyWith<$Res> {
+  _$BridgeEvent_StatsCopyWithImpl(this._self, this._then);
+
+  final BridgeEvent_Stats _self;
+  final $Res Function(BridgeEvent_Stats) _then;
+
+/// Create a copy of BridgeEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? fps = null,Object? kbps = null,Object? rttMs = freezed,Object? codec = freezed,Object? width = null,Object? height = null,}) {
+  return _then(BridgeEvent_Stats(
+fps: null == fps ? _self.fps : fps // ignore: cast_nullable_to_non_nullable
+as double,kbps: null == kbps ? _self.kbps : kbps // ignore: cast_nullable_to_non_nullable
+as int,rttMs: freezed == rttMs ? _self.rttMs : rttMs // ignore: cast_nullable_to_non_nullable
+as int?,codec: freezed == codec ? _self.codec : codec // ignore: cast_nullable_to_non_nullable
+as String?,width: null == width ? _self.width : width // ignore: cast_nullable_to_non_nullable
+as int,height: null == height ? _self.height : height // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

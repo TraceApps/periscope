@@ -1539,5 +1539,11 @@
   "settingsScalingAutoBody": "Fits the window, or fills an upright phone with a wide desktop; pan to see the rest.",
   "settingsMagnifier": "Magnifier",
   "settingsMagnifierBody": "A close-up under your finger while you hold or drag, for small buttons and text.",
-  "sessionMinimap": "Desktop overview; drag to move around"
+  "sessionMinimap": "Desktop overview; drag to move around",
+  "statsTitle": "Performance",
+  "statsShow": "Show Performance",
+  "statsHide": "Hide Performance",
+  "statsFps": "FPS",
+  "statsBandwidth": "Bandwidth",
+  "statsLatency": "Round Trip"
 }

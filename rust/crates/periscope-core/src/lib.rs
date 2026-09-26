@@ -4,6 +4,9 @@
 //! and consumes [`SessionEvent`]s, so RDP, VNC and anything added later are
 //! interchangeable behind one surface.
 
+mod link;
+pub use link::{LinkStats, tcp_rtt};
+
 use std::fmt;
 
 /// Pixel layout of a decoded frame. Backends decode into one of these and the

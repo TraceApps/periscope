@@ -215,6 +215,16 @@ pub enum BridgeEvent {
     ServerVersion {
         version: String,
     },
+    /// How the session is doing, once a second, for the performance
+    /// overlay.
+    Stats {
+        fps: f32,
+        kbps: u32,
+        rtt_ms: Option<u32>,
+        codec: Option<String>,
+        width: u16,
+        height: u16,
+    },
     /// Whether the server takes files over the clipboard (Windows does).
     FilesSupported {
         supported: bool,
@@ -403,5 +413,18 @@ mod tests {
         // Progressive is what krdp negotiates without AVC, so it is the codec
         // that matters first.
         assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));
+    }
+}
+
+impl From<periscope_core::LinkStats> for BridgeEvent {
+    fn from(s: periscope_core::LinkStats) -> Self {
+        BridgeEvent::Stats {
+            fps: s.fps,
+            kbps: s.kbps,
+            rtt_ms: s.rtt_ms,
+            codec: s.codec.map(str::to_owned),
+            width: s.width,
+            height: s.height,
+        }
     }
 }

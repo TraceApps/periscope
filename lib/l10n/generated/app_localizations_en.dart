@@ -3103,7 +3103,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsScalingAutoBody =>
-      'Fits the window, or fills an upright phone with a wide desktop; drag to see the rest.';
+      'Fits the window, or fills an upright phone with a wide desktop; pan to see the rest.';
 
   @override
   String get settingsMagnifier => 'Magnifier';
@@ -3114,4 +3114,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionMinimap => 'Desktop overview; drag to move around';
+
+  @override
+  String get statsTitle => 'Performance';
+
+  @override
+  String get statsShow => 'Show Performance';
+
+  @override
+  String get statsHide => 'Hide Performance';
+
+  @override
+  String get statsFps => 'FPS';
+
+  @override
+  String get statsBandwidth => 'Bandwidth';
+
+  @override
+  String get statsLatency => 'Round Trip';
 }

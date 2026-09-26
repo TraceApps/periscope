@@ -6,6 +6,7 @@ import 'package:periscope/features/session/input/modifier_latch.dart';
 import 'package:periscope/features/session/view/desktop_view.dart';
 import 'package:periscope/features/session/widgets/desktop_minimap.dart';
 import 'package:periscope/features/session/widgets/magnifier_loupe.dart';
+import 'package:periscope/features/session/widgets/stats_overlay.dart';
 import 'package:periscope/features/session/widgets/key_bar.dart';
 import 'package:periscope/features/session/widgets/session_overlay.dart';
 import 'package:periscope/l10n/l10n.dart';
@@ -109,6 +110,24 @@ void main() {
                   at: finger,
                   area: box.biggest,
                   scale: view.scale,
+                ),
+                Positioned(
+                  left: 12,
+                  top: 76,
+                  child: StatsOverlay(
+                    history: StatsHistory()
+                      ..value = <SessionStats>[
+                        for (var i = 0; i < 30; i++)
+                          SessionStats(
+                            fps: 40 + 18 * ((i * 7) % 5) / 4,
+                            kbps: 4200,
+                            rttMs: 14,
+                            codec: 'RemoteFX Progressive',
+                            width: 1280,
+                            height: 720,
+                          ),
+                      ],
+                  ),
                 ),
                 Positioned(
                   right: 12,

@@ -5233,7 +5233,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsScalingAutoBody.
   ///
   /// In en, this message translates to:
-  /// **'Fits the window, or fills an upright phone with a wide desktop; drag to see the rest.'**
+  /// **'Fits the window, or fills an upright phone with a wide desktop; pan to see the rest.'**
   String get settingsScalingAutoBody;
 
   /// No description provided for @settingsMagnifier.
@@ -5253,6 +5253,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Desktop overview; drag to move around'**
   String get sessionMinimap;
+
+  /// No description provided for @statsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get statsTitle;
+
+  /// No description provided for @statsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Performance'**
+  String get statsShow;
+
+  /// No description provided for @statsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Performance'**
+  String get statsHide;
+
+  /// No description provided for @statsFps.
+  ///
+  /// In en, this message translates to:
+  /// **'FPS'**
+  String get statsFps;
+
+  /// No description provided for @statsBandwidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bandwidth'**
+  String get statsBandwidth;
+
+  /// No description provided for @statsLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Round Trip'**
+  String get statsLatency;
 }
 
 class _AppLocalizationsDelegate

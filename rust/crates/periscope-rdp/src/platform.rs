@@ -66,6 +66,8 @@ pub(crate) struct PlatformTap<S> {
     scanned: usize,
     done: bool,
     found: Arc<Mutex<Option<ServerOs>>>,
+    /// Everything read, counted for the performance overlay.
+    counted: Option<Arc<crate::stats::LinkCounters>>,
 }
 
 impl<S> PlatformTap<S> {
@@ -78,9 +80,16 @@ impl<S> PlatformTap<S> {
                 scanned: 0,
                 done: false,
                 found: found.clone(),
+                counted: None,
             },
             found,
         )
+    }
+
+    /// Adds every byte read to [counter]'s tally.
+    pub(crate) fn counting(mut self, counter: Arc<crate::stats::LinkCounters>) -> Self {
+        self.counted = Some(counter);
+        self
     }
 
     pub(crate) fn get_ref(&self) -> &S {
@@ -187,6 +196,10 @@ pub(crate) fn demand_active_platform(frame: &[u8]) -> Option<ServerPlatform> {
 impl<S: Read> Read for PlatformTap<S> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         let n = self.inner.read(buf)?;
+        if let Some(c) = &self.counted {
+            c.bytes
+                .fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+        }
         if !self.done {
             self.look(&buf[..n]);
         }

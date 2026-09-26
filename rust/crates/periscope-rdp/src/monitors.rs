@@ -77,6 +77,7 @@ impl MonitorTracker {
 pub(crate) struct EgfxHandler {
     pub(crate) monitors: Arc<Mutex<MonitorTracker>>,
     pub(crate) h264: bool,
+    pub(crate) counters: Arc<crate::stats::LinkCounters>,
 }
 
 impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {
@@ -111,6 +112,11 @@ impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {
 
     fn on_surface_deleted(&mut self, surface_id: u16) {
         self.monitors.lock().unwrap().deleted(surface_id);
+    }
+
+    fn on_bitmap_updated(&mut self, update: &ironrdp_egfx::client::BitmapUpdate) {
+        self.counters
+            .saw_egfx(update.codec_id, update.width, update.height);
     }
 
     fn on_surface_mapped(&mut self, surface_id: u16, origin_x: u32, origin_y: u32) {
