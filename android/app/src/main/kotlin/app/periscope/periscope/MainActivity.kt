@@ -27,6 +27,9 @@ import java.io.IOException
 class MainActivity : FlutterFragmentActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
 
+    /** Keeps Wi-Fi out of power saving while a session is open. */
+    private var wifiLock: WifiManager.WifiLock? = null
+
     /** A file opened with Periscope before Dart asked for it. */
     private var pendingOpen: Map<String, Any>? = null
 
@@ -63,6 +66,21 @@ class MainActivity : FlutterFragmentActivity() {
                     "release" -> {
                         multicastLock?.release()
                         multicastLock = null
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // Phones doze their Wi-Fi between packets, which adds tens to
+        // hundreds of milliseconds to a round trip, and RDP servers pace
+        // their frames by round trips. A low-latency lock (Android 10+)
+        // keeps the radio awake, and does so only while Periscope is on
+        // screen; before Android 10, the closest is high-performance mode.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/network")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "lowLatency" -> {
+                        setLowLatency(call.arguments as? Boolean ?: false)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -386,7 +404,28 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun setLowLatency(on: Boolean) {
+        if (!on) {
+            wifiLock?.release()
+            wifiLock = null
+            return
+        }
+        if (wifiLock != null) return
+        val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
+        wifiLock = wifi.createWifiLock(mode, "periscope-session").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
     override fun onDestroy() {
+        setLowLatency(false)
         // The engine, and every session in it, goes with a finishing activity.
         if (isFinishing) {
             SessionService.onDisconnectAll = null

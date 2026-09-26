@@ -12,6 +12,7 @@ import 'app/app_shell.dart';
 import 'core/diagnostics.dart';
 import 'core/platform/full_screen.dart';
 import 'core/platform/keep_alive.dart';
+import 'core/platform/low_latency_network.dart';
 import 'core/settings/settings_store.dart';
 import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
@@ -108,6 +109,7 @@ Future<void> main(List<String> args) async {
     tunnels: tunnels,
     settings: settings,
   ).start();
+  LowLatencyNetwork(sessions: sessions).start();
 
   LauncherShortcuts(hosts: hosts, settings: settings).start();
 

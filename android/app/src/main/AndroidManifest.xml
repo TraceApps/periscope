@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Finding hosts that announce themselves over mDNS. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- A Wi-Fi lock, held while a session is open. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Open sessions keep the app in the foreground (SessionService), so
          switching apps does not drop them. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
