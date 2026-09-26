@@ -67,6 +67,20 @@ enum _Section {
     about => l.settingsAbout,
   };
 
+  /// Other words people use for what's in the section, for search.
+  String keywords(AppLocalizations l) => switch (this) {
+    appearance => l.settingsKeywordsAppearance,
+    connections => l.settingsKeywordsConnections,
+    wake => l.settingsKeywordsWake,
+    desktop => l.settingsKeywordsDesktop,
+    input => l.settingsKeywordsInput,
+    terminal => l.settingsKeywordsTerminal,
+    security => l.settingsKeywordsSecurity,
+    backup => l.settingsKeywordsBackup,
+    updates => l.settingsKeywordsUpdates,
+    about => l.settingsKeywordsAbout,
+  };
+
   String summary(AppLocalizations l) => switch (this) {
     appearance => l.settingsAppearanceSummary,
     connections => l.settingsConnectionsSummary,
@@ -93,13 +107,20 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   _Section _selected = _Section.appearance;
 
+  /// The setting a search result pointed at, and a count so choosing the
+  /// same one again shows it again.
+  String? _highlight;
+  int _shown = 0;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Two panes from 720: an unfolded foldable on its side has room.
         final wide = constraints.maxWidth >= 720;
-        if (!wide) return _SectionList(onOpen: (s) => _push(context, s));
+        if (!wide) {
+          return _SectionList(onOpen: (s, [h]) => _push(context, s, h));
+        }
         final c = PsColors.of(context);
         return Scaffold(
           body: SafeArea(
@@ -109,7 +130,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   width: 280,
                   child: _SectionList(
                     selected: _selected,
-                    onOpen: (s) => setState(() => _selected = s),
+                    onOpen: (s, [h]) => setState(() {
+                      _selected = s;
+                      _highlight = h;
+                      _shown++;
+                    }),
                     embedded: true,
                   ),
                 ),
@@ -118,8 +143,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: AnimatedSwitcher(
                     duration: Tk.medium,
                     child: KeyedSubtree(
-                      key: ValueKey<_Section>(_selected),
-                      child: _SectionBody(section: _selected, showTitle: true),
+                      key: ValueKey<String>('$_selected $_shown'),
+                      child: _SectionBody(
+                        section: _selected,
+                        showTitle: true,
+                        highlight: _highlight,
+                      ),
                     ),
                   ),
                 ),
@@ -131,96 +160,379 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _push(BuildContext context, _Section s) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(s.title(context.l10n))),
-        body: _SectionBody(section: s),
-      ),
-    ),
-  );
+  void _push(BuildContext context, _Section s, [String? highlight]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(s.title(context.l10n))),
+            body: _SectionBody(section: s, highlight: highlight),
+          ),
+        ),
+      );
 }
 
-class _SectionList extends StatelessWidget {
+/// A setting as search finds it: where it lives and what it says.
+class _Entry {
+  const _Entry(this.section, this.title, [this.body, this.show]);
+
+  final _Section section;
+  final String title;
+  final String? body;
+
+  /// The row to light up, when the setting itself sits a page further in
+  /// (Diagnostics' own switches, say). Defaults to [title].
+  final String? show;
+}
+
+/// Every setting, for search. New settings are added here as well as to
+/// their section, so search never misses one.
+List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
+  final android = platform == TargetPlatform.android;
+  return <_Entry>[
+    _Entry(_Section.appearance, l.settingsTheme),
+    _Entry(_Section.appearance, l.settingsPureBlack, l.settingsPureBlackBody),
+    _Entry(_Section.appearance, l.settingsAccent, l.settingsAccentFooter),
+    _Entry(_Section.appearance, l.settingsTextSize),
+    _Entry(_Section.appearance, l.settingsCompact, l.settingsCompactBody),
+    _Entry(_Section.appearance, l.settingsHostLayout),
+    _Entry(_Section.appearance, l.settingsPreviews, l.settingsPreviewsBody),
+    _Entry(
+      _Section.appearance,
+      l.settingsReduceMotion,
+      l.settingsReduceMotionBody,
+    ),
+    _Entry(_Section.connections, l.settingsProbe, l.settingsProbeBody),
+    _Entry(
+      _Section.connections,
+      l.settingsAutoReconnect,
+      l.settingsAutoReconnectBody,
+    ),
+    if (android)
+      _Entry(
+        _Section.connections,
+        l.settingsStayConnected,
+        l.settingsStayConnectedBody,
+      ),
+    _Entry(
+      _Section.connections,
+      l.settingsConfirmDisconnect,
+      l.settingsConfirmDisconnectBody,
+    ),
+    _Entry(_Section.wake, l.settingsWakeRouter, l.settingsWakeRouterBody),
+    _Entry(_Section.wake, l.settingsWakeOnConnect, l.settingsWakeOnConnectBody),
+    _Entry(_Section.wake, l.settingsConfirmWake, l.settingsConfirmWakeBody),
+    if (android) ...<_Entry>[
+      _Entry(_Section.wake, l.settingsTile, l.settingsTileBody),
+      _Entry(_Section.wake, l.settingsWakeShortcuts, l.settingsWidgetHint),
+    ],
+    _Entry(_Section.desktop, l.settingsScaling),
+    _Entry(_Section.desktop, l.settingsQuality),
+    _Entry(_Section.desktop, l.statsShow, l.settingsStatsBody),
+    _Entry(_Section.desktop, l.settingsPlayAudio, l.settingsPlayAudioBody),
+    _Entry(
+      _Section.desktop,
+      l.settingsShareClipboard,
+      l.settingsShareClipboardBody,
+    ),
+    _Entry(_Section.desktop, l.settingsShareFolder, l.settingsShareFolderBody),
+    _Entry(_Section.desktop, l.settingsSharedFolderPath),
+    _Entry(_Section.desktop, l.settingsMicrophone, l.settingsMicrophoneBody),
+    if (android)
+      _Entry(_Section.desktop, l.settingsImmersive, l.settingsImmersiveBody),
+    _Entry(
+      _Section.desktop,
+      l.settingsKeepScreenOn,
+      l.settingsKeepScreenOnBody,
+    ),
+    _Entry(_Section.input, l.settingsTouchMode),
+    _Entry(_Section.input, l.settingsPointerSpeed, l.settingsPointerSpeedBody),
+    _Entry(_Section.input, l.settingsMagnifier, l.settingsMagnifierBody),
+    _Entry(
+      _Section.input,
+      l.settingsNaturalScroll,
+      l.settingsNaturalScrollBody,
+    ),
+    _Entry(_Section.input, l.settingsShowKeyBar, l.settingsShowKeyBarBody),
+    _Entry(_Section.input, l.settingsTypeAsKeys, l.settingsTypeAsKeysBody),
+    _Entry(_Section.input, l.settingsRemoteLayout, l.settingsRemoteLayoutBody),
+    _Entry(_Section.terminal, l.settingsSnippets, l.settingsSnippetsBody),
+    _Entry(_Section.terminal, l.settingsColors),
+    _Entry(_Section.terminal, l.settingsFontSize),
+    _Entry(_Section.security, l.settingsAppLock, l.settingsAppLockBody),
+    _Entry(
+      _Section.security,
+      l.settingsLockBiometric,
+      l.settingsLockBiometricBody,
+    ),
+    _Entry(_Section.security, l.settingsLockAfter, l.settingsLockAfterBody),
+    _Entry(_Section.security, l.settingsChangePin),
+    _Entry(_Section.security, l.settingsSshKeys, l.settingsSshKeysBody),
+    _Entry(
+      _Section.security,
+      l.settingsTrustedServers,
+      l.settingsTrustedServersBody,
+    ),
+    _Entry(_Section.security, l.settingsKeychain, l.settingsKeychainBody),
+    _Entry(_Section.backup, l.backupCreate, l.backupCreateBody),
+    _Entry(_Section.backup, l.backupRestore, l.backupRestoreBody),
+    _Entry(_Section.backup, l.importFiles, l.importFilesBody),
+    _Entry(_Section.updates, l.updateChannel, l.updateChannelHelp),
+    _Entry(_Section.updates, l.updateAutoCheck),
+    _Entry(_Section.updates, l.updateFrequency),
+    _Entry(_Section.updates, l.updateToken, l.updatePrivateReleases),
+    _Entry(_Section.about, l.diagnosticsTitle, l.diagnosticsSubtitle),
+    _Entry(
+      _Section.about,
+      l.diagnosticsLogging,
+      l.diagnosticsLoggingBody,
+      l.diagnosticsTitle,
+    ),
+    _Entry(
+      _Section.about,
+      l.settingsInputLog,
+      l.settingsInputLogBody,
+      l.diagnosticsTitle,
+    ),
+    _Entry(_Section.about, l.settingsEngine, null, l.diagnosticsTitle),
+    _Entry(_Section.about, l.settingsLicenses),
+  ];
+}
+
+/// Whether every word of [query] starts a word somewhere in [text].
+bool _matchesWords(List<String> query, String text) {
+  final words = text.toLowerCase().split(
+    RegExp(r'[^\p{L}\p{N}]+', unicode: true),
+  );
+  return query.every((q) => words.any((w) => w.startsWith(q)));
+}
+
+List<String> _queryWords(String query) => query
+    .toLowerCase()
+    .split(RegExp(r'\s+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
+
+/// The settings that match [query], best first: title matches before
+/// matches in the explanation.
+List<_Entry> _search(List<_Entry> index, String query) {
+  final q = _queryWords(query);
+  if (q.isEmpty) return const <_Entry>[];
+  return <_Entry>[
+    ...index.where((e) => _matchesWords(q, e.title)),
+    ...index.where(
+      (e) => !_matchesWords(q, e.title) && _matchesWords(q, e.body ?? ''),
+    ),
+  ];
+}
+
+/// Sections whose name or other words match [query], for a search that
+/// names an area ("keyboard", "security") rather than one setting.
+List<_Section> _searchSections(String query, AppLocalizations l) {
+  final q = _queryWords(query);
+  if (q.isEmpty) return const <_Section>[];
+  return <_Section>[
+    for (final s in _Section.values)
+      if (_matchesWords(q, '${s.title(l)} ${s.keywords(l)}')) s,
+  ];
+}
+
+class _SectionList extends StatefulWidget {
   const _SectionList({
     required this.onOpen,
     this.selected,
     this.embedded = false,
   });
 
-  final ValueChanged<_Section> onOpen;
+  /// Opens a section, and with a setting's title, shows that setting.
+  final void Function(_Section section, [String? highlight]) onOpen;
   final _Section? selected;
   final bool embedded;
+
+  @override
+  State<_SectionList> createState() => _SectionListState();
+}
+
+class _SectionListState extends State<_SectionList> {
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final selected = widget.selected;
+    final embedded = widget.embedded;
+    final results = _search(
+      _searchIndex(l, Theme.of(context).platform),
+      _query.text,
+    );
+    final sections = _searchSections(_query.text, l);
+    final searching = _query.text.trim().isNotEmpty;
+
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(Tk.s3, Tk.s4, Tk.s3, Tk.s6),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
           child: Text(
-            context.l10n.navSettings,
+            l.navSettings,
             style: embedded ? t.headlineSmall : t.headlineMedium,
           ),
         ),
-        for (final s in _Section.values)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s3),
+          child: TextField(
+            controller: _query,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) {
+              if (results.isNotEmpty) {
+                _open(results.first);
+              } else if (sections.isNotEmpty) {
+                widget.onOpen(sections.first);
+              }
+            },
+            decoration: InputDecoration(
+              hintText: l.settingsSearchHint,
+              prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
+              suffixIcon: _query.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: l.commonClear,
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () => setState(_query.clear),
+                    ),
+            ),
+          ),
+        ),
+        if (searching && results.isEmpty && sections.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Material(
-              color: s == selected ? c.accentMuted : Colors.transparent,
-              borderRadius: BorderRadius.circular(Tk.radius),
-              child: InkWell(
+            padding: const EdgeInsets.all(Tk.s5),
+            child: Text(
+              l.settingsSearchNone,
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: c.textSecondary),
+            ),
+          )
+        else if (searching) ...<Widget>[
+          for (final e in results) _Result(entry: e, onTap: () => _open(e)),
+          for (final sec in sections)
+            _Result(section: sec, onTap: () => widget.onOpen(sec)),
+        ] else
+          for (final s in _Section.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Material(
+                color: s == selected ? c.accentMuted : Colors.transparent,
                 borderRadius: BorderRadius.circular(Tk.radius),
-                onTap: () => onOpen(s),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: Tk.s3,
-                    vertical: Tk.s3,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(
-                        s.icon,
-                        size: 20,
-                        color: s == selected ? c.accent : c.textSecondary,
-                      ),
-                      const SizedBox(width: Tk.s3),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(s.title(context.l10n), style: t.titleSmall),
-                            if (!embedded) ...<Widget>[
-                              const SizedBox(height: 2),
-                              Text(s.summary(context.l10n), style: t.bodySmall),
-                            ],
-                          ],
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Tk.radius),
+                  onTap: () => widget.onOpen(s),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Tk.s3,
+                      vertical: Tk.s3,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          s.icon,
+                          size: 20,
+                          color: s == selected ? c.accent : c.textSecondary,
                         ),
-                      ),
-                      if (!embedded)
-                        Icon(Icons.chevron_right, color: c.textFaint),
-                    ],
+                        const SizedBox(width: Tk.s3),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(s.title(l), style: t.titleSmall),
+                              if (!embedded) ...<Widget>[
+                                const SizedBox(height: 2),
+                                Text(s.summary(l), style: t.bodySmall),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (!embedded)
+                          Icon(Icons.chevron_right, color: c.textFaint),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
       ],
     );
     return embedded
         ? list
         : Scaffold(body: SafeArea(bottom: false, child: list));
   }
+
+  void _open(_Entry e) => widget.onOpen(e.section, e.show ?? e.title);
+}
+
+/// A search result: a setting and the section it's in, or a whole section.
+class _Result extends StatelessWidget {
+  const _Result({required this.onTap, this.entry, this.section});
+
+  final _Entry? entry;
+  final _Section? section;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final sec = entry?.section ?? section!;
+    return InkWell(
+      borderRadius: BorderRadius.circular(Tk.radius),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Tk.s3, vertical: Tk.s3),
+        child: Row(
+          children: <Widget>[
+            Icon(sec.icon, size: 20, color: c.textSecondary),
+            const SizedBox(width: Tk.s3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(entry?.title ?? sec.title(l), style: t.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    entry == null ? sec.summary(l) : sec.title(l),
+                    style: t.bodySmall?.copyWith(color: c.textFaint),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: c.textFaint),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SectionBody extends StatelessWidget {
-  const _SectionBody({required this.section, this.showTitle = false});
+  const _SectionBody({
+    required this.section,
+    this.showTitle = false,
+    this.highlight,
+  });
 
   final _Section section;
   final bool showTitle;
+
+  /// A setting to scroll to and light up, from search.
+  final String? highlight;
 
   @override
   Widget build(BuildContext context) {
@@ -233,33 +545,41 @@ class _SectionBody extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              Tk.s4,
-              showTitle ? Tk.s5 : Tk.s3,
-              Tk.s4,
-              Tk.s7,
+          // Built all at once, not lazily, so a setting found by search is
+          // there to scroll to however far down it sits.
+          child: SettingsHighlight(
+            title: highlight,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                Tk.s4,
+                showTitle ? Tk.s5 : Tk.s3,
+                Tk.s4,
+                Tk.s7,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (showTitle) ...<Widget>[
+                    Text(section.title(context.l10n), style: t.headlineSmall),
+                    const SizedBox(height: Tk.s1),
+                    Text(section.summary(context.l10n), style: t.bodyMedium),
+                    const SizedBox(height: Tk.s5),
+                  ],
+                  ...switch (section) {
+                    _Section.appearance => _appearance(context, settings),
+                    _Section.connections => _connections(context, settings),
+                    _Section.wake => _wake(context, settings),
+                    _Section.desktop => _desktop(context, settings),
+                    _Section.input => _input(context, settings),
+                    _Section.terminal => _terminal(context, settings),
+                    _Section.security => _security(context),
+                    _Section.backup => const <Widget>[BackupSettings()],
+                    _Section.updates => const <Widget>[UpdatesPanel()],
+                    _Section.about => _about(context),
+                  },
+                ],
+              ),
             ),
-            children: <Widget>[
-              if (showTitle) ...<Widget>[
-                Text(section.title(context.l10n), style: t.headlineSmall),
-                const SizedBox(height: Tk.s1),
-                Text(section.summary(context.l10n), style: t.bodyMedium),
-                const SizedBox(height: Tk.s5),
-              ],
-              ...switch (section) {
-                _Section.appearance => _appearance(context, settings),
-                _Section.connections => _connections(context, settings),
-                _Section.wake => _wake(context, settings),
-                _Section.desktop => _desktop(context, settings),
-                _Section.input => _input(context, settings),
-                _Section.terminal => _terminal(context, settings),
-                _Section.security => _security(context),
-                _Section.backup => const <Widget>[BackupSettings()],
-                _Section.updates => const <Widget>[UpdatesPanel()],
-                _Section.about => _about(context),
-              },
-            ],
           ),
         ),
       ),

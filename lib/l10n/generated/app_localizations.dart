@@ -5349,6 +5349,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.'**
   String get settingsStatsBody;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchHint;
+
+  /// No description provided for @settingsSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No settings match.'**
+  String get settingsSearchNone;
+
+  /// No description provided for @settingsKeywordsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list cards thumbnails previews animation motion'**
+  String get settingsKeywordsAppearance;
+
+  /// No description provided for @settingsKeywordsConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'ping reachable online check probe reconnect background notification disconnect'**
+  String get settingsKeywordsConnections;
+
+  /// No description provided for @settingsKeywordsWake.
+  ///
+  /// In en, this message translates to:
+  /// **'wol magic packet router relay tile quick settings widget home screen sleep'**
+  String get settingsKeywordsWake;
+
+  /// No description provided for @settingsKeywordsDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on'**
+  String get settingsKeywordsDesktop;
+
+  /// No description provided for @settingsKeywordsInput.
+  ///
+  /// In en, this message translates to:
+  /// **'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz'**
+  String get settingsKeywordsInput;
+
+  /// No description provided for @settingsKeywordsTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'ssh snippets commands colors theme font size'**
+  String get settingsKeywordsTerminal;
+
+  /// No description provided for @settingsKeywordsSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'pin lock password fingerprint face biometric keys ssh trusted certificates fingerprints keychain secrets'**
+  String get settingsKeywordsSecurity;
+
+  /// No description provided for @settingsKeywordsBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'export import restore move phone migrate rdp remmina ardp'**
+  String get settingsKeywordsBackup;
+
+  /// No description provided for @settingsKeywordsUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'update version channel dev stable beta github token automatic'**
+  String get settingsKeywordsUpdates;
+
+  /// No description provided for @settingsKeywordsAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'version logs diagnostics bug report licenses open source engine rust input log'**
+  String get settingsKeywordsAbout;
 }
 
 class _AppLocalizationsDelegate

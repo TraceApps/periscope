@@ -48,8 +48,7 @@ the default in System Settings). On Windows, pick it for them under
 ## Find Hosts
 
 **Find Hosts** (the radar button on the Hosts screen, or its **...** menu on
-a phone) looks
-for SSH, RDP and VNC servers:
+a phone) looks for SSH, RDP and VNC servers:
 
 - **This Network** scans the network you're on.
 - **Tailnet** lists your Tailscale devices, from the Tailscale client on a

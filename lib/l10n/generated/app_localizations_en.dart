@@ -3167,4 +3167,50 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsStatsBody =>
       'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.';
+
+  @override
+  String get settingsSearchHint => 'Search settings';
+
+  @override
+  String get settingsSearchNone => 'No settings match.';
+
+  @override
+  String get settingsKeywordsAppearance =>
+      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list cards thumbnails previews animation motion';
+
+  @override
+  String get settingsKeywordsConnections =>
+      'ping reachable online check probe reconnect background notification disconnect';
+
+  @override
+  String get settingsKeywordsWake =>
+      'wol magic packet router relay tile quick settings widget home screen sleep';
+
+  @override
+  String get settingsKeywordsDesktop =>
+      'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on';
+
+  @override
+  String get settingsKeywordsInput =>
+      'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz';
+
+  @override
+  String get settingsKeywordsTerminal =>
+      'ssh snippets commands colors theme font size';
+
+  @override
+  String get settingsKeywordsSecurity =>
+      'pin lock password fingerprint face biometric keys ssh trusted certificates fingerprints keychain secrets';
+
+  @override
+  String get settingsKeywordsBackup =>
+      'export import restore move phone migrate rdp remmina ardp';
+
+  @override
+  String get settingsKeywordsUpdates =>
+      'update version channel dev stable beta github token automatic';
+
+  @override
+  String get settingsKeywordsAbout =>
+      'version logs diagnostics bug report licenses open source engine rust input log';
 }

@@ -99,6 +99,21 @@ void main() {
         device: device,
       );
     });
+    testWidgets('settings search ${device.name}', (tester) async {
+      final scope = (await tester.runAsync(seededScope))!;
+      await shot(
+        tester,
+        'settings_search',
+        const SettingsScreen(),
+        scope: scope,
+        device: device,
+        then: (tester) async {
+          await tester.enterText(find.byType(TextField).first, 'finger');
+          await tester.pump();
+          await tester.tap(find.text('Unlock With Fingerprint or Face').first);
+        },
+      );
+    });
     testWidgets('settings ${device.name}', (tester) async {
       final scope = (await tester.runAsync(seededScope))!;
       await shot(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
@@ -58,6 +60,79 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
+/// The setting a search result points at, so its row can show itself.
+class SettingsHighlight extends InheritedWidget {
+  const SettingsHighlight({
+    required this.title,
+    required super.child,
+    super.key,
+  });
+
+  /// The title of the row to show, or null for none.
+  final String? title;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SettingsHighlight>()?.title;
+
+  @override
+  bool updateShouldNotify(SettingsHighlight old) => old.title != title;
+}
+
+/// Scrolls a row into view and washes it with the accent, fading out.
+class _Flash extends StatefulWidget {
+  const _Flash({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Flash> createState() => _FlashState();
+}
+
+class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await Scrollable.ensureVisible(
+        context,
+        alignment: 0.3,
+        duration: const Duration(milliseconds: 350),
+        curve: Tk.ease,
+      );
+      if (mounted) unawaited(_fade.forward());
+    });
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = PsColors.of(context).accent;
+    return AnimatedBuilder(
+      animation: _fade,
+      builder: (context, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: accent.withValues(
+            alpha: 0.22 * (1 - Curves.easeIn.transform(_fade.value)),
+          ),
+        ),
+        child: child,
+      ),
+      child: widget.child,
+    );
+  }
+}
+
 /// The icon at the start of a settings row, in a soft tile.
 class _RowIcon extends StatelessWidget {
   const _RowIcon(this.icon);
@@ -103,6 +178,12 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final row = _row(context);
+    // Found by Settings search: scrolled to and lit up for a moment.
+    return SettingsHighlight.of(context) == title ? _Flash(child: row) : row;
+  }
+
+  Widget _row(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     return InkWell(
