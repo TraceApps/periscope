@@ -51,6 +51,8 @@
 - Connecting shows the machine's own logo, over a soft blur of its desktop as last seen, and fades into the live desktop.
 - Settings has a **Wake on LAN** section (router, waking, tile and widget); Protocol Engine and Show Input Log moved to Diagnostics; **Show Performance** can be left on from Remote Desktop settings.
 - A host's **...** or long-press opens a sheet on phones with Connect, Wake, Files and Power up top, and grouped menus on wide screens; long-press no longer opens Edit. A session's menu is grouped too.
+- **Settings search:** find any setting by name or what it does; it opens with the setting lit up.
+- On phones the host filters fold into **Type** and **Tags** menus beside an icon-only sort, and an SSH terminal's Snippets, Files and Power sit under **...**.
 - Every icon means one thing: snippets, groups, port forwards, Wake Through, Power, Reconnect and others no longer share an icon with something else.
 - SSH host cards show the terminal as you left it, like desktop hosts show their last screen (Settings, Appearance, Screen Previews turns both off).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.

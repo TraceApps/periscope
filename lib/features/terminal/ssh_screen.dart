@@ -411,23 +411,57 @@ class _SshScreenState extends State<SshScreen> {
         ),
         actions: <Widget>[
           const FullScreenButton(),
-          if (AppScope.of(context).snippets != null)
+          // A phone's title bar has room for the host's name or three
+          // buttons, not both; there they wait in a menu (snippets are on
+          // the key bar as well).
+          if (MediaQuery.sizeOf(context).width < 600)
+            PopupMenuButton<VoidCallback>(
+              tooltip: context.l10n.commonMore,
+              icon: const Icon(Icons.more_vert),
+              onSelected: (action) => action(),
+              itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+                if (AppScope.of(context).snippets != null)
+                  _menuItem(
+                    _openSnippets,
+                    Icons.text_snippet_outlined,
+                    context.l10n.snippetsTitle,
+                  ),
+                _menuItem(
+                  _browseFiles,
+                  Icons.folder_open_outlined,
+                  context.l10n.sshBrowseFiles,
+                ),
+                if (!_host.id.startsWith(
+                  'quick:',
+                )) ...<PopupMenuEntry<VoidCallback>>[
+                  const PopupMenuDivider(),
+                  _menuItem(
+                    () => showPower(context, _host),
+                    Icons.settings_power_rounded,
+                    context.l10n.powerMenu,
+                  ),
+                ],
+              ],
+            )
+          else ...<Widget>[
+            if (AppScope.of(context).snippets != null)
+              IconButton(
+                tooltip: context.l10n.snippetsTitle,
+                icon: const Icon(Icons.text_snippet_outlined),
+                onPressed: _openSnippets,
+              ),
             IconButton(
-              tooltip: context.l10n.snippetsTitle,
-              icon: const Icon(Icons.text_snippet_outlined),
-              onPressed: _openSnippets,
+              tooltip: context.l10n.sshBrowseFiles,
+              icon: const Icon(Icons.folder_open_outlined),
+              onPressed: _browseFiles,
             ),
-          IconButton(
-            tooltip: context.l10n.sshBrowseFiles,
-            icon: const Icon(Icons.folder_open_outlined),
-            onPressed: _browseFiles,
-          ),
-          if (!_host.id.startsWith('quick:'))
-            IconButton(
-              tooltip: context.l10n.powerMenu,
-              icon: const Icon(Icons.settings_power_rounded),
-              onPressed: () => showPower(context, _host),
-            ),
+            if (!_host.id.startsWith('quick:'))
+              IconButton(
+                tooltip: context.l10n.powerMenu,
+                icon: const Icon(Icons.settings_power_rounded),
+                onPressed: () => showPower(context, _host),
+              ),
+          ],
         ],
       ),
       body: SafeArea(
@@ -522,3 +556,18 @@ class _FailureCard extends StatelessWidget {
     );
   }
 }
+
+PopupMenuItem<VoidCallback> _menuItem(
+  VoidCallback action,
+  IconData icon,
+  String label,
+) => PopupMenuItem<VoidCallback>(
+  value: action,
+  child: Row(
+    children: <Widget>[
+      Icon(icon, size: 18),
+      const SizedBox(width: Tk.s3),
+      Text(label),
+    ],
+  ),
+);

@@ -60,8 +60,9 @@ still override this with **Wake Through** in its own settings.
 
 ## Sleep, restart and shut down
 
-**Power** in a host's menu (and in a session's menu, or the power button
-in an SSH terminal) puts the machine to sleep, restarts it or shuts it down.
+**Power** in a host's menu (and in a session's menu, or an SSH terminal's
+title bar, under **...** on a phone) puts the machine to sleep, restarts it
+or shuts it down.
 It signs in over SSH: the host itself when it's an SSH host, otherwise a
 saved SSH host at the same address. With neither, the panel offers **Add
 SSH Login**. Any open sessions to the machine close first. Restart and Shut
