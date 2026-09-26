@@ -5394,6 +5394,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a295923535c00a4e72a50a0a1130097f93160b39892dd4d2d006b1e2b90d6bf9"
 dependencies = [
  "num-traits",
+ "rayon",
 ]
 
 [[package]]

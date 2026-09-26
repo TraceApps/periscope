@@ -203,6 +203,11 @@ pub struct AnyFramingDecoder {
     annex_b: Vec<u8>,
     counters: Option<Arc<LinkCounters>>,
     timing: Timing,
+    /// The last hardware picture, to show again when a frame fails.
+    last_picture: Option<HwPicture>,
+    last_size: Option<(u32, u32)>,
+    /// Frames in a row that didn't decode.
+    failures: u32,
 }
 
 /// Where each frame's time goes, logged now and then for Diagnostics.
@@ -242,6 +247,9 @@ impl AnyFramingDecoder {
             annex_b: Vec::new(),
             counters: None,
             timing: Timing::default(),
+            last_picture: None,
+            last_size: None,
+            failures: 0,
         })
     }
 
@@ -284,6 +292,9 @@ impl AnyFramingDecoder {
             annex_b: Vec::new(),
             counters: None,
             timing: Timing::default(),
+            last_picture: None,
+            last_size: None,
+            failures: 0,
         })
     }
 
@@ -300,7 +311,61 @@ impl AnyFramingDecoder {
 }
 
 impl H264Decoder for AnyFramingDecoder {
+    /// Never fails: IronRDP ends the session on a decode error, and a
+    /// stream can start on, or lose, a frame that others refer to (krdp
+    /// does when a monitor is reconnected to quickly). Until the next key
+    /// frame puts it right, the last picture (or black) stands in.
     fn decode(&mut self, data: &[u8]) -> DecoderResult<DecodedFrame> {
+        match self.decode_inner(data) {
+            Ok(frame) => {
+                self.last_size = Some((frame.width(), frame.height()));
+                self.failures = 0;
+                Ok(frame)
+            }
+            Err(e) => {
+                self.failures += 1;
+                if self.failures == 1 || self.failures.is_multiple_of(120) {
+                    tracing::warn!(
+                        "H.264: frame not decoded ({} in a row): {e}; showing the last picture",
+                        self.failures
+                    );
+                }
+                Ok(self.stand_in())
+            }
+        }
+    }
+
+    fn reset(&mut self) {
+        // A new stream: whatever decoder is in use starts over.
+        if let Mode::Software(sw) | Mode::Probing { sw, .. } = &mut self.mode {
+            sw.reset();
+        }
+        self.last_picture = None;
+    }
+}
+
+impl AnyFramingDecoder {
+    /// What to show for a frame that didn't decode.
+    fn stand_in(&self) -> DecodedFrame {
+        let layout = match &self.mode {
+            Mode::Hardware { layout, .. } => Some(*layout),
+            Mode::Probing { layout, .. } => *layout,
+            Mode::Software(_) => None,
+        };
+        if let (Some(pic), Some(layout)) = (&self.last_picture, layout)
+            && let Some(frame) = to_rgba(pic, layout)
+        {
+            return frame;
+        }
+        let (w, h) = self.last_size.unwrap_or((16, 16));
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for px in rgba.as_chunks_mut::<4>().0 {
+            px[3] = 255;
+        }
+        DecodedFrame::new(rgba, w, h)
+    }
+
+    fn decode_inner(&mut self, data: &[u8]) -> DecoderResult<DecodedFrame> {
         let pts = self.frame;
         self.frame += 1;
         // OpenH264 takes the length-prefixed form; hardware, start codes.
@@ -346,8 +411,21 @@ impl H264Decoder for AnyFramingDecoder {
                 mut missed,
             } => {
                 let reference = sw.decode(avc);
-                if let Ok(frame) = &reference {
-                    match hw.decode(&self.annex_b, pts) {
+                // The hardware sees every frame, whatever OpenH264 made of
+                // it, or it would lose its place in the stream.
+                let picture = hw.decode(&self.annex_b, pts);
+                let mut reference = reference;
+                if reference.is_err()
+                    && let Some(pic) = &picture
+                {
+                    // OpenH264 lost its place; the hardware may not have.
+                    let l = layout.unwrap_or(pic.format.candidates()[0]);
+                    if let Some(frame) = to_rgba(pic, l) {
+                        reference = Ok(frame);
+                    }
+                    self.last_picture = picture;
+                } else if let Ok(frame) = &reference {
+                    match picture {
                         Some(pic) => {
                             let found = pic
                                 .format
@@ -369,6 +447,7 @@ impl H264Decoder for AnyFramingDecoder {
                                     );
                                 }
                             }
+                            self.last_picture = Some(pic);
                         }
                         None => {
                             missed += 1;
@@ -410,7 +489,10 @@ impl H264Decoder for AnyFramingDecoder {
                 let started = std::time::Instant::now();
                 let picture = hw.decode(&self.annex_b, pts);
                 let decoded = started.elapsed();
-                let frame = picture.and_then(|p| to_rgba(&p, layout));
+                let frame = picture.as_ref().and_then(|p| to_rgba(p, layout));
+                if picture.is_some() {
+                    self.last_picture = picture;
+                }
                 self.timing
                     .add("hardware", decoded, started.elapsed() - decoded);
                 match frame {
@@ -446,13 +528,6 @@ impl H264Decoder for AnyFramingDecoder {
         };
         self.mode = mode;
         result
-    }
-
-    fn reset(&mut self) {
-        // A new stream: whatever decoder is in use starts over.
-        if let Mode::Software(sw) | Mode::Probing { sw, .. } = &mut self.mode {
-            sw.reset();
-        }
     }
 }
 
@@ -643,6 +718,22 @@ mod tests {
             d.decode(&unit).unwrap();
         }
         assert!(matches!(d.mode, Mode::Software(_)));
+    }
+
+    #[test]
+    fn a_stream_missing_its_key_frame_does_not_end_the_session() {
+        // What krdp sent after a quick reconnect: frames that refer to one
+        // this client never got. OpenH264 fails every one of them.
+        let mut units = stream(8).into_iter().skip(1);
+        let mut d = AnyFramingDecoder::new().unwrap();
+        for unit in units.by_ref() {
+            let frame = d.decode(&unit).expect("a stand-in, never an error");
+            assert!(frame.width() > 0);
+        }
+        // A fresh key frame puts it right.
+        let mut d2 = AnyFramingDecoder::new().unwrap();
+        let first = stream(1).remove(0);
+        assert_eq!(d2.decode(&first).unwrap().width(), 320);
     }
 
     #[test]

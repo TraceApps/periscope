@@ -722,6 +722,11 @@ where
 
     let mut image = DecodedImage::new(DECODE_FORMAT, width, height);
 
+    // Where the server's round-trip probes arrive; see `next_pdu`.
+    let message_channel = result.message_channel_id;
+    tracing::info!("message channel: {message_channel:?}");
+    let mut backlog: std::collections::VecDeque<(ironrdp_pdu::Action, bytes::BytesMut)> =
+        std::collections::VecDeque::new();
     let mut active_stage = ActiveStageBuilder {
         static_channels: result.static_channels,
         user_channel_id: result.user_channel_id,
@@ -744,6 +749,8 @@ where
     // pass of this loop, forever.
     let mut resize_asked = std::time::Instant::now();
     let mut resize_tried: Option<std::time::Instant> = None;
+    // Once the server has shown it doesn't resize, it isn't asked again.
+    let mut resize_unsupported = false;
 
     let mut announced_first_frame = false;
     let started = std::time::Instant::now();
@@ -858,9 +865,11 @@ where
                         ironrdp_displaycontrol::pdu::MonitorLayoutEntry::adjust_display_size(
                             width, height,
                         );
-                    pending_resize = Some((w, h, scale));
-                    resize_asked = std::time::Instant::now();
-                    resize_tried = None;
+                    if !resize_unsupported {
+                        pending_resize = Some((w, h, scale));
+                        resize_asked = std::time::Instant::now();
+                        resize_tried = None;
+                    }
                 }
                 Ok(event) => pending.push(event),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -912,6 +921,7 @@ where
                 None if resize_asked.elapsed() > Duration::from_secs(15) => {
                     tracing::info!("the server doesn't resize; keeping its size");
                     pending_resize = None;
+                    resize_unsupported = true;
                 }
                 None => {}
             }
@@ -1016,15 +1026,55 @@ where
             }
         }
 
-        let (action, payload) = match framed.read_pdu() {
-            Ok(v) => v,
-            // A read timeout just gives the loop a chance to present.
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
-            Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
-            // A clean close is the server's decision (someone ended the
-            // session there), not the network failing.
-            Err(e) if closed_by_peer(&e) => return Err(SERVER_CLOSED.to_owned()),
-            Err(e) => return Err(format!("read failed: {e}")),
+        if backlog.is_empty() {
+            match framed.read_pdu() {
+                Ok(v) => backlog.push_back(v),
+                // A read timeout just gives the loop a chance to present.
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
+                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
+                // A clean close is the server's decision (someone ended the
+                // session there), not the network failing.
+                Err(e) if closed_by_peer(&e) => return Err(SERVER_CLOSED.to_owned()),
+                Err(e) => return Err(format!("read failed: {e}")),
+            }
+            // And whatever else has already arrived, so a round-trip probe
+            // queued behind a frame is answered before that frame is
+            // decoded (see `next_pdu`).
+            // Never past a Deactivate All: what follows it is the new
+            // activation, which `reactivate` reads straight off the wire.
+            let stop_at =
+                |b: &std::collections::VecDeque<(ironrdp_pdu::Action, bytes::BytesMut)>| {
+                    b.back().is_some_and(|(_, f)| deactivates(f))
+                };
+            if message_channel.is_some() && !stop_at(&backlog) {
+                let tcp = framed.get_inner().0.get_ref().get_ref();
+                let _ = tcp.set_read_timeout(Some(Duration::from_millis(1)));
+                for _ in 0..64 {
+                    match framed.read_pdu() {
+                        Ok(v) => {
+                            backlog.push_back(v);
+                            if stop_at(&backlog) {
+                                break;
+                            }
+                        }
+                        Err(e)
+                            if matches!(
+                                e.kind(),
+                                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                            ) =>
+                        {
+                            break;
+                        }
+                        Err(e) if closed_by_peer(&e) => return Err(SERVER_CLOSED.to_owned()),
+                        Err(e) => return Err(format!("read failed: {e}")),
+                    }
+                }
+                let tcp = framed.get_inner().0.get_ref().get_ref();
+                let _ = tcp.set_read_timeout(Some(POLL_INTERVAL));
+            }
+        }
+        let Some((action, payload)) = next_pdu(&mut backlog, message_channel) else {
+            continue;
         };
 
         let outputs = active_stage
@@ -1184,6 +1234,41 @@ fn reactivate(
 /// Whether [frame] is the server ending the session rather than bringing the
 /// desktop back: a Disconnect Provider Ultimatum, or the Set Error Info PDU
 /// that FreeRDP servers send just before one.
+/// The next PDU to handle: the first one on [message_channel] if any is
+/// waiting, otherwise the oldest.
+///
+/// Servers pace their frame rate by how quickly round-trip probes come back
+/// (krdp: half of 1000 / (round trip x frames in flight)), and the probes
+/// ride the message channel, behind whatever frames were sent first.
+/// Answered in arrival order, each probe waits for those frames to be
+/// decoded and measures that as network delay, so the server slows down,
+/// which a phone decoding 1080p can make a lot slower. Channels are
+/// independent, so answering the probe first reorders nothing that matters.
+fn next_pdu(
+    backlog: &mut std::collections::VecDeque<(ironrdp_pdu::Action, bytes::BytesMut)>,
+    message_channel: Option<u16>,
+) -> Option<(ironrdp_pdu::Action, bytes::BytesMut)> {
+    if let Some(channel) = message_channel
+        && let Some(i) = backlog.iter().position(|(action, frame)| {
+            *action == ironrdp_pdu::Action::X224
+                && ironrdp_pdu::mcs::decode_send_data_indication(frame)
+                    .is_ok_and(|ctx| ctx.channel_id == channel)
+        })
+    {
+        return backlog.remove(i);
+    }
+    backlog.pop_front()
+}
+
+/// Whether [frame] is a Server Deactivate All.
+fn deactivates(frame: &[u8]) -> bool {
+    use ironrdp_pdu::rdp::headers::ShareControlPdu;
+    ironrdp_pdu::mcs::decode_send_data_indication(frame)
+        .ok()
+        .and_then(|ctx| ironrdp_pdu::rdp::headers::decode_share_control(ctx).ok())
+        .is_some_and(|share| matches!(share.pdu, ShareControlPdu::ServerDeactivateAll(_)))
+}
+
 fn ends_session(frame: &[u8]) -> bool {
     use ironrdp_pdu::mcs::McsMessage;
     use ironrdp_pdu::rdp::headers::{ShareControlPdu, ShareDataPdu};

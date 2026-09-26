@@ -47,7 +47,11 @@ x509-cert = { version = "0.3", features = ["std"] }
 aws-lc-rs = "1"
 # YUV to RGBA for pictures from the phone's hardware decoder (the same
 # crate IronRDP's OpenH264 path uses; its default SIMD features speed both).
-yuv = "0.8"
+# Rows are converted on every core ("rayon"): single-threaded, a 1080p
+# frame took 8 to 17 ms on a phone, which slows the server's frame rate.
+yuv = { version = "0.8", features = ["rayon"] }
+# The PDU buffers IronRDP's reader hands back, held in a short queue.
+bytes = "1"
 
 # The POSIX drive backend (src/drive_nix.rs, from ironrdp-rdpdr-native,
 # which leaves out Android).
