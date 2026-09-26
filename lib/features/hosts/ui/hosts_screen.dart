@@ -19,6 +19,7 @@ import '../../wake/wake_screen.dart';
 import '../../wake/wake_sender.dart';
 import '../../wake/wake_setup.dart';
 import 'host_editor.dart';
+import '../../power/power_sheet.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
 import '../../../core/widgets/motion.dart';
@@ -531,6 +532,13 @@ class _HostsScreenState extends State<HostsScreen> {
           setState(
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
+        }
+      case HostAction.power:
+        final done = await showPower(context, host);
+        // Give it a moment to go, then show where it stands.
+        if (done != null && mounted) {
+          await Future<void>.delayed(const Duration(seconds: 8));
+          if (mounted) await _refreshOne(host);
         }
       case HostAction.moveToGroup:
         await _moveToGroup(host);

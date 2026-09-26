@@ -51,3 +51,29 @@ still override this with **Wake Through** in its own settings.
 - **Quick Settings tile** (Android): wakes a chosen host without opening the
   app. Set it up under Settings > Connections.
 - **Wake** on a host's menu, and on the home screen shortcuts.
+
+## Sleep, restart and shut down
+
+**Power** in a host's menu (and in a session's menu, or the power button
+in an SSH terminal) puts the machine to sleep, restarts it or shuts it down.
+It signs in over SSH: the host itself when it's an SSH host, otherwise a
+saved SSH host at the same address. With neither, the panel offers **Add
+SSH Login**. Any open sessions to the machine close first. Restart and Shut
+Down ask before going ahead; Sleep doesn't, since Wake brings it back.
+
+Periscope tries the machine's own way (`systemctl`, `pmset`, `shutdown`
+and the like) as you first, then with `sudo` if that needs no password.
+When it does, Periscope tries your SSH login's saved password, then asks.
+The password is used once and never saved.
+
+To sleep a Linux machine without the password prompt, allow it once in
+sudoers (`sudo visudo`), with your own username:
+
+```
+sam ALL=(root) NOPASSWD: /usr/bin/systemctl suspend
+```
+
+Routers only offer **Restart**, and NAS boxes **Restart** and **Shut
+Down**. On Windows, the OpenSSH server must be on, and **Sleep** hibernates
+instead when hibernation is turned on. Some machines can wake from sleep
+but not from off, so **Sleep** is the one to use with Wake-on-LAN.

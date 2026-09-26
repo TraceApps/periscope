@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -58,6 +59,7 @@ import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
+import '../power/power_sheet.dart';
 
 /// A live remote desktop session, VNC or RDP.
 ///
@@ -1265,6 +1267,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _browseFiles();
       case _SessionAction.info:
         await _showSessionInfo();
+      case _SessionAction.power:
+        await showPower(context, _host);
       case _SessionAction.disconnect:
         closeSession(context);
     }
@@ -1746,6 +1750,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionSharedFiles,
               ),
             item(_SessionAction.info, Icons.info_outline, l.sessionInfoTitle),
+            if (!_host.id.startsWith('quick:'))
+              item(
+                _SessionAction.power,
+                Icons.power_settings_new_rounded,
+                l.powerMenu,
+              ),
             const PopupMenuDivider(),
             item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
           ];
@@ -2098,6 +2108,7 @@ enum _SessionAction {
   browseFiles,
   sharedFiles,
   info,
+  power,
   disconnect,
 }
 

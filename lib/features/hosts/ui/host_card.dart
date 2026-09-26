@@ -16,6 +16,7 @@ enum HostAction {
   disconnect,
   wake,
   setUpWake,
+  power,
   files,
   tunnels,
   edit,
@@ -502,6 +503,11 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         Icons.bolt_outlined,
         context.l10n.hostSetUpWake,
       ),
+    item(
+      HostAction.power,
+      Icons.power_settings_new_rounded,
+      context.l10n.powerMenu,
+    ),
     // Any host: a desktop host's files come over SSH to the same machine.
     item(
       HostAction.files,

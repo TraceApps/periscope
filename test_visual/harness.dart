@@ -175,6 +175,8 @@ Future<AppScope Function(Widget)> seededScope({
 
 enum Device {
   phone(Size(412, 892), 2.625),
+  // A Pixel Fold's inner screen, unfolded.
+  fold(Size(841, 701), 2.625),
   desktop(Size(1280, 800), 1.5);
 
   const Device(this.logical, this.dpr);
@@ -190,6 +192,7 @@ Future<void> shot(
   required AppScope Function(Widget) scope,
   Device device = Device.phone,
   Brightness brightness = Brightness.dark,
+  Future<void> Function(WidgetTester tester)? then,
 }) async {
   tester.view.physicalSize = device.logical * device.dpr;
   tester.view.devicePixelRatio = device.dpr;
@@ -210,6 +213,11 @@ Future<void> shot(
   );
   await tester.pump(const Duration(seconds: 1));
   await tester.pump(const Duration(seconds: 1));
+  if (then != null) {
+    await then(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
   await expectLater(
     find.byType(MaterialApp),
     matchesGoldenFile('shots/${name}_${device.name}_${brightness.name}.png'),

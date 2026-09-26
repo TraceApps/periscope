@@ -1,0 +1,506 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/material.dart';
+
+import '../../app/app_scope.dart';
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/password_prompt.dart';
+import '../../l10n/l10n.dart';
+import '../hosts/model/host.dart';
+import '../hosts/ui/host_editor.dart';
+import '../hosts/ui/os_badge.dart';
+import '../terminal/ssh_client_service.dart';
+import '../terminal/ssh_connect_flow.dart';
+import 'power.dart';
+
+/// Sleep, Restart or Shut Down for [host]'s machine, over SSH: picks the
+/// action in a panel, then carries it out. Returns the action once the
+/// machine has accepted it, or null.
+Future<PowerAction?> showPower(BuildContext context, Host host) async {
+  // The session this may come from closes along the way, so everything
+  // after the panel runs from somewhere that stays.
+  final stable = Navigator.of(context, rootNavigator: true).context;
+  final action = await showModalBottomSheet<PowerAction>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 640),
+    builder: (_) => _PowerSheet(host: host),
+  );
+  if (action == null || !stable.mounted) return null;
+  final done = await _run(stable, host, action);
+  return done ? action : null;
+}
+
+class _PowerSheet extends StatelessWidget {
+  const _PowerSheet({required this.host});
+
+  final Host host;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final route = powerRouteFor(scope.hosts.hosts, host);
+    final os = host.os ?? route?.os;
+    final actions = powerActionsFor(os);
+    final address = host.address.trim().toLowerCase();
+    final sessionsOpen = scope.sessions.sessions.any(
+      (s) => s.host.address.trim().toLowerCase() == address,
+    );
+
+    final Widget body;
+    if (route == null) {
+      body = _Notice(
+        icon: Icons.terminal_rounded,
+        text: l.powerNeedsSsh,
+        action: FilledButton.icon(
+          onPressed: () async {
+            Navigator.of(context).pop();
+            await showHostEditor(
+              context,
+              template: Host(
+                id: '',
+                label: host.label,
+                address: host.address,
+                protocol: Protocol.ssh,
+                port: Protocol.ssh.defaultPort,
+                username: host.username,
+                group: host.group,
+                jumpHostId: host.jumpHostId,
+              ),
+            );
+          },
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l.powerAddSsh),
+        ),
+      );
+    } else if (actions.isEmpty) {
+      body = _Notice(icon: Icons.block_rounded, text: l.powerUnsupported);
+    } else {
+      body = LayoutBuilder(
+        builder: (context, box) {
+          final across = box.maxWidth >= 520 && actions.length > 1;
+          final tiles = <Widget>[
+            for (final a in actions)
+              _ActionTile(
+                action: a,
+                stacked: across,
+                subtitle: switch (a) {
+                  PowerAction.sleep =>
+                    host.canWake ? l.powerSleepBody : l.powerSleepNoWakeBody,
+                  PowerAction.restart => l.powerRestartBody,
+                  PowerAction.shutDown => l.powerShutDownBody,
+                },
+                onTap: () => Navigator.of(context).pop(a),
+              ),
+          ];
+          // Side by side where there is room: a tablet, an unfolded
+          // foldable, a computer.
+          if (across) {
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < tiles.length; i++) ...<Widget>[
+                    if (i > 0) const SizedBox(width: Tk.s3),
+                    Expanded(child: tiles[i]),
+                  ],
+                ],
+              ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (var i = 0; i < tiles.length; i++) ...<Widget>[
+                if (i > 0) const SizedBox(height: Tk.s3),
+                tiles[i],
+              ],
+            ],
+          );
+        },
+      );
+    }
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Tk.s5, 0, Tk.s5, Tk.s5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                if (os != null)
+                  OsBadge(os: os, size: 40)
+                else
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.accentMuted,
+                      borderRadius: BorderRadius.circular(Tk.radius),
+                    ),
+                    child: Icon(
+                      Icons.power_settings_new_rounded,
+                      color: c.accent,
+                      size: 22,
+                    ),
+                  ),
+                const SizedBox(width: Tk.s3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l.powerTitle(host.label),
+                        style: t.titleLarge,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (route != null)
+                        Text(
+                          route.id == host.id
+                              ? l.powerOverSsh
+                              : l.powerThrough(route.label),
+                          style: t.bodySmall?.copyWith(color: c.textSecondary),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: Tk.s5),
+            body,
+            if (route != null &&
+                actions.isNotEmpty &&
+                sessionsOpen) ...<Widget>[
+              const SizedBox(height: Tk.s4),
+              Row(
+                children: <Widget>[
+                  Icon(Icons.info_outline, size: 16, color: c.textFaint),
+                  const SizedBox(width: Tk.s2),
+                  Expanded(
+                    child: Text(
+                      l.powerClosesSessions,
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.action,
+    required this.subtitle,
+    required this.onTap,
+    this.stacked = false,
+  });
+
+  final PowerAction action;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  /// Icon above the words, for tiles side by side.
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final (IconData icon, String title, Color tint) = switch (action) {
+      PowerAction.sleep => (Icons.bedtime_outlined, l.powerSleep, c.sleeping),
+      PowerAction.restart => (
+        Icons.restart_alt_rounded,
+        l.powerRestart,
+        c.accent,
+      ),
+      PowerAction.shutDown => (
+        Icons.power_settings_new_rounded,
+        l.powerShutDown,
+        c.danger,
+      ),
+    };
+    return Material(
+      color: c.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        side: BorderSide(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Tk.s4),
+          child: Flex(
+            direction: stacked ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: tint, size: 21),
+              ),
+              SizedBox(width: Tk.s3, height: Tk.s3),
+              Flexible(
+                fit: stacked ? FlexFit.loose : FlexFit.tight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title, style: t.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: t.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.icon, required this.text, this.action});
+
+  final IconData icon;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(Tk.s4),
+      decoration: BoxDecoration(
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(icon, color: c.textSecondary, size: 20),
+              const SizedBox(width: Tk.s3),
+              Expanded(child: Text(text, style: t.bodyMedium)),
+            ],
+          ),
+          if (action case final a?) ...<Widget>[
+            const SizedBox(height: Tk.s4),
+            Align(alignment: Alignment.centerRight, child: a),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks before the actions that end everything running on the machine.
+Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
+  if (a == PowerAction.sleep) return true;
+  final l = context.l10n;
+  final c = PsColors.of(context);
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        a == PowerAction.restart
+            ? l.powerRestartTitle(host.label)
+            : l.powerShutDownTitle(host.label),
+      ),
+      content: Text(l.powerConfirmBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          style: a == PowerAction.shutDown
+              ? FilledButton.styleFrom(
+                  backgroundColor: c.danger,
+                  foregroundColor: Colors.white,
+                )
+              : null,
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(
+            a == PowerAction.restart ? l.powerRestart : l.powerShutDown,
+          ),
+        ),
+      ],
+    ),
+  );
+  return go == true;
+}
+
+/// How one attempt went.
+enum _Result { done, needsPassword, wrongPassword, failed }
+
+Future<bool> _run(BuildContext context, Host host, PowerAction a) async {
+  final scope = AppScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final l = context.l10n;
+  final route = powerRouteFor(scope.hosts.hosts, host);
+  if (route == null) return false;
+  if (!await _confirm(context, host, a) || !context.mounted) return false;
+
+  // Sessions to the machine would only drop, then try to reconnect.
+  final address = host.address.trim().toLowerCase();
+  for (final s in scope.sessions.sessions.toList()) {
+    if (s.host.address.trim().toLowerCase() == address) {
+      scope.sessions.close(s.id);
+    }
+  }
+
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(minutes: 1),
+        content: Row(
+          children: <Widget>[
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: Tk.s3),
+            Expanded(child: Text(l.powerWorking(host.label))),
+          ],
+        ),
+      ),
+    );
+
+  void finish(String message) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  final client = await openSshClient(context, route);
+  if (client == null) {
+    finish(l.powerUnreachable(route.label));
+    return false;
+  }
+  final os = host.os ?? route.os;
+  var detail = '';
+  try {
+    Future<_Result> attempt(String command, {String? password}) async {
+      final (result, err) = await _execute(client, command, password);
+      detail = err;
+      return result;
+    }
+
+    debugPrint('POWER ${a.name} ${host.label} through ${route.label}');
+    var result = await attempt(powerCommand(a, os));
+    if (result == _Result.needsPassword) {
+      // The login's own password is usually the one sudo wants too.
+      final saved = await scope.vault.password(route.id);
+      result = saved == null || saved.isEmpty
+          ? _Result.wrongPassword
+          : await attempt(powerCommandWithPassword(a), password: saved);
+      var asked = false;
+      while (result == _Result.wrongPassword) {
+        if (!context.mounted) return false;
+        final password = await promptPassword(
+          context,
+          title: l.powerPasswordTitle,
+          message: asked
+              ? l.powerPasswordWrong
+              : l.powerPasswordBody(route.username ?? '', route.label),
+          confirmLabel: switch (a) {
+            PowerAction.sleep => l.powerSleep,
+            PowerAction.restart => l.powerRestart,
+            PowerAction.shutDown => l.powerShutDown,
+          },
+        );
+        if (password == null) {
+          messenger.hideCurrentSnackBar();
+          return false;
+        }
+        asked = true;
+        result = await attempt(powerCommandWithPassword(a), password: password);
+      }
+    }
+    debugPrint('POWER ${a.name} ${host.label}: ${result.name} $detail');
+    if (result == _Result.done) {
+      finish(switch (a) {
+        PowerAction.sleep => l.powerSleeping(host.label),
+        PowerAction.restart => l.powerRestarting(host.label),
+        PowerAction.shutDown => l.powerShuttingDown(host.label),
+      });
+      return true;
+    }
+    finish(detail.isEmpty ? l.powerFailed(host.label) : detail);
+    return false;
+  } finally {
+    client.close();
+  }
+}
+
+/// Runs [command], sending [password] on its input when given. A machine
+/// that goes down while the command runs often never answers; that counts
+/// as done.
+Future<(_Result, String)> _execute(
+  SSHClient client,
+  String command,
+  String? password,
+) async {
+  final errors = StringBuffer();
+  final SSHSession session;
+  try {
+    session = await client.execute(command);
+  } catch (e) {
+    return (_Result.failed, '$e');
+  }
+  try {
+    final errSub = session.stderr.listen(
+      (d) => errors.write(terminalDecoder.convert(d)),
+    );
+    if (password != null) {
+      session.stdin.add(utf8.encode('$password\n'));
+    }
+    await session.stdin.close();
+    unawaited(session.stdout.drain<void>());
+    await session.done.timeout(const Duration(seconds: 10));
+    await errSub.cancel();
+    final err = errors.toString().trim();
+    return switch (session.exitCode) {
+      0 || null => (_Result.done, err),
+      powerNeedsPassword when password == null => (_Result.needsPassword, err),
+      _ when password != null && powerPasswordRejected(err) => (
+        _Result.wrongPassword,
+        err,
+      ),
+      _ => (_Result.failed, err),
+    };
+  } on TimeoutException {
+    return (_Result.done, '');
+  } catch (e) {
+    // The connection dropping mid-command is the machine going down.
+    return (_Result.done, '$e');
+  }
+}

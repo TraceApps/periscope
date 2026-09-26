@@ -17,6 +17,7 @@
 - **SSH snippets and a terminal key bar** with Esc, Tab, Ctrl, Alt and arrows.
 - **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
 - **Favorites and sorting** for the host list.
+- **Sleep, Restart and Shut Down:** **Power** in a host's menu, a session's menu or an SSH terminal puts the machine to sleep, restarts it or shuts it down over SSH, asking for the administrator password only when the machine needs it (never saved). Routers restart only.
 - **Groups:** the host list in sections (Home, Work, Lab) that fold away, set in Edit Host or with **Move to Group**. Remmina's groups come across on import.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.

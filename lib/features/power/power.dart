@@ -1,0 +1,124 @@
+import '../hosts/model/host.dart';
+import '../hosts/model/host_os.dart';
+import '../wake/wake_sender.dart' show sbinPath;
+
+/// What Periscope can ask a machine to do with its power.
+enum PowerAction { sleep, restart, shutDown }
+
+/// Routers and NAS boxes: restarting one is routine, sleeping one isn't a
+/// thing, and switching a router off leaves nothing to switch it back on.
+const Set<String> _routers = <String>{
+  'asus',
+  'ddwrt',
+  'openwrt',
+  'turrisos',
+  'ubiquiti',
+  'edgeos',
+  'pfsense',
+  'opnsense',
+  'firewalla',
+};
+const Set<String> _nas = <String>{'synology', 'qnap'};
+
+/// Network gear whose SSH is its own command line, not a shell.
+const Set<String> _noShell = <String>{
+  'mikrotik',
+  'cisco',
+  'huawei',
+  'fortinet',
+};
+
+/// The power actions that make sense for a machine running [os].
+List<PowerAction> powerActionsFor(HostOs? os) {
+  final id = os?.id;
+  if (_noShell.contains(id)) return const <PowerAction>[];
+  if (_routers.contains(id)) return const <PowerAction>[PowerAction.restart];
+  if (_nas.contains(id)) {
+    return const <PowerAction>[PowerAction.restart, PowerAction.shutDown];
+  }
+  return PowerAction.values;
+}
+
+/// The saved SSH login that reaches [host]'s machine: the host itself when
+/// it is an SSH host, otherwise an SSH host at the same address. Null when
+/// there is none. SFTP hosts are left out, since those accounts often have
+/// no shell.
+Host? powerRouteFor(List<Host> hosts, Host host) {
+  if (host.protocol == Protocol.ssh) return host;
+  final address = host.address.trim().toLowerCase();
+  return hosts
+      .where(
+        (h) =>
+            h.protocol == Protocol.ssh &&
+            h.jumpHostId == host.jumpHostId &&
+            h.address.trim().toLowerCase() == address,
+      )
+      .firstOrNull;
+}
+
+/// The commands that carry out [action] on a POSIX machine, best first.
+/// Each is tried as the user and then with `sudo -n`; the first to succeed
+/// wins. Linux with systemd, older Linux, macOS, BusyBox routers and the
+/// BSDs are all covered.
+List<String> _posix(PowerAction action) => switch (action) {
+  PowerAction.sleep => const <String>[
+    'systemctl suspend',
+    'loginctl suspend',
+    'pmset sleepnow',
+    'pm-suspend',
+    'zzz',
+  ],
+  PowerAction.restart => const <String>[
+    'systemctl reboot',
+    'shutdown -r now',
+    'reboot',
+  ],
+  PowerAction.shutDown => const <String>[
+    'systemctl poweroff',
+    'shutdown -h now',
+    'poweroff',
+  ],
+};
+
+/// Exit status of [powerCommand] when every way needs a password.
+const int powerNeedsPassword = 77;
+
+/// A shell command that carries out [action] without asking for anything.
+/// Exits 0 once one way works, or [powerNeedsPassword] when they all need
+/// an administrator's password (then [powerCommandWithPassword] is next).
+String powerCommand(PowerAction action, HostOs? os) {
+  if (os?.id == 'windows') return _windows(action);
+  final tries = _posix(action)
+      .map(
+        (c) => '$c >/dev/null 2>&1 && exit 0; \$S $c >/dev/null 2>&1 && exit 0',
+      )
+      .join('; ');
+  return 'PATH="\$PATH:$sbinPath"; export PATH; '
+      'if [ "\$(id -u)" = 0 ]; then S=; else S="sudo -n"; fi; '
+      '$tries; exit $powerNeedsPassword';
+}
+
+/// The same with `sudo`, reading the password from standard input (sent
+/// right after, never on the command line).
+String powerCommandWithPassword(PowerAction action) {
+  final tries = _posix(action).map((c) => '$c >/dev/null 2>&1').join(' || ');
+  return 'PATH="\$PATH:$sbinPath"; export PATH; '
+      "sudo -S -p '' sh -c '$tries'";
+}
+
+/// Windows' OpenSSH runs `cmd` by default. Sleep hibernates instead when
+/// hibernation is turned on, which is Windows' choice rather than ours.
+String _windows(PowerAction action) => switch (action) {
+  PowerAction.sleep => 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0',
+  PowerAction.restart => 'shutdown /r /t 0',
+  PowerAction.shutDown => 'shutdown /s /t 0',
+};
+
+/// Whether [stderr] from [powerCommandWithPassword] means the password was
+/// wrong, rather than the machine refusing.
+bool powerPasswordRejected(String stderr) {
+  final s = stderr.toLowerCase();
+  return s.contains('incorrect password') ||
+      s.contains('sorry, try again') ||
+      s.contains('authentication failure');
+}

@@ -2988,4 +2988,113 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonMove => 'Move';
+
+  @override
+  String get powerMenu => 'Power';
+
+  @override
+  String powerTitle(String host) {
+    return 'Power: $host';
+  }
+
+  @override
+  String get powerOverSsh => 'Over SSH';
+
+  @override
+  String powerThrough(String host) {
+    return 'Over SSH, through $host';
+  }
+
+  @override
+  String get powerSleep => 'Sleep';
+
+  @override
+  String get powerRestart => 'Restart';
+
+  @override
+  String get powerShutDown => 'Shut Down';
+
+  @override
+  String get powerSleepBody => 'Saves power until you wake it from Periscope.';
+
+  @override
+  String get powerSleepNoWakeBody =>
+      'Set up Wake-on-LAN first if you want to wake it from here.';
+
+  @override
+  String get powerRestartBody => 'Back in a minute or two.';
+
+  @override
+  String get powerShutDownBody =>
+      'Some machines can\'t be woken from off, only from sleep.';
+
+  @override
+  String get powerNeedsSsh =>
+      'Power actions sign in over SSH. Add an SSH login for this machine to use them.';
+
+  @override
+  String get powerAddSsh => 'Add SSH Login';
+
+  @override
+  String get powerUnsupported =>
+      'This device\'s SSH is its own command line, so Periscope can\'t run power actions on it.';
+
+  @override
+  String get powerClosesSessions =>
+      'Open sessions to this machine close first.';
+
+  @override
+  String powerRestartTitle(String host) {
+    return 'Restart $host?';
+  }
+
+  @override
+  String powerShutDownTitle(String host) {
+    return 'Shut down $host?';
+  }
+
+  @override
+  String get powerConfirmBody =>
+      'Anything unsaved on it is lost, for anyone using it.';
+
+  @override
+  String powerWorking(String host) {
+    return 'Asking $host…';
+  }
+
+  @override
+  String powerUnreachable(String host) {
+    return 'Couldn\'t sign in to $host over SSH.';
+  }
+
+  @override
+  String get powerPasswordTitle => 'Administrator Password';
+
+  @override
+  String powerPasswordBody(String user, String host) {
+    return '$user on $host needs a password for this (sudo). It\'s used once and not saved.';
+  }
+
+  @override
+  String get powerPasswordWrong => 'That password didn\'t work. Try again.';
+
+  @override
+  String powerSleeping(String host) {
+    return '$host is going to sleep.';
+  }
+
+  @override
+  String powerRestarting(String host) {
+    return '$host is restarting.';
+  }
+
+  @override
+  String powerShuttingDown(String host) {
+    return '$host is shutting down.';
+  }
+
+  @override
+  String powerFailed(String host) {
+    return '$host didn\'t accept the request.';
+  }
 }

@@ -27,6 +27,7 @@ import 'terminal_key_bar.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../previews/preview_store.dart';
+import '../power/power_sheet.dart';
 
 /// The visible screen of [terminal] as plain text, for a host card: its
 /// last [maxLines] lines with anything after the last written line left
@@ -421,6 +422,12 @@ class _SshScreenState extends State<SshScreen> {
             icon: const Icon(Icons.folder_open_outlined),
             onPressed: _browseFiles,
           ),
+          if (!_host.id.startsWith('quick:'))
+            IconButton(
+              tooltip: context.l10n.powerMenu,
+              icon: const Icon(Icons.power_settings_new_rounded),
+              onPressed: () => showPower(context, _host),
+            ),
         ],
       ),
       body: SafeArea(

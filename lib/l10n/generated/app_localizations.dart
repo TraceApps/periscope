@@ -5061,6 +5061,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Move'**
   String get commonMove;
+
+  /// No description provided for @powerMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Power'**
+  String get powerMenu;
+
+  /// No description provided for @powerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Power: {host}'**
+  String powerTitle(String host);
+
+  /// No description provided for @powerOverSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'Over SSH'**
+  String get powerOverSsh;
+
+  /// No description provided for @powerThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Over SSH, through {host}'**
+  String powerThrough(String host);
+
+  /// No description provided for @powerSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get powerSleep;
+
+  /// No description provided for @powerRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get powerRestart;
+
+  /// No description provided for @powerShutDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Shut Down'**
+  String get powerShutDown;
+
+  /// No description provided for @powerSleepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves power until you wake it from Periscope.'**
+  String get powerSleepBody;
+
+  /// No description provided for @powerSleepNoWakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Wake-on-LAN first if you want to wake it from here.'**
+  String get powerSleepNoWakeBody;
+
+  /// No description provided for @powerRestartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Back in a minute or two.'**
+  String get powerRestartBody;
+
+  /// No description provided for @powerShutDownBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Some machines can\'t be woken from off, only from sleep.'**
+  String get powerShutDownBody;
+
+  /// No description provided for @powerNeedsSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'Power actions sign in over SSH. Add an SSH login for this machine to use them.'**
+  String get powerNeedsSsh;
+
+  /// No description provided for @powerAddSsh.
+  ///
+  /// In en, this message translates to:
+  /// **'Add SSH Login'**
+  String get powerAddSsh;
+
+  /// No description provided for @powerUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This device\'s SSH is its own command line, so Periscope can\'t run power actions on it.'**
+  String get powerUnsupported;
+
+  /// No description provided for @powerClosesSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sessions to this machine close first.'**
+  String get powerClosesSessions;
+
+  /// No description provided for @powerRestartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart {host}?'**
+  String powerRestartTitle(String host);
+
+  /// No description provided for @powerShutDownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shut down {host}?'**
+  String powerShutDownTitle(String host);
+
+  /// No description provided for @powerConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything unsaved on it is lost, for anyone using it.'**
+  String get powerConfirmBody;
+
+  /// No description provided for @powerWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking {host}…'**
+  String powerWorking(String host);
+
+  /// No description provided for @powerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign in to {host} over SSH.'**
+  String powerUnreachable(String host);
+
+  /// No description provided for @powerPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator Password'**
+  String get powerPasswordTitle;
+
+  /// No description provided for @powerPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{user} on {host} needs a password for this (sudo). It\'s used once and not saved.'**
+  String powerPasswordBody(String user, String host);
+
+  /// No description provided for @powerPasswordWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'That password didn\'t work. Try again.'**
+  String get powerPasswordWrong;
+
+  /// No description provided for @powerSleeping.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is going to sleep.'**
+  String powerSleeping(String host);
+
+  /// No description provided for @powerRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is restarting.'**
+  String powerRestarting(String host);
+
+  /// No description provided for @powerShuttingDown.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is shutting down.'**
+  String powerShuttingDown(String host);
+
+  /// No description provided for @powerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} didn\'t accept the request.'**
+  String powerFailed(String host);
 }
 
 class _AppLocalizationsDelegate

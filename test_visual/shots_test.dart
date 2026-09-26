@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_shell.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/features/power/power_sheet.dart';
 import 'package:periscope/features/settings/settings_screen.dart';
 
 import 'harness.dart';
@@ -22,6 +24,32 @@ void main() {
         );
       });
     }
+    testWidgets('power ${device.name}', (tester) async {
+      final scope = (await tester.runAsync(seededScope))!;
+      await shot(
+        tester,
+        'power',
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () {
+                  final hosts = AppScope.of(context).hosts.hosts;
+                  showPower(
+                    context,
+                    hosts.firstWhere((h) => h.label == 'Mini PC'),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+        scope: scope,
+        device: device,
+        then: (tester) => tester.tap(find.text('Open')),
+      );
+    });
     testWidgets('grouped ${device.name}', (tester) async {
       final scope = (await tester.runAsync(
         () => seededScope(grouped: true),
