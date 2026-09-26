@@ -1864,63 +1864,77 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ],
             ),
           );
-          return <PopupMenuEntry<_SessionAction>>[
-            item(
-              _SessionAction.ctrlAltDel,
-              Icons.keyboard_alt_outlined,
-              l.sessionCtrlAltDel,
-            ),
-            item(
-              _SessionAction.typeClipboard,
-              Icons.content_paste_go_outlined,
-              l.sessionTypeClipboard,
-            ),
-            item(
-              _SessionAction.screenshot,
-              Icons.photo_camera_outlined,
-              l.sessionSaveScreenshot,
-            ),
-            if (!_isVnc && _filesSupported)
+          final settings = AppScope.of(context).settings;
+          // In groups: keys, files, what you see, the machine, and leaving.
+          final groups = <List<PopupMenuEntry<_SessionAction>>>[
+            <PopupMenuEntry<_SessionAction>>[
               item(
-                _SessionAction.sendFiles,
-                Icons.upload_file_outlined,
-                l.fileClipSendFiles,
+                _SessionAction.ctrlAltDel,
+                Icons.keyboard_alt_outlined,
+                l.sessionCtrlAltDel,
               ),
-            item(
-              _SessionAction.browseFiles,
-              Icons.folder_open_outlined,
-              l.hostCardBrowseFiles,
-            ),
-            if (!_isVnc &&
-                (_host.shareFolder ??
-                    AppScope.of(context).settings.shareFolder))
               item(
-                _SessionAction.sharedFiles,
-                Icons.folder_shared_outlined,
-                l.sessionSharedFiles,
+                _SessionAction.typeClipboard,
+                Icons.content_paste_go_outlined,
+                l.sessionTypeClipboard,
               ),
-            item(
-              _SessionAction.info,
-              Icons.article_outlined,
-              l.sessionInfoTitle,
-            ),
-            item(
-              _SessionAction.stats,
-              AppScope.of(context).settings.showStats
-                  ? Icons.insights_rounded
-                  : Icons.insights_outlined,
-              AppScope.of(context).settings.showStats
-                  ? l.statsHide
-                  : l.statsShow,
-            ),
+            ],
+            <PopupMenuEntry<_SessionAction>>[
+              if (!_isVnc && _filesSupported)
+                item(
+                  _SessionAction.sendFiles,
+                  Icons.upload_file_outlined,
+                  l.fileClipSendFiles,
+                ),
+              item(
+                _SessionAction.browseFiles,
+                Icons.folder_open_outlined,
+                l.hostCardBrowseFiles,
+              ),
+              if (!_isVnc && (_host.shareFolder ?? settings.shareFolder))
+                item(
+                  _SessionAction.sharedFiles,
+                  Icons.folder_shared_outlined,
+                  l.sessionSharedFiles,
+                ),
+            ],
+            <PopupMenuEntry<_SessionAction>>[
+              item(
+                _SessionAction.screenshot,
+                Icons.photo_camera_outlined,
+                l.sessionSaveScreenshot,
+              ),
+              item(
+                _SessionAction.stats,
+                settings.showStats
+                    ? Icons.insights_rounded
+                    : Icons.insights_outlined,
+                settings.showStats ? l.statsHide : l.statsShow,
+              ),
+              item(
+                _SessionAction.info,
+                Icons.article_outlined,
+                l.sessionInfoTitle,
+              ),
+            ],
             if (!_host.id.startsWith('quick:'))
-              item(
-                _SessionAction.power,
-                Icons.settings_power_rounded,
-                l.powerMenu,
-              ),
-            const PopupMenuDivider(),
-            item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
+              <PopupMenuEntry<_SessionAction>>[
+                item(
+                  _SessionAction.power,
+                  Icons.settings_power_rounded,
+                  l.powerMenu,
+                ),
+              ],
+            <PopupMenuEntry<_SessionAction>>[
+              item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
+            ],
+          ];
+          return <PopupMenuEntry<_SessionAction>>[
+            for (final (i, g)
+                in groups.indexed) ...<PopupMenuEntry<_SessionAction>>[
+              if (i > 0) const PopupMenuDivider(),
+              ...g,
+            ],
           ];
         },
       ),
