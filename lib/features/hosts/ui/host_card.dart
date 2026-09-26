@@ -21,6 +21,7 @@ enum HostAction {
   edit,
   duplicate,
   favorite,
+  moveToGroup,
   addToHome,
   delete,
 }
@@ -505,6 +506,11 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       HostAction.favorite,
       host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
       host.favorite ? context.l10n.hostUnfavorite : context.l10n.hostFavorite,
+    ),
+    item(
+      HostAction.moveToGroup,
+      Icons.drive_file_move_outline,
+      context.l10n.hostMoveToGroup,
     ),
     item(HostAction.edit, Icons.edit_outlined, context.l10n.commonEdit),
     item(

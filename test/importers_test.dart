@@ -94,7 +94,7 @@ void main() {
     expect(h.resolution, const Resolution(2560, 1440));
     expect(h.playAudio, isFalse);
     expect(h.shareClipboard, isFalse);
-    expect(h.tags, <String>['Home']);
+    expect(h.group, 'Home');
   });
 
   test('a Remmina SSH profile gets the SSH port', () {

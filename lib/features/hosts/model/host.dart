@@ -80,6 +80,7 @@ class Host {
     this.macAddress,
     this.authMode = AuthMode.auto,
     this.tags = const <String>[],
+    this.group,
     this.lastConnected,
     this.sshKeyId,
     this.resolution,
@@ -114,6 +115,10 @@ class Host {
 
   final AuthMode authMode;
   final List<String> tags;
+
+  /// The section the host list shows it under ("Home", "Work"); null for
+  /// none. One group per host, where tags are many.
+  final String? group;
   final DateTime? lastConnected;
 
   /// The SSH key to offer before falling back to a password.
@@ -184,6 +189,8 @@ class Host {
     String? macAddress,
     AuthMode? authMode,
     List<String>? tags,
+    String? group,
+    bool clearGroup = false,
     DateTime? lastConnected,
     String? sshKeyId,
     Resolution? resolution,
@@ -227,6 +234,7 @@ class Host {
       macAddress: clearMac ? null : (macAddress ?? this.macAddress),
       authMode: authMode ?? this.authMode,
       tags: tags ?? this.tags,
+      group: clearGroup ? null : (group ?? this.group),
       lastConnected: lastConnected ?? this.lastConnected,
       sshKeyId: clearSshKey ? null : (sshKeyId ?? this.sshKeyId),
       resolution: clearResolution ? null : (resolution ?? this.resolution),
@@ -263,6 +271,7 @@ class Host {
     'macAddress': macAddress,
     'authMode': authMode.name,
     'tags': tags,
+    'group': group,
     'lastConnected': lastConnected?.toIso8601String(),
     'sshKeyId': sshKeyId,
     'resolution': resolution?.toString(),
@@ -294,6 +303,10 @@ class Host {
       authMode: AuthMode.fromName((json['authMode'] as String?) ?? 'auto'),
       tags:
           (json['tags'] as List<Object?>?)?.cast<String>() ?? const <String>[],
+      group: switch (json['group']) {
+        final String g when g.trim().isNotEmpty => g.trim(),
+        _ => null,
+      },
       lastConnected: switch (json['lastConnected']) {
         final String s => DateTime.tryParse(s),
         _ => null,

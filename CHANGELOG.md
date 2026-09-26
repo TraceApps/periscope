@@ -17,6 +17,7 @@
 - **SSH snippets and a terminal key bar** with Esc, Tab, Ctrl, Alt and arrows.
 - **RDP folder sharing** (Android and Linux), **microphone**, and **Remote Desktop Gateway**.
 - **Favorites and sorting** for the host list.
+- **Groups:** the host list in sections (Home, Work, Lab) that fold away, set in Edit Host or with **Move to Group**. Remmina's groups come across on import.
 - **Linux and Windows builds:** each release carries AppImages, a Windows installer and a Windows zip, and they update themselves.
 - **Diagnostics:** Settings, About, Diagnostics records each step of every connection, wake and address lookup, to share, copy or save for a bug report. Off by default, and never holds passwords.
 - **SFTP hosts:** a host type for files only. Tapping it opens its files rather than a terminal, for accounts with no shell or a machine you use as a file server.
@@ -39,6 +40,7 @@
 - A hardware keyboard hides the on-screen key bars.
 - The notification permission is asked once a session is running.
 - SSH tries the host's chosen key and then your other saved keys before asking for a password, as `ssh` does, so a server that only accepts keys lets you in even when the key isn't chosen (or the wrong one is).
+- The host list's tag filters are one **Tags** menu, and on phones the header keeps Wake and Add, with the rest in its menu (pull down to recheck).
 - The operating system's logo sits in the bottom-right corner of a host's preview, and its name is on the card.
 - After fixing a host's address (or port, username or key), connecting uses the new one; a tab left open from the failed try no longer takes you back to the old address.
 - A session ended on the remote machine (someone disconnecting it there, including stopping the screen share on a KDE desktop) stays ended; only a dropped connection reconnects on its own.

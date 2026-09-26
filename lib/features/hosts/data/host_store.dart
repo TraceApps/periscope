@@ -172,4 +172,25 @@ class HostStore extends ChangeNotifier {
     final set = <String>{for (final h in _hosts) ...h.tags};
     return set.toList()..sort();
   }
+
+  /// The groups in use, in the order the host list shows them.
+  List<String> get allGroups {
+    final set = <String>{for (final h in _hosts) ?h.group};
+    return set.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  /// Renames group [from] to [to] on every host in it, or takes them out of
+  /// any group when [to] is null.
+  Future<void> renameGroup(String from, String? to) async {
+    final name = to?.trim();
+    _hosts = <Host>[
+      for (final h in _hosts)
+        h.group == from
+            ? h.copyWith(group: name, clearGroup: name == null || name.isEmpty)
+            : h,
+    ];
+    notifyListeners();
+    await _persist();
+  }
 }

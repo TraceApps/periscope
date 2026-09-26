@@ -114,8 +114,10 @@ Future<void> showImportPreview(
       playAudio: h.playAudio,
       shareClipboard: h.shareClipboard,
     );
-    if (h.gateway != null) {
-      await scope.hosts.update(host.copyWith(gateway: h.gateway));
+    if (h.gateway != null || h.group != null) {
+      await scope.hosts.update(
+        host.copyWith(gateway: h.gateway, group: h.group),
+      );
     }
     if (h.password != null) await scope.vault.setPassword(host.id, h.password);
   }

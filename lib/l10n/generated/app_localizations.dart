@@ -2023,7 +2023,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorSectionTags.
   ///
   /// In en, this message translates to:
-  /// **'Tags'**
+  /// **'Group and Tags'**
   String get editorSectionTags;
 
   /// No description provided for @editorTags.
@@ -4959,6 +4959,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clear Tags'**
   String get hostsClearTags;
+
+  /// No description provided for @editorGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get editorGroup;
+
+  /// No description provided for @editorGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Home, Work, Lab'**
+  String get editorGroupHint;
+
+  /// No description provided for @editorGroupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The host list shows each group as its own section.'**
+  String get editorGroupHelp;
+
+  /// No description provided for @hostsUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Hosts'**
+  String get hostsUngrouped;
+
+  /// No description provided for @hostsGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 host} other{{count} hosts}}'**
+  String hostsGroupCount(int count);
+
+  /// No description provided for @hostsGroupExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {group}'**
+  String hostsGroupExpand(String group);
+
+  /// No description provided for @hostsGroupCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {group}'**
+  String hostsGroupCollapse(String group);
+
+  /// No description provided for @hostsGroupRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Group'**
+  String get hostsGroupRename;
+
+  /// No description provided for @hostsGroupRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {group}'**
+  String hostsGroupRenameTitle(String group);
+
+  /// No description provided for @hostsGroupUngroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungroup Hosts'**
+  String get hostsGroupUngroup;
+
+  /// No description provided for @hostsGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get hostsGroupName;
+
+  /// No description provided for @hostMoveToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Group'**
+  String get hostMoveToGroup;
+
+  /// No description provided for @hostMoveToGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {host} to a Group'**
+  String hostMoveToGroupTitle(String host);
+
+  /// No description provided for @hostNoGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'No Group'**
+  String get hostNoGroup;
+
+  /// No description provided for @hostNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New Group'**
+  String get hostNewGroup;
+
+  /// No description provided for @commonRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get commonRename;
+
+  /// No description provided for @commonMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get commonMove;
 }
 
 class _AppLocalizationsDelegate

@@ -69,6 +69,7 @@ class _HostEditorState extends State<_HostEditor> {
   late final TextEditingController _port;
   late final TextEditingController _username;
   late final TextEditingController _notes;
+  late final TextEditingController _group;
   late final TextEditingController _password;
   late final TextEditingController _mac;
   late final TextEditingController _gateway;
@@ -119,6 +120,7 @@ class _HostEditorState extends State<_HostEditor> {
     _port = TextEditingController(text: '${h?.port ?? _protocol.defaultPort}');
     _username = TextEditingController(text: h?.username ?? '');
     _notes = TextEditingController(text: h?.notes ?? '');
+    _group = TextEditingController(text: h?.group ?? '');
     _password = TextEditingController();
     _mac = TextEditingController(text: h?.macAddress ?? '');
     _gateway = TextEditingController(text: h?.gateway ?? '');
@@ -130,6 +132,7 @@ class _HostEditorState extends State<_HostEditor> {
   @override
   void dispose() {
     for (final c in <TextEditingController>[
+      _group,
       _label,
       _address,
       _port,
@@ -177,6 +180,7 @@ class _HostEditorState extends State<_HostEditor> {
         : null;
     final shareClipboard = ssh ? null : _shareClipboard;
     final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
+    final group = _group.text.trim().isEmpty ? null : _group.text.trim();
 
     final existing = widget.existing;
     final String id;
@@ -203,9 +207,11 @@ class _HostEditorState extends State<_HostEditor> {
       if (shareFolder != null ||
           microphone != null ||
           gateway != null ||
-          notes != null) {
+          notes != null ||
+          group != null) {
         await scope.hosts.update(
           created.copyWith(
+            group: group,
             shareFolder: shareFolder,
             microphone: microphone,
             gateway: gateway,
@@ -254,6 +260,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearGatewayUsername: gatewayUser == null,
           notes: notes,
           clearNotes: notes == null,
+          group: group,
+          clearGroup: group == null,
         ),
       );
     }
@@ -611,6 +619,11 @@ class _HostEditorState extends State<_HostEditor> {
       ],
 
       _Section(title: l.editorSectionTags),
+      _GroupField(
+        controller: _group,
+        groups: AppScope.of(context).hosts.allGroups,
+      ),
+      const SizedBox(height: Tk.s4),
       _TagEditor(
         tags: _tags,
         suggestions: AppScope.of(context).hosts.allTags,
@@ -982,6 +995,63 @@ class _Override<T extends Object> extends StatelessWidget {
           DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+/// The host's group, typed or picked from the groups other hosts use.
+class _GroupField extends StatelessWidget {
+  const _GroupField({required this.controller, required this.groups});
+
+  final TextEditingController controller;
+  final List<String> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final typed = value.text.trim().toLowerCase();
+        final offered = groups.where((g) => g.toLowerCase() != typed).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            TextFormField(
+              controller: controller,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(
+                labelText: l.editorGroup,
+                hintText: l.editorGroupHint,
+                helperText: l.editorGroupHelp,
+                prefixIcon: const Icon(Icons.folder_outlined, size: 19),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: l.commonClear,
+                        icon: const Icon(Icons.close, size: 16),
+                        onPressed: controller.clear,
+                      ),
+              ),
+            ),
+            if (offered.isNotEmpty) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Wrap(
+                spacing: Tk.s2,
+                runSpacing: Tk.s2,
+                children: <Widget>[
+                  for (final g in offered)
+                    ActionChip(
+                      avatar: const Icon(Icons.folder_outlined, size: 15),
+                      label: Text(g),
+                      onPressed: () => controller.text = g,
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

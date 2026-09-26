@@ -140,6 +140,16 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setHostSort(HostSort v) =>
       _set('hostSort', v.name, hostSort.name);
 
+  /// Host list groups folded shut on this device.
+  Set<String> get collapsedGroups => <String>{
+    ...?(_values['collapsedGroups'] as List<Object?>?)?.whereType<String>(),
+  };
+  Future<void> setGroupCollapsed(String group, bool collapsed) {
+    final next = collapsedGroups;
+    collapsed ? next.add(group) : next.remove(group);
+    return _set('collapsedGroups', next.toList()..sort(), null);
+  }
+
   /// Host cards show a picture of the desktop as it was last seen.
   bool get showPreviews => _get('showPreviews', true);
   Future<void> setShowPreviews(bool v) => _set('showPreviews', v, showPreviews);
@@ -375,6 +385,7 @@ class SettingsStore extends ChangeNotifier {
     'updateLastCheck',
     'updateBannerDismissed',
     'diagnosticLogging',
+    'collapsedGroups',
   };
 
   /// The settings a backup carries.

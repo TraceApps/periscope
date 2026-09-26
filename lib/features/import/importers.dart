@@ -19,6 +19,7 @@ class ImportedHost {
     this.playAudio,
     this.shareClipboard,
     this.tags = const <String>[],
+    this.group,
     this.gateway,
   });
 
@@ -35,6 +36,9 @@ class ImportedHost {
   final bool? playAudio;
   final bool? shareClipboard;
   final List<String> tags;
+
+  /// The folder the other app kept it in, which becomes its group here.
+  final String? group;
 
   /// The Remote Desktop Gateway the file connects through, if any.
   final String? gateway;
@@ -242,7 +246,7 @@ ImportedHost? parseRemmina(String text) {
       _ => null,
     },
     shareClipboard: v['disableclipboard'] == '1' ? false : null,
-    tags: group.isEmpty ? const <String>[] : <String>[group],
+    group: group.isEmpty ? null : group,
     gateway: (v['gateway_server'] ?? '').isNotEmpty && v['gateway_usage'] == '1'
         ? v['gateway_server']
         : null,

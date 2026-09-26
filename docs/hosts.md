@@ -17,7 +17,12 @@ Tap **+** on the Hosts screen and fill in:
 - **Address**: a hostname, an IP address, or a Tailscale name.
 - **Username and password**: optional. Anything left empty is asked for when
   you connect. Passwords are kept in the system keychain, never in a file.
-- **Tags**: group hosts ("Home", "Work") to filter by them.
+- **Group**: the section the host list shows it under ("Home", "Work",
+  "Lab"). Tap a group's heading to fold it away; its **...** menu renames
+  or ungroups it. A host's own menu has **Move to Group**. Remmina's groups
+  come across as groups when you import.
+- **Tags**: labels to filter by, from the **Tags** menu above the list. A
+  host has one group but any number of tags.
 - **Notes**: anything that helps tell your machines apart ("Living room PC,
   BIOS is F2"). The first line shows on the card, and search finds it. Notes
   aren't kept in the keychain, so they're no place for passwords.

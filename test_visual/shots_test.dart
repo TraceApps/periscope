@@ -22,6 +22,18 @@ void main() {
         );
       });
     }
+    testWidgets('grouped ${device.name}', (tester) async {
+      final scope = (await tester.runAsync(
+        () => seededScope(grouped: true),
+      ))!;
+      await shot(
+        tester,
+        'grouped',
+        const AppShell(),
+        scope: scope,
+        device: device,
+      );
+    });
     testWidgets('empty ${device.name}', (tester) async {
       final scope = (await tester.runAsync(() => seededScope(empty: true)))!;
       await shot(

@@ -67,7 +67,10 @@ class FakeProbe extends ReachabilityProbe {
 }
 
 /// A realistic host list: the mix a home lab actually has.
-Future<AppScope Function(Widget)> seededScope({bool empty = false}) async {
+Future<AppScope Function(Widget)> seededScope({
+  bool empty = false,
+  bool grouped = false,
+}) async {
   FlutterSecureStorage.setMockInitialValues(<String, String>{});
   final dir = Directory.systemTemp.createTempSync('periscope-shots');
   final hosts = HostStore(directoryOverride: dir);
@@ -111,6 +114,18 @@ Future<AppScope Function(Widget)> seededScope({bool empty = false}) async {
       protocol: Protocol.vnc,
       tags: const <String>['lab'],
     );
+  }
+  if (grouped) {
+    for (final (label, group) in <(String, String)>[
+      ('Office Desktop', 'Home'),
+      ('Mini PC', 'Home'),
+      ('Media Server', 'Home'),
+      ('Work Laptop', 'Work'),
+    ]) {
+      final h = hosts.hosts.firstWhere((h) => h.label == label);
+      await hosts.update(h.copyWith(group: group));
+    }
+    await settings.setGroupCollapsed('Work', true);
   }
   final previews = PreviewStore(directoryOverride: dir);
   if (!empty) {

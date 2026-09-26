@@ -1111,7 +1111,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorMacInvalid => 'Needs 12 hex digits';
 
   @override
-  String get editorSectionTags => 'Tags';
+  String get editorSectionTags => 'Group and Tags';
 
   @override
   String get editorTags => 'Add a Tag';
@@ -2920,4 +2920,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsClearTags => 'Clear Tags';
+
+  @override
+  String get editorGroup => 'Group';
+
+  @override
+  String get editorGroupHint => 'Home, Work, Lab';
+
+  @override
+  String get editorGroupHelp =>
+      'The host list shows each group as its own section.';
+
+  @override
+  String get hostsUngrouped => 'Other Hosts';
+
+  @override
+  String hostsGroupCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hosts',
+      one: '1 host',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hostsGroupExpand(String group) {
+    return 'Show $group';
+  }
+
+  @override
+  String hostsGroupCollapse(String group) {
+    return 'Hide $group';
+  }
+
+  @override
+  String get hostsGroupRename => 'Rename Group';
+
+  @override
+  String hostsGroupRenameTitle(String group) {
+    return 'Rename $group';
+  }
+
+  @override
+  String get hostsGroupUngroup => 'Ungroup Hosts';
+
+  @override
+  String get hostsGroupName => 'Group name';
+
+  @override
+  String get hostMoveToGroup => 'Move to Group';
+
+  @override
+  String hostMoveToGroupTitle(String host) {
+    return 'Move $host to a Group';
+  }
+
+  @override
+  String get hostNoGroup => 'No Group';
+
+  @override
+  String get hostNewGroup => 'New Group';
+
+  @override
+  String get commonRename => 'Rename';
+
+  @override
+  String get commonMove => 'Move';
 }

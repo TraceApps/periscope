@@ -340,6 +340,89 @@ class _HostsScreenState extends State<HostsScreen> {
     }).toList()..sort(compare);
   }
 
+  /// The list in sections by group, once any host has one. A search shows
+  /// its matches together instead: they are what is being looked for.
+  List<_Section> _sections(List<Host> hosts, Set<String> collapsed) {
+    final groups = AppScope.of(context).hosts.allGroups;
+    if (groups.isEmpty || _search.text.trim().isNotEmpty) {
+      return <_Section>[_Section(null, null, hosts, false, 0)];
+    }
+    final out = <_Section>[];
+    var start = 0;
+    void add(String? group, String name, List<Host> list) {
+      if (list.isEmpty) return;
+      out.add(_Section(group, name, list, collapsed.contains(name), start));
+      start += list.length;
+    }
+
+    for (final g in groups) {
+      add(g, g, hosts.where((h) => h.group == g).toList());
+    }
+    add(null, tr.hostsUngrouped, hosts.where((h) => h.group == null).toList());
+    return out;
+  }
+
+  Future<void> _renameGroup(String group) async {
+    final name = await _askGroupName(
+      context,
+      title: context.l10n.hostsGroupRenameTitle(group),
+      initial: group,
+      action: context.l10n.commonRename,
+    );
+    if (name == null || name == group || !mounted) return;
+    final settings = AppScope.of(context).settings;
+    final wasCollapsed = settings.collapsedGroups.contains(group);
+    await AppScope.of(context).hosts.renameGroup(group, name);
+    if (wasCollapsed) {
+      await settings.setGroupCollapsed(group, false);
+      await settings.setGroupCollapsed(name, true);
+    }
+  }
+
+  Future<void> _moveToGroup(Host host) async {
+    final hosts = AppScope.of(context).hosts;
+    final l = context.l10n;
+    final choice = await showDialog<(bool, String?)>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l.hostMoveToGroupTitle(host.label)),
+        children: <Widget>[
+          for (final g in hosts.allGroups)
+            _GroupOption(
+              icon: Icons.folder_outlined,
+              label: g,
+              selected: host.group == g,
+              onTap: () => Navigator.of(ctx).pop((true, g)),
+            ),
+          _GroupOption(
+            icon: Icons.folder_off_outlined,
+            label: l.hostNoGroup,
+            selected: host.group == null,
+            onTap: () => Navigator.of(ctx).pop((true, null)),
+          ),
+          const Divider(),
+          _GroupOption(
+            icon: Icons.create_new_folder_outlined,
+            label: l.hostNewGroup,
+            selected: false,
+            onTap: () => Navigator.of(ctx).pop((false, null)),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    var (picked, group) = choice;
+    if (!picked) {
+      group = await _askGroupName(
+        context,
+        title: l.hostNewGroup,
+        action: l.commonMove,
+      );
+      if (group == null || !mounted) return;
+    }
+    await hosts.update(host.copyWith(group: group, clearGroup: group == null));
+  }
+
   void _clearFilters() => setState(() {
     _search.clear();
     _onlineOnly = false;
@@ -449,6 +532,8 @@ class _HostsScreenState extends State<HostsScreen> {
             () => _status[copy.id] = _status[host.id] ?? Reachability.unknown,
           );
         }
+      case HostAction.moveToGroup:
+        await _moveToGroup(host);
       case HostAction.favorite:
         await scope.hosts.update(host.copyWith(favorite: !host.favorite));
       case HostAction.addToHome:
@@ -517,6 +602,7 @@ class _HostsScreenState extends State<HostsScreen> {
             final all = scope.hosts.hosts;
             final hosts = _filtered(all);
             final byId = <String, Host>{for (final h in all) h.id: h};
+            final sections = _sections(hosts, scope.settings.collapsedGroups);
 
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -627,64 +713,101 @@ class _HostsScreenState extends State<HostsScreen> {
                                 hasScrollBody: false,
                                 child: _NoMatches(onClear: _clearFilters),
                               )
-                            else if (grid)
-                              SliverPadding(
-                                padding: EdgeInsets.fromLTRB(
-                                  pad,
-                                  Tk.s1,
-                                  pad,
-                                  Tk.s7,
-                                ),
-                                sliver: SliverGrid(
-                                  gridDelegate:
-                                      SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: columns,
-                                        mainAxisSpacing: Tk.s4,
-                                        crossAxisSpacing: Tk.s4,
-                                        // The preview is 16:9 of whatever width a
-                                        // column gets; the details below are fixed.
-                                        // A note line where any host has one.
-                                        mainAxisExtent:
-                                            (showPreviews
-                                                ? cardWidth * 9 / 16 + 100
-                                                : 116) +
-                                            (hosts.any(
-                                                  (h) => (h.notes ?? '')
-                                                      .trim()
-                                                      .isNotEmpty,
-                                                )
-                                                ? 18
-                                                : 0),
-                                      ),
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, i) => Entrance(
-                                      index: i,
-                                      enabled: _entering,
-                                      child: card(hosts[i]),
-                                    ),
-                                    childCount: hosts.length,
-                                  ),
-                                ),
-                              )
                             else
-                              SliverPadding(
-                                padding: EdgeInsets.fromLTRB(
-                                  pad,
-                                  Tk.s1,
-                                  pad,
-                                  Tk.s7,
-                                ),
-                                sliver: SliverList.separated(
-                                  itemCount: hosts.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: Tk.s3),
-                                  itemBuilder: (context, i) => Entrance(
-                                    index: i,
-                                    enabled: _entering,
-                                    child: card(hosts[i]),
+                              for (final (i, section)
+                                  in sections.indexed) ...<Widget>[
+                                if (section.name case final name?)
+                                  SliverPadding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      pad,
+                                      i == 0 ? Tk.s1 : Tk.s3,
+                                      pad,
+                                      Tk.s2,
+                                    ),
+                                    sliver: SliverToBoxAdapter(
+                                      child: _GroupHeader(
+                                        name: name,
+                                        group: section.group,
+                                        count: section.hosts.length,
+                                        collapsed: section.collapsed,
+                                        onToggle: () =>
+                                            scope.settings.setGroupCollapsed(
+                                              name,
+                                              !section.collapsed,
+                                            ),
+                                        onRename: section.group == null
+                                            ? null
+                                            : () =>
+                                                  _renameGroup(section.group!),
+                                        onUngroup: section.group == null
+                                            ? null
+                                            : () => scope.hosts.renameGroup(
+                                                section.group!,
+                                                null,
+                                              ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
+                                if (!section.collapsed)
+                                  SliverPadding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      pad,
+                                      Tk.s1,
+                                      pad,
+                                      i == sections.length - 1 ? Tk.s7 : 0,
+                                    ),
+                                    sliver: grid
+                                        ? SliverGrid(
+                                            gridDelegate:
+                                                SliverGridDelegateWithFixedCrossAxisCount(
+                                                  crossAxisCount: columns,
+                                                  mainAxisSpacing: Tk.s4,
+                                                  crossAxisSpacing: Tk.s4,
+                                                  // The preview is 16:9 of
+                                                  // whatever width a column
+                                                  // gets; the details below are
+                                                  // fixed. A note line where any
+                                                  // host has one.
+                                                  mainAxisExtent:
+                                                      (showPreviews
+                                                          ? cardWidth * 9 / 16 +
+                                                                100
+                                                          : 116) +
+                                                      (hosts.any(
+                                                            (h) =>
+                                                                (h.notes ?? '')
+                                                                    .trim()
+                                                                    .isNotEmpty,
+                                                          )
+                                                          ? 18
+                                                          : 0),
+                                                ),
+                                            delegate:
+                                                SliverChildBuilderDelegate(
+                                                  (context, j) => Entrance(
+                                                    index: section.start + j,
+                                                    enabled: _entering,
+                                                    child: card(
+                                                      section.hosts[j],
+                                                    ),
+                                                  ),
+                                                  childCount:
+                                                      section.hosts.length,
+                                                ),
+                                          )
+                                        : SliverList.separated(
+                                            itemCount: section.hosts.length,
+                                            separatorBuilder: (_, _) =>
+                                                const SizedBox(height: Tk.s3),
+                                            itemBuilder: (context, j) =>
+                                                Entrance(
+                                                  index: section.start + j,
+                                                  enabled: _entering,
+                                                  child: card(section.hosts[j]),
+                                                ),
+                                          ),
+                                  ),
+                              ],
                           ],
                         ],
                       ),
@@ -1241,4 +1364,205 @@ class _TagsButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One section of the host list: a group, or everything when there are no
+/// groups ([name] null, and no header).
+class _Section {
+  const _Section(this.group, this.name, this.hosts, this.collapsed, this.start);
+
+  /// The group's name, or null for hosts in none.
+  final String? group;
+
+  /// What the header says; null draws no header.
+  final String? name;
+  final List<Host> hosts;
+  final bool collapsed;
+
+  /// The index of its first host in the whole list, for the entrance.
+  final int start;
+}
+
+/// A group's heading: its name and size, folding it away on a tap.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    required this.name,
+    required this.group,
+    required this.count,
+    required this.collapsed,
+    required this.onToggle,
+    this.onRename,
+    this.onUngroup,
+  });
+
+  final String name;
+  final String? group;
+  final int count;
+  final bool collapsed;
+  final VoidCallback onToggle;
+  final VoidCallback? onRename;
+  final VoidCallback? onUngroup;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final l = context.l10n;
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      expanded: !collapsed,
+      child: InkWell(
+        onTap: onToggle,
+        borderRadius: BorderRadius.circular(Tk.radius),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s1, Tk.s1, 0, Tk.s1),
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: <Widget>[
+                AnimatedRotation(
+                  turns: collapsed ? -0.25 : 0,
+                  duration: motion ? Tk.medium : Duration.zero,
+                  curve: Tk.ease,
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: Tk.s2),
+                // Room for a long name, but never all of it: the rule after it
+                // is what makes the heading read as a divider.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+                  child: Text(
+                    name,
+                    style: t.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                    semanticsLabel: collapsed
+                        ? l.hostsGroupExpand(name)
+                        : l.hostsGroupCollapse(name),
+                  ),
+                ),
+                const SizedBox(width: Tk.s2),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surfaceHigh,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '$count',
+                    semanticsLabel: l.hostsGroupCount(count),
+                    style: t.labelSmall?.copyWith(color: c.textSecondary),
+                  ),
+                ),
+                const SizedBox(width: Tk.s3),
+                Expanded(child: Divider(color: c.border, height: 1)),
+                if (onRename != null)
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: l.commonMore,
+                    icon: Icon(Icons.more_horiz, size: 18, color: c.textFaint),
+                    onSelected: (a) => a(),
+                    itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+                      _headerItem(
+                        onRename!,
+                        Icons.drive_file_rename_outline,
+                        l.hostsGroupRename,
+                      ),
+                      _headerItem(
+                        onUngroup!,
+                        Icons.folder_off_outlined,
+                        l.hostsGroupUngroup,
+                      ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: Tk.s2),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupOption extends StatelessWidget {
+  const _GroupOption({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return SimpleDialogOption(
+      onPressed: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: Tk.s5, vertical: Tk.s3),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 20, color: selected ? c.accent : c.textSecondary),
+          const SizedBox(width: Tk.s4),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? c.accent : null,
+                fontWeight: selected ? FontWeight.w600 : null,
+              ),
+            ),
+          ),
+          if (selected) Icon(Icons.check_rounded, size: 18, color: c.accent),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for a group's name. Null when canceled or left empty.
+Future<String?> _askGroupName(
+  BuildContext context, {
+  required String title,
+  required String action,
+  String initial = '',
+}) async {
+  final controller = TextEditingController(text: initial);
+  final l = context.l10n;
+  final name = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(labelText: l.hostsGroupName),
+        onSubmitted: (v) => Navigator.of(ctx).pop(v),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(controller.text),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  final trimmed = name?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
