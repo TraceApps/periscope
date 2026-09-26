@@ -193,7 +193,21 @@ object WidgetData {
     fun checkedAgo(context: Context): Long =
         System.currentTimeMillis() - prefs(context).getLong("widget.checked", 0)
 
+    /** Says [text] in the header for a minute, in place of when it checked. */
+    fun note(context: Context, text: String) {
+        prefs(context).edit()
+            .putString("widget.note", text)
+            .putLong("widget.noteAt", System.currentTimeMillis())
+            .apply()
+        HostsWidget.updateAll(context)
+    }
+
     fun checkedLabel(context: Context): String {
+        val p = prefs(context)
+        val note = p.getString("widget.note", null)
+        if (note != null && System.currentTimeMillis() - p.getLong("widget.noteAt", 0) < 60_000) {
+            return note
+        }
         val at = prefs(context).getLong("widget.checked", 0)
         if (at == 0L) return ""
         return DateUtils.getRelativeTimeSpanString(
@@ -330,7 +344,11 @@ class WidgetActionActivity : Activity() {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     val message = labels.optString(if (sent) "sent" else "failed")
                         .replace("{host}", host.label)
-                    if (message.isNotEmpty()) Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                    // In the widget itself: a toast can be switched off.
+                    if (message.isNotEmpty()) {
+                        WidgetData.note(app, message)
+                        Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
+                    }
                 }
             }.start()
             finish()
