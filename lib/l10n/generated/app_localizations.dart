@@ -5421,6 +5421,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'version logs diagnostics bug report licenses open source engine rust input log'**
   String get settingsKeywordsAbout;
+
+  /// No description provided for @hostsType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get hostsType;
 }
 
 class _AppLocalizationsDelegate

@@ -1567,5 +1567,6 @@
   "settingsKeywordsSecurity": "pin lock password fingerprint face biometric keys ssh trusted certificates fingerprints keychain secrets",
   "settingsKeywordsBackup": "export import restore move phone migrate rdp remmina ardp",
   "settingsKeywordsUpdates": "update version channel dev stable beta github token automatic",
-  "settingsKeywordsAbout": "version logs diagnostics bug report licenses open source engine rust input log"
+  "settingsKeywordsAbout": "version logs diagnostics bug report licenses open source engine rust input log",
+  "hostsType": "Type"
 }

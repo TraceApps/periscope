@@ -916,6 +916,7 @@ class _HostsScreenState extends State<HostsScreen> {
               _SortButton(
                 value: AppScope.of(context).settings.hostSort,
                 onChanged: AppScope.of(context).settings.setHostSort,
+                iconOnly: MediaQuery.sizeOf(context).width < 600,
               ),
               Padding(
                 padding: const EdgeInsets.only(right: Tk.s2),
@@ -930,7 +931,20 @@ class _HostsScreenState extends State<HostsScreen> {
                   onSelected: (_) => setState(() => _onlineOnly = !_onlineOnly),
                 ),
               ),
-              if (protocols.length > 1)
+              // A phone folds the types into one menu, like Tags, so sort,
+              // Online and the menus fit without scrolling sideways.
+              if (protocols.length > 1 &&
+                  MediaQuery.sizeOf(context).width < 600)
+                _TypeButton(
+                  protocols: Protocol.values.where(protocols.contains).toList(),
+                  selected: _protocols,
+                  onToggle: (p) => setState(
+                    () => _protocols.contains(p)
+                        ? _protocols.remove(p)
+                        : _protocols.add(p),
+                  ),
+                )
+              else if (protocols.length > 1)
                 for (final p in Protocol.values.where(protocols.contains))
                   chip(
                     p.label,
@@ -1309,7 +1323,14 @@ class _QuickConnectTile extends StatelessWidget {
 
 /// The host list's order, as a compact menu at the start of the filters.
 class _SortButton extends StatelessWidget {
-  const _SortButton({required this.value, required this.onChanged});
+  const _SortButton({
+    required this.value,
+    required this.onChanged,
+    this.iconOnly = false,
+  });
+
+  /// Just the sort icon, on a phone: the menu says which order is on.
+  final bool iconOnly;
 
   final HostSort value;
   final ValueChanged<HostSort> onChanged;
@@ -1337,10 +1358,19 @@ class _SortButton extends StatelessWidget {
               child: Text(e.value),
             ),
         ],
-        child: Chip(
-          avatar: const Icon(Icons.sort_rounded, size: 16),
-          label: Text(labels[value]!),
-        ),
+        child: iconOnly
+            ? Chip(
+                label: const Icon(Icons.sort_rounded, size: 18),
+                labelPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s2,
+                  vertical: 6,
+                ),
+              )
+            : Chip(
+                avatar: const Icon(Icons.sort_rounded, size: 16),
+                label: Text(labels[value]!),
+              ),
       ),
     );
   }
@@ -1612,4 +1642,64 @@ Future<String?> _askGroupName(
   controller.dispose();
   final trimmed = name?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
+}
+
+/// The protocol filters as one menu, for a phone.
+class _TypeButton extends StatelessWidget {
+  const _TypeButton({
+    required this.protocols,
+    required this.selected,
+    required this.onToggle,
+  });
+
+  final List<Protocol> protocols;
+  final Set<Protocol> selected;
+  final ValueChanged<Protocol> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final on = protocols.where(selected.contains).toList();
+    final label = switch (on.length) {
+      0 => l.hostsType,
+      1 => on.single.label,
+      _ => on.map((p) => p.label).join(', '),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(right: Tk.s2),
+      child: MenuAnchor(
+        alignmentOffset: const Offset(0, Tk.s1),
+        menuChildren: <Widget>[
+          for (final p in protocols)
+            CheckboxMenuButton(
+              value: selected.contains(p),
+              closeOnActivate: false,
+              onChanged: (_) => onToggle(p),
+              trailingIcon: Icon(protocolIcon(p), size: 18),
+              child: Text(p.label),
+            ),
+        ],
+        builder: (context, menu, _) => FilterChip(
+          avatar: Icon(
+            on.length == 1 ? protocolIcon(on.single) : Icons.category_outlined,
+            size: 15,
+            color: c.textSecondary,
+          ),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(label),
+              const SizedBox(width: 2),
+              const Icon(Icons.arrow_drop_down_rounded, size: 18),
+            ],
+          ),
+          selected: on.isNotEmpty,
+          showCheckmark: false,
+          tooltip: l.hostsType,
+          onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      ),
+    );
+  }
 }

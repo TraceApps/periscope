@@ -3213,4 +3213,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsKeywordsAbout =>
       'version logs diagnostics bug report licenses open source engine rust input log';
+
+  @override
+  String get hostsType => 'Type';
 }
