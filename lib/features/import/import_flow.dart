@@ -360,6 +360,12 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   bool _keys = true;
 
+  /// Whether a ProxyJump names a host there will be to connect through:
+  /// one in this import, or an SSH host already saved.
+  bool _canJumpThrough(String label) =>
+      widget.found.any((f) => f.label == label) ||
+      widget.existing.any((e) => e.protocol.overSsh && e.label == label);
+
   bool _already(ImportedHost h) => widget.existing.any(h.sameAs);
 
   @override
@@ -404,7 +410,10 @@ class _ImportDialogState extends State<_ImportDialog> {
                     if (h.forwards.isNotEmpty)
                       l.importForwards(h.forwards.length),
                     if (h.forwardAgent) l.importAgent,
-                    if (h.jumpVia case final via?) l.importThrough(via),
+                    if (h.jumpVia case final via?)
+                      _canJumpThrough(via)
+                          ? l.importThrough(via)
+                          : l.importUnsupported('ProxyJump $via'),
                     if (h.unsupported.isNotEmpty)
                       l.importUnsupported(h.unsupported.join(', ')),
                   ];

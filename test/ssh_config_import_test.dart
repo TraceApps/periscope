@@ -82,9 +82,10 @@ Host beta
     HostName 10.0.0.2
     IdentityFile ${dir.path}/locked
     ForwardAgent yes
-    ProxyJump bastion
+    ProxyJump alpha
 Host gamma
     HostName 10.0.0.3
+    ProxyJump bastion
     IdentityFile ${dir.path}/missing
     IdentityFile ${dir.path}/dup
 ''');
@@ -122,6 +123,8 @@ Host gamma
       expect(find.textContaining('Key: plain'), findsOneWidget);
       expect(find.textContaining('2 port forwards'), findsOneWidget);
       expect(find.textContaining('Forwards the SSH agent'), findsOneWidget);
+      // A jump host in the file comes across; one that isn't, can't.
+      expect(find.textContaining('Connects through alpha'), findsOneWidget);
       expect(
         find.textContaining('Not carried over: ProxyJump bastion'),
         findsOneWidget,
@@ -155,6 +158,8 @@ Host gamma
       expect(alpha.forwardAgent, isFalse);
       expect(keys.byId(beta.sshKeyId)?.label, 'locked');
       expect(beta.forwardAgent, isTrue);
+      expect(beta.jumpHostId, alpha.id);
+      expect(gamma.jumpHostId, isNull);
       // The same key as one already saved: that one, not a copy.
       expect(gamma.sshKeyId, existing.id);
       expect(keys.keys.length, 3);

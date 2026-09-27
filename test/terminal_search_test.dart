@@ -15,9 +15,10 @@ void main() {
       TerminalMatch(0, 0, 5, 0),
       TerminalMatch(0, 2, 5, 2),
     ]);
-    expect(findInTerminal(t.buffer, 'error', matchCase: true), const <TerminalMatch>[
-      TerminalMatch(0, 0, 5, 0),
-    ]);
+    expect(
+      findInTerminal(t.buffer, 'error', matchCase: true),
+      const <TerminalMatch>[TerminalMatch(0, 0, 5, 0)],
+    );
   });
 
   test('finds what scrolled out of view', () {
@@ -91,9 +92,10 @@ void main() {
       expect(c.highlights, isEmpty);
       expect(search.current, isNull);
       // The anchors go with them, or every search leaves some behind.
-      final anchors = t.buffer.lines
-          .toList()
-          .fold<int>(0, (n, line) => n + line.anchors.length);
+      final anchors = t.buffer.lines.toList().fold<int>(
+        0,
+        (n, line) => n + line.anchors.length,
+      );
       expect(anchors, 0);
     });
 

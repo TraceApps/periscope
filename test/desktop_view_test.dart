@@ -160,18 +160,21 @@ void main() {
     });
   });
 
-  test('a wide desktop on an upright phone wastes the screen; fill fixes it', () {
-    final v = DesktopView(
-      remote: const Size(1920, 1080),
-      area: const Size(412, 800),
-    );
-    expect(v.fitWastesArea, isTrue);
-    v.setZoom(v.coverZoom);
-    // Filled top to bottom, the rest off to the side.
-    expect(v.contentRect.height, closeTo(800, 0.5));
-    expect(v.visibleRemote.height, closeTo(1080, 0.5));
-    expect(v.visibleRemote.width, lessThan(1920));
-  });
+  test(
+    'a wide desktop on an upright phone wastes the screen; fill fixes it',
+    () {
+      final v = DesktopView(
+        remote: const Size(1920, 1080),
+        area: const Size(412, 800),
+      );
+      expect(v.fitWastesArea, isTrue);
+      v.setZoom(v.coverZoom);
+      // Filled top to bottom, the rest off to the side.
+      expect(v.contentRect.height, closeTo(800, 0.5));
+      expect(v.visibleRemote.height, closeTo(1080, 0.5));
+      expect(v.visibleRemote.width, lessThan(1920));
+    },
+  );
 
   test('a desktop the same way round as the screen just fits', () {
     final v = DesktopView(

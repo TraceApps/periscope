@@ -17,7 +17,9 @@ void main() {
     );
     expect(d(dart), contains('port 2222 at 198.51.100.2'));
     expect(
-      d('could not connect to 198.51.100.2:2222: Connection refused (os error 111)'),
+      d(
+        'could not connect to 198.51.100.2:2222: Connection refused (os error 111)',
+      ),
       contains('Nothing answered'),
     );
   });

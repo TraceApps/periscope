@@ -30,9 +30,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('beside its word, the state is read once, not twice', (
-    t,
-  ) async {
+  testWidgets('beside its word, the state is read once, not twice', (t) async {
     final semantics = t.ensureSemantics();
     await t.pumpWidget(app(const StatusPill(status: Reachability.reachable)));
     expect(find.bySemanticsLabel('Online'), findsOneWidget);

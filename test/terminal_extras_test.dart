@@ -14,7 +14,11 @@ void main() {
     });
 
     test('several lines run one after another', () {
-      const s = Snippet(id: 'a', name: 'n', command: 'cd /srv\r\nls -la\ndf -h');
+      const s = Snippet(
+        id: 'a',
+        name: 'n',
+        command: 'cd /srv\r\nls -la\ndf -h',
+      );
       expect(s.payload, 'cd /srv\rls -la\rdf -h\r');
     });
 
@@ -40,13 +44,15 @@ void main() {
       expect(m.apply('c'), 'c');
     });
 
-    test('Ctrl once turns the next letter into its control code, then lets go',
-        () {
-      final m = TerminalModifiers()..cycleCtrl();
-      expect(m.apply('c'), '\x03');
-      expect(m.ctrl, TermLatch.off);
-      expect(m.apply('c'), 'c');
-    });
+    test(
+      'Ctrl once turns the next letter into its control code, then lets go',
+      () {
+        final m = TerminalModifiers()..cycleCtrl();
+        expect(m.apply('c'), '\x03');
+        expect(m.ctrl, TermLatch.off);
+        expect(m.apply('c'), 'c');
+      },
+    );
 
     test('capitals and brackets too', () {
       final m = TerminalModifiers()

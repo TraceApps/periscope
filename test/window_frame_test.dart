@@ -8,7 +8,9 @@ void main() {
   // Where the app puts it: MaterialApp's builder, above the Navigator and
   // its Overlay. A tooltip there failed to build and took the bar with it,
   // leaving a gray strip with the buttons in the wrong place.
-  testWidgets('builds above the Navigator, buttons at the top right', (t) async {
+  testWidgets('builds above the Navigator, buttons at the top right', (
+    t,
+  ) async {
     t.view.physicalSize = const Size(1280, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);

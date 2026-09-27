@@ -8,14 +8,18 @@ import 'package:periscope/core/platform/hardware_keyboard_state.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('app.periscope/device');
-  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
   test('it asks once on start, and takes the answer', () async {
     var asked = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'hasKeyboard') { asked++; return true; }
+      if (call.method == 'hasKeyboard') {
+        asked++;
+        return true;
+      }
       return null;
     });
     final state = HardwareKeyboardState.instance;
@@ -37,13 +41,17 @@ void main() {
 
     await messenger.handlePlatformMessage(
       channel.name,
-      const StandardMethodCodec().encodeMethodCall(const MethodCall('keyboard', false)),
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('keyboard', false),
+      ),
       (_) {},
     );
     expect(state.value, isFalse);
     await messenger.handlePlatformMessage(
       channel.name,
-      const StandardMethodCodec().encodeMethodCall(const MethodCall('keyboard', true)),
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('keyboard', true),
+      ),
       (_) {},
     );
     expect(state.value, isTrue);
