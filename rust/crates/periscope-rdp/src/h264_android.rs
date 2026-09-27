@@ -33,6 +33,15 @@ pub(crate) struct MediaCodecDecoder {
     stride: u32,
     slice_height: u32,
     format: Option<HwFormat>,
+    /// For Diagnostics: pictures decoded, and the time spent handing units
+    /// in, waiting for pictures, and copying them out.
+    pictures: u32,
+    handing_in: Duration,
+    waiting: Duration,
+    copying: Duration,
+    /// When the latest picture came out, and how long copying it took.
+    copy_started: Option<Instant>,
+    copy_took: Option<Duration>,
 }
 
 // SAFETY: a MediaCodec may be used from any thread, one at a time; the
@@ -72,6 +81,12 @@ impl MediaCodecDecoder {
             stride: 0,
             slice_height: 0,
             format: None,
+            pictures: 0,
+            handing_in: Duration::ZERO,
+            waiting: Duration::ZERO,
+            copying: Duration::ZERO,
+            copy_started: None,
+            copy_took: None,
         })
     }
 }
@@ -135,7 +150,8 @@ impl HwDecoder for MediaCodecDecoder {
         } else {
             PICTURE_WAIT
         };
-        let deadline = Instant::now() + wait;
+        let started = Instant::now();
+        let deadline = started + wait;
 
         // In.
         loop {
@@ -168,10 +184,29 @@ impl HwDecoder for MediaCodecDecoder {
             }
         }
 
+        let queued = Instant::now();
+
         // Out: this unit's picture, skipping any older ones still queued.
         while Instant::now() < deadline {
             let left = deadline.saturating_duration_since(Instant::now());
             if let Some(picture) = self.drain_one(left.min(Duration::from_millis(10)), pts) {
+                self.handing_in += queued - started;
+                self.waiting += self.copy_started.take().unwrap_or(queued) - queued;
+                self.copying += self.copy_took.take().unwrap_or_default();
+                self.pictures += 1;
+                if self.pictures >= 240 {
+                    let per = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(self.pictures);
+                    tracing::info!(
+                        "H.264: {} in {:.1} ms, picture after {:.1} ms more, copied out in {:.1} ms, on average",
+                        self.name,
+                        per(self.handing_in),
+                        per(self.waiting),
+                        per(self.copying)
+                    );
+                    self.pictures = 0;
+                    (self.handing_in, self.waiting, self.copying) =
+                        (Duration::ZERO, Duration::ZERO, Duration::ZERO);
+                }
                 return Some(picture);
             }
         }
@@ -197,10 +232,14 @@ impl MediaCodecDecoder {
                 }
                 let picture = match self.format {
                     Some(format) if own && size > 0 => {
+                        let copy = Instant::now();
+                        self.copy_started = Some(copy);
                         let buffer = out.buffer();
                         let end = (offset + size).min(buffer.len());
+                        let data = buffer[offset.min(end)..end].to_vec();
+                        self.copy_took = Some(copy.elapsed());
                         Some(HwPicture {
-                            data: buffer[offset.min(end)..end].to_vec(),
+                            data,
                             width: self.width,
                             height: self.height,
                             stride: self.stride,

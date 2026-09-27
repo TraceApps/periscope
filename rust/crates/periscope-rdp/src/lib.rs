@@ -782,6 +782,9 @@ where
     // And how much of the time this thread waits on the server rather than
     // working: mostly waiting means the server sets the pace, not the device.
     let (mut waited, mut window) = (Duration::ZERO, std::time::Instant::now());
+    // And the time IronRDP takes over the PDUs that change the picture,
+    // decoding included.
+    let (mut handled, mut handlings) = (Duration::ZERO, 0u32);
 
     loop {
         let tcp = framed.get_inner().0.get_ref().socket();
@@ -821,11 +824,14 @@ where
             if draws >= 240 {
                 let busy = 1.0 - waited.as_secs_f64() / window.elapsed().as_secs_f64().max(0.001);
                 tracing::info!(
-                    "drawing: {:.1} ms a frame on average; busy {:.0}% of the time, waiting on the server the rest",
+                    "drawing: {:.1} ms a frame on average; {} updates handled in {:.1} ms each; busy {:.0}% of the time, waiting on the server the rest",
                     drawn.as_secs_f64() * 1000.0 / f64::from(draws),
+                    handlings,
+                    handled.as_secs_f64() * 1000.0 / f64::from(handlings.max(1)),
                     busy.clamp(0.0, 1.0) * 100.0
                 );
                 (drawn, draws) = (Duration::ZERO, 0);
+                (handled, handlings) = (Duration::ZERO, 0);
                 (waited, window) = (Duration::ZERO, std::time::Instant::now());
             }
             last_commit = std::time::Instant::now();
@@ -1060,11 +1066,20 @@ where
             Err(e) => return Err(format!("read failed: {e}")),
         };
 
+        let handling = std::time::Instant::now();
         let outputs = active_stage
             .process(&mut image, action, &payload)
             // The full report: the plain message is only "[payload error] PDU
             // error", which hides the channel, field and location that failed.
             .map_err(|e| format!("session error: {:#}", e.report()))?;
+
+        if outputs
+            .iter()
+            .any(|o| matches!(o, ActiveStageOutput::GraphicsUpdate(_)))
+        {
+            handled += handling.elapsed();
+            handlings += 1;
+        }
 
         for out in outputs {
             match out {
