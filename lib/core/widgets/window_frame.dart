@@ -149,6 +149,7 @@ class _WindowButton extends StatefulWidget {
   });
 
   final IconData icon;
+  /// What the button does, for screen readers.
   final String tooltip;
   final Future<void> Function() onPressed;
   final double iconSize;
@@ -167,9 +168,12 @@ class _WindowButtonState extends State<_WindowButton> {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final red = widget.danger && _hover;
-    return Tooltip(
-      message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 600),
+    // Labeled for screen readers rather than with a tooltip: the frame sits
+    // above the app's Navigator, so there is no Overlay for one to show in
+    // (and a tooltip there fails to build, taking the bar with it).
+    return Semantics(
+      button: true,
+      label: widget.tooltip,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),

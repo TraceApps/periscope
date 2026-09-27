@@ -44,6 +44,15 @@ impl core::error::Error for SrlError {}
 ///
 /// Construct one decoder for each of the Y, Cb, and Cr streams in a
 /// TILE_UPGRADE, then call [`Self::decode`] for each band that has SRL entries.
+///
+/// Periscope: decoded one entry at a time, as FreeRDP does
+/// (`progressive_rfx_srl_read`), with bits past the end of the stream reading
+/// as zero, as [`crate::progressive`]'s raw-bit reader already has them. An
+/// encoder can then stop writing once only zeros are left, and Windows does:
+/// IronRDP's decoder read each zero run to its end marker up front and
+/// required a trailing zero byte, so it failed Windows' streams (first as
+/// `MissingTerminator`, then, without that check, as `Truncated`), and the
+/// session with them.
 pub struct SrlDecoder<'a> {
     reader: BitReader<'a>,
     kp: u8,
@@ -52,18 +61,9 @@ pub struct SrlDecoder<'a> {
 }
 
 impl<'a> SrlDecoder<'a> {
-    /// Create a decoder for an SRL stream.
-    ///
-    /// Periscope: IronRDP required a trailing zero byte here and refused the
-    /// stream without one, but Windows (11 Pro in a VM, at least) sends SRL
-    /// streams that end on data, and the refusal ended the session on the
-    /// first refined tile. The decoder reads only the bits it needs, so a
-    /// trailing zero byte, where there is one, is just unread padding.
+    /// Create a decoder for an SRL stream: any length, a trailing zero byte
+    /// or none.
     pub fn new(data: &'a [u8]) -> Result<Self, SrlError> {
-        if data.is_empty() {
-            return Err(SrlError::Truncated);
-        }
-
         Ok(Self {
             reader: BitReader::new(data),
             kp: INITIAL_KP,
@@ -77,72 +77,51 @@ impl<'a> SrlDecoder<'a> {
     /// The adaptive state and a partially consumed zero run are retained for the
     /// next call, as required when SRL entries span bands.
     pub fn decode(&mut self, num_values: usize, num_bits: u8) -> Result<Vec<i16>, SrlError> {
+        let maximum = max_magnitude(num_bits)?;
         let mut output = Vec::with_capacity(num_values);
-
         while output.len() < num_values {
-            if self.zero_run_remaining != 0 {
-                self.zero_run_remaining -= 1;
-                output.push(0);
-                continue;
-            }
-
-            if self.nonzero_pending {
-                output.push(self.decode_nonzero(num_bits)?);
-                self.nonzero_pending = false;
-                continue;
-            }
-
-            self.zero_run_remaining = self.decode_zero_run()?;
-            self.nonzero_pending = true;
+            output.push(self.next(maximum));
         }
-
         Ok(output)
     }
 
-    fn decode_zero_run(&mut self) -> Result<usize, SrlError> {
-        let mut zeros = 0usize;
-
-        loop {
-            let k = self.kp / 8;
-
-            if self.reader.read_bit()? {
-                let tail = usize::try_from(self.reader.read_bits(k)?).map_err(|_| SrlError::ZeroRunTooLong)?;
-                self.kp = self.kp.saturating_sub(6);
-
-                let zeros = zeros.checked_add(tail).ok_or(SrlError::ZeroRunTooLong)?;
-                return (zeros <= MAX_ZERO_RUN).then_some(zeros).ok_or(SrlError::ZeroRunTooLong);
-            }
-
-            let chunk = 1usize << k;
-            zeros = zeros.checked_add(chunk).ok_or(SrlError::ZeroRunTooLong)?;
-            if zeros > MAX_ZERO_RUN {
-                return Err(SrlError::ZeroRunTooLong);
-            }
-
-            self.kp = self.kp.saturating_add(4).min(MAX_KP);
+    /// The next entry: a zero from the current run, or a value.
+    fn next(&mut self, maximum: u16) -> i16 {
+        if self.zero_run_remaining != 0 {
+            self.zero_run_remaining -= 1;
+            return 0;
         }
-    }
 
-    fn decode_nonzero(&mut self, num_bits: u8) -> Result<i16, SrlError> {
-        let maximum = max_magnitude(num_bits)?;
-        let sign = self.reader.read_bit()?;
-        let mut zero_count = 0u16;
+        if !self.nonzero_pending {
+            let k = self.kp / 8;
+            if !self.reader.read_bit() {
+                // A full run of 2^k zeros, this entry the first of them.
+                self.zero_run_remaining = (1usize << k) - 1;
+                self.kp = self.kp.saturating_add(4).min(MAX_KP);
+                return 0;
+            }
+            // A shorter run, of the next k bits' length, then a value.
+            self.nonzero_pending = true;
+            let run = self.reader.read_bits(k) as usize;
+            if run != 0 {
+                self.zero_run_remaining = run - 1;
+                return 0;
+            }
+        }
 
-        while zero_count + 1 < maximum {
-            if self.reader.read_bit()? {
+        self.nonzero_pending = false;
+        let sign = self.reader.read_bit();
+        self.kp = self.kp.saturating_sub(6);
+        let mut magnitude = 1u16;
+        while magnitude < maximum {
+            if self.reader.read_bit() {
                 break;
             }
-
-            zero_count += 1;
+            magnitude += 1;
         }
-
-        let magnitude = zero_count + 1;
-        let magnitude = i16::try_from(magnitude).map_err(|_| SrlError::MagnitudeOutOfRange {
-            magnitude,
-            max: maximum,
-        })?;
-
-        Ok(if sign { -magnitude } else { magnitude })
+        // At most 2^15 - 1: max_magnitude allows fifteen bits.
+        let magnitude = i16::try_from(magnitude).unwrap_or(i16::MAX);
+        if sign { -magnitude } else { magnitude }
     }
 }
 
@@ -278,9 +257,10 @@ impl<'a> BitReader<'a> {
         }
     }
 
-    fn read_bit(&mut self) -> Result<bool, SrlError> {
+    /// One bit; past the end of the stream, zero.
+    fn read_bit(&mut self) -> bool {
         let Some(&byte) = self.data.get(self.byte_idx) else {
-            return Err(SrlError::Truncated);
+            return false;
         };
 
         let bit = (byte >> (7 - self.bit_idx)) & 1 != 0;
@@ -290,15 +270,15 @@ impl<'a> BitReader<'a> {
             self.byte_idx += 1;
         }
 
-        Ok(bit)
+        bit
     }
 
-    fn read_bits(&mut self, count: u8) -> Result<u32, SrlError> {
+    fn read_bits(&mut self, count: u8) -> u32 {
         let mut value = 0u32;
         for _ in 0..count {
-            value = (value << 1) | u32::from(self.read_bit()?);
+            value = (value << 1) | u32::from(self.read_bit());
         }
-        Ok(value)
+        value
     }
 }
 
@@ -370,9 +350,13 @@ mod tests {
     }
 
     #[test]
-    fn rejects_truncated_stream() {
-        assert_eq!(decode_srl(&[0x80], 1, 4), Err(SrlError::Truncated));
-        assert_eq!(decode_srl(&[], 1, 4), Err(SrlError::Truncated));
+    fn a_stream_that_stops_early_reads_as_zeros() {
+        // Periscope: missing bits are zeros, as FreeRDP reads them, so an
+        // empty stream is all zero runs and entries.
+        assert_eq!(decode_srl(&[], 4, 4), Ok(vec![0, 0, 0, 0]));
+        // A value whose terminating bit is missing takes the largest
+        // magnitude the width allows, as in FreeRDP.
+        assert_eq!(decode_srl(&[0x80], 1, 4), Ok(vec![15]));
     }
 
     #[test]

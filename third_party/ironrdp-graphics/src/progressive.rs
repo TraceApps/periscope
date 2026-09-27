@@ -2075,7 +2075,9 @@ mod tests {
     }
 
     #[test]
-    fn upgrade_pass_rejects_truncated_srl() {
+    fn upgrade_pass_reads_a_short_srl_stream_as_zeros() {
+        // Periscope: as FreeRDP and Windows have it, an SRL stream may stop
+        // once only zeros are left; what is missing reads as zero.
         let mut coefficients = [0i16; COEFFICIENTS_PER_COMPONENT];
         let mut sign = [SIGN_POSITIVE; COEFFICIENTS_PER_COMPONENT];
         sign[0] = SIGN_ZERO;
@@ -2085,7 +2087,7 @@ mod tests {
 
         assert_eq!(
             decode_upgrade_pass(
-                &[0x80, 0x00],
+                &[],
                 &[],
                 &prev_prog_quant,
                 &ComponentCodecQuant::LOSSLESS,
@@ -2093,15 +2095,19 @@ mod tests {
                 &mut coefficients,
                 &mut sign,
             ),
-            Err(SrlError::Truncated)
+            Ok(())
         );
+        assert_eq!(coefficients[0], 0);
+        assert_eq!(sign[0], SIGN_ZERO);
     }
 
     #[test]
     fn tile_upgrade_keeps_all_components_on_srl_error() {
         let mut tile = TileState::new();
         let mut prev_prog_quant = ComponentCodecQuant::LOSSLESS;
-        prev_prog_quant.hl1 = 4;
+        // Periscope: a short stream is no longer an error (it reads as
+        // zeros), so an impossible bit count is the failure here.
+        prev_prog_quant.hl1 = 16;
         tile.prog_quant = [prev_prog_quant; 3];
         tile.pass = 1;
         tile.quality = 50;
@@ -2118,7 +2124,7 @@ mod tests {
                 [ComponentCodecQuant::LOSSLESS; 3],
                 75,
             ),
-            Err(SrlError::Truncated)
+            Err(SrlError::InvalidBitCount(16))
         );
 
         assert_eq!(tile.coefficients, coefficients);

@@ -65,17 +65,21 @@ exactly what Periscope changed:
 
 IronRDP's `ironrdp-graphics` crate at revision b149f500 (the one
 `rust/Cargo.toml` pins), used through a `[patch]` entry there, with one
-change: `SrlDecoder::new` in `src/srl.rs` no longer requires an SRL stream to
-end with a zero byte.
+change: `SrlDecoder` in `src/srl.rs` decodes the way FreeRDP does
+(`progressive_rfx_srl_read`), one entry at a time, with bits past the end of
+the stream reading as zero.
 
-RemoteFX Progressive refines tiles with SRL-coded upgrade passes. IronRDP
-refused any SRL stream whose last byte wasn't zero, but Windows sends streams
-that end on data. Against a Windows 11 Pro VM with no GPU (which sends
-Progressive rather than H.264) every session ended about a second after its
-first picture with `rfx progressive decode failed error=Srl(MissingTerminator)`.
-The decoder only reads the bits it needs, so a trailing zero byte, where one
-is present, is simply never read. IronRDP's own 238 graphics tests pass with the
-change. Upstream master still has the check (checked 2026-09-27).
+RemoteFX Progressive refines tiles with SRL-coded upgrade passes. An encoder
+may stop writing an SRL stream once only zeros remain, and Windows does. IronRDP
+read each zero run to its end marker up front and required a trailing zero
+byte, so against a Windows 11 Pro VM with no GPU (which sends Progressive
+rather than H.264) every session ended within seconds of its first picture:
+first with `Srl(MissingTerminator)`, then, with only that check removed, with
+`Srl(Truncated)`. The raw-bit reader for the same upgrade passes already
+reads missing bits as zero. IronRDP's own 238 graphics tests pass, including
+its encode and decode round trips; three that expected truncation errors now
+check that missing bits read as zeros. Upstream master still has the old
+decoder (checked 2026-09-27).
 
-**Remove this once IronRDP accepts such streams**, then drop the `[patch]`
+**Remove this once IronRDP decodes such streams**, then drop the `[patch]`
 entry.
