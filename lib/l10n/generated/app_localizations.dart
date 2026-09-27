@@ -685,7 +685,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsWakeRouterBody.
   ///
   /// In en, this message translates to:
-  /// **'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.'**
+  /// **'Wake machines from anywhere and find their addresses, through your router over SSH.'**
   String get settingsWakeRouterBody;
 
   /// No description provided for @settingsWakeRouterClear.
@@ -739,7 +739,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStayConnectedBody.
   ///
   /// In en, this message translates to:
-  /// **'Open sessions keep running when you switch apps, with a notification while they do. Off, Android may close them within a minute.'**
+  /// **'Sessions keep running in the background, with a notification. Off, Android may close them.'**
   String get settingsStayConnectedBody;
 
   /// No description provided for @keepAliveChannel.
@@ -3457,7 +3457,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTypeAsKeysBody.
   ///
   /// In en, this message translates to:
-  /// **'On-screen keyboard text reaches RDP hosts as key presses for their keyboard layout, which every server understands. Turn off to send characters instead, on a server that supports them.'**
+  /// **'Send on-screen typing to RDP hosts as key presses, which every server understands.'**
   String get settingsTypeAsKeysBody;
 
   /// No description provided for @settingsInputLog.
@@ -4015,7 +4015,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRemoteLayoutBody.
   ///
   /// In en, this message translates to:
-  /// **'The layout your remote computers use. Typed text goes as the keys that produce it there. Hosts can choose their own in Edit Host.'**
+  /// **'The keyboard layout your remote computers use. Hosts can set their own in Edit Host.'**
   String get settingsRemoteLayoutBody;
 
   /// No description provided for @layoutUs.
@@ -4303,7 +4303,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsMicrophoneBody.
   ///
   /// In en, this message translates to:
-  /// **'Remote programs can hear this device\'s microphone, for calls and dictation. Asked for the first time it\'s needed.'**
+  /// **'Remote programs can hear this device\'s microphone, for calls and dictation.'**
   String get settingsMicrophoneBody;
 
   /// No description provided for @editorShareFolder.
@@ -5341,7 +5341,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsStatsBody.
   ///
   /// In en, this message translates to:
-  /// **'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.'**
+  /// **'Frame rate, bandwidth, round trip and codec over every remote desktop.'**
   String get settingsStatsBody;
 
   /// No description provided for @settingsSearchHint.
@@ -5431,7 +5431,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHardwareDecodeBody.
   ///
   /// In en, this message translates to:
-  /// **'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.'**
+  /// **'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.'**
   String get settingsHardwareDecodeBody;
 
   /// No description provided for @settingsAccentAzure.
@@ -5629,7 +5629,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSystemKeysBody.
   ///
   /// In en, this message translates to:
-  /// **'Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.'**
+  /// **'Where Alt+Tab and the Windows key go. Ctrl+Alt+Home gives them back; Ctrl+Alt+End sends Ctrl+Alt+Del.'**
   String get settingsSystemKeysBody;
 
   /// No description provided for @settingsSystemKeysFullScreen.

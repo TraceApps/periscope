@@ -364,7 +364,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWakeRouterBody =>
-      'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.';
+      'Wake machines from anywhere and find their addresses, through your router over SSH.';
 
   @override
   String get settingsWakeRouterClear => 'Remove as Router';
@@ -395,7 +395,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStayConnectedBody =>
-      'Open sessions keep running when you switch apps, with a notification while they do. Off, Android may close them within a minute.';
+      'Sessions keep running in the background, with a notification. Off, Android may close them.';
 
   @override
   String get keepAliveChannel => 'Open Sessions';
@@ -1979,7 +1979,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTypeAsKeysBody =>
-      'On-screen keyboard text reaches RDP hosts as key presses for their keyboard layout, which every server understands. Turn off to send characters instead, on a server that supports them.';
+      'Send on-screen typing to RDP hosts as key presses, which every server understands.';
 
   @override
   String get settingsInputLog => 'Show Input Log';
@@ -2331,7 +2331,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsRemoteLayoutBody =>
-      'The layout your remote computers use. Typed text goes as the keys that produce it there. Hosts can choose their own in Edit Host.';
+      'The keyboard layout your remote computers use. Hosts can set their own in Edit Host.';
 
   @override
   String get layoutUs => 'English (US)';
@@ -2514,7 +2514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMicrophoneBody =>
-      'Remote programs can hear this device\'s microphone, for calls and dictation. Asked for the first time it\'s needed.';
+      'Remote programs can hear this device\'s microphone, for calls and dictation.';
 
   @override
   String get editorShareFolder => 'Share a Folder';
@@ -3162,7 +3162,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStatsBody =>
-      'Frame rate, bandwidth, round trip and codec over every remote desktop. The session menu turns it on and off too.';
+      'Frame rate, bandwidth, round trip and codec over every remote desktop.';
 
   @override
   String get settingsSearchHint => 'Search settings';
@@ -3218,7 +3218,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHardwareDecodeBody =>
-      'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.';
+      'Decode video on this device\'s hardware for less battery and heat, falling back if it misbehaves.';
 
   @override
   String get settingsAccentAzure => 'Azure';
@@ -3342,7 +3342,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSystemKeysBody =>
-      'Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.';
+      'Where Alt+Tab and the Windows key go. Ctrl+Alt+Home gives them back; Ctrl+Alt+End sends Ctrl+Alt+Del.';
 
   @override
   String get settingsSystemKeysFullScreen => 'Remote in Full Screen';
