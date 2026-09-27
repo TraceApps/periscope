@@ -216,20 +216,25 @@ struct Timing {
     frames: u32,
     decode: std::time::Duration,
     convert: std::time::Duration,
+    /// When the first of these frames arrived.
+    since: Option<std::time::Instant>,
 }
 
 impl Timing {
     const EVERY: u32 = 240;
 
     fn add(&mut self, how: &str, decode: std::time::Duration, convert: std::time::Duration) {
+        let since = *self.since.get_or_insert_with(std::time::Instant::now);
         self.frames += 1;
         self.decode += decode;
         self.convert += convert;
         if self.frames >= Self::EVERY {
             let per = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / f64::from(self.frames);
+            let secs = since.elapsed().as_secs_f64();
             tracing::info!(
-                "H.264 {how}: {} frames, decode {:.1} ms, convert {:.1} ms on average",
+                "H.264 {how}: {} frames in {secs:.1} s ({:.1} a second), decode {:.1} ms, convert {:.1} ms on average",
                 self.frames,
+                f64::from(self.frames) / secs.max(0.001),
                 per(self.decode),
                 per(self.convert)
             );

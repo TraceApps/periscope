@@ -779,6 +779,9 @@ where
     let mut last_netchar = std::time::Instant::now() - std::time::Duration::from_secs(5);
     // For Diagnostics: the time spent handing pictures to the screen.
     let (mut drawn, mut draws) = (Duration::ZERO, 0u32);
+    // And how much of the time this thread waits on the server rather than
+    // working: mostly waiting means the server sets the pace, not the device.
+    let (mut waited, mut window) = (Duration::ZERO, std::time::Instant::now());
 
     loop {
         let tcp = framed.get_inner().0.get_ref().socket();
@@ -816,11 +819,14 @@ where
             drawn += drawing.elapsed();
             draws += 1;
             if draws >= 240 {
+                let busy = 1.0 - waited.as_secs_f64() / window.elapsed().as_secs_f64().max(0.001);
                 tracing::info!(
-                    "drawing: {:.1} ms a frame on average",
-                    drawn.as_secs_f64() * 1000.0 / f64::from(draws)
+                    "drawing: {:.1} ms a frame on average; busy {:.0}% of the time, waiting on the server the rest",
+                    drawn.as_secs_f64() * 1000.0 / f64::from(draws),
+                    busy.clamp(0.0, 1.0) * 100.0
                 );
                 (drawn, draws) = (Duration::ZERO, 0);
+                (waited, window) = (Duration::ZERO, std::time::Instant::now());
             }
             last_commit = std::time::Instant::now();
             dirty = false;
@@ -1040,7 +1046,10 @@ where
             }
         }
 
-        let (action, payload) = match framed.read_pdu() {
+        let reading = std::time::Instant::now();
+        let read = framed.read_pdu();
+        waited += reading.elapsed();
+        let (action, payload) = match read {
             Ok(v) => v,
             // A read timeout just gives the loop a chance to present.
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
