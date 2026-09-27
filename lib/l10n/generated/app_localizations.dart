@@ -2047,7 +2047,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorOverridesBody.
   ///
   /// In en, this message translates to:
-  /// **'Anything left on App Default follows Settings.'**
+  /// **'For this host only; everything else follows Settings.'**
   String get editorOverridesBody;
 
   /// No description provided for @editorAppDefault.
@@ -5811,6 +5811,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try Again'**
   String get commonTryAgain;
+
+  /// No description provided for @editorOverridesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This host follows Settings in everything. Customize a setting for it alone:'**
+  String get editorOverridesNone;
+
+  /// No description provided for @editorCustomizeForHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize for This Host'**
+  String get editorCustomizeForHost;
+
+  /// No description provided for @editorOverrideReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the App Default'**
+  String get editorOverrideReset;
 }
 
 class _AppLocalizationsDelegate

@@ -63,6 +63,10 @@ class _HostEditor extends StatefulWidget {
 }
 
 class _HostEditorState extends State<_HostEditor> {
+  /// Settings the user has asked to customize for this host, shown even
+  /// while still on the app default.
+  final Set<String> _shownOverrides = <String>{};
+
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _label;
   late final TextEditingController _address;
@@ -668,69 +672,7 @@ class _HostEditorState extends State<_HostEditor> {
 
       if (!ssh) ...<Widget>[
         _Section(title: l.editorSectionOverrides),
-        Text(l.editorOverridesBody, style: small),
-        const SizedBox(height: Tk.s3),
-        // VNC too: it picks how much JPEG a Tight server may use.
-        _Override<QualityPreset>(
-          icon: Icons.high_quality_outlined,
-          label: l.settingsQuality,
-          value: _quality,
-          appValue: settings.quality,
-          options: <QualityPreset, String>{
-            QualityPreset.auto: l.commonAutomatic,
-            QualityPreset.best: l.settingsQualityBest,
-            QualityPreset.balanced: l.settingsQualityBalanced,
-            QualityPreset.bandwidth: l.settingsQualityBandwidth,
-          },
-          onChanged: (v) => setState(() => _quality = v),
-        ),
-        const SizedBox(height: Tk.s3),
-        if (rdp) ...<Widget>[
-          _Override<bool>(
-            icon: Icons.volume_up_outlined,
-            label: l.settingsPlayAudio,
-            value: _playAudio,
-            appValue: settings.playAudio,
-            options: <bool, String>{true: l.editorOn, false: l.editorOff},
-            onChanged: (v) => setState(() => _playAudio = v),
-          ),
-          const SizedBox(height: Tk.s3),
-          _Override<RemoteLayout>(
-            icon: Icons.language_rounded,
-            label: l.settingsRemoteLayout,
-            value: _keyboardLayout,
-            appValue: settings.remoteLayout,
-            options: layoutOptions(l),
-            onChanged: (v) => setState(() => _keyboardLayout = v),
-          ),
-          const SizedBox(height: Tk.s3),
-          _Override<bool>(
-            icon: Icons.folder_shared_outlined,
-            label: l.editorShareFolder,
-            value: _shareFolder,
-            appValue: settings.shareFolder,
-            options: <bool, String>{true: l.editorOn, false: l.editorOff},
-            onChanged: (v) => setState(() => _shareFolder = v),
-          ),
-          const SizedBox(height: Tk.s3),
-          _Override<bool>(
-            icon: Icons.mic_none_rounded,
-            label: l.editorMicrophone,
-            value: _microphone,
-            appValue: settings.microphone,
-            options: <bool, String>{true: l.editorOn, false: l.editorOff},
-            onChanged: (v) => setState(() => _microphone = v),
-          ),
-          const SizedBox(height: Tk.s3),
-        ],
-        _Override<bool>(
-          icon: Icons.content_paste_outlined,
-          label: l.settingsShareClipboard,
-          value: _shareClipboard,
-          appValue: settings.shareClipboard,
-          options: <bool, String>{true: l.editorOn, false: l.editorOff},
-          onChanged: (v) => setState(() => _shareClipboard = v),
-        ),
+        ..._overrides(context, settings, rdp, small),
       ],
 
       if (_isEdit && widget.fullscreen) ...<Widget>[
@@ -747,6 +689,166 @@ class _HostEditorState extends State<_HostEditor> {
       ],
     ];
   }
+
+  /// The settings this host has its own way, each with a way back to the
+  /// app's; then a button to customize another. A host that follows
+  /// Settings in everything shows just the button, rather than a column of
+  /// "App Default" fields.
+  List<Widget> _overrides(
+    BuildContext context,
+    SettingsStore settings,
+    bool rdp,
+    TextStyle? small,
+  ) {
+    final l = context.l10n;
+    final onOff = <bool, String>{true: l.editorOn, false: l.editorOff};
+    final all = <_OverrideSpec>[
+      // VNC too: it picks how much JPEG a Tight server may use.
+      _OverrideSpec(
+        'quality',
+        _Override<QualityPreset>(
+          icon: Icons.high_quality_outlined,
+          label: l.settingsQuality,
+          value: _quality,
+          appValue: settings.quality,
+          options: <QualityPreset, String>{
+            QualityPreset.auto: l.commonAutomatic,
+            QualityPreset.best: l.settingsQualityBest,
+            QualityPreset.balanced: l.settingsQualityBalanced,
+            QualityPreset.bandwidth: l.settingsQualityBandwidth,
+          },
+          onChanged: (v) => setState(() => _quality = v),
+        ),
+        set: _quality != null,
+        clear: () => _quality = null,
+      ),
+      if (rdp) ...<_OverrideSpec>[
+        _OverrideSpec(
+          'audio',
+          _Override<bool>(
+            icon: Icons.volume_up_outlined,
+            label: l.settingsPlayAudio,
+            value: _playAudio,
+            appValue: settings.playAudio,
+            options: onOff,
+            onChanged: (v) => setState(() => _playAudio = v),
+          ),
+          set: _playAudio != null,
+          clear: () => _playAudio = null,
+        ),
+        _OverrideSpec(
+          'layout',
+          _Override<RemoteLayout>(
+            icon: Icons.language_rounded,
+            label: l.settingsRemoteLayout,
+            value: _keyboardLayout,
+            appValue: settings.remoteLayout,
+            options: layoutOptions(l),
+            onChanged: (v) => setState(() => _keyboardLayout = v),
+          ),
+          set: _keyboardLayout != null,
+          clear: () => _keyboardLayout = null,
+        ),
+        _OverrideSpec(
+          'folder',
+          _Override<bool>(
+            icon: Icons.folder_shared_outlined,
+            label: l.editorShareFolder,
+            value: _shareFolder,
+            appValue: settings.shareFolder,
+            options: onOff,
+            onChanged: (v) => setState(() => _shareFolder = v),
+          ),
+          set: _shareFolder != null,
+          clear: () => _shareFolder = null,
+        ),
+        _OverrideSpec(
+          'microphone',
+          _Override<bool>(
+            icon: Icons.mic_none_rounded,
+            label: l.editorMicrophone,
+            value: _microphone,
+            appValue: settings.microphone,
+            options: onOff,
+            onChanged: (v) => setState(() => _microphone = v),
+          ),
+          set: _microphone != null,
+          clear: () => _microphone = null,
+        ),
+      ],
+      _OverrideSpec(
+        'clipboard',
+        _Override<bool>(
+          icon: Icons.content_paste_outlined,
+          label: l.settingsShareClipboard,
+          value: _shareClipboard,
+          appValue: settings.shareClipboard,
+          options: onOff,
+          onChanged: (v) => setState(() => _shareClipboard = v),
+        ),
+        set: _shareClipboard != null,
+        clear: () => _shareClipboard = null,
+      ),
+    ];
+    final shown = all
+        .where((o) => o.set || _shownOverrides.contains(o.id))
+        .toList();
+    final hidden = all.where((o) => !shown.contains(o)).toList();
+    return <Widget>[
+      Text(
+        shown.isEmpty ? l.editorOverridesNone : l.editorOverridesBody,
+        style: small,
+      ),
+      const SizedBox(height: Tk.s3),
+      for (final o in shown) ...<Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(child: o.field),
+            IconButton(
+              icon: const Icon(Icons.close_rounded, size: 20),
+              tooltip: l.editorOverrideReset,
+              onPressed: () => setState(() {
+                o.clear();
+                _shownOverrides.remove(o.id);
+              }),
+            ),
+          ],
+        ),
+        const SizedBox(height: Tk.s3),
+      ],
+      if (hidden.isNotEmpty)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MenuAnchor(
+            menuChildren: <Widget>[
+              for (final o in hidden)
+                MenuItemButton(
+                  leadingIcon: Icon(o.field.icon, size: 20),
+                  onPressed: () => setState(() => _shownOverrides.add(o.id)),
+                  child: Text(o.field.label),
+                ),
+            ],
+            builder: (context, menu, _) => OutlinedButton.icon(
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              icon: const Icon(Icons.tune_rounded, size: 18),
+              label: Text(l.editorCustomizeForHost),
+            ),
+          ),
+        ),
+    ];
+  }
+}
+
+/// One of the settings a host can have its own way.
+class _OverrideSpec {
+  _OverrideSpec(this.id, this.field, {required this.set, required this.clear});
+
+  final String id;
+  final _Override<Object> field;
+
+  /// Whether this host has its own value now.
+  final bool set;
+  final VoidCallback clear;
 }
 
 /// Dropdowns default to a heavier style than text fields; this keeps a

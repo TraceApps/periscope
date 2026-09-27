@@ -573,7 +573,7 @@
     }
   },
   "editorSectionOverrides": "This Host Only",
-  "editorOverridesBody": "Anything left on App Default follows Settings.",
+  "editorOverridesBody": "For this host only; everything else follows Settings.",
   "editorAppDefault": "App Default ({value})",
   "@editorAppDefault": {
     "placeholders": {
@@ -1645,5 +1645,8 @@
   "sessionHideDetails": "Hide Details",
   "sessionCouldNotConnectTitle": "Couldn't Connect to {host}",
   "@sessionCouldNotConnectTitle": {"placeholders": {"host": {"type": "String"}}},
-  "commonTryAgain": "Try Again"
+  "commonTryAgain": "Try Again",
+  "editorOverridesNone": "This host follows Settings in everything. Customize a setting for it alone:",
+  "editorCustomizeForHost": "Customize for This Host",
+  "editorOverrideReset": "Use the App Default"
 }

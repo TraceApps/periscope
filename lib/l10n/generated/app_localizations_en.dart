@@ -1126,7 +1126,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorOverridesBody =>
-      'Anything left on App Default follows Settings.';
+      'For this host only; everything else follows Settings.';
 
   @override
   String editorAppDefault(String value) {
@@ -3451,4 +3451,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonTryAgain => 'Try Again';
+
+  @override
+  String get editorOverridesNone =>
+      'This host follows Settings in everything. Customize a setting for it alone:';
+
+  @override
+  String get editorCustomizeForHost => 'Customize for This Host';
+
+  @override
+  String get editorOverrideReset => 'Use the App Default';
 }

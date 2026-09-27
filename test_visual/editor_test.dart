@@ -31,6 +31,24 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('shots/editor_${device.name}_lower.png'),
       );
+      // Only customized settings show; the button adds one, and its x
+      // puts it back.
+      expect(find.text('Share Clipboard'), findsNothing);
+      await tester.tap(find.text('Customize for This Host'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share Clipboard').last);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Use the App Default'), findsOneWidget);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('shots/editor_${device.name}_override.png'),
+      );
+      await tester.tap(find.byTooltip('Use the App Default'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Use the App Default'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
     });
   }
 }
