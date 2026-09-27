@@ -14,6 +14,21 @@ enum HostLayout { auto, list, grid }
 enum HostSort { recent, name, status, added }
 
 /// How a remote desktop fills the window by default.
+/// Where Alt+Tab, the Windows (Super) key and the like go during a remote
+/// desktop, on a computer: to the remote, or to this computer as usual.
+enum SystemKeys {
+  /// To the remote while the session fills the screen, as Microsoft's Remote
+  /// Desktop does by default: in a window, they still switch between it and
+  /// the rest of this computer.
+  fullScreen,
+
+  /// To the remote whenever its session has the keyboard.
+  always,
+
+  /// Never: this computer keeps them.
+  never,
+}
+
 enum ScalingMode {
   /// Fit, except where fitting leaves most of the screen empty (a wide
   /// desktop on an upright phone): then fill, and pan to see the rest.
@@ -234,6 +249,11 @@ class SettingsStore extends ChangeNotifier {
   /// microphone should never be on without someone deciding it.
   bool get microphone => _get('microphone', false);
   Future<void> setMicrophone(bool v) => _set('microphone', v, microphone);
+
+  SystemKeys get systemKeys =>
+      _enum('systemKeys', SystemKeys.values, SystemKeys.fullScreen);
+  Future<void> setSystemKeys(SystemKeys v) =>
+      _set('systemKeys', v.name, systemKeys.name);
 
   ScalingMode get scaling =>
       _enum('scaling', ScalingMode.values, ScalingMode.auto);

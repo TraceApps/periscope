@@ -7,6 +7,7 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <set>
 
 #include "win32_window.h"
 
@@ -36,6 +37,27 @@ class FlutterWindow : public Win32Window {
 
   // Links (ssh://, vnc://, rdp://) from later launches, for Dart.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> links_;
+
+  // System keys (Alt+Tab, the Windows key) for a remote desktop session; see
+  // lib/core/platform/system_key_capture.dart.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> keyboard_;
+
+  // Takes or gives back the system keys.
+  void CaptureSystemKeys(bool on);
+
+  // Whether a low-level keyboard event is one Windows would act on itself,
+  // and if so, hands it to Dart instead. Returns whether it was taken.
+  bool TakeKey(WPARAM message, const KBDLLHOOKSTRUCT& key);
+
+  static LRESULT CALLBACK KeyboardHook(int code, WPARAM wparam, LPARAM lparam);
+
+  // The window whose hook is installed: one at a time.
+  static FlutterWindow* capturing_;
+  HHOOK hook_ = nullptr;
+
+  // Keys taken while pressed: their release is taken too, even after the
+  // capture ends, so the remote never keeps a key held down.
+  std::set<DWORD> taken_down_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

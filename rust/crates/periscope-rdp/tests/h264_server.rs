@@ -6,7 +6,8 @@
 //! ```
 //!
 //! Listens on 0.0.0.0:3392 for ten minutes, accepts any credentials, and
-//! streams a moving 1280x720 test pattern as AVC420 at 30 frames a second:
+//! streams a moving 1280x720 test pattern as AVC420 at 30 frames a second,
+//! printing the keys it receives:
 //! color bars, a sweeping gradient, a bouncing square and a frame counter,
 //! so a frame shown late, out of order or in the wrong colors is plain to
 //! see, and without needing a login to a real desktop.
@@ -35,10 +36,14 @@ use tokio::sync::mpsc::UnboundedSender;
 const W: u16 = 1280;
 const H: u16 = 720;
 
-struct Quiet;
+/// Prints every key it gets, so a client's keyboard handling (system keys
+/// taken from the desktop, say) can be checked from here.
+struct KeyLog;
 
-impl RdpServerInputHandler for Quiet {
-    fn keyboard(&mut self, _: KeyboardEvent) {}
+impl RdpServerInputHandler for KeyLog {
+    fn keyboard(&mut self, event: KeyboardEvent) {
+        eprintln!("key {event:?}");
+    }
     fn mouse(&mut self, _: MouseEvent) {}
 }
 
@@ -294,7 +299,7 @@ fn serve_h264() {
                 let mut server = RdpServer::builder()
                     .with_addr("0.0.0.0:3392".parse::<std::net::SocketAddr>().unwrap())
                     .with_tls(identity.make_acceptor().unwrap())
-                    .with_input_handler(Quiet)
+                    .with_input_handler(KeyLog)
                     .with_display_handler(Display)
                     .with_gfx_factory(Some(Box::new(Factory(shared.clone()))))
                     .build();

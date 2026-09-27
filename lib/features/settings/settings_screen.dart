@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -262,6 +263,8 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.input, l.settingsShowKeyBar, l.settingsShowKeyBarBody),
     _Entry(_Section.input, l.settingsTypeAsKeys, l.settingsTypeAsKeysBody),
     _Entry(_Section.input, l.settingsRemoteLayout, l.settingsRemoteLayoutBody),
+    if (SystemKeyCapture.supported)
+      _Entry(_Section.input, l.settingsSystemKeys, l.settingsSystemKeysBody),
     _Entry(_Section.terminal, l.settingsSnippets, l.settingsSnippetsBody),
     _Entry(_Section.terminal, l.settingsColors),
     _Entry(_Section.terminal, l.settingsFontSize),
@@ -1004,6 +1007,19 @@ class _SectionBody extends StatelessWidget {
           options: layoutOptions(context.l10n),
           onChanged: s.setRemoteLayout,
         ),
+        if (SystemKeyCapture.supported)
+          SettingsChoice<SystemKeys>(
+            icon: Icons.keyboard_option_key,
+            title: context.l10n.settingsSystemKeys,
+            subtitle: context.l10n.settingsSystemKeysBody,
+            value: s.systemKeys,
+            options: <SystemKeys, String>{
+              SystemKeys.fullScreen: context.l10n.settingsSystemKeysFullScreen,
+              SystemKeys.always: context.l10n.settingsSystemKeysAlways,
+              SystemKeys.never: context.l10n.settingsSystemKeysNever,
+            },
+            onChanged: s.setSystemKeys,
+          ),
       ],
     ),
   ];

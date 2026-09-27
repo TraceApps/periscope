@@ -7,8 +7,13 @@
 ### Added
 
 - **SSH agent forwarding:** turn on **Forward SSH Agent** for an SSH host to let it sign in onward (git, the next server) with your Periscope keys, which never leave the device. A note says whenever a key is used, and it's off unless turned on.
+- **System keys go to the remote desktop:** on Windows and Linux, Alt+Tab, the Windows key and similar keys reach the remote desktop in full screen instead of switching windows on your computer (Settings, Touch and Input, System Keys, also Always or Never). Ctrl+Alt+Home gives them back, and Ctrl+Alt+End sends Ctrl+Alt+Del.
 - **Import from SSH configs:** bring in the hosts from `~/.ssh/config` (Settings, Backup and Restore, Import From SSH Config on a computer, or pick the file anywhere), with their users, ports, port forwards, agent forwarding and key files.
 - **Find in the terminal:** search an SSH terminal's output, scrollback included, from the search button or Ctrl+Shift+F. Enter goes to older matches and Shift+Enter to newer ones.
+
+### Changed
+
+- On a computer, a remote desktop takes the keyboard as soon as it shows the desktop, instead of waiting for a click.
 
 ### Fixed
 

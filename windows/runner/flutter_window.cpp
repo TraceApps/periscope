@@ -5,13 +5,139 @@
 #include <flutter/standard_method_codec.h>
 
 #include <string>
+#include <utility>
 
 #include "flutter/generated_plugin_registrant.h"
+
+FlutterWindow* FlutterWindow::capturing_ = nullptr;
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() { CaptureSystemKeys(false); }
+
+namespace {
+
+// The keys Windows keeps for itself, by the names Dart knows them by
+// (Flutter's PhysicalKeyboardKey debug names, in camel case).
+const char* SystemKeyName(DWORD vk) {
+  switch (vk) {
+    case VK_LWIN:
+      return "metaLeft";
+    case VK_RWIN:
+      return "metaRight";
+    case VK_TAB:
+      return "tab";
+    case VK_ESCAPE:
+      return "escape";
+    case VK_SPACE:
+      return "space";
+    case VK_F4:
+      return "f4";
+    default:
+      return nullptr;
+  }
+}
+
+bool Held(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+}  // namespace
+
+void FlutterWindow::CaptureSystemKeys(bool on) {
+  if (on) {
+    if (hook_ != nullptr) return;
+    // One window at a time: a second one takes over.
+    if (capturing_ != nullptr && capturing_ != this) {
+      capturing_->CaptureSystemKeys(false);
+    }
+    hook_ = SetWindowsHookEx(WH_KEYBOARD_LL, KeyboardHook,
+                             GetModuleHandle(nullptr), 0);
+    if (hook_ != nullptr) capturing_ = this;
+    return;
+  }
+  if (hook_ != nullptr) {
+    UnhookWindowsHookEx(hook_);
+    hook_ = nullptr;
+  }
+  if (capturing_ == this) capturing_ = nullptr;
+  // Whatever is still held on the remote is let go of there.
+  if (keyboard_) {
+    for (DWORD vk : taken_down_) {
+      const char* name = SystemKeyName(vk);
+      if (name == nullptr) continue;
+      keyboard_->InvokeMethod(
+          "key", std::make_unique<flutter::EncodableValue>(
+                     flutter::EncodableMap{
+                         {flutter::EncodableValue("key"),
+                          flutter::EncodableValue(name)},
+                         {flutter::EncodableValue("down"),
+                          flutter::EncodableValue(false)},
+                     }));
+    }
+  }
+  taken_down_.clear();
+}
+
+bool FlutterWindow::TakeKey(WPARAM message, const KBDLLHOOKSTRUCT& key) {
+  const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+  const char* name = SystemKeyName(key.vkCode);
+  if (name == nullptr || !keyboard_) return false;
+
+  if (!down) {
+    // Released: taken if its press was.
+    if (taken_down_.erase(key.vkCode) == 0) return false;
+  } else {
+    // Only while this window has the keyboard.
+    if (GetForegroundWindow() != GetHandle()) return false;
+    const bool alt = (key.flags & LLKHF_ALTDOWN) != 0;
+    const bool ctrl = Held(VK_CONTROL);
+    bool system = false;
+    switch (key.vkCode) {
+      case VK_LWIN:
+      case VK_RWIN:
+        system = true;  // Start, and every Windows-key shortcut.
+        break;
+      case VK_TAB:
+        system = alt;  // Alt+Tab.
+        break;
+      case VK_ESCAPE:
+        system = alt || ctrl;  // Alt+Esc, Ctrl+Esc, Ctrl+Shift+Esc.
+        break;
+      case VK_SPACE:
+        system = alt;  // The window menu.
+        break;
+      case VK_F4:
+        system = alt;  // Closing this window.
+        break;
+    }
+    if (!system) return false;
+    taken_down_.insert(key.vkCode);
+  }
+
+  keyboard_->InvokeMethod(
+      "key", std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+                 {flutter::EncodableValue("key"), flutter::EncodableValue(name)},
+                 {flutter::EncodableValue("down"),
+                  flutter::EncodableValue(down)},
+             }));
+  return true;
+}
+
+// Runs on this thread's message loop, for every key pressed anywhere while
+// installed; it has to be quick, and passes on anything it doesn't take.
+LRESULT CALLBACK FlutterWindow::KeyboardHook(int code, WPARAM wparam,
+                                             LPARAM lparam) {
+  if (code == HC_ACTION && capturing_ != nullptr) {
+    const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lparam);
+    // Keys typed by software (including a remote session's own injection)
+    // are left alone.
+    if ((key->flags & LLKHF_INJECTED) == 0 &&
+        capturing_->TakeKey(wparam, *key)) {
+      return 1;
+    }
+  }
+  return CallNextHookEx(nullptr, code, wparam, lparam);
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -32,6 +158,21 @@ bool FlutterWindow::OnCreate() {
   links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.periscope/links",
       &flutter::StandardMethodCodec::GetInstance());
+  keyboard_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "app.periscope/keyboard",
+      &flutter::StandardMethodCodec::GetInstance());
+  keyboard_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "capture") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* on = std::get_if<bool>(call.arguments());
+        CaptureSystemKeys(on != nullptr && *on);
+        result->Success(flutter::EncodableValue(hook_ != nullptr));
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -47,6 +188,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  CaptureSystemKeys(false);
+  keyboard_ = nullptr;
   links_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

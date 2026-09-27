@@ -3331,4 +3331,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String importKeyUnlock(String name) {
     return '$name has a passphrase. Enter it once and the keychain keeps the key from then on.';
   }
+
+  @override
+  String sessionSystemKeysTaken(String host) {
+    return 'Alt+Tab and the Windows key now go to $host. Ctrl+Alt+Home gives them back to this computer.';
+  }
+
+  @override
+  String get sessionSystemKeysReturned =>
+      'System keys stay on this computer. Click the remote desktop to send them there again.';
+
+  @override
+  String get settingsSystemKeys => 'System Keys';
+
+  @override
+  String get settingsSystemKeysBody =>
+      'Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.';
+
+  @override
+  String get settingsSystemKeysFullScreen => 'Remote in Full Screen';
+
+  @override
+  String get settingsSystemKeysAlways => 'Always Remote';
+
+  @override
+  String get settingsSystemKeysNever => 'This Computer';
 }

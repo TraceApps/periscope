@@ -14,9 +14,77 @@ struct _MyApplication {
   GtkWindow* window;
   // Links (ssh://, vnc://, rdp://) from later launches, for Dart.
   FlMethodChannel* links;
+  // System keys (Alt+Tab, Super) for a remote desktop session: whether Dart
+  // wants them (lib/core/platform/system_key_capture.dart), and whether the
+  // keyboard is grabbed now, which it is only while the window is focused.
+  FlMethodChannel* keyboard;
+  gboolean capture_wanted;
+  gboolean captured;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// Takes the keyboard for the window, shortcuts included. On Wayland GTK asks
+// the compositor to stop handling its own shortcuts for the window (the
+// keyboard-shortcuts-inhibit protocol; KDE and GNOME may ask the user once);
+// on X11 it grabs the keyboard. Only while the window is focused: a grab
+// kept after focus moved on would take the keyboard from the other window.
+static void grab_keyboard(MyApplication* self) {
+  if (self->captured || !self->capture_wanted || self->window == nullptr ||
+      !gtk_window_is_active(self->window)) {
+    return;
+  }
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window == nullptr) return;
+  GdkSeat* seat = gdk_display_get_default_seat(gdk_window_get_display(window));
+  self->captured =
+      gdk_seat_grab(seat, window, GDK_SEAT_CAPABILITY_KEYBOARD, TRUE, nullptr,
+                    nullptr, nullptr, nullptr) == GDK_GRAB_SUCCESS;
+}
+
+static void ungrab_keyboard(MyApplication* self) {
+  if (!self->captured || self->window == nullptr) return;
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (window != nullptr) {
+    gdk_seat_ungrab(
+        gdk_display_get_default_seat(gdk_window_get_display(window)));
+  }
+  self->captured = FALSE;
+}
+
+static gboolean focus_in_cb(GtkWidget*, GdkEvent*, MyApplication* self) {
+  grab_keyboard(self);
+  return FALSE;
+}
+
+static gboolean focus_out_cb(GtkWidget*, GdkEvent*, MyApplication* self) {
+  ungrab_keyboard(self);
+  return FALSE;
+}
+
+// "capture" (bool): take the system keys while focused, or give them back.
+// Answers whether they are taken now.
+static void keyboard_method_cb(FlMethodChannel* channel,
+                               FlMethodCall* method_call, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "capture") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    self->capture_wanted = args != nullptr &&
+                           fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                           fl_value_get_bool(args);
+    if (self->capture_wanted) {
+      grab_keyboard(self);
+    } else {
+      ungrab_keyboard(self);
+    }
+    g_autoptr(FlValue) result = fl_value_new_bool(self->captured);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -103,6 +171,14 @@ static void my_application_activate(GApplication* application) {
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "app.periscope/links", FL_METHOD_CODEC(codec));
 
+  self->keyboard = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/keyboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->keyboard, keyboard_method_cb,
+                                            self, nullptr);
+  g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
+  g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -153,6 +229,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->links);
+  g_clear_object(&self->keyboard);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -167,6 +244,9 @@ static void my_application_class_init(MyApplicationClass* klass) {
 static void my_application_init(MyApplication* self) {
   self->window = nullptr;
   self->links = nullptr;
+  self->keyboard = nullptr;
+  self->capture_wanted = FALSE;
+  self->captured = FALSE;
 }
 
 MyApplication* my_application_new() {

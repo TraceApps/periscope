@@ -9,7 +9,9 @@ import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
+import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -140,6 +142,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Retries, once, a session that signs in and never gets a picture.
   final FirstPictureWatch _pictureWatch = FirstPictureWatch();
+
+  /// The user gave the system keys back to this computer (Ctrl+Alt+Home),
+  /// until they next click the remote desktop.
+  bool _keysGivenBack = false;
+
+  /// Said once per session when the system keys first go to the remote.
+  bool _keysHinted = false;
+
+  /// Keys whose press was taken here (Ctrl+Alt+Home, Ctrl+Alt+End), so
+  /// their release doesn't reach the remote without it.
+  final Set<PhysicalKeyboardKey> _swallowUp = <PhysicalKeyboardKey>{};
 
   /// Where connecting has got to, while there is no picture.
   SessionStage _pendingStage = SessionStage.connecting;
@@ -274,9 +287,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     super.initState();
     HardwareKeyboardState.instance.addListener(_onHardwareKeyboard);
     _imeFocus.addListener(() => setState(() {}));
+    _focus.addListener(_updateKeyCapture);
+    FullScreen.instance.addListener(_updateKeyCapture);
     _lifecycle = AppLifecycleListener(
       onResume: _checkClipboard,
-      onStateChange: (_) => _updateClipboardPolling(),
+      onStateChange: (_) {
+        _updateClipboardPolling();
+        _updateKeyCapture();
+      },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
@@ -395,6 +413,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _remoteCursor.dispose();
     _mouseAt.dispose();
     HardwareKeyboardState.instance.removeListener(_onHardwareKeyboard);
+    FullScreen.instance.removeListener(_updateKeyCapture);
+    unawaited(SystemKeyCapture.instance.release(this));
     _touch.dispose();
     _teardown();
     _latch.dispose();
@@ -868,6 +888,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _hasFrame = true;
           _status = tr.sshConnected;
         });
+        // On a computer the desktop takes the keyboard as it appears, as a
+        // remote desktop window does, rather than waiting for a click (Tab
+        // would otherwise move between Periscope's own buttons).
+        if (!_isTouchPlatform && isSessionVisible(context)) {
+          _focus.requestFocus();
+        }
         _pokeChrome();
         if (!_scalingApplied) {
           _scalingApplied = true;
@@ -1282,10 +1308,99 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     );
   }
 
+  /// Whether this session should have the keys the desktop keeps for itself
+  /// (Alt+Tab, the Windows key), and takes or lets go of them to match; see
+  /// [SystemKeyCapture]. Cheap when nothing changed, so it runs after every
+  /// build as well as on focus, full screen and lifecycle changes.
+  void _updateKeyCapture() {
+    if (!SystemKeyCapture.supported || !mounted) return;
+    final mode = AppScope.of(context).settings.systemKeys;
+    final want =
+        _hasFrame &&
+        !_ended &&
+        !_keysGivenBack &&
+        _focus.hasFocus &&
+        isSessionVisible(context) &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        switch (mode) {
+          SystemKeys.always => true,
+          SystemKeys.fullScreen => FullScreen.instance.value,
+          SystemKeys.never => false,
+        };
+    if (!want) {
+      unawaited(SystemKeyCapture.instance.release(this));
+      return;
+    }
+    unawaited(SystemKeyCapture.instance.claim(this, onKey: _onCapturedKey));
+    if (!_keysHinted) {
+      _keysHinted = true;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.sessionSystemKeysTaken(_host.label)),
+        ),
+      );
+    }
+  }
+
+  /// A system key Windows would have kept (see [SystemKeyCapture]), sent as
+  /// the key event it would otherwise have been.
+  void _onCapturedKey(String name, bool down) {
+    final input = _input;
+    if (input == null) return;
+    final repeat = down && !_capturedDown.add(name);
+    if (!down) _capturedDown.remove(name);
+    final event = systemKeyEvent(
+      name,
+      down: down,
+      repeat: repeat,
+      timeStamp: Duration(milliseconds: DateTime.now().millisecondsSinceEpoch),
+    );
+    if (event == null) return;
+    _logInput('system key ${_describe(event)}');
+    input.keyEvent(event);
+  }
+
+  /// System keys taken on Windows that are down now, to tell a held key's
+  /// repeats from a new press.
+  final Set<String> _capturedDown = <String>{};
+
+  /// Ctrl+Alt+Home: the system keys go back to this computer until the
+  /// remote desktop is clicked again.
+  void _giveKeysBack() {
+    _keysGivenBack = true;
+    _updateKeyCapture();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(context.l10n.sessionSystemKeysReturned)),
+    );
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final input = _input;
     if (input == null) return KeyEventResult.ignored;
     if (_imeFocus.hasFocus) return _onSoftKey(input, event);
+    // Computer shortcuts of Periscope's own, as Microsoft's Remote Desktop
+    // has them: Ctrl+Alt+End for the Ctrl+Alt+Del no app can take from
+    // Windows, and Ctrl+Alt+Home to give the system keys back.
+    if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent && !_isTouchPlatform) {
+      final keys = HardwareKeyboard.instance;
+      final chord =
+          keys.isControlPressed && keys.isAltPressed && !keys.isShiftPressed;
+      if (chord && event.logicalKey == LogicalKeyboardKey.end) {
+        _swallowUp.add(event.physicalKey);
+        unawaited(_onAction(_SessionAction.ctrlAltDel));
+        return KeyEventResult.handled;
+      }
+      if (chord &&
+          event.logicalKey == LogicalKeyboardKey.home &&
+          SystemKeyCapture.supported) {
+        _swallowUp.add(event.physicalKey);
+        _giveKeysBack();
+        return KeyEventResult.handled;
+      }
+    }
     _logInput('key ${_describe(event)}');
     final handled = input.keyEvent(event);
     if (handled && event is KeyDownEvent && !_isModifier(event.logicalKey)) {
@@ -1965,6 +2080,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Focus, visibility, the picture and the setting can all change with a
+    // build; the keys follow them.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateKeyCapture());
     final c = PsColors.of(context);
     final l = context.l10n;
     final id = _textureId;
@@ -2191,6 +2309,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               onPointerDown: (e) {
                 if (_overlayPointers.contains(e.pointer)) return;
                 if (!_imeFocus.hasFocus) _focus.requestFocus();
+                // A click on the remote takes the system keys again.
+                if (_keysGivenBack) {
+                  _keysGivenBack = false;
+                  _updateKeyCapture();
+                }
                 if (_isTouch(e)) {
                   _loupeDown(e);
                   _touchDown(e);

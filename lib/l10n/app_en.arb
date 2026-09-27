@@ -1605,5 +1605,13 @@
   "importKeys": "Import Their Keys Too",
   "importKeysElsewhere": "Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.",
   "importKeyUnlock": "{name} has a passphrase. Enter it once and the keychain keeps the key from then on.",
-  "@importKeyUnlock": {"placeholders": {"name": {"type": "String"}}}
+  "@importKeyUnlock": {"placeholders": {"name": {"type": "String"}}},
+  "sessionSystemKeysTaken": "Alt+Tab and the Windows key now go to {host}. Ctrl+Alt+Home gives them back to this computer.",
+  "@sessionSystemKeysTaken": {"placeholders": {"host": {"type": "String"}}},
+  "sessionSystemKeysReturned": "System keys stay on this computer. Click the remote desktop to send them there again.",
+  "settingsSystemKeys": "System Keys",
+  "settingsSystemKeysBody": "Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.",
+  "settingsSystemKeysFullScreen": "Remote in Full Screen",
+  "settingsSystemKeysAlways": "Always Remote",
+  "settingsSystemKeysNever": "This Computer"
 }

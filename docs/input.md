@@ -50,5 +50,27 @@ scrolls directly.
 (US, German, French and eight more), so symbols land where the keycaps say.
 It follows your phone's language by default and can be set per host.
 
+## System keys on a computer
+
+On Windows and Linux, **Settings > Touch and Input > System Keys** decides
+where Alt+Tab, the Windows (Super) key, Ctrl+Esc and similar keys go during a
+remote desktop:
+
+- **Remote in Full Screen** (the default): to the remote desktop while it
+  fills the screen (F11), and to your own computer in a window, the way
+  Microsoft's Remote Desktop does it.
+- **Always Remote**: to the remote desktop whenever it has the keyboard.
+- **This Computer**: never to the remote desktop.
+
+They only go to the remote while its session has the keyboard: clicking
+another window or switching tabs gives them straight back. **Ctrl+Alt+Home**
+gives them back until you click the remote desktop again, and
+**Ctrl+Alt+End** sends Ctrl+Alt+Del, which no app can take from Windows. On
+Linux with Wayland, KDE or GNOME may ask once whether Periscope may take
+them.
+
+A session takes the keyboard as soon as it shows the desktop, so you can
+type straight away.
+
 If a key misbehaves, **Show Input Log** (Settings > About > Diagnostics)
 lists every key Periscope sends, which is useful in a bug report.

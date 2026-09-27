@@ -5613,6 +5613,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} has a passphrase. Enter it once and the keychain keeps the key from then on.'**
   String importKeyUnlock(String name);
+
+  /// No description provided for @sessionSystemKeysTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Alt+Tab and the Windows key now go to {host}. Ctrl+Alt+Home gives them back to this computer.'**
+  String sessionSystemKeysTaken(String host);
+
+  /// No description provided for @sessionSystemKeysReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'System keys stay on this computer. Click the remote desktop to send them there again.'**
+  String get sessionSystemKeysReturned;
+
+  /// No description provided for @settingsSystemKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'System Keys'**
+  String get settingsSystemKeys;
+
+  /// No description provided for @settingsSystemKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.'**
+  String get settingsSystemKeysBody;
+
+  /// No description provided for @settingsSystemKeysFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote in Full Screen'**
+  String get settingsSystemKeysFullScreen;
+
+  /// No description provided for @settingsSystemKeysAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always Remote'**
+  String get settingsSystemKeysAlways;
+
+  /// No description provided for @settingsSystemKeysNever.
+  ///
+  /// In en, this message translates to:
+  /// **'This Computer'**
+  String get settingsSystemKeysNever;
 }
 
 class _AppLocalizationsDelegate
