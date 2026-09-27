@@ -13,6 +13,7 @@ import '../hosts/ui/host_editor.dart';
 import '../wake/wake_router.dart';
 import '../diagnostics/pipeline_test_screen.dart';
 import '../backup/backup_settings.dart';
+import '../import/import_flow.dart';
 import '../keys/keys_screen.dart';
 import '../shortcuts/launcher_shortcuts.dart';
 import '../lock/app_lock.dart';
@@ -282,6 +283,8 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.backup, l.backupCreate, l.backupCreateBody),
     _Entry(_Section.backup, l.backupRestore, l.backupRestoreBody),
     _Entry(_Section.backup, l.importFiles, l.importFilesBody),
+    if (sshConfigFile() != null)
+      _Entry(_Section.backup, l.importSshConfig, l.importSshConfigBody),
     _Entry(_Section.updates, l.updateChannel, l.updateChannelHelp),
     _Entry(_Section.updates, l.updateAutoCheck),
     _Entry(_Section.updates, l.updateFrequency),

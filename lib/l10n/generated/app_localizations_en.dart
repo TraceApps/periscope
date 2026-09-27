@@ -2408,7 +2408,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importFilesBody =>
-      'From .rdp files, Remmina profiles or an aRDP export.';
+      'From .rdp files, Remmina profiles, an aRDP export or an SSH config.';
 
   @override
   String get importRemmina => 'Import From Remmina';
@@ -2471,7 +2471,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importNothingBody =>
-      'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.';
+      'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings and SSH configs (~/.ssh/config). These files weren\'t any of those, or held no hosts.';
 
   @override
   String get sharedTitle => 'Shared Files';
@@ -3288,4 +3288,47 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorForwardAgentBody =>
       'Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you\'re connected, anyone with admin rights there can use them.';
+
+  @override
+  String get importSshConfig => 'Import From SSH Config';
+
+  @override
+  String get importSshConfigBody =>
+      'The hosts in ~/.ssh/config on this computer, with the keys they sign in with.';
+
+  @override
+  String importKey(String files) {
+    return 'Key: $files';
+  }
+
+  @override
+  String importForwards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count port forwards',
+      one: '1 port forward',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importAgent => 'Forwards the SSH agent';
+
+  @override
+  String importUnsupported(String what) {
+    return 'Not carried over: $what';
+  }
+
+  @override
+  String get importKeys => 'Import Their Keys Too';
+
+  @override
+  String get importKeysElsewhere =>
+      'Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.';
+
+  @override
+  String importKeyUnlock(String name) {
+    return '$name has a passphrase. Enter it once and the keychain keeps the key from then on.';
+  }
 }

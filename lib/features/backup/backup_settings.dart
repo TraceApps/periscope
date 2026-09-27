@@ -29,6 +29,7 @@ class BackupSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final remmina = remminaDirectories().isNotEmpty;
+    final sshConfig = sshConfigFile() != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -47,6 +48,13 @@ class BackupSettings extends StatelessWidget {
                 title: l.importRemmina,
                 subtitle: l.importRemminaBody,
                 onTap: () => importFromRemmina(context),
+              ),
+            if (sshConfig)
+              SettingsLink(
+                icon: Icons.terminal_rounded,
+                title: l.importSshConfig,
+                subtitle: l.importSshConfigBody,
+                onTap: () => importFromSshConfig(context),
               ),
           ],
         ),

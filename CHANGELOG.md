@@ -7,7 +7,12 @@
 ### Added
 
 - **SSH agent forwarding:** turn on **Forward SSH Agent** for an SSH host to let it sign in onward (git, the next server) with your Periscope keys, which never leave the device. A note says whenever a key is used, and it's off unless turned on.
+- **Import from SSH configs:** bring in the hosts from `~/.ssh/config` (Settings, Backup and Restore, Import From SSH Config on a computer, or pick the file anywhere), with their users, ports, port forwards, agent forwarding and key files.
 - **Find in the terminal:** search an SSH terminal's output, scrollback included, from the search button or Ctrl+Shift+F. Enter goes to older matches and Shift+Enter to newer ones.
+
+### Fixed
+
+- A password or passphrase prompt could briefly use its text field after closing, which showed an error in debug builds.
 
 ### Security
 

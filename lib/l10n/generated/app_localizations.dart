@@ -4159,7 +4159,7 @@ abstract class AppLocalizations {
   /// No description provided for @importFilesBody.
   ///
   /// In en, this message translates to:
-  /// **'From .rdp files, Remmina profiles or an aRDP export.'**
+  /// **'From .rdp files, Remmina profiles, an aRDP export or an SSH config.'**
   String get importFilesBody;
 
   /// No description provided for @importRemmina.
@@ -4225,7 +4225,7 @@ abstract class AppLocalizations {
   /// No description provided for @importNothingBody.
   ///
   /// In en, this message translates to:
-  /// **'Periscope can import .rdp files, Remmina profiles (.remmina) and aRDP\'s exported settings. These files weren\'t any of those, or held no hosts.'**
+  /// **'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings and SSH configs (~/.ssh/config). These files weren\'t any of those, or held no hosts.'**
   String get importNothingBody;
 
   /// No description provided for @sharedTitle.
@@ -5559,6 +5559,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you\'re connected, anyone with admin rights there can use them.'**
   String get editorForwardAgentBody;
+
+  /// No description provided for @importSshConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Import From SSH Config'**
+  String get importSshConfig;
+
+  /// No description provided for @importSshConfigBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The hosts in ~/.ssh/config on this computer, with the keys they sign in with.'**
+  String get importSshConfigBody;
+
+  /// No description provided for @importKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key: {files}'**
+  String importKey(String files);
+
+  /// No description provided for @importForwards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 port forward} other{{count} port forwards}}'**
+  String importForwards(int count);
+
+  /// No description provided for @importAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Forwards the SSH agent'**
+  String get importAgent;
+
+  /// No description provided for @importUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not carried over: {what}'**
+  String importUnsupported(String what);
+
+  /// No description provided for @importKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Their Keys Too'**
+  String get importKeys;
+
+  /// No description provided for @importKeysElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.'**
+  String get importKeysElsewhere;
+
+  /// No description provided for @importKeyUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has a passphrase. Enter it once and the keychain keeps the key from then on.'**
+  String importKeyUnlock(String name);
 }
 
 class _AppLocalizationsDelegate

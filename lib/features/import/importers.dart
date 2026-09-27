@@ -1,9 +1,12 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:xml/xml.dart';
 
 import '../hosts/model/host.dart';
+import '../tunnels/port_forward.dart';
+import 'ssh_config.dart';
 
 /// A host read from another app's file, before it becomes a [Host].
 @immutable
@@ -21,6 +24,10 @@ class ImportedHost {
     this.tags = const <String>[],
     this.group,
     this.gateway,
+    this.keyFiles = const <String>[],
+    this.forwardAgent = false,
+    this.forwards = const <PortForward>[],
+    this.unsupported = const <String>[],
   });
 
   final String label;
@@ -43,6 +50,14 @@ class ImportedHost {
   /// The Remote Desktop Gateway the file connects through, if any.
   final String? gateway;
 
+  /// From an SSH config: the key files it signs in with, in the order ssh
+  /// tries them (empty for ssh's defaults), whether it forwards the agent,
+  /// its port forwards, and settings Periscope can't carry out.
+  final List<String> keyFiles;
+  final bool forwardAgent;
+  final List<PortForward> forwards;
+  final List<String> unsupported;
+
   /// Whether [h] is the same machine and service, so it is not added twice.
   bool sameAs(Host h) =>
       h.address.toLowerCase() == address.toLowerCase() &&
@@ -51,7 +66,7 @@ class ImportedHost {
 }
 
 /// Where a file came from, for the preview's wording.
-enum ImportSource { rdpFile, remmina, ardp }
+enum ImportSource { rdpFile, remmina, ardp, sshConfig }
 
 /// What a file held.
 @immutable
@@ -86,7 +101,46 @@ ImportResult? readImport(Uint8List bytes) {
         ? null
         : ImportResult(ImportSource.rdpFile, <ImportedHost>[h]);
   }
+  if (RegExp(
+    r'^\s*Host\s*=?\s*\S',
+    multiLine: true,
+    caseSensitive: false,
+  ).hasMatch(text)) {
+    final hosts = sshConfigHosts(text);
+    return hosts.isEmpty ? null : ImportResult(ImportSource.sshConfig, hosts);
+  }
   return null;
+}
+
+/// The hosts an OpenSSH config names, as imports. `Include`s are followed
+/// when [readInclude] can read them (a config picked from somewhere else
+/// can't reach the files it includes).
+List<ImportedHost> sshConfigHosts(
+  String text, {
+  List<String> Function(String pattern)? readInclude,
+}) {
+  final env = Platform.environment;
+  final home = env['HOME'] ?? env['USERPROFILE'] ?? '';
+  final user = env['USER'] ?? env['USERNAME'] ?? '';
+  return <ImportedHost>[
+    for (final h in parseSshConfig(
+      text,
+      home: home,
+      localUser: user,
+      readInclude: readInclude,
+    ))
+      ImportedHost(
+        label: h.alias,
+        address: h.hostName,
+        protocol: Protocol.ssh,
+        port: h.port,
+        username: h.user.isEmpty ? null : h.user,
+        keyFiles: h.identityFiles,
+        forwardAgent: h.forwardAgent,
+        forwards: h.forwards,
+        unsupported: h.unsupported,
+      ),
+  ];
 }
 
 /// UTF-16 (either byte order, with its mark, as Windows writes `.rdp`

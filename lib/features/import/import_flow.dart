@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -5,9 +6,11 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/password_prompt.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
+import '../keys/key_store.dart';
 import '../lock/app_lock.dart';
 import 'importers.dart';
 
@@ -89,6 +92,155 @@ Future<void> importFromRemmina(BuildContext context) async {
   await importFromBytes(context, files);
 }
 
+/// This computer's OpenSSH client config, when it has one.
+File? sshConfigFile() {
+  final env = Platform.environment;
+  final home = env['HOME'] ?? env['USERPROFILE'];
+  if (home == null || Platform.isAndroid || Platform.isIOS) return null;
+  final f = File(
+    '$home${Platform.pathSeparator}.ssh${Platform.pathSeparator}config',
+  );
+  return f.existsSync() ? f : null;
+}
+
+/// Reads the hosts in ~/.ssh/config, following its `Include`s.
+Future<void> importFromSshConfig(BuildContext context) async {
+  final file = sshConfigFile();
+  if (file == null) return;
+  final hosts = sshConfigHosts(
+    await file.readAsString(),
+    readInclude: (pattern) => _includedFiles(file.parent, pattern),
+  );
+  if (!context.mounted) return;
+  if (hosts.isEmpty) {
+    await importFromBytes(context, const <(String, Uint8List)>[]);
+    return;
+  }
+  await showImportPreview(context, hosts);
+}
+
+/// The contents of the files an `Include` names: relative to ~/.ssh, `~`
+/// for home, and `*` and `?` in the file name, in name order as ssh reads
+/// them.
+List<String> _includedFiles(Directory sshDir, String pattern) {
+  final home = sshDir.parent.path;
+  var path = pattern.startsWith('~/')
+      ? '$home${pattern.substring(1)}'
+      : pattern;
+  if (!File(path).isAbsolute) path = '${sshDir.path}/$path';
+  final slash = path.lastIndexOf(RegExp(r'[/\\]'));
+  final dir = Directory(path.substring(0, slash));
+  final name = path.substring(slash + 1);
+  if (!name.contains('*') && !name.contains('?')) {
+    final f = File(path);
+    return f.existsSync() ? <String>[f.readAsStringSync()] : const <String>[];
+  }
+  if (!dir.existsSync()) return const <String>[];
+  final re = RegExp(
+    '^${name.split('').map((c) => switch (c) {
+      '*' => '.*',
+      '?' => '.',
+      _ => RegExp.escape(c),
+    }).join()}\$',
+  );
+  final files =
+      dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => re.hasMatch(f.uri.pathSegments.last))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
+  return <String>[
+    for (final f in files)
+      if (f.existsSync()) f.readAsStringSync(),
+  ];
+}
+
+/// The keys ssh tries when a host names none, as far as this computer has
+/// them.
+List<String> _defaultKeyFiles() {
+  final env = Platform.environment;
+  final home = env['HOME'] ?? env['USERPROFILE'];
+  if (home == null) return const <String>[];
+  return <String>[
+    for (final name in <String>['id_ed25519', 'id_ecdsa', 'id_rsa'])
+      '$home${Platform.pathSeparator}.ssh${Platform.pathSeparator}$name',
+  ].where((p) => File(p).existsSync()).toList();
+}
+
+/// The key files [hosts] sign in with that are on this device.
+List<String> _keyFilesHere(List<ImportedHost> hosts) {
+  final files = <String>{};
+  for (final h in hosts) {
+    if (h.protocol != Protocol.ssh) continue;
+    files.addAll(
+      (h.keyFiles.isEmpty ? _defaultKeyFiles() : h.keyFiles).where(
+        (f) => File(f).existsSync(),
+      ),
+    );
+  }
+  return files.toList();
+}
+
+/// The saved key for the private key file at [path]: one already saved (the
+/// same key, found by its fingerprint), or a new one, unlocked with its
+/// passphrase if it has one. Null when there is none, or the user doesn't
+/// unlock it.
+Future<String?> _keyFromFile(BuildContext context, String path) async {
+  final store = AppScope.of(context).keys;
+  final String pem;
+  try {
+    pem = await File(path).readAsString();
+  } catch (_) {
+    return null;
+  }
+  if (!pem.contains('PRIVATE KEY')) return null;
+  final name = File(path).uri.pathSegments.last;
+
+  // Its fingerprint from the .pub file beside it, which needs no passphrase.
+  String? fingerprint;
+  try {
+    final pub = (await File(
+      '$path.pub',
+    ).readAsString()).trim().split(RegExp(r'\s+'));
+    if (pub.length >= 2) {
+      fingerprint = KeyStore.fingerprintOf(base64.decode(pub[1]));
+    }
+  } catch (_) {}
+  for (final k in store.keys) {
+    if (fingerprint != null && k.fingerprint == fingerprint) return k.id;
+  }
+
+  String? passphrase;
+  while (context.mounted) {
+    try {
+      final key = await store.import(name, pem, passphrase: passphrase);
+      // Found only now if there was no .pub file to compare.
+      final twin = store.keys
+          .where((k) => k.id != key.id && k.fingerprint == key.fingerprint)
+          .firstOrNull;
+      if (twin != null) {
+        await store.delete(key.id);
+        return twin.id;
+      }
+      return key.id;
+    } on KeyImportException catch (e) {
+      if (!e.needsPassphrase || !context.mounted) return null;
+      passphrase = await promptPassword(
+        context,
+        title: context.l10n.keysUnlockTitle,
+        message: passphrase == null
+            ? context.l10n.importKeyUnlock(name)
+            : context.l10n.keysUnlockWrong,
+        fieldLabel: context.l10n.keysPassphrase,
+        confirmLabel: context.l10n.keysUnlock,
+      );
+      if (passphrase == null) return null;
+    }
+  }
+  return null;
+}
+
 /// Lists [found] with a tick each, and adds the ticked ones.
 Future<void> showImportPreview(
   BuildContext context,
@@ -97,12 +249,42 @@ Future<void> showImportPreview(
   final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final l = context.l10n;
-  final chosen = await showDialog<List<ImportedHost>>(
+  final keyFiles = _keyFilesHere(found);
+  final picked = await showDialog<(List<ImportedHost>, bool)>(
     context: context,
-    builder: (_) => _ImportDialog(found: found, existing: scope.hosts.hosts),
+    builder: (_) => _ImportDialog(
+      found: found,
+      existing: scope.hosts.hosts,
+      keyFiles: keyFiles,
+    ),
   );
-  if (chosen == null || chosen.isEmpty) return;
+  if (picked == null || picked.$1.isEmpty || !context.mounted) return;
+  final (chosen, withKeys) = picked;
+
+  // Each key file once, however many hosts use it.
+  final keyIds = <String, String?>{};
+  Future<String?> keyFor(String path) async {
+    if (keyIds.containsKey(path)) return keyIds[path];
+    final id = context.mounted ? await _keyFromFile(context, path) : null;
+    return keyIds[path] = id;
+  }
+
   for (final h in chosen) {
+    // An SSH config's key: the first of its files that could be brought in.
+    // Hosts that name none use ssh's defaults, which are saved too but not
+    // picked, since Periscope offers every saved key anyway.
+    String? keyId;
+    if (withKeys && h.protocol == Protocol.ssh) {
+      if (h.keyFiles.isEmpty) {
+        for (final f in _defaultKeyFiles()) {
+          await keyFor(f);
+        }
+      } else {
+        for (final f in h.keyFiles.where((f) => File(f).existsSync())) {
+          keyId ??= await keyFor(f);
+        }
+      }
+    }
     final host = await scope.hosts.add(
       label: h.label,
       address: h.address,
@@ -114,9 +296,19 @@ Future<void> showImportPreview(
       playAudio: h.playAudio,
       shareClipboard: h.shareClipboard,
     );
-    if (h.gateway != null || h.group != null) {
+    if (h.gateway != null ||
+        h.group != null ||
+        keyId != null ||
+        h.forwardAgent ||
+        h.forwards.isNotEmpty) {
       await scope.hosts.update(
-        host.copyWith(gateway: h.gateway, group: h.group),
+        host.copyWith(
+          gateway: h.gateway,
+          group: h.group,
+          sshKeyId: keyId,
+          forwardAgent: h.forwardAgent,
+          forwards: h.forwards.isEmpty ? null : h.forwards,
+        ),
       );
     }
     if (h.password != null) await scope.vault.setPassword(host.id, h.password);
@@ -125,10 +317,17 @@ Future<void> showImportPreview(
 }
 
 class _ImportDialog extends StatefulWidget {
-  const _ImportDialog({required this.found, required this.existing});
+  const _ImportDialog({
+    required this.found,
+    required this.existing,
+    required this.keyFiles,
+  });
 
   final List<ImportedHost> found;
   final List<Host> existing;
+
+  /// Key files on this device the hosts sign in with, offered along.
+  final List<String> keyFiles;
 
   @override
   State<_ImportDialog> createState() => _ImportDialogState();
@@ -138,6 +337,8 @@ class _ImportDialogState extends State<_ImportDialog> {
   late final List<bool> _picked = <bool>[
     for (final h in widget.found) !_already(h),
   ];
+
+  bool _keys = true;
 
   bool _already(ImportedHost h) => widget.existing.any(h.sameAs);
 
@@ -174,6 +375,17 @@ class _ImportDialogState extends State<_ImportDialog> {
                         '${h.username == null ? '' : ' · ${h.username}'}',
                     if (_already(h)) l.importAlready,
                     if (h.gateway != null) l.importGateway(h.gateway!),
+                    if (h.keyFiles.isNotEmpty)
+                      l.importKey(
+                        h.keyFiles
+                            .map((f) => f.split(RegExp(r'[/\\]')).last)
+                            .join(', '),
+                      ),
+                    if (h.forwards.isNotEmpty)
+                      l.importForwards(h.forwards.length),
+                    if (h.forwardAgent) l.importAgent,
+                    if (h.unsupported.isNotEmpty)
+                      l.importUnsupported(h.unsupported.join(', ')),
                   ];
                   return CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -189,6 +401,26 @@ class _ImportDialogState extends State<_ImportDialog> {
                 },
               ),
             ),
+            if (widget.keyFiles.isNotEmpty) ...<Widget>[
+              const Divider(height: Tk.s4),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _keys,
+                onChanged: (v) => setState(() => _keys = v ?? false),
+                title: Text(l.importKeys),
+                subtitle: Text(
+                  widget.keyFiles
+                      .map((f) => f.split(RegExp(r'[/\\]')).last)
+                      .join(', '),
+                  style: t.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+              ),
+            ] else if (widget.found.any(
+              (h) => h.keyFiles.isNotEmpty,
+            )) ...<Widget>[
+              const SizedBox(height: Tk.s2),
+              Text(l.importKeysElsewhere, style: t.bodySmall),
+            ],
           ],
         ),
       ),
@@ -200,10 +432,13 @@ class _ImportDialogState extends State<_ImportDialog> {
         FilledButton(
           onPressed: count == 0
               ? null
-              : () => Navigator.of(context).pop(<ImportedHost>[
-                  for (var i = 0; i < widget.found.length; i++)
-                    if (_picked[i]) widget.found[i],
-                ]),
+              : () => Navigator.of(context).pop((
+                  <ImportedHost>[
+                    for (var i = 0; i < widget.found.length; i++)
+                      if (_picked[i]) widget.found[i],
+                  ],
+                  _keys && widget.keyFiles.isNotEmpty,
+                )),
           child: Text(l.importAction(count)),
         ),
       ],

@@ -65,6 +65,15 @@ Periscope reads:
 - **Remmina** profiles. On Linux, Periscope also finds the ones in Remmina's
   own folder.
 - **aRDP and bVNC** exports (their settings XML).
+- **SSH configs** (`~/.ssh/config`). On a computer, **Settings > Backup and Restore >
+  Import From SSH Config** reads yours directly, following its `Include`s,
+  and can bring in the key files your hosts sign in with (a passphrase is
+  asked once; a key you've already saved is reused). Each host comes with its
+  user, port, port forwards and agent forwarding, resolved the way `ssh`
+  resolves them, `Host *` defaults included. Settings Periscope can't carry
+  out, such as `ProxyJump`, are listed in the preview rather than dropped
+  silently. A config picked on a phone comes without its keys, which stay on
+  the computer.
 
 Import shows what it found before adding anything, and skips hosts you
 already have.
