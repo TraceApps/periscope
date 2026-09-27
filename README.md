@@ -17,15 +17,26 @@ Early, but every protocol works end to end with keyboard and mouse input.
 |---|---|
 | Host manager, tags, search, reachability | Working |
 | Wake-on-LAN | Working |
+| Several Wake-on-LAN routers, each for its own networks and VLANs | Written; tested against simulated routers only |
 | SSH terminal with host key verification | Working |
+| Find in the terminal, scrollback included | Working |
+| SSH agent forwarding | Working, tested against OpenSSH |
+| SSH through a jump host (Connect Through, ProxyJump), chains included | Working, tested against OpenSSH |
+| Two-step SSH sign-in (verification codes, keyboard-interactive) | Working, tested against a keyboard-interactive server |
+| Import from `~/.ssh/config` | Working, checked against `ssh -G` |
 | SSH keys: generate, import, install on host | Working |
 | SFTP file browser: upload, download, rename, delete | Working |
 | Two-pane file browser on wide screens; Files from RDP and VNC hosts | Working |
-| RDP clipboard files, both directions | Working against IronRDP's server; untested against Windows |
+| RDP clipboard files, both directions | Working, tested against Windows 11 |
+| Copy files on Linux, paste on the remote; drag and drop onto a session | Working, tested against Windows 11 |
+| Copy files on the remote, paste on Linux, fetched only as they're pasted (FUSE) | Working, tested against Windows 11 |
 | Operating system detection and logos | Working (SSH, SSH banner, VNC version) |
 | Diagnostic logging, shared, copied or saved | Working |
 | SSH port forwarding: local, remote, SOCKS | Working |
 | VNC and RDP through an SSH host (Connect Through) | Working |
+| System keys (Alt+Tab, Windows key) sent to the remote | Working on Linux; written for Windows, untested there |
+| Keyboard shortcuts (Ctrl+K and more, Ctrl+/ lists them) | Working |
+| Own title bar on Linux and Windows | Working |
 | Several sessions at once, as tabs | Working |
 | Per-monitor view of multi-monitor RDP desktops | Working where the server maps a surface per monitor |
 | Find hosts: local network (mDNS and a port sweep) and Tailscale | Working |
