@@ -96,6 +96,21 @@ impl<S> PlatformTap<S> {
         &self.inner
     }
 
+    /// The same tap over another stream, and the one it had.
+    pub(crate) fn replace<T>(self, inner: T) -> (PlatformTap<T>, S) {
+        (
+            PlatformTap {
+                inner,
+                buf: self.buf,
+                scanned: self.scanned,
+                done: self.done,
+                found: self.found,
+                counted: self.counted,
+            },
+            self.inner,
+        )
+    }
+
     fn look(&mut self, bytes: &[u8]) {
         if self.done || bytes.is_empty() {
             return;

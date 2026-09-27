@@ -348,6 +348,19 @@ impl From<periscope_core::CursorUpdate> for BridgeEvent {
     }
 }
 
+impl From<periscope_core::LinkStats> for BridgeEvent {
+    fn from(s: periscope_core::LinkStats) -> Self {
+        BridgeEvent::Stats {
+            fps: s.fps,
+            kbps: s.kbps,
+            rtt_ms: s.rtt_ms,
+            codec: s.codec.map(str::to_owned),
+            width: s.width,
+            height: s.height,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,18 +431,5 @@ mod tests {
         // Progressive is what krdp negotiates without AVC, so it is the codec
         // that matters first.
         assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));
-    }
-}
-
-impl From<periscope_core::LinkStats> for BridgeEvent {
-    fn from(s: periscope_core::LinkStats) -> Self {
-        BridgeEvent::Stats {
-            fps: s.fps,
-            kbps: s.kbps,
-            rtt_ms: s.rtt_ms,
-            codec: s.codec.map(str::to_owned),
-            width: s.width,
-            height: s.height,
-        }
     }
 }
