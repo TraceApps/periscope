@@ -2045,7 +2045,6 @@ source = "git+https://github.com/Devolutions/IronRDP.git?rev=b149f500b85124c5136
 [[package]]
 name = "ironrdp-graphics"
 version = "0.9.0"
-source = "git+https://github.com/Devolutions/IronRDP.git?rev=b149f500b85124c513646494335fb6cee525d897#b149f500b85124c513646494335fb6cee525d897"
 dependencies = [
  "bit_field",
  "bitflags 2.13.2",

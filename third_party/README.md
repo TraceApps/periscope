@@ -60,3 +60,22 @@ exactly what Periscope changed:
   and TigerVNC do, instead of falling back to 3.3.
 - The crate's examples, integration tests and dev-dependencies are left out, and
   doctests are off.
+
+## ironrdp-graphics
+
+IronRDP's `ironrdp-graphics` crate at revision b149f500 (the one
+`rust/Cargo.toml` pins), used through a `[patch]` entry there, with one
+change: `SrlDecoder::new` in `src/srl.rs` no longer requires an SRL stream to
+end with a zero byte.
+
+RemoteFX Progressive refines tiles with SRL-coded upgrade passes. IronRDP
+refused any SRL stream whose last byte wasn't zero, but Windows sends streams
+that end on data. Against a Windows Server VM with no GPU (which sends
+Progressive rather than H.264) every session ended about a second after its
+first picture with `rfx progressive decode failed error=Srl(MissingTerminator)`.
+The decoder only reads the bits it needs, so a trailing zero byte, where one
+is present, is simply never read. IronRDP's own 238 graphics tests pass with the
+change. Upstream master still has the check (checked 2026-09-27).
+
+**Remove this once IronRDP accepts such streams**, then drop the `[patch]`
+entry.

@@ -30,3 +30,7 @@ strip = true
 # third_party/README.md.
 [patch.crates-io]
 vnc-rs = { path = "../third_party/vnc-rs" }
+
+# RemoteFX Progressive from Windows; see third_party/README.md.
+[patch."https://github.com/Devolutions/IronRDP.git"]
+ironrdp-graphics = { path = "../third_party/ironrdp-graphics" }

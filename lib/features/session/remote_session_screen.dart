@@ -210,6 +210,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Automatic reconnection after a working session drops.
   static const int _maxReconnects = 3;
   int _reconnectAttempts = 0;
+
+  /// Clears [_reconnectAttempts] once a session has stayed up a while.
+  /// Clearing it at the first picture instead let a session that always
+  /// failed a second after drawing (a picture the client can't decode, say)
+  /// reconnect forever.
+  Timer? _stableTimer;
+  static const Duration _stableAfter = Duration(seconds: 30);
   bool _wasLive = false;
   Timer? _reconnectTimer;
 
@@ -413,6 +420,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _clipPoll?.cancel();
     _resizeDebounce?.cancel();
     _reconnectTimer?.cancel();
+    _stableTimer?.cancel();
     _pictureWatch.dispose();
     _previewTimer?.cancel();
     _chromeTimer?.cancel();
@@ -452,6 +460,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Ends the current session and releases its texture.
   void _teardown() {
     _connectGeneration++;
+    // A session that ends before it has been up a while hasn't earned a
+    // fresh set of retries.
+    _stableTimer?.cancel();
     _pictureWatch.cancel();
     // Let go of latched modifiers before the session goes, or a reconnect
     // would find Ctrl still held on the remote.
@@ -604,6 +615,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           reason.startsWith('server closed the connection'));
 
   bool _maybeReconnect(String why) {
+    // It dropped: whatever it was building towards a clean slate is void.
+    _stableTimer?.cancel();
     if (!mounted || !_wasLive || !AppScope.of(context).settings.autoReconnect) {
       return false;
     }
@@ -891,7 +904,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
         _retryAfterTrust = false;
-        _reconnectAttempts = 0;
+        _stableTimer?.cancel();
+        _stableTimer = Timer(_stableAfter, () => _reconnectAttempts = 0);
         if (!_wasLive) unawaited(SessionKeepAlive.askForNotifications());
         _wasLive = true;
         setState(() {
