@@ -35,6 +35,9 @@ class SessionStateOverlay extends StatefulWidget {
     required this.onReconnect,
     required this.onClose,
     this.onEdit,
+    this.technical,
+    this.onWakeAndConnect,
+    this.neverConnected = false,
     this.backdrop,
     this.os,
     super.key,
@@ -57,12 +60,26 @@ class SessionStateOverlay extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback? onEdit;
 
+  /// The error as the protocol reported it, when [detail] puts it in plain
+  /// words: behind Details, to copy into a bug report or a search.
+  final String? technical;
+
+  /// Wakes the machine and connects once it answers; set when it can be
+  /// woken and the session failed to reach it.
+  final VoidCallback? onWakeAndConnect;
+
+  /// It failed before ever showing the desktop: "couldn't connect", not
+  /// "disconnected".
+  final bool neverConnected;
+
   @override
   State<SessionStateOverlay> createState() => _SessionStateOverlayState();
 }
 
 class _SessionStateOverlayState extends State<SessionStateOverlay>
     with SingleTickerProviderStateMixin {
+  bool _showTechnical = false;
+
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
@@ -269,46 +286,84 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         ),
         const SizedBox(height: Tk.s4),
         Text(
-          l.sessionEndedTitle(widget.hostLabel),
+          widget.neverConnected
+              ? l.sessionCouldNotConnectTitle(widget.hostLabel)
+              : l.sessionEndedTitle(widget.hostLabel),
           style: t.headlineSmall,
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: Tk.s3),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(Tk.s3),
-          decoration: BoxDecoration(
-            color: c.mono,
-            borderRadius: BorderRadius.circular(Tk.radius),
-            border: Border.all(color: c.border),
-          ),
-          child: SelectableText(
-            widget.detail,
-            textAlign: TextAlign.center,
-            style: monoStyle(context, size: 12, color: c.textSecondary),
-          ),
+        const SizedBox(height: Tk.s2),
+        // What happened, in words; the protocol's own message on request.
+        SelectableText(
+          widget.detail,
+          textAlign: TextAlign.center,
+          style: t.bodyMedium?.copyWith(color: c.textSecondary),
         ),
+        if (widget.technical case final technical?) ...<Widget>[
+          TextButton(
+            onPressed: () => setState(() => _showTechnical = !_showTechnical),
+            child: Text(
+              _showTechnical ? l.sessionHideDetails : l.sessionDetails,
+            ),
+          ),
+          if (_showTechnical)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(Tk.s3),
+              decoration: BoxDecoration(
+                color: c.mono,
+                borderRadius: BorderRadius.circular(Tk.radius),
+                border: Border.all(color: c.border),
+              ),
+              child: SelectableText(
+                technical,
+                textAlign: TextAlign.center,
+                style: monoStyle(context, size: 12, color: c.textSecondary),
+              ),
+            ),
+        ],
         const SizedBox(height: Tk.s5),
+        // What to do next leads; editing the host or leaving sit quietly
+        // below.
         Wrap(
           spacing: Tk.s2,
           runSpacing: Tk.s2,
           alignment: WrapAlignment.center,
           children: <Widget>[
-            OutlinedButton(
-              onPressed: widget.onClose,
-              child: Text(l.commonClose),
-            ),
-            if (widget.onEdit != null)
+            if (widget.onWakeAndConnect case final wake?) ...<Widget>[
+              FilledButton.icon(
+                onPressed: wake,
+                icon: const Icon(Icons.bolt_rounded, size: 18),
+                label: Text(l.hostsWakeAndConnect),
+              ),
               OutlinedButton.icon(
+                onPressed: widget.onReconnect,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: Text(
+                  widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
+                ),
+              ),
+            ] else
+              FilledButton.icon(
+                onPressed: widget.onReconnect,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: Text(
+                  widget.neverConnected ? l.commonTryAgain : l.sessionReconnect,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Tk.s2),
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: <Widget>[
+            if (widget.onEdit != null)
+              TextButton.icon(
                 onPressed: widget.onEdit,
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: Text(l.sessionEditHost),
               ),
-            FilledButton.icon(
-              onPressed: widget.onReconnect,
-              icon: const Icon(Icons.replay_rounded, size: 18),
-              label: Text(l.sessionReconnect),
-            ),
+            TextButton(onPressed: widget.onClose, child: Text(l.commonClose)),
           ],
         ),
       ],

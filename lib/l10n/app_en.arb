@@ -1640,5 +1640,10 @@
   "wakeRouterNetworksFound": "{name} serves {networks}",
   "@wakeRouterNetworksFound": {"placeholders": {"name": {"type": "String"}, "networks": {"type": "String"}}},
   "wakeRouterNoNetworks": "Couldn't read {name}'s networks. It keeps the ones it had.",
-  "@wakeRouterNoNetworks": {"placeholders": {"name": {"type": "String"}}}
+  "@wakeRouterNoNetworks": {"placeholders": {"name": {"type": "String"}}},
+  "sessionDetails": "Details",
+  "sessionHideDetails": "Hide Details",
+  "sessionCouldNotConnectTitle": "Couldn't Connect to {host}",
+  "@sessionCouldNotConnectTitle": {"placeholders": {"host": {"type": "String"}}},
+  "commonTryAgain": "Try Again"
 }

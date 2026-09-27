@@ -56,6 +56,7 @@ import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import 'first_picture_watch.dart';
 import '../wake/mac_learning.dart';
+import '../wake/wake_dialog.dart';
 import '../../core/net_errors.dart';
 import '../transfer/shared_files_sheet.dart';
 import '../transfer/transfer_folder.dart';
@@ -127,6 +128,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   SessionInput? _input;
   StreamSubscription<rust.BridgeEvent>? _events;
   late String _status = tr.sshConnecting;
+
+  /// How the session ended, as the protocol said it, when [_status] puts it
+  /// in plain words; and whether the machine simply didn't answer (so
+  /// waking it may be the fix).
+  String? _technical;
+  bool _unreachable = false;
   bool _hasFrame = false;
 
   // Files on the RDP clipboard. Windows servers support them; krdp doesn't.
@@ -715,7 +722,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     });
   }
 
+  /// Wakes the machine, waits for it to answer, then connects again.
+  Future<void> _wakeAndReconnect() async {
+    final go = await wakeAndWaitFor(context, _host);
+    if (go && mounted) _reconnect();
+  }
+
   void _reconnect() {
+    _technical = null;
+    _unreachable = false;
     _teardown();
     setState(() {
       _hasFrame = false;
@@ -1051,9 +1066,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             !_wasLive &&
             _pendingStage == SessionStage.firstPicture &&
             !(reason?.startsWith('session error') ?? false);
+        final network = refusedAtSignIn || onPurpose || reason == null
+            ? null
+            : describeNetworkError(
+                reason,
+                _host.address,
+                _host.port,
+                context.l10n,
+              );
         setState(() {
           _hasFrame = false;
           _ended = true;
+          _unreachable = network != null;
           _status = refusedAtSignIn
               ? context.l10n.sessionSignInRefused(
                   reason ?? context.l10n.sessionClosedByServer,
@@ -1062,13 +1086,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ? context.l10n.sessionEndedRemotely(_host.label)
               : (reason == null
                     ? context.l10n.sessionClosedByServer
-                    : describeNetworkError(
-                            reason,
-                            _host.address,
-                            _host.port,
-                            context.l10n,
-                          ) ??
-                          reason);
+                    : network ?? reason);
+          _technical = reason != null && _status != reason ? reason : null;
         });
       case rust.BridgeEvent_Error(:final message):
         if (_retryAfterTrust) {
@@ -1079,19 +1098,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (message != 'certificate not trusted' && _maybeReconnect(message)) {
           return;
         }
+        final network = describeNetworkError(
+          message,
+          _host.address,
+          _host.port,
+          context.l10n,
+        );
         setState(() {
           _hasFrame = false;
           _ended = true;
           _status = message == 'certificate not trusted'
               ? context.l10n.sessionCertRejected
-              : describeVncError(message, context.l10n) ??
-                    describeNetworkError(
-                      message,
-                      _host.address,
-                      _host.port,
-                      context.l10n,
-                    ) ??
-                    message;
+              : describeVncError(message, context.l10n) ?? network ?? message;
+          _unreachable = _status == network;
+          _technical = _status != message ? message : null;
         });
       case final rust.BridgeEvent_Certificate cert:
         unawaited(_onCertificate(cert));
@@ -2311,6 +2331,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               hostLabel: _host.label,
                               endpoint: _host.endpoint,
                               detail: _status,
+                              technical: _technical,
+                              neverConnected: !_wasLive,
+                              onWakeAndConnect: _unreachable && _host.canWake
+                                  ? _wakeAndReconnect
+                                  : null,
                               onReconnect: _reconnect,
                               onClose: () => closeSession(context),
                               onEdit:

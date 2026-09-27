@@ -3437,4 +3437,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String wakeRouterNoNetworks(String name) {
     return 'Couldn\'t read $name\'s networks. It keeps the ones it had.';
   }
+
+  @override
+  String get sessionDetails => 'Details';
+
+  @override
+  String get sessionHideDetails => 'Hide Details';
+
+  @override
+  String sessionCouldNotConnectTitle(String host) {
+    return 'Couldn\'t Connect to $host';
+  }
+
+  @override
+  String get commonTryAgain => 'Try Again';
 }

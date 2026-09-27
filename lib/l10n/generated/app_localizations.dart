@@ -5787,6 +5787,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read {name}\'s networks. It keeps the ones it had.'**
   String wakeRouterNoNetworks(String name);
+
+  /// No description provided for @sessionDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get sessionDetails;
+
+  /// No description provided for @sessionHideDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Details'**
+  String get sessionHideDetails;
+
+  /// No description provided for @sessionCouldNotConnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t Connect to {host}'**
+  String sessionCouldNotConnectTitle(String host);
+
+  /// No description provided for @commonTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Again'**
+  String get commonTryAgain;
 }
 
 class _AppLocalizationsDelegate

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:periscope/core/settings/settings_store.dart'
-    show TerminalTheme;
+import 'package:periscope/core/settings/settings_store.dart' show TerminalTheme;
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/core/theme/tokens.dart';
 import 'package:periscope/features/terminal/terminal_search.dart';
