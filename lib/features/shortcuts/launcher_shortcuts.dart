@@ -149,8 +149,7 @@ class LauncherShortcuts {
             'address': h.address,
             'port': h.port,
             'mac': h.canWake ? h.macAddress : null,
-            'relay':
-                wakeRelayFor(h, hosts.hosts, settings.wakeRouterId) != null,
+            'relay': wakeRelayFor(h, hosts.hosts, settings.wakeRouters) != null,
             'tunneled': h.jumpHostId != null,
           },
       ],

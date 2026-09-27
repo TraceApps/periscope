@@ -688,12 +688,6 @@ abstract class AppLocalizations {
   /// **'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.'**
   String get settingsWakeRouterBody;
 
-  /// No description provided for @settingsWakeRouterSet.
-  ///
-  /// In en, this message translates to:
-  /// **'Waking goes through {name}'**
-  String settingsWakeRouterSet(String name);
-
   /// No description provided for @settingsWakeRouterClear.
   ///
   /// In en, this message translates to:
@@ -5317,7 +5311,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsWakeRouterFooter.
   ///
   /// In en, this message translates to:
-  /// **'Every machine on the router\'s network wakes through it, unless its own Wake Through says otherwise.'**
+  /// **'Each machine wakes through the router on its network, VLANs included, unless its own Wake Through says otherwise. Machines on none of the listed networks use the first router.'**
   String get settingsWakeRouterFooter;
 
   /// No description provided for @settingsWaking.
@@ -5377,7 +5371,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsWake.
   ///
   /// In en, this message translates to:
-  /// **'wol magic packet router relay tile quick settings widget home screen sleep'**
+  /// **'wol magic packet router routers relay vlan network networks subnet tile quick settings widget home screen sleep'**
   String get settingsKeywordsWake;
 
   /// No description provided for @settingsKeywordsDesktop.
@@ -5709,6 +5703,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.'**
   String get settingsSupportSubtitle;
+
+  /// No description provided for @settingsWakeRouters.
+  ///
+  /// In en, this message translates to:
+  /// **'Routers'**
+  String get settingsWakeRouters;
+
+  /// No description provided for @wakeRouterAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Router'**
+  String get wakeRouterAdd;
+
+  /// No description provided for @wakeRouterAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Router'**
+  String get wakeRouterAddTitle;
+
+  /// No description provided for @wakeRouterAddNew.
+  ///
+  /// In en, this message translates to:
+  /// **'A New SSH Host'**
+  String get wakeRouterAddNew;
+
+  /// No description provided for @wakeRouterDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (default)'**
+  String wakeRouterDefault(String name);
+
+  /// No description provided for @wakeRouterGuessed.
+  ///
+  /// In en, this message translates to:
+  /// **'{networks}, from its address. Detect Networks reads them from the router.'**
+  String wakeRouterGuessed(String networks);
+
+  /// No description provided for @wakeRouterDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect Networks'**
+  String get wakeRouterDetect;
+
+  /// No description provided for @wakeRouterEditNetworks.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Networks'**
+  String get wakeRouterEditNetworks;
+
+  /// No description provided for @wakeRouterMakeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Default'**
+  String get wakeRouterMakeDefault;
+
+  /// No description provided for @wakeRouterNetworksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Networks {name} Serves'**
+  String wakeRouterNetworksTitle(String name);
+
+  /// No description provided for @wakeRouterNetworksHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'One per line, like 192.168.1.0/24. Leave it empty to read them from the router again.'**
+  String get wakeRouterNetworksHelp;
+
+  /// No description provided for @wakeRouterNetworksInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line needs a network like 192.168.1.0/24.'**
+  String get wakeRouterNetworksInvalid;
+
+  /// No description provided for @wakeRouterNetworksFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} serves {networks}'**
+  String wakeRouterNetworksFound(String name, String networks);
+
+  /// No description provided for @wakeRouterNoNetworks.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read {name}\'s networks. It keeps the ones it had.'**
+  String wakeRouterNoNetworks(String name);
 }
 
 class _AppLocalizationsDelegate

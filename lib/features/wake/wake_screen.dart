@@ -7,6 +7,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../hosts/model/host.dart';
 import '../hosts/ui/status_dot.dart';
+import 'wake_relay.dart';
 
 /// Every host from the point of view of waking it: the ones that can be
 /// woken, with a button each, and the ones that still need a MAC address,
@@ -121,11 +122,8 @@ class _WakeScreenState extends State<WakeScreen> {
     final l = context.l10n;
     final c = PsColors.of(context);
     final status = _status[h.id] ?? Reachability.unknown;
-    final relay = h.wakeViaId == null
-        ? null
-        : AppScope.of(context).hosts.hosts
-              .where((x) => x.id == h.wakeViaId)
-              .firstOrNull;
+    // Through its own Wake Through, or the router serving its network.
+    final relay = effectiveWakeRelay(AppScope.of(context), h);
     return SettingsRow(
       icon: Icons.bolt_rounded,
       title: h.label,

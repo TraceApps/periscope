@@ -743,7 +743,7 @@ class _SectionBody extends StatelessWidget {
     final android = Theme.of(context).platform == TargetPlatform.android;
     return <Widget>[
       SettingsGroup(
-        title: l.settingsWakeRouter,
+        title: l.settingsWakeRouters,
         footer: l.settingsWakeRouterFooter,
         children: const <Widget>[_WakeRouter()],
       ),
@@ -1234,8 +1234,9 @@ class _SectionBody extends StatelessWidget {
   }
 }
 
-/// The network's designated router (Settings > Connections): waking any
-/// machine on the network goes through it, with no per-host setup.
+/// The routers machines wake through (Settings > Connections), each for
+/// the networks it serves, with no per-host setup; the first also for
+/// machines on none of them.
 class _WakeRouter extends StatelessWidget {
   const _WakeRouter();
 
@@ -1246,37 +1247,59 @@ class _WakeRouter extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[scope.hosts, scope.settings]),
       builder: (context, _) {
-        final router = currentWakeRouter(scope);
-        if (router == null) {
-          return SettingsRow(
-            icon: Icons.router_outlined,
-            title: l.settingsWakeRouter,
-            subtitle: l.settingsWakeRouterBody,
-            onTap: () => addWakeRouter(context),
-          );
-        }
-        return SettingsRow(
-          icon: Icons.router,
-          title: l.settingsWakeRouter,
-          subtitle: l.settingsWakeRouterSet(router.label),
-          trailing: PopupMenuButton<int>(
-            icon: const Icon(Icons.more_vert, size: 20),
-            tooltip: l.commonMore,
-            onSelected: (v) {
-              if (v == 0) {
-                showHostEditor(context, existing: router);
-              } else {
-                scope.settings.setWakeRouterId(null);
-              }
-            },
-            itemBuilder: (_) => <PopupMenuEntry<int>>[
-              PopupMenuItem<int>(value: 0, child: Text(l.commonEdit)),
-              PopupMenuItem<int>(
-                value: 1,
-                child: Text(l.settingsWakeRouterClear),
+        final routers = currentWakeRouters(scope);
+        return Column(
+          children: <Widget>[
+            for (final (i, (entry, router)) in routers.indexed)
+              SettingsRow(
+                icon: Icons.router,
+                title: routers.length > 1 && i == 0
+                    ? l.wakeRouterDefault(router.label)
+                    : router.label,
+                subtitle: entry.networks.isEmpty
+                    ? l.wakeRouterGuessed(
+                        entry.servedNetworks(router.address).join(', '),
+                      )
+                    : entry.networks.join(', '),
+                trailing: PopupMenuButton<int>(
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  tooltip: l.commonMore,
+                  onSelected: (v) => switch (v) {
+                    0 => showHostEditor(context, existing: router),
+                    1 => detectRouterNetworks(context, router),
+                    2 => editRouterNetworks(context, entry, router),
+                    3 => makeDefaultRouter(scope.settings, entry.id),
+                    _ => removeRouter(scope.settings, entry.id),
+                  },
+                  itemBuilder: (_) => <PopupMenuEntry<int>>[
+                    PopupMenuItem<int>(value: 0, child: Text(l.commonEdit)),
+                    PopupMenuItem<int>(
+                      value: 1,
+                      child: Text(l.wakeRouterDetect),
+                    ),
+                    PopupMenuItem<int>(
+                      value: 2,
+                      child: Text(l.wakeRouterEditNetworks),
+                    ),
+                    if (i > 0)
+                      PopupMenuItem<int>(
+                        value: 3,
+                        child: Text(l.wakeRouterMakeDefault),
+                      ),
+                    PopupMenuItem<int>(
+                      value: 4,
+                      child: Text(l.settingsWakeRouterClear),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            SettingsRow(
+              icon: routers.isEmpty ? Icons.router_outlined : Icons.add_rounded,
+              title: routers.isEmpty ? l.settingsWakeRouter : l.wakeRouterAdd,
+              subtitle: routers.isEmpty ? l.settingsWakeRouterBody : null,
+              onTap: () => addWakeRouter(context),
+            ),
+          ],
         );
       },
     );

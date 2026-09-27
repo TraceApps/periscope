@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../features/session/input/touch_interpreter.dart';
 import '../../features/session/keyboard_layouts.dart';
+import '../../features/wake/router_networks.dart';
 import '../storage/json_file.dart';
 
 /// How the host list is laid out.
@@ -185,13 +186,30 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setDiagnosticLogging(bool v) =>
       _set('diagnosticLogging', v, diagnosticLogging);
 
-  /// A saved SSH host, usually the router, that wakes machines and looks up
-  /// their addresses for the whole network. A host with its own Wake Through
-  /// overrides it. Device-only: it points at one network's router, so it
-  /// shouldn't travel to another device in a backup.
-  String? get wakeRouterId => _get<String?>('wakeRouterId', null);
-  Future<void> setWakeRouterId(String? v) =>
-      _set('wakeRouterId', v, wakeRouterId);
+  /// The routers (saved SSH hosts) that wake machines and look up their
+  /// addresses, each for the networks it serves; the first also for
+  /// machines on none of them. A host with its own Wake Through overrides
+  /// them. Device-only, as the single router before them was.
+  ///
+  /// Read from the single `wakeRouterId` of earlier versions until the list
+  /// is first saved.
+  List<WakeRouterEntry> get wakeRouters {
+    final raw = _values['wakeRouters'];
+    if (raw is List) {
+      return <WakeRouterEntry>[
+        for (final e in raw) ?WakeRouterEntry.fromJson(e),
+      ];
+    }
+    final old = _get<String?>('wakeRouterId', null);
+    return old == null
+        ? const <WakeRouterEntry>[]
+        : <WakeRouterEntry>[WakeRouterEntry(old)];
+  }
+
+  Future<void> setWakeRouters(List<WakeRouterEntry> v) async {
+    _values = <String, Object?>{..._values}..remove('wakeRouterId');
+    await _set('wakeRouters', <Object?>[for (final r in v) r.toJson()], null);
+  }
 
   bool get confirmBeforeWake => _get('confirmBeforeWake', false);
   Future<void> setConfirmBeforeWake(bool v) =>
@@ -415,6 +433,7 @@ class SettingsStore extends ChangeNotifier {
   /// updater's bookkeeping.
   static const Set<String> _deviceOnly = <String>{
     'wakeRouterId',
+    'wakeRouters',
     'appLock',
     'lockBiometric',
     'lockAfter',

@@ -367,11 +367,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add your router (over SSH) to wake machines from anywhere and find their addresses, with no per-host setup.';
 
   @override
-  String settingsWakeRouterSet(String name) {
-    return 'Waking goes through $name';
-  }
-
-  @override
   String get settingsWakeRouterClear => 'Remove as Router';
 
   @override
@@ -3150,7 +3145,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWakeRouterFooter =>
-      'Every machine on the router\'s network wakes through it, unless its own Wake Through says otherwise.';
+      'Each machine wakes through the router on its network, VLANs included, unless its own Wake Through says otherwise. Machines on none of the listed networks use the first router.';
 
   @override
   String get settingsWaking => 'Waking';
@@ -3185,7 +3180,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsWake =>
-      'wol magic packet router relay tile quick settings widget home screen sleep';
+      'wol magic packet router routers relay vlan network networks subnet tile quick settings widget home screen sleep';
 
   @override
   String get settingsKeywordsDesktop =>
@@ -3388,4 +3383,58 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSupportSubtitle =>
       'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.';
+
+  @override
+  String get settingsWakeRouters => 'Routers';
+
+  @override
+  String get wakeRouterAdd => 'Add Router';
+
+  @override
+  String get wakeRouterAddTitle => 'Add a Router';
+
+  @override
+  String get wakeRouterAddNew => 'A New SSH Host';
+
+  @override
+  String wakeRouterDefault(String name) {
+    return '$name (default)';
+  }
+
+  @override
+  String wakeRouterGuessed(String networks) {
+    return '$networks, from its address. Detect Networks reads them from the router.';
+  }
+
+  @override
+  String get wakeRouterDetect => 'Detect Networks';
+
+  @override
+  String get wakeRouterEditNetworks => 'Edit Networks';
+
+  @override
+  String get wakeRouterMakeDefault => 'Make Default';
+
+  @override
+  String wakeRouterNetworksTitle(String name) {
+    return 'Networks $name Serves';
+  }
+
+  @override
+  String get wakeRouterNetworksHelp =>
+      'One per line, like 192.168.1.0/24. Leave it empty to read them from the router again.';
+
+  @override
+  String get wakeRouterNetworksInvalid =>
+      'Each line needs a network like 192.168.1.0/24.';
+
+  @override
+  String wakeRouterNetworksFound(String name, String networks) {
+    return '$name serves $networks';
+  }
+
+  @override
+  String wakeRouterNoNetworks(String name) {
+    return 'Couldn\'t read $name\'s networks. It keeps the ones it had.';
+  }
 }

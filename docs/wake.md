@@ -40,11 +40,32 @@ A wake-up packet is a broadcast, and broadcasts don't cross networks or VPNs.
 So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
 packet through a machine already on that network, usually your router.
 
-Set it up once in **Settings > Wake on LAN > Router**: turn on SSH on the
+Set it up once in **Settings > Wake on LAN > Routers**: turn on SSH on the
 router (on ASUS: Administration > System), then **Add your router**. After
 that, every machine on its network wakes through it, and Periscope looks up
 their addresses through it too, with no per-host setup. A single machine can
 still override this with **Wake Through** in its own settings.
+
+### Several routers, VLANs and other places
+
+Add a router for each place you have machines (home, an office, a cabin):
+**Add Router** again. Periscope reads from each router the networks it has
+an interface on, so each machine wakes through the router on its own
+network. A machine on none of them, or whose address isn't known, wakes
+through the first router; **Make Default** in a router's menu changes which
+one that is.
+
+A router with a VLAN per network (a guest network, IoT, a lab) sends the
+packet out the side the machine is on, so machines on every VLAN wake, not
+just those on the main network.
+
+A router's menu also has **Detect Networks**, to read them again after
+changing its setup, and **Edit Networks**, to list them by hand (one per
+line, like `192.168.20.0/24`).
+
+A router can only wake machines at its own place: two sites joined by a VPN
+still each need their own router, since the wake-up packet can't cross the
+VPN.
 
 ## Shortcuts
 

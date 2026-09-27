@@ -12,6 +12,8 @@
 - **Copy files on the remote, paste them on Linux:** files and folders copied in Explorer paste in your file manager (Dolphin, Files), as text does. They come over only as the paste runs, so copying a big file to paste somewhere else on the remote transfers nothing.
 - **Copy files on your computer, paste them on the remote:** on Linux and Windows, files and folders copied in your file manager (Dolphin, Files, Explorer) paste in a Windows remote desktop, as text does. Folders arrive whole.
 - **Drag and drop files onto a remote desktop:** drop files from your file manager onto a Windows session, then paste them where you want them. The session says when a server can't take files.
+- **Several routers for Wake-on-LAN:** add a router for each place you have machines (Settings, Wake on LAN, Routers). Each machine wakes through the router on its own network, read from the router, and anything else through the first one.
+- **Waking machines on a VLAN:** a router with a VLAN per network (guest, IoT, a lab) now sends the wake-up packet out the side the machine is on, so machines on every VLAN wake, not only the main network.
 - **Support Development** in Settings, About, linking to the fund for a Mac, so Periscope can come to macOS and iOS.
 - **Find in the terminal:** search an SSH terminal's output, scrollback included, from the search button or Ctrl+Shift+F. Enter goes to older matches and Shift+Enter to newer ones.
 
