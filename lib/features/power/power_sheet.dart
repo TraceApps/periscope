@@ -22,14 +22,29 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
   // The session this may come from closes along the way, so everything
   // after the panel runs from somewhere that stays.
   final stable = Navigator.of(context, rootNavigator: true).context;
-  final action = await showModalBottomSheet<PowerAction>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: 640),
-    builder: (_) => _PowerSheet(host: host),
-  );
+  // A panel from the bottom on a phone; on a wider screen, where a sheet
+  // rising from the bottom edge is a long way from everything, a dialog.
+  final action = MediaQuery.sizeOf(context).width < 600
+      ? await showModalBottomSheet<PowerAction>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          useSafeArea: true,
+          constraints: const BoxConstraints(maxWidth: 640),
+          builder: (_) => _PowerSheet(host: host),
+        )
+      : await showDialog<PowerAction>(
+          context: context,
+          builder: (_) => Dialog(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.only(top: Tk.s5),
+                child: _PowerSheet(host: host),
+              ),
+            ),
+          ),
+        );
   if (action == null || !stable.mounted) return null;
   final done = await _run(stable, host, action);
   return done ? action : null;
