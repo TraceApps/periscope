@@ -309,6 +309,17 @@ impl<R: Answer> Tree<R> {
         })
     }
 
+    /// Whether `ino` is a file that can be read: one whose size is known.
+    pub(crate) fn readable(&self, ino: u64) -> bool {
+        matches!(
+            self.nodes.get(&ino),
+            Some(Node {
+                kind: Kind::File { size: Some(_), .. },
+                ..
+            })
+        )
+    }
+
     pub(crate) fn lookup(&self, parent: u64, name: &OsStr) -> Option<Attr> {
         self.attr(self.child(parent, name)?)
     }
@@ -475,20 +486,20 @@ impl<R: Answer> Tree<R> {
         let want = self.in_flight.remove(&stream_id)?;
         match want {
             Want::Size(ino) => {
-                let size = match <[u8; 8]>::try_from(data) {
-                    Ok(b) if !error => u64::from_le_bytes(b),
-                    // Unreadable: shown empty, rather than holding the rest.
-                    _ => {
-                        tracing::warn!("the remote didn't say how big a copied file is");
-                        0
+                // Unreadable, it stays without a size, which it can't be
+                // opened without: a paste of it fails and says so, rather
+                // than making an empty file.
+                match <[u8; 8]>::try_from(data) {
+                    Ok(b) if !error => {
+                        if let Some(Node {
+                            kind: Kind::File { size: s, .. },
+                            ..
+                        }) = self.nodes.get_mut(&ino)
+                        {
+                            *s = Some(u64::from_le_bytes(b));
+                        }
                     }
-                };
-                if let Some(Node {
-                    kind: Kind::File { size: s, .. },
-                    ..
-                }) = self.nodes.get_mut(&ino)
-                {
-                    *s = Some(size);
+                    _ => tracing::warn!("the remote didn't say how big a copied file is"),
                 }
                 let copy = self.sizing?;
                 let waiting = self
@@ -508,11 +519,32 @@ impl<R: Answer> Tree<R> {
                     self.fail_reads(ino, c);
                     return None;
                 }
-                if !self.nodes.contains_key(&ino) {
+                let Some(Node {
+                    kind:
+                        Kind::File {
+                            size: Some(total), ..
+                        },
+                    ..
+                }) = self.nodes.get(&ino)
+                else {
+                    return None;
+                };
+                // Anything short of the whole piece would reach the reader
+                // padded with zeros: a damaged file with no error. So a
+                // short answer fails the read (the file may have shrunk on
+                // the remote since it was copied), and a long one is cut.
+                let expected = usize::try_from((total - c * CHUNK).min(CHUNK)).unwrap_or(0);
+                if data.len() < expected {
+                    tracing::warn!(
+                        "the remote sent {} of {expected} bytes of a copied file",
+                        data.len()
+                    );
+                    self.fail_reads(ino, c);
                     return None;
                 }
                 self.tick += 1;
-                self.cache.insert((ino, c), (data.to_vec(), self.tick));
+                self.cache
+                    .insert((ino, c), (data[..expected].to_vec(), self.tick));
                 self.evict();
                 self.complete();
                 None
@@ -654,11 +686,12 @@ mod mount {
         }
 
         fn open(&self, _req: &Request, ino: INodeNo, _flags: OpenFlags, reply: ReplyOpen) {
-            match self.tree.lock().unwrap().attr(ino.0) {
-                Some(a) if !a.directory => {
-                    reply.opened(FileHandle(0), FopenFlags::FOPEN_KEEP_CACHE);
-                }
-                Some(_) => reply.error(Errno::EISDIR),
+            let tree = self.tree.lock().unwrap();
+            match tree.attr(ino.0) {
+                Some(a) if a.directory => reply.error(Errno::EISDIR),
+                // A file the remote couldn't size can't be read right.
+                Some(_) if !tree.readable(ino.0) => reply.error(Errno::EIO),
+                Some(_) => reply.opened(FileHandle(0), FopenFlags::FOPEN_KEEP_CACHE),
                 None => reply.error(Errno::ENOENT),
             }
         }
@@ -733,10 +766,19 @@ mod mount {
             else {
                 continue;
             };
-            if pid.parse::<u32>().is_err() || Path::new("/proc").join(pid).exists() {
+            if pid.parse::<u32>().is_err() {
                 continue;
             }
             let path = e.path();
+            // Gone: its process has exited, or the mount no longer answers
+            // (the process ID may since belong to something else).
+            let disconnected = matches!(
+                std::fs::metadata(&path),
+                Err(e) if e.raw_os_error() == Some(nix::errno::Errno::ENOTCONN as i32)
+            );
+            if Path::new("/proc").join(pid).exists() && !disconnected {
+                continue;
+            }
             for bin in ["fusermount3", "fusermount"] {
                 let unmounted = std::process::Command::new(bin)
                     .args(["-u", "-q", "-z", "--"])
@@ -1083,6 +1125,56 @@ mod tests {
             tree.add_copy(&[file("y", None, Some(1))], None);
         }
         assert!(tree.lookup(ROOT, OsStr::new("1")).is_none());
+        assert_eq!(rx.recv().unwrap(), None);
+    }
+
+    #[test]
+    fn a_short_answer_fails_the_read_rather_than_padding_it() {
+        let mut tree: Tree<Probe> = Tree::new(Path::new("/m"));
+        tree.add_copy(&[file("x", None, Some(3 * CHUNK))], None);
+        let ino = tree
+            .lookup(
+                tree.lookup(ROOT, OsStr::new("1")).unwrap().ino,
+                OsStr::new("x"),
+            )
+            .unwrap()
+            .ino;
+        let (p, rx) = probe();
+        tree.read(ino, 0, 4096, p);
+        let mut batch = tree.next_requests();
+        let r = batch.remove(0);
+        // Half a chunk, as from a file that shrank after it was copied.
+        tree.on_response(r.stream_id, false, &vec![7u8; (CHUNK / 2) as usize]);
+        assert_eq!(rx.recv().unwrap(), None);
+        assert!(tree.cache.is_empty());
+
+        // Too much is cut to the piece asked for.
+        let (p, rx) = probe();
+        tree.read(ino, CHUNK, 10, p);
+        // Chunk 1 went out already, read ahead with the first.
+        let r = batch.into_iter().find(|r| r.position == CHUNK).unwrap();
+        tree.on_response(r.stream_id, false, &vec![1u8; (CHUNK + 99) as usize]);
+        assert_eq!(rx.recv().unwrap().unwrap(), vec![1u8; 10]);
+        assert_eq!(tree.cache[&(ino, 1)].0.len(), CHUNK as usize);
+    }
+
+    #[test]
+    fn a_file_the_remote_cannot_size_cannot_be_read() {
+        let mut tree: Tree<Probe> = Tree::new(Path::new("/m"));
+        let copy = [file("ok", None, None), file("broken", None, None)];
+        assert!(tree.add_copy(&copy, None).is_none());
+        let requests = tree.next_requests();
+        tree.on_response(requests[0].stream_id, false, &5u64.to_le_bytes());
+        // The other's size fails; the copy still reaches the clipboard.
+        let ready = tree.on_response(requests[1].stream_id, true, &[]);
+        assert_eq!(ready.unwrap().len(), 2);
+        let dir = tree.lookup(ROOT, OsStr::new("1")).unwrap().ino;
+        let ok = tree.lookup(dir, OsStr::new("ok")).unwrap().ino;
+        let broken = tree.lookup(dir, OsStr::new("broken")).unwrap().ino;
+        assert!(tree.readable(ok));
+        assert!(!tree.readable(broken));
+        let (p, rx) = probe();
+        tree.read(broken, 0, 10, p);
         assert_eq!(rx.recv().unwrap(), None);
     }
 

@@ -356,6 +356,9 @@ class _SshScreenState extends State<SshScreen> {
         client.close();
         _fail(tr.sshNoShell);
 
+      case SshCanceled():
+        _fail(tr.sshCanceled);
+
       case SshFailed(message: final m):
         _fail(m);
     }

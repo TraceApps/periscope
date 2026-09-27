@@ -3533,4 +3533,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String sshSignInTo(String host) {
     return 'Sign In to $host';
   }
+
+  @override
+  String get fileDropRefused => 'the remote didn\'t take them';
 }

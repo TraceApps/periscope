@@ -157,6 +157,8 @@ Future<SSHClient?> _signIn(
           message: passwordMessage,
         );
         if (password == null) return null;
+      case SshCanceled():
+        return null;
       case SshFailed(:final message):
         messenger.showSnackBar(
           SnackBar(content: Text(tr.sshConnectFailed(message))),

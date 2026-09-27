@@ -1009,6 +1009,12 @@ where
             else {
                 break;
             };
+            // Format lists are counted, to know which answer is the files'.
+            let list = match &action {
+                ClipAction::Advertise => Some(false),
+                ClipAction::OfferFiles(_) => Some(true),
+                _ => None,
+            };
             let messages = match action {
                 ClipAction::Advertise => cliprdr.initiate_copy(&formats),
                 ClipAction::Fetch(format) => cliprdr.initiate_paste(format),
@@ -1034,6 +1040,9 @@ where
                 .process_svc_processor_messages(messages)
                 .map_err(|e| format!("clipboard error: {e}"))?;
             framed.write_all(&frame).map_err(write_failed)?;
+            if let Some(files) = list {
+                clip.lock().unwrap().list_sent(files);
+            }
         }
 
         // The next piece of a download, if one is waiting for it.
@@ -1062,12 +1071,15 @@ where
         // they're pasted from.
         let copy_requests = clip.lock().unwrap().next_copy_requests();
         for request in copy_requests {
+            let stream_id = request.stream_id;
             let Some(cliprdr) =
                 active_stage.get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
             else {
-                break;
+                // Never sent, so never answered: its read fails now rather
+                // than waiting forever.
+                clip.lock().unwrap().copy_request_refused(stream_id);
+                continue;
             };
-            let stream_id = request.stream_id;
             match cliprdr.request_file_contents(request) {
                 Ok(messages) => {
                     let frame = active_stage

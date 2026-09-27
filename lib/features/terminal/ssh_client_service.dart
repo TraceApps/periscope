@@ -62,6 +62,11 @@ class SshNeedsPassword extends SshConnectResult {
   final bool keyRejected;
 }
 
+/// The user backed out of a sign-in prompt (a verification code, say).
+class SshCanceled extends SshConnectResult {
+  const SshCanceled();
+}
+
 class SshFailed extends SshConnectResult {
   const SshFailed(this.message);
 
@@ -175,6 +180,9 @@ class SshClientService {
     // The saved password answers a password prompt once; asked again, it
     // was wrong, and the user is asked instead.
     var passwordOffered = false;
+    // Backing out of a prompt ends the sign-in there, rather than as a
+    // failure that asks for a password next.
+    var canceled = false;
 
     SSHClient? client;
     try {
@@ -211,7 +219,9 @@ class SshClientService {
               return answers;
             }
           }
-          return onPrompt?.call(request);
+          final answers = await onPrompt?.call(request);
+          if (answers == null) canceled = true;
+          return answers;
         },
         onVerifyHostKey: (type, fingerprint) {
           // dartssh2 hands over the OpenSSH-style fingerprint as UTF-8 bytes
@@ -252,6 +262,7 @@ class SshClientService {
         );
       }
 
+      if (canceled) return const SshCanceled();
       if (e is SSHAuthFailError || e is SSHAuthAbortError) {
         return (password == null || password.isEmpty)
             ? SshNeedsPassword(keyRejected: identities?.isNotEmpty ?? false)

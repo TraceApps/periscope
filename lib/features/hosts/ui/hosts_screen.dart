@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../files/files_host.dart';
@@ -303,6 +304,15 @@ class _HostsScreenState extends State<HostsScreen> {
     final state = await AppScope.of(context).probe.probe(host);
     if (mounted) setState(() => _status[host.id] = state);
   }
+
+  /// Whether Enter in the search connects to the first match: on a
+  /// computer, where it's a keyboard's Enter.
+  static bool get _enterConnects => switch (defaultTargetPlatform) {
+    TargetPlatform.linux ||
+    TargetPlatform.windows ||
+    TargetPlatform.macOS => true,
+    _ => false,
+  };
 
   Future<void> _connect(Host host) async {
     if (host.protocol.overSsh &&
@@ -917,7 +927,9 @@ class _HostsScreenState extends State<HostsScreen> {
               _quickConnect(v.trim());
               return;
             }
-            if (v.trim().isEmpty) return;
+            // A computer's Enter, not a phone keyboard's Done, which people
+            // press to put the keyboard away.
+            if (v.trim().isEmpty || !_enterConnects) return;
             final first = _filtered(AppScope.of(context).hosts.hosts)
                 .firstOrNull;
             if (first != null) unawaited(_connect(first));

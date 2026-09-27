@@ -82,9 +82,23 @@ void main() {
       );
     });
 
-    test('a machine on no listed network, or unknown, uses the first', () {
-      expect(via(_h('x', '172.16.0.5')), 'home');
+    test('a known address no router serves is woken from this device', () {
+      // Most likely on the network this device is on, where a broadcast
+      // from here reaches it and a far router can't.
+      expect(via(_h('x', '172.16.0.5')), isNull);
+    });
+
+    test('an unknown address goes to the first router', () {
       expect(via(_h('x', 'somewhere.example')), 'home');
+    });
+
+    test('while a router\'s networks are unread, the first still wakes', () {
+      final unread = <WakeRouterEntry>[
+        const WakeRouterEntry('home'),
+        routers[1],
+      ];
+      final pc = _h('x', '172.16.0.5');
+      expect(wakeRelayFor(pc, <Host>[home, cabin, pc], unread)?.id, 'home');
     });
 
     test("a router whose networks aren't known serves its own /24", () {

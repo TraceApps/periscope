@@ -51,6 +51,24 @@ String? describeNetworkError(
   return null;
 }
 
+/// Whether [error] is a machine not answering at all (timed out, no route
+/// to it), which a sleeping machine does, so waking it may help. Not a
+/// refusal: a machine that refuses a connection is awake, and not a name
+/// that doesn't resolve.
+bool mayBeAsleep(Object error) {
+  final code = error is SocketException ? error.osError?.errorCode : null;
+  final lower = '$error'.toLowerCase();
+  return error is TimeoutException ||
+      lower.contains('timed out') ||
+      lower.contains('timeout') ||
+      lower.contains('no route to host') ||
+      lower.contains('host is unreachable') ||
+      code == 110 ||
+      code == 10060 ||
+      code == 113 ||
+      code == 10065;
+}
+
 /// A VNC server's refusal in plain words, or null for anything else.
 String? describeVncError(String message, AppLocalizations l) {
   final lower = message.toLowerCase();

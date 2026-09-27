@@ -1077,7 +1077,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         setState(() {
           _hasFrame = false;
           _ended = true;
-          _unreachable = network != null;
+          _unreachable = network != null && mayBeAsleep(reason!);
           _status = refusedAtSignIn
               ? context.l10n.sessionSignInRefused(
                   reason ?? context.l10n.sessionClosedByServer,
@@ -1110,7 +1110,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _status = message == 'certificate not trusted'
               ? context.l10n.sessionCertRejected
               : describeVncError(message, context.l10n) ?? network ?? message;
-          _unreachable = _status == network;
+          _unreachable = _status == network && mayBeAsleep(message);
           _technical = _status != message ? message : null;
         });
       case final rust.BridgeEvent_Certificate cert:
@@ -1871,7 +1871,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (at == null || input == null || !mounted) return;
     if (!ok) {
       debugPrint('FILES dropped: the server refused the list');
-      _readyToPaste(ScaffoldMessenger.of(context), context.l10n, 1);
+      final l = context.l10n;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l.fileClipFailed(l.fileDropRefused))),
+      );
       return;
     }
     debugPrint('FILES dropped: pasting at $at');

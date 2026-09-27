@@ -72,8 +72,15 @@ pub(crate) struct ClipShared {
     download: Option<Download>,
     upload: Option<Upload>,
     last_progress: Option<Instant>,
-    /// Files were offered and the server hasn't answered the list yet.
-    offer_pending: bool,
+    /// Format lists sent to the server, and answers to them. The answers
+    /// come in order, so the answer to the files' list is the one that
+    /// brings the count to [`Self::offer_answer`].
+    lists_sent: u64,
+    lists_answered: u64,
+    /// Which answer says the server has the files just offered.
+    offer_answer: Option<u64>,
+    /// Files were offered and their list hasn't gone out yet.
+    offer_queued: bool,
     /// Where the remote's copies can be pasted from here, mounted at the
     /// first one; `vfs_failed` once mounting has failed (no FUSE here).
     #[cfg(target_os = "linux")]
@@ -142,8 +149,28 @@ impl ClipShared {
         // The server now pastes files, not the text offered before.
         self.local = None;
         self.upload = Some(upload);
-        self.offer_pending = true;
+        self.offer_queued = true;
         self.actions.push_back(ClipAction::OfferFiles(descriptors));
+    }
+
+    /// A format list went to the server: the files just offered, or text.
+    pub(crate) fn list_sent(&mut self, files: bool) {
+        self.lists_sent += 1;
+        if files && std::mem::take(&mut self.offer_queued) {
+            self.offer_answer = Some(self.lists_sent);
+        }
+    }
+
+    /// The server answered a format list; the files' own answer says
+    /// whether it has them.
+    fn list_answered(&mut self, ok: bool) {
+        // More answers than lists would be lists IronRDP sent itself;
+        // they aren't ours to count.
+        self.lists_answered = (self.lists_answered + 1).min(self.lists_sent);
+        if self.offer_answer.is_some_and(|n| self.lists_answered >= n) {
+            self.offer_answer = None;
+            self.file_events.push_back(FileClipEvent::Offered(ok));
+        }
     }
 
     /// Makes the remote's new copy readable here, and says where once it is.
@@ -313,10 +340,7 @@ impl CliprdrBackend for SessionClipboard {
     fn on_ready(&mut self) {}
 
     fn on_format_list_response(&mut self, ok: bool) {
-        let mut shared = self.shared.lock().unwrap();
-        if std::mem::take(&mut shared.offer_pending) {
-            shared.file_events.push_back(FileClipEvent::Offered(ok));
-        }
+        self.shared.lock().unwrap().list_answered(ok);
     }
 
     fn on_request_format_list(&mut self) {
@@ -511,5 +535,46 @@ mod tests {
             shared.lock().unwrap().received.pop_front().as_deref(),
             Some("naïve – 日本")
         );
+    }
+
+    #[test]
+    fn the_files_are_taken_on_their_own_answer_not_an_earlier_one() {
+        let (mut b, shared) = backend();
+        let dir = std::env::temp_dir().join(format!("clip-offer-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.txt");
+        std::fs::write(&f, b"x").unwrap();
+        {
+            let mut s = shared.lock().unwrap();
+            // Text went out just before the drop, and is still unanswered.
+            s.list_sent(false);
+            s.offer_files(&[f.to_string_lossy().into_owned()]);
+            s.list_sent(true);
+        }
+        let offered = |shared: &Arc<Mutex<ClipShared>>| {
+            shared
+                .lock()
+                .unwrap()
+                .file_events
+                .iter()
+                .filter(|e| matches!(e, FileClipEvent::Offered(_)))
+                .count()
+        };
+        b.on_format_list_response(true);
+        assert_eq!(offered(&shared), 0, "the text's answer isn't the files'");
+        b.on_format_list_response(true);
+        assert_eq!(offered(&shared), 1);
+        assert!(
+            shared
+                .lock()
+                .unwrap()
+                .file_events
+                .contains(&FileClipEvent::Offered(true))
+        );
+        // Later answers (more text) say nothing more about the files.
+        shared.lock().unwrap().list_sent(false);
+        b.on_format_list_response(true);
+        assert_eq!(offered(&shared), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

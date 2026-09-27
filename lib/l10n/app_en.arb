@@ -1672,5 +1672,6 @@
   "@importThrough": {"placeholders": {"host": {"type": "String"}}},
   "sshSignIn": "Sign In",
   "sshSignInTo": "Sign In to {host}",
-  "@sshSignInTo": {"placeholders": {"host": {"type": "String"}}}
+  "@sshSignInTo": {"placeholders": {"host": {"type": "String"}}},
+  "fileDropRefused": "the remote didn't take them"
 }

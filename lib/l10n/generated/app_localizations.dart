@@ -5955,6 +5955,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign In to {host}'**
   String sshSignInTo(String host);
+
+  /// No description provided for @fileDropRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'the remote didn\'t take them'**
+  String get fileDropRefused;
 }
 
 class _AppLocalizationsDelegate

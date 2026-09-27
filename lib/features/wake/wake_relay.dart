@@ -18,10 +18,13 @@ Host? effectiveWakeRelay(AppScope scope, Host host, {int? resolved}) =>
 ///
 /// The host's own Wake Through wins. Otherwise a router does, since a
 /// broadcast from a phone can't cross to a machine that is off, and the
-/// router can: the one serving the host's network, or the first router
-/// when none does (or the host's address isn't known). A Tailscale address
-/// (100.64/10) is reached directly, so it isn't routed; and a router never
-/// wakes itself.
+/// router can: the one serving the host's network. A known address that
+/// no router serves is on none of those networks, most likely the one this
+/// device is on, so it's woken from here; unless a router's networks
+/// haven't been read yet, when (as before there were several) the first
+/// router still does. An unknown address goes to the first router. A
+/// Tailscale address (100.64/10) is reached directly, so it isn't routed;
+/// and a router never wakes itself.
 Host? wakeRelayFor(
   Host host,
   List<Host> hosts,
@@ -49,6 +52,7 @@ Host? wakeRelayFor(
         return router;
       }
     }
+    if (present.every((p) => p.$1.networks.isNotEmpty)) return null;
   }
   return present.first.$2;
 }
