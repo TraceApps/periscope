@@ -7,6 +7,8 @@ doing.
 **How to use it:** the user guide is in [`docs/`](docs/index.md) (an MkDocs
 site; `mkdocs serve` previews it).
 
+**Mac fund:** Periscope has no macOS or iOS build yet, because building either needs a Mac. [Chip in on Ko-fi](https://ko-fi.com/traceapps). Periscope stays free either way.
+
 ## Status
 
 Early, but every protocol works end to end with keyboard and mouse input.
@@ -265,6 +267,16 @@ same `MarkPainter` the app uses. After changing it, regenerate them with:
 ```bash
 flutter test tool/icons/render_icons_test.dart
 ```
+
+## Support
+
+Periscope is free and open source, and always will be. No paid tier, nothing behind a donation, no telemetry. It's built and maintained by one person.
+
+**The current goal is a Mac.** Building Periscope for macOS or iOS needs one, and so does testing on an iPhone. The same fund covers Fathom and the Trace apps, which need the same hardware, so it's one goal rather than several. The itemised breakdown is on the [Support page](https://traceapps.github.io/docs/support/).
+
+Helping doesn't have to cost anything: starring the repo, reporting bugs with detail, and translating (see [Translating](#translating)) all count.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support_the_Mac_fund-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/traceapps)
 
 ## License
 
