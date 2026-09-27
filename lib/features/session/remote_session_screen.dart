@@ -187,6 +187,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Files are being dragged over the session from this computer.
   bool _dragging = false;
+
+  /// Where files were just dropped, until the server has taken them and
+  /// they can be pasted there; and how long that may take.
+  Offset? _dropAt;
+  Timer? _dropTimeout;
   Timer? _chromeTimer;
 
   final KnownHosts _certificates = KnownHosts.certificates();
@@ -448,6 +453,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _clipPoll?.cancel();
+    _dropTimeout?.cancel();
     _resizeDebounce?.cancel();
     _reconnectTimer?.cancel();
     _stableTimer?.cancel();
@@ -997,6 +1003,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (os != null) {
           unawaited(saveHostOs(AppScope.of(context), _host, os));
         }
+      case rust.BridgeEvent_FilesOffered(:final ok):
+        _filesOffered(ok);
       case rust.BridgeEvent_FilesSupported(:final supported):
         setState(() => _filesSupported = supported);
       case rust.BridgeEvent_RemoteFiles(:final files):
@@ -1816,7 +1824,46 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (id == null || paths.isEmpty || !_canDropFiles) return;
     debugPrint('FILES offering ${paths.length} dropped');
     rdp.offerRdpFiles(textureId: id, paths: paths);
-    _readyToPaste(ScaffoldMessenger.of(context), context.l10n, paths.length);
+    // Pasted where they were dropped once the server has the list (see
+    // [_filesOffered]); a server that doesn't say so leaves it to the user.
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    _dropAt = details.localPosition;
+    _dropTimeout?.cancel();
+    _dropTimeout = Timer(const Duration(seconds: 4), () {
+      if (_dropAt == null) return;
+      _dropAt = null;
+      debugPrint('FILES dropped: no word from the server; asking to paste');
+      _readyToPaste(messenger, l, paths.length);
+    });
+  }
+
+  /// The server has the files just offered. Dropped ones are pasted where
+  /// they were dropped, as a drop into a folder would: a click there gives
+  /// that window the focus (the same click the user would make), then
+  /// Ctrl+V. RDP has no drag and drop of its own, so this is how a drop
+  /// lands in the folder under it.
+  void _filesOffered(bool ok) {
+    final at = _dropAt;
+    _dropAt = null;
+    _dropTimeout?.cancel();
+    final input = _input;
+    if (at == null || input == null || !mounted) return;
+    if (!ok) {
+      debugPrint('FILES dropped: the server refused the list');
+      _readyToPaste(ScaffoldMessenger.of(context), context.l10n, 1);
+      return;
+    }
+    debugPrint('FILES dropped: pasting at $at');
+    input
+      ..moveTo(_viewport.toRemote(at))
+      ..click(_maskFor(kPrimaryMouseButton));
+    // A moment for the click to move the focus before the paste.
+    Future<void>.delayed(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      final v = RemoteKey.forShortcutChar('v');
+      if (v != null) _sendChord(const <RemoteKey>[RemoteKey.control], v);
+    });
   }
 
   /// Types [text], turning line breaks and tabs into their keys so multi-line

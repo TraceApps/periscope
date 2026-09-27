@@ -1618,7 +1618,7 @@
   "windowClose": "Close",
   "fileDropSend": "Drop to send to {host}",
   "@fileDropSend": {"placeholders": {"host": {"type": "String"}}},
-  "fileDropHint": "They go on the remote's clipboard, ready to paste",
+  "fileDropHint": "They're pasted where you drop them, in the folder or on the desktop",
   "fileDropUnsupported": "This server can't take files",
   "settingsSupport": "Support Development",
   "settingsSupportSubtitle": "Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.",

@@ -1142,6 +1142,17 @@ fn files_offered_here_are_pasted_on_the_server() {
             local.to_string_lossy().into_owned(),
         ]))
         .unwrap();
+    // The server says it has the list, which is when a paste there works.
+    assert!(
+        wait_for(Duration::from_secs(10), || client
+            .updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u == "Files(Offered(true))")),
+        "the server never took the list; updates: {:?}",
+        client.updates.lock().unwrap()
+    );
     let received = server.clipboard.received_files.clone();
     assert!(
         wait_for(Duration::from_secs(10), || !received

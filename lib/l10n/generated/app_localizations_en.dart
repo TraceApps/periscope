@@ -3372,7 +3372,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDropHint =>
-      'They go on the remote\'s clipboard, ready to paste';
+      'They\'re pasted where you drop them, in the folder or on the desktop';
 
   @override
   String get fileDropUnsupported => 'This server can\'t take files';

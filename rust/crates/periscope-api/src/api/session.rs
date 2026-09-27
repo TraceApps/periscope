@@ -243,6 +243,11 @@ pub enum BridgeEvent {
     RemoteFilesHere {
         paths: Vec<String>,
     },
+    /// The server took (or refused) the files just offered, so a paste
+    /// there now gets them.
+    FilesOffered {
+        ok: bool,
+    },
     /// How a clipboard file transfer is going.
     FileTransfer {
         progress: BridgeTransfer,

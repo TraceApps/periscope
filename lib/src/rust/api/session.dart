@@ -139,6 +139,11 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.remoteFilesHere({required List<String> paths}) =
       BridgeEvent_RemoteFilesHere;
 
+  /// The server took (or refused) the files just offered, so a paste
+  /// there now gets them.
+  const factory BridgeEvent.filesOffered({required bool ok}) =
+      BridgeEvent_FilesOffered;
+
   /// How a clipboard file transfer is going.
   const factory BridgeEvent.fileTransfer({required BridgeTransfer progress}) =
       BridgeEvent_FileTransfer;

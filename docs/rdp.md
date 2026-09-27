@@ -70,8 +70,8 @@ With Windows, **files copy and paste like text**:
   card offers to **Save** them: on a phone to **Downloads** (folders
   included), on a computer to Periscope's folder in Downloads.
 - **To the remote**: on a Linux or Windows computer, copy files or folders
-  in your file manager, or drag them onto the session, then paste in
-  Explorer. Anywhere, **Send Files** in the session menu picks files; paste
+  in your file manager and paste in Explorer, or drag them onto the session
+  and they're pasted where you drop them. Anywhere, **Send Files** in the session menu picks files; paste
   them in Explorer, or tap **Paste Now** to send Ctrl+V.
 
 KDE's krdp shares text only. See [Files](files.md) for the other ways,

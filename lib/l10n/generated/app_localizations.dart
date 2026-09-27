@@ -5683,7 +5683,7 @@ abstract class AppLocalizations {
   /// No description provided for @fileDropHint.
   ///
   /// In en, this message translates to:
-  /// **'They go on the remote\'s clipboard, ready to paste'**
+  /// **'They\'re pasted where you drop them, in the folder or on the desktop'**
   String get fileDropHint;
 
   /// No description provided for @fileDropUnsupported.

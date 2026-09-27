@@ -52,6 +52,9 @@ pub enum FileClipEvent {
     /// paths in a folder that reads them from the remote as they're read
     /// (Linux). Follows [`FileClipEvent::RemoteFiles`] for the same copy.
     LocalCopy(Vec<String>),
+    /// The server took (true) or refused the files just offered: once it
+    /// has, a paste there gets them.
+    Offered(bool),
 }
 
 /// State shared between the backend and the session loop.
@@ -69,6 +72,8 @@ pub(crate) struct ClipShared {
     download: Option<Download>,
     upload: Option<Upload>,
     last_progress: Option<Instant>,
+    /// Files were offered and the server hasn't answered the list yet.
+    offer_pending: bool,
     /// Where the remote's copies can be pasted from here, mounted at the
     /// first one; `vfs_failed` once mounting has failed (no FUSE here).
     #[cfg(target_os = "linux")]
@@ -137,6 +142,7 @@ impl ClipShared {
         // The server now pastes files, not the text offered before.
         self.local = None;
         self.upload = Some(upload);
+        self.offer_pending = true;
         self.actions.push_back(ClipAction::OfferFiles(descriptors));
     }
 
@@ -305,6 +311,13 @@ impl CliprdrBackend for SessionClipboard {
     }
 
     fn on_ready(&mut self) {}
+
+    fn on_format_list_response(&mut self, ok: bool) {
+        let mut shared = self.shared.lock().unwrap();
+        if std::mem::take(&mut shared.offer_pending) {
+            shared.file_events.push_back(FileClipEvent::Offered(ok));
+        }
+    }
 
     fn on_request_format_list(&mut self) {
         self.push(ClipAction::Advertise);

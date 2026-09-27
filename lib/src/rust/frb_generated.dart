@@ -1572,10 +1572,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           paths: dco_decode_list_String(raw[1]),
         );
       case 19:
+        return BridgeEvent_FilesOffered(ok: dco_decode_bool(raw[1]));
+      case 20:
         return BridgeEvent_FileTransfer(
           progress: dco_decode_box_autoadd_bridge_transfer(raw[1]),
         );
-      case 20:
+      case 21:
         return BridgeEvent_Certificate(
           sha256: dco_decode_String(raw[1]),
           subject: dco_decode_String(raw[2]),
@@ -1995,9 +1997,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_paths = sse_decode_list_String(deserializer);
         return BridgeEvent_RemoteFilesHere(paths: var_paths);
       case 19:
+        var var_ok = sse_decode_bool(deserializer);
+        return BridgeEvent_FilesOffered(ok: var_ok);
+      case 20:
         var var_progress = sse_decode_box_autoadd_bridge_transfer(deserializer);
         return BridgeEvent_FileTransfer(progress: var_progress);
-      case 20:
+      case 21:
         var var_sha256 = sse_decode_String(deserializer);
         var var_subject = sse_decode_String(deserializer);
         var var_issuer = sse_decode_String(deserializer);
@@ -2521,8 +2526,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_RemoteFilesHere(paths: final paths):
         sse_encode_i_32(18, serializer);
         sse_encode_list_String(paths, serializer);
-      case BridgeEvent_FileTransfer(progress: final progress):
+      case BridgeEvent_FilesOffered(ok: final ok):
         sse_encode_i_32(19, serializer);
+        sse_encode_bool(ok, serializer);
+      case BridgeEvent_FileTransfer(progress: final progress):
+        sse_encode_i_32(20, serializer);
         sse_encode_box_autoadd_bridge_transfer(progress, serializer);
       case BridgeEvent_Certificate(
         sha256: final sha256,
@@ -2531,7 +2539,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         notAfter: final notAfter,
         previous: final previous,
       ):
-        sse_encode_i_32(20, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_String(sha256, serializer);
         sse_encode_String(subject, serializer);
         sse_encode_String(issuer, serializer);
