@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- Leaving a remote desktop with the keyboard (Alt+Tab to another window, switching tabs) left keys such as Alt held down on the remote. They're let go of now.
+- A remote desktop's Num Lock or Caps Lock could flip on the first key typed after connecting.
 - A password or passphrase prompt could briefly use its text field after closing, which showed an error in debug builds.
 
 ### Security

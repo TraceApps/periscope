@@ -154,6 +154,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// their release doesn't reach the remote without it.
   final Set<PhysicalKeyboardKey> _swallowUp = <PhysicalKeyboardKey>{};
 
+  /// Keys sent down and not yet up, to let go of on the remote when the
+  /// session loses the keyboard: Alt+Tab to another window here takes the
+  /// Alt release with it, and the remote would otherwise keep Alt held.
+  final Map<PhysicalKeyboardKey, LogicalKeyboardKey> _heldKeys =
+      <PhysicalKeyboardKey, LogicalKeyboardKey>{};
+
   /// Where connecting has got to, while there is no picture.
   SessionStage _pendingStage = SessionStage.connecting;
 
@@ -288,12 +294,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     HardwareKeyboardState.instance.addListener(_onHardwareKeyboard);
     _imeFocus.addListener(() => setState(() {}));
     _focus.addListener(_updateKeyCapture);
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _releaseHeldKeys();
+    });
     FullScreen.instance.addListener(_updateKeyCapture);
     _lifecycle = AppLifecycleListener(
       onResume: _checkClipboard,
-      onStateChange: (_) {
+      onStateChange: (state) {
         _updateClipboardPolling();
         _updateKeyCapture();
+        if (state != AppLifecycleState.resumed) _releaseHeldKeys();
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
@@ -1364,6 +1374,26 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// repeats from a new press.
   final Set<String> _capturedDown = <String>{};
 
+  static final Set<LogicalKeyboardKey> _lockKeys = <LogicalKeyboardKey>{
+    LogicalKeyboardKey.numLock,
+    LogicalKeyboardKey.capsLock,
+    LogicalKeyboardKey.scrollLock,
+  };
+
+  /// Lets go on the remote of every key still held there; see [_heldKeys].
+  void _releaseHeldKeys() {
+    final input = _input;
+    if (input == null || _heldKeys.isEmpty) return;
+    final now = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch);
+    for (final MapEntry(key: physical, value: logical) in _heldKeys.entries) {
+      _logInput('release ${physical.debugName} (keyboard left the session)');
+      input.keyEvent(
+        KeyUpEvent(physicalKey: physical, logicalKey: logical, timeStamp: now),
+      );
+    }
+    _heldKeys.clear();
+  }
+
   /// Ctrl+Alt+Home: the system keys go back to this computer until the
   /// remote desktop is clicked again.
   void _giveKeysBack() {
@@ -1401,8 +1431,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         return KeyEventResult.handled;
       }
     }
+    // Flutter makes up lock-key presses to match this keyboard's Num Lock
+    // and Caps Lock as it finds them; sent on, each would flip the remote's.
+    if (event.synthesized && _lockKeys.contains(event.logicalKey)) {
+      return KeyEventResult.ignored;
+    }
     _logInput('key ${_describe(event)}');
     final handled = input.keyEvent(event);
+    if (handled && event is KeyDownEvent) {
+      _heldKeys[event.physicalKey] = event.logicalKey;
+    } else if (event is KeyUpEvent) {
+      _heldKeys.remove(event.physicalKey);
+    }
     if (handled && event is KeyDownEvent && !_isModifier(event.logicalKey)) {
       _latch.consumeOnce();
     }
