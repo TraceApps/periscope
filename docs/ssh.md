@@ -20,6 +20,12 @@ The first time you connect, Periscope shows the server's host key fingerprint
 to check and trust. A changed key is flagged loudly. Trusted keys are under
 **Settings > Security**.
 
+## Verification codes
+
+A server that asks for more at sign-in, such as a code from an authenticator
+app or Duo, gets a prompt for it. Where it asks for the password that way,
+the saved one is used, so only the code is left to type.
+
 ## Forwarding your keys (agent forwarding)
 
 Turn on **Forward SSH Agent** in an SSH host's settings to lend it your

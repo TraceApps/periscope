@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/sign_in_prompt.dart';
 import '../../core/platform/full_screen_button.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
@@ -264,6 +265,9 @@ class _SshScreenState extends State<SshScreen> {
 
     final result = await _ssh.connect(
       via: jump,
+      onPrompt: (request) async => mounted
+          ? promptSignIn(context, host: host.label, request: request)
+          : null,
       host: host.address,
       port: host.port,
       username: username,

@@ -5,6 +5,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/net_errors.dart';
+import '../../core/widgets/sign_in_prompt.dart';
 import 'known_hosts.dart';
 import '../../l10n/l10n.dart';
 
@@ -86,10 +87,12 @@ class SshClientService {
     List<SSHKeyPair>? identities,
     SSHAgentHandler? agent,
     SSHClient? via,
+    SignInPrompter? onPrompt,
     int columns = 80,
     int rows = 24,
   }) async {
     final opened = await openClient(
+      onPrompt: onPrompt,
       host: host,
       port: port,
       username: username,
@@ -156,6 +159,7 @@ class SshClientService {
     List<SSHKeyPair>? identities,
     SSHAgentHandler? agent,
     SSHClient? via,
+    SignInPrompter? onPrompt,
   }) async {
     await knownHosts.load();
     final endpoint = '$host:$port';
@@ -168,6 +172,9 @@ class SshClientService {
 
     String? seenFingerprint;
     var rejected = false;
+    // The saved password answers a password prompt once; asked again, it
+    // was wrong, and the user is asked instead.
+    var passwordOffered = false;
 
     SSHClient? client;
     try {
@@ -193,6 +200,19 @@ class SshClientService {
         // MaxAuthTries count against the user.
         onPasswordRequest: () =>
             (password == null || password.isEmpty) ? null : password,
+        // Keyboard-interactive: a server's own questions, a verification
+        // code, or its way of asking for the password.
+        onUserInfoRequest: (request) async {
+          if (request.prompts.isEmpty) return const <String>[];
+          if (!passwordOffered) {
+            final answers = answerWithPassword(request, password);
+            if (answers != null) {
+              passwordOffered = true;
+              return answers;
+            }
+          }
+          return onPrompt?.call(request);
+        },
         onVerifyHostKey: (type, fingerprint) {
           // dartssh2 hands over the OpenSSH-style fingerprint as UTF-8 bytes
           // of `SHA256:<base64>`, not a String.
@@ -240,6 +260,24 @@ class SshClientService {
       return SshFailed(describeNetworkError(e, host, port, tr) ?? e.toString());
     }
   }
+}
+
+/// Asks the user what an SSH server's sign-in prompts want; null cancels.
+typedef SignInPrompter = Future<List<String>?> Function(
+  SSHUserInfoRequest request,
+);
+
+/// The saved [password] as the answer to [request], when the request is
+/// only a hidden prompt for a password (the way many servers ask for it
+/// over keyboard-interactive); null for anything else, a code included.
+List<String>? answerWithPassword(SSHUserInfoRequest request, String? password) {
+  if (password == null || password.isEmpty) return null;
+  if (request.prompts.length != 1) return null;
+  final p = request.prompts.single;
+  if (p.echo) return null;
+  final text = p.promptText.toLowerCase();
+  if (!text.contains('password') || isCodePrompt(text)) return null;
+  return <String>[password];
 }
 
 /// Decodes shell output without throwing on partial sequences, which happen

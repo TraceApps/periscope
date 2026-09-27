@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/widgets/password_prompt.dart';
+import '../../core/widgets/sign_in_prompt.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../hosts/model/host.dart';
 import 'known_hosts.dart';
@@ -111,6 +112,9 @@ Future<SSHClient?> _signIn(
       password: password,
       identities: identities,
       via: via,
+      onPrompt: (request) async => context.mounted
+          ? promptSignIn(context, host: host.label, request: request)
+          : null,
     );
     if (!context.mounted) {
       if (result is SshClientOpen) result.client.close();

@@ -3525,4 +3525,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String importThrough(String host) {
     return 'Connects through $host';
   }
+
+  @override
+  String get sshSignIn => 'Sign In';
+
+  @override
+  String sshSignInTo(String host) {
+    return 'Sign In to $host';
+  }
 }

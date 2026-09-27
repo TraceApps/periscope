@@ -5943,6 +5943,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connects through {host}'**
   String importThrough(String host);
+
+  /// No description provided for @sshSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get sshSignIn;
+
+  /// No description provided for @sshSignInTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to {host}'**
+  String sshSignInTo(String host);
 }
 
 class _AppLocalizationsDelegate

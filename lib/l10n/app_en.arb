@@ -1669,5 +1669,8 @@
   "@sshJumpLoop": {"placeholders": {"host": {"type": "String"}}},
   "sshJumpFailed": "Couldn't reach the host this one connects through.",
   "importThrough": "Connects through {host}",
-  "@importThrough": {"placeholders": {"host": {"type": "String"}}}
+  "@importThrough": {"placeholders": {"host": {"type": "String"}}},
+  "sshSignIn": "Sign In",
+  "sshSignInTo": "Sign In to {host}",
+  "@sshSignInTo": {"placeholders": {"host": {"type": "String"}}}
 }
