@@ -3250,4 +3250,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccentGraphite => 'Graphite';
+
+  @override
+  String get terminalFind => 'Find in Terminal';
+
+  @override
+  String get terminalFindHint => 'Find';
+
+  @override
+  String terminalFindCount(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String get terminalFindNone => 'No Matches';
+
+  @override
+  String get terminalFindMatchCase => 'Match Case';
+
+  @override
+  String get terminalFindOlder => 'Older Match';
+
+  @override
+  String get terminalFindNewer => 'Newer Match';
+
+  @override
+  String get terminalFindClose => 'Close Find';
 }

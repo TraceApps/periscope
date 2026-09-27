@@ -25,6 +25,15 @@ to check and trust. A changed key is flagged loudly. Trusted keys are under
 A bar above the keyboard has Esc, Tab, sticky **Ctrl** and **Alt**, arrows
 and common symbols. It hides itself when a hardware keyboard is connected.
 
+## Finding text
+
+The search button (in the **...** menu on a phone), or **Ctrl+Shift+F** with a
+keyboard, opens a find bar over the terminal. It searches everything the
+terminal still holds, scrollback included, and starts at the newest match.
+**Enter** or the up arrow goes to older matches, **Shift+Enter** or the down
+arrow to newer ones, and **Esc** closes it. Output that arrives while it's open
+is searched too.
+
 ## Snippets
 
 Save commands you type often under **Settings > Terminal > Snippets**, then

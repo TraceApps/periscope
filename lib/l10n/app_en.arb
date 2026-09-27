@@ -1579,5 +1579,14 @@
   "settingsAccentAmber": "Amber",
   "settingsAccentYellow": "Yellow",
   "settingsAccentGreen": "Green",
-  "settingsAccentGraphite": "Graphite"
+  "settingsAccentGraphite": "Graphite",
+  "terminalFind": "Find in Terminal",
+  "terminalFindHint": "Find",
+  "terminalFindCount": "{current} of {total}",
+  "@terminalFindCount": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+  "terminalFindNone": "No Matches",
+  "terminalFindMatchCase": "Match Case",
+  "terminalFindOlder": "Older Match",
+  "terminalFindNewer": "Newer Match",
+  "terminalFindClose": "Close Find"
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.0-dev05] - 2026-09-27
+
+**Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.
+
+### Added
+
+- **Find in the terminal:** search an SSH terminal's output, scrollback included, from the search button or Ctrl+Shift+F. Enter goes to older matches and Shift+Enter to newer ones.
+
+### Security
+
+- No security changes in this release.
+
 ## [1.0.0-dev04] - 2026-09-26
 
 **Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.

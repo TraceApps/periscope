@@ -5493,6 +5493,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Graphite'**
   String get settingsAccentGraphite;
+
+  /// No description provided for @terminalFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in Terminal'**
+  String get terminalFind;
+
+  /// No description provided for @terminalFindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get terminalFindHint;
+
+  /// No description provided for @terminalFindCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String terminalFindCount(int current, int total);
+
+  /// No description provided for @terminalFindNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No Matches'**
+  String get terminalFindNone;
+
+  /// No description provided for @terminalFindMatchCase.
+  ///
+  /// In en, this message translates to:
+  /// **'Match Case'**
+  String get terminalFindMatchCase;
+
+  /// No description provided for @terminalFindOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Older Match'**
+  String get terminalFindOlder;
+
+  /// No description provided for @terminalFindNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer Match'**
+  String get terminalFindNewer;
+
+  /// No description provided for @terminalFindClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Find'**
+  String get terminalFindClose;
 }
 
 class _AppLocalizationsDelegate

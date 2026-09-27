@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
 import '../../app/app_scope.dart';
@@ -24,6 +25,8 @@ import '../hosts/os_detection.dart';
 import '../wake/mac_lookup.dart';
 import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
+import 'terminal_search.dart';
+import 'terminal_search_bar.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../previews/preview_store.dart';
@@ -87,6 +90,23 @@ class _SshScreenState extends State<SshScreen> {
   /// there.
   String? _folder;
 
+  // Find in the terminal: the bar, what it looks for, and where the view is
+  // scrolled to show the current match.
+  late final TerminalSearch _search = TerminalSearch(
+    terminal: _terminal,
+    controller: _controller,
+  )..addListener(_revealMatch);
+  bool _searchOpen = false;
+  final TextEditingController _searchField = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  final FocusNode _terminalFocus = FocusNode();
+  final GlobalKey<TerminalViewState> _terminalKey =
+      GlobalKey<TerminalViewState>();
+  final ScrollController _scroll = ScrollController();
+  Timer? _searchRefresh;
+  TerminalMatch? _revealed;
+  TerminalTheme? _searchTheme;
+
   @override
   void initState() {
     super.initState();
@@ -119,6 +139,12 @@ class _SshScreenState extends State<SshScreen> {
   void dispose() {
     if (_connected) _savePreview();
     _previewTimer?.cancel();
+    _searchRefresh?.cancel();
+    _search.dispose();
+    _searchField.dispose();
+    _searchFocus.dispose();
+    _terminalFocus.dispose();
+    _scroll.dispose();
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
     _shell?.close();
@@ -329,6 +355,7 @@ class _SshScreenState extends State<SshScreen> {
     _stdoutSub = shell.stdout.listen((data) {
       _terminal.write(terminalDecoder.convert(data));
       _schedulePreview();
+      _scheduleSearchRefresh();
     });
     _stderrSub = shell.stderr.listen(
       (data) => _terminal.write(terminalDecoder.convert(data)),
@@ -341,6 +368,67 @@ class _SshScreenState extends State<SshScreen> {
         _state = tr.sshClosed;
       });
     });
+  }
+
+  /// Opens the find bar, with what was last looked for selected so typing
+  /// replaces it.
+  void _openSearch() {
+    setState(() => _searchOpen = true);
+    _searchField.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _searchField.text.length,
+    );
+    if (_searchField.text.isNotEmpty) _search.search(_searchField.text);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _searchFocus.requestFocus(),
+    );
+  }
+
+  void _closeSearch() {
+    _searchRefresh?.cancel();
+    _search.clear();
+    _revealed = null;
+    setState(() => _searchOpen = false);
+    _terminalFocus.requestFocus();
+  }
+
+  /// Output arriving while the bar is open is searched too, once it pauses.
+  void _scheduleSearchRefresh() {
+    if (!_searchOpen || _search.query.isEmpty) return;
+    _searchRefresh?.cancel();
+    _searchRefresh = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && _searchOpen) _search.refresh();
+    });
+  }
+
+  /// Scrolls the current match into the middle of the view, when it moves.
+  void _revealMatch() {
+    final match = _search.currentMatch;
+    if (match == null || match == _revealed) return;
+    _revealed = match;
+    final view = _terminalKey.currentState;
+    if (view == null || !_scroll.hasClients) return;
+    final line = view.renderTerminal.lineHeight;
+    final position = _scroll.position;
+    final target = (match.startY * line - position.viewportDimension / 2).clamp(
+      0.0,
+      position.maxScrollExtent,
+    );
+    _scroll.jumpTo(target);
+  }
+
+  /// Ctrl+Shift+F finds, as in desktop terminals (Ctrl+F belongs to the
+  /// shell); anything else is the terminal's.
+  KeyEventResult _terminalKeys(FocusNode _, KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyF &&
+        HardwareKeyboard.instance.isControlPressed &&
+        HardwareKeyboard.instance.isShiftPressed &&
+        !HardwareKeyboard.instance.isAltPressed) {
+      _openSearch();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   /// Sends a snippet as if typed, whatever Ctrl or Alt is held.
@@ -375,6 +463,15 @@ class _SshScreenState extends State<SshScreen> {
       accent: PsColors.of(context).accent,
     );
     final c = PsColors.of(context);
+    // The theme is made afresh on every build; repaint the highlights only
+    // when its search colors actually change.
+    final was = _searchTheme;
+    if (was == null ||
+        was.searchHitBackground != colors.searchHitBackground ||
+        was.searchHitBackgroundCurrent != colors.searchHitBackgroundCurrent) {
+      _searchTheme = colors;
+      _search.setColors(colors);
+    }
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
@@ -420,6 +517,7 @@ class _SshScreenState extends State<SshScreen> {
               icon: const Icon(Icons.more_vert),
               onSelected: (action) => action(),
               itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+                _menuItem(_openSearch, Icons.search, context.l10n.terminalFind),
                 if (AppScope.of(context).snippets != null)
                   _menuItem(
                     _openSnippets,
@@ -444,6 +542,11 @@ class _SshScreenState extends State<SshScreen> {
               ],
             )
           else ...<Widget>[
+            IconButton(
+              tooltip: context.l10n.terminalFind,
+              icon: const Icon(Icons.search),
+              onPressed: _openSearch,
+            ),
             if (AppScope.of(context).snippets != null)
               IconButton(
                 tooltip: context.l10n.snippetsTitle,
@@ -480,18 +583,57 @@ class _SshScreenState extends State<SshScreen> {
           },
           child: _failure != null
               ? _FailureCard(message: _failure!, onRetry: () => _connect())
-              : TerminalView(
-                  _terminal,
-                  controller: _controller,
-                  autofocus: true,
-                  theme: colors,
-                  textStyle: TerminalStyle(
-                    fontSize: settings.terminalFontSize,
-                    fontFamily: monoFont,
-                    fontFamilyFallback: const <String>['monospace'],
-                  ),
-                  backgroundOpacity: 1,
-                  padding: const EdgeInsets.all(Tk.s3),
+              : Stack(
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: TerminalView(
+                        _terminal,
+                        key: _terminalKey,
+                        controller: _controller,
+                        scrollController: _scroll,
+                        focusNode: _terminalFocus,
+                        autofocus: true,
+                        onKeyEvent: _terminalKeys,
+                        theme: colors,
+                        textStyle: TerminalStyle(
+                          fontSize: settings.terminalFontSize,
+                          fontFamily: monoFont,
+                          fontFamilyFallback: const <String>['monospace'],
+                        ),
+                        backgroundOpacity: 1,
+                        // While finding, the view makes room at the top for
+                        // the bar, so no line hides under it, without
+                        // telling the remote shell it got smaller: that
+                        // would reflow what is being searched (and a phone's
+                        // keyboard coming up for the find field would too).
+                        autoResize: !_searchOpen,
+                        padding: EdgeInsets.fromLTRB(
+                          Tk.s3,
+                          _searchOpen ? _findBarSpace : Tk.s3,
+                          Tk.s3,
+                          Tk.s3,
+                        ),
+                      ),
+                    ),
+                    if (_searchOpen)
+                      Positioned(
+                        top: Tk.s2,
+                        left: Tk.s2,
+                        right: Tk.s2,
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: TerminalSearchBar(
+                              search: _search,
+                              field: _searchField,
+                              focusNode: _searchFocus,
+                              onClose: _closeSearch,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
         ),
       ),
@@ -507,6 +649,10 @@ class _SshScreenState extends State<SshScreen> {
     );
   }
 }
+
+/// Room at the top of the terminal for the find bar: its height and the
+/// gap above it.
+const double _findBarSpace = 64;
 
 /// Why the terminal could not connect, and a way to try again.
 class _FailureCard extends StatelessWidget {
