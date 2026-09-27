@@ -177,12 +177,18 @@ enum Device {
   phone(Size(412, 892), 2.625),
   // A Pixel Fold's inner screen, unfolded.
   fold(Size(841, 701), 2.625),
-  desktop(Size(1280, 800), 1.5);
+  desktop(Size(1280, 800), 1.5),
+  // A maximized window on a 1080p monitor, for layouts that should use the
+  // room. Only the shots that care about it.
+  wide(Size(1920, 1040), 1.0);
 
   const Device(this.logical, this.dpr);
 
   final Size logical;
   final double dpr;
+
+  /// The usual three.
+  static const List<Device> common = <Device>[phone, fold, desktop];
 }
 
 Future<void> shot(

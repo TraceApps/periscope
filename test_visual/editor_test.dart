@@ -6,7 +6,7 @@ import 'harness.dart';
 
 void main() {
   setUpAll(loadFonts);
-  for (final device in Device.values) {
+  for (final device in Device.common) {
     testWidgets('editor ${device.name}', (tester) async {
       final scope = (await tester.runAsync(seededScope))!;
       await shot(

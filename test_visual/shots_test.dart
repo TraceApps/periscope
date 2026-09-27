@@ -12,7 +12,19 @@ import 'harness.dart';
 void main() {
   setUpAll(loadFonts);
 
-  for (final device in Device.values) {
+  // The grid uses a wide window rather than leaving its sides empty.
+  testWidgets('hosts wide', (tester) async {
+    final scope = (await tester.runAsync(seededScope))!;
+    await shot(
+      tester,
+      'hosts',
+      const AppShell(),
+      scope: scope,
+      device: Device.wide,
+    );
+  });
+
+  for (final device in Device.common) {
     for (final brightness in Brightness.values) {
       testWidgets('hosts ${device.name} ${brightness.name}', (tester) async {
         final scope = (await tester.runAsync(seededScope))!;

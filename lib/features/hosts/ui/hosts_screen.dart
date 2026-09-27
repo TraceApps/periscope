@@ -655,8 +655,9 @@ class _HostsScreenState extends State<HostsScreen> {
                 final pad = wide ? Tk.s6 : Tk.s4;
                 final grid = _useGrid(width);
                 final showPreviews = scope.settings.showPreviews;
-                final inner =
-                    math.min(width, Tk.maxContentWidth + 2 * Tk.s6) - 2 * pad;
+                final maxWidth =
+                    (grid ? Tk.maxGridWidth : Tk.maxContentWidth) + 2 * Tk.s6;
+                final inner = math.min(width, maxWidth) - 2 * pad;
                 // Cards from 260 wide: two across an unfolded foldable,
                 // three or four on a tablet.
                 final columns = math.max(
@@ -690,9 +691,7 @@ class _HostsScreenState extends State<HostsScreen> {
                   onRefresh: _refresh,
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: Tk.maxContentWidth + 2 * Tk.s6,
-                      ),
+                      constraints: BoxConstraints(maxWidth: maxWidth),
                       child: CustomScrollView(
                         slivers: <Widget>[
                           SliverPadding(

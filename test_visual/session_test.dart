@@ -49,7 +49,7 @@ Future<void> _render(
 void main() {
   setUpAll(loadFonts);
 
-  for (final device in Device.values) {
+  for (final device in Device.common) {
     testWidgets('connecting ${device.name}', (tester) async {
       final png = (await tester.runAsync(
         () => PreviewStore.encodePng(320, 180, fakeDesktop(320, 180, 215)),
