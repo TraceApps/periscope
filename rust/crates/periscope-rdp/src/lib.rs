@@ -763,6 +763,7 @@ where
     // this tracks the image rather than trusting the negotiated value.
     let mut presented_size = (width, height);
     let mut meter = Meter::new();
+    let mut last_netchar = std::time::Instant::now() - std::time::Duration::from_secs(5);
     // For Diagnostics: the time spent handing pictures to the screen.
     let (mut drawn, mut draws) = (Duration::ZERO, 0u32);
 
@@ -1110,6 +1111,21 @@ where
                 }
                 ActiveStageOutput::PointerBitmap(pointer) => {
                     on_update(RdpUpdate::Cursor(cursor_from_pointer(&pointer)));
+                }
+                ActiveStageOutput::AutoDetect(
+                    ironrdp_pdu::rdp::autodetect::AutoDetectRequest::NetworkCharacteristicsResult {
+                        base_rtt_ms,
+                        average_rtt_ms,
+                        ..
+                    },
+                ) if last_netchar.elapsed() >= std::time::Duration::from_secs(5) => {
+                    // The round trip as the server measures it, which is
+                    // what krdp paces its frames by. For Diagnostics, every
+                    // few seconds.
+                    last_netchar = std::time::Instant::now();
+                    tracing::info!(
+                        "server-measured round trip: average {average_rtt_ms} ms, lowest {base_rtt_ms:?} ms"
+                    );
                 }
                 _ => {}
             }
