@@ -84,6 +84,7 @@ class SshClientService {
     required KnownHosts knownHosts,
     String? password,
     List<SSHKeyPair>? identities,
+    SSHAgentHandler? agent,
     int columns = 80,
     int rows = 24,
   }) async {
@@ -94,6 +95,7 @@ class SshClientService {
       knownHosts: knownHosts,
       password: password,
       identities: identities,
+      agent: agent,
     );
     if (opened is! SshClientOpen) return opened;
     try {
@@ -139,7 +141,8 @@ class SshClientService {
     }
   }
 
-  /// Connects and authenticates without opening a shell.
+  /// Connects and authenticates without opening a shell. With [agent],
+  /// sessions opened on the client ask the server to forward it.
   Future<SshConnectResult> openClient({
     required String host,
     required int port,
@@ -147,6 +150,7 @@ class SshClientService {
     required KnownHosts knownHosts,
     String? password,
     List<SSHKeyPair>? identities,
+    SSHAgentHandler? agent,
   }) async {
     await knownHosts.load();
     final endpoint = '$host:$port';
@@ -174,6 +178,7 @@ class SshClientService {
         // Keys are tried first; the server moves on to password only if it
         // declines them all.
         identities: identities,
+        agentHandler: agent,
         // With no password to offer, decline rather than send an empty one:
         // an empty attempt is still a failed login, which fail2ban and
         // MaxAuthTries count against the user.

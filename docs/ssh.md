@@ -20,6 +20,19 @@ The first time you connect, Periscope shows the server's host key fingerprint
 to check and trust. A changed key is flagged loudly. Trusted keys are under
 **Settings > Security**.
 
+## Forwarding your keys (agent forwarding)
+
+Turn on **Forward SSH Agent** in an SSH host's settings to lend it your
+Periscope keys while you're connected, as `ssh -A` does. Programs there, such
+as `git pull` from GitHub or `ssh` to the next machine, can then sign in with
+your keys, but the keys themselves never leave this device. `ssh-add -l` on
+the host lists them by their names in Periscope, and each time the host signs
+with one, a note says which.
+
+Only turn it on for machines you trust: while you're connected, anyone with
+admin rights there can use your keys (though not copy them). It's off unless
+you turn it on.
+
 ## The key bar
 
 A bar above the keyboard has Esc, Tab, sticky **Ctrl** and **Alt**, arrows

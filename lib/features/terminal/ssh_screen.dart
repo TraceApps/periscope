@@ -17,6 +17,7 @@ import '../files/files_screen.dart';
 import '../sessions/session_manager.dart';
 import 'known_hosts.dart';
 import 'terminal_themes.dart';
+import 'ssh_agent.dart';
 import 'ssh_client_service.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_learning.dart';
@@ -221,6 +222,9 @@ class _SshScreenState extends State<SshScreen> {
     _status(tr.sshConnecting);
     final password = passwordOverride ?? await scope.vault.password(host.id);
     final identities = await scope.keys.identities(host.sshKeyId);
+    final agent = host.forwardAgent
+        ? PeriscopeAgent(await scope.keys.agentKeys(), onSigned: _agentSigned)
+        : null;
     if (!mounted) return;
     if (host.sshKeyId != null && identities == null) {
       // Deleted, or the keychain would not give it up. Say so rather than
@@ -236,6 +240,7 @@ class _SshScreenState extends State<SshScreen> {
       knownHosts: _knownHosts,
       password: password,
       identities: identities,
+      agent: agent,
       columns: _terminal.viewWidth,
       rows: _terminal.viewHeight,
     );
@@ -320,6 +325,23 @@ class _SshScreenState extends State<SshScreen> {
       case SshFailed(message: final m):
         _fail(m);
     }
+  }
+
+  /// When the host signed with a lent key, and which: a note says so, at
+  /// most every few seconds per key, since a git pull can ask more than once.
+  final Map<String, DateTime> _agentNoted = <String, DateTime>{};
+
+  void _agentSigned(String keyName) {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final last = _agentNoted[keyName];
+    if (last != null && now.difference(last) < const Duration(seconds: 5)) {
+      return;
+    }
+    _agentNoted[keyName] = now;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.sshAgentUsed(_host.label, keyName))),
+    );
   }
 
   /// Files, opened at the folder the shell is in: as the shell reported

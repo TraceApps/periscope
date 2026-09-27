@@ -6,6 +6,7 @@
 
 ### Added
 
+- **SSH agent forwarding:** turn on **Forward SSH Agent** for an SSH host to let it sign in onward (git, the next server) with your Periscope keys, which never leave the device. A note says whenever a key is used, and it's off unless turned on.
 - **Find in the terminal:** search an SSH terminal's output, scrollback included, from the search button or Ctrl+Shift+F. Enter goes to older matches and Shift+Enter to newer ones.
 
 ### Security

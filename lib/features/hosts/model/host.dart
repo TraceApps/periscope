@@ -98,6 +98,7 @@ class Host {
     this.favorite = false,
     this.os,
     this.notes,
+    this.forwardAgent = false,
   });
 
   final String id;
@@ -172,6 +173,11 @@ class Host {
   /// the host list, not the keychain, so never a place for passwords.
   final String? notes;
 
+  /// Lends this SSH host Periscope's keys for signing in onward (git, other
+  /// servers), as `ssh -A` does. Off unless turned on, since anyone with
+  /// root there can use the keys while connected.
+  final bool forwardAgent;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -220,6 +226,7 @@ class Host {
     HostOs? os,
     String? notes,
     bool clearNotes = false,
+    bool? forwardAgent,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -258,6 +265,7 @@ class Host {
       favorite: favorite ?? this.favorite,
       os: os ?? this.os,
       notes: clearNotes ? null : (notes ?? this.notes),
+      forwardAgent: forwardAgent ?? this.forwardAgent,
     );
   }
 
@@ -289,6 +297,7 @@ class Host {
     'favorite': favorite,
     'os': os?.toJson(),
     'notes': notes,
+    'forwardAgent': forwardAgent,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -333,6 +342,7 @@ class Host {
       favorite: json['favorite'] as bool? ?? false,
       os: HostOs.fromJson(json['os']),
       notes: json['notes'] as String?,
+      forwardAgent: json['forwardAgent'] as bool? ?? false,
     );
   }
 

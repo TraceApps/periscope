@@ -3276,4 +3276,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get terminalFindClose => 'Close Find';
+
+  @override
+  String sshAgentUsed(String host, String key) {
+    return '$host signed in onward with your key $key.';
+  }
+
+  @override
+  String get editorForwardAgent => 'Forward SSH Agent';
+
+  @override
+  String get editorForwardAgentBody =>
+      'Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you\'re connected, anyone with admin rights there can use them.';
 }

@@ -1588,5 +1588,9 @@
   "terminalFindMatchCase": "Match Case",
   "terminalFindOlder": "Older Match",
   "terminalFindNewer": "Newer Match",
-  "terminalFindClose": "Close Find"
+  "terminalFindClose": "Close Find",
+  "sshAgentUsed": "{host} signed in onward with your key {key}.",
+  "@sshAgentUsed": {"placeholders": {"host": {"type": "String"}, "key": {"type": "String"}}},
+  "editorForwardAgent": "Forward SSH Agent",
+  "editorForwardAgentBody": "Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you're connected, anyone with admin rights there can use them."
 }

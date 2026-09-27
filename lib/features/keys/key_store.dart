@@ -282,4 +282,23 @@ class KeyStore extends ChangeNotifier {
   }
 
   static const int _maxOffered = 5;
+
+  /// Every saved key that can sign, with its name, for an SSH agent lent to
+  /// a host (see ssh_agent.dart). Keys the keychain won't give up are left
+  /// out.
+  Future<List<(String, SSHKeyPair)>> agentKeys() async {
+    final out = <(String, SSHKeyPair)>[];
+    for (final k in _keys) {
+      final pem = await _vault.sshKey(k.id);
+      if (pem == null) continue;
+      try {
+        for (final pair in SSHKeyPair.fromPem(pem)) {
+          out.add((k.label, pair));
+        }
+      } catch (_) {
+        // A key that no longer reads is skipped, not fatal.
+      }
+    }
+    return out;
+  }
 }

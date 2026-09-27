@@ -89,6 +89,7 @@ class _HostEditorState extends State<_HostEditor> {
   bool? _shareClipboard;
   bool? _shareFolder;
   bool? _microphone;
+  bool _forwardAgent = false;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -114,6 +115,7 @@ class _HostEditorState extends State<_HostEditor> {
     _shareClipboard = h?.shareClipboard;
     _shareFolder = h?.shareFolder;
     _microphone = h?.microphone;
+    _forwardAgent = h?.forwardAgent ?? false;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
@@ -204,13 +206,16 @@ class _HostEditorState extends State<_HostEditor> {
         keyboardLayout: keyboardLayout,
       );
       id = created.id;
+      final forwardAgent = _protocol == Protocol.ssh && _forwardAgent;
       if (shareFolder != null ||
           microphone != null ||
           gateway != null ||
           notes != null ||
-          group != null) {
+          group != null ||
+          forwardAgent) {
         await scope.hosts.update(
           created.copyWith(
+            forwardAgent: forwardAgent,
             group: group,
             shareFolder: shareFolder,
             microphone: microphone,
@@ -262,6 +267,7 @@ class _HostEditorState extends State<_HostEditor> {
           clearNotes: notes == null,
           group: group,
           clearGroup: group == null,
+          forwardAgent: _protocol == Protocol.ssh && _forwardAgent,
         ),
       );
     }
@@ -506,6 +512,18 @@ class _HostEditorState extends State<_HostEditor> {
           value: _sshKeyId,
           onChanged: (id) => setState(() => _sshKeyId = id),
         ),
+        // A terminal's own setting; files and power actions never lend it.
+        if (_protocol == Protocol.ssh) ...<Widget>[
+          const SizedBox(height: Tk.s2),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _forwardAgent,
+            onChanged: (v) => setState(() => _forwardAgent = v),
+            title: Text(l.editorForwardAgent),
+            subtitle: Text(l.editorForwardAgentBody),
+            isThreeLine: true,
+          ),
+        ],
       ],
       if (rdp) ...<Widget>[
         const SizedBox(height: Tk.s4),

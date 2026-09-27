@@ -5541,6 +5541,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close Find'**
   String get terminalFindClose;
+
+  /// No description provided for @sshAgentUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} signed in onward with your key {key}.'**
+  String sshAgentUsed(String host, String key);
+
+  /// No description provided for @editorForwardAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward SSH Agent'**
+  String get editorForwardAgent;
+
+  /// No description provided for @editorForwardAgentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you\'re connected, anyone with admin rights there can use them.'**
+  String get editorForwardAgentBody;
 }
 
 class _AppLocalizationsDelegate
