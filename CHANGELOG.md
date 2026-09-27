@@ -20,7 +20,7 @@
 - Smoother remote desktops over Wi-Fi: Periscope answers the server's round-trip checks the moment they arrive, even while a frame is decoding. KDE's krdp sets its frame rate from those checks, and waiting behind a frame made the phone look slower than it is. Color conversion also uses every core.
 - Android phones let their Wi-Fi doze between packets, adding up to half a second to round trips, which cost frame rate and made typing lag. Periscope now keeps Wi-Fi awake while a session is open and Periscope is on screen.
 - A remote desktop could end with an "H.264 decode" error, for example on reconnecting to a KDE monitor quickly. A frame that can't be decoded now shows the last picture, and Periscope asks the server to start the picture over, so it recovers in moments.
-- A connection that signs in but gets no picture now asks the server to restart it, rather than waiting at the last step.
+- A connection that signs in but gets no picture no longer waits at the last step: Periscope asks the server to restart the picture, and if that doesn't help, connects again once by itself.
 - Connected to a server that keeps its own screen size (KDE's krdp), Periscope asked it to resize many times a second for as long as the session lasted.
 
 ### Security

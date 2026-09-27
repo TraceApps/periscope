@@ -88,7 +88,7 @@ impl LinkCounters {
         self.key_frame_wanted.swap(false, Ordering::Relaxed)
     }
 
-    fn codec(&self) -> Option<&'static str> {
+    pub(crate) fn codec(&self) -> Option<&'static str> {
         let n = self.codec.load(Ordering::Relaxed);
         // H.264, and the hardware is doing it.
         if n == 3 && self.hardware.load(Ordering::Relaxed) {

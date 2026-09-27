@@ -50,6 +50,7 @@ import '../hosts/model/host_os.dart';
 import '../hosts/os_detection.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
+import 'first_picture_watch.dart';
 import '../wake/mac_learning.dart';
 import '../../core/net_errors.dart';
 import '../transfer/shared_files_sheet.dart';
@@ -136,6 +137,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// The session has ended, one way or another, and can be reconnected.
   bool _ended = false;
+
+  /// Retries, once, a session that signs in and never gets a picture.
+  final FirstPictureWatch _pictureWatch = FirstPictureWatch();
 
   /// Where connecting has got to, while there is no picture.
   SessionStage _pendingStage = SessionStage.connecting;
@@ -381,6 +385,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _clipPoll?.cancel();
     _resizeDebounce?.cancel();
     _reconnectTimer?.cancel();
+    _pictureWatch.dispose();
     _previewTimer?.cancel();
     _chromeTimer?.cancel();
     _minimapTimer?.cancel();
@@ -406,9 +411,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   String get _endpoint => '${_host.address}:${_host.port}';
 
+  /// Signed in, but still no picture after the session's own nudges and
+  /// its request to restart the picture: connect again, as the user would.
+  void _noPicture() {
+    if (!mounted || _hasFrame || _ended) return;
+    debugPrint('SESSIONSTATUS no picture after signing in; connecting again');
+    _reconnect();
+  }
+
   /// Ends the current session and releases its texture.
   void _teardown() {
     _connectGeneration++;
+    _pictureWatch.cancel();
     // Let go of latched modifiers before the session goes, or a reconnect
     // would find Ctrl still held on the remote.
     _latch.sender = null;
@@ -834,6 +848,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _pendingStage = SessionStage.signingIn;
         _setStatus(tr.sessionStatusAuthenticating);
       case rust.BridgeEvent_Connected(:final width, :final height):
+        _pictureWatch.signedIn(_noPicture);
         setState(() {
           _pendingStage = SessionStage.firstPicture;
           _status = tr.sshConnected;
@@ -842,6 +857,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         unawaited(AppScope.of(context).hosts.markConnected(_host.id));
         unawaited(_learnMac());
       case rust.BridgeEvent_FirstFrame():
+        _pictureWatch.picture();
         // Only now is there anything to look at. Connected on its own is not
         // enough, which the Phase 0 spike demonstrated the hard way.
         _retryAfterTrust = false;

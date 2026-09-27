@@ -860,9 +860,15 @@ where
             }
             let x = (width / 2).saturating_add((nudges % 2) as u16);
             let y = height / 2;
+            // What has come so far says which side stalled: nothing at all,
+            // no surface (the server's capture never started), or updates
+            // that didn't make a picture.
             tracing::info!(
-                "no picture after {:?}; nudging the pointer",
-                started.elapsed()
+                "no picture after {:?}; nudging the pointer (so far: {} KB, surface {:?}, codec {:?})",
+                started.elapsed(),
+                counters.bytes.load(std::sync::atomic::Ordering::Relaxed) / 1024,
+                counters.surface(),
+                counters.codec()
             );
             let events = input_db.apply([ironrdp::input::Operation::MouseMove(
                 ironrdp::input::MousePosition { x, y },
