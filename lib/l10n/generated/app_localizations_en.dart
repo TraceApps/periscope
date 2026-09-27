@@ -279,7 +279,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'App lock, SSH keys and trusted servers';
 
   @override
-  String get settingsAboutSummary => 'Version, diagnostics and licenses';
+  String get settingsAboutSummary =>
+      'Version, diagnostics, support and licenses';
 
   @override
   String settingsVersion(String version) {
@@ -3212,7 +3213,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAbout =>
-      'version logs diagnostics bug report licenses open source engine rust input log';
+      'version logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund';
 
   @override
   String get hostsType => 'Type';
@@ -3380,4 +3381,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDropUnsupported => 'This server can\'t take files';
+
+  @override
+  String get settingsSupport => 'Support Development';
+
+  @override
+  String get settingsSupportSubtitle =>
+      'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.';
 }

@@ -541,7 +541,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutSummary.
   ///
   /// In en, this message translates to:
-  /// **'Version, diagnostics and licenses'**
+  /// **'Version, diagnostics, support and licenses'**
   String get settingsAboutSummary;
 
   /// No description provided for @settingsVersion.
@@ -5419,7 +5419,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAbout.
   ///
   /// In en, this message translates to:
-  /// **'version logs diagnostics bug report licenses open source engine rust input log'**
+  /// **'version logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund'**
   String get settingsKeywordsAbout;
 
   /// No description provided for @hostsType.
@@ -5697,6 +5697,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This server can\'t take files'**
   String get fileDropUnsupported;
+
+  /// No description provided for @settingsSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Development'**
+  String get settingsSupport;
+
+  /// No description provided for @settingsSupportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.'**
+  String get settingsSupportSubtitle;
 }
 
 class _AppLocalizationsDelegate
