@@ -1570,5 +1570,14 @@
   "settingsKeywordsAbout": "version logs diagnostics bug report licenses open source engine rust input log",
   "hostsType": "Type",
   "settingsHardwareDecode": "Hardware Video Decoding",
-  "settingsHardwareDecodeBody": "H.264 from the remote is decoded by this phone's video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection."
+  "settingsHardwareDecodeBody": "H.264 from the remote is decoded by this phone's video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.",
+  "settingsAccentAzure": "Azure",
+  "settingsAccentIndigo": "Indigo",
+  "settingsAccentViolet": "Violet",
+  "settingsAccentOrchid": "Orchid",
+  "settingsAccentCoral": "Coral",
+  "settingsAccentAmber": "Amber",
+  "settingsAccentYellow": "Yellow",
+  "settingsAccentGreen": "Green",
+  "settingsAccentGraphite": "Graphite"
 }

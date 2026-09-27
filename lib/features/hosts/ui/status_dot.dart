@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../model/host.dart';
 
 /// Reachability indicator.
@@ -13,11 +14,20 @@ import '../model/host.dart';
 /// * sleeping    hollow ring
 /// * unreachable small dash
 /// * unknown     faint dot
+///
+/// A screen reader hears the state as a word, unless [announce] is off
+/// because the word is already written beside the dot.
 class StatusDot extends StatelessWidget {
-  const StatusDot({required this.status, this.size = 9, super.key});
+  const StatusDot({
+    required this.status,
+    this.size = 9,
+    this.announce = true,
+    super.key,
+  });
 
   final Reachability status;
   final double size;
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -29,12 +39,23 @@ class StatusDot extends StatelessWidget {
       Reachability.unknown => (c.textFaint, _Shape.faint),
     };
 
-    return SizedBox(
+    final dot = SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _DotPainter(color: color, shape: shape),
       ),
+    );
+    if (!announce) return ExcludeSemantics(child: dot);
+    final l = context.l10n;
+    return Semantics(
+      label: switch (status) {
+        Reachability.reachable => l.statusOnline,
+        Reachability.sleeping => l.statusAsleep,
+        Reachability.unreachable => l.statusOffline,
+        Reachability.unknown => l.statusChecking,
+      },
+      child: dot,
     );
   }
 }

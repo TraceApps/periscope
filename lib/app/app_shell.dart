@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
+import '../core/widgets/launch_reveal.dart';
 import '../core/widgets/motion.dart';
 import '../features/files/files_home.dart';
 import '../features/hosts/ui/hosts_screen.dart';
@@ -138,11 +139,15 @@ class _AppShellState extends State<AppShell> {
             children: <Widget>[
               const HostsScreen(),
               const FilesHome(),
-              LayoutBuilder(
-                builder: (context, box) => SessionsView(
-                  active: _index == _sessionsIndex,
-                  compact: box.maxWidth < 720 || _isPhone(context),
-                  onShowHosts: () => setState(() => _index = _hostsIndex),
+              // A session opened from a host card grows out of that card.
+              LaunchReveal(
+                generation: _seenGeneration,
+                child: LayoutBuilder(
+                  builder: (context, box) => SessionsView(
+                    active: _index == _sessionsIndex,
+                    compact: box.maxWidth < 720 || _isPhone(context),
+                    onShowHosts: () => setState(() => _index = _hostsIndex),
+                  ),
                 ),
               ),
               const SettingsScreen(),

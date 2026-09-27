@@ -3223,4 +3223,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsHardwareDecodeBody =>
       'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.';
+
+  @override
+  String get settingsAccentAzure => 'Azure';
+
+  @override
+  String get settingsAccentIndigo => 'Indigo';
+
+  @override
+  String get settingsAccentViolet => 'Violet';
+
+  @override
+  String get settingsAccentOrchid => 'Orchid';
+
+  @override
+  String get settingsAccentCoral => 'Coral';
+
+  @override
+  String get settingsAccentAmber => 'Amber';
+
+  @override
+  String get settingsAccentYellow => 'Yellow';
+
+  @override
+  String get settingsAccentGreen => 'Green';
+
+  @override
+  String get settingsAccentGraphite => 'Graphite';
 }

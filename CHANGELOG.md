@@ -10,6 +10,8 @@
 
 ### Changed
 
+- Connecting from a host card opens the session out of that card.
+- Screen readers now read out host status dots and name each accent color, including which one is chosen.
 - H.264 color conversion on computers uses the processor's vector instructions, for smoother H.264 at high resolutions.
 - Remote desktops on Android spend less time per frame on memory, for smoother H.264 at high resolutions.
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/format.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/launch_reveal.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
@@ -66,7 +67,7 @@ class StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          StatusDot(status: status, size: 7),
+          StatusDot(status: status, size: 7, announce: false),
           const SizedBox(width: 6),
           Text(
             label,
@@ -131,6 +132,22 @@ class _HostCardState extends State<HostCard> {
 
   Host get host => widget.host;
 
+  /// Connecting from this card opens the session out of it; see
+  /// [LaunchReveal].
+  void _connect() {
+    LaunchOrigin.from(context);
+    widget.onConnect();
+  }
+
+  /// Actions that open a session do too.
+  void _act(HostAction a) {
+    if (a
+        case HostAction.connect || HostAction.goToSession || HostAction.files) {
+      LaunchOrigin.from(context);
+    }
+    widget.onAction(a);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
@@ -163,7 +180,7 @@ class _HostCardState extends State<HostCard> {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(Tk.radiusLg),
-            onTap: widget.onConnect,
+            onTap: _connect,
             // Long-press is where people look for more on a touch screen;
             // it opens the actions, never an editor by accident.
             onLongPress: () async {
@@ -173,7 +190,7 @@ class _HostCardState extends State<HostCard> {
                 status: widget.status,
                 connected: widget.connected,
               );
-              if (a != null) widget.onAction(a);
+              if (a != null) _act(a);
             },
             onSecondaryTapUp: (d) => _menuAt(context, d.globalPosition),
             child: body,
@@ -347,7 +364,7 @@ class _HostCardState extends State<HostCard> {
                 host: host,
                 status: widget.status,
                 connected: widget.connected,
-                onAction: widget.onAction,
+                onAction: _act,
               ),
             ],
           ),
@@ -446,14 +463,14 @@ class _HostCardState extends State<HostCard> {
           if (widget.status == Reachability.sleeping && host.canWake)
             IconButton(
               tooltip: context.l10n.commonWake,
-              onPressed: () => widget.onAction(HostAction.wake),
+              onPressed: () => _act(HostAction.wake),
               icon: Icon(Icons.bolt_rounded, color: c.sleeping),
             ),
           _Menu(
             host: host,
             status: widget.status,
             connected: widget.connected,
-            onAction: widget.onAction,
+            onAction: _act,
           ),
         ],
       ),
@@ -471,7 +488,7 @@ class _HostCardState extends State<HostCard> {
       ),
       items: _menuItems(context, host, widget.status, widget.connected),
     );
-    if (action != null) widget.onAction(action);
+    if (action != null) _act(action);
   }
 }
 

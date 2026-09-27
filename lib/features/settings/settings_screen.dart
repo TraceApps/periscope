@@ -1226,6 +1226,7 @@ class _WakeRouter extends StatelessWidget {
           subtitle: l.settingsWakeRouterSet(router.label),
           trailing: PopupMenuButton<int>(
             icon: const Icon(Icons.more_vert, size: 20),
+            tooltip: l.commonMore,
             onSelected: (v) {
               if (v == 0) {
                 showHostEditor(context, existing: router);
@@ -1416,6 +1417,20 @@ class _AccentPicker extends StatelessWidget {
     final custom = !PsColors.accentPresets.any(
       (p) => p.toARGB32() == current.toARGB32(),
     );
+    final l = context.l10n;
+    // In the order of PsColors.accentPresets.
+    final names = <String>[
+      l.settingsAccentDefault,
+      l.settingsAccentAzure,
+      l.settingsAccentIndigo,
+      l.settingsAccentViolet,
+      l.settingsAccentOrchid,
+      l.settingsAccentCoral,
+      l.settingsAccentAmber,
+      l.settingsAccentYellow,
+      l.settingsAccentGreen,
+      l.settingsAccentGraphite,
+    ];
     return Wrap(
       spacing: Tk.s3,
       runSpacing: Tk.s3,
@@ -1424,10 +1439,16 @@ class _AccentPicker extends StatelessWidget {
           _Swatch(
             color: color,
             selected: color.toARGB32() == current.toARGB32(),
-            tooltip: i == 0 ? context.l10n.settingsAccentDefault : null,
+            tooltip: i < names.length ? names[i] : null,
             onTap: () => settings.setAccent(i == 0 ? null : color),
           ),
-        if (custom) _Swatch(color: current, selected: true, onTap: () {}),
+        if (custom)
+          _Swatch(
+            color: current,
+            selected: true,
+            tooltip: l.settingsAccentCustom,
+            onTap: () {},
+          ),
         _Swatch(
           color: null,
           selected: false,
@@ -1512,7 +1533,15 @@ class _Swatch extends StatelessWidget {
         ),
       ),
     );
-    return tooltip == null ? swatch : Tooltip(message: tooltip, child: swatch);
+    // A screen reader hears the color's name (the tooltip), that it is a
+    // button, and which one is chosen.
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: tooltip == null
+          ? swatch
+          : Tooltip(message: tooltip, child: swatch),
+    );
   }
 }
 

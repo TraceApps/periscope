@@ -925,6 +925,7 @@ class _HostsScreenState extends State<HostsScreen> {
                   avatar: const StatusDot(
                     status: Reachability.reachable,
                     size: 8,
+                    announce: false,
                   ),
                   selected: _onlineOnly,
                   showCheckmark: false,

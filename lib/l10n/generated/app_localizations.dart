@@ -5439,6 +5439,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'H.264 from the remote is decoded by this phone\'s video hardware, saving battery and heat. Periscope checks it gets every frame right first, and falls back if not. Takes effect on the next connection.'**
   String get settingsHardwareDecodeBody;
+
+  /// No description provided for @settingsAccentAzure.
+  ///
+  /// In en, this message translates to:
+  /// **'Azure'**
+  String get settingsAccentAzure;
+
+  /// No description provided for @settingsAccentIndigo.
+  ///
+  /// In en, this message translates to:
+  /// **'Indigo'**
+  String get settingsAccentIndigo;
+
+  /// No description provided for @settingsAccentViolet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get settingsAccentViolet;
+
+  /// No description provided for @settingsAccentOrchid.
+  ///
+  /// In en, this message translates to:
+  /// **'Orchid'**
+  String get settingsAccentOrchid;
+
+  /// No description provided for @settingsAccentCoral.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral'**
+  String get settingsAccentCoral;
+
+  /// No description provided for @settingsAccentAmber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get settingsAccentAmber;
+
+  /// No description provided for @settingsAccentYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get settingsAccentYellow;
+
+  /// No description provided for @settingsAccentGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get settingsAccentGreen;
+
+  /// No description provided for @settingsAccentGraphite.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphite'**
+  String get settingsAccentGraphite;
 }
 
 class _AppLocalizationsDelegate
