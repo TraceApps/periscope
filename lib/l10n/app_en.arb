@@ -1613,5 +1613,9 @@
   "settingsSystemKeysBody": "Where Alt+Tab, the Windows key and the like go during a remote desktop. Ctrl+Alt+Home gives them back for a while, and Ctrl+Alt+End sends Ctrl+Alt+Del.",
   "settingsSystemKeysFullScreen": "Remote in Full Screen",
   "settingsSystemKeysAlways": "Always Remote",
-  "settingsSystemKeysNever": "This Computer"
+  "settingsSystemKeysNever": "This Computer",
+  "windowMinimize": "Minimize",
+  "windowMaximize": "Maximize",
+  "windowRestore": "Restore",
+  "windowClose": "Close"
 }
