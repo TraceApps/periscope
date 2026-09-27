@@ -58,6 +58,12 @@ bytes = "1"
 [target.'cfg(any(target_os = "android", target_os = "linux", target_os = "macos"))'.dependencies]
 nix = { version = "0.31", features = ["fs", "dir"] }
 
+# The remote's copied files as a folder read on demand (src/vfs.rs). No
+# libfuse: it mounts through the system's fusermount3.
+[target.'cfg(target_os = "linux")'.dependencies]
+fuser = { version = "0.18", default-features = false }
+nix = { version = "0.31", features = ["fs", "dir", "user"] }
+
 # The phone's hardware H.264 decoder (MediaCodec).
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = { version = "0.9", default-features = false, features = ["media", "api-level-26"] }

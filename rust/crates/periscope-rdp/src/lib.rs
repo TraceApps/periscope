@@ -43,6 +43,8 @@ mod monitors;
 mod platform;
 mod relay;
 mod stats;
+#[cfg(target_os = "linux")]
+mod vfs;
 use platform::PlatformTap;
 pub use platform::{ServerOs, ServerPlatform};
 pub use stats::LinkStats;
@@ -1052,6 +1054,30 @@ where
                     clip.lock().unwrap().fail_download(
                         "The remote's clipboard changed before the files were saved.",
                     );
+                }
+            }
+        }
+
+        // Pieces of the remote's files being read here, from the folder
+        // they're pasted from.
+        let copy_requests = clip.lock().unwrap().next_copy_requests();
+        for request in copy_requests {
+            let Some(cliprdr) =
+                active_stage.get_svc_processor_mut::<ironrdp_cliprdr::CliprdrClient>()
+            else {
+                break;
+            };
+            let stream_id = request.stream_id;
+            match cliprdr.request_file_contents(request) {
+                Ok(messages) => {
+                    let frame = active_stage
+                        .process_svc_processor_messages(messages)
+                        .map_err(|e| format!("clipboard error: {e}"))?;
+                    framed.write_all(&frame).map_err(write_failed)?;
+                }
+                Err(e) => {
+                    tracing::warn!("file request refused: {e}");
+                    clip.lock().unwrap().copy_request_refused(stream_id);
                 }
             }
         }

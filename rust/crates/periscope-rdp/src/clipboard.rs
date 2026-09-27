@@ -48,6 +48,10 @@ pub enum FileClipEvent {
     /// What the remote's clipboard holds now; empty when no files.
     RemoteFiles(Vec<RemoteFile>),
     Progress(TransferProgress),
+    /// The remote's copied files as they can be pasted here, on demand:
+    /// paths in a folder that reads them from the remote as they're read
+    /// (Linux). Follows [`FileClipEvent::RemoteFiles`] for the same copy.
+    LocalCopy(Vec<String>),
 }
 
 /// State shared between the backend and the session loop.
@@ -65,6 +69,12 @@ pub(crate) struct ClipShared {
     download: Option<Download>,
     upload: Option<Upload>,
     last_progress: Option<Instant>,
+    /// Where the remote's copies can be pasted from here, mounted at the
+    /// first one; `vfs_failed` once mounting has failed (no FUSE here).
+    #[cfg(target_os = "linux")]
+    vfs: Option<crate::vfs::ClipVfs>,
+    #[cfg(target_os = "linux")]
+    vfs_failed: bool,
 }
 
 impl ClipShared {
@@ -128,6 +138,52 @@ impl ClipShared {
         self.local = None;
         self.upload = Some(upload);
         self.actions.push_back(ClipAction::OfferFiles(descriptors));
+    }
+
+    /// Makes the remote's new copy readable here, and says where once it is.
+    #[cfg(target_os = "linux")]
+    fn publish_copy(&mut self, files: &[FileDescriptor], data_id: Option<u32>) {
+        if self.vfs.is_none() && !self.vfs_failed {
+            match crate::vfs::ClipVfs::mount() {
+                Ok(v) => self.vfs = Some(v),
+                Err(e) => {
+                    tracing::warn!("copied files can only be saved here: no FUSE mount ({e})");
+                    self.vfs_failed = true;
+                }
+            }
+        }
+        if let Some(paths) = self.vfs.as_ref().and_then(|v| v.add_copy(files, data_id)) {
+            self.local_copy(paths);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn local_copy(&mut self, paths: Vec<std::path::PathBuf>) {
+        self.file_events.push_back(FileClipEvent::LocalCopy(
+            paths
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect(),
+        ));
+    }
+
+    /// Requests for pieces of the remote's files being read here.
+    pub(crate) fn next_copy_requests(&mut self) -> Vec<FileContentsRequest> {
+        #[cfg(target_os = "linux")]
+        if let Some(v) = self.vfs.as_ref() {
+            return v.next_requests();
+        }
+        Vec::new()
+    }
+
+    /// One of [`Self::next_copy_requests`] couldn't be sent.
+    pub(crate) fn copy_request_refused(&mut self, stream_id: u32) {
+        #[cfg(target_os = "linux")]
+        if let Some(paths) = self.vfs.as_ref().and_then(|v| v.refused(stream_id)) {
+            self.local_copy(paths);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = stream_id;
     }
 
     /// The next file request to send, if a download is waiting for one.
@@ -300,6 +356,8 @@ impl CliprdrBackend for SessionClipboard {
         shared.file_events.push_back(FileClipEvent::RemoteFiles(
             files.iter().map(RemoteFile::from_descriptor).collect(),
         ));
+        #[cfg(target_os = "linux")]
+        shared.publish_copy(files, clip_data_id);
     }
 
     fn on_format_data_request(&mut self, request: FormatDataRequest) {
@@ -331,6 +389,16 @@ impl CliprdrBackend for SessionClipboard {
 
     fn on_file_contents_response(&mut self, response: FileContentsResponse<'_>) {
         let mut shared = self.shared.lock().unwrap();
+        #[cfg(target_os = "linux")]
+        if response.stream_id() >= crate::vfs::STREAM_BASE {
+            let answer = shared.vfs.as_ref().and_then(|v| {
+                v.on_response(response.stream_id(), response.is_error(), response.data())
+            });
+            if let Some(paths) = answer {
+                shared.local_copy(paths);
+            }
+            return;
+        }
         let Some(d) = shared.download.as_mut() else {
             return;
         };

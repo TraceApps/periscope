@@ -133,6 +133,12 @@ sealed class BridgeEvent with _$BridgeEvent {
     required List<BridgeRemoteFile> files,
   }) = BridgeEvent_RemoteFiles;
 
+  /// The remote's copied files, ready to paste on this computer: paths in
+  /// a folder that reads them from the remote only as they're read
+  /// (Linux). For the local clipboard, in place of saving them.
+  const factory BridgeEvent.remoteFilesHere({required List<String> paths}) =
+      BridgeEvent_RemoteFilesHere;
+
   /// How a clipboard file transfer is going.
   const factory BridgeEvent.fileTransfer({required BridgeTransfer progress}) =
       BridgeEvent_FileTransfer;

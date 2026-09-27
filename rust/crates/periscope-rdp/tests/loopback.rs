@@ -992,6 +992,73 @@ fn clipboard_text_travels_both_ways() {
     );
 }
 
+/// On Linux the server's copy also shows as a folder here, read from the
+/// server only as it's read: a paste in a file manager copies from it.
+#[cfg(target_os = "linux")]
+#[test]
+fn files_copied_on_the_server_paste_here_on_demand() {
+    let server = start_server("files-here");
+    let client = connect(&server, None, true);
+    assert!(
+        wait_for(Duration::from_secs(15), || client
+            .has(&RdpUpdate::FirstFrame)),
+        "no first frame"
+    );
+    let updates = client.updates.clone();
+    assert!(
+        wait_for(Duration::from_secs(5), || updates
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|u| u == "Files(Supported(true))")),
+        "file transfer was not negotiated"
+    );
+
+    server.clipboard.copy_files();
+    let found = |u: &String| u.starts_with("Files(LocalCopy(");
+    if !wait_for(Duration::from_secs(10), || {
+        updates.lock().unwrap().iter().any(found)
+    }) {
+        // No FUSE here (a container, say): saving still works, which the
+        // test above covers.
+        eprintln!("skipped: no folder offered: {:?}", updates.lock().unwrap());
+        return;
+    }
+    let event = updates
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|u| found(u))
+        .cloned()
+        .unwrap();
+    let paths: Vec<std::path::PathBuf> = event
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(std::path::PathBuf::from)
+        .collect();
+    let expected = server_files();
+    assert_eq!(paths.len(), expected.len(), "{event}");
+    // Listing it asks the server for nothing; reading it does.
+    for (path, (name, data)) in paths.iter().zip(&expected) {
+        assert_eq!(path.file_name().unwrap(), *name);
+        assert_eq!(std::fs::metadata(path).unwrap().len(), data.len() as u64);
+        assert_eq!(
+            &std::fs::read(path).unwrap(),
+            data,
+            "{name} read back damaged"
+        );
+    }
+
+    // The folder goes with the session.
+    let folder = paths[0].parent().unwrap().parent().unwrap().to_owned();
+    drop(client);
+    assert!(
+        wait_for(Duration::from_secs(10), || !folder.exists()),
+        "{folder:?} outlived the session"
+    );
+}
+
 #[test]
 fn files_copied_on_the_server_are_saved_here() {
     let server = start_server("files-in");

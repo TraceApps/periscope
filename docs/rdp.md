@@ -65,9 +65,10 @@ All three can be set app-wide or per host.
 
 With Windows, **files copy and paste like text**:
 
-- **From the remote**: copy files in Explorer, and a card offers to
-  **Save** them. On a phone they go to **Downloads** (folders included); on a
-  computer, to Periscope's folder in Downloads.
+- **From the remote**: copy files in Explorer. On Linux, paste them in your
+  file manager; they come over as the paste runs, never before. Elsewhere a
+  card offers to **Save** them: on a phone to **Downloads** (folders
+  included), on a computer to Periscope's folder in Downloads.
 - **To the remote**: on a Linux or Windows computer, copy files or folders
   in your file manager, or drag them onto the session, then paste in
   Explorer. Anywhere, **Send Files** in the session menu picks files; paste

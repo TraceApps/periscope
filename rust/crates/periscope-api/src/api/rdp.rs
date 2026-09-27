@@ -77,6 +77,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
                 })
                 .collect(),
         },
+        RdpUpdate::Files(FileClipEvent::LocalCopy(paths)) => BridgeEvent::RemoteFilesHere { paths },
         RdpUpdate::Files(FileClipEvent::Progress(p)) => BridgeEvent::FileTransfer {
             progress: BridgeTransfer {
                 upload: p.upload,

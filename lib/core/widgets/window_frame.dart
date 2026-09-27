@@ -149,6 +149,7 @@ class _WindowButton extends StatefulWidget {
   });
 
   final IconData icon;
+
   /// What the button does, for screen readers.
   final String tooltip;
   final Future<void> Function() onPressed;

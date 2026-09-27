@@ -40,9 +40,14 @@ Opened from a terminal, the browser starts in the folder the terminal is in.
 
 With a **Windows** machine, files copy and paste like text:
 
-- **Remote to here**: copy files or folders in Explorer. A card appears
-  saying what was copied; tap **Save**. On a phone they go to **Downloads**,
-  keeping folders; on a computer, to Periscope's folder in Downloads.
+- **Remote to here**: copy files or folders in Explorer.
+  - On Linux they're on your clipboard straight away: paste them in your
+    file manager. Nothing comes over until you paste, and then only what
+    you pasted, so copying a big file to paste elsewhere on the remote costs
+    nothing.
+  - Elsewhere, a card appears saying what was copied; tap **Save**. On a
+    phone they go to **Downloads**, keeping folders; on a computer, to
+    Periscope's folder in Downloads.
 - **Here to remote**: on a Linux or Windows computer, copy files or folders
   in your file manager and paste them in Explorer (Ctrl+V), or drag them
   onto the session and paste. Anywhere, **Send Files** in the session menu

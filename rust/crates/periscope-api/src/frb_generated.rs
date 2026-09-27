@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -1492,13 +1492,17 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 return crate::api::session::BridgeEvent::RemoteFiles { files: var_files };
             }
             18 => {
+                let mut var_paths = <Vec<String>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::RemoteFilesHere { paths: var_paths };
+            }
+            19 => {
                 let mut var_progress =
                     <crate::api::session::BridgeTransfer>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::FileTransfer {
                     progress: var_progress,
                 };
             }
-            19 => {
+            20 => {
                 let mut var_sha256 = <String>::sse_decode(deserializer);
                 let mut var_subject = <String>::sse_decode(deserializer);
                 let mut var_issuer = <String>::sse_decode(deserializer);
@@ -2054,8 +2058,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::RemoteFiles { files } => {
                 [17.into_dart(), files.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::RemoteFilesHere { paths } => {
+                [18.into_dart(), paths.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::FileTransfer { progress } => {
-                [18.into_dart(), progress.into_into_dart().into_dart()].into_dart()
+                [19.into_dart(), progress.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::Certificate {
                 sha256,
@@ -2064,7 +2071,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => [
-                19.into_dart(),
+                20.into_dart(),
                 sha256.into_into_dart().into_dart(),
                 subject.into_into_dart().into_dart(),
                 issuer.into_into_dart().into_dart(),
@@ -2456,8 +2463,12 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(17, serializer);
                 <Vec<crate::api::session::BridgeRemoteFile>>::sse_encode(files, serializer);
             }
-            crate::api::session::BridgeEvent::FileTransfer { progress } => {
+            crate::api::session::BridgeEvent::RemoteFilesHere { paths } => {
                 <i32>::sse_encode(18, serializer);
+                <Vec<String>>::sse_encode(paths, serializer);
+            }
+            crate::api::session::BridgeEvent::FileTransfer { progress } => {
+                <i32>::sse_encode(19, serializer);
                 <crate::api::session::BridgeTransfer>::sse_encode(progress, serializer);
             }
             crate::api::session::BridgeEvent::Certificate {
@@ -2467,7 +2478,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 not_after,
                 previous,
             } => {
-                <i32>::sse_encode(19, serializer);
+                <i32>::sse_encode(20, serializer);
                 <String>::sse_encode(sha256, serializer);
                 <String>::sse_encode(subject, serializer);
                 <String>::sse_encode(issuer, serializer);
@@ -2757,7 +2768,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -2781,7 +2792,7 @@ mod web {
     };
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate

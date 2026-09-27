@@ -136,19 +136,74 @@ static void clipboard_uris_cb(GtkClipboard*, gchar** uris, gpointer data) {
   fl_method_call_respond(call, response, nullptr);
 }
 
+// Serves files this app put on the clipboard, as a file manager's copy does:
+// a URI list, and GNOME's copy for the file managers that read that first.
+// The data is the NULL-terminated URI list "put" made.
+static void clipboard_get_cb(GtkClipboard*, GtkSelectionData* selection,
+                             guint info, gpointer data) {
+  gchar** uris = static_cast<gchar**>(data);
+  if (info == 0) {
+    gtk_selection_data_set_uris(selection, uris);
+    return;
+  }
+  g_autoptr(GString) copied = g_string_new("copy");
+  for (gchar** uri = uris; *uri != nullptr; uri++) {
+    g_string_append_c(copied, '\n');
+    g_string_append(copied, *uri);
+  }
+  gtk_selection_data_set(selection, gtk_selection_data_get_target(selection),
+                         8, reinterpret_cast<const guchar*>(copied->str),
+                         copied->len);
+}
+
+static void clipboard_clear_cb(GtkClipboard*, gpointer data) {
+  g_strfreev(static_cast<gchar**>(data));
+}
+
 // "files": the paths of the files on the clipboard, empty when there are
 // none (text, an image, nothing). Asynchronous: the clipboard's owner, often
 // another app, answers in its own time.
+// "put": copies the given paths, for pasting in a file manager.
 static void clipboard_method_cb(FlMethodChannel*, FlMethodCall* method_call,
                                 gpointer) {
-  if (g_strcmp0(fl_method_call_get_name(method_call), "files") == 0) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (g_strcmp0(method, "files") == 0) {
     GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
     gtk_clipboard_request_uris(clipboard, clipboard_uris_cb,
                                g_object_ref(method_call));
     return;
   }
-  g_autoptr(FlMethodResponse) response =
-      FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "put") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    GPtrArray* uris = g_ptr_array_new();
+    if (fl_value_get_type(args) == FL_VALUE_TYPE_LIST) {
+      for (size_t i = 0; i < fl_value_get_length(args); i++) {
+        FlValue* path = fl_value_get_list_value(args, i);
+        if (fl_value_get_type(path) != FL_VALUE_TYPE_STRING) continue;
+        gchar* uri =
+            g_filename_to_uri(fl_value_get_string(path), nullptr, nullptr);
+        if (uri != nullptr) g_ptr_array_add(uris, uri);
+      }
+    }
+    g_ptr_array_add(uris, nullptr);
+    gchar** list = reinterpret_cast<gchar**>(g_ptr_array_free(uris, FALSE));
+    static const GtkTargetEntry targets[] = {
+        {const_cast<gchar*>("text/uri-list"), 0, 0},
+        {const_cast<gchar*>("x-special/gnome-copied-files"), 0, 1},
+    };
+    // The list is freed by clipboard_clear_cb once something else is copied.
+    gboolean ok = list[0] != nullptr &&
+                  gtk_clipboard_set_with_data(
+                      gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), targets,
+                      G_N_ELEMENTS(targets), clipboard_get_cb,
+                      clipboard_clear_cb, list);
+    if (!ok) g_strfreev(list);
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_bool(ok)));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
   fl_method_call_respond(method_call, response, nullptr);
 }
 

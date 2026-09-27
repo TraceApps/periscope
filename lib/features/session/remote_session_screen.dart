@@ -135,6 +135,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _remoteFilesDismissed = false;
   rust.BridgeTransfer? _transfer;
 
+  /// Folders the remote's copies are read from on this computer (Linux):
+  /// files in them are the remote's own, never offered back to it.
+  final Set<String> _copyFolders = <String>{};
+
+  /// The remote's copies go on this computer's clipboard, to paste in a
+  /// file manager, so there's nothing to offer to save.
+  bool _pastesHere = false;
+
   /// Where downloads are staged on Android before going to Downloads, and
   /// where picked files are copied before being offered; removed on close.
   final List<Directory> _fileStaging = <Directory>[];
@@ -266,6 +274,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         ? () async => _filesSupported ? ClipboardFiles.read() : const <String>[]
         : null,
     sendFiles: _offerClipboardFiles,
+    fromRemote: (path) => _copyFolders.any((f) => path.startsWith('$f/')),
   );
 
   /// Puts files copied on this computer on the remote's clipboard, as a
@@ -993,8 +1002,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_RemoteFiles(:final files):
         setState(() {
           _remoteFiles = files;
-          _remoteFilesDismissed = false;
+          _remoteFilesDismissed = _pastesHere;
         });
+      case rust.BridgeEvent_RemoteFilesHere(:final paths):
+        // Copied on the remote, pasted here like a copy in a file manager:
+        // the files come over only as the paste reads them.
+        if (_sharingClipboard && paths.isNotEmpty) {
+          _copyFolders.add(File(paths.first).parent.parent.path);
+          unawaited(
+            ClipboardFiles.put(paths).then((ok) {
+              debugPrint('FILES ${paths.length} ready to paste here: $ok');
+              if (ok && mounted) {
+                setState(() => _pastesHere = _remoteFilesDismissed = true);
+              }
+            }),
+          );
+        }
       case rust.BridgeEvent_FileTransfer(:final progress):
         setState(() => _transfer = progress.finished ? null : progress);
         if (progress.finished) unawaited(_onTransferFinished(progress));

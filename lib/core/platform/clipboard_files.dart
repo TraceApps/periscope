@@ -14,7 +14,21 @@ class ClipboardFiles {
   static bool get supported =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
-  static const MethodChannel _channel = MethodChannel('app.periscope/clipboard');
+  static const MethodChannel _channel = MethodChannel(
+    'app.periscope/clipboard',
+  );
+
+  /// Copies [paths] as a file manager does, for pasting there (Linux: the
+  /// remote's files, from the folder that reads them on demand). Whether
+  /// they went on the clipboard.
+  static Future<bool> put(List<String> paths) async {
+    if (!supported || paths.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>('put', paths) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// The local paths of the files on the clipboard; empty for none.
   static Future<List<String>> read() async {

@@ -52,3 +52,8 @@ it.
 
 **"This host does not offer file access."** The machine needs SSH (and its
 SFTP part) turned on. See [Files](files.md#file-browser).
+
+**On Linux, files copied on a Windows remote don't paste in my file
+manager.** Pasting them straight in needs FUSE, which almost every desktop
+has (the `fuse3` package). Without it, Periscope offers to **Save** the
+copied files instead. **Share Clipboard** must also be on.

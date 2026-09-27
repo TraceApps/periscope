@@ -68,7 +68,7 @@ pub struct TransferProgress {
 
 /// A descriptor's path components: its relative folder (which uses `\`)
 /// then its name, with anything that could leave the destination dropped.
-fn wire_path(d: &FileDescriptor) -> Vec<String> {
+pub(crate) fn wire_path(d: &FileDescriptor) -> Vec<String> {
     let mut parts = Vec::new();
     let joined = match &d.relative_path {
         Some(p) if !p.is_empty() => format!("{p}\\{}", d.name),

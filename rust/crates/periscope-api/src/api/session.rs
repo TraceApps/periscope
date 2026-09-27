@@ -237,6 +237,12 @@ pub enum BridgeEvent {
     RemoteFiles {
         files: Vec<BridgeRemoteFile>,
     },
+    /// The remote's copied files, ready to paste on this computer: paths in
+    /// a folder that reads them from the remote only as they're read
+    /// (Linux). For the local clipboard, in place of saving them.
+    RemoteFilesHere {
+        paths: Vec<String>,
+    },
     /// How a clipboard file transfer is going.
     FileTransfer {
         progress: BridgeTransfer,
