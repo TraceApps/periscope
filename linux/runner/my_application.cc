@@ -1,9 +1,7 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
-#ifdef GDK_WINDOWING_X11
-#include <gdk/gdkx.h>
-#endif
+#include <libsecret/secret.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -18,6 +16,9 @@ struct _MyApplication {
   // wants them (lib/core/platform/system_key_capture.dart), and whether the
   // keyboard is grabbed now, which it is only while the window is focused.
   FlMethodChannel* keyboard;
+  // Reads what Periscope kept under the app ID it had before; see
+  // legacy_secrets_cb.
+  FlMethodChannel* legacy;
   gboolean capture_wanted;
   gboolean captured;
 };
@@ -86,6 +87,37 @@ static void keyboard_method_cb(FlMethodChannel* channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// The keychain item flutter_secure_storage kept for Periscope while its app ID
+// was app.periscope.periscope (Flutter's default), as its JSON text, or null.
+// Dart copies the values into the store under the current ID
+// (lib/core/platform/legacy_app_id.dart); the old item is only read, never
+// changed. Found by its account alone: the plugin's schema name is not
+// reliable enough to match on.
+static void legacy_method_cb(FlMethodChannel* channel,
+                             FlMethodCall* method_call, gpointer) {
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "secrets") == 0) {
+    static const SecretSchema schema = {
+        "app.periscope.legacy",
+        SECRET_SCHEMA_DONT_MATCH_NAME,
+        {{"account", SECRET_SCHEMA_ATTRIBUTE_STRING},
+         {nullptr, SECRET_SCHEMA_ATTRIBUTE_STRING}},
+        0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    g_autoptr(GError) error = nullptr;
+    gchar* secret = secret_password_lookup_sync(
+        &schema, nullptr, &error, "account",
+        "app.periscope.periscope.secureStorage", nullptr);
+    g_autoptr(FlValue) result = secret == nullptr
+                                    ? fl_value_new_null()
+                                    : fl_value_new_string(secret);
+    if (secret != nullptr) secret_password_free(secret);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -103,32 +135,16 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
 
-  // Use a header bar when running in GNOME as this is the common style used
-  // by applications and is the setup most users will be using (e.g. Ubuntu
-  // desktop).
-  // If running on X and not using GNOME then just use a traditional title bar
-  // in case the window manager does more exotic layout, e.g. tiling.
-  // If running on Wayland assume the header bar will work (may need changing
-  // if future cases occur).
-  gboolean use_header_bar = TRUE;
-#ifdef GDK_WINDOWING_X11
-  GdkScreen* screen = gtk_window_get_screen(window);
-  if (GDK_IS_X11_SCREEN(screen)) {
-    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
-    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
-      use_header_bar = FALSE;
-    }
-  }
-#endif
-  if (use_header_bar) {
-    GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-    gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Periscope");
-    gtk_header_bar_set_show_close_button(header_bar, TRUE);
-    gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-  } else {
-    gtk_window_set_title(window, "Periscope");
-  }
+  // No system title bar: Periscope draws its own, with minimize, maximize
+  // and close (lib/core/widgets/window_frame.dart). An empty custom title bar
+  // keeps GTK's client-side decorations, so the window still has its resize
+  // edges and shadow, without the header bar that had only a close button.
+  GtkWidget* empty_titlebar = gtk_fixed_new();
+  gtk_widget_set_size_request(empty_titlebar, 0, 0);
+  gtk_widget_show(empty_titlebar);
+  gtk_window_set_titlebar(window, empty_titlebar);
+  // Still the name the taskbar and window switcher show.
+  gtk_window_set_title(window, "Periscope");
 
   gtk_window_set_default_size(window, 1280, 800);
   // Below this the host list and a session toolbar stop fitting.
@@ -175,6 +191,11 @@ static void my_application_activate(GApplication* application) {
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "app.periscope/keyboard", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->keyboard, keyboard_method_cb,
+                                            self, nullptr);
+  self->legacy = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/legacy", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->legacy, legacy_method_cb,
                                             self, nullptr);
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
   g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
@@ -230,6 +251,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->links);
   g_clear_object(&self->keyboard);
+  g_clear_object(&self->legacy);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -245,6 +267,7 @@ static void my_application_init(MyApplication* self) {
   self->window = nullptr;
   self->links = nullptr;
   self->keyboard = nullptr;
+  self->legacy = nullptr;
   self->capture_wanted = FALSE;
   self->captured = FALSE;
 }

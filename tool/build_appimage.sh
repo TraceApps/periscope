@@ -14,7 +14,7 @@
 # one built here runs on this machine and anything as new.
 set -euo pipefail
 
-APP_ID="app.periscope.periscope"
+APP_ID="app.periscope.remote"
 BIN="periscope"
 ARCH="${ARCH:-x86_64}"
 case "$ARCH" in

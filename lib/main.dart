@@ -11,7 +11,10 @@ import 'app/app_scope.dart';
 import 'app/app_shell.dart';
 import 'core/diagnostics.dart';
 import 'core/platform/full_screen.dart';
+import 'core/platform/desktop_integration.dart';
 import 'core/platform/keep_alive.dart';
+import 'core/platform/legacy_app_id.dart';
+import 'core/widgets/window_frame.dart';
 import 'core/platform/low_latency_network.dart';
 import 'core/settings/settings_store.dart';
 import 'core/theme/theme.dart';
@@ -85,6 +88,11 @@ Future<void> main(List<String> args) async {
   _captureDiagnostics();
   await FullScreen.instance.install();
   unawaited(HardwareKeyboardState.instance.start());
+
+  // Before anything loads: the data kept under Linux's former app ID.
+  await migrateLegacyAppId();
+  // An AppImage's taskbar icon on Wayland, and its launcher entry.
+  unawaited(integrateAppImage());
 
   final hosts = HostStore();
   final settings = SettingsStore();
@@ -200,13 +208,17 @@ class PeriscopeApp extends StatelessWidget {
               ),
               disableAnimations: mq.disableAnimations || settings.reduceMotion,
             ),
-            child: lock == null
-                ? child!
-                : LockGate(
-                    lock: lock,
-                    onErase: onErase ?? () async {},
-                    child: child!,
-                  ),
+            // Periscope's own title bar on computers, over everything,
+            // the lock screen included.
+            child: WindowFrame(
+              child: lock == null
+                  ? child!
+                  : LockGate(
+                      lock: lock,
+                      onErase: onErase ?? () async {},
+                      child: child!,
+                    ),
+            ),
           );
         },
         // PERISCOPE_PIPELINE_TEST=1 boots straight into the frame benchmark,

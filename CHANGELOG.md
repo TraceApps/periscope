@@ -13,11 +13,14 @@
 
 ### Changed
 
+- **Periscope's own title bar on Windows and Linux:** a slim, see-through bar with minimize, maximize and close, in place of the system's (on Linux, a bar with only a close button). Drag it to move the window, and double-click to maximize.
+- On Linux, Periscope's app ID is now app.periscope.remote, as on Android. Hosts, settings, saved passwords and keys come across on first launch, and nothing under the old ID is removed.
 - On a computer, a remote desktop takes the keyboard as soon as it shows the desktop, instead of waiting for a click.
 
 ### Fixed
 
-- Windows remote desktops that send RemoteFX Progressive (Windows Server, and VMs without a graphics card) ended a second after the first picture, and then reconnected over and over.
+- Windows remote desktops that send RemoteFX Progressive (Windows 11 in a VM without a graphics card, for one) ended a second after the first picture, and then reconnected over and over.
+- On Linux, an AppImage showed a generic icon in the taskbar and window switcher. It now installs its launcher entry and icon, which also registers it for ssh://, vnc:// and rdp:// links.
 - A session that kept failing soon after its first picture was retried forever. It now gets the usual few tries.
 - Leaving a remote desktop with the keyboard (Alt+Tab to another window, switching tabs) left keys such as Alt held down on the remote. They're let go of now.
 - A remote desktop's Num Lock or Caps Lock could flip on the first key typed after connecting.

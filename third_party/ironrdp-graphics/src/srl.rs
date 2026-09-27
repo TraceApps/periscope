@@ -55,7 +55,7 @@ impl<'a> SrlDecoder<'a> {
     /// Create a decoder for an SRL stream.
     ///
     /// Periscope: IronRDP required a trailing zero byte here and refused the
-    /// stream without one, but Windows (Server in a VM, at least) sends SRL
+    /// stream without one, but Windows (11 Pro in a VM, at least) sends SRL
     /// streams that end on data, and the refusal ended the session on the
     /// first refined tile. The decoder reads only the bits it needs, so a
     /// trailing zero byte, where there is one, is just unread padding.

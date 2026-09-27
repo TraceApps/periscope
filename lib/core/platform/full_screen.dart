@@ -26,6 +26,11 @@ class FullScreen extends ValueNotifier<bool> {
     if (!supported || _installed) return;
     _installed = true;
     await windowManager.ensureInitialized();
+    // Windows' own title bar gives way to Periscope's (WindowFrame); the
+    // Linux runner leaves GTK's off itself.
+    if (Platform.isWindows) {
+      await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
+    }
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
   }
 

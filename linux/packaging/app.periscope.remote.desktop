@@ -4,11 +4,14 @@ Name=Periscope
 GenericName=Remote Desktop
 Comment=Connect to computers over RDP, VNC and SSH, and wake them up
 Exec=periscope %u
-Icon=app.periscope.periscope
+Icon=app.periscope.remote
 Terminal=false
 Categories=Network;RemoteAccess;
 Keywords=rdp;vnc;ssh;remote;desktop;terminal;sftp;wake;lan;
-StartupWMClass=app.periscope.periscope
+StartupWMClass=app.periscope.remote
 StartupNotify=true
 # Offered for ssh://, vnc:// and rdp:// links; the desktop decides the default.
 MimeType=x-scheme-handler/ssh;x-scheme-handler/vnc;x-scheme-handler/rdp;
+# Periscope installs its own launcher entry when run as an AppImage
+# (lib/core/platform/desktop_integration.dart); integrators stand down.
+X-AppImage-Integrate=false

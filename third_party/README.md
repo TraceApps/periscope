@@ -70,7 +70,7 @@ end with a zero byte.
 
 RemoteFX Progressive refines tiles with SRL-coded upgrade passes. IronRDP
 refused any SRL stream whose last byte wasn't zero, but Windows sends streams
-that end on data. Against a Windows Server VM with no GPU (which sends
+that end on data. Against a Windows 11 Pro VM with no GPU (which sends
 Progressive rather than H.264) every session ended about a second after its
 first picture with `rfx progressive decode failed error=Srl(MissingTerminator)`.
 The decoder only reads the bits it needs, so a trailing zero byte, where one
