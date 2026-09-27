@@ -3188,7 +3188,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsInput =>
-      'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz';
+      'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz shortcuts hotkeys';
 
   @override
   String get settingsKeywordsTerminal =>
@@ -3461,4 +3461,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorOverrideReset => 'Use the App Default';
+
+  @override
+  String get shortcutsTitle => 'Keyboard Shortcuts';
+
+  @override
+  String get shortcutsApp => 'Periscope';
+
+  @override
+  String get shortcutsSearch => 'Search hosts, or type an address';
+
+  @override
+  String get shortcutsConnectFirst =>
+      'In the search, connect to the first match';
+
+  @override
+  String get shortcutsAddHost => 'Add a host';
+
+  @override
+  String get shortcutsSections => 'Hosts, Files, Sessions, Settings';
+
+  @override
+  String get shortcutsSettings => 'Settings';
+
+  @override
+  String get shortcutsThisList => 'This list';
+
+  @override
+  String get shortcutsRemoteDesktop => 'Remote desktop';
+
+  @override
+  String get shortcutsFullScreen => 'Full screen';
+
+  @override
+  String get shortcutsGiveBackKeys => 'Give Alt+Tab and the Windows key back';
+
+  @override
+  String get shortcutsCtrlAltDel => 'Send Ctrl+Alt+Del';
+
+  @override
+  String get shortcutsTerminal => 'Terminal';
+
+  @override
+  String get shortcutsFind => 'Find';
+
+  @override
+  String get shortcutsFindNext => 'Older / newer match';
+
+  @override
+  String get settingsShortcutsBody =>
+      'Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere.';
 }

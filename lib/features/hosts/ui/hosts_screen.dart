@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../files/files_host.dart';
 import '../os_detection.dart';
+import '../../../app/app_commands.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -41,6 +42,8 @@ class HostsScreen extends StatefulWidget {
 class _HostsScreenState extends State<HostsScreen> {
   final Map<String, Reachability> _status = <String, Reachability>{};
   final TextEditingController _search = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  StreamSubscription<AppCommand>? _commands;
   bool _probing = false;
 
   /// Cards make an entrance while the screen first fills, and simply appear
@@ -60,11 +63,26 @@ class _HostsScreenState extends State<HostsScreen> {
       _onHostRequests();
     });
     HostRequests.instance.addListener(_onHostRequests);
+    _commands = appCommands.stream.listen((c) {
+      if (!mounted) return;
+      switch (c) {
+        case AppCommand.search:
+          _searchFocus.requestFocus();
+          _search.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: _search.text.length,
+          );
+        case AppCommand.addHost:
+          unawaited(_addHost());
+      }
+    });
   }
 
   @override
   void dispose() {
     HostRequests.instance.removeListener(_onHostRequests);
+    unawaited(_commands?.cancel());
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -890,10 +908,19 @@ class _HostsScreenState extends State<HostsScreen> {
       children: <Widget>[
         TextField(
           controller: _search,
+          focusNode: _searchFocus,
           onChanged: (_) => setState(() {}),
-          // Enter on an address connects to it, as a browser's bar would.
+          // Enter on an address connects to it, as a browser's bar would;
+          // on a name, to the first host it finds, as a launcher would.
           onSubmitted: (v) {
-            if (QuickTarget.parse(v) != null) _quickConnect(v.trim());
+            if (QuickTarget.parse(v) != null) {
+              _quickConnect(v.trim());
+              return;
+            }
+            if (v.trim().isEmpty) return;
+            final first = _filtered(AppScope.of(context).hosts.hosts)
+                .firstOrNull;
+            if (first != null) unawaited(_connect(first));
           },
           decoration: InputDecoration(
             hintText: context.l10n.hostsSearchHint,

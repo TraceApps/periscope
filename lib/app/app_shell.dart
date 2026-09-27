@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'app_commands.dart';
+import 'keyboard_shortcuts.dart';
 
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
@@ -173,6 +177,45 @@ class _AppShellState extends State<AppShell> {
       return Badge(label: Text('$count'), child: glyph);
     }
 
+    return CallbackShortcuts(
+      bindings: _shortcuts(context),
+      child: Focus(autofocus: true, child: _layout(context, body, icon, count)),
+    );
+  }
+
+  /// The app's keyboard shortcuts. Only outside a session: a remote desktop
+  /// or terminal takes every key for the remote, so these never steal one.
+  Map<ShortcutActivator, VoidCallback> _shortcuts(BuildContext context) {
+    void go(int index, [AppCommand? then]) {
+      setState(() => _index = index);
+      if (then != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => appCommands.add(then),
+        );
+      }
+    }
+
+    SingleActivator ctrl(LogicalKeyboardKey key, {bool shift = false}) =>
+        SingleActivator(key, control: true, shift: shift);
+    return <ShortcutActivator, VoidCallback>{
+      ctrl(LogicalKeyboardKey.keyK): () => go(_hostsIndex, AppCommand.search),
+      ctrl(LogicalKeyboardKey.keyF): () => go(_hostsIndex, AppCommand.search),
+      ctrl(LogicalKeyboardKey.keyN): () => go(_hostsIndex, AppCommand.addHost),
+      ctrl(LogicalKeyboardKey.comma): () => go(_settingsIndex),
+      ctrl(LogicalKeyboardKey.digit1): () => go(0),
+      ctrl(LogicalKeyboardKey.digit2): () => go(1),
+      ctrl(LogicalKeyboardKey.digit3): () => go(_sessionsIndex),
+      ctrl(LogicalKeyboardKey.digit4): () => go(_settingsIndex),
+      ctrl(LogicalKeyboardKey.slash): () => showKeyboardShortcuts(context),
+    };
+  }
+
+  Widget _layout(
+    BuildContext context,
+    Widget body,
+    Widget Function(_Destination d, {required bool selected}) icon,
+    int count,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Material's medium width: an unfolded foldable or a tablet held

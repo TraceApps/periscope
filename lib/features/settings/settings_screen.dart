@@ -25,6 +25,7 @@ import '../session/keyboard_layouts.dart';
 import '../session/layout_names.dart';
 import '../terminal/snippets_sheet.dart';
 import '../terminal/terminal_themes.dart';
+import '../../app/keyboard_shortcuts.dart';
 import '../../l10n/l10n.dart';
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
@@ -264,8 +265,10 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.input, l.settingsShowKeyBar, l.settingsShowKeyBarBody),
     _Entry(_Section.input, l.settingsTypeAsKeys, l.settingsTypeAsKeysBody),
     _Entry(_Section.input, l.settingsRemoteLayout, l.settingsRemoteLayoutBody),
-    if (SystemKeyCapture.supported)
+    if (SystemKeyCapture.supported) ...<_Entry>[
       _Entry(_Section.input, l.settingsSystemKeys, l.settingsSystemKeysBody),
+      _Entry(_Section.input, l.shortcutsTitle, l.settingsShortcutsBody),
+    ],
     _Entry(_Section.terminal, l.settingsSnippets, l.settingsSnippetsBody),
     _Entry(_Section.terminal, l.settingsColors),
     _Entry(_Section.terminal, l.settingsFontSize),
@@ -1021,6 +1024,14 @@ class _SectionBody extends StatelessWidget {
               SystemKeys.never: context.l10n.settingsSystemKeysNever,
             },
             onChanged: s.setSystemKeys,
+          ),
+        // Computers only, as the system keys: shortcuts need a keyboard.
+        if (SystemKeyCapture.supported)
+          SettingsLink(
+            icon: Icons.keyboard_outlined,
+            title: context.l10n.shortcutsTitle,
+            subtitle: context.l10n.settingsShortcutsBody,
+            onTap: () => showKeyboardShortcuts(context),
           ),
       ],
     ),

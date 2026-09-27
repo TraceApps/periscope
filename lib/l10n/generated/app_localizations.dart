@@ -5383,7 +5383,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsInput.
   ///
   /// In en, this message translates to:
-  /// **'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz'**
+  /// **'touch trackpad mouse pointer cursor speed magnifier loupe scroll keys keyboard esc ctrl layout language azerty qwertz shortcuts hotkeys'**
   String get settingsKeywordsInput;
 
   /// No description provided for @settingsKeywordsTerminal.
@@ -5829,6 +5829,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use the App Default'**
   String get editorOverrideReset;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Shortcuts'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutsApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope'**
+  String get shortcutsApp;
+
+  /// No description provided for @shortcutsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search hosts, or type an address'**
+  String get shortcutsSearch;
+
+  /// No description provided for @shortcutsConnectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'In the search, connect to the first match'**
+  String get shortcutsConnectFirst;
+
+  /// No description provided for @shortcutsAddHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a host'**
+  String get shortcutsAddHost;
+
+  /// No description provided for @shortcutsSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts, Files, Sessions, Settings'**
+  String get shortcutsSections;
+
+  /// No description provided for @shortcutsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get shortcutsSettings;
+
+  /// No description provided for @shortcutsThisList.
+  ///
+  /// In en, this message translates to:
+  /// **'This list'**
+  String get shortcutsThisList;
+
+  /// No description provided for @shortcutsRemoteDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote desktop'**
+  String get shortcutsRemoteDesktop;
+
+  /// No description provided for @shortcutsFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get shortcutsFullScreen;
+
+  /// No description provided for @shortcutsGiveBackKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Give Alt+Tab and the Windows key back'**
+  String get shortcutsGiveBackKeys;
+
+  /// No description provided for @shortcutsCtrlAltDel.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Ctrl+Alt+Del'**
+  String get shortcutsCtrlAltDel;
+
+  /// No description provided for @shortcutsTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get shortcutsTerminal;
+
+  /// No description provided for @shortcutsFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get shortcutsFind;
+
+  /// No description provided for @shortcutsFindNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Older / newer match'**
+  String get shortcutsFindNext;
+
+  /// No description provided for @settingsShortcutsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere.'**
+  String get settingsShortcutsBody;
 }
 
 class _AppLocalizationsDelegate
