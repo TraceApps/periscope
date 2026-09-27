@@ -2,6 +2,15 @@
 
 #[cfg(target_os = "android")]
 mod android;
+
+/// A remote desktop allocates several picture-sized buffers every frame (8 MB
+/// at 1080p). Android's allocator hands each one back to the system when it
+/// is freed, so the next is fresh memory that costs about 5 ms to fill on a
+/// Pixel; mimalloc keeps freed memory for reuse, which brings that to about
+/// 1.5 ms. Other platforms' allocators already reuse large blocks.
+#[cfg(target_os = "android")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 pub mod api;
 
 // Injected by flutter_rust_bridge codegen; regenerate with

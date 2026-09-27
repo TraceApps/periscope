@@ -40,3 +40,5 @@ unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }
 # Flutter app does. Versions match what irondash already links.
 jni = "0.21"
 ndk-context = "0.1"
+# The allocator; see lib.rs.
+mimalloc = { version = "0.1", default-features = false }
