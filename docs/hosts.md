@@ -70,9 +70,10 @@ Periscope reads:
   and can bring in the key files your hosts sign in with (a passphrase is
   asked once; a key you've already saved is reused). Each host comes with its
   user, port, port forwards and agent forwarding, resolved the way `ssh`
-  resolves them, `Host *` defaults included. Settings Periscope can't carry
-  out, such as `ProxyJump`, are listed in the preview rather than dropped
-  silently. A config picked on a phone comes without its keys, which stay on
+  resolves them, `Host *` defaults included. A `ProxyJump` naming another
+  host becomes its **Connect Through**. Settings Periscope can't carry out,
+  such as a `ProxyCommand` or a chain of jumps, are listed in the preview
+  rather than dropped silently. A config picked on a phone comes without its keys, which stay on
   the computer.
 
 Import shows what it found before adding anything, and skips hosts you

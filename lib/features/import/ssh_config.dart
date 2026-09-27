@@ -14,6 +14,7 @@ class SshConfigHost {
     this.identityFiles = const <String>[],
     this.forwardAgent = false,
     this.forwards = const <PortForward>[],
+    this.jumpAlias,
     this.unsupported = const <String>[],
   });
 
@@ -28,6 +29,10 @@ class SshConfigHost {
   final List<String> identityFiles;
   final bool forwardAgent;
   final List<PortForward> forwards;
+
+  /// The host named in a single-hop `ProxyJump` (a bare name, as another
+  /// `Host` in the file would be), for the import to connect through.
+  final String? jumpAlias;
 
   /// Settings Periscope can't carry out, as written ("ProxyJump bastion"),
   /// so the import can say so rather than drop them silently.
@@ -101,7 +106,15 @@ List<SshConfigHost> parseSshConfig(
         case 'proxyjump' || 'proxycommand':
           if (!first.containsKey(d.key)) {
             first[d.key] = d.args;
-            if (!(d.args.length == 1 && d.args.first.toLowerCase() == 'none')) {
+            final none =
+                d.args.length == 1 && d.args.first.toLowerCase() == 'none';
+            // One hop by name is Periscope's Connect Through; a chain, a
+            // user@host:port or a command is left to ssh.
+            final single =
+                d.key == 'proxyjump' &&
+                d.args.length == 1 &&
+                !d.args.first.contains(RegExp('[,@:]'));
+            if (!none && !single) {
               unsupported.add('${d.name} ${d.args.join(' ')}');
             }
           }
@@ -141,6 +154,13 @@ List<SshConfigHost> parseSshConfig(
         ],
         forwardAgent: forwardAgent == 'yes' || forwardAgent == 'true',
         forwards: forwards,
+        jumpAlias: switch (first['proxyjump']) {
+          [final one]
+              when one.toLowerCase() != 'none' &&
+                  !one.contains(RegExp('[,@:]')) =>
+            one,
+          _ => null,
+        },
         unsupported: unsupported,
       ),
     );

@@ -269,6 +269,8 @@ Future<void> showImportPreview(
     return keyIds[path] = id;
   }
 
+  // Hosts made here by label, for a ProxyJump naming one of them.
+  final made = <String, Host>{};
   for (final h in chosen) {
     // An SSH config's key: the first of its files that could be brought in.
     // Hosts that name none use ssh's defaults, which are saved too but not
@@ -312,6 +314,24 @@ Future<void> showImportPreview(
       );
     }
     if (h.password != null) await scope.vault.setPassword(host.id, h.password);
+    made[h.label] = host;
+  }
+  // Connect Through, once every host it may name exists: one imported
+  // now, or an SSH host saved before under that name.
+  for (final h in chosen) {
+    final via = h.jumpVia;
+    final host = made[h.label];
+    if (via == null || host == null) continue;
+    final jump =
+        made[via] ??
+        scope.hosts.hosts
+            .where((s) => s.protocol.overSsh && s.label == via)
+            .firstOrNull;
+    if (jump != null && jump.id != host.id) {
+      final latest =
+          scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
+      await scope.hosts.update(latest.copyWith(jumpHostId: jump.id));
+    }
   }
   messenger.showSnackBar(SnackBar(content: Text(l.importDone(chosen.length))));
 }
@@ -384,6 +404,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                     if (h.forwards.isNotEmpty)
                       l.importForwards(h.forwards.length),
                     if (h.forwardAgent) l.importAgent,
+                    if (h.jumpVia case final via?) l.importThrough(via),
                     if (h.unsupported.isNotEmpty)
                       l.importUnsupported(h.unsupported.join(', ')),
                   ];

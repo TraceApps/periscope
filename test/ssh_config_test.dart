@@ -130,7 +130,9 @@ Match host foo
       PortForward(kind: ForwardKind.dynamic, listenPort: 1080),
     ]);
     expect(h.user, 'me', reason: 'a Match block is skipped');
-    expect(h.unsupported, contains('ProxyJump bastion'));
+    // One hop by name becomes Connect Through.
+    expect(h.jumpAlias, 'bastion');
+    expect(h.unsupported, isNot(contains('ProxyJump bastion')));
     expect(h.unsupported, contains('LocalForward /tmp/sock /run/sock'));
     expect(h.unsupported, contains('Match'));
   });
@@ -226,4 +228,25 @@ Host *
         ? false
         : 'needs ssh',
   );
+
+  test('a chain of jumps, or one with a user or port, stays with ssh', () {
+    final hosts = _parse('''
+Host chained
+    ProxyJump a,b
+Host withuser
+    ProxyJump me@bastion:2222
+Host command
+    ProxyCommand nc %h %p
+Host direct
+    ProxyJump none
+''');
+    final by = {for (final h in hosts) h.alias: h};
+    expect(by['chained']!.jumpAlias, isNull);
+    expect(by['chained']!.unsupported, contains('ProxyJump a,b'));
+    expect(by['withuser']!.jumpAlias, isNull);
+    expect(by['withuser']!.unsupported, contains('ProxyJump me@bastion:2222'));
+    expect(by['command']!.unsupported, contains('ProxyCommand nc %h %p'));
+    expect(by['direct']!.jumpAlias, isNull);
+    expect(by['direct']!.unsupported, isEmpty);
+  });
 }

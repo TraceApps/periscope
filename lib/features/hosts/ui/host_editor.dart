@@ -202,7 +202,7 @@ class _HostEditorState extends State<_HostEditor> {
         tags: _tags,
         sshKeyId: ssh ? _sshKeyId : null,
         resolution: rdp ? _resolution : null,
-        jumpHostId: ssh ? null : _jumpHostId,
+        jumpHostId: _jumpHostId,
         wakeViaId: _wakeViaId,
         quality: quality,
         playAudio: playAudio,
@@ -247,8 +247,8 @@ class _HostEditorState extends State<_HostEditor> {
           clearSshKey: !ssh || _sshKeyId == null,
           resolution: rdp ? _resolution : null,
           clearResolution: !rdp || _resolution == null,
-          jumpHostId: ssh ? null : _jumpHostId,
-          clearJumpHost: ssh || _jumpHostId == null,
+          jumpHostId: _jumpHostId,
+          clearJumpHost: _jumpHostId == null,
           wakeViaId: _wakeViaId,
           clearWakeVia: _wakeViaId == null,
           quality: quality,
@@ -572,14 +572,13 @@ class _HostEditorState extends State<_HostEditor> {
       ],
 
       _Section(title: l.editorSectionNetwork),
-      if (!ssh) ...<Widget>[
-        _JumpPicker(
-          value: _jumpHostId,
-          excludeId: widget.existing?.id,
-          onChanged: (id) => setState(() => _jumpHostId = id),
-        ),
-        const SizedBox(height: Tk.s3),
-      ],
+      // SSH too, as OpenSSH's ProxyJump: a server behind a bastion.
+      _JumpPicker(
+        value: _jumpHostId,
+        excludeId: widget.existing?.id,
+        onChanged: (id) => setState(() => _jumpHostId = id),
+      ),
+      const SizedBox(height: Tk.s3),
       TextFormField(
         controller: _mac,
         style: mono,

@@ -27,6 +27,7 @@ class ImportedHost {
     this.keyFiles = const <String>[],
     this.forwardAgent = false,
     this.forwards = const <PortForward>[],
+    this.jumpVia,
     this.unsupported = const <String>[],
   });
 
@@ -46,6 +47,10 @@ class ImportedHost {
 
   /// The folder the other app kept it in, which becomes its group here.
   final String? group;
+
+  /// The label of the host this one connects through (an SSH config's
+  /// ProxyJump), found among the imported hosts or those already saved.
+  final String? jumpVia;
 
   /// The Remote Desktop Gateway the file connects through, if any.
   final String? gateway;
@@ -122,13 +127,14 @@ List<ImportedHost> sshConfigHosts(
   final env = Platform.environment;
   final home = env['HOME'] ?? env['USERPROFILE'] ?? '';
   final user = env['USER'] ?? env['USERNAME'] ?? '';
+  final parsed = parseSshConfig(
+    text,
+    home: home,
+    localUser: user,
+    readInclude: readInclude,
+  );
   return <ImportedHost>[
-    for (final h in parseSshConfig(
-      text,
-      home: home,
-      localUser: user,
-      readInclude: readInclude,
-    ))
+    for (final h in parsed)
       ImportedHost(
         label: h.alias,
         address: h.hostName,
@@ -138,6 +144,7 @@ List<ImportedHost> sshConfigHosts(
         keyFiles: h.identityFiles,
         forwardAgent: h.forwardAgent,
         forwards: h.forwards,
+        jumpVia: h.jumpAlias,
         unsupported: h.unsupported,
       ),
   ];

@@ -1664,5 +1664,10 @@
   "shortcutsTerminal": "Terminal",
   "shortcutsFind": "Find",
   "shortcutsFindNext": "Older / newer match",
-  "settingsShortcutsBody": "Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere."
+  "settingsShortcutsBody": "Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere.",
+  "sshJumpLoop": "Connecting through {host} comes back around to where it started. Check the hosts' Connect Through.",
+  "@sshJumpLoop": {"placeholders": {"host": {"type": "String"}}},
+  "sshJumpFailed": "Couldn't reach the host this one connects through.",
+  "importThrough": "Connects through {host}",
+  "@importThrough": {"placeholders": {"host": {"type": "String"}}}
 }

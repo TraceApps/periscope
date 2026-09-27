@@ -19,6 +19,7 @@ import 'known_hosts.dart';
 import 'terminal_themes.dart';
 import 'ssh_agent.dart';
 import 'ssh_client_service.dart';
+import 'ssh_connect_flow.dart';
 import '../../l10n/l10n.dart';
 import '../wake/mac_learning.dart';
 import 'terminal_folder.dart';
@@ -69,6 +70,10 @@ class _SshScreenState extends State<SshScreen> {
   final SshClientService _ssh = const SshClientService();
 
   SSHClient? _client;
+
+  /// The host this one is reached through, signed in once and kept across
+  /// retries (a trusted key, a typed password) until the terminal closes.
+  SSHClient? _jump;
   SSHSession? _shell;
   StreamSubscription<void>? _stdoutSub;
   StreamSubscription<void>? _stderrSub;
@@ -149,7 +154,16 @@ class _SshScreenState extends State<SshScreen> {
     _stdoutSub?.cancel();
     _stderrSub?.cancel();
     _shell?.close();
-    _client?.close();
+    // The jump host goes once the connection through it has closed: closed
+    // first, it would cut that one off mid-goodbye.
+    final jump = _jump;
+    final client = _client;
+    if (client == null) {
+      jump?.close();
+    } else {
+      client.close();
+      if (jump != null) unawaited(client.done.whenComplete(jump.close));
+    }
     _controller.dispose();
     _modifiers.dispose();
     HardwareKeyboardState.instance.removeListener(_rebuild);
@@ -233,7 +247,23 @@ class _SshScreenState extends State<SshScreen> {
           .showSnackBar(SnackBar(content: Text(tr.sshKeyUnloadable)));
     }
 
+    // Through the host's Connect Through, when it has one.
+    var jump = _jump;
+    if (host.jumpHostId != null && (jump == null || jump.isClosed)) {
+      final (reached, opened) = await openJumpFor(context, host);
+      if (!mounted) {
+        opened?.close();
+        return;
+      }
+      if (!reached) {
+        _fail(tr.sshJumpFailed);
+        return;
+      }
+      jump = _jump = opened;
+    }
+
     final result = await _ssh.connect(
+      via: jump,
       host: host.address,
       port: host.port,
       username: username,

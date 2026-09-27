@@ -5925,6 +5925,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere.'**
   String get settingsShortcutsBody;
+
+  /// No description provided for @sshJumpLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting through {host} comes back around to where it started. Check the hosts\' Connect Through.'**
+  String sshJumpLoop(String host);
+
+  /// No description provided for @sshJumpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the host this one connects through.'**
+  String get sshJumpFailed;
+
+  /// No description provided for @importThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects through {host}'**
+  String importThrough(String host);
 }
 
 class _AppLocalizationsDelegate

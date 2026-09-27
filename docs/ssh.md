@@ -68,8 +68,10 @@ is connected:
 | Remote | `ssh -R` | A port on the server reaches something on this side |
 | SOCKS | `ssh -D` | A proxy on this device that goes out through the server |
 
-## Reaching desktops through SSH
+## Connecting through another SSH host
 
-An RDP or VNC host can connect **through an SSH host** (set it in Edit Host
-under Network), for servers that only listen on localhost or sit behind a
-bastion.
+Any host can connect **through an SSH host** (Edit Host > Network >
+Connect Through), for servers that only listen on localhost or sit behind a
+bastion, as OpenSSH's `ProxyJump` does. SSH terminals, the file browser, and
+RDP and VNC desktops all go that way. The SSH host can have its own Connect
+Through, for a chain of them.

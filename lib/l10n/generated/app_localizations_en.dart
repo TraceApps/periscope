@@ -3511,4 +3511,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsShortcutsBody =>
       'Ctrl+K to search and connect, Ctrl+N to add a host, and more. Ctrl+/ shows them anywhere.';
+
+  @override
+  String sshJumpLoop(String host) {
+    return 'Connecting through $host comes back around to where it started. Check the hosts\' Connect Through.';
+  }
+
+  @override
+  String get sshJumpFailed =>
+      'Couldn\'t reach the host this one connects through.';
+
+  @override
+  String importThrough(String host) {
+    return 'Connects through $host';
+  }
 }

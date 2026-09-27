@@ -85,6 +85,7 @@ class SshClientService {
     String? password,
     List<SSHKeyPair>? identities,
     SSHAgentHandler? agent,
+    SSHClient? via,
     int columns = 80,
     int rows = 24,
   }) async {
@@ -96,6 +97,7 @@ class SshClientService {
       password: password,
       identities: identities,
       agent: agent,
+      via: via,
     );
     if (opened is! SshClientOpen) return opened;
     try {
@@ -142,7 +144,9 @@ class SshClientService {
   }
 
   /// Connects and authenticates without opening a shell. With [agent],
-  /// sessions opened on the client ask the server to forward it.
+  /// sessions opened on the client ask the server to forward it. With
+  /// [via], the connection goes through that signed-in SSH host (a jump
+  /// host, as OpenSSH's ProxyJump), which stays the caller's to close.
   Future<SshConnectResult> openClient({
     required String host,
     required int port,
@@ -151,6 +155,7 @@ class SshClientService {
     String? password,
     List<SSHKeyPair>? identities,
     SSHAgentHandler? agent,
+    SSHClient? via,
   }) async {
     await knownHosts.load();
     final endpoint = '$host:$port';
@@ -166,11 +171,15 @@ class SshClientService {
 
     SSHClient? client;
     try {
-      final socket = await SSHSocket.connect(
-        host,
-        port,
-        timeout: const Duration(seconds: 12),
-      );
+      final SSHSocket socket = via == null
+          ? await SSHSocket.connect(
+              host,
+              port,
+              timeout: const Duration(seconds: 12),
+            )
+          : await via
+                .forwardLocal(host, port)
+                .timeout(const Duration(seconds: 12));
 
       client = SSHClient(
         socket,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 
@@ -13,19 +15,87 @@ import '../../l10n/l10n.dart';
 /// browsing, installing a key), walking the user through host key checks and
 /// a password prompt the same way the terminal does. Resolves null when the
 /// user backs out or the connection fails; failures are shown as a snackbar.
+///
+/// A host reached through another SSH host (its Connect Through) is
+/// connected through it, signing in there first; that one may have its own,
+/// as a chain of jump hosts. The jump host's connection closes with the
+/// returned client's.
 Future<SSHClient?> openSshClient(
   BuildContext context,
   Host host, {
   String? passwordMessage,
   bool useKey = true,
+  Set<String> through = const <String>{},
 }) async {
-  final scope = AppScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final username = host.username;
   if (username == null || username.isEmpty) {
     messenger.showSnackBar(SnackBar(content: Text(tr.sshSetUsername)));
     return null;
   }
+  final (reached, jump) = await openJumpFor(context, host, through: through);
+  if (!reached || !context.mounted) {
+    jump?.close();
+    return null;
+  }
+  final client = await _signIn(
+    context,
+    host,
+    username,
+    jump,
+    passwordMessage: passwordMessage,
+    useKey: useKey,
+  );
+  if (client == null) {
+    jump?.close();
+  } else if (jump != null) {
+    unawaited(client.done.whenComplete(jump.close));
+  }
+  return client;
+}
+
+/// Signs in to the host [host] is reached through, if it has one. Returns
+/// whether [host] can be reached (false: the jump host is gone, loops back,
+/// or couldn't be signed in to, and the user has been told), and the jump
+/// host's client, null when [host] is reached directly.
+Future<(bool, SSHClient?)> openJumpFor(
+  BuildContext context,
+  Host host, {
+  Set<String> through = const <String>{},
+}) async {
+  final jumpId = host.jumpHostId;
+  if (jumpId == null) return (true, null);
+  final messenger = ScaffoldMessenger.of(context);
+  final jump = AppScope.of(context).hosts.hosts
+      .where((h) => h.id == jumpId)
+      .firstOrNull;
+  if (jump == null) {
+    messenger.showSnackBar(SnackBar(content: Text(tr.sessionTunnelHostGone)));
+    return (false, null);
+  }
+  // A chain that comes back to a host already in it would never end.
+  if (through.contains(jump.id) || jump.id == host.id) {
+    messenger.showSnackBar(SnackBar(content: Text(tr.sshJumpLoop(jump.label))));
+    return (false, null);
+  }
+  final client = await openSshClient(
+    context,
+    jump,
+    through: <String>{...through, host.id},
+  );
+  return (client != null, client);
+}
+
+Future<SSHClient?> _signIn(
+  BuildContext context,
+  Host host,
+  String username,
+  SSHClient? via, {
+  String? passwordMessage,
+  bool useKey = true,
+}) async {
+  final scope = AppScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
 
   const ssh = SshClientService();
   final known = KnownHosts();
@@ -40,6 +110,7 @@ Future<SSHClient?> openSshClient(
       knownHosts: known,
       password: password,
       identities: identities,
+      via: via,
     );
     if (!context.mounted) {
       if (result is SshClientOpen) result.client.close();
