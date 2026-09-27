@@ -851,6 +851,13 @@ where
             && started.elapsed() >= NUDGE_AFTER + NUDGE_EVERY * nudges
         {
             nudges += 1;
+            // Still nothing after the first nudge: also ask for the whole
+            // picture again, which makes krdp restart its screen capture,
+            // the part that stalls (when an earlier connection's teardown
+            // overlaps this one, say).
+            if nudges >= 2 {
+                counters.want_key_frame();
+            }
             let x = (width / 2).saturating_add((nudges % 2) as u16);
             let y = height / 2;
             tracing::info!(

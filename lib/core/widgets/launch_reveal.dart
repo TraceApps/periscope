@@ -96,9 +96,15 @@ class _LaunchRevealState extends State<LaunchReveal>
       child: widget.child,
       builder: (context, child) {
         final from = _from;
-        if (from == null || _t.isCompleted) return child!;
+        final opening = from != null && !_t.isCompleted;
+        // Always the same widgets, clipping or not: wrapping the child only
+        // while it opens rebuilt it from scratch at both ends, and a rebuilt
+        // session disconnects and connects again.
         return ClipPath(
-          clipper: _Opening(from: from, t: Tk.ease.transform(_t.value)),
+          clipBehavior: opening ? Clip.antiAlias : Clip.none,
+          clipper: opening
+              ? _Opening(from: from, t: Tk.ease.transform(_t.value))
+              : null,
           child: child,
         );
       },

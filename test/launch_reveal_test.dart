@@ -25,7 +25,7 @@ void main() {
           Positioned.fill(
             child: LaunchReveal(
               generation: generation,
-              child: const ColoredBox(color: Colors.teal),
+              child: const _Session(),
             ),
           ),
         ],
@@ -34,13 +34,13 @@ void main() {
   );
 
   Rect? clipOf(WidgetTester t) {
-    final clip = find.descendant(
-      of: find.byType(LaunchReveal),
-      matching: find.byType(ClipPath),
+    final clip = t.widget<ClipPath>(
+      find.descendant(
+        of: find.byType(LaunchReveal),
+        matching: find.byType(ClipPath),
+      ),
     );
-    if (clip.evaluate().isEmpty) return null;
-    final path = t.widget<ClipPath>(clip).clipper!.getClip(const Size(800, 600));
-    return path.getBounds();
+    return clip.clipper?.getClip(const Size(800, 600)).getBounds();
   }
 
   testWidgets('a session opens out of the card it was launched from', (
@@ -87,4 +87,40 @@ void main() {
     expect(LaunchOrigin.take(), isNotNull);
     expect(LaunchOrigin.take(), isNull);
   });
+
+  // A session under the reveal is a live connection: rebuilt from scratch,
+  // it disconnects and connects again, which krdp can take badly enough to
+  // never send the new one a picture.
+  testWidgets('what opens keeps its state, before, during and after', (
+    t,
+  ) async {
+    _Session.starts = 0;
+    await t.pumpWidget(app(0));
+    LaunchOrigin.from(card.currentContext!);
+    await t.pumpWidget(app(1));
+    await t.pump(Tk.slow ~/ 2);
+    await t.pumpAndSettle();
+    expect(_Session.starts, 1);
+  });
+}
+
+/// Stands in for a session, counting how often it starts.
+class _Session extends StatefulWidget {
+  const _Session();
+
+  static int starts = 0;
+
+  @override
+  State<_Session> createState() => _SessionState();
+}
+
+class _SessionState extends State<_Session> {
+  @override
+  void initState() {
+    super.initState();
+    _Session.starts++;
+  }
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(color: Colors.teal);
 }
