@@ -232,7 +232,14 @@ class _AppShellState extends State<AppShell> {
                     ),
                 ],
               ),
-              const VerticalDivider(width: 1),
+              // Starts below the window's own title bar (and a status
+              // bar), rather than running up through its title.
+              Padding(
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top,
+                ),
+                child: const VerticalDivider(width: 1),
+              ),
               Expanded(child: body),
             ],
           ),

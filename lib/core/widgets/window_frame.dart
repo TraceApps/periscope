@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../l10n/l10n.dart';
 import '../platform/full_screen.dart';
 import '../theme/tokens.dart';
+import 'periscope_mark.dart';
 
 /// The height of [WindowFrame]'s bar.
 const double windowBarHeight = 34;
@@ -111,7 +112,31 @@ class _WindowBarState extends State<_WindowBar> with WindowListener {
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onDoubleTap: _toggleMaximize,
-              child: const DragToMoveArea(child: SizedBox.expand()),
+              child: DragToMoveArea(
+                child: SizedBox.expand(
+                  // The app's name at the left, quietly, as a window says
+                  // whose it is; the bar stays a place to drag by.
+                  child: Row(
+                    children: <Widget>[
+                      const SizedBox(width: Tk.s3),
+                      const PeriscopeMark(size: 16),
+                      const SizedBox(width: Tk.s2),
+                      Text(
+                        'Periscope',
+                        // Styled in full: the bar sits above the app's
+                        // Material, so nothing is inherited.
+                        style: Theme.of(context).textTheme.labelMedium!
+                            .copyWith(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: PsColors.of(context).textSecondary,
+                              decoration: TextDecoration.none,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
           _WindowButton(

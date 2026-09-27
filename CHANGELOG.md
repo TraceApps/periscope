@@ -20,7 +20,7 @@
 ### Changed
 
 - On a wide window, the host grid uses the whole width with more columns, rather than staying in a narrow strip in the middle.
-- **Periscope's own title bar on Windows and Linux:** a slim, see-through bar with minimize, maximize and close, in place of the system's (on Linux, a bar with only a close button). Drag it to move the window, and double-click to maximize.
+- **Periscope's own title bar on Windows and Linux:** a slim, see-through bar with Periscope's name at the left and minimize, maximize and close at the right, in place of the system's (on Linux, a bar with only a close button). Drag it to move the window, and double-click to maximize.
 - On Linux, Periscope's app ID is now app.periscope.remote, as on Android. Hosts, settings, saved passwords and keys come across on first launch, and nothing under the old ID is removed.
 - On a computer, a remote desktop takes the keyboard as soon as it shows the desktop, instead of waiting for a click.
 

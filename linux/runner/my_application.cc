@@ -122,6 +122,7 @@ static void legacy_method_cb(FlMethodChannel* channel,
 }
 
 // The local paths of the files on the clipboard, answered when GTK has them.
+// GTK owns [uris] and frees them after this returns.
 static void clipboard_uris_cb(GtkClipboard*, gchar** uris, gpointer data) {
   g_autoptr(FlMethodCall) call = FL_METHOD_CALL(data);
   g_autoptr(FlValue) list = fl_value_new_list();
@@ -130,7 +131,6 @@ static void clipboard_uris_cb(GtkClipboard*, gchar** uris, gpointer data) {
     g_autofree gchar* path = g_filename_from_uri(*uri, nullptr, nullptr);
     if (path != nullptr) fl_value_append_take(list, fl_value_new_string(path));
   }
-  g_strfreev(uris);
   g_autoptr(FlMethodResponse) response =
       FL_METHOD_RESPONSE(fl_method_success_response_new(list));
   fl_method_call_respond(call, response, nullptr);
@@ -270,6 +270,17 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  // Files dropped from a file manager arrive as file URIs. desktop_drop asks
+  // for the XDG portal's transfer key first, which only a sandboxed app
+  // (Flatpak) can redeem: outside one, KDE refuses it ("Invalid transfer")
+  // and the drop arrives empty. So outside a sandbox, URIs only.
+  if (g_getenv("FLATPAK_ID") == nullptr) {
+    GtkTargetList* targets = gtk_target_list_new(nullptr, 0);
+    gtk_target_list_add_uri_targets(targets, 0);
+    gtk_drag_dest_set_target_list(GTK_WIDGET(view), targets);
+    gtk_target_list_unref(targets);
+  }
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   self->links = fl_method_channel_new(
