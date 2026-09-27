@@ -11,6 +11,7 @@
 ### Changed
 
 - H.264 color conversion on computers uses the processor's vector instructions, for smoother H.264 at high resolutions.
+- Remote desktops on Android spend less time per frame on memory, for smoother H.264 at high resolutions.
 
 ### Fixed
 
