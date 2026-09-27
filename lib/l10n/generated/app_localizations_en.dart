@@ -3368,4 +3368,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get windowClose => 'Close';
+
+  @override
+  String fileDropSend(String host) {
+    return 'Drop to send to $host';
+  }
+
+  @override
+  String get fileDropHint =>
+      'They go on the remote\'s clipboard, ready to paste';
+
+  @override
+  String get fileDropUnsupported => 'This server can\'t take files';
 }

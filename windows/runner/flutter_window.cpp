@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <shellapi.h>
+
 #include <optional>
 
 #include <flutter/standard_method_codec.h>
@@ -158,6 +160,19 @@ bool FlutterWindow::OnCreate() {
   links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.periscope/links",
       &flutter::StandardMethodCodec::GetInstance());
+  clipboard_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "app.periscope/clipboard",
+      &flutter::StandardMethodCodec::GetInstance());
+  clipboard_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "files") {
+          result->NotImplemented();
+          return;
+        }
+        result->Success(flutter::EncodableValue(ClipboardFiles()));
+      });
   keyboard_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.periscope/keyboard",
       &flutter::StandardMethodCodec::GetInstance());
@@ -187,8 +202,38 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+// The paths of the files on the clipboard (copied in Explorer, say), as UTF-8;
+// empty when there are none.
+flutter::EncodableList FlutterWindow::ClipboardFiles() {
+  flutter::EncodableList paths;
+  if (!IsClipboardFormatAvailable(CF_HDROP) || !OpenClipboard(GetHandle())) {
+    return paths;
+  }
+  HANDLE data = GetClipboardData(CF_HDROP);
+  auto* drop = data == nullptr ? nullptr : static_cast<HDROP>(GlobalLock(data));
+  if (drop != nullptr) {
+    const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+    for (UINT i = 0; i < count; i++) {
+      const UINT length = DragQueryFileW(drop, i, nullptr, 0);
+      std::wstring path(length, L'\0');
+      DragQueryFileW(drop, i, path.data(), length + 1);
+      const int bytes = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1,
+                                            nullptr, 0, nullptr, nullptr);
+      if (bytes <= 1) continue;
+      std::string utf8(bytes - 1, '\0');
+      WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, utf8.data(), bytes,
+                          nullptr, nullptr);
+      paths.push_back(flutter::EncodableValue(utf8));
+    }
+    GlobalUnlock(data);
+  }
+  CloseClipboard();
+  return paths;
+}
+
 void FlutterWindow::OnDestroy() {
   CaptureSystemKeys(false);
+  clipboard_ = nullptr;
   keyboard_ = nullptr;
   links_ = nullptr;
   if (flutter_controller_) {

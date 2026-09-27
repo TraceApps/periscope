@@ -1617,5 +1617,9 @@
   "windowMinimize": "Minimize",
   "windowMaximize": "Maximize",
   "windowRestore": "Restore",
-  "windowClose": "Close"
+  "windowClose": "Close",
+  "fileDropSend": "Drop to send to {host}",
+  "@fileDropSend": {"placeholders": {"host": {"type": "String"}}},
+  "fileDropHint": "They go on the remote's clipboard, ready to paste",
+  "fileDropUnsupported": "This server can't take files"
 }

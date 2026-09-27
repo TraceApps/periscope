@@ -344,60 +344,61 @@ fn join(root: &Path, parts: &[String]) -> PathBuf {
 /// Files this device put on the remote's clipboard, served on request.
 #[derive(Debug)]
 pub(crate) struct Upload {
-    files: Vec<(PathBuf, u64)>,
+    /// One per descriptor offered, in the same order: the file behind it,
+    /// or None for a folder.
+    files: Vec<Option<(PathBuf, u64)>>,
     served: Vec<u64>,
     pub(crate) progress: TransferProgress,
 }
 
+/// The most entries one offer carries, so copying a whole drive's worth by
+/// mistake can't take the session with it.
+const MAX_OFFERED: usize = 20_000;
+
+/// The protocol's limit on a path within what was copied, in UTF-16 units
+/// (260, with the terminator).
+const MAX_WIRE_PATH: usize = 259;
+
 impl Upload {
-    /// Describes `paths` for the remote. Folders and anything unreadable
-    /// are left out.
+    /// Describes `paths` for the remote: files, and folders with everything
+    /// in them (their own folders included, not following symlinks).
+    /// Anything unreadable, or whose path is too long for the protocol, is
+    /// left out.
     pub(crate) fn offer(paths: &[String]) -> (Self, Vec<FileDescriptor>) {
-        let mut files = Vec::new();
-        let mut descriptors = Vec::new();
+        let mut offer = Offer::default();
         let mut names: HashSet<String> = HashSet::new();
         for p in paths {
             let path = PathBuf::from(p);
+            // What was picked or copied itself is followed if it's a link;
+            // links inside a folder are not.
             let Ok(meta) = std::fs::metadata(&path) else {
                 continue;
             };
-            if !meta.is_file() {
-                continue;
-            }
             let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
                 continue;
             };
             // Two picked files can share a name; the remote needs them apart.
             let name = unique_name(Path::new(""), &name, &names);
             names.insert(name.clone());
-            let mut d = FileDescriptor::new(name)
-                .with_attributes(ClipboardFileAttributes::ARCHIVE)
-                .with_file_size(meta.len());
-            if let Some(t) = meta
-                .modified()
-                .ok()
-                .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
-            {
-                d = d.with_last_write_time(
-                    (t.as_secs() + FILETIME_UNIX_OFFSET) * 10_000_000
-                        + u64::from(t.subsec_nanos() / 100),
-                );
+            if meta.is_dir() {
+                offer.folder(&path, None, &name);
+            } else if meta.is_file() {
+                offer.file(&path, &meta, None, &name);
             }
-            descriptors.push(d);
-            files.push((path, meta.len()));
         }
-        let total = files.iter().map(|(_, s)| *s).sum();
+        let total = offer.files.iter().flatten().map(|(_, s)| *s).sum();
         let upload = Self {
-            served: vec![0; files.len()],
+            served: vec![0; offer.files.len()],
             progress: TransferProgress {
                 upload: true,
                 total,
-                files_total: u32::try_from(files.len()).unwrap_or(u32::MAX),
+                files_total: u32::try_from(offer.files.iter().flatten().count())
+                    .unwrap_or(u32::MAX),
                 ..TransferProgress::default()
             },
-            files,
+            files: offer.files,
         };
-        (upload, descriptors)
+        (upload, offer.descriptors)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -407,10 +408,12 @@ impl Upload {
     /// Answers one of the server's requests.
     pub(crate) fn serve(&mut self, request: &FileContentsRequest) -> FileContentsResponse<'static> {
         let stream = request.stream_id;
+        // A folder has no contents to ask for.
         let Some((path, size)) = usize::try_from(request.index)
             .ok()
             .and_then(|i| self.files.get(i))
             .cloned()
+            .flatten()
         else {
             return FileContentsResponse::new_error(stream);
         };
@@ -437,7 +440,7 @@ impl Upload {
                     self.served
                         .iter()
                         .zip(&self.files)
-                        .filter(|(s, (_, len))| **s >= *len)
+                        .filter(|(s, f)| f.as_ref().is_some_and(|(_, len)| **s >= *len))
                         .count(),
                 )
                 .unwrap_or(u32::MAX);
@@ -445,6 +448,91 @@ impl Upload {
                 FileContentsResponse::new_data_response(stream, data)
             }
             Err(_) => FileContentsResponse::new_error(stream),
+        }
+    }
+}
+
+/// What [`Upload::offer`] builds up: descriptors, and the file behind each.
+#[derive(Default)]
+struct Offer {
+    descriptors: Vec<FileDescriptor>,
+    files: Vec<Option<(PathBuf, u64)>>,
+}
+
+impl Offer {
+    fn full(&self) -> bool {
+        self.descriptors.len() >= MAX_OFFERED
+    }
+
+    fn fits(folder: Option<&str>, name: &str) -> bool {
+        let len = folder.map_or(0, |f| f.encode_utf16().count() + 1);
+        len + name.encode_utf16().count() <= MAX_WIRE_PATH
+    }
+
+    fn describe(
+        folder: Option<&str>,
+        name: &str,
+        attributes: ClipboardFileAttributes,
+    ) -> FileDescriptor {
+        let d = FileDescriptor::new(name).with_attributes(attributes);
+        match folder {
+            Some(f) => d.with_relative_path(f),
+            None => d,
+        }
+    }
+
+    fn file(&mut self, path: &Path, meta: &std::fs::Metadata, folder: Option<&str>, name: &str) {
+        if self.full() || !Self::fits(folder, name) {
+            return;
+        }
+        let mut d = Self::describe(folder, name, ClipboardFileAttributes::ARCHIVE)
+            .with_file_size(meta.len());
+        if let Some(t) = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok())
+        {
+            d = d.with_last_write_time(
+                (t.as_secs() + FILETIME_UNIX_OFFSET) * 10_000_000
+                    + u64::from(t.subsec_nanos() / 100),
+            );
+        }
+        self.descriptors.push(d);
+        self.files.push(Some((path.to_owned(), meta.len())));
+    }
+
+    /// The folder itself, then what is in it, as the remote recreates it.
+    fn folder(&mut self, path: &Path, parent: Option<&str>, name: &str) {
+        if self.full() || !Self::fits(parent, name) {
+            return;
+        }
+        self.descriptors.push(Self::describe(
+            parent,
+            name,
+            ClipboardFileAttributes::DIRECTORY,
+        ));
+        self.files.push(None);
+        let here = match parent {
+            Some(p) => format!("{p}\\{name}"),
+            None => name.to_owned(),
+        };
+        let Ok(entries) = std::fs::read_dir(path) else {
+            return;
+        };
+        let mut entries: Vec<_> = entries.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let child = entry.file_name().to_string_lossy().into_owned();
+            if kind.is_dir() {
+                self.folder(&entry.path(), Some(&here), &child);
+            } else if kind.is_file()
+                && let Ok(meta) = entry.metadata()
+            {
+                self.file(&entry.path(), &meta, Some(&here), &child);
+            }
         }
     }
 }
@@ -571,9 +659,12 @@ mod tests {
             dir.join("folder").to_string_lossy().into_owned(),
             dir.join("missing").to_string_lossy().into_owned(),
         ]);
-        assert_eq!(descriptors.len(), 1);
+        // The folder comes too (empty, it's just itself); what's missing
+        // doesn't.
+        assert_eq!(descriptors.len(), 2);
         assert_eq!(descriptors[0].name, "a.txt");
         assert_eq!(descriptors[0].file_size, Some(10));
+        assert_eq!(descriptors[1].name, "folder");
         let size = up.serve(&FileContentsRequest {
             stream_id: 1,
             index: 0,
@@ -603,5 +694,104 @@ mod tests {
             data_id: None,
         });
         assert!(bad.is_error());
+    }
+
+    /// Serves every request `download` makes from `upload`, as the two ends
+    /// of a paste would.
+    fn transfer(upload: &mut Upload, download: &mut Download) {
+        for _ in 0..10_000 {
+            let Some(req) = download.next_request().unwrap() else {
+                if download.is_finished() {
+                    return;
+                }
+                continue;
+            };
+            let resp = upload.serve(&req);
+            download.on_response(&resp).unwrap();
+        }
+        panic!("the transfer never finished");
+    }
+
+    #[test]
+    fn a_folder_is_offered_with_everything_in_it_and_arrives_whole() {
+        let src = temp("offer-src");
+        std::fs::create_dir_all(src.join("photos/2026/summer")).unwrap();
+        std::fs::create_dir_all(src.join("photos/empty")).unwrap();
+        std::fs::write(src.join("photos/a.jpg"), b"aaa").unwrap();
+        std::fs::write(src.join("photos/2026/b.jpg"), vec![7u8; 3_000_000]).unwrap();
+        std::fs::write(src.join("photos/2026/summer/c.txt"), b"sun").unwrap();
+        std::fs::write(src.join("notes.txt"), b"hello").unwrap();
+        // A link inside a folder is not followed out of it.
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("/etc", src.join("photos/etc")).unwrap();
+
+        let (mut upload, descriptors) = Upload::offer(&[
+            src.join("photos").to_string_lossy().into_owned(),
+            src.join("notes.txt").to_string_lossy().into_owned(),
+        ]);
+        let listed: Vec<(String, bool)> = descriptors
+            .iter()
+            .map(|d| {
+                let dir = d
+                    .attributes
+                    .is_some_and(|a| a.contains(ClipboardFileAttributes::DIRECTORY));
+                (wire_path(d).join("/"), dir)
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            vec![
+                ("photos".to_owned(), true),
+                ("photos/2026".to_owned(), true),
+                ("photos/2026/b.jpg".to_owned(), false),
+                ("photos/2026/summer".to_owned(), true),
+                ("photos/2026/summer/c.txt".to_owned(), false),
+                ("photos/a.jpg".to_owned(), false),
+                ("photos/empty".to_owned(), true),
+                ("notes.txt".to_owned(), false),
+            ],
+            "folders before what is in them, and no link followed"
+        );
+        assert_eq!(upload.progress.files_total, 4);
+
+        let dest = temp("offer-dest");
+        let mut download = Download::plan(&dest, &descriptors, None).unwrap();
+        transfer(&mut upload, &mut download);
+        assert!(
+            download.progress.error.is_none(),
+            "{:?}",
+            download.progress.error
+        );
+        assert_eq!(std::fs::read(dest.join("photos/a.jpg")).unwrap(), b"aaa");
+        assert_eq!(
+            std::fs::read(dest.join("photos/2026/b.jpg")).unwrap(),
+            vec![7u8; 3_000_000]
+        );
+        assert_eq!(
+            std::fs::read(dest.join("photos/2026/summer/c.txt")).unwrap(),
+            b"sun"
+        );
+        assert!(dest.join("photos/empty").is_dir());
+        assert_eq!(std::fs::read(dest.join("notes.txt")).unwrap(), b"hello");
+        assert!(upload.progress.finished);
+        assert_eq!(upload.progress.files_done, 4);
+    }
+
+    #[test]
+    fn asking_for_a_folders_contents_is_refused() {
+        let src = temp("offer-folder-only");
+        std::fs::create_dir_all(src.join("f")).unwrap();
+        let (mut upload, descriptors) =
+            Upload::offer(&[src.join("f").to_string_lossy().into_owned()]);
+        assert_eq!(descriptors.len(), 1);
+        let resp = upload.serve(&FileContentsRequest {
+            stream_id: 1,
+            index: 0,
+            flags: FileContentsFlags::SIZE,
+            position: 0,
+            requested_size: 8,
+            data_id: None,
+        });
+        assert!(resp.is_error());
     }
 }

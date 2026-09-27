@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/clipboard_files.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
 import '../../core/platform/system_key_capture.dart';
@@ -174,6 +176,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// few idle seconds so the desktop gets the whole window.
   bool _chromeVisible = true;
   bool _toolbarHovered = false;
+
+  /// Files are being dragged over the session from this computer.
+  bool _dragging = false;
   Timer? _chromeTimer;
 
   final KnownHosts _certificates = KnownHosts.certificates();
@@ -255,7 +260,23 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
     send: (text) => _input?.clipboard(text),
+    // Files copied here (in Dolphin, in Explorer) paste on the remote, where
+    // the server takes files over the clipboard: RDP, and Windows servers.
+    readFiles: ClipboardFiles.supported && !_isVnc
+        ? () async => _filesSupported ? ClipboardFiles.read() : const <String>[]
+        : null,
+    sendFiles: _offerClipboardFiles,
   );
+
+  /// Puts files copied on this computer on the remote's clipboard, as a
+  /// copy of text goes there: ready for Ctrl+V.
+  void _offerClipboardFiles(List<String> paths) {
+    final id = _textureId;
+    if (id == null || paths.isEmpty) return;
+    debugPrint('FILES offering ${paths.length} copied here');
+    rdp.offerRdpFiles(textureId: id, paths: paths);
+  }
+
   late final AppLifecycleListener _lifecycle;
   Timer? _clipPoll;
 
@@ -1727,10 +1748,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!mounted || paths.isEmpty) return;
     debugPrint('FILES offering ${paths.length} files');
     rdp.offerRdpFiles(textureId: id, paths: paths);
+    _readyToPaste(messenger, l, paths.length);
+  }
+
+  /// Says files are on the remote's clipboard, with a button that pastes
+  /// them where the remote's focus is.
+  void _readyToPaste(
+    ScaffoldMessengerState messenger,
+    AppLocalizations l,
+    int count,
+  ) {
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 8),
-        content: Text(l.fileClipReady(paths.length)),
+        content: Text(l.fileClipReady(count)),
         action: SnackBarAction(
           label: l.fileClipPasteNow,
           onPressed: () {
@@ -1740,6 +1771,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         ),
       ),
     );
+  }
+
+  /// Whether files dragged in from this computer can go to the remote: an
+  /// RDP session whose server takes files over the clipboard.
+  bool get _canDropFiles =>
+      !_isVnc &&
+      _filesSupported &&
+      _textureId != null &&
+      _stage == SessionStage.live;
+
+  /// Files dropped on the session go where Send Files sends them: onto the
+  /// remote's clipboard, ready to paste.
+  void _dropFiles(DropDoneDetails details) {
+    setState(() => _dragging = false);
+    final id = _textureId;
+    final paths = <String>[
+      for (final f in details.files)
+        if (f.path.isNotEmpty) f.path,
+    ];
+    if (id == null || paths.isEmpty || !_canDropFiles) return;
+    debugPrint('FILES offering ${paths.length} dropped');
+    rdp.offerRdpFiles(textureId: id, paths: paths);
+    _readyToPaste(ScaffoldMessenger.of(context), context.l10n, paths.length);
   }
 
   /// Types [text], turning line breaks and tabs into their keys so multi-line
@@ -2153,150 +2207,167 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       body: Column(
         children: <Widget>[
           Expanded(
-            child: Stack(
-              children: <Widget>[
-                if (id != null)
-                  Positioned.fill(child: _desktop(context, id, touchMode)),
-                if (AppScope.of(context).settings.showInputLog)
-                  Positioned(
-                    left: Tk.s2,
-                    top: top + 56,
-                    child: IgnorePointer(child: _InputLogView(log: _inputLog)),
-                  ),
-                Positioned.fill(
-                  // Fades away as the desktop appears, rather than
-                  // vanishing.
-                  child: AnimatedSwitcher(
-                    duration: motion,
-                    child: stage == SessionStage.live
-                        ? const SizedBox.shrink()
-                        : SessionStateOverlay(
-                            backdrop: widget.host.id.startsWith('quick:')
-                                ? null
-                                : AppScope.of(context).previews
-                                      .previewFor(widget.host.id),
-                            os: _host.os,
-                            stage: stage,
-                            hostLabel: _host.label,
-                            endpoint: _host.endpoint,
-                            detail: _status,
-                            onReconnect: _reconnect,
-                            onClose: () => closeSession(context),
-                            onEdit:
-                                widget.host.id.isEmpty ||
-                                    widget.host.id.startsWith('quick:')
-                                ? null
-                                : () async {
-                                    final latest = AppScope.of(context)
-                                        .hosts
-                                        .hosts
-                                        .where((h) => h.id == widget.host.id)
-                                        .firstOrNull;
-                                    if (latest != null) {
-                                      await showHostEditor(
-                                        context,
-                                        existing: latest,
-                                      );
-                                    }
-                                  },
-                          ),
-                  ),
-                ),
-                if (stage == SessionStage.live)
-                  Positioned(
-                    top: top,
-                    left: 0,
-                    right: 0,
-                    child: Center(
+            child: DropTarget(
+              enable: !_isTouchPlatform && stage == SessionStage.live,
+              onDragEntered: (_) => setState(() => _dragging = true),
+              onDragExited: (_) => setState(() => _dragging = false),
+              onDragDone: _dropFiles,
+              child: Stack(
+                children: <Widget>[
+                  if (id != null)
+                    Positioned.fill(child: _desktop(context, id, touchMode)),
+                  if (AppScope.of(context).settings.showInputLog)
+                    Positioned(
+                      left: Tk.s2,
+                      top: top + 56,
                       child: IgnorePointer(
-                        ignoring: !showChrome,
-                        child: AnimatedSlide(
-                          duration: motion,
-                          curve: Tk.ease,
-                          offset: showChrome
-                              ? Offset.zero
-                              : const Offset(0, -1.6),
-                          child: AnimatedOpacity(
+                        child: _InputLogView(log: _inputLog),
+                      ),
+                    ),
+                  Positioned.fill(
+                    // Fades away as the desktop appears, rather than
+                    // vanishing.
+                    child: AnimatedSwitcher(
+                      duration: motion,
+                      child: stage == SessionStage.live
+                          ? const SizedBox.shrink()
+                          : SessionStateOverlay(
+                              backdrop: widget.host.id.startsWith('quick:')
+                                  ? null
+                                  : AppScope.of(context).previews
+                                        .previewFor(widget.host.id),
+                              os: _host.os,
+                              stage: stage,
+                              hostLabel: _host.label,
+                              endpoint: _host.endpoint,
+                              detail: _status,
+                              onReconnect: _reconnect,
+                              onClose: () => closeSession(context),
+                              onEdit:
+                                  widget.host.id.isEmpty ||
+                                      widget.host.id.startsWith('quick:')
+                                  ? null
+                                  : () async {
+                                      final latest = AppScope.of(context)
+                                          .hosts
+                                          .hosts
+                                          .where((h) => h.id == widget.host.id)
+                                          .firstOrNull;
+                                      if (latest != null) {
+                                        await showHostEditor(
+                                          context,
+                                          existing: latest,
+                                        );
+                                      }
+                                    },
+                            ),
+                    ),
+                  ),
+                  if (stage == SessionStage.live)
+                    Positioned(
+                      top: top,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: IgnorePointer(
+                          ignoring: !showChrome,
+                          child: AnimatedSlide(
                             duration: motion,
-                            opacity: showChrome ? 1 : 0,
-                            child: MouseRegion(
-                              onEnter: (_) {
-                                _toolbarHovered = true;
-                                _chromeTimer?.cancel();
-                              },
-                              onExit: (_) {
-                                _toolbarHovered = false;
-                                _pokeChrome();
-                              },
-                              child: SessionToolbar(
-                                hostLabel: _host.label,
-                                live: _hasFrame,
-                                actions: _toolbarActions(context, touchMode),
+                            curve: Tk.ease,
+                            offset: showChrome
+                                ? Offset.zero
+                                : const Offset(0, -1.6),
+                            child: AnimatedOpacity(
+                              duration: motion,
+                              opacity: showChrome ? 1 : 0,
+                              child: MouseRegion(
+                                onEnter: (_) {
+                                  _toolbarHovered = true;
+                                  _chromeTimer?.cancel();
+                                },
+                                onExit: (_) {
+                                  _toolbarHovered = false;
+                                  _pokeChrome();
+                                },
+                                child: SessionToolbar(
+                                  hostLabel: _host.label,
+                                  live: _hasFrame,
+                                  actions: _toolbarActions(context, touchMode),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                if (stage == SessionStage.live &&
-                    !_isVnc &&
-                    (_transfer != null ||
-                        (_remoteFiles.isNotEmpty && !_remoteFilesDismissed)))
-                  Positioned(
-                    left: Tk.s4,
-                    right: Tk.s4,
-                    bottom: Tk.s4,
-                    child: Center(
-                      child: FileClipCard(
-                        hostLabel: _host.label,
-                        remoteFiles: _remoteFiles,
-                        transfer: _transfer,
-                        onSave: () => unawaited(_saveRemoteFiles()),
-                        onDismiss: () =>
-                            setState(() => _remoteFilesDismissed = true),
-                        onCancel: () {
-                          final id = _textureId;
-                          if (id != null) rdp.cancelRdpFiles(textureId: id);
-                        },
+                  if (stage == SessionStage.live &&
+                      !_isVnc &&
+                      (_transfer != null ||
+                          (_remoteFiles.isNotEmpty && !_remoteFilesDismissed)))
+                    Positioned(
+                      left: Tk.s4,
+                      right: Tk.s4,
+                      bottom: Tk.s4,
+                      child: Center(
+                        child: FileClipCard(
+                          hostLabel: _host.label,
+                          remoteFiles: _remoteFiles,
+                          transfer: _transfer,
+                          onSave: () => unawaited(_saveRemoteFiles()),
+                          onDismiss: () =>
+                              setState(() => _remoteFilesDismissed = true),
+                          onCancel: () {
+                            final id = _textureId;
+                            if (id != null) rdp.cancelRdpFiles(textureId: id);
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                // On a touch screen there is no top edge to reach for, so a
-                // handle says where the toolbar went.
-                if (stage == SessionStage.live &&
-                    !showChrome &&
-                    _isTouchPlatform)
-                  Positioned(
-                    top: top - Tk.s1,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _pokeChrome,
-                        child: Semantics(
-                          button: true,
-                          label: l.sessionShowToolbar,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Tk.s5,
-                              vertical: Tk.s2,
-                            ),
-                            child: Container(
-                              width: 44,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: c.textPrimary.withValues(alpha: 0.55),
-                                borderRadius: BorderRadius.circular(3),
+                  // On a touch screen there is no top edge to reach for, so a
+                  // handle says where the toolbar went.
+                  if (stage == SessionStage.live &&
+                      !showChrome &&
+                      _isTouchPlatform)
+                    Positioned(
+                      top: top - Tk.s1,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _pokeChrome,
+                          child: Semantics(
+                            button: true,
+                            label: l.sessionShowToolbar,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Tk.s5,
+                                vertical: Tk.s2,
+                              ),
+                              child: Container(
+                                width: 44,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: c.textPrimary.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                  if (_dragging)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: _DropOverlay(
+                          hostLabel: _host.label,
+                          accepted: _canDropFiles,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           if (_keysVisible && id != null && stage == SessionStage.live)
@@ -2622,6 +2693,58 @@ class _InputLogView extends StatelessWidget {
           lines.isEmpty ? context.l10n.sessionInputLogEmpty : lines.join('\n'),
           style: monoStyle(context, size: 11, color: Colors.white),
         ),
+      ),
+    );
+  }
+}
+
+/// Over the session while files are dragged across it: where they will go
+/// when dropped, or why they can't.
+class _DropOverlay extends StatelessWidget {
+  const _DropOverlay({required this.hostLabel, required this.accepted});
+
+  final String hostLabel;
+  final bool accepted;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    final accent = accepted ? c.accent : c.textSecondary;
+    return Container(
+      margin: const EdgeInsets.all(Tk.s3),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(Tk.radiusLg),
+        border: Border.all(color: accent, width: 2),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(Tk.s5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            accepted ? Icons.file_upload_rounded : Icons.block_rounded,
+            size: 48,
+            color: accent,
+          ),
+          const SizedBox(height: Tk.s3),
+          Text(
+            accepted ? l.fileDropSend(hostLabel) : l.fileDropUnsupported,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Colors.white),
+          ),
+          if (accepted) ...<Widget>[
+            const SizedBox(height: Tk.s1),
+            Text(
+              l.fileDropHint,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: Colors.white70),
+            ),
+          ],
+        ],
       ),
     );
   }

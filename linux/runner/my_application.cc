@@ -19,6 +19,9 @@ struct _MyApplication {
   // Reads what Periscope kept under the app ID it had before; see
   // legacy_secrets_cb.
   FlMethodChannel* legacy;
+  // Files on the system clipboard (copied in Dolphin, say), for a remote
+  // desktop to paste; see lib/core/platform/clipboard_files.dart.
+  FlMethodChannel* clipboard;
   gboolean capture_wanted;
   gboolean captured;
 };
@@ -118,6 +121,37 @@ static void legacy_method_cb(FlMethodChannel* channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// The local paths of the files on the clipboard, answered when GTK has them.
+static void clipboard_uris_cb(GtkClipboard*, gchar** uris, gpointer data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(data);
+  g_autoptr(FlValue) list = fl_value_new_list();
+  for (gchar** uri = uris; uri != nullptr && *uri != nullptr; uri++) {
+    // Only files here: a link to a web page is text, not a file.
+    g_autofree gchar* path = g_filename_from_uri(*uri, nullptr, nullptr);
+    if (path != nullptr) fl_value_append_take(list, fl_value_new_string(path));
+  }
+  g_strfreev(uris);
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_success_response_new(list));
+  fl_method_call_respond(call, response, nullptr);
+}
+
+// "files": the paths of the files on the clipboard, empty when there are
+// none (text, an image, nothing). Asynchronous: the clipboard's owner, often
+// another app, answers in its own time.
+static void clipboard_method_cb(FlMethodChannel*, FlMethodCall* method_call,
+                                gpointer) {
+  if (g_strcmp0(fl_method_call_get_name(method_call), "files") == 0) {
+    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gtk_clipboard_request_uris(clipboard, clipboard_uris_cb,
+                               g_object_ref(method_call));
+    return;
+  }
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -197,6 +231,11 @@ static void my_application_activate(GApplication* application) {
       "app.periscope/legacy", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->legacy, legacy_method_cb,
                                             self, nullptr);
+  self->clipboard = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/clipboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->clipboard,
+                                            clipboard_method_cb, self, nullptr);
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
   g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
 
@@ -252,6 +291,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->links);
   g_clear_object(&self->keyboard);
   g_clear_object(&self->legacy);
+  g_clear_object(&self->clipboard);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -268,6 +308,7 @@ static void my_application_init(MyApplication* self) {
   self->links = nullptr;
   self->keyboard = nullptr;
   self->legacy = nullptr;
+  self->clipboard = nullptr;
   self->capture_wanted = FALSE;
   self->captured = FALSE;
 }

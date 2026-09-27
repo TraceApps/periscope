@@ -43,9 +43,10 @@ With a **Windows** machine, files copy and paste like text:
 - **Remote to here**: copy files or folders in Explorer. A card appears
   saying what was copied; tap **Save**. On a phone they go to **Downloads**,
   keeping folders; on a computer, to Periscope's folder in Downloads.
-- **Here to remote**: choose **Send Files** in the session menu and pick the
-  files. Then paste where you want them in Explorer (Ctrl+V), or tap
-  **Paste Now**.
+- **Here to remote**: on a Linux or Windows computer, copy files or folders
+  in your file manager and paste them in Explorer (Ctrl+V), or drag them
+  onto the session and paste. Anywhere, **Send Files** in the session menu
+  picks files to send; paste them in Explorer, or tap **Paste Now**.
 
 KDE's Remote Desktop shares text only, and VNC has no file transfer; use the
 file browser for those.

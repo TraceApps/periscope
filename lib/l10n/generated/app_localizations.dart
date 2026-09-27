@@ -5679,6 +5679,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get windowClose;
+
+  /// No description provided for @fileDropSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to send to {host}'**
+  String fileDropSend(String host);
+
+  /// No description provided for @fileDropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'They go on the remote\'s clipboard, ready to paste'**
+  String get fileDropHint;
+
+  /// No description provided for @fileDropUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This server can\'t take files'**
+  String get fileDropUnsupported;
 }
 
 class _AppLocalizationsDelegate

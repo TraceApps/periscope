@@ -42,6 +42,10 @@ class FlutterWindow : public Win32Window {
   // lib/core/platform/system_key_capture.dart.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> keyboard_;
 
+  // Files on the system clipboard, for a remote desktop to paste.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> clipboard_;
+  flutter::EncodableList ClipboardFiles();
+
   // Takes or gives back the system keys.
   void CaptureSystemKeys(bool on);
 
