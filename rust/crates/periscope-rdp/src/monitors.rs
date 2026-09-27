@@ -104,6 +104,8 @@ impl ironrdp_egfx::client::GraphicsPipelineHandler for EgfxHandler {
     }
 
     fn on_surface_created(&mut self, surface: &ironrdp_egfx::client::Surface) {
+        self.counters
+            .saw_surface(surface.width.into(), surface.height.into());
         self.monitors
             .lock()
             .unwrap()

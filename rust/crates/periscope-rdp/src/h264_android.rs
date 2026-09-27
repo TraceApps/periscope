@@ -39,6 +39,9 @@ pub(crate) struct MediaCodecDecoder {
     handing_in: Duration,
     waiting: Duration,
     copying: Duration,
+    /// Nothing decoded since the start or a reset, so the next picture may
+    /// wait for the decoder to set itself up.
+    fresh: bool,
     /// When the latest picture came out, and how long copying it took.
     copy_started: Option<Instant>,
     copy_took: Option<Duration>,
@@ -85,6 +88,7 @@ impl MediaCodecDecoder {
             handing_in: Duration::ZERO,
             waiting: Duration::ZERO,
             copying: Duration::ZERO,
+            fresh: true,
             copy_started: None,
             copy_took: None,
         })
@@ -144,8 +148,17 @@ impl HwDecoder for MediaCodecDecoder {
         &self.name
     }
 
+    fn reset(&mut self) {
+        // Drops queued input and pictures of the old stream; the new one's
+        // parameters arrive with its first key frame.
+        if let Err(e) = self.codec.flush() {
+            tracing::warn!("H.264: {} would not flush: {e:?}", self.name);
+        }
+        self.fresh = true;
+    }
+
     fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture> {
-        let wait = if pts == 0 {
+        let wait = if self.fresh {
             FIRST_PICTURE_WAIT
         } else {
             PICTURE_WAIT
@@ -162,9 +175,7 @@ impl HwDecoder for MediaCodecDecoder {
                         tracing::warn!("H.264: access unit larger than {}'s buffer", self.name);
                         return None;
                     }
-                    for (dst, src) in space.iter_mut().zip(annex_b) {
-                        dst.write(*src);
-                    }
+                    space[..annex_b.len()].write_copy_of_slice(annex_b);
                     self.codec
                         .queue_input_buffer(buf, 0, annex_b.len(), pts.max(0) as u64, 0)
                         .ok()?;
@@ -193,6 +204,7 @@ impl HwDecoder for MediaCodecDecoder {
                 self.handing_in += queued - started;
                 self.waiting += self.copy_started.take().unwrap_or(queued) - queued;
                 self.copying += self.copy_took.take().unwrap_or_default();
+                self.fresh = false;
                 self.pictures += 1;
                 if self.pictures >= 240 {
                     let per = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(self.pictures);

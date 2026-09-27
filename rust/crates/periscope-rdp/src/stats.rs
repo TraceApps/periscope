@@ -2,7 +2,7 @@
 //! bandwidth, the network's round trip and the codec in use.
 
 use std::net::TcpStream;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 pub use periscope_core::LinkStats;
@@ -13,7 +13,15 @@ pub(crate) struct LinkCounters {
     pub(crate) bytes: AtomicU64,
     codec: AtomicU8,
     /// H.264 is being decoded by the device's video hardware.
-    hardware: std::sync::atomic::AtomicBool,
+    hardware: AtomicBool,
+    /// The largest graphics surface the server has made. A picture standing
+    /// in for a frame that didn't decode must cover whatever it replaces,
+    /// or IronRDP ends the session.
+    surface_width: AtomicU32,
+    surface_height: AtomicU32,
+    /// The H.264 decoder has lost its place in the stream and needs the
+    /// server to start again from a key frame.
+    key_frame_wanted: AtomicBool,
 }
 
 /// The codecs a session can report, by the number [LinkCounters] keeps.
@@ -57,6 +65,27 @@ impl LinkCounters {
 
     pub(crate) fn set_hardware(&self, on: bool) {
         self.hardware.store(on, Ordering::Relaxed);
+    }
+
+    pub(crate) fn saw_surface(&self, width: u32, height: u32) {
+        self.surface_width.fetch_max(width, Ordering::Relaxed);
+        self.surface_height.fetch_max(height, Ordering::Relaxed);
+    }
+
+    /// The largest surface so far, once there is one.
+    pub(crate) fn surface(&self) -> Option<(u32, u32)> {
+        let w = self.surface_width.load(Ordering::Relaxed);
+        let h = self.surface_height.load(Ordering::Relaxed);
+        (w > 0 && h > 0).then_some((w, h))
+    }
+
+    pub(crate) fn want_key_frame(&self) {
+        self.key_frame_wanted.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether a key frame was wanted since the last time this was asked.
+    pub(crate) fn take_key_frame_request(&self) -> bool {
+        self.key_frame_wanted.swap(false, Ordering::Relaxed)
     }
 
     fn codec(&self) -> Option<&'static str> {

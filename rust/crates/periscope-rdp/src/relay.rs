@@ -13,7 +13,7 @@ use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -26,6 +26,13 @@ use ironrdp_pdu::rdp::headers::{BasicSecurityHeader, BasicSecurityHeaderFlags};
 
 /// How often an idle reader checks whether the session has ended.
 const IDLE_CHECK: Duration = Duration::from_millis(250);
+
+/// PDUs read ahead of the session, at most. Past this the reader waits and
+/// the server's sends back up in TCP, as they would without a reader: a
+/// server that paces itself that way (plain bitmap updates, rather than
+/// frames it waits to have acknowledged) must not be able to run the
+/// session seconds behind, or fill memory, while the device catches up.
+const READ_AHEAD: usize = 256;
 
 /// The TLS connection both threads share: the reader decrypts, the session
 /// (and the reader, for probes) encrypts and sends.
@@ -133,7 +140,7 @@ impl Relay {
         reader.set_read_timeout(Some(IDLE_CHECK))?;
         let tls = Arc::new(Mutex::new(Tls { conn, sock }));
         let stop = Arc::new(AtomicBool::new(false));
-        let (tx, incoming) = channel();
+        let (tx, incoming) = sync_channel(READ_AHEAD);
         {
             let tls = tls.clone();
             let stop = stop.clone();
@@ -245,7 +252,7 @@ fn split_pdus(
 fn read_loop(
     tls: &Mutex<Tls>,
     mut sock: TcpStream,
-    tx: &Sender<io::Result<Vec<u8>>>,
+    tx: &SyncSender<io::Result<Vec<u8>>>,
     mut pending: BytesMut,
     probes: Probes,
     stop: &AtomicBool,
@@ -353,6 +360,89 @@ mod tests {
             message_channel: None,
         };
         assert!(none.answer(&probe(1, 1008)).is_none());
+    }
+
+    /// A server that writes [total] bytes of 1 KiB PDUs as fast as it may,
+    /// counting what it got written into [written].
+    fn flooding_server(
+        total: usize,
+        written: Arc<std::sync::atomic::AtomicUsize>,
+    ) -> std::net::SocketAddr {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+            let key = rustls::pki_types::PrivateKeyDer::try_from(cert.signing_key.serialize_der())
+                .unwrap();
+            let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::aws_lc_rs::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert.cert.der().clone()], key)
+            .unwrap();
+            let (sock, _) = listener.accept().unwrap();
+            let conn = rustls::ServerConnection::new(Arc::new(config)).unwrap();
+            let mut tls = rustls::StreamOwned::new(conn, sock);
+            // TPKT: version 3, then the whole length, 1024.
+            let mut pdu = vec![0u8; 1024];
+            pdu[..4].copy_from_slice(&[3, 0, 4, 0]);
+            while written.load(Ordering::Relaxed) < total {
+                if tls.write_all(&pdu).is_err() {
+                    return;
+                }
+                written.fetch_add(pdu.len(), Ordering::Relaxed);
+            }
+            let _ = tls.flush();
+        });
+        addr
+    }
+
+    // Without a limit the reader would take everything the server sends
+    // while the session is busy: seconds of backlog and unbounded memory
+    // with a server that paces itself by TCP.
+    #[test]
+    fn a_session_that_falls_behind_holds_the_server_back() {
+        const TOTAL: usize = 64 << 20;
+        let written = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let addr = flooding_server(TOTAL, written.clone());
+        let tcp = TcpStream::connect(addr).unwrap();
+        let (tls, _, _) = crate::tls_upgrade(tcp, "localhost".to_owned()).unwrap();
+        let probes = Probes {
+            user_channel: 1007,
+            message_channel: None,
+        };
+        let mut relay = Relay::start(
+            tls,
+            BytesMut::new(),
+            probes,
+            Some(Duration::from_millis(50)),
+        )
+        .unwrap();
+
+        // The session reads nothing for a while.
+        std::thread::sleep(Duration::from_millis(1500));
+        let ahead = written.load(Ordering::Relaxed);
+        assert!(
+            ahead < TOTAL / 4,
+            "the server got {} MiB out with nobody reading",
+            ahead >> 20
+        );
+
+        // Then catches up, and everything arrives, whole.
+        let mut got = 0usize;
+        let mut buf = vec![0u8; 64 * 1024];
+        let started = std::time::Instant::now();
+        while got < TOTAL && started.elapsed() < Duration::from_secs(60) {
+            match relay.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => got += n,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                Err(e) => panic!("read failed: {e}"),
+            }
+        }
+        assert_eq!(got, TOTAL);
     }
 
     #[test]

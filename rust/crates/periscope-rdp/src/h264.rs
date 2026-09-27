@@ -83,6 +83,10 @@ pub(crate) trait HwDecoder: Send {
     /// if it came out in time. A picture for an earlier unit, or none at
     /// all, is a decoder holding frames back.
     fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture>;
+
+    /// Drops everything for a new stream, whose first picture may take as
+    /// long as the very first did.
+    fn reset(&mut self) {}
 }
 
 /// MS-RDPEGFX AVC420 is full-range BT.709, whatever a decoder assumes.
@@ -92,7 +96,11 @@ const MATRIX: yuv::YuvStandardMatrix = yuv::YuvStandardMatrix::Bt709;
 /// Converts [pic] to RGBA as [layout], or None when its buffer is too
 /// small to be laid out that way.
 pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
-    let (w, h) = (pic.width & !1, pic.height & !1);
+    // 4:2:0 converts in pairs of rows and columns. An odd size converts the
+    // even part and repeats its last column or row: a picture even a pixel
+    // narrower than its place on screen is refused, and the session ends.
+    let (full_w, full_h) = (pic.width, pic.height);
+    let (w, h) = (full_w & !1, full_h & !1);
     if w == 0 || h == 0 {
         return None;
     }
@@ -105,7 +113,8 @@ pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
     let needed = |start: usize, row: usize, rows: usize, used: usize| {
         start + row * rows.saturating_sub(1) + used
     };
-    let mut rgba = vec![0u8; wu * hu * 4];
+    let row = full_w as usize * 4;
+    let mut rgba = vec![0u8; row * full_h as usize];
     let ok = match layout {
         Layout::I420 => {
             let c_stride = stride / 2;
@@ -124,7 +133,7 @@ pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
                 width: w,
                 height: h,
             };
-            yuv::yuv420_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX).is_ok()
+            yuv::yuv420_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX).is_ok()
         }
         Layout::Nv12 | Layout::Nv21 => {
             if data.len() < needed(y_len, stride, hu / 2, wu) {
@@ -140,13 +149,25 @@ pub(crate) fn to_rgba(pic: &HwPicture, layout: Layout) -> Option<DecodedFrame> {
             };
             let mode = yuv::YuvConversionMode::default();
             if layout == Layout::Nv12 {
-                yuv::yuv_nv12_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX, mode).is_ok()
+                yuv::yuv_nv12_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX, mode).is_ok()
             } else {
-                yuv::yuv_nv21_to_rgba(&image, &mut rgba, w * 4, RANGE, MATRIX, mode).is_ok()
+                yuv::yuv_nv21_to_rgba(&image, &mut rgba, full_w * 4, RANGE, MATRIX, mode).is_ok()
             }
         }
     };
-    ok.then(|| DecodedFrame::new(rgba, w, h))
+    if !ok {
+        return None;
+    }
+    if full_w != w {
+        for line in rgba.chunks_exact_mut(row).take(hu) {
+            line.copy_within(row - 8..row - 4, row - 4);
+        }
+    }
+    if full_h != h {
+        let last = row * (hu - 1);
+        rgba.copy_within(last..last + row, last + row);
+    }
+    Some(DecodedFrame::new(rgba, full_w, full_h))
 }
 
 /// Whether two decodes of the same frame look the same: the average
@@ -329,6 +350,11 @@ impl H264Decoder for AnyFramingDecoder {
             }
             Err(e) => {
                 self.failures += 1;
+                // Only a key frame puts the stream right; the session asks
+                // the server for one.
+                if let Some(c) = &self.counters {
+                    c.want_key_frame();
+                }
                 if self.failures == 1 || self.failures.is_multiple_of(120) {
                     tracing::warn!(
                         "H.264: frame not decoded ({} in a row): {e}; showing the last picture",
@@ -341,9 +367,14 @@ impl H264Decoder for AnyFramingDecoder {
     }
 
     fn reset(&mut self) {
-        // A new stream: whatever decoder is in use starts over.
-        if let Mode::Software(sw) | Mode::Probing { sw, .. } = &mut self.mode {
-            sw.reset();
+        // A new stream: whatever decoders are in use start over.
+        match &mut self.mode {
+            Mode::Software(sw) => sw.reset(),
+            Mode::Probing { sw, hw, .. } => {
+                sw.reset();
+                hw.reset();
+            }
+            Mode::Hardware { hw, .. } => hw.reset(),
         }
         self.last_picture = None;
     }
@@ -362,7 +393,15 @@ impl AnyFramingDecoder {
         {
             return frame;
         }
-        let (w, h) = self.last_size.unwrap_or((16, 16));
+        // At least as big as anything it may stand in for: the last
+        // picture, and every surface the server has made (on a fresh
+        // connection there is no last picture).
+        let surface = self.counters.as_ref().and_then(|c| c.surface());
+        let (w, h) = match (self.last_size, surface) {
+            (Some((w, h)), Some((sw, sh))) => (w.max(sw), h.max(sh)),
+            (Some(size), None) | (None, Some(size)) => size,
+            (None, None) => (16, 16),
+        };
         let mut rgba = vec![0u8; (w * h * 4) as usize];
         for px in rgba.as_chunks_mut::<4>().0 {
             px[3] = 255;
@@ -608,6 +647,7 @@ mod tests {
         format: HwFormat,
         late: usize,
         queue: std::collections::VecDeque<(i64, HwPicture)>,
+        resets: Arc<std::sync::atomic::AtomicU32>,
     }
 
     impl Fake {
@@ -618,6 +658,7 @@ mod tests {
                 format,
                 late,
                 queue: Default::default(),
+                resets: Default::default(),
             }
         }
     }
@@ -625,6 +666,13 @@ mod tests {
     impl HwDecoder for Fake {
         fn name(&self) -> &str {
             "fake"
+        }
+
+        fn reset(&mut self) {
+            self.resets
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.sw = openh264::decoder::Decoder::new().unwrap();
+            self.queue.clear();
         }
 
         fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<HwPicture> {
@@ -739,6 +787,73 @@ mod tests {
         let mut d2 = AnyFramingDecoder::new().unwrap();
         let first = stream(1).remove(0);
         assert_eq!(d2.decode(&first).unwrap().width(), 320);
+    }
+
+    // IronRDP refuses a picture smaller than the area it covers, and ends
+    // the session; on a fresh connection there's no last picture to size
+    // the stand-in by, only the surface the server made.
+    #[test]
+    fn a_frame_that_fails_first_stands_in_at_the_surface_size_and_asks_for_a_key_frame() {
+        let counters = Arc::new(LinkCounters::default());
+        counters.saw_surface(320, 240);
+        let mut d = AnyFramingDecoder::with_hardware(false, counters.clone()).unwrap();
+        let broken = stream(3).remove(1);
+        let frame = d.decode(&broken).unwrap();
+        assert_eq!((frame.width(), frame.height()), (320, 240));
+        assert!(counters.take_key_frame_request());
+        assert!(!counters.take_key_frame_request(), "asked once, taken once");
+    }
+
+    // A new stream (ResetGraphics) must reach the hardware decoder too, or
+    // its old state spoils the new stream's first pictures.
+    #[test]
+    fn a_new_stream_resets_the_hardware_decoder_too() {
+        let fake = Fake::new(Layout::Nv12, HwFormat::SemiPlanar, 0);
+        let resets = fake.resets.clone();
+        let mut d = AnyFramingDecoder::with_decoder(Box::new(fake)).unwrap();
+        for unit in stream(AGREE_TO_SWITCH + 1) {
+            d.decode(&unit).unwrap();
+        }
+        assert!(d.on_hardware());
+        d.reset();
+        assert_eq!(resets.load(std::sync::atomic::Ordering::Relaxed), 1);
+        // And the new stream decodes on it from its key frame.
+        let first = stream(1).remove(0);
+        assert_eq!(d.decode(&first).unwrap().width(), 320);
+        assert!(d.on_hardware());
+    }
+
+    // 4:2:0 converts in pairs; an odd size must still come out whole.
+    #[test]
+    fn an_odd_sized_picture_converts_to_its_full_size() {
+        let (w, h) = (5u32, 3u32);
+        // Gray, with a lighter column and row at the even edge.
+        let (stride, slice) = (6usize, 4usize);
+        let mut data = vec![128u8; stride * slice + stride * (slice / 2)];
+        for y in 0..slice {
+            data[y * stride + 3] = 200;
+        }
+        let pic = HwPicture {
+            data,
+            width: w,
+            height: h,
+            stride: stride as u32,
+            slice_height: slice as u32,
+            format: HwFormat::SemiPlanar,
+        };
+        let frame = to_rgba(&pic, Layout::Nv12).unwrap();
+        assert_eq!((frame.width(), frame.height()), (w, h));
+        let px = |x: usize, y: usize| {
+            let i = (y * w as usize + x) * 4;
+            frame.data()[i..i + 4].to_vec()
+        };
+        for y in 0..h as usize {
+            assert_eq!(px(4, y), px(3, y), "last column repeats row {y}");
+        }
+        for x in 0..w as usize {
+            assert_eq!(px(x, 2), px(x, 1), "last row repeats column {x}");
+        }
+        assert_eq!(px(0, 0)[3], 255);
     }
 
     #[test]

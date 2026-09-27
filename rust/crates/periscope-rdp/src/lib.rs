@@ -733,6 +733,10 @@ where
         message_channel: result.message_channel_id,
     };
     tracing::info!("message channel: {:?}", probes.message_channel);
+    // How this server can be asked to send the whole picture again, which
+    // for H.264 means starting over from a key frame.
+    let redraw_support = (result.refresh_rect_support, result.suppress_output_support);
+    let mut last_redraw: Option<std::time::Instant> = None;
     let mut framed: ActiveFramed = {
         let (tap, leftover) = framed.into_inner();
         let (tap, stream) = tap.replace(());
@@ -757,13 +761,6 @@ where
     // and replaced by any newer request, so a burst of window resizes sends
     // one request rather than one per frame.
     let mut pending_resize: Option<(u32, u32, Option<u32>)> = None;
-    // When a held resize was asked for, and last tried. A server without the
-    // channel (krdp keeps its own size) would otherwise be asked on every
-    // pass of this loop, forever.
-    let mut resize_asked = std::time::Instant::now();
-    let mut resize_tried: Option<std::time::Instant> = None;
-    // Once the server has shown it doesn't resize, it isn't asked again.
-    let mut resize_unsupported = false;
 
     let mut announced_first_frame = false;
     let started = std::time::Instant::now();
@@ -891,11 +888,7 @@ where
                         ironrdp_displaycontrol::pdu::MonitorLayoutEntry::adjust_display_size(
                             width, height,
                         );
-                    if !resize_unsupported {
-                        pending_resize = Some((w, h, scale));
-                        resize_asked = std::time::Instant::now();
-                        resize_tried = None;
-                    }
+                    pending_resize = Some((w, h, scale));
                 }
                 Ok(event) => pending.push(event),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -929,27 +922,41 @@ where
             }
         }
 
+        // Held until the server has opened the Display Control channel and
+        // said what it accepts, however long that takes. A server that never
+        // opens it (krdp keeps its own size) is never asked, rather than
+        // asked on every pass of this loop.
         if let Some((w, h, scale)) = pending_resize
-            && resize_tried.is_none_or(|t| t.elapsed() >= Duration::from_millis(500))
+            && active_stage
+                .get_dvc::<ironrdp_displaycontrol::client::DisplayControlClient>()
+                .is_some_and(|dvc| dvc.processor().ready())
         {
-            resize_tried = Some(std::time::Instant::now());
+            pending_resize = None;
             match active_stage.encode_resize(w, h, scale, None) {
-                Some(Ok(frame)) => {
-                    framed.write_all(&frame).map_err(write_failed)?;
-                    pending_resize = None;
-                }
-                Some(Err(e)) => {
-                    tracing::warn!("resize request failed: {e}");
-                    pending_resize = None;
-                }
-                // Channel not ready yet: keep it a while. The server may
-                // have none, and then it keeps its own size.
-                None if resize_asked.elapsed() > Duration::from_secs(15) => {
-                    tracing::info!("the server doesn't resize; keeping its size");
-                    pending_resize = None;
-                    resize_unsupported = true;
-                }
+                Some(Ok(frame)) => framed.write_all(&frame).map_err(write_failed)?,
+                Some(Err(e)) => tracing::warn!("resize request failed: {e}"),
                 None => {}
+            }
+        }
+
+        // The H.264 decoder has lost its place: ask for the whole picture
+        // again, which restarts the stream from a key frame. Not more than
+        // every couple of seconds, since the answer takes a moment.
+        if counters.take_key_frame_request()
+            && last_redraw.is_none_or(|t| t.elapsed() >= Duration::from_secs(2))
+        {
+            let (refresh, suppress) = redraw_support;
+            let size = (image.width(), image.height());
+            match active_stage.request_full_redraw(size.0, size.1, refresh, suppress) {
+                Ok(frames) if !frames.is_empty() => {
+                    tracing::info!("H.264: asked the server to start over from a key frame");
+                    last_redraw = Some(std::time::Instant::now());
+                    for frame in frames {
+                        framed.write_all(&frame).map_err(write_failed)?;
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => tracing::warn!("could not ask for a key frame: {e}"),
             }
         }
 
