@@ -335,3 +335,43 @@ async fn an_account_signs_in_over_tls() {
     let updates = sign_in(5913, "periscope", true).await;
     assert!(updates.iter().any(|u| u == "FirstFrame"), "account sign-in failed");
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn the_desktop_can_be_asked_to_match_a_window() {
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let log = updates.clone();
+    let config = config();
+    let session = periscope_vnc::run_session(
+        &config,
+        sink,
+        move |update| log.lock().unwrap().push(format!("{update:?}")),
+        rx,
+        Box::new(|_| false),
+    );
+    let ask = async {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        // Two quick ones: the second waits for the first, then goes.
+        tx.send(periscope_vnc::VncInput::Resize { width: 1000, height: 700 }).unwrap();
+        tx.send(periscope_vnc::VncInput::Resize { width: 1100, height: 720 }).unwrap();
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        // Back as it was, for the other tests.
+        tx.send(periscope_vnc::VncInput::Resize { width: 1280, height: 800 }).unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    };
+    tokio::select! {
+        _ = session => {}
+        _ = ask => {}
+    }
+    let updates = updates.lock().unwrap();
+    let resized: Vec<_> = updates.iter().filter(|u| u.starts_with("Resized")).collect();
+    eprintln!("{resized:#?}");
+    assert!(!updates.iter().any(|u| u.starts_with("Disconnected")));
+    assert_eq!(
+        resized.last().map(|s| s.as_str()),
+        Some("Resized { width: 1280, height: 800 }")
+    );
+    assert!(resized.iter().any(|u| u.contains("1100, height: 720")));
+}

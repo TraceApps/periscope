@@ -6147,6 +6147,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch the screen without sending your mouse, keyboard or clipboard. Switch it any time from the session\'s menu.'**
   String get editorViewOnlyBody;
+
+  /// No description provided for @editorResolutionServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server\'s Own Size'**
+  String get editorResolutionServer;
+
+  /// No description provided for @editorResolutionServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The desktop stays the size the server has; the window scales it to fit.'**
+  String get editorResolutionServerBody;
+
+  /// No description provided for @editorResolutionMatchVncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the server allows it (a virtual desktop, such as TigerVNC\'s), the desktop is sized to this window and follows it. A real screen keeps its own size.'**
+  String get editorResolutionMatchVncBody;
+
+  /// No description provided for @editorResolutionFixedVncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for this size where the server allows it (a virtual desktop); the window scales it to fit.'**
+  String get editorResolutionFixedVncBody;
 }
 
 class _AppLocalizationsDelegate

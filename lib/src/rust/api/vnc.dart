@@ -63,6 +63,18 @@ void sendVncClipboard({
   text: text,
 );
 
+/// Asks the server to make the remote desktop this size, where it allows
+/// that (a virtual desktop such as TigerVNC's; a real screen can't change).
+void resizeVncDesktop({
+  required PlatformInt64 textureId,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiVncResizeVncDesktop(
+  textureId: textureId,
+  width: width,
+  height: height,
+);
+
 /// The user's decision on a VNC server's certificate (see
 /// `BridgeEvent::Certificate`).
 Future<void> answerVncCertificate({

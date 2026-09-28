@@ -195,6 +195,16 @@ pub fn send_vnc_clipboard(texture_id: i64, text: String) -> Result<(), String> {
         .map_err(|_| "session has ended".to_owned())
 }
 
+/// Asks the server to make the remote desktop this size, where it allows
+/// that (a virtual desktop such as TigerVNC's; a real screen can't change).
+#[flutter_rust_bridge::frb(sync)]
+pub fn resize_vnc_desktop(texture_id: i64, width: u16, height: u16) -> Result<(), String> {
+    live(texture_id)?
+        .input
+        .send(VncInput::Resize { width, height })
+        .map_err(|_| "session has ended".to_owned())
+}
+
 /// The user's decision on a VNC server's certificate (see
 /// `BridgeEvent::Certificate`).
 pub fn answer_vnc_certificate(texture_id: i64, trust: bool) -> Result<(), String> {

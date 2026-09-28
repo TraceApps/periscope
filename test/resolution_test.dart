@@ -40,6 +40,11 @@ void main() {
       final json = host.toJson()..remove('resolution');
       expect(Host.fromJson(json).resolution, isNull);
       expect(host.copyWith(clearResolution: true).resolution, isNull);
+
+      // VNC's "the server's own size" survives too.
+      final server = host.copyWith(resolution: Resolution.server);
+      expect(server.toJson()['resolution'], 'server');
+      expect(Host.fromJson(server.toJson()).resolution, Resolution.server);
     },
   );
 }

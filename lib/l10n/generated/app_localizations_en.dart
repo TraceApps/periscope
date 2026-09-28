@@ -3641,4 +3641,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorViewOnlyBody =>
       'Watch the screen without sending your mouse, keyboard or clipboard. Switch it any time from the session\'s menu.';
+
+  @override
+  String get editorResolutionServer => 'Server\'s Own Size';
+
+  @override
+  String get editorResolutionServerBody =>
+      'The desktop stays the size the server has; the window scales it to fit.';
+
+  @override
+  String get editorResolutionMatchVncBody =>
+      'Where the server allows it (a virtual desktop, such as TigerVNC\'s), the desktop is sized to this window and follows it. A real screen keeps its own size.';
+
+  @override
+  String get editorResolutionFixedVncBody =>
+      'Asked for this size where the server allows it (a virtual desktop); the window scales it to fit.';
 }

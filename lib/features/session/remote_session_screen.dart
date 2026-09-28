@@ -428,7 +428,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// keyboard or the key bar appearing does not resize the remote desktop.
   (int, int, int?) _desiredDesktop() {
     final fixed = _host.resolution;
-    if (fixed != null) return (fixed.width, fixed.height, null);
+    if (fixed != null && fixed != Resolution.server) {
+      return (fixed.width, fixed.height, null);
+    }
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final pad = MediaQuery.paddingOf(context);
@@ -445,7 +447,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Asks the server to follow the window, once the window has settled.
   void _followWindowSize() {
-    if (_isVnc || _host.resolution != null || !_hasFrame) return;
+    // RDP asks for a fixed size as it connects; VNC can only ask once
+    // signed in, so it asks for a fixed one here too. The server's own
+    // size is never asked about.
+    final fixed = _host.resolution;
+    if (fixed == Resolution.server || (!_isVnc && fixed != null)) return;
+    if (!_hasFrame) return;
     final id = _textureId;
     if (id == null) return;
     final want = _desiredDesktop();
@@ -458,7 +465,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _requestedDesktop = want;
       final (w, h, scale) = want;
       try {
-        rdp.resizeRdpDesktop(textureId: id, width: w, height: h, scale: scale);
+        if (_isVnc) {
+          // Servers of real screens say no, and aren't asked again.
+          vnc.resizeVncDesktop(textureId: id, width: w, height: h);
+        } else {
+          rdp.resizeRdpDesktop(
+            textureId: id,
+            width: w,
+            height: h,
+            scale: scale,
+          );
+        }
       } catch (_) {
         // The session ended in the meantime; there is nothing to resize.
       }
@@ -755,7 +772,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final host = _host;
     final scope = AppScope.of(context);
     final desired = _desiredDesktop();
-    _requestedDesktop = desired;
+    // VNC asks once the first picture is in (see _followWindowSize).
+    _requestedDesktop = _isVnc ? null : desired;
     final (desiredWidth, desiredHeight, scale) = desired;
     if (!_isVnc) {
       // Start the texture at the size being asked for; the server has the
@@ -974,6 +992,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _hasFrame = true;
           _status = tr.sshConnected;
         });
+        if (_isVnc) _followWindowSize();
         // On a computer the desktop takes the keyboard as it appears, as a
         // remote desktop window does, rather than waiting for a click (Tab
         // would otherwise move between Periscope's own buttons).

@@ -161,6 +161,10 @@ class _HostEditorState extends State<_HostEditor> {
     setState(() {
       _protocol = p;
       if (!_portTouched) _port.text = '${p.defaultPort}';
+      // RDP always takes a size, so it has no "the server's own".
+      if (p == Protocol.rdp && _resolution == Resolution.server) {
+        _resolution = null;
+      }
     });
   }
 
@@ -203,7 +207,7 @@ class _HostEditorState extends State<_HostEditor> {
         authMode: _authMode,
         tags: _tags,
         sshKeyId: ssh ? _sshKeyId : null,
-        resolution: rdp ? _resolution : null,
+        resolution: ssh ? null : _desktopResolution,
         jumpHostId: _jumpHostId,
         wakeViaId: _wakeViaId,
         quality: quality,
@@ -250,8 +254,8 @@ class _HostEditorState extends State<_HostEditor> {
           tags: _tags,
           sshKeyId: ssh ? _sshKeyId : null,
           clearSshKey: !ssh || _sshKeyId == null,
-          resolution: rdp ? _resolution : null,
-          clearResolution: !rdp || _resolution == null,
+          resolution: ssh ? null : _desktopResolution,
+          clearResolution: ssh || _desktopResolution == null,
           jumpHostId: _jumpHostId,
           clearJumpHost: _jumpHostId == null,
           wakeViaId: _wakeViaId,
@@ -295,6 +299,13 @@ class _HostEditorState extends State<_HostEditor> {
 
     if (mounted) Navigator.of(context).pop(true);
   }
+
+  /// The size to save; the server's own size means nothing to RDP, which
+  /// then matches the window.
+  Resolution? get _desktopResolution =>
+      _protocol == Protocol.rdp && _resolution == Resolution.server
+      ? null
+      : _resolution;
 
   Future<void> _delete() async {
     final host = widget.existing;
@@ -563,20 +574,39 @@ class _HostEditorState extends State<_HostEditor> {
       ],
 
       if (!ssh) _Section(title: l.editorSectionDisplay),
-      if (rdp) ...<Widget>[
+      if (!ssh) ...<Widget>[
         DropdownButtonFormField<Resolution?>(
-          initialValue: _resolution,
+          // Rebuilt when the protocol changes, since RDP has no server size.
+          key: ValueKey<bool>(rdp),
+          initialValue: rdp && _resolution == Resolution.server
+              ? null
+              : _resolution,
           style: _fieldStyle(context),
           decoration: InputDecoration(
             labelText: l.editorResolution,
             helperText: _resolution == null
-                ? l.editorResolutionMatchBody
-                : l.editorResolutionFixedBody,
+                ? (rdp
+                      ? l.editorResolutionMatchBody
+                      : l.editorResolutionMatchVncBody)
+                : _resolution == Resolution.server
+                ? l.editorResolutionServerBody
+                : (rdp
+                      ? l.editorResolutionFixedBody
+                      : l.editorResolutionFixedVncBody),
             helperMaxLines: 3,
           ),
           items: <DropdownMenuItem<Resolution?>>[
             DropdownMenuItem<Resolution?>(child: Text(l.editorResolutionMatch)),
-            for (final r in <Resolution>{...Resolution.presets, ?_resolution})
+            // An RDP server always takes a size from the client.
+            if (!rdp)
+              DropdownMenuItem<Resolution?>(
+                value: Resolution.server,
+                child: Text(l.editorResolutionServer),
+              ),
+            for (final r in <Resolution>{
+              ...Resolution.presets,
+              if (_resolution != Resolution.server) ?_resolution,
+            })
               DropdownMenuItem<Resolution?>(value: r, child: Text(r.label)),
           ],
           onChanged: (r) => setState(() => _resolution = r),

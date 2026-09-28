@@ -126,8 +126,8 @@ class Host {
   /// The SSH key to offer before falling back to a password.
   final String? sshKeyId;
 
-  /// A fixed RDP desktop size, or null to match this device's window and
-  /// follow it as it changes.
+  /// A fixed desktop size, or null to match this device's window and follow
+  /// it as it changes. [Resolution.server] (VNC) leaves the size alone.
   final Resolution? resolution;
 
   /// An SSH host to tunnel this VNC or RDP connection through, for servers
@@ -371,6 +371,10 @@ class Resolution {
   final int width;
   final int height;
 
+  /// VNC only: never ask the server for a size; the desktop stays as the
+  /// server has it. Stored as `server`.
+  static const Resolution server = Resolution(0, 0);
+
   /// Common sizes offered in the host editor.
   static const List<Resolution> presets = <Resolution>[
     Resolution(1280, 720),
@@ -381,6 +385,7 @@ class Resolution {
   ];
 
   static Resolution? tryParse(String? text) {
+    if (text == 'server') return server;
     final m = RegExp(r'^(\d{3,4})x(\d{3,4})$').firstMatch(text ?? '');
     if (m == null) return null;
     return Resolution(int.parse(m.group(1)!), int.parse(m.group(2)!));
@@ -390,7 +395,7 @@ class Resolution {
   String get label => '$width × $height';
 
   @override
-  String toString() => '${width}x$height';
+  String toString() => this == server ? 'server' : '${width}x$height';
 
   @override
   bool operator ==(Object other) =>

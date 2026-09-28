@@ -59,6 +59,10 @@ pub enum VncInput {
     /// The local clipboard now holds this text. RFB's cut text is Latin-1
     /// only; characters outside it cannot be carried and are replaced.
     Clipboard(String),
+    /// Ask the server to make the desktop this size (ExtendedDesktopSize's
+    /// SetDesktopSize). Servers of real screens refuse, and are then left
+    /// alone for the rest of the session.
+    Resize { width: u16, height: u16 },
 }
 
 /// Turns an RFB cursor pseudo-rectangle into a cursor update. In that
@@ -238,6 +242,7 @@ pub async fn run_session<F>(
         bytes_then: 0,
         error: None,
     };
+    let resizer = Resizer::default();
     let mut stats = tokio::time::interval(STATS_EVERY);
     stats.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
@@ -250,6 +255,9 @@ pub async fn run_session<F>(
             // Input first, so typing stays responsive while frames stream in.
             biased;
             input_event = input.recv() => match input_event {
+                Some(VncInput::Resize { width, height }) => {
+                    resizer.request(&session.client, width, height);
+                }
                 Some(event) => {
                     if let Err(e) = session.client.input(to_x11(event)).await {
                         break Some(format!("input failed: {e}"));
@@ -291,6 +299,67 @@ async fn sleep_until_or_never(at: Option<Instant>) {
     }
 }
 
+/// Remote resizes, one at a time: the library confirms each with the server
+/// before the next, so a newer size waits and older ones are dropped.
+#[derive(Default, Clone)]
+struct Resizer(Arc<std::sync::Mutex<ResizeState>>);
+
+#[derive(Default)]
+struct ResizeState {
+    wanted: Option<(u16, u16)>,
+    running: bool,
+    /// The server said no (a real screen) or can't: stop asking.
+    refused: bool,
+}
+
+impl Resizer {
+    fn request(&self, client: &vnc::VncClient, width: u16, height: u16) {
+        {
+            let mut state = self.0.lock().unwrap();
+            if state.refused {
+                return;
+            }
+            state.wanted = Some((width, height));
+            if state.running {
+                return;
+            }
+            state.running = true;
+        }
+        let this = self.clone();
+        let client = client.clone();
+        tokio::spawn(async move {
+            loop {
+                let next = {
+                    let mut state = this.0.lock().unwrap();
+                    match state.wanted.take() {
+                        Some(size) => size,
+                        None => {
+                            state.running = false;
+                            return;
+                        }
+                    }
+                };
+                match client.resize_desktop(next.0, next.1).await {
+                    Ok(layout) => tracing::info!(
+                        "remote desktop resized to {}x{}",
+                        layout.width,
+                        layout.height
+                    ),
+                    Err(e) => {
+                        use vnc::ResizeError as E;
+                        tracing::info!("remote resize to {next:?}: {e}");
+                        if matches!(e, E::Denied(_) | E::UnsupportedLayout | E::Uncertain) {
+                            let mut state = this.0.lock().unwrap();
+                            state.refused = true;
+                            state.wanted = None;
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
 fn to_x11(event: VncInput) -> X11Event {
     match event {
         VncInput::PointerMove { x, y, buttons } => X11Event::PointerEvent(ClientMouseEvent {
@@ -304,6 +373,7 @@ fn to_x11(event: VncInput) -> X11Event {
             down,
         }),
         VncInput::Clipboard(text) => X11Event::CopyText(text),
+        VncInput::Resize { .. } => unreachable!("handled by the session loop"),
     }
 }
 
