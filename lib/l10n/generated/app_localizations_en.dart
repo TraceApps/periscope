@@ -3617,4 +3617,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sessionInfoVncAnonymousTls =>
       'Encrypted (TLS). The server has no certificate, so its identity isn\'t checked.';
+
+  @override
+  String get sessionViewOnly => 'View Only';
+
+  @override
+  String get sessionTakeControl => 'Take Control';
+
+  @override
+  String get sessionViewOnlyOn =>
+      'View only: your mouse, keyboard and clipboard stay on this device.';
+
+  @override
+  String get sessionViewOnlyOff =>
+      'Your mouse, keyboard and clipboard reach the remote again.';
+
+  @override
+  String get sessionViewOnlyBadge => 'View Only (Select to Take Control)';
+
+  @override
+  String get editorViewOnly => 'View Only';
+
+  @override
+  String get editorViewOnlyBody =>
+      'Watch the screen without sending your mouse, keyboard or clipboard. Switch it any time from the session\'s menu.';
 }

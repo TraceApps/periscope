@@ -6105,6 +6105,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Encrypted (TLS). The server has no certificate, so its identity isn\'t checked.'**
   String get sessionInfoVncAnonymousTls;
+
+  /// No description provided for @sessionViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View Only'**
+  String get sessionViewOnly;
+
+  /// No description provided for @sessionTakeControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Control'**
+  String get sessionTakeControl;
+
+  /// No description provided for @sessionViewOnlyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'View only: your mouse, keyboard and clipboard stay on this device.'**
+  String get sessionViewOnlyOn;
+
+  /// No description provided for @sessionViewOnlyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Your mouse, keyboard and clipboard reach the remote again.'**
+  String get sessionViewOnlyOff;
+
+  /// No description provided for @sessionViewOnlyBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'View Only (Select to Take Control)'**
+  String get sessionViewOnlyBadge;
+
+  /// No description provided for @editorViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View Only'**
+  String get editorViewOnly;
+
+  /// No description provided for @editorViewOnlyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch the screen without sending your mouse, keyboard or clipboard. Switch it any time from the session\'s menu.'**
+  String get editorViewOnlyBody;
 }
 
 class _AppLocalizationsDelegate

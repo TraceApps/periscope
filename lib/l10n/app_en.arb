@@ -1699,5 +1699,12 @@
   "settingsSidebarOpen": "Open",
   "editorVncPasswordHelper": "The server's VNC password. On KDE, the unattended access password in Desktop Sharing.",
   "editorVncUsername": "Username (Optional)",
-  "sessionInfoVncAnonymousTls": "Encrypted (TLS). The server has no certificate, so its identity isn't checked."
+  "sessionInfoVncAnonymousTls": "Encrypted (TLS). The server has no certificate, so its identity isn't checked.",
+  "sessionViewOnly": "View Only",
+  "sessionTakeControl": "Take Control",
+  "sessionViewOnlyOn": "View only: your mouse, keyboard and clipboard stay on this device.",
+  "sessionViewOnlyOff": "Your mouse, keyboard and clipboard reach the remote again.",
+  "sessionViewOnlyBadge": "View Only (Select to Take Control)",
+  "editorViewOnly": "View Only",
+  "editorViewOnlyBody": "Watch the screen without sending your mouse, keyboard or clipboard. Switch it any time from the session's menu."
 }

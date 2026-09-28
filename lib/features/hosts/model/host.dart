@@ -99,6 +99,7 @@ class Host {
     this.os,
     this.notes,
     this.forwardAgent = false,
+    this.viewOnly = false,
   });
 
   final String id;
@@ -178,6 +179,10 @@ class Host {
   /// root there can use the keys while connected.
   final bool forwardAgent;
 
+  /// A desktop session that only watches: no mouse, keyboard or clipboard
+  /// goes to the remote. Switchable in the session too.
+  final bool viewOnly;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -227,6 +232,7 @@ class Host {
     String? notes,
     bool clearNotes = false,
     bool? forwardAgent,
+    bool? viewOnly,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -266,6 +272,7 @@ class Host {
       os: os ?? this.os,
       notes: clearNotes ? null : (notes ?? this.notes),
       forwardAgent: forwardAgent ?? this.forwardAgent,
+      viewOnly: viewOnly ?? this.viewOnly,
     );
   }
 
@@ -298,6 +305,7 @@ class Host {
     'os': os?.toJson(),
     'notes': notes,
     'forwardAgent': forwardAgent,
+    'viewOnly': viewOnly,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -343,6 +351,7 @@ class Host {
       os: HostOs.fromJson(json['os']),
       notes: json['notes'] as String?,
       forwardAgent: json['forwardAgent'] as bool? ?? false,
+      viewOnly: json['viewOnly'] as bool? ?? false,
     );
   }
 

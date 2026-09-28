@@ -248,6 +248,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// server's certificate checked. Plain VNC is neither.
   bool _vncEncrypted = false;
   bool _vncVerified = false;
+
+  /// Watching only: nothing goes to the remote. Starts as the host says.
+  late bool _viewOnly = widget.host.viewOnly;
   Timer? _reconnectTimer;
 
   bool _keysVisibleSet = false;
@@ -796,6 +799,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       final settings = scope.settings;
       input.unicodeText = () => !settings.typeTextAsKeys;
       input.layout = () => _host.keyboardLayout ?? settings.remoteLayout;
+      input.viewOnly = _viewOnly;
       _latch.sender = input.key;
       setState(() {
         _textureId = id;
@@ -1634,8 +1638,32 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (!_keysVisible) setState(() => _keysVisible = true);
   }
 
+  /// Switches view-only mode, letting go of anything held first so the
+  /// remote isn't left with a key or button down.
+  void _setViewOnly(bool on) {
+    if (on) {
+      _releaseHeldKeys();
+      _input?.setButtons(0);
+    }
+    _input?.viewOnly = on;
+    setState(() => _viewOnly = on);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            on
+                ? context.l10n.sessionViewOnlyOn
+                : context.l10n.sessionViewOnlyOff,
+          ),
+        ),
+      );
+  }
+
   Future<void> _onAction(_SessionAction action) async {
     switch (action) {
+      case _SessionAction.viewOnly:
+        _setViewOnly(!_viewOnly);
       case _SessionAction.ctrlAltDel:
         _sendChord(const <RemoteKey>[
           RemoteKey.control,
@@ -2060,7 +2088,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             ? l.sessionInfoRdpTls
             : _vncEncrypted
             ? l.sessionInfoVncAnonymousTls
-            : (jump != null ? l.sessionInfoVncTunnelled : l.sessionInfoVncPlain),
+            : (jump != null
+                  ? l.sessionInfoVncTunnelled
+                  : l.sessionInfoVncPlain),
       ),
     ];
     await showDialog<void>(
@@ -2121,6 +2151,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   List<Widget> _toolbarActions(BuildContext context, TouchMode touchMode) {
     final l = context.l10n;
     return <Widget>[
+      // Always in sight while only watching, and one tap from control.
+      if (_viewOnly)
+        IconButton(
+          tooltip: l.sessionViewOnlyBadge,
+          isSelected: true,
+          icon: const Icon(Icons.visibility_outlined),
+          onPressed: () => _setViewOnly(false),
+        ),
       if (_isTouchPlatform)
         IconButton(
           tooltip: touchMode == TouchMode.trackpad
@@ -2220,18 +2258,26 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           final groups = <List<PopupMenuEntry<_SessionAction>>>[
             <PopupMenuEntry<_SessionAction>>[
               item(
-                _SessionAction.ctrlAltDel,
-                Icons.keyboard_alt_outlined,
-                l.sessionCtrlAltDel,
+                _SessionAction.viewOnly,
+                _viewOnly ? Icons.mouse_outlined : Icons.visibility_outlined,
+                _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
               ),
-              item(
-                _SessionAction.typeClipboard,
-                Icons.content_paste_go_outlined,
-                l.sessionTypeClipboard,
-              ),
+              // Keys that would go nowhere while only watching.
+              if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
+                item(
+                  _SessionAction.ctrlAltDel,
+                  Icons.keyboard_alt_outlined,
+                  l.sessionCtrlAltDel,
+                ),
+                item(
+                  _SessionAction.typeClipboard,
+                  Icons.content_paste_go_outlined,
+                  l.sessionTypeClipboard,
+                ),
+              ],
             ],
             <PopupMenuEntry<_SessionAction>>[
-              if (!_isVnc && _filesSupported)
+              if (!_isVnc && _filesSupported && !_viewOnly)
                 item(
                   _SessionAction.sendFiles,
                   Icons.upload_file_outlined,
@@ -2314,7 +2360,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         children: <Widget>[
           Expanded(
             child: DropTarget(
-              enable: !_isTouchPlatform && stage == SessionStage.live,
+              enable:
+                  !_isTouchPlatform && stage == SessionStage.live && !_viewOnly,
               onDragEntered: (_) => setState(() => _dragging = true),
               onDragExited: (_) => setState(() => _dragging = false),
               onDragDone: _dropFiles,
@@ -2771,6 +2818,7 @@ class _ArrowPainter extends CustomPainter {
 }
 
 enum _SessionAction {
+  viewOnly,
   ctrlAltDel,
   typeClipboard,
   screenshot,

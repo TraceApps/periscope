@@ -94,6 +94,7 @@ class _HostEditorState extends State<_HostEditor> {
   bool? _shareFolder;
   bool? _microphone;
   bool _forwardAgent = false;
+  bool _viewOnly = false;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -120,6 +121,7 @@ class _HostEditorState extends State<_HostEditor> {
     _shareFolder = h?.shareFolder;
     _microphone = h?.microphone;
     _forwardAgent = h?.forwardAgent ?? false;
+    _viewOnly = h?.viewOnly ?? false;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
@@ -211,7 +213,9 @@ class _HostEditorState extends State<_HostEditor> {
       );
       id = created.id;
       final forwardAgent = _protocol == Protocol.ssh && _forwardAgent;
+      final viewOnly = !ssh && _viewOnly;
       if (shareFolder != null ||
+          viewOnly ||
           microphone != null ||
           gateway != null ||
           notes != null ||
@@ -220,6 +224,7 @@ class _HostEditorState extends State<_HostEditor> {
         await scope.hosts.update(
           created.copyWith(
             forwardAgent: forwardAgent,
+            viewOnly: viewOnly,
             group: group,
             shareFolder: shareFolder,
             microphone: microphone,
@@ -272,6 +277,7 @@ class _HostEditorState extends State<_HostEditor> {
           group: group,
           clearGroup: group == null,
           forwardAgent: _protocol == Protocol.ssh && _forwardAgent,
+          viewOnly: !ssh && _viewOnly,
         ),
       );
     }
@@ -556,8 +562,8 @@ class _HostEditorState extends State<_HostEditor> {
         ),
       ],
 
+      if (!ssh) _Section(title: l.editorSectionDisplay),
       if (rdp) ...<Widget>[
-        _Section(title: l.editorSectionDisplay),
         DropdownButtonFormField<Resolution?>(
           initialValue: _resolution,
           style: _fieldStyle(context),
@@ -576,6 +582,15 @@ class _HostEditorState extends State<_HostEditor> {
           onChanged: (r) => setState(() => _resolution = r),
         ),
       ],
+      if (!ssh)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _viewOnly,
+          onChanged: (v) => setState(() => _viewOnly = v),
+          title: Text(l.editorViewOnly),
+          subtitle: Text(l.editorViewOnlyBody),
+          isThreeLine: true,
+        ),
 
       _Section(title: l.editorSectionNetwork),
       // SSH too, as OpenSSH's ProxyJump: a server behind a bastion.

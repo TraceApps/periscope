@@ -5,6 +5,7 @@
 ### Added
 
 - **Encrypted VNC:** servers that offer encryption (TigerVNC, servers built on libvncserver, QEMU) are now connected to over TLS, with the VNC password, a user account or no sign-in inside it. A server with a certificate is asked about the first time, as RDP servers are, and a changed certificate stops the connection before any password is sent. Session Info says whether a VNC session is encrypted and whether the server's identity was checked.
+- **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - VNC servers that sign in with a user account and password (not just a Mac's) are supported; the username field now says Username (Optional).
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
 

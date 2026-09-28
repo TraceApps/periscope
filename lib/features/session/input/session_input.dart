@@ -224,6 +224,11 @@ abstract class SessionInput {
   int _buttons = 0;
   Offset _position = Offset.zero;
 
+  /// Watching only: nothing goes to the remote. Keys go unhandled, so the
+  /// app's own shortcuts still work. Switch it on only with nothing held,
+  /// or the remote keeps it held.
+  bool viewOnly = false;
+
   int get buttons => _buttons;
   Offset get position => _position;
 
@@ -232,11 +237,12 @@ abstract class SessionInput {
 
   void moveTo(Offset remote) {
     _position = remote;
-    _sendPosition();
+    if (!viewOnly) _sendPosition();
   }
 
   /// Applies a whole button mask, sending only what changed.
   void setButtons(int mask) {
+    if (viewOnly) return;
     final previous = _buttons;
     _buttons = mask;
     _sendButtons(previous, mask);
@@ -336,6 +342,7 @@ class _VncInput extends SessionInput {
 
   @override
   void wheel({double dy = 0, double dx = 0}) {
+    if (viewOnly) return;
     // RFB has no wheel message: a notch is a click of button 4 (up), 5
     // (down), 6 (left) or 7 (right), so fractions accumulate until whole.
     _wheelY += dy;
@@ -359,6 +366,7 @@ class _VncInput extends SessionInput {
 
   @override
   void key(RemoteKey key, {required bool down}) {
+    if (viewOnly) return;
     final keysym = Keysym.forKey(key.logical);
     if (keysym == null) return;
     _send(() => vnc.sendKey(textureId: textureId, keysym: keysym, down: down));
@@ -371,6 +379,7 @@ class _VncInput extends SessionInput {
 
   @override
   bool keyEvent(KeyEvent event) {
+    if (viewOnly) return false;
     // RFB has no autorepeat of its own; the server repeats held keys.
     if (event is KeyRepeatEvent) return true;
     if (event is KeyUpEvent) {
@@ -404,11 +413,14 @@ class _VncInput extends SessionInput {
   }
 
   @override
-  void clipboard(String text) =>
-      _send(() => vnc.sendVncClipboard(textureId: textureId, text: text));
+  void clipboard(String text) {
+    if (viewOnly) return;
+    _send(() => vnc.sendVncClipboard(textureId: textureId, text: text));
+  }
 
   @override
   void text(String text) {
+    if (viewOnly) return;
     for (final rune in text.runes) {
       final keysym = Keysym.forCodepoint(rune);
       _send(
@@ -477,6 +489,7 @@ class _RdpInput extends SessionInput {
 
   @override
   void wheel({double dy = 0, double dx = 0}) {
+    if (viewOnly) return;
     // 120 units is one notch. RDP carries partial notches, which is what
     // makes two-finger scrolling smooth rather than stepped.
     int units(double notches) => (notches * 120).round().clamp(-255, 255);
@@ -502,6 +515,7 @@ class _RdpInput extends SessionInput {
 
   @override
   void key(RemoteKey key, {required bool down}) {
+    if (viewOnly) return;
     final scancode = Scancode.forKey(key.physical);
     if (scancode == null) return;
     _keys.add(_scancode(scancode, down: down));
@@ -509,6 +523,7 @@ class _RdpInput extends SessionInput {
 
   @override
   bool tapEvent(KeyEvent event) {
+    if (viewOnly) return false;
     final scancode = Scancode.forKey(event.physicalKey);
     if (scancode == null) return super.tapEvent(event);
     _keys.tap(
@@ -521,6 +536,7 @@ class _RdpInput extends SessionInput {
 
   @override
   void tap(RemoteKey k) {
+    if (viewOnly) return;
     final scancode = Scancode.forKey(k.physical);
     if (scancode == null) return;
     _keys.tap(
@@ -532,6 +548,7 @@ class _RdpInput extends SessionInput {
 
   @override
   bool keyEvent(KeyEvent event) {
+    if (viewOnly) return false;
     final down = event is! KeyUpEvent;
     // RDP carries physical key positions and lets the remote apply its own
     // layout. Repeats go as further key-downs, which is what a real keyboard
@@ -569,11 +586,14 @@ class _RdpInput extends SessionInput {
   }
 
   @override
-  void clipboard(String text) =>
-      _send(() => rdp.sendRdpClipboard(textureId: textureId, text: text));
+  void clipboard(String text) {
+    if (viewOnly) return;
+    _send(() => rdp.sendRdpClipboard(textureId: textureId, text: text));
+  }
 
   @override
   void text(String text) {
+    if (viewOnly) return;
     final layout = this.layout();
     for (final rune in text.runes) {
       final stroke = unicodeText() ? null : strokeFor(layout, rune);
