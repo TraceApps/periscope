@@ -360,6 +360,17 @@ impl VncClient {
         self.desktop.request(&self.input_ch, width, height).await
     }
 
+    /// Periscope: asks for a whole layout, several screens included (a
+    /// server with a virtual desktop, such as TigerVNC's, makes one monitor
+    /// per screen). Waits for the server's answer as `resize_desktop` does.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub async fn set_desktop_layout(
+        &self,
+        layout: crate::DesktopLayout,
+    ) -> Result<crate::DesktopLayout, crate::ResizeError> {
+        self.desktop.request_layout(&self.input_ch, layout).await
+    }
+
     /// Input a `X11Event` from the frontend
     ///
     pub async fn input(&self, event: X11Event) -> Result<(), VncError> {

@@ -39,6 +39,11 @@ pub enum VncUpdate {
     ServerVersion(String),
     /// How the session is doing, once a second.
     Stats(periscope_core::LinkStats),
+    /// The monitors the desktop is made of, left to right, as (x, y, width,
+    /// height); empty for a single screen. From the
+    /// server's screen layout (ExtendedDesktopSize), which TigerVNC and
+    /// other virtual desktops give per monitor.
+    Monitors(Vec<(u16, u16, u16, u16)>),
     /// How it signed in: whether what's said is encrypted, and whether the
     /// server's identity was checked (a certificate) or not (anonymous TLS).
     Security { encrypted: bool, verified: bool },
@@ -258,6 +263,7 @@ pub async fn run_session<F>(
         local_text: None,
         qemu_keys: false,
         extended_mouse: false,
+        monitors: Vec::new(),
     };
     let resizer = Resizer::default();
     let mut stats = tokio::time::interval(STATS_EVERY);
@@ -320,6 +326,22 @@ async fn sleep_until_or_never(at: Option<Instant>) {
         Some(at) => tokio::time::sleep_until(at.into()).await,
         None => std::future::pending().await,
     }
+}
+
+/// A layout's screens as monitors, left to right as RDP's are; none for one
+/// screen,
+/// which needs no picking.
+fn monitors_of(layout: &vnc::DesktopLayout) -> Vec<(u16, u16, u16, u16)> {
+    if layout.screens.len() < 2 {
+        return Vec::new();
+    }
+    let mut monitors: Vec<_> = layout
+        .screens
+        .iter()
+        .map(|s| (s.x, s.y, s.width, s.height))
+        .collect();
+    monitors.sort_by_key(|&(x, y, _, _)| (x, y));
+    monitors
 }
 
 /// The most clipboard text taken from or offered to a server.
@@ -417,6 +439,8 @@ struct Session {
     qemu_keys: bool,
     /// The server takes buttons 8 and up (extended mouse buttons).
     extended_mouse: bool,
+    /// The monitors last reported.
+    monitors: Vec<(u16, u16, u16, u16)>,
 }
 
 impl Session {
@@ -467,10 +491,15 @@ impl Session {
         match event {
             VncEvent::SetResolution(screen) => self.resize(screen.width, screen.height, on_update),
             VncEvent::DesktopUpdate(update) => {
-                if let Some(layout) = update.layout
-                    && self.size != Some((layout.width, layout.height))
-                {
-                    self.resize(layout.width, layout.height, on_update);
+                if let Some(layout) = update.layout {
+                    if self.size != Some((layout.width, layout.height)) {
+                        self.resize(layout.width, layout.height, on_update);
+                    }
+                    let monitors = monitors_of(&layout);
+                    if monitors != self.monitors {
+                        self.monitors = monitors.clone();
+                        on_update(VncUpdate::Monitors(monitors));
+                    }
                 }
             }
             VncEvent::RawImage(rect, data) => {

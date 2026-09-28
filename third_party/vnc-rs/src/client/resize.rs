@@ -93,6 +93,27 @@ impl DesktopState {
         width: u16,
         height: u16,
     ) -> Result<DesktopLayout, ResizeError> {
+        self.request_with(input, |current| current.resized(width, height))
+            .await
+    }
+
+    /// Periscope: a whole layout, several screens included.
+    pub(super) async fn request_layout(
+        self: &Arc<Self>,
+        input: &Sender<ClientMsg>,
+        layout: DesktopLayout,
+    ) -> Result<DesktopLayout, ResizeError> {
+        layout
+            .validate()
+            .map_err(|_| ResizeError::InvalidDimensions)?;
+        self.request_with(input, |_| Ok(layout)).await
+    }
+
+    async fn request_with(
+        self: &Arc<Self>,
+        input: &Sender<ClientMsg>,
+        layout: impl FnOnce(&DesktopLayout) -> Result<DesktopLayout, ResizeError>,
+    ) -> Result<DesktopLayout, ResizeError> {
         // Reserve before recording a pending mutation. Cancellation while waiting
         // for capacity cannot leave a command queued for later transmission.
         let permit = timeout(RESIZE_TIMEOUT, input.reserve())
@@ -111,7 +132,7 @@ impl DesktopState {
                 return Err(ResizeError::Busy);
             }
             let current = state.layout.as_ref().ok_or(ResizeError::Unsupported)?;
-            let requested = current.resized(width, height)?;
+            let requested = layout(current)?;
             if *current == requested {
                 return Ok(requested);
             }

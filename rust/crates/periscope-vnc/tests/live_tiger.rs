@@ -489,3 +489,84 @@ async fn the_server_takes_keys_by_position() {
     assert!(still_there, "the server hung up after a QEMU key event");
     let _ = client.close().await;
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn a_desktop_of_two_monitors_offers_each() {
+    use vnc::{DesktopLayout, ScreenLayout};
+    // Make the fixture's desktop two monitors side by side, as a TigerVNC
+    // viewer spanning two screens would.
+    let set = async |layout: DesktopLayout| {
+        let tcp = TcpStream::connect(("127.0.0.1", PORT)).await.unwrap();
+        let client = VncConnector::new(tcp)
+            .set_auth_method(async { Ok(PASSWORD.to_owned()) })
+            .set_pixel_format(PixelFormat::rgba())
+            .add_encoding(VncEncoding::Raw)
+            .add_encoding(VncEncoding::ExtendedDesktopSizePseudo)
+            .build()
+            .unwrap()
+            .try_start()
+            .await
+            .unwrap()
+            .finish()
+            .unwrap();
+        let drain = client.clone();
+        let events = tokio::spawn(async move { while drain.recv_event().await.is_ok() {} });
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let result = client.set_desktop_layout(layout).await;
+        // The drain waits holding the client, which close needs.
+        events.abort();
+        let _ = events.await;
+        let _ = client.close().await;
+        result
+    };
+    let screen = |id, x| ScreenLayout {
+        id,
+        x,
+        y: 0,
+        width: 1280,
+        height: 800,
+        flags: 0,
+    };
+    let two = set(DesktopLayout {
+        width: 2560,
+        height: 800,
+        screens: vec![screen(1, 0), screen(2, 1280)],
+    })
+    .await;
+    eprintln!("two screens: {two:?}");
+
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let log = updates.clone();
+    let config = config();
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let _ = tokio::time::timeout(
+        Duration::from_secs(3),
+        periscope_vnc::run_session(
+            &config,
+            sink,
+            move |update| log.lock().unwrap().push(format!("{update:?}")),
+            rx,
+            Box::new(|_| false),
+        ),
+    )
+    .await;
+
+    // Back to one, for the other tests.
+    let one = set(DesktopLayout {
+        width: 1280,
+        height: 800,
+        screens: vec![screen(1, 0)],
+    })
+    .await;
+    eprintln!("one screen: {one:?}");
+
+    let updates = updates.lock().unwrap();
+    let monitors: Vec<_> = updates.iter().filter(|u| u.starts_with("Monitors")).collect();
+    eprintln!("{monitors:?}");
+    assert_eq!(
+        monitors.first().map(|s| s.as_str()),
+        Some("Monitors([(0, 0, 1280, 800), (1280, 0, 1280, 800)])")
+    );
+}
