@@ -5985,6 +5985,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View'**
   String get hostsView;
+
+  /// No description provided for @settingsKeyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get settingsKeyboard;
 }
 
 class _AppLocalizationsDelegate

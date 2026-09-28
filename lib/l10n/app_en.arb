@@ -1677,5 +1677,6 @@
   "settingsListDense": "Compact",
   "settingsShowGroups": "Show Groups",
   "settingsShowGroupsBody": "Hosts in their groups, one section each. Off, one list.",
-  "hostsView": "View"
+  "hostsView": "View",
+  "settingsKeyboard": "Keyboard"
 }

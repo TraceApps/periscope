@@ -3549,4 +3549,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsView => 'View';
+
+  @override
+  String get settingsKeyboard => 'Keyboard';
 }

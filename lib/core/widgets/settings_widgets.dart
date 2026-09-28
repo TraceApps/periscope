@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
 
 /// A titled card of settings rows, divided.
+
+/// The narrowest a column of settings gets before a page goes back to one:
+/// a row's title, a line of its explanation and its control side by side.
+const double settingsColumnWidth = 460;
+
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
     required this.children,

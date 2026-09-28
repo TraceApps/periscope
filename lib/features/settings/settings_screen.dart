@@ -7,6 +7,7 @@ import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../src/rust/api/session.dart' as rust;
@@ -131,7 +132,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Row(
               children: <Widget>[
                 SizedBox(
-                  width: 280,
+                  // Ending on a foldable's hinge, where it has one.
+                  width: listPaneWidth(context, constraints.maxWidth),
                   child: _SectionList(
                     selected: _selected,
                     onOpen: (s, [h]) => setState(() {
@@ -559,44 +561,52 @@ class _SectionBody extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: Listenable.merge(<Listenable>[settings, scope.keys]),
+      // Built all at once, not lazily, so a setting found by search is there
+      // to scroll to however far down it sits. On a wide window the groups
+      // stand side by side, as many columns as fit, rather than one column
+      // lost in the middle of the screen.
+      // From the top, wherever the page switcher would put a short page.
       builder: (context, _) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          // Built all at once, not lazily, so a setting found by search is
-          // there to scroll to however far down it sits.
-          child: SettingsHighlight(
-            title: highlight,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                Tk.s4,
-                showTitle ? Tk.s5 : Tk.s3,
-                Tk.s4,
-                Tk.s7,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (showTitle) ...<Widget>[
-                    Text(section.title(context.l10n), style: t.headlineSmall),
-                    const SizedBox(height: Tk.s1),
-                    Text(section.summary(context.l10n), style: t.bodyMedium),
-                    const SizedBox(height: Tk.s5),
-                  ],
-                  ...switch (section) {
-                    _Section.appearance => _appearance(context, settings),
-                    _Section.connections => _connections(context, settings),
-                    _Section.wake => _wake(context, settings),
-                    _Section.desktop => _desktop(context, settings),
-                    _Section.input => _input(context, settings),
-                    _Section.terminal => _terminal(context, settings),
-                    _Section.security => _security(context),
-                    _Section.backup => const <Widget>[BackupSettings()],
-                    _Section.updates => const <Widget>[UpdatesPanel()],
-                    _Section.about => _about(context),
-                  },
+        alignment: Alignment.topLeft,
+        child: SettingsHighlight(
+          title: highlight,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              Tk.s4,
+              showTitle ? Tk.s5 : Tk.s3,
+              Tk.s5,
+              Tk.s7,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (showTitle) ...<Widget>[
+                  Text(section.title(context.l10n), style: t.headlineSmall),
+                  const SizedBox(height: Tk.s1),
+                  Text(section.summary(context.l10n), style: t.bodyMedium),
+                  const SizedBox(height: Tk.s5),
                 ],
-              ),
+                switch (section) {
+                  // Their own columns, their own groups.
+                  _Section.backup => const BackupSettings(),
+                  _Section.updates => const UpdatesPanel(),
+                  _ => BalancedColumns(
+                    minColumnWidth: settingsColumnWidth,
+                    runSpacing: 0,
+                    children: switch (section) {
+                      _Section.appearance => _appearance(context, settings),
+                      _Section.connections => _connections(context, settings),
+                      _Section.wake => _wake(context, settings),
+                      _Section.desktop => _desktop(context, settings),
+                      _Section.input => _input(context, settings),
+                      _Section.terminal => _terminal(context, settings),
+                      _Section.security => _security(context),
+                      _Section.about => _about(context),
+                      _Section.backup || _Section.updates => const <Widget>[],
+                    },
+                  ),
+                },
+              ],
             ),
           ),
         ),
@@ -1006,6 +1016,11 @@ class _SectionBody extends StatelessWidget {
           value: s.showKeyBar,
           onChanged: s.setShowKeyBar,
         ),
+      ],
+    ),
+    SettingsGroup(
+      title: context.l10n.settingsKeyboard,
+      children: <Widget>[
         SettingsSwitch(
           icon: Icons.text_fields_rounded,
           title: context.l10n.settingsTypeAsKeys,

@@ -7,6 +7,7 @@ import '../../app/app_scope.dart';
 import '../../core/platform/save_file.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../lock/app_lock.dart';
@@ -30,8 +31,10 @@ class BackupSettings extends StatelessWidget {
     final l = context.l10n;
     final remmina = remminaDirectories().isNotEmpty;
     final sshConfig = sshConfigFile() != null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Its groups side by side on a wide window, as every settings page.
+    return BalancedColumns(
+      minColumnWidth: settingsColumnWidth,
+      runSpacing: 0,
       children: <Widget>[
         SettingsGroup(
           title: l.importGroup,

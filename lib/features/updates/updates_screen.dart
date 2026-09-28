@@ -6,6 +6,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'app_updates.dart';
@@ -57,8 +58,10 @@ class UpdatesPanel extends StatelessWidget {
   ) {
     final l = context.l10n;
     final checking = updates.state == UpdateCheckState.checking;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // Its groups side by side on a wide window, as every settings page.
+    return BalancedColumns(
+      minColumnWidth: settingsColumnWidth,
+      runSpacing: 0,
       children: <Widget>[
         SettingsGroup(
           children: <Widget>[
