@@ -2,6 +2,7 @@ mod auth;
 pub mod connection;
 pub mod connector;
 mod messages;
+pub mod ext_clipboard;
 pub mod negotiate;
 mod security;
 

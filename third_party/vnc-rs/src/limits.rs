@@ -49,8 +49,10 @@ pub(crate) async fn string<S: AsyncRead + Unpin>(
 /// UTF-8 anyway (they predate the extended clipboard), so text that is valid
 /// UTF-8 with characters beyond ASCII is taken as that; Latin-1 prose almost
 /// never is.
-pub(crate) async fn cut_text<S: AsyncRead + Unpin>(reader: &mut S) -> Result<String, VncError> {
-    let length = reader.read_u32().await? as usize;
+pub(crate) async fn cut_text<S: AsyncRead + Unpin>(
+    reader: &mut S,
+    length: usize,
+) -> Result<String, VncError> {
     if length > MAX_TEXT {
         return Err(VncError::General("VNC string exceeds size limit".into()));
     }

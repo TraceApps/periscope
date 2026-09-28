@@ -56,8 +56,9 @@ pub enum VncInput {
         keysym: u32,
         down: bool,
     },
-    /// The local clipboard now holds this text. RFB's cut text is Latin-1
-    /// only; characters outside it cannot be carried and are replaced.
+    /// The local clipboard now holds this text. Plain RFB cut text is
+    /// Latin-1, so where the server has no extended clipboard, characters
+    /// outside it go as "?".
     Clipboard(String),
     /// Ask the server to make the desktop this size (ExtendedDesktopSize's
     /// SetDesktopSize). Servers of real screens refuse, and are then left
@@ -164,7 +165,9 @@ pub async fn run_session<F>(
         .add_encoding(vnc::VncEncoding::ExtendedDesktopSizePseudo)
         .add_encoding(vnc::VncEncoding::DesktopSizePseudo)
         .add_encoding(vnc::VncEncoding::LastRectPseudo)
-        .add_encoding(vnc::VncEncoding::DesktopNamePseudo);
+        .add_encoding(vnc::VncEncoding::DesktopNamePseudo)
+        // A clipboard that carries any language, not only Latin-1.
+        .add_encoding(vnc::VncEncoding::ExtendedClipboardPseudo);
     for level in tight_levels(config.quality) {
         connector = connector.add_encoding(level);
     }
@@ -241,6 +244,8 @@ pub async fn run_session<F>(
         since: Instant::now(),
         bytes_then: 0,
         error: None,
+        clipboard: None,
+        local_text: None,
     };
     let resizer = Resizer::default();
     let mut stats = tokio::time::interval(STATS_EVERY);
@@ -257,6 +262,11 @@ pub async fn run_session<F>(
             input_event = input.recv() => match input_event {
                 Some(VncInput::Resize { width, height }) => {
                     resizer.request(&session.client, width, height);
+                }
+                Some(VncInput::Clipboard(text)) => {
+                    if let Err(e) = session.offer_clipboard(text).await {
+                        break Some(format!("input failed: {e}"));
+                    }
                 }
                 Some(event) => {
                     if let Err(e) = session.client.input(to_x11(event)).await {
@@ -297,6 +307,16 @@ async fn sleep_until_or_never(at: Option<Instant>) {
         Some(at) => tokio::time::sleep_until(at.into()).await,
         None => std::future::pending().await,
     }
+}
+
+/// The most clipboard text taken from or offered to a server.
+const CLIPBOARD_TEXT_MAX: u32 = 10 * 1024 * 1024;
+
+fn provide_text(text: &str) -> vnc::ExtendedClipboard {
+    vnc::ExtendedClipboard::Provide(vec![(
+        vnc::ext_clipboard::TEXT,
+        vnc::ext_clipboard::text_to_wire(text),
+    )])
 }
 
 /// Remote resizes, one at a time: the library confirms each with the server
@@ -372,8 +392,9 @@ fn to_x11(event: VncInput) -> X11Event {
             keycode: keysym,
             down,
         }),
-        VncInput::Clipboard(text) => X11Event::CopyText(text),
-        VncInput::Resize { .. } => unreachable!("handled by the session loop"),
+        VncInput::Clipboard(_) | VncInput::Resize { .. } => {
+            unreachable!("handled by the session loop")
+        }
     }
 }
 
@@ -392,6 +413,10 @@ struct Session {
     bytes_then: u64,
     /// What went wrong, when the engine reports it before stopping.
     error: Option<String>,
+    /// What the server's extended clipboard can do, once it has said.
+    clipboard: Option<u32>,
+    /// This device's clipboard text, for when the server asks for it.
+    local_text: Option<String>,
 }
 
 impl Session {
@@ -442,11 +467,74 @@ impl Session {
                 on_update(VncUpdate::Cursor(cursor_from_rfb(rect, data)))
             }
             VncEvent::Text(text) => on_update(VncUpdate::Clipboard(text)),
+            VncEvent::ExtendedClipboard(message) => {
+                self.extended_clipboard(message, on_update)
+                    .await
+                    .map_err(|e| format!("clipboard failed: {e}"))?;
+            }
             VncEvent::Bell => on_update(VncUpdate::Bell),
             VncEvent::Error(message) => self.error = Some(format!("session error: {message}")),
             other => tracing::debug!("unhandled vnc event: {other:?}"),
         }
         Ok(())
+    }
+
+    /// The extended clipboard's side of the conversation: say what we can
+    /// do, fetch text the server says it has, and hand ours over when asked.
+    async fn extended_clipboard<F: FnMut(VncUpdate)>(
+        &mut self,
+        message: vnc::ExtendedClipboard,
+        on_update: &mut F,
+    ) -> Result<(), vnc::VncError> {
+        use vnc::ExtendedClipboard as Clip;
+        use vnc::ext_clipboard::{NOTIFY, PEEK, PROVIDE, REQUEST, TEXT, text_from_wire};
+        let reply = match message {
+            Clip::Caps { flags, .. } => {
+                self.clipboard = Some(flags);
+                Some(Clip::Caps {
+                    flags: TEXT | REQUEST | PEEK | NOTIFY | PROVIDE,
+                    sizes: vec![CLIPBOARD_TEXT_MAX],
+                })
+            }
+            Clip::Notify(formats) if formats & TEXT != 0 => Some(Clip::Request(TEXT)),
+            Clip::Notify(_) => None,
+            Clip::Provide(items) => {
+                if let Some((_, data)) = items.iter().find(|(format, _)| *format == TEXT) {
+                    on_update(VncUpdate::Clipboard(text_from_wire(data)));
+                }
+                None
+            }
+            Clip::Request(formats) if formats & TEXT != 0 => {
+                self.local_text.as_deref().map(|text| provide_text(text))
+            }
+            Clip::Request(_) => None,
+            Clip::Peek => Some(Clip::Notify(if self.local_text.is_some() {
+                TEXT
+            } else {
+                0
+            })),
+        };
+        if let Some(reply) = reply {
+            self.client.input(X11Event::ExtendedClipboard(reply)).await?;
+        }
+        Ok(())
+    }
+
+    /// Offers this device's clipboard: announced, for the server to fetch,
+    /// where the extended clipboard allows; as Latin-1 cut text otherwise.
+    async fn offer_clipboard(&mut self, text: String) -> Result<(), vnc::VncError> {
+        use vnc::ext_clipboard::{NOTIFY, PROVIDE, TEXT};
+        let message = match self.clipboard {
+            Some(flags) if flags & NOTIFY != 0 => {
+                X11Event::ExtendedClipboard(vnc::ExtendedClipboard::Notify(TEXT))
+            }
+            Some(flags) if flags & PROVIDE != 0 => {
+                X11Event::ExtendedClipboard(provide_text(&text))
+            }
+            _ => X11Event::CopyText(text.clone()),
+        };
+        self.local_text = Some(text);
+        self.client.input(message).await
     }
 
     fn resize<F: FnMut(VncUpdate)>(&mut self, width: u16, height: u16, on_update: &mut F) {

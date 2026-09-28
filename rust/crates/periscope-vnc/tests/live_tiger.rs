@@ -375,3 +375,58 @@ async fn the_desktop_can_be_asked_to_match_a_window() {
     );
     assert!(resized.iter().any(|u| u.contains("1100, height: 720")));
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn clipboard_text_in_any_language_travels_both_ways() {
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let received = Arc::new(Mutex::new(Vec::<String>::new()));
+    let log = received.clone();
+    let config = config();
+    let session = periscope_vnc::run_session(
+        &config,
+        sink,
+        move |update| {
+            if let periscope_vnc::VncUpdate::Clipboard(text) = update {
+                log.lock().unwrap().push(text);
+            }
+        },
+        rx,
+        Box::new(|_| false),
+    );
+    let exchange = async {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        // This device to the server.
+        tx.send(periscope_vnc::VncInput::Clipboard(
+            "na\u{ef}ve \u{2713} \u{65e5}\u{672c}\nsecond line".to_owned(),
+        ))
+        .unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        // Off this thread: reading it makes the server ask the session for
+        // the text, and the session runs here.
+        let there = tokio::task::spawn_blocking(|| in_fixture("xclip -o -selection clipboard"))
+            .await
+            .unwrap();
+        // The server to this device.
+        // xclip stays behind to hold the selection; with its output left
+        // open, docker exec would wait for it forever.
+        tokio::task::spawn_blocking(|| {
+            in_fixture(
+                "printf 'caf\\303\\251 \\342\\234\\223' | xclip -selection clipboard >/dev/null 2>&1",
+            )
+        })
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        there
+    };
+    let there = tokio::select! {
+        _ = session => String::new(),
+        there = exchange => there,
+    };
+    let received = received.lock().unwrap();
+    eprintln!("on the server: {there:?}\nreceived: {received:?}");
+    assert_eq!(there, "na\u{ef}ve \u{2713} \u{65e5}\u{672c}\nsecond line");
+    assert!(received.iter().any(|t| t == "caf\u{e9} \u{2713}"));
+}

@@ -218,6 +218,8 @@ pub use desktop::*;
 pub use client::VncClient;
 pub use client::VncConnector;
 pub use client::{AsyncStream, BoxedStream, Security, TlsKind, TlsUpgrade};
+pub use client::ext_clipboard;
+pub use client::ext_clipboard::ExtendedClipboard;
 pub use config::*;
 pub use error::*;
 pub use event::*;

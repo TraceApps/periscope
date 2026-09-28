@@ -9,6 +9,7 @@ pub(super) enum ClientMsg {
     KeyEvent(u32, bool),
     PointerEvent(u16, u16, u8),
     ClientCutText(String),
+    ExtendedClipboard(Vec<u8>),
     #[cfg(not(target_arch = "wasm32"))]
     SetDesktopSize(crate::DesktopLayout),
 }
@@ -124,6 +125,14 @@ impl ClientMsg {
                 writer.write_all(&payload).await?;
                 Ok(())
             }
+            ClientMsg::ExtendedClipboard(message) => {
+                // Cut text with a negative length.
+                let mut payload = vec![6_u8, 0, 0, 0];
+                payload.write_i32(-(message.len() as i32)).await?;
+                payload.write_all(&message).await?;
+                writer.write_all(&payload).await?;
+                Ok(())
+            }
             ClientMsg::ClientCutText(s) => {
                 //   +--------------+--------------+--------------+
                 //   | No. of bytes | Type [Value] | Description  |
@@ -150,6 +159,7 @@ pub(super) enum ServerMsg {
     // SetColorMapEntries,
     Bell,
     ServerCutText(String),
+    ExtendedClipboard(crate::ExtendedClipboard),
 }
 
 impl ServerMsg {
@@ -206,7 +216,23 @@ impl ServerMsg {
                 // +--------------+--------------+--------------+
                 let mut padding = [0; 3];
                 reader.read_exact(&mut padding).await?;
-                Ok(Self::ServerCutText(crate::limits::cut_text(reader).await?))
+                // A negative length is an Extended Clipboard message.
+                let length = reader.read_i32().await?;
+                if length < 0 {
+                    let length = length.unsigned_abs() as usize;
+                    // At least the flags, and within reason.
+                    if !(4..=crate::limits::MAX_COMPRESSED).contains(&length) {
+                        return Err(VncError::General("clipboard message too large".into()));
+                    }
+                    let mut message = vec![0; length];
+                    reader.read_exact(&mut message).await?;
+                    return Ok(Self::ExtendedClipboard(crate::ExtendedClipboard::parse(
+                        &message,
+                    )?));
+                }
+                Ok(Self::ServerCutText(
+                    crate::limits::cut_text(reader, length as usize).await?,
+                ))
             }
             _ => Err(VncError::WrongServerMessage),
         }

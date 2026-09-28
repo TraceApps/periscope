@@ -89,6 +89,8 @@ pub enum VncEvent {
     UpdateEnd,
     /// Periscope: the desktop's name, when the server renames it.
     DesktopName(String),
+    /// Periscope: an Extended Clipboard message from the server.
+    ExtendedClipboard(crate::ExtendedClipboard),
     /// If any unexpected error happens in the async process routines
     /// This event will propagate the error to the current context
     Error(String),
@@ -157,4 +159,6 @@ pub enum X11Event {
     /// Only Latin-1 character set is allowed
     ///
     CopyText(String),
+    /// Periscope: an Extended Clipboard message to the server.
+    ExtendedClipboard(crate::ExtendedClipboard),
 }

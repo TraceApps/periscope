@@ -71,6 +71,9 @@ exactly what Periscope changed:
   (`VncConnector::set_tls`); then Apple's account sign-in, the VNC password,
   and none. VeNCrypt's Plain without TLS is never chosen. `VncClient::security`
   says which was used.
+- **The Extended Clipboard** (`client/ext_clipboard.rs`): its messages parsed
+  and built, carried as cut text with a negative length
+  (`VncEvent`/`X11Event::ExtendedClipboard`); the client decides what to say.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

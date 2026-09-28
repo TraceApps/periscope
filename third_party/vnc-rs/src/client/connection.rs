@@ -225,6 +225,9 @@ impl VncInner {
                 X11Event::PointerEvent(mouse) => {
                     ClientMsg::PointerEvent(mouse.position_x, mouse.position_y, mouse.bottons)
                 }
+                X11Event::ExtendedClipboard(message) => {
+                    ClientMsg::ExtendedClipboard(message.encode()?)
+                }
                 X11Event::CopyText(text) => {
                     if text.len() > crate::limits::MAX_TEXT {
                         return Err(VncError::InvalidImageData);
@@ -631,6 +634,9 @@ where
             }
             ServerMsg::ServerCutText(text) => {
                 output_func(VncEvent::Text(text)).await?;
+            }
+            ServerMsg::ExtendedClipboard(message) => {
+                output_func(VncEvent::ExtendedClipboard(message)).await?;
             }
         }
     }
