@@ -183,6 +183,7 @@ abstract class RustLibApi extends BaseApi {
     required PlatformInt64 textureId,
     required int keysym,
     required bool down,
+    required int keycode,
   });
 
   void crateApiVncSendPointer({
@@ -1002,6 +1003,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required PlatformInt64 textureId,
     required int keysym,
     required bool down,
+    required int keycode,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -1010,6 +1012,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_32(keysym, serializer);
           sse_encode_bool(down, serializer);
+          sse_encode_u_32(keycode, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
         },
         codec: SseCodec(
@@ -1017,7 +1020,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiVncSendKeyConstMeta,
-        argValues: [textureId, keysym, down],
+        argValues: [textureId, keysym, down, keycode],
         apiImpl: this,
       ),
     );
@@ -1025,7 +1028,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiVncSendKeyConstMeta => const TaskConstMeta(
     debugName: "send_key",
-    argNames: ["textureId", "keysym", "down"],
+    argNames: ["textureId", "keysym", "down", "keycode"],
   );
 
   @override
@@ -1042,7 +1045,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_i_64(textureId, serializer);
           sse_encode_u_16(x, serializer);
           sse_encode_u_16(y, serializer);
-          sse_encode_u_8(buttons, serializer);
+          sse_encode_u_16(buttons, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
         },
         codec: SseCodec(

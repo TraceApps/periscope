@@ -182,6 +182,9 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
                 let b = match button {
                     1 => MouseButton::Middle,
                     2 => MouseButton::Right,
+                    // Back and forward.
+                    3 => MouseButton::X1,
+                    4 => MouseButton::X2,
                     _ => MouseButton::Left,
                 };
                 ops.push(if down {
@@ -1564,6 +1567,23 @@ mod tests {
             ops[0],
             Operation::MouseButtonPressed(MouseButton::Right)
         ));
+    }
+
+    #[test]
+    fn back_and_forward_map_to_x1_and_x2() {
+        use ironrdp::input::{MouseButton, Operation};
+        let ops = to_operations(&[
+            RdpInput::Button {
+                button: 3,
+                down: true,
+            },
+            RdpInput::Button {
+                button: 4,
+                down: true,
+            },
+        ]);
+        assert!(matches!(ops[0], Operation::MouseButtonPressed(MouseButton::X1)));
+        assert!(matches!(ops[1], Operation::MouseButtonPressed(MouseButton::X2)));
     }
 
     #[test]

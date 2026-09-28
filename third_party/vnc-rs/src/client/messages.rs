@@ -8,6 +8,10 @@ pub(super) enum ClientMsg {
     FramebufferUpdateRequest(Rect, u8),
     KeyEvent(u32, bool),
     PointerEvent(u16, u16, u8),
+    /// Periscope: a key with its XT keycode as well (QEMU's extension).
+    QemuKeyEvent { keysym: u32, keycode: u32, down: bool },
+    /// Periscope: a pointer event with buttons 8 and up (back, forward).
+    ExtendedPointerEvent(u16, u16, u8, u8),
     ClientCutText(String),
     ExtendedClipboard(Vec<u8>),
     #[cfg(not(target_arch = "wasm32"))]
@@ -101,6 +105,28 @@ impl ClientMsg {
                 let mut payload = vec![5, mask];
                 payload.write_u16(x).await?;
                 payload.write_u16(y).await?;
+                writer.write_all(&payload).await?;
+                Ok(())
+            }
+            ClientMsg::QemuKeyEvent {
+                keysym,
+                keycode,
+                down,
+            } => {
+                // QEMU client message, submessage 0: extended key event.
+                let mut payload = vec![255, 0];
+                payload.extend_from_slice(&u16::from(down).to_be_bytes());
+                payload.extend_from_slice(&keysym.to_be_bytes());
+                payload.extend_from_slice(&keycode.to_be_bytes());
+                writer.write_all(&payload).await?;
+                Ok(())
+            }
+            ClientMsg::ExtendedPointerEvent(x, y, mask, extended) => {
+                // The top bit of the mask marks the extra byte.
+                let mut payload = vec![5, mask | 0x80];
+                payload.extend_from_slice(&x.to_be_bytes());
+                payload.extend_from_slice(&y.to_be_bytes());
+                payload.push(extended);
                 writer.write_all(&payload).await?;
                 Ok(())
             }

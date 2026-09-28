@@ -369,7 +369,21 @@ class _VncInput extends SessionInput {
     if (viewOnly) return;
     final keysym = Keysym.forKey(key.logical);
     if (keysym == null) return;
-    _send(() => vnc.sendKey(textureId: textureId, keysym: keysym, down: down));
+    _key(keysym, key.physical, down: down);
+  }
+
+  /// A keysym, with where the key is for servers that take that too (QEMU
+  /// key events), so a virtual machine's own layout decides what it types.
+  void _key(int keysym, PhysicalKeyboardKey? physical, {required bool down}) {
+    final keycode = physical == null ? 0 : Scancode.qemu(physical) ?? 0;
+    _send(
+      () => vnc.sendKey(
+        textureId: textureId,
+        keysym: keysym,
+        down: down,
+        keycode: keycode,
+      ),
+    );
   }
 
   /// The keysym each held key went down as, so its release matches even if
@@ -386,9 +400,7 @@ class _VncInput extends SessionInput {
       final keysym =
           _held.remove(event.physicalKey) ?? Keysym.forKey(event.logicalKey);
       if (keysym == null) return false;
-      _send(
-        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: false),
-      );
+      _key(keysym, event.physicalKey, down: false);
       return true;
     }
     // Prefer the character typed, which already reflects shift and the local
@@ -399,7 +411,7 @@ class _VncInput extends SessionInput {
         : Keysym.forKey(event.logicalKey);
     if (keysym == null) return false;
     _held[event.physicalKey] = keysym;
-    _send(() => vnc.sendKey(textureId: textureId, keysym: keysym, down: true));
+    _key(keysym, event.physicalKey, down: true);
     return true;
   }
 
@@ -422,13 +434,10 @@ class _VncInput extends SessionInput {
   void text(String text) {
     if (viewOnly) return;
     for (final rune in text.runes) {
+      // Text with no key behind it goes by what it is.
       final keysym = Keysym.forCodepoint(rune);
-      _send(
-        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: true),
-      );
-      _send(
-        () => vnc.sendKey(textureId: textureId, keysym: keysym, down: false),
-      );
+      _key(keysym, null, down: true);
+      _key(keysym, null, down: false);
     }
   }
 }
@@ -472,14 +481,21 @@ class _RdpInput extends SessionInput {
 
   @override
   void _sendButtons(int previous, int now) {
-    for (var bit = 0; bit < 3; bit++) {
+    // Left, middle, right, then back and forward (RDP's X1 and X2).
+    for (final (bit, button) in const <(int, int)>[
+      (0, 0),
+      (1, 1),
+      (2, 2),
+      (7, 3),
+      (8, 4),
+    ]) {
       final was = previous & (1 << bit) != 0;
       final isDown = now & (1 << bit) != 0;
       if (was != isDown) {
         _send(
           () => rdp.sendRdpButton(
             textureId: textureId,
-            button: bit,
+            button: button,
             down: isDown,
           ),
         );

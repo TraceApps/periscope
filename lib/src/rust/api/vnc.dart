@@ -31,6 +31,7 @@ Stream<BridgeEvent> openVncSession({
 );
 
 /// Pointer position and button mask, in remote framebuffer coordinates.
+/// Bits 0 to 2 left, middle, right; 3 to 6 the wheel; 7 back; 8 forward.
 void sendPointer({
   required PlatformInt64 textureId,
   required int x,
@@ -43,15 +44,18 @@ void sendPointer({
   buttons: buttons,
 );
 
-/// A key press or release, as an X11 keysym.
+/// A key press or release, as an X11 keysym, with the key's XT scancode in
+/// QEMU's form (0 when unknown) for servers that take it.
 void sendKey({
   required PlatformInt64 textureId,
   required int keysym,
   required bool down,
+  required int keycode,
 }) => RustLib.instance.api.crateApiVncSendKey(
   textureId: textureId,
   keysym: keysym,
   down: down,
+  keycode: keycode,
 );
 
 /// Offers local clipboard text to the server.

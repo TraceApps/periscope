@@ -185,7 +185,7 @@ pub fn send_rdp_pointer(texture_id: i64, x: u16, y: u16) -> Result<(), String> {
     send(texture_id, RdpInput::PointerMove { x, y })
 }
 
-/// Mouse button: 0 left, 1 middle, 2 right.
+/// Mouse button: 0 left, 1 middle, 2 right, 3 back, 4 forward.
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_rdp_button(texture_id: i64, button: u8, down: bool) -> Result<(), String> {
     send(texture_id, RdpInput::Button { button, down })

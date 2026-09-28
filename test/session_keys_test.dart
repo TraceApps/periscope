@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/session/input/modifier_latch.dart';
 import 'package:periscope/features/session/input/session_input.dart';
 import 'package:periscope/features/session/keysym.dart';
+import 'package:periscope/features/session/scancode.dart';
 import 'package:periscope/features/session/widgets/soft_keyboard.dart';
 
 void main() {
@@ -38,6 +39,19 @@ void main() {
       expect(Keysym.forKey(LogicalKeyboardKey.audioVolumeUp), 0x1008FF13);
       // Not AltGr: the character it types goes whole.
       expect(Keysym.forKey(LogicalKeyboardKey.altGraph), isNull);
+    });
+
+    test('keys by position for QEMU key events, as the spec encodes them', () {
+      expect(Scancode.qemu(PhysicalKeyboardKey.keyA), 0x1E);
+      // 0xE0 0x4D, right arrow.
+      expect(Scancode.qemu(PhysicalKeyboardKey.arrowRight), 0xCD);
+      expect(Scancode.qemu(PhysicalKeyboardKey.printScreen), 0x54);
+      expect(Scancode.qemu(PhysicalKeyboardKey.pause), 0xC6);
+    });
+
+    test('back and forward are buttons 8 and 9', () {
+      expect(Keysym.buttonMask(back: true), 1 << 7);
+      expect(Keysym.buttonMask(forward: true), 1 << 8);
     });
   });
 

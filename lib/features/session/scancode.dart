@@ -86,6 +86,22 @@ abstract final class Scancode {
   /// A key with no mapping is dropped rather than approximated. Sending the
   /// wrong scancode is worse than sending none, because the remote end acts
   /// on it and the user cannot tell why.
+  /// The key as a QEMU extended key event's XT keycode, for VNC servers
+  /// that take keys by position: one byte as it is, an 0xE0-prefixed key
+  /// with the high bit set (0xE04D is 0xCD). Print Screen and Pause have
+  /// fixed values of their own. Null when there's no such key.
+  static int? qemu(PhysicalKeyboardKey key) {
+    if (key == PhysicalKeyboardKey.printScreen) return 0x54;
+    if (key == PhysicalKeyboardKey.pause) return 0xC6;
+    final code = forKey(key);
+    if (code == null) return null;
+    if (code < 0x80) return code;
+    if (code & 0xFF00 == 0xE000 && code & 0xFF < 0x80) {
+      return 0x80 | code & 0x7F;
+    }
+    return null;
+  }
+
   static int? forKey(PhysicalKeyboardKey key) {
     final usage = key.usbHidUsage;
     if (usage & 0xFFFF0000 != _keyboardPage) return null;

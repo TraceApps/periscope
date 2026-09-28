@@ -2787,11 +2787,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   /// Converts Flutter's pointer button bits to the RFB/RDP convention:
-  /// bit 0 left, bit 1 middle, bit 2 right.
+  /// bit 0 left, bit 1 middle, bit 2 right, bit 7 back, bit 8 forward.
   static int _maskFor(int flutterButtons) => Keysym.buttonMask(
     left: flutterButtons & kPrimaryMouseButton != 0,
     middle: flutterButtons & kMiddleMouseButton != 0,
     right: flutterButtons & kSecondaryMouseButton != 0,
+    back: flutterButtons & kBackMouseButton != 0,
+    forward: flutterButtons & kForwardMouseButton != 0,
   );
 }
 

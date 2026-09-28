@@ -225,6 +225,21 @@ impl VncInner {
                 X11Event::PointerEvent(mouse) => {
                     ClientMsg::PointerEvent(mouse.position_x, mouse.position_y, mouse.bottons)
                 }
+                X11Event::QemuKeyEvent {
+                    keysym,
+                    keycode,
+                    down,
+                } => ClientMsg::QemuKeyEvent {
+                    keysym,
+                    keycode,
+                    down,
+                },
+                X11Event::ExtendedPointerEvent {
+                    position_x,
+                    position_y,
+                    mask,
+                    extended,
+                } => ClientMsg::ExtendedPointerEvent(position_x, position_y, mask & 0x7F, extended),
                 X11Event::ExtendedClipboard(message) => {
                     ClientMsg::ExtendedClipboard(message.encode()?)
                 }
@@ -525,6 +540,8 @@ where
                             | VncEncoding::LastRectPseudo
                             | VncEncoding::CursorPseudo
                             | VncEncoding::DesktopNamePseudo
+                            | VncEncoding::QemuExtendedKeyEventPseudo
+                            | VncEncoding::ExtendedMouseButtonsPseudo
                     ) {
                         crate::limits::rectangle(&rect.rect, screen)?;
                     }
@@ -534,6 +551,8 @@ where
                             | VncEncoding::ExtendedDesktopSizePseudo
                             | VncEncoding::LastRectPseudo
                             | VncEncoding::DesktopNamePseudo
+                            | VncEncoding::QemuExtendedKeyEventPseudo
+                            | VncEncoding::ExtendedMouseButtonsPseudo
                     ) {
                         if !updates.is_empty() {
                             return Err(VncError::InvalidImageData);
@@ -565,6 +584,11 @@ where
                             zlib_decoder
                                 .decode(pf, &rect.rect, stream, output_func)
                                 .await?;
+                        }
+                        // Empty: the server saying it has the extension.
+                        VncEncoding::QemuExtendedKeyEventPseudo
+                        | VncEncoding::ExtendedMouseButtonsPseudo => {
+                            output_func(VncEvent::Supports(rect.encoding)).await?;
                         }
                         VncEncoding::DesktopNamePseudo => {
                             let name =

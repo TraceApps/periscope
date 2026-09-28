@@ -91,6 +91,9 @@ pub enum VncEvent {
     DesktopName(String),
     /// Periscope: an Extended Clipboard message from the server.
     ExtendedClipboard(crate::ExtendedClipboard),
+    /// Periscope: the server has this extension (QEMU key events, extended
+    /// mouse buttons), confirmed with an empty pseudo-rectangle.
+    Supports(crate::VncEncoding),
     /// If any unexpected error happens in the async process routines
     /// This event will propagate the error to the current context
     Error(String),
@@ -161,4 +164,19 @@ pub enum X11Event {
     CopyText(String),
     /// Periscope: an Extended Clipboard message to the server.
     ExtendedClipboard(crate::ExtendedClipboard),
+    /// Periscope: a key with its XT keycode (only once the server supports
+    /// QEMU key events).
+    QemuKeyEvent {
+        keysym: u32,
+        keycode: u32,
+        down: bool,
+    },
+    /// Periscope: buttons 1 to 7 in `mask` (bit 7 unused), 8 and up in
+    /// `extended` (only once the server supports extended mouse buttons).
+    ExtendedPointerEvent {
+        position_x: u16,
+        position_y: u16,
+        mask: u8,
+        extended: u8,
+    },
 }

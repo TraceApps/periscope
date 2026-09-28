@@ -430,3 +430,62 @@ async fn clipboard_text_in_any_language_travels_both_ways() {
     assert_eq!(there, "na\u{ef}ve \u{2713} \u{65e5}\u{672c}\nsecond line");
     assert!(received.iter().any(|t| t == "caf\u{e9} \u{2713}"));
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn the_server_takes_keys_by_position() {
+    // The server confirms QEMU key events with an empty rectangle...
+    let tcp = TcpStream::connect(("127.0.0.1", PORT)).await.unwrap();
+    let client = VncConnector::new(tcp)
+        .set_auth_method(async { Ok(PASSWORD.to_owned()) })
+        .set_pixel_format(PixelFormat::rgba())
+        .add_encoding(VncEncoding::Raw)
+        .add_encoding(VncEncoding::QemuExtendedKeyEventPseudo)
+        .build()
+        .unwrap()
+        .try_start()
+        .await
+        .unwrap()
+        .finish()
+        .unwrap();
+    let mut confirmed = false;
+    while let Ok(Ok(event)) =
+        tokio::time::timeout(Duration::from_secs(3), client.recv_event()).await
+    {
+        if matches!(event, VncEvent::Supports(VncEncoding::QemuExtendedKeyEventPseudo)) {
+            confirmed = true;
+            break;
+        }
+    }
+    assert!(confirmed, "TigerVNC didn't confirm QEMU key events");
+    // ...and takes one (Shift+A by scancode) without dropping the session.
+    for (keysym, keycode, down) in [
+        (0xFFE1, 0x2A, true),
+        (0x41, 0x1E, true),
+        (0x41, 0x1E, false),
+        (0xFFE1, 0x2A, false),
+    ] {
+        client
+            .input(vnc::X11Event::QemuKeyEvent {
+                keysym,
+                keycode,
+                down,
+            })
+            .await
+            .unwrap();
+    }
+    client.input(vnc::X11Event::Refresh).await.unwrap();
+    let still_there = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            match client.recv_event().await {
+                Ok(VncEvent::UpdateEnd) => return true,
+                Ok(VncEvent::Error(_)) | Err(_) => return false,
+                Ok(_) => {}
+            }
+        }
+    })
+    .await
+    .unwrap_or(false);
+    assert!(still_there, "the server hung up after a QEMU key event");
+    let _ = client.close().await;
+}

@@ -47,14 +47,19 @@ pub enum VncUpdate {
 /// Input traveling the other way, from the UI to the server.
 #[derive(Debug, Clone)]
 pub enum VncInput {
+    /// Bits 0 to 2 left, middle, right; 3 to 6 the wheel; 7 back and 8
+    /// forward.
     PointerMove {
         x: u16,
         y: u16,
-        buttons: u8,
+        buttons: u16,
     },
+    /// `keycode` is the key's XT scancode in QEMU's form (0xE0 0x4D as
+    /// 0xCD), or 0 when unknown; servers with QEMU key events get it too.
     Key {
         keysym: u32,
         down: bool,
+        keycode: u32,
     },
     /// The local clipboard now holds this text. Plain RFB cut text is
     /// Latin-1, so where the server has no extended clipboard, characters
@@ -167,7 +172,12 @@ pub async fn run_session<F>(
         .add_encoding(vnc::VncEncoding::LastRectPseudo)
         .add_encoding(vnc::VncEncoding::DesktopNamePseudo)
         // A clipboard that carries any language, not only Latin-1.
-        .add_encoding(vnc::VncEncoding::ExtendedClipboardPseudo);
+        .add_encoding(vnc::VncEncoding::ExtendedClipboardPseudo)
+        // Keys by where they are, not only what they type, so a virtual
+        // machine's layout decides; QEMU (libvirt, Proxmox) and TigerVNC.
+        .add_encoding(vnc::VncEncoding::QemuExtendedKeyEventPseudo)
+        // Back and forward mouse buttons (TigerVNC).
+        .add_encoding(vnc::VncEncoding::ExtendedMouseButtonsPseudo);
     for level in tight_levels(config.quality) {
         connector = connector.add_encoding(level);
     }
@@ -246,6 +256,8 @@ pub async fn run_session<F>(
         error: None,
         clipboard: None,
         local_text: None,
+        qemu_keys: false,
+        extended_mouse: false,
     };
     let resizer = Resizer::default();
     let mut stats = tokio::time::interval(STATS_EVERY);
@@ -269,7 +281,8 @@ pub async fn run_session<F>(
                     }
                 }
                 Some(event) => {
-                    if let Err(e) = session.client.input(to_x11(event)).await {
+                    let event = session.to_x11(event);
+                    if let Err(e) = session.client.input(event).await {
                         break Some(format!("input failed: {e}"));
                     }
                 }
@@ -380,23 +393,6 @@ impl Resizer {
     }
 }
 
-fn to_x11(event: VncInput) -> X11Event {
-    match event {
-        VncInput::PointerMove { x, y, buttons } => X11Event::PointerEvent(ClientMouseEvent {
-            position_x: x,
-            position_y: y,
-            // `bottons` is the crate's spelling, not ours.
-            bottons: buttons,
-        }),
-        VncInput::Key { keysym, down } => X11Event::KeyEvent(ClientKeyEvent {
-            keycode: keysym,
-            down,
-        }),
-        VncInput::Clipboard(_) | VncInput::Resize { .. } => {
-            unreachable!("handled by the session loop")
-        }
-    }
-}
 
 /// One signed-in session's state between events.
 struct Session {
@@ -417,9 +413,52 @@ struct Session {
     clipboard: Option<u32>,
     /// This device's clipboard text, for when the server asks for it.
     local_text: Option<String>,
+    /// The server takes keys with their scancodes (QEMU key events).
+    qemu_keys: bool,
+    /// The server takes buttons 8 and up (extended mouse buttons).
+    extended_mouse: bool,
 }
 
 impl Session {
+    /// Input as the server can take it: with scancodes and extra buttons
+    /// where it has those extensions.
+    fn to_x11(&self, event: VncInput) -> X11Event {
+        match event {
+            VncInput::PointerMove { x, y, buttons } if self.extended_mouse => {
+                X11Event::ExtendedPointerEvent {
+                    position_x: x,
+                    position_y: y,
+                    mask: (buttons & 0x7F) as u8,
+                    extended: (buttons >> 7) as u8,
+                }
+            }
+            // Without the extension, bit 7 is button 8 (back) as it is;
+            // forward has nowhere to go.
+            VncInput::PointerMove { x, y, buttons } => X11Event::PointerEvent(ClientMouseEvent {
+                position_x: x,
+                position_y: y,
+                // `bottons` is the crate's spelling, not ours.
+                bottons: (buttons & 0xFF) as u8,
+            }),
+            VncInput::Key {
+                keysym,
+                down,
+                keycode,
+            } if self.qemu_keys && keycode != 0 => X11Event::QemuKeyEvent {
+                keysym,
+                keycode,
+                down,
+            },
+            VncInput::Key { keysym, down, .. } => X11Event::KeyEvent(ClientKeyEvent {
+                keycode: keysym,
+                down,
+            }),
+            VncInput::Clipboard(_) | VncInput::Resize { .. } => {
+                unreachable!("handled by the session loop")
+            }
+        }
+    }
+
     async fn handle<F: FnMut(VncUpdate)>(
         &mut self,
         event: VncEvent,
@@ -473,6 +512,12 @@ impl Session {
                     .map_err(|e| format!("clipboard failed: {e}"))?;
             }
             VncEvent::Bell => on_update(VncUpdate::Bell),
+            VncEvent::Supports(vnc::VncEncoding::QemuExtendedKeyEventPseudo) => {
+                self.qemu_keys = true;
+            }
+            VncEvent::Supports(vnc::VncEncoding::ExtendedMouseButtonsPseudo) => {
+                self.extended_mouse = true;
+            }
             VncEvent::Error(message) => self.error = Some(format!("session error: {message}")),
             other => tracing::debug!("unhandled vnc event: {other:?}"),
         }

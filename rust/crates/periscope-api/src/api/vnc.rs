@@ -169,20 +169,26 @@ fn live(texture_id: i64) -> Result<Arc<LiveSession>, String> {
 }
 
 /// Pointer position and button mask, in remote framebuffer coordinates.
+/// Bits 0 to 2 left, middle, right; 3 to 6 the wheel; 7 back; 8 forward.
 #[flutter_rust_bridge::frb(sync)]
-pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u8) -> Result<(), String> {
+pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u16) -> Result<(), String> {
     live(texture_id)?
         .input
         .send(VncInput::PointerMove { x, y, buttons })
         .map_err(|_| "session has ended".to_owned())
 }
 
-/// A key press or release, as an X11 keysym.
+/// A key press or release, as an X11 keysym, with the key's XT scancode in
+/// QEMU's form (0 when unknown) for servers that take it.
 #[flutter_rust_bridge::frb(sync)]
-pub fn send_key(texture_id: i64, keysym: u32, down: bool) -> Result<(), String> {
+pub fn send_key(texture_id: i64, keysym: u32, down: bool, keycode: u32) -> Result<(), String> {
     live(texture_id)?
         .input
-        .send(VncInput::Key { keysym, down })
+        .send(VncInput::Key {
+            keysym,
+            down,
+            keycode,
+        })
         .map_err(|_| "session has ended".to_owned())
 }
 

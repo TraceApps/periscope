@@ -868,9 +868,11 @@ fn wire__crate__api__vnc__send_key_impl(
             let api_texture_id = <i64>::sse_decode(&mut deserializer);
             let api_keysym = <u32>::sse_decode(&mut deserializer);
             let api_down = <bool>::sse_decode(&mut deserializer);
+            let api_keycode = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, String>((move || {
-                let output_ok = crate::api::vnc::send_key(api_texture_id, api_keysym, api_down)?;
+                let output_ok =
+                    crate::api::vnc::send_key(api_texture_id, api_keysym, api_down, api_keycode)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -900,7 +902,7 @@ fn wire__crate__api__vnc__send_pointer_impl(
             let api_texture_id = <i64>::sse_decode(&mut deserializer);
             let api_x = <u16>::sse_decode(&mut deserializer);
             let api_y = <u16>::sse_decode(&mut deserializer);
-            let api_buttons = <u8>::sse_decode(&mut deserializer);
+            let api_buttons = <u16>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, String>((move || {
                 let output_ok =

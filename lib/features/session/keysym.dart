@@ -156,14 +156,16 @@ abstract final class Keysym {
     };
   }
 
-  /// RFB button mask: bit 0 left, bit 1 middle, bit 2 right, bits 3 and 4 are
-  /// wheel up and down.
+  /// RFB button mask: bit 0 left, bit 1 middle, bit 2 right, bits 3 and 4
+  /// wheel up and down, bit 7 back and bit 8 forward (buttons 8 and 9).
   static int buttonMask({
     bool left = false,
     bool middle = false,
     bool right = false,
     bool wheelUp = false,
     bool wheelDown = false,
+    bool back = false,
+    bool forward = false,
   }) {
     var mask = 0;
     if (left) mask |= 1 << 0;
@@ -171,6 +173,8 @@ abstract final class Keysym {
     if (right) mask |= 1 << 2;
     if (wheelUp) mask |= 1 << 3;
     if (wheelDown) mask |= 1 << 4;
+    if (back) mask |= 1 << 7;
+    if (forward) mask |= 1 << 8;
     return mask;
   }
 }

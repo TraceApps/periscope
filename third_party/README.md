@@ -74,6 +74,9 @@ exactly what Periscope changed:
 - **The Extended Clipboard** (`client/ext_clipboard.rs`): its messages parsed
   and built, carried as cut text with a negative length
   (`VncEvent`/`X11Event::ExtendedClipboard`); the client decides what to say.
+- **QEMU key events and extended mouse buttons:** `X11Event::QemuKeyEvent`
+  and `ExtendedPointerEvent`, for once the server confirms each with an empty
+  pseudo-rectangle (`VncEvent::Supports`).
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and
