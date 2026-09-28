@@ -33,14 +33,6 @@ abstract final class Tk {
   static const Duration medium = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 360);
   static const Curve ease = Cubic(0.2, 0, 0, 1);
-
-  /// Content never stretches wider than this on a desktop window: a line of
-  /// host details or a settings row wider than this stops being readable.
-  static const double maxContentWidth = 1120;
-
-  /// Cards are the exception: a grid fills the window with more columns
-  /// rather than leaving it empty at the sides, up to an ultrawide screen.
-  static const double maxGridWidth = 2560;
 }
 
 /// Semantic colors. Defined per brightness so neither theme is an

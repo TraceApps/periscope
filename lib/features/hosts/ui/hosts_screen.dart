@@ -749,10 +749,11 @@ class _HostsScreenState extends State<HostsScreen> {
                 // to that group (on a computer; a phone has Move to Group).
                 final draggable =
                     _isComputer && sections.any((s) => s.name != null);
-                // Every view the same width, the window's: the header and
-                // search don't jump when the view changes, and a list uses
-                // the room for more of each host rather than empty sides.
-                const maxWidth = Tk.maxGridWidth + 2 * Tk.s6;
+                // Every view the window's full width, whatever the screen
+                // (a 4K monitor at 100% is 3840 wide): the views grow more
+                // columns rather than leaving empty sides, and the header
+                // doesn't jump when the view changes.
+                final maxWidth = width;
                 final inner = math.min(width, maxWidth) - 2 * pad;
                 // Cards from 260 wide: two across an unfolded foldable,
                 // three or four on a tablet.
@@ -766,10 +767,7 @@ class _HostsScreenState extends State<HostsScreen> {
                 // and keeps its one column.
                 final listColumns = dense
                     ? 1
-                    : math.max(
-                        1,
-                        math.min(3, ((inner + Tk.s4) / (520 + Tk.s4)).floor()),
-                      );
+                    : math.max(1, ((inner + Tk.s4) / (520 + Tk.s4)).floor());
 
                 Widget card(Host host) => _draggableHost(
                   host,

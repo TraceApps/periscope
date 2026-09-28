@@ -180,7 +180,9 @@ enum Device {
   desktop(Size(1280, 800), 1.5),
   // A maximized window on a 1080p monitor, for layouts that should use the
   // room. Only the shots that care about it.
-  wide(Size(1920, 1040), 1.0);
+  wide(Size(1920, 1040), 1.0),
+  // A 4K monitor at 100% scaling.
+  uhd(Size(3840, 2100), 1.0);
 
   const Device(this.logical, this.dpr);
 

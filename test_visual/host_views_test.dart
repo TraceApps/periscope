@@ -58,28 +58,36 @@ void main() {
     });
   }
 
-  // A wide window: every view uses it, the list with more of each host.
-  for (final layout in <HostLayout>[HostLayout.list, HostLayout.dense]) {
-    testWidgets('${layout.name} wide', (tester) async {
-      final scope = (await tester.runAsync(() => seededScope(grouped: true)))!;
-      await shot(
-        tester,
-        'views_${layout.name}_wide_base',
-        const AppShell(),
-        scope: scope,
-        device: Device.wide,
-        // Saving writes a file: real time, not the test's fake clock.
-        then: (t) async {
-          await t.runAsync(() => app(t).settings.setHostLayout(layout));
-        },
-      );
-      await tester.pumpAndSettle();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('shots/views_${layout.name}_wide.png'),
-      );
-      await done(tester);
-    });
+  // A wide window, up to 4K at 100%: every view uses all of it.
+  for (final device in <Device>[Device.wide, Device.uhd]) {
+    for (final layout in <HostLayout>[
+      HostLayout.grid,
+      HostLayout.list,
+      HostLayout.dense,
+    ]) {
+      testWidgets('${layout.name} ${device.name}', (tester) async {
+        final scope = (await tester.runAsync(
+          () => seededScope(grouped: true),
+        ))!;
+        await shot(
+          tester,
+          'views_${layout.name}_${device.name}_base',
+          const AppShell(),
+          scope: scope,
+          device: device,
+          // Saving writes a file: real time, not the test's fake clock.
+          then: (t) async {
+            await t.runAsync(() => app(t).settings.setHostLayout(layout));
+          },
+        );
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('shots/views_${layout.name}_${device.name}.png'),
+        );
+        await done(tester);
+      });
+    }
   }
 
   testWidgets('a host dragged onto a group heading moves there', (
