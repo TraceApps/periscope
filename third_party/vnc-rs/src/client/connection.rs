@@ -225,6 +225,16 @@ impl VncInner {
                 X11Event::PointerEvent(mouse) => {
                     ClientMsg::PointerEvent(mouse.position_x, mouse.position_y, mouse.bottons)
                 }
+                X11Event::ContinuousUpdates(enable) => ClientMsg::EnableContinuousUpdates(
+                    enable,
+                    Rect {
+                        x: 0,
+                        y: 0,
+                        width,
+                        height,
+                    },
+                ),
+                X11Event::Fence { flags, payload } => ClientMsg::Fence(flags, payload),
                 X11Event::QemuKeyEvent {
                     keysym,
                     keycode,
@@ -672,6 +682,12 @@ where
             }
             ServerMsg::ExtendedClipboard(message) => {
                 output_func(VncEvent::ExtendedClipboard(message)).await?;
+            }
+            ServerMsg::EndOfContinuousUpdates => {
+                output_func(VncEvent::EndOfContinuousUpdates).await?;
+            }
+            ServerMsg::Fence(flags, payload) => {
+                output_func(VncEvent::Fence { flags, payload }).await?;
             }
         }
     }

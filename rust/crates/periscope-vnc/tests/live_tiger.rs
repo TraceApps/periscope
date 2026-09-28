@@ -570,3 +570,55 @@ async fn a_desktop_of_two_monitors_offers_each() {
         Some("Monitors([(0, 0, 1280, 800), (1280, 0, 1280, 800)])")
     );
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn continuous_updates_arrive_unasked_while_fences_are_answered() {
+    let tcp = TcpStream::connect(("127.0.0.1", PORT)).await.unwrap();
+    let client = VncConnector::new(tcp)
+        .set_auth_method(async { Ok(PASSWORD.to_owned()) })
+        .set_pixel_format(PixelFormat::rgba())
+        .add_encoding(VncEncoding::Raw)
+        .add_encoding(VncEncoding::ContinuousUpdatesPseudo)
+        .add_encoding(VncEncoding::FencePseudo)
+        .build()
+        .unwrap()
+        .try_start()
+        .await
+        .unwrap()
+        .finish()
+        .unwrap();
+    let (mut updates, mut fences, mut on) = (0, 0, false);
+    let started = std::time::Instant::now();
+    while started.elapsed() < Duration::from_secs(6) {
+        let Ok(Ok(event)) =
+            tokio::time::timeout(Duration::from_secs(1), client.recv_event()).await
+        else {
+            continue;
+        };
+        match event {
+            VncEvent::EndOfContinuousUpdates => {
+                on = true;
+                client.input(vnc::X11Event::ContinuousUpdates(true)).await.unwrap();
+            }
+            VncEvent::Fence { flags, payload } if flags & (1 << 31) != 0 => {
+                fences += 1;
+                client
+                    .input(vnc::X11Event::Fence {
+                        flags: flags & 0b111,
+                        payload,
+                    })
+                    .await
+                    .unwrap();
+            }
+            // Never asked for: no Refresh is sent anywhere in this test.
+            VncEvent::UpdateEnd if on => updates += 1,
+            _ => {}
+        }
+    }
+    let _ = client.close().await;
+    eprintln!("{updates} updates unasked, {fences} fences answered");
+    assert!(on, "the server didn't offer continuous updates");
+    // The terminal ticks twice a second for about six seconds.
+    assert!(updates >= 8, "only {updates} updates came unasked");
+}

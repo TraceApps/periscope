@@ -12,6 +12,10 @@ pub(super) enum ClientMsg {
     QemuKeyEvent { keysym: u32, keycode: u32, down: bool },
     /// Periscope: a pointer event with buttons 8 and up (back, forward).
     ExtendedPointerEvent(u16, u16, u8, u8),
+    /// Periscope: updates pushed as they happen (or not) for this area.
+    EnableContinuousUpdates(bool, Rect),
+    /// Periscope: a fence, or the answer to one.
+    Fence(u32, Vec<u8>),
     ClientCutText(String),
     ExtendedClipboard(Vec<u8>),
     #[cfg(not(target_arch = "wasm32"))]
@@ -108,6 +112,23 @@ impl ClientMsg {
                 writer.write_all(&payload).await?;
                 Ok(())
             }
+            ClientMsg::EnableContinuousUpdates(enable, rect) => {
+                let mut payload = vec![150, u8::from(enable)];
+                payload.extend_from_slice(&rect.x.to_be_bytes());
+                payload.extend_from_slice(&rect.y.to_be_bytes());
+                payload.extend_from_slice(&rect.width.to_be_bytes());
+                payload.extend_from_slice(&rect.height.to_be_bytes());
+                writer.write_all(&payload).await?;
+                Ok(())
+            }
+            ClientMsg::Fence(flags, data) => {
+                let mut payload = vec![248, 0, 0, 0];
+                payload.extend_from_slice(&flags.to_be_bytes());
+                payload.push(data.len().min(64) as u8);
+                payload.extend_from_slice(&data[..data.len().min(64)]);
+                writer.write_all(&payload).await?;
+                Ok(())
+            }
             ClientMsg::QemuKeyEvent {
                 keysym,
                 keycode,
@@ -186,6 +207,8 @@ pub(super) enum ServerMsg {
     Bell,
     ServerCutText(String),
     ExtendedClipboard(crate::ExtendedClipboard),
+    EndOfContinuousUpdates,
+    Fence(u32, Vec<u8>),
 }
 
 impl ServerMsg {
@@ -259,6 +282,20 @@ impl ServerMsg {
                 Ok(Self::ServerCutText(
                     crate::limits::cut_text(reader, length as usize).await?,
                 ))
+            }
+            150 => Ok(Self::EndOfContinuousUpdates),
+            248 => {
+                // ServerFence: padding, flags, then up to 64 bytes.
+                let mut padding = [0; 3];
+                reader.read_exact(&mut padding).await?;
+                let flags = reader.read_u32().await?;
+                let length = reader.read_u8().await?;
+                if length > 64 {
+                    return Err(VncError::WrongServerMessage);
+                }
+                let mut data = vec![0; usize::from(length)];
+                reader.read_exact(&mut data).await?;
+                Ok(Self::Fence(flags, data))
             }
             _ => Err(VncError::WrongServerMessage),
         }

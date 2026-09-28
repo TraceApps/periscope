@@ -79,6 +79,9 @@ exactly what Periscope changed:
   pseudo-rectangle (`VncEvent::Supports`).
 - **`VncClient::set_desktop_layout`:** asks for a whole layout, several
   screens included, where `resize_desktop` takes only a single screen.
+- **Continuous updates and fences:** EnableContinuousUpdates and
+  EndOfContinuousUpdates, and fences both ways (`X11Event::ContinuousUpdates`,
+  `X11Event::Fence`, `VncEvent::EndOfContinuousUpdates`, `VncEvent::Fence`).
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

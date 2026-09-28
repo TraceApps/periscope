@@ -94,6 +94,12 @@ pub enum VncEvent {
     /// Periscope: the server has this extension (QEMU key events, extended
     /// mouse buttons), confirmed with an empty pseudo-rectangle.
     Supports(crate::VncEncoding),
+    /// Periscope: continuous updates are off: the server has them (the
+    /// first time) or has stopped them.
+    EndOfContinuousUpdates,
+    /// Periscope: a fence from the server; one with the Request bit
+    /// (`1 << 31`) needs an answer.
+    Fence { flags: u32, payload: Vec<u8> },
     /// If any unexpected error happens in the async process routines
     /// This event will propagate the error to the current context
     Error(String),
@@ -171,6 +177,11 @@ pub enum X11Event {
         keycode: u32,
         down: bool,
     },
+    /// Periscope: updates pushed as they happen over the whole desktop, or
+    /// asked for one at a time again (only once the server has them).
+    ContinuousUpdates(bool),
+    /// Periscope: a fence, or the answer to the server's.
+    Fence { flags: u32, payload: Vec<u8> },
     /// Periscope: buttons 1 to 7 in `mask` (bit 7 unused), 8 and up in
     /// `extended` (only once the server supports extended mouse buttons).
     ExtendedPointerEvent {

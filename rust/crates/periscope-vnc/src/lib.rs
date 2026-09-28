@@ -182,7 +182,12 @@ pub async fn run_session<F>(
         // machine's layout decides; QEMU (libvirt, Proxmox) and TigerVNC.
         .add_encoding(vnc::VncEncoding::QemuExtendedKeyEventPseudo)
         // Back and forward mouse buttons (TigerVNC).
-        .add_encoding(vnc::VncEncoding::ExtendedMouseButtonsPseudo);
+        .add_encoding(vnc::VncEncoding::ExtendedMouseButtonsPseudo)
+        // Changes pushed as they happen, without a round trip to ask for
+        // each (TigerVNC, TurboVNC); fences keep that from flooding a slow
+        // link.
+        .add_encoding(vnc::VncEncoding::ContinuousUpdatesPseudo)
+        .add_encoding(vnc::VncEncoding::FencePseudo);
     for level in tight_levels(config.quality) {
         connector = connector.add_encoding(level);
     }
@@ -264,6 +269,7 @@ pub async fn run_session<F>(
         qemu_keys: false,
         extended_mouse: false,
         monitors: Vec::new(),
+        continuous: false,
     };
     let resizer = Resizer::default();
     let mut stats = tokio::time::interval(STATS_EVERY);
@@ -343,6 +349,11 @@ fn monitors_of(layout: &vnc::DesktopLayout) -> Vec<(u16, u16, u16, u16)> {
     monitors.sort_by_key(|&(x, y, _, _)| (x, y));
     monitors
 }
+
+/// A fence's Request bit, and the synchronization kinds (BlockBefore,
+/// BlockAfter, SyncNext) this client honors by answering in order.
+const FENCE_REQUEST: u32 = 1 << 31;
+const FENCE_KINDS: u32 = 0b111;
 
 /// The most clipboard text taken from or offered to a server.
 const CLIPBOARD_TEXT_MAX: u32 = 10 * 1024 * 1024;
@@ -441,6 +452,8 @@ struct Session {
     extended_mouse: bool,
     /// The monitors last reported.
     monitors: Vec<(u16, u16, u16, u16)>,
+    /// The server pushes updates as they happen, so none are asked for.
+    continuous: bool,
 }
 
 impl Session {
@@ -522,11 +535,14 @@ impl Session {
             VncEvent::UpdateEnd => {
                 // One request outstanding at a time: the next is asked for
                 // once this one has fully arrived, so the server is never
-                // asked faster than it can answer.
-                self.client
-                    .input(X11Event::Refresh)
-                    .await
-                    .map_err(|e| format!("could not request an update: {e}"))?;
+                // asked faster than it can answer. With continuous updates
+                // the server sends them unasked.
+                if !self.continuous {
+                    self.client
+                        .input(X11Event::Refresh)
+                        .await
+                        .map_err(|e| format!("could not request an update: {e}"))?;
+                }
                 if self.dirty && self.last_commit.elapsed() >= PRESENT_EVERY {
                     self.present(on_update);
                 }
@@ -541,6 +557,32 @@ impl Session {
                     .map_err(|e| format!("clipboard failed: {e}"))?;
             }
             VncEvent::Bell => on_update(VncUpdate::Bell),
+            // First the server saying it has continuous updates, so they
+            // go on; after that, the server having stopped them.
+            VncEvent::EndOfContinuousUpdates => {
+                let enable = !self.continuous;
+                self.continuous = enable;
+                let message = if enable {
+                    X11Event::ContinuousUpdates(true)
+                } else {
+                    X11Event::Refresh
+                };
+                self.client
+                    .input(message)
+                    .await
+                    .map_err(|e| format!("could not change updates: {e}"))?;
+            }
+            VncEvent::Fence { flags, payload } if flags & FENCE_REQUEST != 0 => {
+                // Answered in order, after everything before it, which is
+                // all three kinds of synchronization it can ask for.
+                self.client
+                    .input(X11Event::Fence {
+                        flags: flags & FENCE_KINDS,
+                        payload,
+                    })
+                    .await
+                    .map_err(|e| format!("could not answer a fence: {e}"))?;
+            }
             VncEvent::Supports(vnc::VncEncoding::QemuExtendedKeyEventPseudo) => {
                 self.qemu_keys = true;
             }
@@ -612,6 +654,14 @@ impl Session {
     }
 
     fn resize<F: FnMut(VncUpdate)>(&mut self, width: u16, height: u16, on_update: &mut F) {
+        // Continuous updates cover the area they were turned on for; a new
+        // size needs them turned on again for the new area.
+        if self.continuous {
+            let client = self.client.clone();
+            tokio::spawn(async move {
+                let _ = client.input(X11Event::ContinuousUpdates(true)).await;
+            });
+        }
         self.sink.resize(width, height);
         on_update(if self.size.is_none() {
             VncUpdate::Connected { width, height }
