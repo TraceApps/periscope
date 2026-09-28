@@ -391,70 +391,84 @@ class _HostCardState extends State<HostCard> {
       height: 44,
       child: Padding(
         padding: const EdgeInsets.only(left: Tk.s3),
-        child: Row(
-          children: <Widget>[
-            StatusDot(status: widget.status, size: 8),
-            const SizedBox(width: Tk.s3),
-            if (host.os case final os?) ...<Widget>[
-              OsBadge(os: os, size: 18),
-              const SizedBox(width: Tk.s2),
-            ],
-            // A fixed share of the line, so the addresses line up in a
-            // column to read down.
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      host.label,
-                      style: t.titleSmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (host.favorite) ...<Widget>[
-                    const SizedBox(width: Tk.s1),
-                    Icon(Icons.star_rounded, size: 15, color: c.accent),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: Tk.s3),
-            Expanded(
-              flex: 4,
-              child: Text(
-                _subtitle,
-                style: monoStyle(context, size: 12, color: c.textSecondary),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            _ProtocolBadge(protocol: host.protocol),
-            // One fixed slot, so every line's columns stay where they are:
-            // waking a sleeping machine, or that it's connected.
-            SizedBox(
-              width: 40,
-              child: widget.status == Reachability.sleeping && host.canWake
-                  ? IconButton(
-                      tooltip: context.l10n.commonWake,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _act(HostAction.wake),
-                      icon: Icon(
-                        Icons.bolt_rounded,
-                        size: 18,
-                        color: c.sleeping,
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: <Widget>[
+              StatusDot(status: widget.status, size: 8),
+              const SizedBox(width: Tk.s3),
+              if (host.os case final os?) ...<Widget>[
+                OsBadge(os: os, size: 18),
+                const SizedBox(width: Tk.s2),
+              ],
+              // A fixed share of the line, so the addresses line up in a
+              // column to read down.
+              Expanded(
+                flex: 3,
+                child: Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        host.label,
+                        style: t.titleSmall,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    )
-                  : widget.connected
-                  ? Icon(Icons.link_rounded, size: 16, color: c.accent)
-                  : null,
-            ),
-            _Menu(
-              host: host,
-              status: widget.status,
-              connected: widget.connected,
-              onAction: _act,
-            ),
-          ],
+                    ),
+                    if (host.favorite) ...<Widget>[
+                      const SizedBox(width: Tk.s1),
+                      Icon(Icons.star_rounded, size: 15, color: c.accent),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: Tk.s3),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  _subtitle,
+                  style: monoStyle(context, size: 12, color: c.textSecondary),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              // With room to spare, what it runs, its tags and when it was
+              // last used, as a column of their own.
+              if (box.maxWidth >= 880) ...<Widget>[
+                const SizedBox(width: Tk.s3),
+                Expanded(
+                  flex: 5,
+                  child: _MetaLine(
+                    host: host,
+                    activeTunnels: widget.activeTunnels,
+                  ),
+                ),
+              ],
+              _ProtocolBadge(protocol: host.protocol),
+              // One fixed slot, so every line's columns stay where they are:
+              // waking a sleeping machine, or that it's connected.
+              SizedBox(
+                width: 40,
+                child: widget.status == Reachability.sleeping && host.canWake
+                    ? IconButton(
+                        tooltip: context.l10n.commonWake,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _act(HostAction.wake),
+                        icon: Icon(
+                          Icons.bolt_rounded,
+                          size: 18,
+                          color: c.sleeping,
+                        ),
+                      )
+                    : widget.connected
+                    ? Icon(Icons.link_rounded, size: 16, color: c.accent)
+                    : null,
+              ),
+              _Menu(
+                host: host,
+                status: widget.status,
+                connected: widget.connected,
+                onAction: _act,
+              ),
+            ],
+          ),
         ),
       ),
     );

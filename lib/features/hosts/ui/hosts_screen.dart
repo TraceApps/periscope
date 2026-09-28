@@ -749,8 +749,10 @@ class _HostsScreenState extends State<HostsScreen> {
                 // to that group (on a computer; a phone has Move to Group).
                 final draggable =
                     _isComputer && sections.any((s) => s.name != null);
-                final maxWidth =
-                    (grid ? Tk.maxGridWidth : Tk.maxContentWidth) + 2 * Tk.s6;
+                // Every view the same width, the window's: the header and
+                // search don't jump when the view changes, and a list uses
+                // the room for more of each host rather than empty sides.
+                const maxWidth = Tk.maxGridWidth + 2 * Tk.s6;
                 final inner = math.min(width, maxWidth) - 2 * pad;
                 // Cards from 260 wide: two across an unfolded foldable,
                 // three or four on a tablet.
@@ -759,6 +761,15 @@ class _HostsScreenState extends State<HostsScreen> {
                   ((inner + Tk.s4) / (260 + Tk.s4)).floor(),
                 );
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
+                // List rows side by side on a wide window, each at least
+                // 520 wide so a row stays one glance; Compact is a table
+                // and keeps its one column.
+                final listColumns = dense
+                    ? 1
+                    : math.max(
+                        1,
+                        math.min(3, ((inner + Tk.s4) / (520 + Tk.s4)).floor()),
+                      );
 
                 Widget card(Host host) => _draggableHost(
                   host,
@@ -947,17 +958,58 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 ),
                                           )
                                         : SliverList.separated(
-                                            itemCount: section.hosts.length,
+                                            itemCount:
+                                                (section.hosts.length /
+                                                        listColumns)
+                                                    .ceil(),
                                             separatorBuilder: (_, _) =>
                                                 SizedBox(
                                                   height: dense ? Tk.s1 : Tk.s3,
                                                 ),
-                                            itemBuilder: (context, j) =>
-                                                Entrance(
-                                                  index: section.start + j,
-                                                  enabled: _entering,
-                                                  child: card(section.hosts[j]),
+                                            itemBuilder: (context, r) {
+                                              Widget at(int j) => Entrance(
+                                                index: section.start + j,
+                                                enabled: _entering,
+                                                child: card(section.hosts[j]),
+                                              );
+                                              if (listColumns == 1) {
+                                                return at(r);
+                                              }
+                                              // A row of rows, as tall as its
+                                              // tallest, so their edges line up.
+                                              return IntrinsicHeight(
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: <Widget>[
+                                                    for (
+                                                      var k = 0;
+                                                      k < listColumns;
+                                                      k++
+                                                    ) ...<Widget>[
+                                                      if (k > 0)
+                                                        const SizedBox(
+                                                          width: Tk.s4,
+                                                        ),
+                                                      Expanded(
+                                                        child:
+                                                            r * listColumns +
+                                                                    k <
+                                                                section
+                                                                    .hosts
+                                                                    .length
+                                                            ? at(
+                                                                r * listColumns +
+                                                                    k,
+                                                              )
+                                                            : const SizedBox(),
+                                                      ),
+                                                    ],
+                                                  ],
                                                 ),
+                                              );
+                                            },
                                           ),
                                   ),
                               ],
