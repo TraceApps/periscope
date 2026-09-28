@@ -198,7 +198,7 @@
   "settingsAccentFooter": "Used for anything live or selected. The brand gradient follows it.",
   "settingsLayoutText": "Layout and Text",
   "settingsTextSize": "Text Size",
-  "settingsCompact": "Compact Layout",
+  "settingsCompact": "Tight Spacing",
   "settingsCompactBody": "Tighter spacing, more on screen at once.",
   "settingsHostLayout": "Host Layout",
   "commonAutomatic": "Automatic",
@@ -1556,7 +1556,7 @@
   "settingsStatsBody": "Frame rate, bandwidth, round trip and codec over every remote desktop.",
   "settingsSearchHint": "Search settings",
   "settingsSearchNone": "No settings match.",
-  "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list cards thumbnails previews animation motion",
+  "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion",
   "settingsKeywordsConnections": "ping reachable online check probe reconnect background notification disconnect",
   "settingsKeywordsWake": "wol magic packet router routers relay vlan network networks subnet tile quick settings widget home screen sleep",
   "settingsKeywordsDesktop": "rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on",
@@ -1673,5 +1673,9 @@
   "sshSignIn": "Sign In",
   "sshSignInTo": "Sign In to {host}",
   "@sshSignInTo": {"placeholders": {"host": {"type": "String"}}},
-  "fileDropRefused": "the remote didn't take them"
+  "fileDropRefused": "the remote didn't take them",
+  "settingsListDense": "Compact List",
+  "settingsShowGroups": "Show Groups",
+  "settingsShowGroupsBody": "Hosts in their groups, one section each. Off, one list.",
+  "hostsView": "View"
 }

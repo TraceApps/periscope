@@ -321,7 +321,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTextSize => 'Text Size';
 
   @override
-  String get settingsCompact => 'Compact Layout';
+  String get settingsCompact => 'Tight Spacing';
 
   @override
   String get settingsCompactBody => 'Tighter spacing, more on screen at once.';
@@ -3172,7 +3172,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAppearance =>
-      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list cards thumbnails previews animation motion';
+      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion';
 
   @override
   String get settingsKeywordsConnections =>
@@ -3536,4 +3536,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDropRefused => 'the remote didn\'t take them';
+
+  @override
+  String get settingsListDense => 'Compact List';
+
+  @override
+  String get settingsShowGroups => 'Show Groups';
+
+  @override
+  String get settingsShowGroupsBody =>
+      'Hosts in their groups, one section each. Off, one list.';
+
+  @override
+  String get hostsView => 'View';
 }

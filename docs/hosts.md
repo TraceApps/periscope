@@ -19,7 +19,8 @@ Tap **+** on the Hosts screen and fill in:
   you connect. Passwords are kept in the system keychain, never in a file.
 - **Group**: the section the host list shows it under ("Home", "Work",
   "Lab"). Tap a group's heading to fold it away; its **...** menu renames
-  or ungroups it. A host's own menu has **Move to Group**. Remmina's groups
+  or ungroups it. A host's own menu has **Move to Group**, and on a
+  computer you can drag a host onto a group's heading. Remmina's groups
   come across as groups when you import.
 - **Tags**: labels to filter by, from the **Tags** menu above the list. A
   host has one group but any number of tags.
@@ -81,6 +82,11 @@ already have.
 
 ## The host list
 
+- **View**, beside Sort, picks how the list looks: **Grid** (cards with
+  previews), **List** (rows with a thumbnail), **Compact List** (one line
+  per host, for a long list) or **Automatic** (a grid when there's room).
+  It also turns previews and groups on or off; **Show Groups** off gives
+  one list, sorted as chosen. Settings > Appearance has the same options.
 - **Previews** show each desktop as you last saw it, with a dot for whether
   the machine is online, asleep or unreachable.
 - **What it runs**: once Periscope knows a machine's operating system, its

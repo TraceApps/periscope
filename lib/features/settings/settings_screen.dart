@@ -199,6 +199,7 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.appearance, l.settingsTextSize),
     _Entry(_Section.appearance, l.settingsCompact, l.settingsCompactBody),
     _Entry(_Section.appearance, l.settingsHostLayout),
+    _Entry(_Section.appearance, l.settingsShowGroups, l.settingsShowGroupsBody),
     _Entry(_Section.appearance, l.settingsPreviews, l.settingsPreviewsBody),
     _Entry(
       _Section.appearance,
@@ -676,8 +677,16 @@ class _SectionBody extends StatelessWidget {
             HostLayout.auto: context.l10n.commonAutomatic,
             HostLayout.grid: context.l10n.settingsGrid,
             HostLayout.list: context.l10n.settingsList,
+            HostLayout.dense: context.l10n.settingsListDense,
           },
           onChanged: s.setHostLayout,
+        ),
+        SettingsSwitch(
+          icon: Icons.folder_outlined,
+          title: context.l10n.settingsShowGroups,
+          subtitle: context.l10n.settingsShowGroupsBody,
+          value: s.showGroups,
+          onChanged: s.setShowGroups,
         ),
         SettingsSwitch(
           icon: Icons.preview_outlined,

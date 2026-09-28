@@ -305,9 +305,10 @@ class _HostsScreenState extends State<HostsScreen> {
     if (mounted) setState(() => _status[host.id] = state);
   }
 
-  /// Whether Enter in the search connects to the first match: on a
-  /// computer, where it's a keyboard's Enter.
-  static bool get _enterConnects => switch (defaultTargetPlatform) {
+  /// A computer, with a keyboard and a mouse: Enter in the search connects
+  /// to the first match (a phone keyboard's Done only puts it away), and
+  /// hosts drag onto a group's heading to move there.
+  static bool get _isComputer => switch (defaultTargetPlatform) {
     TargetPlatform.linux ||
     TargetPlatform.windows ||
     TargetPlatform.macOS => true,
@@ -407,7 +408,9 @@ class _HostsScreenState extends State<HostsScreen> {
   /// its matches together instead: they are what is being looked for.
   List<_Section> _sections(List<Host> hosts, Set<String> collapsed) {
     final groups = AppScope.of(context).hosts.allGroups;
-    if (groups.isEmpty || _search.text.trim().isNotEmpty) {
+    if (groups.isEmpty ||
+        !AppScope.of(context).settings.showGroups ||
+        _search.text.trim().isNotEmpty) {
       return <_Section>[_Section(null, null, hosts, false, 0)];
     }
     final out = <_Section>[];
@@ -484,6 +487,64 @@ class _HostsScreenState extends State<HostsScreen> {
       if (group == null || !mounted) return;
     }
     await hosts.update(host.copyWith(group: group, clearGroup: group == null));
+  }
+
+  /// [child], picked up by a drag on a computer to drop on a group's
+  /// heading.
+  Widget _draggableHost(
+    Host host, {
+    required bool enabled,
+    required Widget child,
+  }) {
+    if (!enabled) return child;
+    final c = PsColors.of(context);
+    return Draggable<Host>(
+      data: host,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Tk.s3,
+            vertical: Tk.s2,
+          ),
+          decoration: BoxDecoration(
+            color: c.surfaceRaised,
+            borderRadius: BorderRadius.circular(Tk.radius),
+            border: Border.all(color: c.accent),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.drag_indicator_rounded, size: 16, color: c.textFaint),
+              const SizedBox(width: Tk.s2),
+              Text(host.label, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.4, child: child),
+      child: child,
+    );
+  }
+
+  /// A host dropped on a group's heading moves there (Other Hosts: out of
+  /// any group).
+  Future<void> _dropInGroup(Host host, String? group) async {
+    if (host.group == group) return;
+    final hosts = AppScope.of(context).hosts;
+    final latest = hosts.hosts.where((h) => h.id == host.id).firstOrNull;
+    if (latest == null) return;
+    await hosts.update(
+      latest.copyWith(group: group, clearGroup: group == null),
+    );
   }
 
   void _clearFilters() => setState(() {
@@ -647,7 +708,7 @@ class _HostsScreenState extends State<HostsScreen> {
   bool _useGrid(double width) =>
       switch (AppScope.of(context).settings.hostLayout) {
         HostLayout.grid => true,
-        HostLayout.list => false,
+        HostLayout.list || HostLayout.dense => false,
         HostLayout.auto => width >= 560,
       };
 
@@ -683,6 +744,11 @@ class _HostsScreenState extends State<HostsScreen> {
                 final pad = wide ? Tk.s6 : Tk.s4;
                 final grid = _useGrid(width);
                 final showPreviews = scope.settings.showPreviews;
+                final dense = scope.settings.hostLayout == HostLayout.dense;
+                // With groups on screen, a host dragged onto a heading moves
+                // to that group (on a computer; a phone has Move to Group).
+                final draggable =
+                    _isComputer && sections.any((s) => s.name != null);
                 final maxWidth =
                     (grid ? Tk.maxGridWidth : Tk.maxContentWidth) + 2 * Tk.s6;
                 final inner = math.min(width, maxWidth) - 2 * pad;
@@ -694,25 +760,30 @@ class _HostsScreenState extends State<HostsScreen> {
                 );
                 final cardWidth = (inner - (columns - 1) * Tk.s4) / columns;
 
-                Widget card(Host host) => HostCard(
-                  key: ValueKey<String>(host.id),
-                  host: host,
-                  status: _status[host.id] ?? Reachability.unknown,
-                  preview: showPreviews && !host.protocol.overSsh
-                      ? scope.previews.previewFor(host.id)
-                      : null,
-                  terminalText: showPreviews && host.protocol == Protocol.ssh
-                      ? scope.previews.textFor(host.id)
-                      : null,
-                  showPreview: showPreviews,
-                  compact: !grid,
-                  activeTunnels: scope.tunnels.activeCount(host),
-                  via: host.jumpHostId == null ? null : byId[host.jumpHostId],
-                  connected: scope.sessions.sessions.any(
-                    (s) => s.host.id == host.id,
+                Widget card(Host host) => _draggableHost(
+                  host,
+                  enabled: draggable,
+                  child: HostCard(
+                    key: ValueKey<String>(host.id),
+                    host: host,
+                    status: _status[host.id] ?? Reachability.unknown,
+                    preview: showPreviews && !host.protocol.overSsh
+                        ? scope.previews.previewFor(host.id)
+                        : null,
+                    terminalText: showPreviews && host.protocol == Protocol.ssh
+                        ? scope.previews.textFor(host.id)
+                        : null,
+                    showPreview: showPreviews,
+                    compact: !grid,
+                    dense: dense,
+                    activeTunnels: scope.tunnels.activeCount(host),
+                    via: host.jumpHostId == null ? null : byId[host.jumpHostId],
+                    connected: scope.sessions.sessions.any(
+                      (s) => s.host.id == host.id,
+                    ),
+                    onConnect: () => _connect(host),
+                    onAction: (a) => _act(host, a),
                   ),
-                  onConnect: () => _connect(host),
-                  onAction: (a) => _act(host, a),
                 );
 
                 return RefreshIndicator(
@@ -802,6 +873,12 @@ class _HostsScreenState extends State<HostsScreen> {
                                       child: _GroupHeader(
                                         name: name,
                                         group: section.group,
+                                        onDrop: draggable
+                                            ? (host) => _dropInGroup(
+                                                host,
+                                                section.group,
+                                              )
+                                            : null,
                                         count: section.hosts.length,
                                         collapsed: section.collapsed,
                                         onToggle: () =>
@@ -872,7 +949,9 @@ class _HostsScreenState extends State<HostsScreen> {
                                         : SliverList.separated(
                                             itemCount: section.hosts.length,
                                             separatorBuilder: (_, _) =>
-                                                const SizedBox(height: Tk.s3),
+                                                SizedBox(
+                                                  height: dense ? Tk.s1 : Tk.s3,
+                                                ),
                                             itemBuilder: (context, j) =>
                                                 Entrance(
                                                   index: section.start + j,
@@ -929,7 +1008,7 @@ class _HostsScreenState extends State<HostsScreen> {
             }
             // A computer's Enter, not a phone keyboard's Done, which people
             // press to put the keyboard away.
-            if (v.trim().isEmpty || !_enterConnects) return;
+            if (v.trim().isEmpty || !_isComputer) return;
             final first = _filtered(AppScope.of(context).hosts.hosts)
                 .firstOrNull;
             if (first != null) unawaited(_connect(first));
@@ -954,6 +1033,10 @@ class _HostsScreenState extends State<HostsScreen> {
               _SortButton(
                 value: AppScope.of(context).settings.hostSort,
                 onChanged: AppScope.of(context).settings.setHostSort,
+                iconOnly: MediaQuery.sizeOf(context).width < 600,
+              ),
+              _ViewButton(
+                settings: AppScope.of(context).settings,
                 iconOnly: MediaQuery.sizeOf(context).width < 600,
               ),
               Padding(
@@ -1415,6 +1498,71 @@ class _SortButton extends StatelessWidget {
   }
 }
 
+/// How the list looks, where it's looked at: the layout, previews and
+/// groups, the same settings as Settings > Appearance.
+class _ViewButton extends StatelessWidget {
+  const _ViewButton({required this.settings, this.iconOnly = false});
+
+  final SettingsStore settings;
+
+  /// Just the icon, on a phone.
+  final bool iconOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final layout = settings.hostLayout;
+    final icon = switch (layout) {
+      HostLayout.grid => Icons.grid_view_rounded,
+      HostLayout.list => Icons.view_agenda_outlined,
+      HostLayout.dense => Icons.view_headline_rounded,
+      HostLayout.auto => Icons.dashboard_outlined,
+    };
+    PopupMenuEntry<VoidCallback> choice(HostLayout v, String label) =>
+        CheckedPopupMenuItem<VoidCallback>(
+          value: () => settings.setHostLayout(v),
+          checked: layout == v,
+          child: Text(label),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(right: Tk.s2),
+      child: PopupMenuButton<VoidCallback>(
+        tooltip: l.hostsView,
+        onSelected: (apply) => apply(),
+        itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+          choice(HostLayout.auto, l.commonAutomatic),
+          choice(HostLayout.grid, l.settingsGrid),
+          choice(HostLayout.list, l.settingsList),
+          choice(HostLayout.dense, l.settingsListDense),
+          const PopupMenuDivider(),
+          CheckedPopupMenuItem<VoidCallback>(
+            value: () => settings.setShowPreviews(!settings.showPreviews),
+            checked: settings.showPreviews,
+            // A line has no room for one.
+            enabled: layout != HostLayout.dense,
+            child: Text(l.settingsPreviews),
+          ),
+          CheckedPopupMenuItem<VoidCallback>(
+            value: () => settings.setShowGroups(!settings.showGroups),
+            checked: settings.showGroups,
+            child: Text(l.settingsShowGroups),
+          ),
+        ],
+        child: iconOnly
+            ? Chip(
+                label: Icon(icon, size: 18),
+                labelPadding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s2,
+                  vertical: 6,
+                ),
+              )
+            : Chip(avatar: Icon(icon, size: 16), label: Text(l.hostsView)),
+      ),
+    );
+  }
+}
+
 /// Tag filters as one menu: a row of chips, one per tag, grows with every
 /// tag someone adds and soon runs off the screen. Stays open while tags are
 /// ticked, since picking several is the point.
@@ -1509,10 +1657,15 @@ class _GroupHeader extends StatelessWidget {
     required this.onToggle,
     this.onRename,
     this.onUngroup,
+    this.onDrop,
   });
 
   final String name;
   final String? group;
+
+  /// A host dropped here moves into this group; null where hosts don't
+  /// drag (a phone).
+  final ValueChanged<Host>? onDrop;
   final int count;
   final bool collapsed;
   final VoidCallback onToggle;
@@ -1525,6 +1678,33 @@ class _GroupHeader extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
     final motion = !MediaQuery.disableAnimationsOf(context);
+    final drop = onDrop;
+    final heading = _heading(context, c, t, l, motion);
+    if (drop == null) return heading;
+    return DragTarget<Host>(
+      onWillAcceptWithDetails: (d) => d.data.group != group,
+      onAcceptWithDetails: (d) => drop(d.data),
+      builder: (context, candidates, _) => AnimatedContainer(
+        duration: motion ? Tk.fast : Duration.zero,
+        decoration: BoxDecoration(
+          color: candidates.isEmpty ? Colors.transparent : c.accentMuted,
+          borderRadius: BorderRadius.circular(Tk.radius),
+          border: Border.all(
+            color: candidates.isEmpty ? Colors.transparent : c.accent,
+          ),
+        ),
+        child: heading,
+      ),
+    );
+  }
+
+  Widget _heading(
+    BuildContext context,
+    PsColors c,
+    TextTheme t,
+    AppLocalizations l,
+    bool motion,
+  ) {
     return Semantics(
       button: true,
       expanded: !collapsed,

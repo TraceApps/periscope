@@ -607,7 +607,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCompact.
   ///
   /// In en, this message translates to:
-  /// **'Compact Layout'**
+  /// **'Tight Spacing'**
   String get settingsCompact;
 
   /// No description provided for @settingsCompactBody.
@@ -5359,7 +5359,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAppearance.
   ///
   /// In en, this message translates to:
-  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list cards thumbnails previews animation motion'**
+  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion'**
   String get settingsKeywordsAppearance;
 
   /// No description provided for @settingsKeywordsConnections.
@@ -5961,6 +5961,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'the remote didn\'t take them'**
   String get fileDropRefused;
+
+  /// No description provided for @settingsListDense.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact List'**
+  String get settingsListDense;
+
+  /// No description provided for @settingsShowGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Groups'**
+  String get settingsShowGroups;
+
+  /// No description provided for @settingsShowGroupsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts in their groups, one section each. Off, one list.'**
+  String get settingsShowGroupsBody;
+
+  /// No description provided for @hostsView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get hostsView;
 }
 
 class _AppLocalizationsDelegate

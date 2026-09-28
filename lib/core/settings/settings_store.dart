@@ -9,7 +9,14 @@ import '../../features/wake/router_networks.dart';
 import '../storage/json_file.dart';
 
 /// How the host list is laid out.
-enum HostLayout { auto, list, grid }
+enum HostLayout {
+  auto,
+  list,
+  grid,
+
+  /// One line per host, for long lists.
+  dense,
+}
 
 /// The order of the host list, after favorites.
 enum HostSort { recent, name, status, added }
@@ -171,6 +178,10 @@ class SettingsStore extends ChangeNotifier {
   }
 
   /// Host cards show a picture of the desktop as it was last seen.
+  /// Hosts in their groups, each a section; off, one list.
+  bool get showGroups => _get('showGroups', true);
+  Future<void> setShowGroups(bool v) => _set('showGroups', v, showGroups);
+
   bool get showPreviews => _get('showPreviews', true);
   Future<void> setShowPreviews(bool v) => _set('showPreviews', v, showPreviews);
 

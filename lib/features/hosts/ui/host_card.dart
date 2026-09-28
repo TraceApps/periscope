@@ -85,8 +85,8 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-/// A host in the list: a card with its desktop as last seen (grid), or a
-/// compact row with a thumbnail (list).
+/// A host in the list: a card with its desktop as last seen (grid), a
+/// compact row with a thumbnail (list), or a single line (compact list).
 class HostCard extends StatefulWidget {
   const HostCard({
     required this.host,
@@ -97,6 +97,7 @@ class HostCard extends StatefulWidget {
     this.terminalText,
     this.showPreview = true,
     this.compact = false,
+    this.dense = false,
     this.activeTunnels = 0,
     this.via,
     this.connected = false,
@@ -116,6 +117,10 @@ class HostCard extends StatefulWidget {
 
   /// A row rather than a card: phones, and anyone who prefers a list.
   final bool compact;
+
+  /// A single line: status, name, address and protocol, for a long list
+  /// read at a glance.
+  final bool dense;
   final int activeTunnels;
 
   /// The SSH host this one is reached through, for the subtitle.
@@ -154,19 +159,25 @@ class _HostCardState extends State<HostCard> {
     final motion = !MediaQuery.disableAnimationsOf(context);
     final border = _hovered ? c.borderStrong : c.border;
 
-    final body = widget.compact ? _row(context) : _card(context);
+    final body = widget.dense
+        ? _line(context)
+        : widget.compact
+        ? _row(context)
+        : _card(context);
+    // A line doesn't lift on hover: in a long list that would be restless.
+    final lift = _hovered && motion && !widget.dense;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
         duration: motion ? Tk.medium : Duration.zero,
         curve: Tk.ease,
-        transform: Matrix4.translationValues(0, _hovered && motion ? -2 : 0, 0),
+        transform: Matrix4.translationValues(0, lift ? -2 : 0, 0),
         decoration: BoxDecoration(
           color: _hovered ? c.surfaceRaised : c.surface,
           borderRadius: BorderRadius.circular(Tk.radiusLg),
           border: Border.all(color: border),
-          boxShadow: _hovered
+          boxShadow: lift
               ? <BoxShadow>[
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.25),
@@ -370,6 +381,82 @@ class _HostCardState extends State<HostCard> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _line(BuildContext context) {
+    final c = PsColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return SizedBox(
+      height: 44,
+      child: Padding(
+        padding: const EdgeInsets.only(left: Tk.s3),
+        child: Row(
+          children: <Widget>[
+            StatusDot(status: widget.status, size: 8),
+            const SizedBox(width: Tk.s3),
+            if (host.os case final os?) ...<Widget>[
+              OsBadge(os: os, size: 18),
+              const SizedBox(width: Tk.s2),
+            ],
+            // A fixed share of the line, so the addresses line up in a
+            // column to read down.
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      host.label,
+                      style: t.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (host.favorite) ...<Widget>[
+                    const SizedBox(width: Tk.s1),
+                    Icon(Icons.star_rounded, size: 15, color: c.accent),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: Tk.s3),
+            Expanded(
+              flex: 4,
+              child: Text(
+                _subtitle,
+                style: monoStyle(context, size: 12, color: c.textSecondary),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            _ProtocolBadge(protocol: host.protocol),
+            // One fixed slot, so every line's columns stay where they are:
+            // waking a sleeping machine, or that it's connected.
+            SizedBox(
+              width: 40,
+              child: widget.status == Reachability.sleeping && host.canWake
+                  ? IconButton(
+                      tooltip: context.l10n.commonWake,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _act(HostAction.wake),
+                      icon: Icon(
+                        Icons.bolt_rounded,
+                        size: 18,
+                        color: c.sleeping,
+                      ),
+                    )
+                  : widget.connected
+                  ? Icon(Icons.link_rounded, size: 16, color: c.accent)
+                  : null,
+            ),
+            _Menu(
+              host: host,
+              status: widget.status,
+              connected: widget.connected,
+              onAction: _act,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
