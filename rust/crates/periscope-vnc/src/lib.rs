@@ -505,7 +505,7 @@ impl Session {
                 None
             }
             Clip::Request(formats) if formats & TEXT != 0 => {
-                self.local_text.as_deref().map(|text| provide_text(text))
+                self.local_text.as_deref().map(provide_text)
             }
             Clip::Request(_) => None,
             Clip::Peek => Some(Clip::Notify(if self.local_text.is_some() {
