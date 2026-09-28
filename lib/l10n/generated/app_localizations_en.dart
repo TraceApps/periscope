@@ -2752,7 +2752,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorVncUsernameHelper =>
-      'For a Mac, its username. Leave empty for a VNC password.';
+      'Leave it empty for other VNC servers; they use the password alone.';
 
   @override
   String get updateErrorNotAppImage =>
@@ -3606,4 +3606,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSidebarOpen => 'Open';
+
+  @override
+  String get editorVncPasswordHelper =>
+      'The server\'s VNC password. On KDE, the unattended access password in Desktop Sharing.';
+
+  @override
+  String get editorVncUsername => 'Username (Mac Only)';
 }

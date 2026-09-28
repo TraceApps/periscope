@@ -4717,7 +4717,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorVncUsernameHelper.
   ///
   /// In en, this message translates to:
-  /// **'For a Mac, its username. Leave empty for a VNC password.'**
+  /// **'Leave it empty for other VNC servers; they use the password alone.'**
   String get editorVncUsernameHelper;
 
   /// No description provided for @updateErrorNotAppImage.
@@ -6087,6 +6087,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get settingsSidebarOpen;
+
+  /// No description provided for @editorVncPasswordHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'The server\'s VNC password. On KDE, the unattended access password in Desktop Sharing.'**
+  String get editorVncPasswordHelper;
+
+  /// No description provided for @editorVncUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username (Mac Only)'**
+  String get editorVncUsername;
 }
 
 class _AppLocalizationsDelegate

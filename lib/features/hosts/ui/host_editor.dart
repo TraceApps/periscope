@@ -492,12 +492,16 @@ class _HostEditorState extends State<_HostEditor> {
         ],
       ),
       const SizedBox(height: Tk.s3),
+      // VNC signs in with a password alone; only a Mac's own sign-in takes
+      // a username, and the field says so.
       TextFormField(
         controller: _username,
         autocorrect: false,
         textInputAction: TextInputAction.next,
         decoration: InputDecoration(
-          labelText: l.editorUsername,
+          labelText: _protocol == Protocol.vnc
+              ? l.editorVncUsername
+              : l.editorUsername,
           helperText: _protocol == Protocol.vnc
               ? l.editorVncUsernameHelper
               : null,
@@ -508,7 +512,9 @@ class _HostEditorState extends State<_HostEditor> {
         controller: _password,
         labelText: l.editorPassword,
         hintText: _isEdit ? l.editorPasswordUnchanged : null,
-        helperText: l.editorPasswordHelper,
+        helperText: _protocol == Protocol.vnc
+            ? l.editorVncPasswordHelper
+            : l.editorPasswordHelper,
       ),
       if (ssh) ...<Widget>[
         const SizedBox(height: Tk.s4),
