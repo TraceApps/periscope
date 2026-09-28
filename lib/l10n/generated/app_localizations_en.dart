@@ -3172,7 +3172,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAppearance =>
-      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion';
+      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer animation motion';
 
   @override
   String get settingsKeywordsConnections =>
@@ -3589,5 +3589,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBottomBarBody =>
-      'On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way.';
+      'On a phone, the places along the bottom. The menu has them either way.';
+
+  @override
+  String get settingsNavigation => 'Navigation';
+
+  @override
+  String get settingsSidebar => 'Sidebar';
+
+  @override
+  String get settingsSidebarBody =>
+      'On a computer or an unfolded foldable. Its button, or Ctrl+B, switches it too.';
+
+  @override
+  String get settingsSidebarSlim => 'Slim';
+
+  @override
+  String get settingsSidebarOpen => 'Open';
 }

@@ -1556,7 +1556,7 @@
   "settingsStatsBody": "Frame rate, bandwidth, round trip and codec over every remote desktop.",
   "settingsSearchHint": "Search settings",
   "settingsSearchNone": "No settings match.",
-  "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion",
+  "settingsKeywordsAppearance": "theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer animation motion",
   "settingsKeywordsConnections": "ping reachable online check probe reconnect background notification disconnect",
   "settingsKeywordsWake": "wol magic packet router routers relay vlan network networks subnet tile quick settings widget home screen sleep",
   "settingsKeywordsDesktop": "rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on",
@@ -1691,5 +1691,10 @@
   "hostsWakeAgain": "Wake Again",
   "navOpen": "Open Menu",
   "settingsBottomBar": "Bottom Bar",
-  "settingsBottomBarBody": "On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way."
+  "settingsBottomBarBody": "On a phone, the places along the bottom. The menu has them either way.",
+  "settingsNavigation": "Navigation",
+  "settingsSidebar": "Sidebar",
+  "settingsSidebarBody": "On a computer or an unfolded foldable. Its button, or Ctrl+B, switches it too.",
+  "settingsSidebarSlim": "Slim",
+  "settingsSidebarOpen": "Open"
 }

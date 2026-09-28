@@ -5359,7 +5359,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAppearance.
   ///
   /// In en, this message translates to:
-  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view animation motion'**
+  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer animation motion'**
   String get settingsKeywordsAppearance;
 
   /// No description provided for @settingsKeywordsConnections.
@@ -6055,8 +6055,38 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBottomBarBody.
   ///
   /// In en, this message translates to:
-  /// **'On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way.'**
+  /// **'On a phone, the places along the bottom. The menu has them either way.'**
   String get settingsBottomBarBody;
+
+  /// No description provided for @settingsNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get settingsNavigation;
+
+  /// No description provided for @settingsSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get settingsSidebar;
+
+  /// No description provided for @settingsSidebarBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On a computer or an unfolded foldable. Its button, or Ctrl+B, switches it too.'**
+  String get settingsSidebarBody;
+
+  /// No description provided for @settingsSidebarSlim.
+  ///
+  /// In en, this message translates to:
+  /// **'Slim'**
+  String get settingsSidebarSlim;
+
+  /// No description provided for @settingsSidebarOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get settingsSidebarOpen;
 }
 
 class _AppLocalizationsDelegate

@@ -9,11 +9,6 @@ import '../platform/full_screen.dart';
 import '../theme/tokens.dart';
 import 'periscope_mark.dart';
 
-/// Whether the app's sidebar is open on screen, carrying Periscope's mark
-/// and name: then the title bar leaves them out, so the name appears once.
-/// Set by the app shell.
-final ValueNotifier<bool> sidebarShowsBrand = ValueNotifier<bool>(false);
-
 /// The height of [WindowFrame]'s bar.
 const double windowBarHeight = 34;
 const double _buttonWidth = 46;
@@ -109,65 +104,68 @@ class _WindowBarState extends State<_WindowBar> with WindowListener {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    // The app's name in the middle, always, as a window's title is: one
+    // place, wherever the sidebar is and however wide it's open. The whole
+    // bar is a place to drag by; the name lets the drag through.
     return SizedBox(
       height: windowBarHeight,
-      child: Row(
+      child: Stack(
         children: <Widget>[
-          Expanded(
+          Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onDoubleTap: _toggleMaximize,
-              child: DragToMoveArea(
-                child: SizedBox.expand(
-                  // The app's name at the left, quietly, as a window says
-                  // whose it is, unless the sidebar under it already does;
-                  // the bar stays a place to drag by.
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: sidebarShowsBrand,
-                    builder: (context, elsewhere, _) => elsewhere
-                        ? const SizedBox.shrink()
-                        : Row(
-                            children: <Widget>[
-                              const SizedBox(width: Tk.s3),
-                              const PeriscopeMark(size: 16),
-                              const SizedBox(width: Tk.s2),
-                              Text(
-                                'Periscope',
-                                // Styled in full: the bar sits above the app's
-                                // Material, so nothing is inherited.
-                                style: Theme.of(context).textTheme.labelMedium!
-                                    .copyWith(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: PsColors.of(context).textSecondary,
-                                      decoration: TextDecoration.none,
-                                    ),
-                              ),
-                            ],
-                          ),
+              child: const DragToMoveArea(child: SizedBox.expand()),
+            ),
+          ),
+          Center(
+            child: IgnorePointer(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const PeriscopeMark(size: 16),
+                  const SizedBox(width: Tk.s2),
+                  Text(
+                    'Periscope',
+                    // Styled in full: the bar sits above the app's
+                    // Material, so nothing is inherited.
+                    style: Theme.of(context).textTheme.labelMedium!.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: PsColors.of(context).textSecondary,
+                      decoration: TextDecoration.none,
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-          _WindowButton(
-            icon: Icons.remove_rounded,
-            tooltip: l.windowMinimize,
-            onPressed: windowManager.minimize,
-          ),
-          _WindowButton(
-            icon: _maximized
-                ? Icons.filter_none_rounded
-                : Icons.crop_square_rounded,
-            iconSize: _maximized ? 13 : 15,
-            tooltip: _maximized ? l.windowRestore : l.windowMaximize,
-            onPressed: _toggleMaximize,
-          ),
-          _WindowButton(
-            icon: Icons.close_rounded,
-            tooltip: l.windowClose,
-            danger: true,
-            onPressed: windowManager.close,
+          Align(
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _WindowButton(
+                  icon: Icons.remove_rounded,
+                  tooltip: l.windowMinimize,
+                  onPressed: windowManager.minimize,
+                ),
+                _WindowButton(
+                  icon: _maximized
+                      ? Icons.filter_none_rounded
+                      : Icons.crop_square_rounded,
+                  iconSize: _maximized ? 13 : 15,
+                  tooltip: _maximized ? l.windowRestore : l.windowMaximize,
+                  onPressed: _toggleMaximize,
+                ),
+                _WindowButton(
+                  icon: Icons.close_rounded,
+                  tooltip: l.windowClose,
+                  danger: true,
+                  onPressed: windowManager.close,
+                ),
+              ],
+            ),
           ),
         ],
       ),

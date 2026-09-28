@@ -19,6 +19,12 @@ void main() {
         scope: scope,
         device: Device.desktop,
         brightness: brightness,
+        // The name in the middle of the bar, wherever the sidebar is.
+        then: (t) async {
+          final name = t.getCenter(find.text('Periscope').first);
+          expect(name.dx, closeTo(Device.desktop.logical.width / 2, 40));
+          expect(name.dy, lessThan(windowBarHeight));
+        },
       );
     });
   }

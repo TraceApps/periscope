@@ -203,6 +203,7 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.appearance, l.settingsCompact, l.settingsCompactBody),
     _Entry(_Section.appearance, l.settingsHostLayout),
     _Entry(_Section.appearance, l.settingsShowGroups, l.settingsShowGroupsBody),
+    _Entry(_Section.appearance, l.settingsSidebar, l.settingsSidebarBody),
     _Entry(_Section.appearance, l.settingsBottomBar, l.settingsBottomBarBody),
     _Entry(_Section.appearance, l.settingsPreviews, l.settingsPreviewsBody),
     _Entry(
@@ -700,13 +701,6 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setHostLayout,
         ),
         SettingsSwitch(
-          icon: Icons.space_bar_rounded,
-          title: context.l10n.settingsBottomBar,
-          subtitle: context.l10n.settingsBottomBarBody,
-          value: s.showBottomBar,
-          onChanged: s.setShowBottomBar,
-        ),
-        SettingsSwitch(
           icon: Icons.folder_outlined,
           title: context.l10n.settingsShowGroups,
           subtitle: context.l10n.settingsShowGroupsBody,
@@ -726,6 +720,32 @@ class _SectionBody extends StatelessWidget {
           subtitle: context.l10n.settingsReduceMotionBody,
           value: s.reduceMotion,
           onChanged: s.setReduceMotion,
+        ),
+      ],
+    ),
+    // How you get around: the sidebar (computers, tablets, an unfolded
+    // foldable) and a phone's bottom bar. The sidebar's own button and
+    // Ctrl+B change the same setting.
+    SettingsGroup(
+      title: context.l10n.settingsNavigation,
+      children: <Widget>[
+        SettingsChoice<bool>(
+          icon: Icons.view_sidebar_outlined,
+          title: context.l10n.settingsSidebar,
+          subtitle: context.l10n.settingsSidebarBody,
+          value: s.sidebarExpanded,
+          options: <bool, String>{
+            false: context.l10n.settingsSidebarSlim,
+            true: context.l10n.settingsSidebarOpen,
+          },
+          onChanged: s.setSidebarExpanded,
+        ),
+        SettingsSwitch(
+          icon: Icons.space_bar_rounded,
+          title: context.l10n.settingsBottomBar,
+          subtitle: context.l10n.settingsBottomBarBody,
+          value: s.showBottomBar,
+          onChanged: s.setShowBottomBar,
         ),
       ],
     ),

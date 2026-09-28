@@ -104,16 +104,6 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  /// Tells the title bar and the host list whether the sidebar, with
-  /// Periscope's name, is on screen, so the name shows once. After the
-  /// frame: they're elsewhere in the tree, and may not change mid-build.
-  void _showsBrand(bool showing) {
-    if (sidebarShowsBrand.value == showing) return;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => sidebarShowsBrand.value = showing,
-    );
-  }
-
   /// Tells the main screens' ☰ buttons whether there's a drawer to open.
   void _hasDrawer(bool has) {
     if (shellHasDrawer.value == has) return;
@@ -130,12 +120,14 @@ class _AppShellState extends State<AppShell> {
     Widget Function(_Destination d, {required bool selected}) icon, {
     required bool expanded,
     required VoidCallback onToggle,
+    required bool showBrand,
     VoidCallback? then,
   }) {
     final sessions = AppScope.of(context).sessions;
     return NavSidebar(
       expanded: expanded,
       onToggle: onToggle,
+      showBrand: showBrand,
       places: <SidebarPlace>[
         for (final d in _destinations)
           SidebarPlace(
@@ -330,7 +322,6 @@ class _AppShellState extends State<AppShell> {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
           final immersed = _index == _sessionsIndex && count > 0;
-          _showsBrand(false);
           _hasDrawer(!immersed);
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -350,6 +341,7 @@ class _AppShellState extends State<AppShell> {
                         context,
                         icon,
                         expanded: true,
+                        showBrand: true,
                         onToggle: () => Navigator.of(drawerContext).pop(),
                         then: () => Navigator.of(drawerContext).pop(),
                       ),
@@ -392,22 +384,17 @@ class _AppShellState extends State<AppShell> {
           );
         }
         if (fullScreen && inSessions) {
-          _showsBrand(false);
           _hasDrawer(false);
           return Scaffold(body: body);
         }
         // A phone on its side is wide enough for the rail, but a session
         // there wants every pixel, as it gets upright.
         if (inSessions && _isPhone(context)) {
-          _showsBrand(false);
           _hasDrawer(false);
           return Scaffold(body: body);
         }
 
         final settings = AppScope.of(context).settings;
-        // The name is in the sidebar only when it's open; slim, the title
-        // bar keeps it.
-        _showsBrand(settings.sidebarExpanded);
         _hasDrawer(false);
         return Scaffold(
           body: Row(
@@ -419,6 +406,10 @@ class _AppShellState extends State<AppShell> {
                 expanded: settings.sidebarExpanded,
                 onToggle: () =>
                     settings.setSidebarExpanded(!settings.sidebarExpanded),
+                // A computer's title bar has Periscope's name, in the middle;
+                // a tablet or an unfolded foldable has none, so the sidebar
+                // carries it.
+                showBrand: !hasWindowFrame,
               ),
               Expanded(child: body),
             ],

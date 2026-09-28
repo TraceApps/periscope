@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/app/app_shell.dart';
 import 'package:periscope/app/sidebar.dart';
-import 'package:periscope/core/widgets/window_frame.dart';
 
 import 'harness.dart';
 
@@ -36,22 +37,21 @@ void main() {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }
-      // Always there, slim; the name stays in the title bar until the
-      // sidebar opens, and the host list is headed with its own name.
+      // Always there, slim; the host list headed with its own name.
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
-      expect(sidebarShowsBrand.value, isFalse);
       expect(find.text('Hosts'), findsWidgets);
       await t.tap(find.byTooltip('Expand Sidebar'));
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
       expect(app(t).settings.sidebarExpanded, isTrue);
-      expect(sidebarShowsBrand.value, isTrue);
+      // A computer's title bar has the name, in the middle: the sidebar
+      // doesn't repeat it.
       expect(
         find.descendant(
           of: find.byType(NavSidebar),
           matching: find.text('Periscope'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(
@@ -67,7 +67,13 @@ void main() {
       await t.tap(find.byTooltip('Collapse Sidebar'));
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
-      expect(sidebarShowsBrand.value, isFalse);
+      // The setting and the button are the same thing.
+      // (Not awaited, as the app doesn't: the save finishes in its own time.)
+      unawaited(app(t).settings.setSidebarExpanded(true));
+      await settle(t);
+      expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
+      unawaited(app(t).settings.setSidebarExpanded(false));
+      await settle(t);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('shots/nav_slim_${device.name}.png'),
