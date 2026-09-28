@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'app_commands.dart';
 import 'keyboard_shortcuts.dart';
+import 'shell_menu.dart';
 import 'sidebar.dart';
 
 import '../core/platform/full_screen.dart';
@@ -110,6 +111,65 @@ class _AppShellState extends State<AppShell> {
     if (sidebarShowsBrand.value == showing) return;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => sidebarShowsBrand.value = showing,
+    );
+  }
+
+  /// Tells the main screens' ☰ buttons whether there's a drawer to open.
+  void _hasDrawer(bool has) {
+    if (shellHasDrawer.value == has) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => shellHasDrawer.value = has,
+    );
+  }
+
+  /// The sidebar, beside the app on a wide screen or as the phone's drawer:
+  /// the places, the sessions open now and the favorite hosts. [then] runs
+  /// after a pick (the drawer closes).
+  Widget _sidebar(
+    BuildContext context,
+    Widget Function(_Destination d, {required bool selected}) icon, {
+    required bool expanded,
+    required VoidCallback onToggle,
+    VoidCallback? then,
+  }) {
+    final sessions = AppScope.of(context).sessions;
+    return NavSidebar(
+      expanded: expanded,
+      onToggle: onToggle,
+      places: <SidebarPlace>[
+        for (final d in _destinations)
+          SidebarPlace(
+            label: d.label(context.l10n),
+            icon: ({required bool selected}) => icon(d, selected: selected),
+          ),
+      ],
+      selected: _index,
+      onSelect: (i) {
+        setState(() {
+          _index = i;
+          _barHidden = false;
+        });
+        then?.call();
+      },
+      sessionsIndex: _sessionsIndex,
+      sessions: sessions.sessions,
+      selectedSession: _index == _sessionsIndex ? sessions.selectedId : null,
+      onOpenSession: (s) {
+        sessions.select(s.id);
+        setState(() => _index = _sessionsIndex);
+        then?.call();
+      },
+      favorites: <Host>[
+        for (final h in AppScope.of(context).hosts.hosts)
+          if (h.favorite) h,
+      ],
+      // The host list connects it, as a launcher shortcut does: waking it
+      // first where it's asleep, and so on.
+      onConnect: (h) {
+        setState(() => _index = _hostsIndex);
+        HostRequests.instance.add(HostRequestKind.connect, h.id);
+        then?.call();
+      },
     );
   }
 
@@ -271,15 +331,35 @@ class _AppShellState extends State<AppShell> {
           // way back.
           final immersed = _index == _sessionsIndex && count > 0;
           _showsBrand(false);
+          _hasDrawer(!immersed);
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : Tk.medium;
+          final settings = AppScope.of(context).settings;
           return Scaffold(
+            key: shellScaffoldKey,
+            // The sidebar, as a drawer: from ☰ on a main screen, or a swipe
+            // in from the edge. Not in a session, where the edge is the
+            // remote desktop's.
+            drawer: immersed
+                ? null
+                : Drawer(
+                    width: sidebarWideWidth,
+                    child: Builder(
+                      builder: (drawerContext) => _sidebar(
+                        context,
+                        icon,
+                        expanded: true,
+                        onToggle: () => Navigator.of(drawerContext).pop(),
+                        then: () => Navigator.of(drawerContext).pop(),
+                      ),
+                    ),
+                  ),
             body: NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
               child: body,
             ),
-            bottomNavigationBar: immersed
+            bottomNavigationBar: immersed || !settings.showBottomBar
                 ? null
                 : _HidingBar(
                     hidden: _barHidden,
@@ -313,55 +393,30 @@ class _AppShellState extends State<AppShell> {
         }
         if (fullScreen && inSessions) {
           _showsBrand(false);
+          _hasDrawer(false);
           return Scaffold(body: body);
         }
         // A phone on its side is wide enough for the rail, but a session
         // there wants every pixel, as it gets upright.
         if (inSessions && _isPhone(context)) {
           _showsBrand(false);
+          _hasDrawer(false);
           return Scaffold(body: body);
         }
 
         final settings = AppScope.of(context).settings;
-        final sessions = AppScope.of(context).sessions;
         _showsBrand(true);
+        _hasDrawer(false);
         return Scaffold(
           body: Row(
             children: <Widget>[
               // Always there, as in Fathom: slim or opened out.
-              NavSidebar(
+              _sidebar(
+                context,
+                icon,
                 expanded: settings.sidebarExpanded,
                 onToggle: () =>
                     settings.setSidebarExpanded(!settings.sidebarExpanded),
-                places: <SidebarPlace>[
-                  for (final d in _destinations)
-                    SidebarPlace(
-                      label: d.label(context.l10n),
-                      icon: ({required bool selected}) =>
-                          icon(d, selected: selected),
-                    ),
-                ],
-                selected: _index,
-                onSelect: (i) => setState(() => _index = i),
-                sessionsIndex: _sessionsIndex,
-                sessions: sessions.sessions,
-                selectedSession: _index == _sessionsIndex
-                    ? sessions.selectedId
-                    : null,
-                onOpenSession: (s) {
-                  sessions.select(s.id);
-                  setState(() => _index = _sessionsIndex);
-                },
-                favorites: <Host>[
-                  for (final h in AppScope.of(context).hosts.hosts)
-                    if (h.favorite) h,
-                ],
-                // The host list connects it, as a launcher shortcut does:
-                // waking it first where it's asleep, and so on.
-                onConnect: (h) {
-                  setState(() => _index = _hostsIndex);
-                  HostRequests.instance.add(HostRequestKind.connect, h.id);
-                },
               ),
               Expanded(child: body),
             ],

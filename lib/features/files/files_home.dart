@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/shell_menu.dart';
 import '../../app/app_scope.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
@@ -47,7 +48,7 @@ class FilesHome extends StatelessWidget {
     final scope = AppScope.of(context);
     final l = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l.navFiles)),
+      appBar: AppBar(leading: const ShellMenuButton(), title: Text(l.navFiles)),
       body: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[scope.hosts, scope.sessions]),
         builder: (context, _) {

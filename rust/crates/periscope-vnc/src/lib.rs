@@ -91,7 +91,12 @@ pub async fn run_session<F>(
     // Bounded like RDP's, so a host that has gone away fails in seconds
     // rather than after the operating system's two-minute TCP timeout.
     let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&addr)).await {
-        Ok(Ok(t)) => t,
+        // So a machine that goes to sleep mid-session ends it, rather than
+        // leaving it frozen and looking connected.
+        Ok(Ok(t)) => {
+            periscope_core::keep_alive(&t);
+            t
+        }
         Ok(Err(e)) => {
             on_update(VncUpdate::Error(format!(
                 "could not connect to {addr}: {e}"

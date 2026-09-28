@@ -542,7 +542,12 @@ fn connect_direct(config: &ConnectionConfig) -> Result<TcpStream, String> {
     let mut last_error = None;
     for candidate in &candidates {
         match TcpStream::connect_timeout(candidate, CONNECT_TIMEOUT) {
-            Ok(stream) => return Ok(stream),
+            Ok(stream) => {
+                // So a machine that goes to sleep mid-session ends it, rather
+                // than leaving it frozen and looking connected.
+                periscope_core::keep_alive(&stream);
+                return Ok(stream);
+            }
             Err(e) => last_error = Some(e),
         }
     }

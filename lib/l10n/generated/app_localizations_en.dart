@@ -3564,4 +3564,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shortcutsSidebar => 'Open or close the sidebar';
+
+  @override
+  String get statusWaking => 'Waking…';
+
+  @override
+  String hostsAwake(String host) {
+    return '$host is awake';
+  }
+
+  @override
+  String hostsNotAwake(String host) {
+    return '$host hasn\'t answered yet. It may still be starting, or the wake packet didn\'t reach it.';
+  }
+
+  @override
+  String get hostsWakeAgain => 'Wake Again';
+
+  @override
+  String get navOpen => 'Open Menu';
+
+  @override
+  String get settingsBottomBar => 'Bottom Bar';
+
+  @override
+  String get settingsBottomBarBody =>
+      'On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way.';
 }

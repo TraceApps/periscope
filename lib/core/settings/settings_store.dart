@@ -185,6 +185,11 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setSidebarExpanded(bool v) =>
       _set('sidebarExpanded', v, sidebarExpanded);
 
+  /// On a phone, the places along the bottom as well as in the menu (☰).
+  bool get showBottomBar => _get('showBottomBar', true);
+  Future<void> setShowBottomBar(bool v) =>
+      _set('showBottomBar', v, showBottomBar);
+
   /// Hosts in their groups, each a section; off, one list.
   bool get showGroups => _get('showGroups', true);
   Future<void> setShowGroups(bool v) => _set('showGroups', v, showGroups);

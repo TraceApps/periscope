@@ -110,4 +110,50 @@ void main() {
     expect(barTop(), shown, reason: 'back on scrolling up');
     await done(t);
   });
+
+  testWidgets("a phone's menu opens the sidebar as a drawer", (t) async {
+    final scope = (await t.runAsync(seededScope))!;
+    await shot(
+      t,
+      'nav_drawer_base',
+      const AppShell(),
+      scope: scope,
+      device: Device.phone,
+    );
+    final hosts = app(t).hosts;
+    final msi = hosts.hosts.firstWhere((h) => h.label == 'Office Desktop');
+    await t.runAsync(() => hosts.update(msi.copyWith(favorite: true)));
+    await settle(t);
+    await t.tap(find.byTooltip('Open Menu').first);
+    await settle(t);
+    expect(find.byType(NavSidebar), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NavSidebar),
+        matching: find.text('Periscope'),
+      ),
+      findsOneWidget,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/nav_drawer_phone.png'),
+    );
+    // A pick goes there and puts the drawer away.
+    await t.tap(
+      find.descendant(
+        of: find.byType(NavSidebar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await settle(t);
+    expect(find.byType(NavSidebar), findsNothing);
+    expect(find.text('Appearance'), findsWidgets);
+
+    // The bottom bar, off: the menu alone, as in Fathom.
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await t.runAsync(() => app(t).settings.setShowBottomBar(false));
+    await settle(t);
+    expect(find.byType(NavigationBar), findsNothing);
+    await done(t);
+  });
 }

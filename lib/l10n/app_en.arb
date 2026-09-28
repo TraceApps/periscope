@@ -1682,5 +1682,14 @@
   "navCollapse": "Collapse Sidebar",
   "navExpand": "Expand Sidebar",
   "navFavorites": "Favorites",
-  "shortcutsSidebar": "Open or close the sidebar"
+  "shortcutsSidebar": "Open or close the sidebar",
+  "statusWaking": "Waking…",
+  "hostsAwake": "{host} is awake",
+  "@hostsAwake": {"placeholders": {"host": {"type": "String"}}},
+  "hostsNotAwake": "{host} hasn't answered yet. It may still be starting, or the wake packet didn't reach it.",
+  "@hostsNotAwake": {"placeholders": {"host": {"type": "String"}}},
+  "hostsWakeAgain": "Wake Again",
+  "navOpen": "Open Menu",
+  "settingsBottomBar": "Bottom Bar",
+  "settingsBottomBarBody": "On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way."
 }

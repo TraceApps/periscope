@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
 import '../../../app/app_commands.dart';
+import '../../../app/shell_menu.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -255,13 +256,54 @@ class _HostsScreenState extends State<HostsScreen> {
             ],
           ],
         ),
-        action: result.sent
-            ? SnackBarAction(
-                label: context.l10n.hostsRecheck,
-                onPressed: _refresh,
-              )
-            : null,
       ),
+    );
+    if (result.sent) unawaited(_watchWake(host));
+  }
+
+  /// Hosts woken and not yet answering: their cards say so.
+  final Set<String> _waking = <String>{};
+
+  /// After a wake packet, checks on [host] every couple of seconds until it
+  /// answers (then says so, with Connect) or a minute and a half goes by
+  /// (then says it hasn't, with Wake Again): so it's never a guess whether
+  /// the wake worked.
+  Future<void> _watchWake(Host host) async {
+    if (!_waking.add(host.id)) return;
+    setState(() {});
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    var state = Reachability.unknown;
+    final until = DateTime.now().add(const Duration(seconds: 90));
+    while (mounted && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      state = await scope.probe.probe(host);
+      if (!mounted) return;
+      setState(() => _status[host.id] = state);
+      if (state == Reachability.reachable) break;
+    }
+    if (!mounted) return;
+    setState(() => _waking.remove(host.id));
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      state == Reachability.reachable
+          ? SnackBar(
+              content: Text(l.hostsAwake(host.label)),
+              action: SnackBarAction(
+                label: l.commonConnect,
+                onPressed: () => _connect(host),
+              ),
+            )
+          : SnackBar(
+              duration: const Duration(seconds: 10),
+              content: Text(l.hostsNotAwake(host.label)),
+              action: SnackBarAction(
+                label: l.hostsWakeAgain,
+                onPressed: () => _wake(host),
+              ),
+            ),
     );
   }
 
@@ -786,6 +828,7 @@ class _HostsScreenState extends State<HostsScreen> {
                     showPreview: showPreviews,
                     compact: !grid,
                     dense: dense,
+                    waking: _waking.contains(host.id),
                     activeTunnels: scope.tunnels.activeCount(host),
                     via: host.jumpHostId == null ? null : byId[host.jumpHostId],
                     connected: scope.sessions.sessions.any(
@@ -1200,6 +1243,8 @@ class _Header extends StatelessWidget {
       valueListenable: sidebarShowsBrand,
       builder: (context, brandElsewhere, _) => Row(
         children: <Widget>[
+          // The menu (a phone's drawer), as on every main screen.
+          const ShellMenuButton(),
           if (!brandElsewhere) ...<Widget>[
             PeriscopeMark(size: wide ? 40 : 34),
             const SizedBox(width: Tk.s3),

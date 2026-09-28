@@ -5,7 +5,9 @@
 //! interchangeable behind one surface.
 
 mod link;
+mod liveness;
 pub use link::{LinkStats, tcp_rtt};
+pub use liveness::keep_alive;
 
 use std::fmt;
 

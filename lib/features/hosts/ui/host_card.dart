@@ -30,12 +30,39 @@ enum HostAction {
   delete,
 }
 
+/// In place of a status dot while a machine is being woken: a small
+/// spinner in the asleep color, until it answers.
+class WakingDot extends StatelessWidget {
+  const WakingDot({required this.color, this.size = 8, super.key});
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size + 2,
+    child: CircularProgressIndicator(
+      strokeWidth: 1.6,
+      color: color,
+      semanticsLabel: context.l10n.statusWaking,
+    ),
+  );
+}
+
 /// Status as a word as well as a color, for anyone who cannot tell the
 /// colors apart and for everyone at a glance.
 class StatusPill extends StatelessWidget {
-  const StatusPill({required this.status, this.onImage = false, super.key});
+  const StatusPill({
+    required this.status,
+    this.onImage = false,
+    this.waking = false,
+    super.key,
+  });
 
   final Reachability status;
+
+  /// A wake packet has gone out and the machine hasn't answered yet.
+  final bool waking;
 
   /// Drawn over a preview, so it needs its own backdrop.
   final bool onImage;
@@ -44,6 +71,7 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final (String label, Color color) = switch (status) {
+      _ when waking => (context.l10n.statusWaking, c.sleeping),
       Reachability.reachable => (context.l10n.statusOnline, c.reachable),
       Reachability.sleeping => (context.l10n.statusAsleep, c.sleeping),
       Reachability.unreachable => (context.l10n.statusOffline, c.textFaint),
@@ -67,7 +95,10 @@ class StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          StatusDot(status: status, size: 7, announce: false),
+          if (waking)
+            WakingDot(color: color, size: 7)
+          else
+            StatusDot(status: status, size: 7, announce: false),
           const SizedBox(width: 6),
           Text(
             label,
@@ -98,6 +129,7 @@ class HostCard extends StatefulWidget {
     this.showPreview = true,
     this.compact = false,
     this.dense = false,
+    this.waking = false,
     this.activeTunnels = 0,
     this.via,
     this.connected = false,
@@ -121,6 +153,9 @@ class HostCard extends StatefulWidget {
   /// A single line: status, name, address and protocol, for a long list
   /// read at a glance.
   final bool dense;
+
+  /// A wake packet has gone out and the machine hasn't answered yet.
+  final bool waking;
   final int activeTunnels;
 
   /// The SSH host this one is reached through, for the subtitle.
@@ -304,7 +339,11 @@ class _HostCardState extends State<HostCard> {
                 Positioned(
                   left: Tk.s2,
                   top: Tk.s2,
-                  child: StatusPill(status: widget.status, onImage: true),
+                  child: StatusPill(
+                    status: widget.status,
+                    onImage: true,
+                    waking: widget.waking,
+                  ),
                 ),
                 Positioned(
                   right: Tk.s2,
@@ -344,7 +383,10 @@ class _HostCardState extends State<HostCard> {
                         ],
                         if (!widget.showPreview) ...<Widget>[
                           const SizedBox(width: Tk.s2),
-                          StatusPill(status: widget.status),
+                          StatusPill(
+                            status: widget.status,
+                            waking: widget.waking,
+                          ),
                         ],
                       ],
                     ),
@@ -394,7 +436,9 @@ class _HostCardState extends State<HostCard> {
         child: LayoutBuilder(
           builder: (context, box) => Row(
             children: <Widget>[
-              StatusDot(status: widget.status, size: 8),
+              widget.waking
+                  ? WakingDot(color: PsColors.of(context).sleeping, size: 8)
+                  : StatusDot(status: widget.status, size: 8),
               const SizedBox(width: Tk.s3),
               if (host.os case final os?) ...<Widget>[
                 OsBadge(os: os, size: 18),
@@ -526,7 +570,12 @@ class _HostCardState extends State<HostCard> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    StatusDot(status: widget.status, size: 8),
+                    widget.waking
+                        ? WakingDot(
+                            color: PsColors.of(context).sleeping,
+                            size: 8,
+                          )
+                        : StatusDot(status: widget.status, size: 8),
                     const SizedBox(width: Tk.s2),
                     Flexible(
                       child: Text(

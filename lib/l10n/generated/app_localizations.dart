@@ -6015,6 +6015,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open or close the sidebar'**
   String get shortcutsSidebar;
+
+  /// No description provided for @statusWaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking…'**
+  String get statusWaking;
+
+  /// No description provided for @hostsAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} is awake'**
+  String hostsAwake(String host);
+
+  /// No description provided for @hostsNotAwake.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} hasn\'t answered yet. It may still be starting, or the wake packet didn\'t reach it.'**
+  String hostsNotAwake(String host);
+
+  /// No description provided for @hostsWakeAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake Again'**
+  String get hostsWakeAgain;
+
+  /// No description provided for @navOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Menu'**
+  String get navOpen;
+
+  /// No description provided for @settingsBottomBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom Bar'**
+  String get settingsBottomBar;
+
+  /// No description provided for @settingsBottomBarBody.
+  ///
+  /// In en, this message translates to:
+  /// **'On a phone, Hosts, Files, Sessions and Settings along the bottom. The menu has them either way.'**
+  String get settingsBottomBarBody;
 }
 
 class _AppLocalizationsDelegate

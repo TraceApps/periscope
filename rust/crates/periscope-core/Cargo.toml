@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 tracing.workspace = true
+# TCP keepalive on remote-desktop connections (see liveness.rs).
+socket2 = { version = "0.6", features = ["all"] }
 
 # The TCP round trip for the performance overlay (TCP_INFO).
 [target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]

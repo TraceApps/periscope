@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/shell_menu.dart';
 import '../../app/app_scope.dart';
 import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
@@ -202,6 +203,7 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.appearance, l.settingsCompact, l.settingsCompactBody),
     _Entry(_Section.appearance, l.settingsHostLayout),
     _Entry(_Section.appearance, l.settingsShowGroups, l.settingsShowGroupsBody),
+    _Entry(_Section.appearance, l.settingsBottomBar, l.settingsBottomBarBody),
     _Entry(_Section.appearance, l.settingsPreviews, l.settingsPreviewsBody),
     _Entry(
       _Section.appearance,
@@ -400,9 +402,15 @@ class _SectionListState extends State<_SectionList> {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
-          child: Text(
-            l.navSettings,
-            style: embedded ? t.headlineSmall : t.headlineMedium,
+          // The menu (a phone's drawer) at its left, as on every main screen.
+          child: Row(
+            children: <Widget>[
+              const ShellMenuButton(),
+              Text(
+                l.navSettings,
+                style: embedded ? t.headlineSmall : t.headlineMedium,
+              ),
+            ],
           ),
         ),
         Padding(
@@ -690,6 +698,13 @@ class _SectionBody extends StatelessWidget {
             HostLayout.dense: context.l10n.settingsListDense,
           },
           onChanged: s.setHostLayout,
+        ),
+        SettingsSwitch(
+          icon: Icons.space_bar_rounded,
+          title: context.l10n.settingsBottomBar,
+          subtitle: context.l10n.settingsBottomBarBody,
+          value: s.showBottomBar,
+          onChanged: s.setShowBottomBar,
         ),
         SettingsSwitch(
           icon: Icons.folder_outlined,
