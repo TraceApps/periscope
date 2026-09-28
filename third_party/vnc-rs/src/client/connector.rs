@@ -1,10 +1,10 @@
 use super::{
-    auth::{AuthHelper, AuthResult, SecurityType},
     connection::VncClient,
+    negotiate::{sign_in, Credentials, TlsUpgrade},
 };
 use std::future::Future;
 use std::pin::Pin;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tracing::{info, trace};
 
 use crate::{PixelFormat, VncEncoding, VncError, VncVersion};
@@ -26,7 +26,7 @@ where
 {
     pub fn try_start(
         self,
-    ) -> Pin<Box<dyn Future<Output = Result<Self, VncError>> + Send + Sync + 'static>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Self, VncError>> + Send + 'static>> {
         Box::pin(async move {
             match self {
                 VncState::Handshake(mut connector) => {
@@ -49,139 +49,29 @@ where
                     rfbversion.write(&mut connector.stream).await?;
                     Ok(VncState::Authenticate(connector).try_start().await?)
                 }
-                VncState::Authenticate(mut connector) => {
-                    let security_types =
-                        SecurityType::read(&mut connector.stream, &connector.rfb_version).await?;
+                VncState::Authenticate(connector) => {
+                    // Periscope: see negotiate.rs for how the sign-in is
+                    // chosen; TLS, when chosen, replaces the stream.
+                    let version = connector.rfb_version;
+                    let mut credentials = Credentials {
+                        username: connector.username,
+                        password: connector.auth_methond,
+                        resolved: None,
+                        tls: connector.tls,
+                    };
+                    let (stream, security) =
+                        sign_in(Box::new(connector.stream), version, &mut credentials).await?;
+                    info!("auth done ({security:?}), client connected");
 
-                    if security_types.is_empty() {
-                        return Err(VncError::ConnectError);
-                    }
-
-                    if security_types.contains(&SecurityType::None) {
-                        match connector.rfb_version {
-                            VncVersion::RFB33 => {
-                                // If the security-type is 1, for no authentication, the server does not
-                                // send the SecurityResult message but proceeds directly to the
-                                // initialization messages (Section 7.3).
-                                info!("No auth needed in vnc3.3");
-                            }
-                            VncVersion::RFB37 => {
-                                // After the security handshake, if the security-type is 1, for no
-                                // authentication, the server does not send the SecurityResult message
-                                // but proceeds directly to the initialization messages (Section 7.3).
-                                info!("No auth needed in vnc3.7");
-                                SecurityType::write(&SecurityType::None, &mut connector.stream)
-                                    .await?;
-                            }
-                            VncVersion::RFB38 => {
-                                info!("No auth needed in vnc3.8");
-                                SecurityType::write(&SecurityType::None, &mut connector.stream)
-                                    .await?;
-                                let result = connector.stream.read_u32().await?.try_into()?;
-                                if let AuthResult::Failed = result {
-                                    return Err(VncError::General(
-                                        crate::limits::string(
-                                            &mut connector.stream,
-                                            crate::limits::MAX_NAME,
-                                        )
-                                        .await?,
-                                    ));
-                                }
-                            }
-                        }
-                    } else if security_types.contains(&SecurityType::AppleRemoteDesktop)
-                        && connector.rfb_version != VncVersion::RFB33
-                        && (connector.username.is_some()
-                            || !security_types.contains(&SecurityType::VncAuth))
-                    {
-                        // Periscope: a Mac's own sign-in, with its account.
-                        // Chosen when a username was given, or when there is
-                        // nothing else; a plain VNC password is the fallback.
-                        let Some(username) = connector.username.take() else {
-                            return Err(VncError::General(
-                                "needs a username: this server signs in with an account"
-                                    .to_owned(),
-                            ));
-                        };
-                        if connector.auth_methond.is_none() {
-                            return Err(VncError::NoPassword);
-                        }
-                        let password = (connector.auth_methond.take().unwrap()).await?;
-                        SecurityType::write(&SecurityType::AppleRemoteDesktop, &mut connector.stream)
-                            .await?;
-                        super::security::ard::authenticate(
-                            &mut connector.stream,
-                            &username,
-                            &password,
-                        )
-                        .await?;
-                        let result: AuthResult = connector.stream.read_u32().await?.try_into()?;
-                        if let AuthResult::Failed = result {
-                            return Err(VncError::WrongPassword);
-                        }
-                    } else {
-                        // choose a auth method
-                        if security_types.contains(&SecurityType::VncAuth) {
-                            if connector.rfb_version != VncVersion::RFB33 {
-                                // In the security handshake (Section 7.1.2), rather than a two-way
-                                // negotiation, the server decides the security type and sends a single
-                                // word:
-
-                                //            +--------------+--------------+---------------+
-                                //            | No. of bytes | Type [Value] | Description   |
-                                //            +--------------+--------------+---------------+
-                                //            | 4            | U32          | security-type |
-                                //            +--------------+--------------+---------------+
-
-                                // The security-type may only take the value 0, 1, or 2.  A value of 0
-                                // means that the connection has failed and is followed by a string
-                                // giving the reason, as described in Section 7.1.2.
-                                SecurityType::write(&SecurityType::VncAuth, &mut connector.stream)
-                                    .await?;
-                            }
-                        } else {
-                            let msg = "Security type apart from Vnc Auth has not been implemented";
-                            return Err(VncError::General(msg.to_owned()));
-                        }
-
-                        // get password
-                        if connector.auth_methond.is_none() {
-                            return Err(VncError::NoPassword);
-                        }
-
-                        let credential = (connector.auth_methond.take().unwrap()).await?;
-
-                        // auth
-                        let auth = AuthHelper::read(&mut connector.stream, &credential).await?;
-                        auth.write(&mut connector.stream).await?;
-                        let result = auth.finish(&mut connector.stream).await?;
-                        if let AuthResult::Failed = result {
-                            if connector.rfb_version != VncVersion::RFB38 {
-                                // In VNC Authentication (Section 7.2.2), if the authentication fails,
-                                // the server sends the SecurityResult message, but does not send an
-                                // error message before closing the connection.
-                                return Err(VncError::WrongPassword);
-                            } else {
-                                let err_msg = crate::limits::string(
-                                    &mut connector.stream,
-                                    crate::limits::MAX_NAME,
-                                )
-                                .await?;
-                                return Err(VncError::General(err_msg));
-                            }
-                        }
-                    }
-                    info!("auth done, client connected");
-
-                    Ok(VncState::Connected(
-                        VncClient::new(
-                            connector.stream,
-                            connector.allow_shared,
-                            connector.pixel_format,
-                            connector.encodings,
-                        )
-                        .await?,
-                    ))
+                    let mut client = VncClient::new(
+                        stream,
+                        connector.allow_shared,
+                        connector.pixel_format,
+                        connector.encodings,
+                    )
+                    .await?;
+                    client.security = security;
+                    Ok(VncState::Connected(client))
                 }
                 _ => unreachable!(),
             }
@@ -207,6 +97,8 @@ where
     auth_methond: Option<F>,
     /// Periscope: for Apple's sign-in, which takes an account.
     username: Option<String>,
+    /// Periscope: layers TLS on for VeNCrypt.
+    tls: Option<TlsUpgrade>,
     rfb_version: VncVersion,
     allow_shared: bool,
     pixel_format: Option<PixelFormat>,
@@ -250,6 +142,7 @@ where
             stream,
             auth_methond: None,
             username: None,
+            tls: None,
             allow_shared: true,
             rfb_version: VncVersion::RFB38,
             pixel_format: None,
@@ -261,6 +154,13 @@ where
     /// (a Mac's Screen Sharing). A plain VNC password needs none.
     pub fn set_username(mut self, username: String) -> Self {
         self.username = Some(username);
+        self
+    }
+
+    /// Periscope: how to layer TLS on when the server offers VeNCrypt or
+    /// the older TLS type. Without it, only unencrypted sign-ins are used.
+    pub fn set_tls(mut self, upgrade: TlsUpgrade) -> Self {
+        self.tls = Some(upgrade);
         self
     }
 

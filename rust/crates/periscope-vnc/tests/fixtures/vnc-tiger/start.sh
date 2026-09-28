@@ -7,7 +7,6 @@ echo periscope | vncpasswd -f > /root/.vnc/passwd
 chmod 600 /root/.vnc/passwd
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=periscope-test \
   -keyout /root/key.pem -out /root/cert.pem 2>/dev/null
-echo 'periscope:periscope' > /root/plain
 GEOMETRY=${GEOMETRY:-1280x800}
 Xvnc :1 -geometry "$GEOMETRY" -depth 24 -rfbport 5900 -rfbauth /root/.vnc/passwd \
   -SecurityTypes "${SECURITY:-VncAuth}" -X509Cert /root/cert.pem -X509Key /root/key.pem \

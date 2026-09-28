@@ -171,6 +171,7 @@ impl AuthHelper {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) async fn finish<S>(self, reader: &mut S) -> Result<AuthResult, VncError>
     where
         S: AsyncRead + AsyncWrite + Unpin,

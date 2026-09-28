@@ -3062,9 +3062,12 @@ name = "periscope-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
  "libc",
+ "rustls",
  "socket2",
  "tracing",
+ "x509-cert",
 ]
 
 [[package]]
@@ -3113,8 +3116,12 @@ name = "periscope-vnc"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aws-lc-rs",
+ "num-bigint 0.4.8",
  "periscope-core",
+ "rustls",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "vnc-rs",
  "zune-core",

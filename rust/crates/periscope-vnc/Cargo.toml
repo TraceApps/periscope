@@ -13,3 +13,9 @@ vnc-rs = "0.6"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
 zune-jpeg = "0.5.15"
 zune-core = "0.5"
+# VeNCrypt: TLS with the server's certificate (pinned, as RDP does), and
+# anonymous TLS (tls_anon.rs), which rustls doesn't do.
+rustls = "0.23"
+tokio-rustls = "0.26"
+aws-lc-rs = "1"
+num-bigint = "0.4"

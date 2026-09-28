@@ -1411,7 +1411,7 @@
   "vncWrongPassword": "The VNC server didn't accept that password. Check it in Edit Host, then reconnect.",
   "vncNeedsPassword": "This VNC server needs a password. Add it in Edit Host, then reconnect.",
   "vncUnsupportedSecurity": "This VNC server asks for a kind of sign-in Periscope doesn't support yet.",
-  "vncNeedsUsername": "This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.",
+  "vncNeedsUsername": "This server signs in with a user account. Add its username and password in Edit Host, then reconnect.",
   "editorSectionNotes": "Notes",
   "editorNotesHint": "Living room PC. BIOS is F2.",
   "editorNotesHelper": "Anything that helps tell your machines apart. Not for passwords: notes aren't kept in the keychain.",
@@ -1422,7 +1422,7 @@
   "editorSystemFromSsh": "Checked over SSH on {date}",
   "@editorSystemFromSsh": {"placeholders": {"date": {"type": "String"}}},
   "editorSystemFromHint": "Going by what the server says about itself. A saved SSH login for this machine gives the full details.",
-  "editorVncUsernameHelper": "Leave it empty for other VNC servers; they use the password alone.",
+  "editorVncUsernameHelper": "For a Mac, or a server that signs in with an account. Leave it empty for others; they use the password alone.",
   "updateErrorNotAppImage": "This copy of Periscope isn't running as an AppImage, so it can't replace itself. Download the new version from the release page.",
   "updateErrorChecksum": "The download didn't match the release's checksum, so it wasn't installed. Your current version was kept.",
   "updateErrorWrongFile": "The download isn't a Periscope build for this computer. Your current version was kept.",
@@ -1698,5 +1698,6 @@
   "settingsSidebarSlim": "Slim",
   "settingsSidebarOpen": "Open",
   "editorVncPasswordHelper": "The server's VNC password. On KDE, the unattended access password in Desktop Sharing.",
-  "editorVncUsername": "Username (Mac Only)"
+  "editorVncUsername": "Username (Optional)",
+  "sessionInfoVncAnonymousTls": "Encrypted (TLS). The server has no certificate, so its identity isn't checked."
 }

@@ -108,6 +108,7 @@ async fn a_session_waits_instead_of_spinning() {
                 }
             },
             rx,
+            Box::new(|_| false),
         ),
     )
     .await;
@@ -238,6 +239,7 @@ async fn a_resolution_change_resizes_the_session() {
         sink,
         move |update| log.lock().unwrap().push(format!("{update:?}")),
         rx,
+        Box::new(|_| false),
     );
     let change = async {
         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -262,4 +264,74 @@ async fn a_resolution_change_resizes_the_session() {
     );
     assert!(updates.iter().any(|u| u.contains("Resized { width: 1024, height: 768 }")));
     assert!(updates.iter().any(|u| u.contains("Resized { width: 1280, height: 800 }")));
+}
+
+/// Signs in to a fixture started with `-e SECURITY=...` on `port` and
+/// returns what the session reported, up to its first picture.
+async fn sign_in(port: u16, username: &str, trust: bool) -> Vec<String> {
+    let mut config = config();
+    config.port = port;
+    config.credentials.username = username.to_owned();
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let log = updates.clone();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let asked_log = asked.clone();
+    let _ = tokio::time::timeout(
+        Duration::from_secs(6),
+        periscope_vnc::run_session(
+            &config,
+            sink,
+            move |update| log.lock().unwrap().push(format!("{update:?}")),
+            rx,
+            Box::new(move |certificate| {
+                asked_log.lock().unwrap().push(certificate.subject.clone());
+                trust
+            }),
+        ),
+    )
+    .await;
+    let mut updates = updates.lock().unwrap().clone();
+    updates.retain(|u| !u.starts_with("Stats") && !u.starts_with("Cursor"));
+    for subject in asked.lock().unwrap().iter() {
+        updates.push(format!("asked about {subject}"));
+    }
+    eprintln!("{port}: {updates:#?}");
+    updates
+}
+
+/// The TLS fixtures:
+///
+/// ```text
+/// docker run -d --rm --name periscope-vnc-tls -e SECURITY=TLSVnc -p 5911:5900 periscope-vnc-tiger
+/// docker run -d --rm --name periscope-vnc-x509 -e SECURITY=X509Vnc -p 5912:5900 periscope-vnc-tiger
+/// docker run -d --rm --name periscope-vnc-plain -e SECURITY=X509Plain -p 5913:5900 periscope-vnc-tiger
+/// ```
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the TLSVnc fixture on 127.0.0.1:5911"]
+async fn anonymous_tls_encrypts_the_session() {
+    let updates = sign_in(5911, "", false).await;
+    assert!(updates.iter().any(|u| u == "Security { encrypted: true, verified: false }"));
+    assert!(updates.iter().any(|u| u == "FirstFrame"), "no picture over TLS");
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the X509Vnc fixture on 127.0.0.1:5912"]
+async fn a_certificate_is_asked_about_and_can_be_declined() {
+    let declined = sign_in(5912, "", false).await;
+    assert!(declined.iter().any(|u| u == "asked about CN=periscope-test"));
+    assert!(declined.iter().any(|u| u == "Error(\"certificate not trusted\")"));
+    assert!(!declined.iter().any(|u| u == "FirstFrame"));
+
+    let trusted = sign_in(5912, "", true).await;
+    assert!(trusted.iter().any(|u| u == "Security { encrypted: true, verified: true }"));
+    assert!(trusted.iter().any(|u| u == "FirstFrame"));
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the X509Plain fixture on 127.0.0.1:5913"]
+async fn an_account_signs_in_over_tls() {
+    let updates = sign_in(5913, "periscope", true).await;
+    assert!(updates.iter().any(|u| u == "FirstFrame"), "account sign-in failed");
 }

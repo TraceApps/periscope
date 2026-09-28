@@ -2717,7 +2717,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vncNeedsUsername =>
-      'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.';
+      'This server signs in with a user account. Add its username and password in Edit Host, then reconnect.';
 
   @override
   String get editorSectionNotes => 'Notes';
@@ -2752,7 +2752,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorVncUsernameHelper =>
-      'Leave it empty for other VNC servers; they use the password alone.';
+      'For a Mac, or a server that signs in with an account. Leave it empty for others; they use the password alone.';
 
   @override
   String get updateErrorNotAppImage =>
@@ -3612,5 +3612,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server\'s VNC password. On KDE, the unattended access password in Desktop Sharing.';
 
   @override
-  String get editorVncUsername => 'Username (Mac Only)';
+  String get editorVncUsername => 'Username (Optional)';
+
+  @override
+  String get sessionInfoVncAnonymousTls =>
+      'Encrypted (TLS). The server has no certificate, so its identity isn\'t checked.';
 }

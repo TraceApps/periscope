@@ -4657,7 +4657,7 @@ abstract class AppLocalizations {
   /// No description provided for @vncNeedsUsername.
   ///
   /// In en, this message translates to:
-  /// **'This Mac signs in with a user account. Add your Mac username and password in Edit Host, then reconnect.'**
+  /// **'This server signs in with a user account. Add its username and password in Edit Host, then reconnect.'**
   String get vncNeedsUsername;
 
   /// No description provided for @editorSectionNotes.
@@ -4717,7 +4717,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorVncUsernameHelper.
   ///
   /// In en, this message translates to:
-  /// **'Leave it empty for other VNC servers; they use the password alone.'**
+  /// **'For a Mac, or a server that signs in with an account. Leave it empty for others; they use the password alone.'**
   String get editorVncUsernameHelper;
 
   /// No description provided for @updateErrorNotAppImage.
@@ -6097,8 +6097,14 @@ abstract class AppLocalizations {
   /// No description provided for @editorVncUsername.
   ///
   /// In en, this message translates to:
-  /// **'Username (Mac Only)'**
+  /// **'Username (Optional)'**
   String get editorVncUsername;
+
+  /// No description provided for @sessionInfoVncAnonymousTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted (TLS). The server has no certificate, so its identity isn\'t checked.'**
+  String get sessionInfoVncAnonymousTls;
 }
 
 class _AppLocalizationsDelegate

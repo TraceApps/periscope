@@ -65,6 +65,12 @@ exactly what Periscope changed:
   servers with neither Tight nor ZRLE, and the **DesktopName** pseudo-encoding.
 - **Cut text in Latin-1**, as RFC 6143 says, both ways; incoming text that is
   valid UTF-8 is taken as UTF-8, since some servers send that anyway.
+- **Sign-in chosen and done in `client/negotiate.rs`:** VeNCrypt (X509 and
+  anonymous TLS subtypes, with a VNC password, an account or nothing) and the
+  older TLS type, over a TLS layer the application supplies
+  (`VncConnector::set_tls`); then Apple's account sign-in, the VNC password,
+  and none. VeNCrypt's Plain without TLS is never chosen. `VncClient::security`
+  says which was used.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

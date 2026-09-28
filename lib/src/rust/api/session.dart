@@ -113,6 +113,13 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.serverVersion({required String version}) =
       BridgeEvent_ServerVersion;
 
+  /// How a VNC session signed in: whether it's encrypted, and whether the
+  /// server's identity was checked by certificate (anonymous TLS isn't).
+  const factory BridgeEvent.security({
+    required bool encrypted,
+    required bool verified,
+  }) = BridgeEvent_Security;
+
   /// How the session is doing, once a second, for the performance
   /// overlay.
   const factory BridgeEvent.stats({
@@ -150,7 +157,7 @@ sealed class BridgeEvent with _$BridgeEvent {
 
   /// The server's certificate is not the pinned one. The session is paused
   /// before sending credentials until Dart answers with
-  /// `answer_rdp_certificate`.
+  /// `answer_rdp_certificate` (or `answer_vnc_certificate`).
   const factory BridgeEvent.certificate({
     required String sha256,
     required String subject,

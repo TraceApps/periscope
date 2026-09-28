@@ -298,6 +298,7 @@ async fn full_input_queue_does_not_hold_the_client_lock_during_close() {
             net_conn_stop: Some(network_stop),
             closed: false,
         })),
+        security: crate::Security::None,
     };
     let pending = client.input(X11Event::Refresh);
     tokio::pin!(pending);

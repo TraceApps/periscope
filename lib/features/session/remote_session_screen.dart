@@ -243,6 +243,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Timer? _stableTimer;
   static const Duration _stableAfter = Duration(seconds: 30);
   bool _wasLive = false;
+
+  /// How a VNC session signed in: encrypted (VeNCrypt or TLS), and with the
+  /// server's certificate checked. Plain VNC is neither.
+  bool _vncEncrypted = false;
+  bool _vncVerified = false;
   Timer? _reconnectTimer;
 
   bool _keysVisibleSet = false;
@@ -818,7 +823,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         },
         width: remote.width.toInt(),
         height: remote.height.toInt(),
-        certificatePin: _isVnc ? null : _certificates.fingerprintFor(_endpoint),
+        // VNC's is for VeNCrypt servers with a certificate.
+        certificatePin: _certificates.fingerprintFor(_endpoint),
         playAudio: !_isVnc && (host.playAudio ?? scope.settings.playAudio),
         scaleFactor: _isVnc ? null : scale,
         quality: switch (host.quality ?? scope.settings.quality) {
@@ -859,6 +865,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  Future<void> _answerCertificate(int id, {required bool trust}) => _isVnc
+      ? vnc.answerVncCertificate(textureId: id, trust: trust)
+      : rdp.answerRdpCertificate(textureId: id, trust: trust);
+
   Future<void> _onCertificate(rust.BridgeEvent_Certificate cert) async {
     final id = _textureId;
     if (id == null) return;
@@ -866,7 +876,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _setStatus(tr.sessionStatusVerifying);
     if (widget.autoTrustCertificate) {
       debugPrint('SESSIONCERT trusted ${cert.sha256} ${cert.subject}');
-      await rdp.answerRdpCertificate(textureId: id, trust: true);
+      await _answerCertificate(id, trust: true);
       return;
     }
     final previous = cert.previous;
@@ -904,7 +914,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _setStatus(tr.sessionStatusAuthenticating);
     }
     try {
-      await rdp.answerRdpCertificate(textureId: id, trust: trusted);
+      await _answerCertificate(id, trust: trusted);
     } catch (_) {
       // The session gave up waiting; the error event explains it, and a
       // trusted certificate is retried from there.
@@ -1008,6 +1018,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (os != null) {
           unawaited(saveHostOs(AppScope.of(context), _host, os));
         }
+      case rust.BridgeEvent_Security(:final encrypted, :final verified):
+        _vncEncrypted = encrypted;
+        _vncVerified = verified;
       case rust.BridgeEvent_ServerVersion(:final version):
         // A Mac says so in its protocol version; worth a logo until SSH
         // can say more.
@@ -2043,9 +2056,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ),
       (
         l.sessionInfoSecurity,
-        _isVnc
-            ? (jump != null ? l.sessionInfoVncTunnelled : l.sessionInfoVncPlain)
-            : l.sessionInfoRdpTls,
+        !_isVnc || _vncVerified
+            ? l.sessionInfoRdpTls
+            : _vncEncrypted
+            ? l.sessionInfoVncAnonymousTls
+            : (jump != null ? l.sessionInfoVncTunnelled : l.sessionInfoVncPlain),
       ),
     ];
     await showDialog<void>(
@@ -2076,6 +2091,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           style:
                               k == l.sessionInfoSecurity &&
                                   _isVnc &&
+                                  !_vncEncrypted &&
                                   jump == null
                               ? Theme.of(ctx).textTheme.bodyMedium
                                     ?.copyWith(color: c.sleeping)

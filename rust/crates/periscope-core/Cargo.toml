@@ -10,6 +10,10 @@ anyhow.workspace = true
 tracing.workspace = true
 # TCP keepalive on remote-desktop connections (see liveness.rs).
 socket2 = { version = "0.6", features = ["all"] }
+# Pinned server certificates (tls.rs), for RDP and VeNCrypt VNC.
+rustls = "0.23"
+x509-cert = { version = "0.3", features = ["std"] }
+aws-lc-rs = "1"
 
 # The TCP round trip for the performance overlay (TCP_INFO).
 [target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]

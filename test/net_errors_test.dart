@@ -68,7 +68,7 @@ void main() {
         'with an account',
         l,
       ),
-      contains('Mac username'),
+      contains('user account'),
     );
     expect(describeVncError('Channel closed', l), isNull);
   });

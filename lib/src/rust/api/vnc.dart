@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `live`, `sessions`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `live`, `prompts`, `sessions`, `start`, `to_bridge`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LiveSession`
 
 /// Opens a VNC session, rendering into `texture_id` and streaming lifecycle
@@ -61,6 +61,16 @@ void sendVncClipboard({
 }) => RustLib.instance.api.crateApiVncSendVncClipboard(
   textureId: textureId,
   text: text,
+);
+
+/// The user's decision on a VNC server's certificate (see
+/// `BridgeEvent::Certificate`).
+Future<void> answerVncCertificate({
+  required PlatformInt64 textureId,
+  required bool trust,
+}) => RustLib.instance.api.crateApiVncAnswerVncCertificate(
+  textureId: textureId,
+  trust: trust,
 );
 
 /// Ends a session. Dropping the input channel unblocks the session loop.

@@ -8,6 +8,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use periscope_core::{ConnectionConfig, FrameSink, Quality};
+
+mod tls;
+mod tls_anon;
+pub use tls::Trust;
 use tokio::net::TcpStream;
 use vnc::{ClientKeyEvent, ClientMouseEvent, PixelFormat, VncConnector, VncEvent, X11Event};
 
@@ -35,6 +39,9 @@ pub enum VncUpdate {
     ServerVersion(String),
     /// How the session is doing, once a second.
     Stats(periscope_core::LinkStats),
+    /// How it signed in: whether what's said is encrypted, and whether the
+    /// server's identity was checked (a certificate) or not (anonymous TLS).
+    Security { encrypted: bool, verified: bool },
 }
 
 /// Input traveling the other way, from the UI to the server.
@@ -83,6 +90,7 @@ pub async fn run_session<F>(
     sink: Arc<dyn FrameSink>,
     mut on_update: F,
     mut input: tokio::sync::mpsc::UnboundedReceiver<VncInput>,
+    trust: Trust,
 ) where
     F: FnMut(VncUpdate) + Send,
 {
@@ -127,6 +135,13 @@ pub async fn run_session<F>(
     let password = config.credentials.password.clone();
     let mut connector = VncConnector::new(tcp)
         .set_auth_method(async move { Ok(password) })
+        // Encrypted when the server offers it (VeNCrypt, or the older TLS
+        // type); a certificate is pinned the way RDP's are.
+        .set_tls(tls::upgrader(
+            config.host.clone(),
+            config.certificate_pin.clone(),
+            trust,
+        ))
         // Ordered by preference. Tight and ZRLE are the ones worth having on a
         // slow link; Raw is mandatory per RFC 6143 and is the fallback.
         .add_encoding(vnc::VncEncoding::Tight)
@@ -177,7 +192,15 @@ pub async fn run_session<F>(
         Ok(Err(e)) => {
             // Authentication failures surface here, and they are the most
             // common thing a user will hit.
-            on_update(VncUpdate::Error(format!("could not start session: {e}")));
+            let message = e.to_string();
+            on_update(VncUpdate::Error(
+                if message.contains(periscope_core::tls::CERTIFICATE_REJECTED) {
+                    // Exactly this, which the app recognizes.
+                    periscope_core::tls::CERTIFICATE_REJECTED.to_owned()
+                } else {
+                    format!("could not start session: {message}")
+                },
+            ));
             return;
         }
         Err(_) => {
@@ -196,6 +219,11 @@ pub async fn run_session<F>(
     if let Some(v) = version.get() {
         on_update(VncUpdate::ServerVersion(v));
     }
+    let security = client.security();
+    on_update(VncUpdate::Security {
+        encrypted: security.encrypted(),
+        verified: security == vnc::Security::Tls,
+    });
 
     let mut session = Session {
         client,

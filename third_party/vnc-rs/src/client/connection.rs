@@ -294,6 +294,8 @@ pub struct VncClient {
     inner: Arc<Mutex<VncInner>>,
     desktop: Arc<DesktopState>,
     input_ch: Sender<ClientMsg>,
+    /// Periscope: how the session was signed in.
+    pub(super) security: super::negotiate::Security,
 }
 
 impl VncClient {
@@ -311,7 +313,13 @@ impl VncClient {
             desktop: Arc::clone(&inner.desktop),
             input_ch: inner.input_ch.clone(),
             inner: Arc::new(Mutex::new(inner)),
+            security: super::negotiate::Security::None,
         })
+    }
+
+    /// Periscope: how the session was signed in, and whether it's encrypted.
+    pub fn security(&self) -> super::negotiate::Security {
+        self.security
     }
 
     /// Last validated ExtendedDesktopSize layout; None means support is unconfirmed.
@@ -377,6 +385,7 @@ impl Clone for VncClient {
             inner: self.inner.clone(),
             desktop: Arc::clone(&self.desktop),
             input_ch: self.input_ch.clone(),
+            security: self.security,
         }
     }
 }

@@ -219,6 +219,12 @@ pub enum BridgeEvent {
     ServerVersion {
         version: String,
     },
+    /// How a VNC session signed in: whether it's encrypted, and whether the
+    /// server's identity was checked by certificate (anonymous TLS isn't).
+    Security {
+        encrypted: bool,
+        verified: bool,
+    },
     /// How the session is doing, once a second, for the performance
     /// overlay.
     Stats {
@@ -254,7 +260,7 @@ pub enum BridgeEvent {
     },
     /// The server's certificate is not the pinned one. The session is paused
     /// before sending credentials until Dart answers with
-    /// `answer_rdp_certificate`.
+    /// `answer_rdp_certificate` (or `answer_vnc_certificate`).
     Certificate {
         sha256: String,
         subject: String,

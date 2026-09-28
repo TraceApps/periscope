@@ -22,7 +22,25 @@ Mac and would rather use it.
 ## Other VNC servers
 
 Most VNC servers take a password only: leave the username empty and put the
-VNC password in the password field.
+VNC password in the password field. A server set up to sign in with user
+accounts (TigerVNC's `PlainUsers`, for one) takes a username and password
+instead.
+
+## Encryption
+
+Periscope encrypts a VNC session whenever the server offers it. TigerVNC,
+servers built on libvncserver, and QEMU do, through VeNCrypt:
+
+- **With a certificate:** the first time, Periscope shows the server's
+  certificate and asks whether to trust it, as it does for RDP. After that,
+  a different certificate stops the connection before any password is sent
+  and asks again.
+- **Without one** (anonymous TLS, TigerVNC's default): everything is
+  encrypted, but the server's identity isn't checked.
+
+Session Info in the session's menu says which. Plain VNC isn't encrypted at
+all; on a network you don't trust, connect through an SSH host (Edit Host,
+Connect Through).
 
 ## Speed
 

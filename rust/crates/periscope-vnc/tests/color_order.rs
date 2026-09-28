@@ -83,7 +83,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
     // is plenty for the first full framebuffer update.
     let _ = tokio::time::timeout(
         Duration::from_secs(6),
-        periscope_vnc::run_session(&config, sink_dyn, |_| {}, rx),
+        periscope_vnc::run_session(&config, sink_dyn, |_| {}, rx, Box::new(|_| false)),
     )
     .await;
 
@@ -172,6 +172,7 @@ async fn clipboard_text_travels_both_ways() {
                 }
             },
             rx,
+            Box::new(|_| false),
         )
         .await;
     });

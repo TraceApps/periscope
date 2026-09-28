@@ -5,7 +5,9 @@
 //! a shared executor and keeps one stalled connection from affecting another.
 
 use std::collections::HashMap;
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
 
 use periscope_vnc::{VncInput, VncUpdate, run_session};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
@@ -23,6 +25,15 @@ fn sessions() -> &'static Mutex<HashMap<i64, Arc<LiveSession>>> {
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Certificate decisions the session is waiting on, by texture.
+fn prompts() -> &'static Mutex<HashMap<i64, Sender<bool>>> {
+    static PROMPTS: OnceLock<Mutex<HashMap<i64, Sender<bool>>>> = OnceLock::new();
+    PROMPTS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// As RDP's: long enough to go and compare the fingerprint on the server.
+const CERTIFICATE_DECISION_TIMEOUT: Duration = Duration::from_secs(300);
+
 fn to_bridge(update: VncUpdate) -> BridgeEvent {
     match update {
         VncUpdate::Connecting => BridgeEvent::Connecting,
@@ -37,6 +48,13 @@ fn to_bridge(update: VncUpdate) -> BridgeEvent {
         VncUpdate::Error(message) => BridgeEvent::Error { message },
         VncUpdate::ServerVersion(version) => BridgeEvent::ServerVersion { version },
         VncUpdate::Stats(stats) => stats.into(),
+        VncUpdate::Security {
+            encrypted,
+            verified,
+        } => BridgeEvent::Security {
+            encrypted,
+            verified,
+        },
     }
 }
 
@@ -95,6 +113,29 @@ fn start(
                 }
             };
 
+            let previous = config.certificate_pin.clone();
+            let asker = sink.clone();
+            // Asked only for VeNCrypt with a certificate that isn't the
+            // pinned one; the session waits before sending any password.
+            let trust = Box::new(move |certificate: &periscope_core::tls::ServerCertificate| {
+                let (answer_tx, answer_rx) = channel::<bool>();
+                prompts().lock().unwrap().insert(texture_id, answer_tx);
+                let asked = asker.add(BridgeEvent::Certificate {
+                    sha256: certificate.sha256.clone(),
+                    subject: certificate.subject.clone(),
+                    issuer: certificate.issuer.clone(),
+                    not_after: certificate.not_after.clone(),
+                    previous: previous.clone(),
+                });
+                // No answer, a closed session or a timeout all mean no.
+                let trusted = asked.is_ok()
+                    && answer_rx
+                        .recv_timeout(CERTIFICATE_DECISION_TIMEOUT)
+                        .unwrap_or(false);
+                prompts().lock().unwrap().remove(&texture_id);
+                trusted
+            });
+
             runtime.block_on(async move {
                 run_session(
                     &config,
@@ -105,11 +146,13 @@ fn start(
                         let _ = sink.add(to_bridge(update));
                     },
                     rx,
+                    trust,
                 )
                 .await;
             });
 
             sessions().lock().unwrap().remove(&texture_id);
+            prompts().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
 
@@ -152,8 +195,24 @@ pub fn send_vnc_clipboard(texture_id: i64, text: String) -> Result<(), String> {
         .map_err(|_| "session has ended".to_owned())
 }
 
+/// The user's decision on a VNC server's certificate (see
+/// `BridgeEvent::Certificate`).
+pub fn answer_vnc_certificate(texture_id: i64, trust: bool) -> Result<(), String> {
+    let answer = prompts()
+        .lock()
+        .unwrap()
+        .remove(&texture_id)
+        .ok_or_else(|| "no certificate question is waiting".to_owned())?;
+    answer
+        .send(trust)
+        .map_err(|_| "the session stopped waiting".to_owned())
+}
+
 /// Ends a session. Dropping the input channel unblocks the session loop.
 pub fn close_vnc_session(texture_id: i64) -> Result<(), String> {
     sessions().lock().unwrap().remove(&texture_id);
+    // A certificate question still open is answered no, so the session
+    // stops waiting.
+    prompts().lock().unwrap().remove(&texture_id);
     Ok(())
 }
