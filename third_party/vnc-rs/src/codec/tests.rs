@@ -128,3 +128,114 @@ async fn tight_rejects_component_widths_its_filters_cannot_decode() {
         .await;
     assert!(matches!(result, Err(VncError::WrongPixelFormat)));
 }
+
+async fn decode_one(
+    decode: impl AsyncFnOnce(&mut &[u8], &Mutex<Vec<VncEvent>>) -> Result<(), VncError>,
+    bytes: &[u8],
+) -> Result<Vec<u8>, VncError> {
+    let output = Mutex::new(Vec::new());
+    decode(&mut &bytes[..], &output).await?;
+    match output.into_inner().unwrap().pop() {
+        Some(VncEvent::RawImage(_, pixels)) => Ok(pixels),
+        other => panic!("expected one image, got {other:?}"),
+    }
+}
+
+async fn hextile(rect: Rect, bytes: &[u8]) -> Result<Vec<u8>, VncError> {
+    decode_one(
+        async |input, output| {
+            HextileDecoder::new()
+                .decode(&PixelFormat::rgba(), &rect, input, &|event| {
+                    output.lock().unwrap().push(event);
+                    async { Ok(()) }
+                })
+                .await
+        },
+        bytes,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn hextile_background_subrects_and_raw_tiles() {
+    // 3x2, one tile: gray background, a red 2x1 subrect at (1,1) in the
+    // foreground color.
+    let rect = Rect {
+        x: 0,
+        y: 0,
+        width: 3,
+        height: 2,
+    };
+    let bytes = [
+        2 | 4 | 8, // background, foreground, subrects
+        9, 9, 9, 0, // background
+        255, 0, 0, 0, // foreground
+        1,    // one subrect
+        0x11, // x 1, y 1
+        0x10, // 2 wide, 1 high
+    ];
+    let gray = [9, 9, 9, 0];
+    let red = [255, 0, 0, 0];
+    let expected: Vec<u8> = [gray, gray, gray, gray, red, red].concat();
+    assert_eq!(hextile(rect, &bytes).await.unwrap(), expected);
+
+    // Two tiles across (17 wide): a raw tile, then one that keeps the
+    // background the first tile never set, so it's zero.
+    let rect = Rect {
+        x: 0,
+        y: 0,
+        width: 17,
+        height: 1,
+    };
+    let mut bytes = vec![1];
+    bytes.extend((0..16u8).flat_map(|i| [i, i, i, 0]));
+    bytes.push(0);
+    let mut expected: Vec<u8> = (0..16u8).flat_map(|i| [i, i, i, 0]).collect();
+    expected.extend([0, 0, 0, 0]);
+    assert_eq!(hextile(rect, &bytes).await.unwrap(), expected);
+}
+
+#[tokio::test]
+async fn hextile_rejects_a_subrect_outside_its_tile() {
+    let rect = Rect {
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 2,
+    };
+    let bytes = [8, 1, 0x11, 0x11]; // 2x2 at (1,1) in a 2x2 tile
+    assert!(hextile(rect, &bytes).await.is_err());
+}
+
+#[tokio::test]
+async fn zlib_decodes_across_updates_on_one_stream() {
+    use std::io::Write;
+    let rect = Rect {
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 1,
+    };
+    // The server keeps one compressor for the connection and sync-flushes
+    // after each rectangle.
+    let mut compressor = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut decoder = ZlibDecoder::new();
+    for frame in [[1u8, 2, 3, 0, 4, 5, 6, 0], [7, 8, 9, 0, 1, 1, 1, 0]] {
+        compressor.write_all(&frame).unwrap();
+        compressor.flush().unwrap();
+        let chunk = std::mem::take(compressor.get_mut());
+        let mut bytes = (chunk.len() as u32).to_be_bytes().to_vec();
+        bytes.extend(chunk);
+        let output = Mutex::new(Vec::new());
+        decoder
+            .decode(&PixelFormat::rgba(), &rect, &mut bytes.as_slice(), &|event| {
+                output.lock().unwrap().push(event);
+                async { Ok(()) }
+            })
+            .await
+            .unwrap();
+        assert!(
+            matches!(&output.into_inner().unwrap()[0], VncEvent::RawImage(_, pixels) if pixels == &frame)
+        );
+    }
+}

@@ -58,6 +58,15 @@ exactly what Periscope changed:
   username is set (`VncConnector::set_username`).
 - **Version 003.889** (macOS) and any later 3.x handled as 3.8, as libvncclient
   and TigerVNC do, instead of falling back to 3.3.
+- **An end-of-update event** (`VncEvent::UpdateEnd`) after each
+  FramebufferUpdate, so the client shows whole pictures and asks for the next
+  update only once the last has arrived.
+- **Hextile and Zlib decoders** (`codec/hextile.rs`, `codec/zlib_raw.rs`), for
+  servers with neither Tight nor ZRLE, and the **DesktopName** pseudo-encoding.
+- **Cut text in Latin-1**, as RFC 6143 says, both ways; incoming text that is
+  valid UTF-8 is taken as UTF-8, since some servers send that anyway.
+- **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
+  two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and
   doctests are off.
 

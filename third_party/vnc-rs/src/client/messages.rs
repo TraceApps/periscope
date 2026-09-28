@@ -133,9 +133,10 @@ impl ClientMsg {
                 //   | 4            | U32          | length       |
                 //   | length       | U8 array     | text         |
                 //   +--------------+--------------+--------------+
+                let text = crate::limits::encode_cut_text(&s);
                 let mut payload = vec![6_u8, 0, 0, 0];
-                payload.write_u32(s.len() as u32).await?;
-                payload.write_all(s.as_bytes()).await?;
+                payload.write_u32(text.len() as u32).await?;
+                payload.write_all(&text).await?;
                 writer.write_all(&payload).await?;
                 Ok(())
             }
@@ -205,9 +206,7 @@ impl ServerMsg {
                 // +--------------+--------------+--------------+
                 let mut padding = [0; 3];
                 reader.read_exact(&mut padding).await?;
-                Ok(Self::ServerCutText(
-                    crate::limits::string(reader, crate::limits::MAX_TEXT).await?,
-                ))
+                Ok(Self::ServerCutText(crate::limits::cut_text(reader).await?))
             }
             _ => Err(VncError::WrongServerMessage),
         }

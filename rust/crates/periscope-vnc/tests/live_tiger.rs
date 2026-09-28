@@ -1,0 +1,265 @@
+//! Live checks against the TigerVNC fixture in `tests/fixtures/vnc-tiger`:
+//!
+//! ```text
+//! docker build -t periscope-vnc-tiger crates/periscope-vnc/tests/fixtures/vnc-tiger
+//! docker run -d --rm --name periscope-vnc-tiger -p 5910:5900 periscope-vnc-tiger
+//! cargo test --release -p periscope-vnc --test live_tiger -- --ignored --test-threads=1
+//! ```
+//!
+//! Release, because the CPU check measures decoding too, and a debug build
+//! decodes several times slower. `PERISCOPE_LIVE_VNC_PORT` points the
+//! session check at another server (a libvncserver one, say).
+//!
+//! The fixture's desktop is a plasma fractal with a terminal counting in the
+//! top left corner, so every decoder has detailed pixels to get right and an
+//! update always follows the last.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use periscope_core::{AuthMode, ConnectionConfig, Credentials, FrameSink};
+use tokio::net::TcpStream;
+use vnc::{PixelFormat, VncConnector, VncEncoding, VncEvent};
+
+const PORT: u16 = 5910;
+
+fn port() -> u16 {
+    std::env::var("PERISCOPE_LIVE_VNC_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(PORT)
+}
+const PASSWORD: &str = "periscope";
+
+fn config() -> ConnectionConfig {
+    ConnectionConfig {
+        host: "127.0.0.1".to_owned(),
+        port: port(),
+        credentials: Credentials {
+            username: String::new(),
+            password: PASSWORD.to_owned(),
+            domain: None,
+        },
+        auth_mode: AuthMode::Auto,
+        desktop_size: (1280, 800),
+        certificate_pin: None,
+        play_audio: false,
+        scale_factor: None,
+        quality: periscope_core::Quality::Auto,
+        keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        hardware_decode: true,
+        gateway: None,
+    }
+}
+
+#[derive(Default)]
+struct Counting {
+    commits: Mutex<u32>,
+    blits: Mutex<u32>,
+}
+
+impl FrameSink for Counting {
+    fn resize(&self, _: u16, _: u16) {}
+    fn blit(&self, _: u16, _: u16, _: u16, _: u16, _: &[u8]) {
+        *self.blits.lock().unwrap() += 1;
+    }
+    fn copy_rect(&self, _: u16, _: u16, _: u16, _: u16, _: u16, _: u16) {}
+    fn commit(&self) {
+        *self.commits.lock().unwrap() += 1;
+    }
+}
+
+/// CPU time this thread has used, from /proc (Linux only, like the fixture).
+fn thread_cpu() -> Duration {
+    let stat = std::fs::read_to_string("/proc/thread-self/stat").unwrap();
+    // Fields after the command name, which is in parentheses and may hold
+    // spaces; utime and stime are the 14th and 15th fields overall.
+    let rest = &stat[stat.rfind(')').unwrap() + 2..];
+    let fields: Vec<u64> = rest
+        .split(' ')
+        .skip(11)
+        .take(2)
+        .map(|f| f.parse().unwrap())
+        .collect();
+    // Clock ticks, 100 a second on every Linux Periscope runs on.
+    Duration::from_millis((fields[0] + fields[1]) * 10)
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn a_session_waits_instead_of_spinning() {
+    let sink = Arc::new(Counting::default());
+    let sink_dyn: Arc<dyn FrameSink> = sink.clone();
+    let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let first_frame = Arc::new(Mutex::new(false));
+    let seen = first_frame.clone();
+
+    let before = thread_cpu();
+    let _ = tokio::time::timeout(
+        Duration::from_secs(8),
+        periscope_vnc::run_session(
+            &config(),
+            sink_dyn,
+            move |update| {
+                if matches!(update, periscope_vnc::VncUpdate::FirstFrame) {
+                    *seen.lock().unwrap() = true;
+                }
+            },
+            rx,
+        ),
+    )
+    .await;
+    let used = thread_cpu() - before;
+    let commits = *sink.commits.lock().unwrap();
+    let blits = *sink.blits.lock().unwrap();
+    eprintln!("8 s session: {used:?} of CPU, {commits} pictures shown, {blits} rectangles");
+
+    assert!(*first_frame.lock().unwrap(), "no first frame");
+    // The terminal ticks twice a second, so the pictures keep coming...
+    if port() == PORT {
+        assert!(commits >= 8, "only {commits} pictures in 8 s");
+    }
+    // ...but between them the session sleeps. The old loop polled without
+    // waiting and used a whole core (8 s of CPU here); now it's under 0.1 s.
+    assert!(used < Duration::from_millis(1000), "used {used:?} of CPU");
+}
+
+/// Connects asking for one encoding (and Raw, which is always allowed) and
+/// returns the first whole picture.
+async fn first_picture(encodings: &[VncEncoding]) -> (u16, u16, Vec<u8>) {
+    let tcp = TcpStream::connect(("127.0.0.1", PORT)).await.unwrap();
+    let mut connector = VncConnector::new(tcp)
+        .set_auth_method(async { Ok(PASSWORD.to_owned()) })
+        .set_pixel_format(PixelFormat::rgba());
+    for &encoding in encodings {
+        connector = connector.add_encoding(encoding);
+    }
+    let client = connector
+        .add_encoding(VncEncoding::Raw)
+        .build()
+        .unwrap()
+        .try_start()
+        .await
+        .unwrap()
+        .finish()
+        .unwrap();
+
+    let (mut width, mut height, mut frame) = (0u16, 0u16, Vec::new());
+    loop {
+        let event = tokio::time::timeout(Duration::from_secs(10), client.recv_event())
+            .await
+            .expect("no picture in 10 s")
+            .unwrap();
+        match event {
+            VncEvent::SetResolution(screen) => {
+                (width, height) = (screen.width, screen.height);
+                frame = vec![0; usize::from(width) * usize::from(height) * 4];
+            }
+            VncEvent::RawImage(rect, data) => {
+                for row in 0..usize::from(rect.height) {
+                    let len = usize::from(rect.width) * 4;
+                    let src = row * len;
+                    let dst = ((usize::from(rect.y) + row) * usize::from(width)
+                        + usize::from(rect.x))
+                        * 4;
+                    frame[dst..dst + len].copy_from_slice(&data[src..src + len]);
+                }
+            }
+            VncEvent::UpdateEnd => break,
+            VncEvent::Error(e) => panic!("{encodings:?}: {e}"),
+            _ => {}
+        }
+    }
+    let _ = client.close().await;
+    (width, height, frame)
+}
+
+/// Pixels that differ between two pictures, leaving out the counting
+/// terminal in the corner (and the alpha byte, which servers leave unset).
+fn differences(a: &(u16, u16, Vec<u8>), b: &(u16, u16, Vec<u8>)) -> usize {
+    assert_eq!((a.0, a.1), (b.0, b.1));
+    let width = usize::from(a.0);
+    a.2.as_chunks::<4>()
+        .0
+        .iter()
+        .zip(b.2.as_chunks::<4>().0)
+        .enumerate()
+        .filter(|(i, (p, q))| {
+            let (x, y) = (i % width, i / width);
+            !(x < 400 && y < 150) && p[..3] != q[..3]
+        })
+        .count()
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn every_encoding_draws_the_same_picture_as_raw() {
+    let reference = first_picture(&[]).await;
+    assert!(
+        reference.2.as_chunks::<4>().0.iter().any(|p| p[..3] != [0, 0, 0]),
+        "the reference picture is blank"
+    );
+    for encodings in [
+        &[VncEncoding::Hextile][..],
+        &[VncEncoding::Zlib],
+        &[VncEncoding::Zrle],
+        // Tight without a JPEG quality level stays lossless.
+        &[VncEncoding::Tight, VncEncoding::compress_level(6)],
+    ] {
+        let picture = first_picture(encodings).await;
+        let wrong = differences(&reference, &picture);
+        eprintln!("{encodings:?}: {wrong} pixels differ");
+        assert_eq!(wrong, 0, "{encodings:?} drew a different picture");
+    }
+}
+
+
+/// Runs `sh -c` in the fixture with its display set.
+fn in_fixture(script: &str) -> String {
+    let out = std::process::Command::new("docker")
+        .args(["exec", "-e", "DISPLAY=:1", "periscope-vnc-tiger", "sh", "-c", script])
+        .output()
+        .expect("docker exec");
+    String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr)
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn a_resolution_change_resizes_the_session() {
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let log = updates.clone();
+    let config = config();
+    let session = periscope_vnc::run_session(
+        &config,
+        sink,
+        move |update| log.lock().unwrap().push(format!("{update:?}")),
+        rx,
+    );
+    let change = async {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        eprintln!("{}", in_fixture("xrandr -s 1024x768"));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        eprintln!("{}", in_fixture("xrandr -s 1280x800"));
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    };
+    tokio::select! {
+        _ = session => {}
+        _ = change => {}
+    }
+    let updates = updates.lock().unwrap();
+    let interesting: Vec<_> = updates
+        .iter()
+        .filter(|u| !u.starts_with("Stats") && !u.starts_with("Cursor"))
+        .collect();
+    eprintln!("{interesting:#?}");
+    assert!(
+        !updates.iter().any(|u| u.starts_with("Disconnected")),
+        "the session ended"
+    );
+    assert!(updates.iter().any(|u| u.contains("Resized { width: 1024, height: 768 }")));
+    assert!(updates.iter().any(|u| u.contains("Resized { width: 1280, height: 800 }")));
+}

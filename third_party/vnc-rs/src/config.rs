@@ -9,14 +9,34 @@ pub enum VncEncoding {
     Raw = 0,
     CopyRect = 1,
     // Rre = 2,
-    // Hextile = 5,
+    // Periscope: for servers with neither Tight nor ZRLE.
+    Hextile = 5,
+    Zlib = 6,
     Tight = 7,
     Trle = 15,
     Zrle = 16,
     CursorPseudo = -239,
     DesktopSizePseudo = -223,
     LastRectPseudo = -224,
+    // Periscope: the extensions below are asked for, and each server says
+    // which it has by answering with the matching message or rectangle.
+    /// The desktop's name changed.
+    DesktopNamePseudo = -307,
     ExtendedDesktopSizePseudo = -308,
+    /// Power off, reboot and reset (the xvp extension).
+    XvpPseudo = -309,
+    /// Synchronization with the server; needed for continuous updates.
+    FencePseudo = -312,
+    /// The server sends changes as they happen, without being asked each time.
+    ContinuousUpdatesPseudo = -313,
+    /// A pointer shape with real transparency (TigerVNC).
+    CursorWithAlphaPseudo = -314,
+    /// Back and forward mouse buttons (TigerVNC).
+    ExtendedMouseButtonsPseudo = -316,
+    /// Keys as physical scancodes as well as keysyms.
+    QemuExtendedKeyEventPseudo = -258,
+    /// UTF-8 clipboard with more than one format.
+    ExtendedClipboardPseudo = 0xC0A1E5CEu32 as i32,
     // Periscope: Tight's JPEG quality (0 worst to 9 best) and zlib
     // compression level (0 fastest to 9 smallest). Without a quality level
     // Tight servers never use JPEG, and photos and video go lossless, which
@@ -88,13 +108,23 @@ impl VncEncoding {
         match num as i32 {
             0 => Ok(Self::Raw),
             1 => Ok(Self::CopyRect),
+            5 => Ok(Self::Hextile),
+            6 => Ok(Self::Zlib),
             7 => Ok(Self::Tight),
             15 => Ok(Self::Trle),
             16 => Ok(Self::Zrle),
             -239 => Ok(Self::CursorPseudo),
             -223 => Ok(Self::DesktopSizePseudo),
             -224 => Ok(Self::LastRectPseudo),
+            -307 => Ok(Self::DesktopNamePseudo),
             -308 => Ok(Self::ExtendedDesktopSizePseudo),
+            -309 => Ok(Self::XvpPseudo),
+            -312 => Ok(Self::FencePseudo),
+            -313 => Ok(Self::ContinuousUpdatesPseudo),
+            -314 => Ok(Self::CursorWithAlphaPseudo),
+            -316 => Ok(Self::ExtendedMouseButtonsPseudo),
+            -258 => Ok(Self::QemuExtendedKeyEventPseudo),
+            n if n == Self::ExtendedClipboardPseudo as i32 => Ok(Self::ExtendedClipboardPseudo),
             n @ -32..=-23 => Ok(Self::jpeg_quality((n + 32) as u8)),
             n @ -256..=-247 => Ok(Self::compress_level((n + 256) as u8)),
             _ => Err(VncError::InvalidImageData),

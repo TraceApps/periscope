@@ -485,6 +485,8 @@ where
     Fut: Future<Output = Result<(), VncError>>,
 {
     let mut raw_decoder = codec::RawDecoder::new();
+    let mut hextile_decoder = codec::HextileDecoder::new();
+    let mut zlib_decoder = codec::ZlibDecoder::new();
     let mut zrle_decoder = codec::ZrleDecoder::new();
     let mut tight_decoder = codec::TightDecoder::new();
     let mut trle_decoder = codec::TrleDecoder::new();
@@ -510,6 +512,7 @@ where
                             | VncEncoding::ExtendedDesktopSizePseudo
                             | VncEncoding::LastRectPseudo
                             | VncEncoding::CursorPseudo
+                            | VncEncoding::DesktopNamePseudo
                     ) {
                         crate::limits::rectangle(&rect.rect, screen)?;
                     }
@@ -518,6 +521,7 @@ where
                         VncEncoding::CursorPseudo
                             | VncEncoding::ExtendedDesktopSizePseudo
                             | VncEncoding::LastRectPseudo
+                            | VncEncoding::DesktopNamePseudo
                     ) {
                         if !updates.is_empty() {
                             return Err(VncError::InvalidImageData);
@@ -539,6 +543,21 @@ where
                             src_rect.y = source_y;
                             crate::limits::rectangle(&src_rect, screen)?;
                             output_func(VncEvent::Copy(rect.rect, src_rect)).await?;
+                        }
+                        VncEncoding::Hextile => {
+                            hextile_decoder
+                                .decode(pf, &rect.rect, stream, output_func)
+                                .await?;
+                        }
+                        VncEncoding::Zlib => {
+                            zlib_decoder
+                                .decode(pf, &rect.rect, stream, output_func)
+                                .await?;
+                        }
+                        VncEncoding::DesktopNamePseudo => {
+                            let name =
+                                crate::limits::string(stream, crate::limits::MAX_NAME).await?;
+                            output_func(VncEvent::DesktopName(name)).await?;
                         }
                         VncEncoding::Tight => {
                             tight_decoder
@@ -595,6 +614,7 @@ where
                     desktop.observe(&update);
                     output_func(VncEvent::DesktopUpdate(update)).await?;
                 }
+                output_func(VncEvent::UpdateEnd).await?;
             }
             // SetColorMapEntries,
             ServerMsg::Bell => {

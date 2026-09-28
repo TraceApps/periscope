@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.0.0-dev06] - 2026-09-28
+
+### Added
+
+- VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
+
+### Changed
+
+- VNC works with desktops up to 8K (7680×4320), so a 5K or 6K Mac, or two 4K monitors side by side, can connect. The limit was 4K.
+- A VNC host without a username signs in with its password alone, and a Mac account named "vnc" can now sign in with its username.
+
+### Fixed
+
+- A VNC session kept a processor core busy the whole time it was open, draining a phone's battery. It now waits for the server and uses almost no processor time between pictures.
+- VNC asked the server for a new picture every 16 ms whether or not the last one had arrived. It now asks once each picture has arrived, so a slow link doesn't pile up requests.
+- A VNC session ended when the remote desktop changed resolution (or a monitor was plugged in or unplugged). It now resizes to match.
+- Accented and other non-English characters copied on a VNC server pasted here garbled, and some copied here arrived garbled there.
+- Print Screen, Pause, Scroll Lock, Num Lock, the Menu key, F13 to F24, the keypad with Num Lock off, and media and browser keys did nothing in a VNC session, including the key bar's PrtSc button.
+- When a VNC session failed because of what the server sent, it ended without saying why.
+
 ## [1.0.0-dev05] - 2026-09-27
 
 **Heads-up:** Periscope's releases are still private, so the updater needs your GitHub token (Settings, Updates, GitHub Token) to see this one.

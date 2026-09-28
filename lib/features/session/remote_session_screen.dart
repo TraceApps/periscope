@@ -807,12 +807,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
         host: address,
         port: port,
-        // VNC authentication is password-only in the common case, but the
-        // engine requires a username, so fall back to a placeholder rather
-        // than failing validation for a field the protocol ignores.
-        username: (host.username?.isNotEmpty ?? false)
-            ? host.username!
-            : (_isVnc ? 'vnc' : ''),
+        // VNC signs in with a password alone, bar a Mac's own sign-in, so
+        // an empty username is fine there.
+        username: host.username ?? '',
         password: password,
         authMode: switch (host.authMode) {
           AuthMode.auto => rust.BridgeAuthMode.auto,

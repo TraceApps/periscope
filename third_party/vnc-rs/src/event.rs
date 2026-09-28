@@ -84,6 +84,11 @@ pub enum VncEvent {
     /// According to [RFC6143](https://www.rfc-editor.org/rfc/rfc6143.html#section-7.6.4)
     ///
     Text(String),
+    /// Periscope: the end of one framebuffer update, so the screen can be
+    /// shown whole and the next update asked for.
+    UpdateEnd,
+    /// Periscope: the desktop's name, when the server renames it.
+    DesktopName(String),
     /// If any unexpected error happens in the async process routines
     /// This event will propagate the error to the current context
     Error(String),

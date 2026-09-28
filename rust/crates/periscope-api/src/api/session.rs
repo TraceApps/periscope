@@ -321,6 +321,7 @@ pub fn bridge_ping(message: String) -> String {
 /// Validates a session request without connecting, so the UI can surface a
 /// configuration problem before it opens a socket.
 pub fn validate_session_request(request: SessionRequest) -> Option<String> {
+    let protocol = request.protocol;
     let cfg = request.to_config();
     if cfg.host.trim().is_empty() {
         return Some("Host is empty".to_owned());
@@ -328,7 +329,8 @@ pub fn validate_session_request(request: SessionRequest) -> Option<String> {
     if cfg.port == 0 {
         return Some("Port must be between 1 and 65535".to_owned());
     }
-    if cfg.credentials.username.trim().is_empty() {
+    // VNC signs in with a password alone, bar a Mac's own sign-in.
+    if protocol == BridgeProtocol::Rdp && cfg.credentials.username.trim().is_empty() {
         return Some("Username is empty".to_owned());
     }
     None
@@ -421,10 +423,13 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_username_is_rejected() {
+    fn an_empty_username_is_rejected_for_rdp_only() {
         let mut r = request();
+        r.protocol = BridgeProtocol::Rdp;
         r.username = String::new();
-        assert!(validate_session_request(r).is_some());
+        assert!(validate_session_request(r.clone()).is_some());
+        r.protocol = BridgeProtocol::Vnc;
+        assert_eq!(validate_session_request(r), None);
     }
 
     #[test]

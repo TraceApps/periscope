@@ -26,6 +26,19 @@ void main() {
       expect(Keysym.forCodepoint(0x08), 0xFF08);
       expect(Keysym.forCodepoint(0x09), 0xFF09);
     });
+
+    test('keys with no character still reach a VNC server', () {
+      // The key bar's PrtSc sent nothing on VNC before these were mapped.
+      expect(Keysym.forKey(LogicalKeyboardKey.printScreen), 0xFF61);
+      expect(Keysym.forKey(LogicalKeyboardKey.numLock), 0xFF7F);
+      expect(Keysym.forKey(LogicalKeyboardKey.contextMenu), 0xFF67);
+      expect(Keysym.forKey(LogicalKeyboardKey.f13), 0xFFCA);
+      expect(Keysym.forKey(LogicalKeyboardKey.f24), 0xFFD5);
+      expect(Keysym.forKey(LogicalKeyboardKey.numpad7), 0xFFB7);
+      expect(Keysym.forKey(LogicalKeyboardKey.audioVolumeUp), 0x1008FF13);
+      // Not AltGr: the character it types goes whole.
+      expect(Keysym.forKey(LogicalKeyboardKey.altGraph), isNull);
+    });
   });
 
   group('RemoteKey', () {

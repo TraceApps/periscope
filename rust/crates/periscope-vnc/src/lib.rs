@@ -5,6 +5,7 @@
 //! the right place to prove the frame and input path.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use periscope_core::{ConnectionConfig, FrameSink, Quality};
 use tokio::net::TcpStream;
@@ -130,18 +131,27 @@ pub async fn run_session<F>(
         // slow link; Raw is mandatory per RFC 6143 and is the fallback.
         .add_encoding(vnc::VncEncoding::Tight)
         .add_encoding(vnc::VncEncoding::Zrle)
+        // For servers with neither of those.
+        .add_encoding(vnc::VncEncoding::Hextile)
+        .add_encoding(vnc::VncEncoding::Zlib)
+        .add_encoding(vnc::VncEncoding::Trle)
         .add_encoding(vnc::VncEncoding::CopyRect)
         .add_encoding(vnc::VncEncoding::Raw)
         // Pointer shapes sent separately, so the pointer is drawn locally and
         // moves without waiting for the server to redraw it.
-        .add_encoding(vnc::VncEncoding::CursorPseudo);
+        .add_encoding(vnc::VncEncoding::CursorPseudo)
+        // The desktop changing size (a resolution change, a monitor plugged
+        // in) resizes the session instead of ending it.
+        .add_encoding(vnc::VncEncoding::ExtendedDesktopSizePseudo)
+        .add_encoding(vnc::VncEncoding::DesktopSizePseudo)
+        .add_encoding(vnc::VncEncoding::LastRectPseudo)
+        .add_encoding(vnc::VncEncoding::DesktopNamePseudo);
     for level in tight_levels(config.quality) {
         connector = connector.add_encoding(level);
     }
-    // A Mac signs in with an account; "vnc" is what the app sends when the
-    // host has no username, which a plain VNC password doesn't need.
+    // A Mac signs in with an account; a plain VNC password needs none.
     let username = config.credentials.username.trim();
-    if !username.is_empty() && username != "vnc" {
+    if !username.is_empty() {
         connector = connector.set_username(username.to_owned());
     }
     let connector = connector
@@ -187,146 +197,205 @@ pub async fn run_session<F>(
         on_update(VncUpdate::ServerVersion(v));
     }
 
-    // RFB only sends updates the client asks for, so prime the pump before
-    // entering the loop or nothing ever arrives.
-    if let Err(e) = client.input(X11Event::Refresh).await {
-        on_update(VncUpdate::Error(format!(
-            "could not request first frame: {e}"
-        )));
-        return;
-    }
-    let mut last_refresh = std::time::Instant::now();
+    let mut session = Session {
+        client,
+        sink,
+        size: None,
+        dirty: false,
+        last_commit: Instant::now(),
+        announced_first_frame: false,
+        frames: 0,
+        jpeg: false,
+        since: Instant::now(),
+        bytes_then: 0,
+        error: None,
+    };
+    let mut stats = tokio::time::interval(STATS_EVERY);
+    stats.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
-    let mut announced_first_frame = false;
-    let mut dirty = false;
-    let mut frames = 0u32;
-    let mut jpeg = false;
-    let mut since = std::time::Instant::now();
-    let mut bytes_then = 0u64;
-    let mut size: Option<(u16, u16)> = None;
-    let mut last_commit = std::time::Instant::now();
-
-    loop {
-        // Forward any pending input before waiting on the server, so typing
-        // stays responsive even while frames are arriving.
-        while let Ok(event) = input.try_recv() {
-            let x11 = match event {
-                VncInput::PointerMove { x, y, buttons } => {
-                    // `bottons` is the crate's spelling, not ours.
-                    X11Event::PointerEvent(ClientMouseEvent {
-                        position_x: x,
-                        position_y: y,
-                        bottons: buttons,
-                    })
-                }
-                VncInput::Key { keysym, down } => X11Event::KeyEvent(ClientKeyEvent {
-                    keycode: keysym,
-                    down,
-                }),
-                VncInput::Clipboard(text) => X11Event::CopyText(text),
-            };
-            if let Err(e) = client.input(x11).await {
-                on_update(VncUpdate::Error(format!("input failed: {e}")));
-                break;
-            }
-        }
-
-        match client.poll_event().await {
-            Ok(Some(event)) => match event {
-                VncEvent::SetResolution(screen) => {
-                    let (w, h) = (screen.width, screen.height);
-                    sink.resize(w, h);
-                    if size.is_none() {
-                        on_update(VncUpdate::Connected {
-                            width: w,
-                            height: h,
-                        });
-                    } else {
-                        on_update(VncUpdate::Resized {
-                            width: w,
-                            height: h,
-                        });
-                    }
-                    size = Some((w, h));
-                    dirty = true;
-                }
-                VncEvent::RawImage(rect, data) => {
-                    sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
-                    dirty = true;
-                }
-                VncEvent::JpegImage(rect, data) => {
-                    match decode_jpeg(&data, rect.width, rect.height) {
-                        Some(rgba) => {
-                            sink.blit(rect.x, rect.y, rect.width, rect.height, &rgba);
-                            dirty = true;
-                            jpeg = true;
-                        }
-                        None => tracing::warn!("undecodable JPEG rectangle {rect:?}"),
+    // Everything below waits for something to happen: the server, the user,
+    // or the next moment a picture can be shown. Nothing spins. vnc-rs asks
+    // for the first full picture itself, so an update is already on its way.
+    let reason = loop {
+        let present_at = session.dirty.then(|| session.last_commit + PRESENT_EVERY);
+        tokio::select! {
+            // Input first, so typing stays responsive while frames stream in.
+            biased;
+            input_event = input.recv() => match input_event {
+                Some(event) => {
+                    if let Err(e) = session.client.input(to_x11(event)).await {
+                        break Some(format!("input failed: {e}"));
                     }
                 }
-                VncEvent::Copy(dst, src) => {
-                    sink.copy_rect(src.x, src.y, dst.x, dst.y, src.width, src.height);
-                    dirty = true;
-                }
-                VncEvent::SetCursor(rect, data) => {
-                    on_update(VncUpdate::Cursor(cursor_from_rfb(rect, data)));
-                }
-                VncEvent::Text(text) => on_update(VncUpdate::Clipboard(text)),
-                VncEvent::Bell => on_update(VncUpdate::Bell),
-                other => {
-                    tracing::debug!("unhandled vnc event: {other:?}");
+                // The app closed the session.
+                None => {
+                    let _ = session.client.close().await;
+                    return;
                 }
             },
-            Ok(None) => {}
-            Err(e) => {
-                on_update(VncUpdate::Disconnected(Some(e.to_string())));
-                break;
-            }
+            event = session.client.recv_event() => match event {
+                Ok(event) => {
+                    if let Err(reason) = session.handle(event, &mut on_update).await {
+                        break Some(reason);
+                    }
+                }
+                // The engine stopped: the server hung up, or a rectangle
+                // couldn't be read, which it reported just before.
+                Err(_) => break session.error.take(),
+            },
+            _ = sleep_until_or_never(present_at) => session.present(&mut on_update),
+            _ = stats.tick() => on_update(session.stats(&received, fd)),
         }
+    };
+    let _ = session.client.close().await;
+    on_update(VncUpdate::Disconnected(reason));
+}
 
-        // RFB yields one update per request, so keep asking.
-        if last_refresh.elapsed().as_millis() >= 16 {
-            if client.input(X11Event::Refresh).await.is_err() {
-                on_update(VncUpdate::Disconnected(None));
-                break;
-            }
-            last_refresh = std::time::Instant::now();
-        }
+/// How often a picture is shown at most, and so the most the screen changes
+/// per second: a 60 Hz display's refresh.
+const PRESENT_EVERY: Duration = Duration::from_millis(16);
+const STATS_EVERY: Duration = Duration::from_secs(1);
 
-        // Present at most once per display interval. Committing per rectangle
-        // would tear and burn vsyncs on partial updates.
-        if dirty && last_commit.elapsed().as_millis() >= 16 {
-            sink.commit();
-            frames += 1;
-            last_commit = std::time::Instant::now();
-            dirty = false;
-            if !announced_first_frame {
-                announced_first_frame = true;
-                on_update(VncUpdate::FirstFrame);
-            }
-        }
+async fn sleep_until_or_never(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at.into()).await,
+        None => std::future::pending().await,
+    }
+}
 
-        // For the performance overlay.
-        let elapsed = since.elapsed();
-        if elapsed.as_secs() >= 1 {
-            let secs = elapsed.as_secs_f32();
-            let bytes = received.load(std::sync::atomic::Ordering::Relaxed);
-            let (w, h) = size.unwrap_or((0, 0));
-            on_update(VncUpdate::Stats(periscope_core::LinkStats {
-                fps: frames as f32 / secs,
-                kbps: ((bytes.saturating_sub(bytes_then) as f32 * 8.0 / 1000.0) / secs).round()
-                    as u32,
-                rtt_ms: fd
-                    .and_then(periscope_core::tcp_rtt)
-                    .map(|d| d.as_millis().min(u128::from(u32::MAX)) as u32),
-                codec: jpeg.then_some("Tight (JPEG)"),
-                width: w,
-                height: h,
-            }));
-            since = std::time::Instant::now();
-            frames = 0;
-            bytes_then = bytes;
+fn to_x11(event: VncInput) -> X11Event {
+    match event {
+        VncInput::PointerMove { x, y, buttons } => X11Event::PointerEvent(ClientMouseEvent {
+            position_x: x,
+            position_y: y,
+            // `bottons` is the crate's spelling, not ours.
+            bottons: buttons,
+        }),
+        VncInput::Key { keysym, down } => X11Event::KeyEvent(ClientKeyEvent {
+            keycode: keysym,
+            down,
+        }),
+        VncInput::Clipboard(text) => X11Event::CopyText(text),
+    }
+}
+
+/// One signed-in session's state between events.
+struct Session {
+    client: vnc::VncClient,
+    sink: Arc<dyn FrameSink>,
+    size: Option<(u16, u16)>,
+    /// Pixels have changed since the screen was last shown.
+    dirty: bool,
+    last_commit: Instant,
+    announced_first_frame: bool,
+    frames: u32,
+    jpeg: bool,
+    since: Instant,
+    bytes_then: u64,
+    /// What went wrong, when the engine reports it before stopping.
+    error: Option<String>,
+}
+
+impl Session {
+    async fn handle<F: FnMut(VncUpdate)>(
+        &mut self,
+        event: VncEvent,
+        on_update: &mut F,
+    ) -> Result<(), String> {
+        match event {
+            VncEvent::SetResolution(screen) => self.resize(screen.width, screen.height, on_update),
+            VncEvent::DesktopUpdate(update) => {
+                if let Some(layout) = update.layout
+                    && self.size != Some((layout.width, layout.height))
+                {
+                    self.resize(layout.width, layout.height, on_update);
+                }
+            }
+            VncEvent::RawImage(rect, data) => {
+                self.sink.blit(rect.x, rect.y, rect.width, rect.height, &data);
+                self.dirty = true;
+            }
+            VncEvent::JpegImage(rect, data) => match decode_jpeg(&data, rect.width, rect.height) {
+                Some(rgba) => {
+                    self.sink.blit(rect.x, rect.y, rect.width, rect.height, &rgba);
+                    self.dirty = true;
+                    self.jpeg = true;
+                }
+                None => tracing::warn!("undecodable JPEG rectangle {rect:?}"),
+            },
+            VncEvent::Copy(dst, src) => {
+                self.sink
+                    .copy_rect(src.x, src.y, dst.x, dst.y, src.width, src.height);
+                self.dirty = true;
+            }
+            VncEvent::UpdateEnd => {
+                // One request outstanding at a time: the next is asked for
+                // once this one has fully arrived, so the server is never
+                // asked faster than it can answer.
+                self.client
+                    .input(X11Event::Refresh)
+                    .await
+                    .map_err(|e| format!("could not request an update: {e}"))?;
+                if self.dirty && self.last_commit.elapsed() >= PRESENT_EVERY {
+                    self.present(on_update);
+                }
+            }
+            VncEvent::SetCursor(rect, data) => {
+                on_update(VncUpdate::Cursor(cursor_from_rfb(rect, data)))
+            }
+            VncEvent::Text(text) => on_update(VncUpdate::Clipboard(text)),
+            VncEvent::Bell => on_update(VncUpdate::Bell),
+            VncEvent::Error(message) => self.error = Some(format!("session error: {message}")),
+            other => tracing::debug!("unhandled vnc event: {other:?}"),
         }
+        Ok(())
+    }
+
+    fn resize<F: FnMut(VncUpdate)>(&mut self, width: u16, height: u16, on_update: &mut F) {
+        self.sink.resize(width, height);
+        on_update(if self.size.is_none() {
+            VncUpdate::Connected { width, height }
+        } else {
+            VncUpdate::Resized { width, height }
+        });
+        self.size = Some((width, height));
+        self.dirty = true;
+    }
+
+    /// Shows what has been drawn. Once per display interval at most:
+    /// showing every rectangle would tear, and use up refreshes on partial
+    /// pictures.
+    fn present<F: FnMut(VncUpdate)>(&mut self, on_update: &mut F) {
+        self.sink.commit();
+        self.frames += 1;
+        self.last_commit = Instant::now();
+        self.dirty = false;
+        if !self.announced_first_frame {
+            self.announced_first_frame = true;
+            on_update(VncUpdate::FirstFrame);
+        }
+    }
+
+    /// For the performance overlay.
+    fn stats(&mut self, received: &std::sync::atomic::AtomicU64, fd: Option<i32>) -> VncUpdate {
+        let secs = self.since.elapsed().as_secs_f32().max(0.001);
+        let bytes = received.load(std::sync::atomic::Ordering::Relaxed);
+        let (w, h) = self.size.unwrap_or((0, 0));
+        let stats = periscope_core::LinkStats {
+            fps: self.frames as f32 / secs,
+            kbps: ((bytes.saturating_sub(self.bytes_then) as f32 * 8.0 / 1000.0) / secs).round()
+                as u32,
+            rtt_ms: fd
+                .and_then(periscope_core::tcp_rtt)
+                .map(|d| d.as_millis().min(u128::from(u32::MAX)) as u32),
+            codec: self.jpeg.then_some("Tight (JPEG)"),
+            width: w,
+            height: h,
+        };
+        self.since = Instant::now();
+        self.frames = 0;
+        self.bytes_then = bytes;
+        VncUpdate::Stats(stats)
     }
 }
 
