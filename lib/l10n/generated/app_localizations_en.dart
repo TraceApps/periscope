@@ -3538,7 +3538,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileDropRefused => 'the remote didn\'t take them';
 
   @override
-  String get settingsListDense => 'Compact List';
+  String get settingsListDense => 'Compact';
 
   @override
   String get settingsShowGroups => 'Show Groups';

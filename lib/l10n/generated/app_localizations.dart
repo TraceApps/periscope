@@ -5965,7 +5965,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsListDense.
   ///
   /// In en, this message translates to:
-  /// **'Compact List'**
+  /// **'Compact'**
   String get settingsListDense;
 
   /// No description provided for @settingsShowGroups.

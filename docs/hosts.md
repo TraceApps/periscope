@@ -83,8 +83,8 @@ already have.
 ## The host list
 
 - **View**, beside Sort, picks how the list looks: **Grid** (cards with
-  previews), **List** (rows with a thumbnail), **Compact List** (one line
-  per host, for a long list) or **Automatic** (a grid when there's room).
+  previews), **List** (rows with a thumbnail), **Compact** (one line per
+  host, for a long list) or **Automatic** (a grid when there's room).
   It also turns previews and groups on or off; **Show Groups** off gives
   one list, sorted as chosen. Settings > Appearance has the same options.
 - **Previews** show each desktop as you last saw it, with a dot for whether

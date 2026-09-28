@@ -1674,7 +1674,7 @@
   "sshSignInTo": "Sign In to {host}",
   "@sshSignInTo": {"placeholders": {"host": {"type": "String"}}},
   "fileDropRefused": "the remote didn't take them",
-  "settingsListDense": "Compact List",
+  "settingsListDense": "Compact",
   "settingsShowGroups": "Show Groups",
   "settingsShowGroupsBody": "Hosts in their groups, one section each. Off, one list.",
   "hostsView": "View"

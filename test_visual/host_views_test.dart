@@ -35,7 +35,7 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('shots/views_menu_${device.name}.png'),
       );
-      await tester.tap(find.text('Compact List').last);
+      await tester.tap(find.text('Compact').last);
       await tester.pumpAndSettle();
       expect(app(tester).settings.hostLayout, HostLayout.dense);
       await expectLater(

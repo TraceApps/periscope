@@ -21,7 +21,7 @@
 
 ### Changed
 
-- **View menu on the host list:** Grid, List, the new **Compact List** (one line per host) or Automatic, and previews and groups on or off, right beside Sort. **Show Groups** off gives one flat list. On a computer, drag a host onto a group's heading to move it there. The Compact Layout setting is now called Tight Spacing, which is what it does.
+- **View menu on the host list:** Grid, List, the new **Compact** (one line per host) or Automatic, and previews and groups on or off, right beside Sort. **Show Groups** off gives one flat list. On a computer, drag a host onto a group's heading to move it there. The Compact Layout setting is now called Tight Spacing, which is what it does.
 - On a wide window, the host grid uses the whole width with more columns, rather than staying in a narrow strip in the middle.
 - **Periscope's own title bar on Windows and Linux:** a slim, see-through bar with Periscope's name at the left and minimize, maximize and close at the right, in place of the system's (on Linux, a bar with only a close button). Drag it to move the window, and double-click to maximize.
 - On Linux, Periscope's app ID is now app.periscope.remote, as on Android. Hosts, settings, saved passwords and keys come across on first launch, and nothing under the old ID is removed.
