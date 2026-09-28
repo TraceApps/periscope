@@ -113,7 +113,10 @@ Settings tile wakes a machine.
 ## Sessions
 
 Each connection opens in a tab, so you can have several machines open and
-switch between them. Sessions stay connected while you use other apps; a
+switch between them. On a computer or an unfolded foldable, the button at
+the top of the navigation rail opens it out into a sidebar that lists your
+open sessions under **Sessions**, one click from anywhere, and your
+favorite hosts, one click to connect. Sessions stay connected while you use other apps; a
 notification shows what's open, with **Disconnect All**. If a connection
 drops, Periscope reconnects on its own (**Settings > Connections >
 Reconnect Automatically**).

@@ -1678,5 +1678,8 @@
   "settingsShowGroups": "Show Groups",
   "settingsShowGroupsBody": "Hosts in their groups, one section each. Off, one list.",
   "hostsView": "View",
-  "settingsKeyboard": "Keyboard"
+  "settingsKeyboard": "Keyboard",
+  "navCollapse": "Collapse Sidebar",
+  "navExpand": "Expand Sidebar",
+  "navFavorites": "Favorites"
 }

@@ -5991,6 +5991,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keyboard'**
   String get settingsKeyboard;
+
+  /// No description provided for @navCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse Sidebar'**
+  String get navCollapse;
+
+  /// No description provided for @navExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Sidebar'**
+  String get navExpand;
+
+  /// No description provided for @navFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get navFavorites;
 }
 
 class _AppLocalizationsDelegate

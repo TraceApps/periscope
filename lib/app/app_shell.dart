@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'app_commands.dart';
 import 'keyboard_shortcuts.dart';
+import 'sidebar.dart';
 
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/launch_reveal.dart';
 import '../core/widgets/motion.dart';
 import '../features/files/files_home.dart';
+import '../features/hosts/model/host.dart';
 import '../features/hosts/ui/hosts_screen.dart';
 import '../features/sessions/session_manager.dart';
 import '../features/sessions/sessions_view.dart';
@@ -18,6 +21,7 @@ import '../features/updates/update_banner.dart';
 import '../features/updates/update_controller.dart';
 import '../l10n/l10n.dart';
 import '../features/import/incoming_files.dart';
+import '../features/shortcuts/launcher_shortcuts.dart';
 
 /// Top-level navigation.
 ///
@@ -33,10 +37,17 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+
+  /// The phone's bottom bar, out of the way while a list is scrolled down
+  /// and back as soon as it's scrolled up.
+  bool _barHidden = false;
   SessionManager? _sessions;
 
   /// Watched for the dot on Settings when an update is waiting.
   UpdateController? _updates;
+
+  /// Watched for the sidebar: whether it's open, and the favorites in it.
+  Listenable? _sidebarSources;
   int _seenGeneration = 0;
 
   /// The screens, kept by identity across layouts. Rotating a phone crosses
@@ -70,6 +81,10 @@ class _AppShellState extends State<AppShell> {
       _updates?.removeListener(_rebuild);
       _updates = updates?..addListener(_rebuild);
     }
+    final scope = AppScope.of(context);
+    final sources = Listenable.merge(<Listenable>[scope.settings, scope.hosts]);
+    _sidebarSources?.removeListener(_rebuild);
+    _sidebarSources = sources..addListener(_rebuild);
     final sessions = AppScope.of(context).sessions;
     if (!identical(sessions, _sessions)) {
       _sessions?.removeListener(_onSessionsChanged);
@@ -82,8 +97,23 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     FullScreen.instance.removeListener(_rebuild);
     _updates?.removeListener(_rebuild);
+    _sidebarSources?.removeListener(_rebuild);
     _sessions?.removeListener(_onSessionsChanged);
     super.dispose();
+  }
+
+  /// Scrolling a list down puts the bottom bar away; up brings it back.
+  /// Only the page's own up-and-down scrolling: a row of chips scrolled
+  /// sideways, or a list inside a list, leaves it be.
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth > 1) return false;
+    final hide = switch (n.direction) {
+      ScrollDirection.reverse => n.metrics.extentAfter > 0,
+      ScrollDirection.forward => false,
+      ScrollDirection.idle => _barHidden && n.metrics.extentBefore > 0,
+    };
+    if (hide != _barHidden) setState(() => _barHidden = hide);
+    return false;
   }
 
   /// Opening a session brings the session view forward; closing the last one
@@ -225,21 +255,34 @@ class _AppShellState extends State<AppShell> {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
           final immersed = _index == _sessionsIndex && count > 0;
+          final motion = MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : Tk.medium;
           return Scaffold(
-            body: body,
+            body: NotificationListener<UserScrollNotification>(
+              onNotification: _onScroll,
+              child: body,
+            ),
             bottomNavigationBar: immersed
                 ? null
-                : NavigationBar(
-                    selectedIndex: _index,
-                    onDestinationSelected: (i) => setState(() => _index = i),
-                    destinations: <Widget>[
-                      for (final d in _destinations)
-                        NavigationDestination(
-                          icon: icon(d, selected: false),
-                          selectedIcon: icon(d, selected: true),
-                          label: d.label(context.l10n),
-                        ),
-                    ],
+                : _HidingBar(
+                    hidden: _barHidden,
+                    duration: motion,
+                    child: NavigationBar(
+                      selectedIndex: _index,
+                      onDestinationSelected: (i) => setState(() {
+                        _index = i;
+                        _barHidden = false;
+                      }),
+                      destinations: <Widget>[
+                        for (final d in _destinations)
+                          NavigationDestination(
+                            icon: icon(d, selected: false),
+                            selectedIcon: icon(d, selected: true),
+                            label: d.label(context.l10n),
+                          ),
+                      ],
+                    ),
                   ),
           );
         }
@@ -257,24 +300,65 @@ class _AppShellState extends State<AppShell> {
         // there wants every pixel, as it gets upright.
         if (inSessions && _isPhone(context)) return Scaffold(body: body);
 
+        final settings = AppScope.of(context).settings;
+        final sessions = AppScope.of(context).sessions;
         return Scaffold(
           body: Row(
             children: <Widget>[
-              NavigationRail(
-                selectedIndex: _index,
-                onDestinationSelected: (i) => setState(() => _index = i),
-                labelType: NavigationRailLabelType.all,
-                groupAlignment: -0.9,
-                destinations: <NavigationRailDestination>[
-                  for (final d in _destinations)
-                    NavigationRailDestination(
-                      icon: icon(d, selected: false),
-                      selectedIcon: icon(d, selected: true),
-                      label: Text(d.label(context.l10n)),
-                      padding: const EdgeInsets.symmetric(vertical: Tk.s1),
-                    ),
-                ],
-              ),
+              if (settings.sidebarExpanded)
+                Sidebar(
+                  places: <SidebarPlace>[
+                    for (final d in _destinations)
+                      SidebarPlace(
+                        label: d.label(context.l10n),
+                        icon: ({required bool selected}) =>
+                            icon(d, selected: selected),
+                      ),
+                  ],
+                  selected: _index,
+                  onSelect: (i) => setState(() => _index = i),
+                  sessionsIndex: _sessionsIndex,
+                  sessions: sessions.sessions,
+                  selectedSession: _index == _sessionsIndex
+                      ? sessions.selectedId
+                      : null,
+                  onOpenSession: (s) {
+                    sessions.select(s.id);
+                    setState(() => _index = _sessionsIndex);
+                  },
+                  favorites: <Host>[
+                    for (final h in AppScope.of(context).hosts.hosts)
+                      if (h.favorite) h,
+                  ],
+                  // The host list connects it, as a launcher shortcut does:
+                  // waking it first where it's asleep, and so on.
+                  onConnect: (h) {
+                    setState(() => _index = _hostsIndex);
+                    HostRequests.instance.add(HostRequestKind.connect, h.id);
+                  },
+                  onCollapse: () => settings.setSidebarExpanded(false),
+                )
+              else
+                NavigationRail(
+                  selectedIndex: _index,
+                  onDestinationSelected: (i) => setState(() => _index = i),
+                  labelType: NavigationRailLabelType.all,
+                  groupAlignment: -0.9,
+                  leading: IconButton(
+                    tooltip: context.l10n.navExpand,
+                    icon: const Icon(Icons.menu_rounded),
+                    onPressed: () => settings.setSidebarExpanded(true),
+                  ),
+                  destinations: <NavigationRailDestination>[
+                    for (final d in _destinations)
+                      NavigationRailDestination(
+                        icon: icon(d, selected: false),
+                        selectedIcon: icon(d, selected: true),
+                        label: Text(d.label(context.l10n)),
+                        padding: const EdgeInsets.symmetric(vertical: Tk.s1),
+                      ),
+                  ],
+                ),
               // Starts below the window's own title bar (and a status
               // bar), rather than running up through its title.
               Padding(
@@ -302,4 +386,31 @@ class _Destination {
   final String Function(AppLocalizations) label;
   final IconData icon;
   final IconData selectedIcon;
+}
+
+/// The phone's bottom bar, sliding down out of sight when [hidden] and
+/// taking its room with it, so the list gets the whole screen.
+class _HidingBar extends StatelessWidget {
+  const _HidingBar({
+    required this.hidden,
+    required this.duration,
+    required this.child,
+  });
+
+  final bool hidden;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: duration,
+        curve: Tk.ease,
+        alignment: Alignment.topCenter,
+        heightFactor: hidden ? 0 : 1,
+        child: child,
+      ),
+    );
+  }
 }

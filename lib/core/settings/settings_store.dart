@@ -178,6 +178,13 @@ class SettingsStore extends ChangeNotifier {
   }
 
   /// Host cards show a picture of the desktop as it was last seen.
+  /// The navigation opened out beside the app, with names, open sessions
+  /// and favorites (a computer, an unfolded foldable), rather than the icon
+  /// rail. Device-only: it's about this screen.
+  bool get sidebarExpanded => _get('sidebarExpanded', false);
+  Future<void> setSidebarExpanded(bool v) =>
+      _set('sidebarExpanded', v, sidebarExpanded);
+
   /// Hosts in their groups, each a section; off, one list.
   bool get showGroups => _get('showGroups', true);
   Future<void> setShowGroups(bool v) => _set('showGroups', v, showGroups);
@@ -455,6 +462,7 @@ class SettingsStore extends ChangeNotifier {
     'updateBannerDismissed',
     'diagnosticLogging',
     'collapsedGroups',
+    'sidebarExpanded',
   };
 
   /// The settings a backup carries.

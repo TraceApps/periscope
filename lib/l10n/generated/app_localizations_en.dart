@@ -3552,4 +3552,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeyboard => 'Keyboard';
+
+  @override
+  String get navCollapse => 'Collapse Sidebar';
+
+  @override
+  String get navExpand => 'Expand Sidebar';
+
+  @override
+  String get navFavorites => 'Favorites';
 }
