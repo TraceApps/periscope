@@ -269,9 +269,14 @@ async fn a_resolution_change_resizes_the_session() {
 /// Signs in to a fixture started with `-e SECURITY=...` on `port` and
 /// returns what the session reported, up to its first picture.
 async fn sign_in(port: u16, username: &str, trust: bool) -> Vec<String> {
+    sign_in_with(port, username, PASSWORD, trust).await
+}
+
+async fn sign_in_with(port: u16, username: &str, password: &str, trust: bool) -> Vec<String> {
     let mut config = config();
     config.port = port;
     config.credentials.username = username.to_owned();
+    config.credentials.password = password.to_owned();
     let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let updates = Arc::new(Mutex::new(Vec::new()));
@@ -621,4 +626,43 @@ async fn continuous_updates_arrive_unasked_while_fences_are_answered() {
     assert!(on, "the server didn't offer continuous updates");
     // The terminal ticks twice a second for about six seconds.
     assert!(updates >= 8, "only {updates} updates came unasked");
+}
+
+/// The RSA-AES fixtures:
+///
+/// ```text
+/// docker run -d --rm --name periscope-vnc-ra2 -e SECURITY=RA2 -p 5914:5900 periscope-vnc-tiger
+/// docker run -d --rm --name periscope-vnc-ra2-256 -e SECURITY=RA2_256 -p 5915:5900 periscope-vnc-tiger
+/// docker run -d --rm --name periscope-vnc-ra2ne -e SECURITY=RA2ne -p 5916:5900 periscope-vnc-tiger
+/// ```
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the RSA-AES fixtures on 127.0.0.1:5914 to 5916"]
+async fn rsa_aes_signs_in_with_the_key_asked_about() {
+    let declined = sign_in(5914, "", false).await;
+    assert!(declined.iter().any(|u| u.starts_with("asked about RSA key")));
+    assert!(declined.iter().any(|u| u == "Error(\"certificate not trusted\")"));
+
+    // TigerVNC keeps only the first 8 characters of a VNC password, and
+    // RSA-AES compares the whole one with those (its own viewer fails
+    // here). The session tries once more with the first 8, and doesn't ask
+    // about the key again.
+    let password = PASSWORD;
+    assert!(password.len() > 8);
+    for port in [5914, 5915] {
+        let updates = sign_in_with(port, "", password, true).await;
+        assert_eq!(
+            updates.iter().filter(|u| u.starts_with("asked about")).count(),
+            1,
+            "{port}: {updates:?}"
+        );
+        assert!(
+            updates.iter().any(|u| u == "Security { encrypted: true, verified: true }"),
+            "{port}: {updates:?}"
+        );
+        assert!(updates.iter().any(|u| u == "FirstFrame"), "{port}: no picture");
+    }
+    // Only the sign-in encrypted.
+    let updates = sign_in_with(5916, "", password, true).await;
+    assert!(updates.iter().any(|u| u == "Security { encrypted: false, verified: false }"));
+    assert!(updates.iter().any(|u| u == "FirstFrame"));
 }

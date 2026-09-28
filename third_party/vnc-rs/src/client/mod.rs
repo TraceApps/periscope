@@ -8,6 +8,7 @@ mod security;
 
 pub use connection::VncClient;
 pub use connector::VncConnector;
-pub use negotiate::{AsyncStream, BoxedStream, Security, TlsKind, TlsUpgrade};
+pub use negotiate::{AsyncStream, BoxedStream, RA2_REFUSED, Security, TlsKind, TlsUpgrade};
+pub use security::ra2::{KeyCheck, ServerKey};
 
 mod resize;

@@ -12,6 +12,7 @@
 - **Keys by position on VNC servers that take them** (QEMU and so libvirt and Proxmox consoles, TigerVNC): a virtual machine's own keyboard layout decides what a key types, as with a keyboard plugged into it, so keys no longer come out wrong when the layouts differ.
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
 - **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
+- **RealVNC's encrypted sign-in (RSA-AES):** RealVNC Server, which Raspberry Pi OS came with before Bookworm, turns down VNC clients without it by default; Periscope now signs in to it, with the session encrypted. The server's key is asked about the first time and pinned, as certificates are. TigerVNC servers that offer it work too.
 - VNC servers that sign in with a user account and password (not just a Mac's) are supported; the username field now says Username (Optional).
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
 

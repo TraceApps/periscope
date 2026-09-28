@@ -82,6 +82,11 @@ exactly what Periscope changed:
 - **Continuous updates and fences:** EnableContinuousUpdates and
   EndOfContinuousUpdates, and fences both ways (`X11Event::ContinuousUpdates`,
   `X11Event::Fence`, `VncEvent::EndOfContinuousUpdates`, `VncEvent::Fence`).
+- **RSA-AES sign-in** (`client/security/ra2.rs`): RealVNC's RA2 and RA2_256,
+  and their sign-in-only forms, following TigerVNC's `CSecurityRSAAES`; the
+  server's key goes to the application to decide on
+  (`VncConnector::set_key_check`). aws-lc for RSA and SHA, RustCrypto's `eax`
+  for AES-EAX.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

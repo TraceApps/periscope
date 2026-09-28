@@ -110,138 +110,31 @@ pub async fn run_session<F>(
     F: FnMut(VncUpdate) + Send,
 {
     on_update(VncUpdate::Connecting);
-
-    let addr = format!("{}:{}", config.host, config.port);
-    // Bounded like RDP's, so a host that has gone away fails in seconds
-    // rather than after the operating system's two-minute TCP timeout.
-    let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&addr)).await {
-        // So a machine that goes to sleep mid-session ends it, rather than
-        // leaving it frozen and looking connected.
-        Ok(Ok(t)) => {
-            periscope_core::keep_alive(&t);
-            t
-        }
-        Ok(Err(e)) => {
-            on_update(VncUpdate::Error(format!(
-                "could not connect to {addr}: {e}"
-            )));
-            return;
-        }
-        Err(_) => {
-            on_update(VncUpdate::Error(format!(
-                "could not connect to {addr}: timed out"
-            )));
-            return;
-        }
-    };
-
-    on_update(VncUpdate::Authenticating);
-    // Kept for the round trip; the stream itself goes to vnc-rs.
-    #[cfg(unix)]
-    let fd = {
-        use std::os::fd::AsRawFd;
-        Some(tcp.as_raw_fd())
-    };
-    #[cfg(not(unix))]
-    let fd: Option<i32> = None;
-    let (tcp, version) = VersionTap::new(tcp);
-    let received = version.1.clone();
-
+    let trust = tls::SharedTrust::new(trust);
     let password = config.credentials.password.clone();
-    let mut connector = VncConnector::new(tcp)
-        .set_auth_method(async move { Ok(password) })
-        // Encrypted when the server offers it (VeNCrypt, or the older TLS
-        // type); a certificate is pinned the way RDP's are.
-        .set_tls(tls::upgrader(
-            config.host.clone(),
-            config.certificate_pin.clone(),
-            trust,
-        ))
-        // Ordered by preference. Tight and ZRLE are the ones worth having on a
-        // slow link; Raw is mandatory per RFC 6143 and is the fallback.
-        .add_encoding(vnc::VncEncoding::Tight)
-        .add_encoding(vnc::VncEncoding::Zrle)
-        // For servers with neither of those.
-        .add_encoding(vnc::VncEncoding::Hextile)
-        .add_encoding(vnc::VncEncoding::Zlib)
-        .add_encoding(vnc::VncEncoding::Trle)
-        .add_encoding(vnc::VncEncoding::CopyRect)
-        .add_encoding(vnc::VncEncoding::Raw)
-        // Pointer shapes sent separately, so the pointer is drawn locally and
-        // moves without waiting for the server to redraw it.
-        .add_encoding(vnc::VncEncoding::CursorPseudo)
-        // The desktop changing size (a resolution change, a monitor plugged
-        // in) resizes the session instead of ending it.
-        .add_encoding(vnc::VncEncoding::ExtendedDesktopSizePseudo)
-        .add_encoding(vnc::VncEncoding::DesktopSizePseudo)
-        .add_encoding(vnc::VncEncoding::LastRectPseudo)
-        .add_encoding(vnc::VncEncoding::DesktopNamePseudo)
-        // A clipboard that carries any language, not only Latin-1.
-        .add_encoding(vnc::VncEncoding::ExtendedClipboardPseudo)
-        // Keys by where they are, not only what they type, so a virtual
-        // machine's layout decides; QEMU (libvirt, Proxmox) and TigerVNC.
-        .add_encoding(vnc::VncEncoding::QemuExtendedKeyEventPseudo)
-        // Back and forward mouse buttons (TigerVNC).
-        .add_encoding(vnc::VncEncoding::ExtendedMouseButtonsPseudo)
-        // Changes pushed as they happen, without a round trip to ask for
-        // each (TigerVNC, TurboVNC); fences keep that from flooding a slow
-        // link.
-        .add_encoding(vnc::VncEncoding::ContinuousUpdatesPseudo)
-        .add_encoding(vnc::VncEncoding::FencePseudo);
-    for level in tight_levels(config.quality) {
-        connector = connector.add_encoding(level);
-    }
-    // A Mac signs in with an account; a plain VNC password needs none.
-    let username = config.credentials.username.trim();
-    if !username.is_empty() {
-        connector = connector.set_username(username.to_owned());
-    }
-    let connector = connector
-        .allow_shared(true)
-        // RGBA because irondash_texture expects RGBA on every platform (Linux,
-        // Android, Windows, macOS). Asking the server for it means no per
-        // rectangle channel swizzle. This was BGRA once, which swapped red and
-        // blue on every frame; see `WIRE_FORMAT_IS_RGBA` below.
-        .set_pixel_format(PixelFormat::rgba())
-        .build();
-
-    let connector = match connector {
-        Ok(c) => c,
-        Err(e) => {
-            on_update(VncUpdate::Error(format!("could not build connection: {e}")));
+    let signed_in = match sign_in(config, password.clone(), &trust, &mut on_update).await {
+        // TigerVNC keeps only the first 8 characters of a VNC password, and
+        // its RSA-AES sign-in compares the whole one with those, so a longer
+        // password refused there gets one more try as its first 8. The
+        // classic VNC sign-in shortens it the same way on its own.
+        Err(e)
+            if e.contains(vnc::RA2_REFUSED)
+                && password.chars().count() > 8
+                && config.credentials.username.trim().is_empty() =>
+        {
+            let short: String = password.chars().take(8).collect();
+            sign_in(config, short, &trust, &mut on_update).await
+        }
+        other => other,
+    };
+    let (client, fd, version) = match signed_in {
+        Ok(signed_in) => signed_in,
+        Err(message) => {
+            on_update(VncUpdate::Error(message));
             return;
         }
     };
-    // Bounded too: a server that accepts the connection and then says nothing
-    // would otherwise hold the session at "signing in" forever.
-    let started = match tokio::time::timeout(HANDSHAKE_TIMEOUT, connector.try_start()).await {
-        Ok(Ok(started)) => started,
-        Ok(Err(e)) => {
-            // Authentication failures surface here, and they are the most
-            // common thing a user will hit.
-            let message = e.to_string();
-            on_update(VncUpdate::Error(
-                if message.contains(periscope_core::tls::CERTIFICATE_REJECTED) {
-                    // Exactly this, which the app recognizes.
-                    periscope_core::tls::CERTIFICATE_REJECTED.to_owned()
-                } else {
-                    format!("could not start session: {message}")
-                },
-            ));
-            return;
-        }
-        Err(_) => {
-            on_update(VncUpdate::Error("handshake failed: timed out".to_owned()));
-            return;
-        }
-    };
-    let client = match started.finish() {
-        Ok(client) => client,
-        Err(e) => {
-            on_update(VncUpdate::Error(format!("handshake failed: {e}")));
-            return;
-        }
-    };
+    let received = version.1.clone();
 
     if let Some(v) = version.get() {
         on_update(VncUpdate::ServerVersion(v));
@@ -249,7 +142,7 @@ pub async fn run_session<F>(
     let security = client.security();
     on_update(VncUpdate::Security {
         encrypted: security.encrypted(),
-        verified: security == vnc::Security::Tls,
+        verified: security.verified(),
     });
 
     let mut session = Session {
@@ -320,6 +213,126 @@ pub async fn run_session<F>(
     };
     let _ = session.client.close().await;
     on_update(VncUpdate::Disconnected(reason));
+}
+
+/// Connects and signs in, up to a session ready to run.
+async fn sign_in<F: FnMut(VncUpdate)>(
+    config: &ConnectionConfig,
+    password: String,
+    trust: &tls::SharedTrust,
+    on_update: &mut F,
+) -> Result<(vnc::VncClient, Option<i32>, VersionSeen), String> {
+    let addr = format!("{}:{}", config.host, config.port);
+    // Bounded like RDP's, so a host that has gone away fails in seconds
+    // rather than after the operating system's two-minute TCP timeout.
+    let tcp = match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&addr)).await {
+        // So a machine that goes to sleep mid-session ends it, rather than
+        // leaving it frozen and looking connected.
+        Ok(Ok(t)) => {
+            periscope_core::keep_alive(&t);
+            t
+        }
+        Ok(Err(e)) => return Err(format!("could not connect to {addr}: {e}")),
+        Err(_) => return Err(format!("could not connect to {addr}: timed out")),
+    };
+
+    on_update(VncUpdate::Authenticating);
+    // Kept for the round trip; the stream itself goes to vnc-rs.
+    #[cfg(unix)]
+    let fd = {
+        use std::os::fd::AsRawFd;
+        Some(tcp.as_raw_fd())
+    };
+    #[cfg(not(unix))]
+    let fd: Option<i32> = None;
+    let (tcp, version) = VersionTap::new(tcp);
+
+    let mut connector = VncConnector::new(tcp)
+        .set_auth_method(async move { Ok(password) })
+        // Encrypted when the server offers it (VeNCrypt, or the older TLS
+        // type, or RealVNC's RSA-AES); a certificate or server key is
+        // pinned the way RDP's are.
+        .set_tls(tls::upgrader(
+            config.host.clone(),
+            config.certificate_pin.clone(),
+            trust.clone(),
+        ))
+        .set_key_check(tls::key_check(config.certificate_pin.clone(), trust.clone()))
+        // Ordered by preference. Tight and ZRLE are the ones worth having on a
+        // slow link; Raw is mandatory per RFC 6143 and is the fallback.
+        .add_encoding(vnc::VncEncoding::Tight)
+        .add_encoding(vnc::VncEncoding::Zrle)
+        // For servers with neither of those.
+        .add_encoding(vnc::VncEncoding::Hextile)
+        .add_encoding(vnc::VncEncoding::Zlib)
+        .add_encoding(vnc::VncEncoding::Trle)
+        .add_encoding(vnc::VncEncoding::CopyRect)
+        .add_encoding(vnc::VncEncoding::Raw)
+        // Pointer shapes sent separately, so the pointer is drawn locally and
+        // moves without waiting for the server to redraw it.
+        .add_encoding(vnc::VncEncoding::CursorPseudo)
+        // The desktop changing size (a resolution change, a monitor plugged
+        // in) resizes the session instead of ending it.
+        .add_encoding(vnc::VncEncoding::ExtendedDesktopSizePseudo)
+        .add_encoding(vnc::VncEncoding::DesktopSizePseudo)
+        .add_encoding(vnc::VncEncoding::LastRectPseudo)
+        .add_encoding(vnc::VncEncoding::DesktopNamePseudo)
+        // A clipboard that carries any language, not only Latin-1.
+        .add_encoding(vnc::VncEncoding::ExtendedClipboardPseudo)
+        // Keys by where they are, not only what they type, so a virtual
+        // machine's layout decides; QEMU (libvirt, Proxmox) and TigerVNC.
+        .add_encoding(vnc::VncEncoding::QemuExtendedKeyEventPseudo)
+        // Back and forward mouse buttons (TigerVNC).
+        .add_encoding(vnc::VncEncoding::ExtendedMouseButtonsPseudo)
+        // Changes pushed as they happen, without a round trip to ask for
+        // each (TigerVNC, TurboVNC); fences keep that from flooding a slow
+        // link.
+        .add_encoding(vnc::VncEncoding::ContinuousUpdatesPseudo)
+        .add_encoding(vnc::VncEncoding::FencePseudo);
+    for level in tight_levels(config.quality) {
+        connector = connector.add_encoding(level);
+    }
+    // A Mac signs in with an account; a plain VNC password needs none.
+    let username = config.credentials.username.trim();
+    if !username.is_empty() {
+        connector = connector.set_username(username.to_owned());
+    }
+    let connector = connector
+        .allow_shared(true)
+        // RGBA because irondash_texture expects RGBA on every platform (Linux,
+        // Android, Windows, macOS). Asking the server for it means no per
+        // rectangle channel swizzle. This was BGRA once, which swapped red and
+        // blue on every frame; see `WIRE_FORMAT_IS_RGBA` below.
+        .set_pixel_format(PixelFormat::rgba())
+        .build();
+
+    let connector = match connector {
+        Ok(c) => c,
+        Err(e) => return Err(format!("could not build connection: {e}")),
+    };
+    // Bounded too: a server that accepts the connection and then says nothing
+    // would otherwise hold the session at "signing in" forever.
+    let started = match tokio::time::timeout(HANDSHAKE_TIMEOUT, connector.try_start()).await {
+        Ok(Ok(started)) => started,
+        Ok(Err(e)) => {
+            // Authentication failures surface here, and they are the most
+            // common thing a user will hit.
+            let message = e.to_string();
+            return Err(
+                if message.contains(periscope_core::tls::CERTIFICATE_REJECTED) {
+                    // Exactly this, which the app recognizes.
+                    periscope_core::tls::CERTIFICATE_REJECTED.to_owned()
+                } else {
+                    format!("could not start session: {message}")
+                },
+            );
+        }
+        Err(_) => return Err("handshake failed: timed out".to_owned()),
+    };
+    let client = started
+        .finish()
+        .map_err(|e| format!("handshake failed: {e}"))?;
+    Ok((client, fd, version))
 }
 
 /// How often a picture is shown at most, and so the most the screen changes

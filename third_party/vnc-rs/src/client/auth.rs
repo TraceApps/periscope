@@ -2,7 +2,7 @@ use super::security;
 use crate::{VncError, VncVersion};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-#[allow(dead_code)]
+#[allow(dead_code, non_camel_case_types)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(super) enum SecurityType {
@@ -20,6 +20,10 @@ pub(super) enum SecurityType {
     ColinDeanXvp = 22,
     // Periscope: macOS Screen Sharing's account sign-in.
     AppleRemoteDesktop = 30,
+    // Periscope: RSA-AES with 256-bit keys, all encrypted or only the
+    // sign-in (RealVNC, TigerVNC).
+    RA2_256 = 129,
+    RA2ne_256 = 130,
 }
 
 impl TryFrom<u8> for SecurityType {
@@ -39,6 +43,8 @@ impl TryFrom<u8> for SecurityType {
             21 => Ok(Self::Md5Hash),
             22 => Ok(Self::ColinDeanXvp),
             30 => Ok(Self::AppleRemoteDesktop),
+            129 => Ok(Self::RA2_256),
+            130 => Ok(Self::RA2ne_256),
             invalid => Err(VncError::InvalidSecurityTyep(invalid)),
         }
     }

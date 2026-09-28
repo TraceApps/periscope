@@ -53,6 +53,13 @@ version = "0.4"
 [dependencies.getrandom]
 version = "0.3"
 
+# Periscope: RSA-AES (RA2) sign-in, client/security/ra2.rs.
+[dependencies.aws-lc-rs]
+version = "1"
+
+[dependencies.eax]
+version = "0.6"
+
 [dependencies.async_io_stream]
 version = "0.3"
 

@@ -38,6 +38,10 @@ servers built on libvncserver, and QEMU do, through VeNCrypt:
 - **Without one** (anonymous TLS, TigerVNC's default): everything is
   encrypted, but the server's identity isn't checked.
 
+RealVNC Server (on older Raspberry Pi OS, for one) encrypts its own way,
+RSA-AES, which Periscope also speaks: its key is asked about the first time,
+like a certificate.
+
 Session Info in the session's menu says which. Plain VNC isn't encrypted at
 all; on a network you don't trust, connect through an SSH host (Edit Host,
 Connect Through).

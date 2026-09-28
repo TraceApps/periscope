@@ -58,6 +58,7 @@ where
                         password: connector.auth_methond,
                         resolved: None,
                         tls: connector.tls,
+                        key_check: connector.key_check,
                     };
                     let (stream, security) =
                         sign_in(Box::new(connector.stream), version, &mut credentials).await?;
@@ -99,6 +100,8 @@ where
     username: Option<String>,
     /// Periscope: layers TLS on for VeNCrypt.
     tls: Option<TlsUpgrade>,
+    /// Periscope: decides on an RSA-AES server's key.
+    key_check: Option<crate::KeyCheck>,
     rfb_version: VncVersion,
     allow_shared: bool,
     pixel_format: Option<PixelFormat>,
@@ -143,6 +146,7 @@ where
             auth_methond: None,
             username: None,
             tls: None,
+            key_check: None,
             allow_shared: true,
             rfb_version: VncVersion::RFB38,
             pixel_format: None,
@@ -161,6 +165,13 @@ where
     /// the older TLS type. Without it, only unencrypted sign-ins are used.
     pub fn set_tls(mut self, upgrade: TlsUpgrade) -> Self {
         self.tls = Some(upgrade);
+        self
+    }
+
+    /// Periscope: how to decide on an RSA-AES (RealVNC RA2) server's key.
+    /// Without it, RSA-AES isn't used.
+    pub fn set_key_check(mut self, check: crate::KeyCheck) -> Self {
+        self.key_check = Some(check);
         self
     }
 

@@ -9,7 +9,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=periscope-test \
   -keyout /root/key.pem -out /root/cert.pem 2>/dev/null
 GEOMETRY=${GEOMETRY:-1280x800}
 Xvnc :1 -geometry "$GEOMETRY" -depth 24 -rfbport 5900 -rfbauth /root/.vnc/passwd \
-  -SecurityTypes "${SECURITY:-VncAuth}" -X509Cert /root/cert.pem -X509Key /root/key.pem \
+  -SecurityTypes "${SECURITY:-VncAuth}" -X509Cert /root/cert.pem -X509Key /root/key.pem -RSAKey /root/key.pem \
   -PlainUsers periscope -pam_service login \
   -AlwaysShared -AcceptSetDesktopSize -SendCutText -AcceptCutText &
 sleep 2

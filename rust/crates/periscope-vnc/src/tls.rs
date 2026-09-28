@@ -12,7 +12,35 @@ use vnc::{BoxedStream, TlsKind, TlsUpgrade, VncError};
 /// Decides on a certificate that isn't the pinned one: asks the user.
 pub type Trust = Box<dyn FnMut(&ServerCertificate) -> bool + Send>;
 
-pub(crate) fn upgrader(host: String, pin: Option<String>, trust: Trust) -> TlsUpgrade {
+/// One prompt for whichever the server has, a certificate or an RSA-AES
+/// key. What the user trusts is remembered for the session's own retries,
+/// so they aren't asked twice.
+#[derive(Clone)]
+pub(crate) struct SharedTrust(Arc<std::sync::Mutex<(Trust, Option<String>)>>);
+
+impl SharedTrust {
+    pub(crate) fn new(trust: Trust) -> Self {
+        Self(Arc::new(std::sync::Mutex::new((trust, None))))
+    }
+
+    /// Whether to go on with this server: it's the pinned one, one trusted
+    /// a moment ago, or the user says so now.
+    fn decide(&self, pin: Option<&str>, described: &ServerCertificate) -> bool {
+        let mut state = self.0.lock().unwrap();
+        if certificate_matches(pin, described)
+            || certificate_matches(state.1.as_deref(), described)
+        {
+            return true;
+        }
+        let trusted = (state.0)(described);
+        if trusted {
+            state.1 = Some(described.sha256.clone());
+        }
+        trusted
+    }
+}
+
+pub(crate) fn upgrader(host: String, pin: Option<String>, trust: SharedTrust) -> TlsUpgrade {
     Box::new(move |stream, kind| {
         Box::pin(async move {
             match kind {
@@ -23,11 +51,26 @@ pub(crate) fn upgrader(host: String, pin: Option<String>, trust: Trust) -> TlsUp
     })
 }
 
+/// RSA-AES's server key, decided on the way certificates are: the pinned
+/// one passes, anything else is asked about. Shown as a certificate with
+/// the key's size in place of a name, since a bare key has nothing else.
+pub(crate) fn key_check(pin: Option<String>, trust: SharedTrust) -> vnc::KeyCheck {
+    Box::new(move |key: &vnc::ServerKey| {
+        let described = ServerCertificate {
+            sha256: key.sha256.clone(),
+            subject: format!("RSA key, {} bits", key.bits),
+            issuer: format!("RSA key, {} bits", key.bits),
+            not_after: "never".to_owned(),
+        };
+        trust.decide(pin.as_deref(), &described)
+    })
+}
+
 async fn with_certificate(
     stream: BoxedStream,
     host: &str,
     pin: Option<&str>,
-    mut trust: Trust,
+    trust: SharedTrust,
 ) -> Result<BoxedStream, VncError> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(provider.clone())
@@ -49,7 +92,7 @@ async fn with_certificate(
     let described = describe_certificate(certificate).map_err(VncError::General)?;
     // Before any password goes over it: a server that isn't the trusted one
     // is stopped here.
-    if !certificate_matches(pin, &described) && !trust(&described) {
+    if !trust.decide(pin, &described) {
         return Err(VncError::General(CERTIFICATE_REJECTED.to_owned()));
     }
     Ok(Box::new(tls))

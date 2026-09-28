@@ -54,13 +54,31 @@ pub enum Security {
     /// Everything encrypted, but anonymously: the server's identity isn't
     /// checked.
     AnonymousTls,
+    /// RSA-AES (RealVNC's RA2): everything encrypted, the server's key
+    /// checked against the pinned one.
+    RsaAes,
+    /// RSA-AES for the sign-in only; the session itself isn't encrypted.
+    RsaAesSignIn,
 }
 
 impl Security {
     pub fn encrypted(self) -> bool {
-        matches!(self, Security::Tls | Security::AnonymousTls)
+        matches!(self, Security::Tls | Security::AnonymousTls | Security::RsaAes)
+    }
+
+    /// Whether the server proved who it is (a pinned certificate or key).
+    pub fn verified(self) -> bool {
+        matches!(self, Security::Tls | Security::RsaAes)
     }
 }
+
+/// The error for a certificate or server key the user didn't trust.
+pub const KEY_REJECTED: &str = "certificate not trusted";
+
+/// In the error when an RSA-AES server refuses the sign-in, so a client can
+/// tell it from other refusals (TigerVNC compares only a password's first
+/// 8 characters there, for one).
+pub const RA2_REFUSED: &str = "(RSA-AES)";
 
 // VeNCrypt subtypes.
 const PLAIN: u32 = 256;
@@ -76,6 +94,7 @@ pub(super) struct Credentials<F> {
     pub password: Option<F>,
     pub resolved: Option<String>,
     pub tls: Option<TlsUpgrade>,
+    pub key_check: Option<super::security::ra2::KeyCheck>,
 }
 
 impl<F> Credentials<F>
@@ -121,8 +140,20 @@ where
         return Err(VncError::ConnectError);
     }
     let has_tls = credentials.tls.is_some();
+    // RSA-AES next: its key is pinned like a certificate, so it's checked
+    // where anonymous TLS isn't; all encrypted before sign-in only.
+    let ra2 = [
+        SecurityType::RA2_256,
+        SecurityType::RA2,
+        SecurityType::RA2ne_256,
+        SecurityType::RA2ne,
+    ]
+    .into_iter()
+    .find(|t| credentials.key_check.is_some() && offered.contains(t));
     let chosen = if has_tls && offered.contains(&SecurityType::VeNCrypt) {
         SecurityType::VeNCrypt
+    } else if let Some(ra2) = ra2 {
+        ra2
     } else if has_tls && offered.contains(&SecurityType::Tls) {
         SecurityType::Tls
     } else {
@@ -135,6 +166,31 @@ where
 
     match chosen {
         SecurityType::VeNCrypt => vencrypt(stream, version, credentials).await,
+        SecurityType::RA2
+        | SecurityType::RA2ne
+        | SecurityType::RA2_256
+        | SecurityType::RA2ne_256 => {
+            let check = credentials.key_check.take().ok_or(VncError::ConnectError)?;
+            let password = credentials.password().await?;
+            let username = credentials.username.clone();
+            let mut stream = super::security::ra2::authenticate(
+                stream,
+                chosen.into(),
+                username.as_deref(),
+                &password,
+                check,
+            )
+            .await?;
+            security_result(&mut stream, version).await.map_err(|e| {
+                VncError::General(format!("authentication failed {RA2_REFUSED}: {e}"))
+            })?;
+            let security = if matches!(chosen, SecurityType::RA2 | SecurityType::RA2_256) {
+                Security::RsaAes
+            } else {
+                Security::RsaAesSignIn
+            };
+            Ok((stream, security))
+        }
         SecurityType::Tls => {
             // The old TLS type: anonymous TLS straight away, then the
             // security types all over again inside it.
@@ -383,6 +439,7 @@ mod tests {
             password: Some(std::future::ready(Ok(password.to_owned()))),
             resolved: None,
             tls: None,
+            key_check: None,
         }
     }
 
