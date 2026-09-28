@@ -11,7 +11,6 @@ import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/launch_reveal.dart';
 import '../core/widgets/motion.dart';
-import '../core/widgets/window_frame.dart';
 import '../features/files/files_home.dart';
 import '../features/hosts/model/host.dart';
 import '../features/hosts/ui/hosts_screen.dart';
@@ -120,14 +119,12 @@ class _AppShellState extends State<AppShell> {
     Widget Function(_Destination d, {required bool selected}) icon, {
     required bool expanded,
     required VoidCallback onToggle,
-    required bool showBrand,
     VoidCallback? then,
   }) {
     final sessions = AppScope.of(context).sessions;
     return NavSidebar(
       expanded: expanded,
       onToggle: onToggle,
-      showBrand: showBrand,
       places: <SidebarPlace>[
         for (final d in _destinations)
           SidebarPlace(
@@ -341,7 +338,6 @@ class _AppShellState extends State<AppShell> {
                         context,
                         icon,
                         expanded: true,
-                        showBrand: true,
                         onToggle: () => Navigator.of(drawerContext).pop(),
                         then: () => Navigator.of(drawerContext).pop(),
                       ),
@@ -406,10 +402,6 @@ class _AppShellState extends State<AppShell> {
                 expanded: settings.sidebarExpanded,
                 onToggle: () =>
                     settings.setSidebarExpanded(!settings.sidebarExpanded),
-                // A computer's title bar has Periscope's name, in the middle;
-                // a tablet or an unfolded foldable has none, so the sidebar
-                // carries it.
-                showBrand: !hasWindowFrame,
               ),
               Expanded(child: body),
             ],

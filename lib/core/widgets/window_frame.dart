@@ -7,7 +7,6 @@ import 'package:window_manager/window_manager.dart';
 import '../../l10n/l10n.dart';
 import '../platform/full_screen.dart';
 import '../theme/tokens.dart';
-import 'periscope_mark.dart';
 
 /// The height of [WindowFrame]'s bar.
 const double windowBarHeight = 34;
@@ -123,8 +122,6 @@ class _WindowBarState extends State<_WindowBar> with WindowListener {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const PeriscopeMark(size: 16),
-                  const SizedBox(width: Tk.s2),
                   Text(
                     'Periscope',
                     // Styled in full: the bar sits above the app's

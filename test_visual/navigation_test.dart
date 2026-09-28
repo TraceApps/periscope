@@ -44,14 +44,13 @@ void main() {
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
       expect(app(t).settings.sidebarExpanded, isTrue);
-      // A computer's title bar has the name, in the middle: the sidebar
-      // doesn't repeat it.
+      // Open, it carries Periscope's icon and name.
       expect(
         find.descendant(
           of: find.byType(NavSidebar),
           matching: find.text('Periscope'),
         ),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
         find.descendant(

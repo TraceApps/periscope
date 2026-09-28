@@ -35,7 +35,7 @@ class NavSidebar extends StatelessWidget {
   const NavSidebar({
     required this.expanded,
     required this.onToggle,
-    this.showBrand = true,
+
     required this.places,
     required this.selected,
     required this.onSelect,
@@ -50,10 +50,6 @@ class NavSidebar extends StatelessWidget {
 
   final bool expanded;
   final VoidCallback onToggle;
-
-  /// Periscope's mark and name at the top when open: where no title bar
-  /// has them (a phone's drawer, a tablet, an unfolded foldable).
-  final bool showBrand;
   final List<SidebarPlace> places;
   final int selected;
   final ValueChanged<int> onSelect;
@@ -103,23 +99,19 @@ class NavSidebar extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(18, 0, Tk.s2, 0),
                         child: Row(
                           children: <Widget>[
-                            if (showBrand) ...<Widget>[
-                              const PeriscopeMark(size: 28),
-                              const SizedBox(width: 10),
-                            ],
+                            const PeriscopeMark(size: 28),
+                            const SizedBox(width: 10),
                             Expanded(
-                              child: showBrand
-                                  ? Text(
-                                      'Periscope',
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      overflow: TextOverflow.clip,
-                                      style: t.titleLarge?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.3,
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
+                              child: Text(
+                                'Periscope',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.clip,
+                                style: t.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
                             ),
                             IconButton(
                               tooltip: l.navCollapse,
