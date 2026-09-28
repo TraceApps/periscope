@@ -40,6 +40,7 @@
 - A remote desktop's Num Lock or Caps Lock could flip on the first key typed after connecting.
 - A password or passphrase prompt could briefly use its text field after closing, which showed an error in debug builds.
 - A remote desktop that went to sleep or dropped off the network mid-session stayed open, frozen and looking connected, for up to a quarter of an hour, so connecting again brought back the frozen session instead of a new one. Sessions now notice within about half a minute and end, ready to reconnect or wake the machine.
+- Checking whether a Linux remote desktop was online made KDE announce "session started" on it, because its server (krdp) starts screen sharing for any connection, even one that never signs in. Periscope now pings those machines first and only knocks on the port when the ping goes unanswered.
 - Find Hosts started its network scan before it could read the saved hosts, which showed an error in debug builds.
 
 ### Security
