@@ -10,6 +10,7 @@ import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/launch_reveal.dart';
 import '../core/widgets/motion.dart';
+import '../core/widgets/window_frame.dart';
 import '../features/files/files_home.dart';
 import '../features/hosts/model/host.dart';
 import '../features/hosts/ui/hosts_screen.dart';
@@ -100,6 +101,16 @@ class _AppShellState extends State<AppShell> {
     _sidebarSources?.removeListener(_rebuild);
     _sessions?.removeListener(_onSessionsChanged);
     super.dispose();
+  }
+
+  /// Tells the title bar and the host list whether the sidebar, with
+  /// Periscope's name, is on screen, so the name shows once. After the
+  /// frame: they're elsewhere in the tree, and may not change mid-build.
+  void _showsBrand(bool showing) {
+    if (sidebarShowsBrand.value == showing) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => sidebarShowsBrand.value = showing,
+    );
   }
 
   /// Scrolling a list down puts the bottom bar away; up brings it back.
@@ -237,6 +248,10 @@ class _AppShellState extends State<AppShell> {
       ctrl(LogicalKeyboardKey.digit3): () => go(_sessionsIndex),
       ctrl(LogicalKeyboardKey.digit4): () => go(_settingsIndex),
       ctrl(LogicalKeyboardKey.slash): () => showKeyboardShortcuts(context),
+      ctrl(LogicalKeyboardKey.keyB): () {
+        final settings = AppScope.of(context).settings;
+        settings.setSidebarExpanded(!settings.sidebarExpanded);
+      },
     };
   }
 
@@ -255,6 +270,7 @@ class _AppShellState extends State<AppShell> {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
           final immersed = _index == _sessionsIndex && count > 0;
+          _showsBrand(false);
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : Tk.medium;
@@ -295,77 +311,57 @@ class _AppShellState extends State<AppShell> {
             (_) => FullScreen.instance.set(false),
           );
         }
-        if (fullScreen && inSessions) return Scaffold(body: body);
+        if (fullScreen && inSessions) {
+          _showsBrand(false);
+          return Scaffold(body: body);
+        }
         // A phone on its side is wide enough for the rail, but a session
         // there wants every pixel, as it gets upright.
-        if (inSessions && _isPhone(context)) return Scaffold(body: body);
+        if (inSessions && _isPhone(context)) {
+          _showsBrand(false);
+          return Scaffold(body: body);
+        }
 
         final settings = AppScope.of(context).settings;
         final sessions = AppScope.of(context).sessions;
+        _showsBrand(true);
         return Scaffold(
           body: Row(
             children: <Widget>[
-              if (settings.sidebarExpanded)
-                Sidebar(
-                  places: <SidebarPlace>[
-                    for (final d in _destinations)
-                      SidebarPlace(
-                        label: d.label(context.l10n),
-                        icon: ({required bool selected}) =>
-                            icon(d, selected: selected),
-                      ),
-                  ],
-                  selected: _index,
-                  onSelect: (i) => setState(() => _index = i),
-                  sessionsIndex: _sessionsIndex,
-                  sessions: sessions.sessions,
-                  selectedSession: _index == _sessionsIndex
-                      ? sessions.selectedId
-                      : null,
-                  onOpenSession: (s) {
-                    sessions.select(s.id);
-                    setState(() => _index = _sessionsIndex);
-                  },
-                  favorites: <Host>[
-                    for (final h in AppScope.of(context).hosts.hosts)
-                      if (h.favorite) h,
-                  ],
-                  // The host list connects it, as a launcher shortcut does:
-                  // waking it first where it's asleep, and so on.
-                  onConnect: (h) {
-                    setState(() => _index = _hostsIndex);
-                    HostRequests.instance.add(HostRequestKind.connect, h.id);
-                  },
-                  onCollapse: () => settings.setSidebarExpanded(false),
-                )
-              else
-                NavigationRail(
-                  selectedIndex: _index,
-                  onDestinationSelected: (i) => setState(() => _index = i),
-                  labelType: NavigationRailLabelType.all,
-                  groupAlignment: -0.9,
-                  leading: IconButton(
-                    tooltip: context.l10n.navExpand,
-                    icon: const Icon(Icons.menu_rounded),
-                    onPressed: () => settings.setSidebarExpanded(true),
-                  ),
-                  destinations: <NavigationRailDestination>[
-                    for (final d in _destinations)
-                      NavigationRailDestination(
-                        icon: icon(d, selected: false),
-                        selectedIcon: icon(d, selected: true),
-                        label: Text(d.label(context.l10n)),
-                        padding: const EdgeInsets.symmetric(vertical: Tk.s1),
-                      ),
-                  ],
-                ),
-              // Starts below the window's own title bar (and a status
-              // bar), rather than running up through its title.
-              Padding(
-                padding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top,
-                ),
-                child: const VerticalDivider(width: 1),
+              // Always there, as in Fathom: slim or opened out.
+              NavSidebar(
+                expanded: settings.sidebarExpanded,
+                onToggle: () =>
+                    settings.setSidebarExpanded(!settings.sidebarExpanded),
+                places: <SidebarPlace>[
+                  for (final d in _destinations)
+                    SidebarPlace(
+                      label: d.label(context.l10n),
+                      icon: ({required bool selected}) =>
+                          icon(d, selected: selected),
+                    ),
+                ],
+                selected: _index,
+                onSelect: (i) => setState(() => _index = i),
+                sessionsIndex: _sessionsIndex,
+                sessions: sessions.sessions,
+                selectedSession: _index == _sessionsIndex
+                    ? sessions.selectedId
+                    : null,
+                onOpenSession: (s) {
+                  sessions.select(s.id);
+                  setState(() => _index = _sessionsIndex);
+                },
+                favorites: <Host>[
+                  for (final h in AppScope.of(context).hosts.hosts)
+                    if (h.favorite) h,
+                ],
+                // The host list connects it, as a launcher shortcut does:
+                // waking it first where it's asleep, and so on.
+                onConnect: (h) {
+                  setState(() => _index = _hostsIndex);
+                  HostRequests.instance.add(HostRequestKind.connect, h.id);
+                },
               ),
               Expanded(child: body),
             ],

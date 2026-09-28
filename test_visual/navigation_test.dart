@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/app/app_shell.dart';
 import 'package:periscope/app/sidebar.dart';
+import 'package:periscope/core/widgets/window_frame.dart';
 
 import 'harness.dart';
 
@@ -35,13 +36,25 @@ void main() {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }
+      // Always there, slim; the brand in it rather than in the title bar,
+      // and the host list headed with its own name.
+      expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
+      expect(sidebarShowsBrand.value, isTrue);
+      expect(find.text('Hosts'), findsWidgets);
       await t.tap(find.byTooltip('Expand Sidebar'));
       await settle(t);
-      expect(find.byType(Sidebar), findsOneWidget);
+      expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
       expect(app(t).settings.sidebarExpanded, isTrue);
       expect(
         find.descendant(
-          of: find.byType(Sidebar),
+          of: find.byType(NavSidebar),
+          matching: find.text('Periscope'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavSidebar),
           matching: find.text('Office Desktop'),
         ),
         findsOneWidget,
@@ -52,8 +65,11 @@ void main() {
       );
       await t.tap(find.byTooltip('Collapse Sidebar'));
       await settle(t);
-      expect(find.byType(Sidebar), findsNothing);
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('shots/nav_slim_${device.name}.png'),
+      );
       await done(t);
     });
   }

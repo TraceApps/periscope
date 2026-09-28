@@ -3561,4 +3561,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navFavorites => 'Favorites';
+
+  @override
+  String get shortcutsSidebar => 'Open or close the sidebar';
 }

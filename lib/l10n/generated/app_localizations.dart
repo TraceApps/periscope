@@ -6009,6 +6009,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Favorites'**
   String get navFavorites;
+
+  /// No description provided for @shortcutsSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Open or close the sidebar'**
+  String get shortcutsSidebar;
 }
 
 class _AppLocalizationsDelegate

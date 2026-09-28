@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/tokens.dart';
+import '../core/widgets/periscope_mark.dart';
 import '../features/hosts/model/host.dart';
 import '../features/sessions/session_manager.dart';
 import '../l10n/l10n.dart';
 
-/// How wide the expanded sidebar is.
-const double sidebarWidth = 240;
+/// The sidebar's width, slim (icons) and opened out (icons and names).
+const double sidebarSlimWidth = 76;
+const double sidebarWideWidth = 240;
+
+/// How the sidebar opens and closes: quick, and easing to a stop.
+const Duration sidebarDuration = Duration(milliseconds: 240);
+const Curve sidebarCurve = Curves.easeOutCubic;
 
 /// One of the app's places, as the sidebar shows it.
 class SidebarPlace {
@@ -18,12 +24,17 @@ class SidebarPlace {
   final Widget Function({required bool selected}) icon;
 }
 
-/// The navigation on a computer or an unfolded foldable, opened out: the
-/// places with their names, and under them what's worth a click from
-/// anywhere: the sessions open now (straight to one) and favorite hosts
-/// (connect). Collapses back to the icon rail from its top button.
-class Sidebar extends StatelessWidget {
-  const Sidebar({
+/// The navigation on a computer or an unfolded foldable, always beside the
+/// app, as Fathom's is: slim with just the icons, or, from its top button
+/// (or Ctrl+B), opened out with their names, the sessions open now under
+/// Sessions, and favorite hosts to connect to. The width animates between
+/// the two and the page beside it follows, so opening it feels like a
+/// drawer rather than a jump; names are clipped, never wrapped, so they
+/// appear smoothly as it widens.
+class NavSidebar extends StatelessWidget {
+  const NavSidebar({
+    required this.expanded,
+    required this.onToggle,
     required this.places,
     required this.selected,
     required this.onSelect,
@@ -33,10 +44,11 @@ class Sidebar extends StatelessWidget {
     required this.onOpenSession,
     required this.favorites,
     required this.onConnect,
-    required this.onCollapse,
     super.key,
   });
 
+  final bool expanded;
+  final VoidCallback onToggle;
   final List<SidebarPlace> places;
   final int selected;
   final ValueChanged<int> onSelect;
@@ -50,86 +62,135 @@ class Sidebar extends StatelessWidget {
   final ValueChanged<OpenSession> onOpenSession;
   final List<Host> favorites;
   final ValueChanged<Host> onConnect;
-  final VoidCallback onCollapse;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    return SizedBox(
-      width: sidebarWidth,
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Tk.s2, Tk.s2, Tk.s2, Tk.s1),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: l.navCollapse,
-                  icon: const Icon(Icons.menu_open_rounded),
-                  onPressed: onCollapse,
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: motion ? sidebarDuration : Duration.zero,
+      curve: sidebarCurve,
+      width: expanded ? sidebarWideWidth : sidebarSlimWidth,
+      // What doesn't fit yet, mid-animation, is cut off rather than wrapped.
+      clipBehavior: Clip.hardEdge,
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: c.border)),
+      ),
+      // Laid out at the width it's heading for, and revealed or covered as
+      // the sidebar's edge moves, so nothing reflows mid-animation.
+      child: OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: expanded ? sidebarWideWidth : sidebarSlimWidth,
+        maxWidth: expanded ? sidebarWideWidth : sidebarSlimWidth,
+        child: Padding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Periscope's mark and name, and the button that closes it;
+              // slim, just the button.
+              SizedBox(
+                height: 60,
+                child: expanded
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, Tk.s2, 0),
+                        child: Row(
+                          children: <Widget>[
+                            const PeriscopeMark(size: 28),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Periscope',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.clip,
+                                style: t.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: l.navCollapse,
+                              icon: const Icon(Icons.menu_open_rounded),
+                              onPressed: onToggle,
+                            ),
+                          ],
+                        ),
+                      )
+                    : Center(
+                        child: IconButton(
+                          tooltip: l.navExpand,
+                          icon: const Icon(Icons.menu_rounded),
+                          onPressed: onToggle,
+                        ),
+                      ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, Tk.s4),
+                  children: <Widget>[
+                    for (final (i, p) in places.indexed) ...<Widget>[
+                      _NavTile(
+                        icon: p.icon(selected: i == selected),
+                        label: p.label,
+                        expanded: expanded,
+                        selected: i == selected && selectedSession == null,
+                        onTap: () => onSelect(i),
+                      ),
+                      // What's open, under Sessions: one click to any of them,
+                      // slim or not.
+                      if (i == sessionsIndex)
+                        for (final s in sessions)
+                          _NavTile(
+                            icon: Icon(_kindIcon(s.kind), size: 18),
+                            label: s.host.label,
+                            expanded: expanded,
+                            selected: s.id == selectedSession,
+                            small: true,
+                            onTap: () => onOpenSession(s),
+                          ),
+                    ],
+                    if (expanded && favorites.isNotEmpty) ...<Widget>[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Tk.s4,
+                          Tk.s5,
+                          Tk.s2,
+                          Tk.s2,
+                        ),
+                        child: Text(
+                          l.navFavorites.toUpperCase(),
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.clip,
+                          style: t.labelSmall?.copyWith(
+                            color: c.textFaint,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                      for (final h in favorites)
+                        _NavTile(
+                          icon: Icon(
+                            Icons.star_rounded,
+                            size: 18,
+                            color: c.accent,
+                          ),
+                          label: h.label,
+                          expanded: true,
+                          small: true,
+                          tooltip: l.shortcutConnect(h.label),
+                          onTap: () => onConnect(h),
+                        ),
+                    ],
+                  ],
                 ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Tk.s2, 0, Tk.s2, Tk.s4),
-                children: <Widget>[
-                  for (final (i, p) in places.indexed) ...<Widget>[
-                    _Item(
-                      icon: p.icon(selected: i == selected),
-                      label: p.label,
-                      selected: i == selected && selectedSession == null,
-                      strong: true,
-                      onTap: () => onSelect(i),
-                    ),
-                    // What's open, under Sessions: one click to any of them.
-                    if (i == sessionsIndex)
-                      for (final s in sessions)
-                        _Item(
-                          icon: Icon(_kindIcon(s.kind), size: 18),
-                          label: s.host.label,
-                          selected: s.id == selectedSession,
-                          indent: true,
-                          onTap: () => onOpenSession(s),
-                        ),
-                  ],
-                  if (favorites.isNotEmpty) ...<Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Tk.s3,
-                        Tk.s5,
-                        Tk.s3,
-                        Tk.s2,
-                      ),
-                      child: Text(
-                        l.navFavorites.toUpperCase(),
-                        style: t.labelSmall?.copyWith(
-                          color: c.textFaint,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    for (final h in favorites)
-                      _Item(
-                        icon: Icon(
-                          Icons.star_rounded,
-                          size: 18,
-                          color: c.accent,
-                        ),
-                        label: h.label,
-                        tooltip: l.shortcutConnect(h.label),
-                        onTap: () => onConnect(h),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -142,68 +203,117 @@ class Sidebar extends StatelessWidget {
   };
 }
 
-class _Item extends StatelessWidget {
-  const _Item({
+/// A place (or an open session, or a favorite) in the sidebar: a rounded
+/// pill, lit when selected and on hover; just the icon when slim, with its
+/// name as a tooltip.
+class _NavTile extends StatefulWidget {
+  const _NavTile({
     required this.icon,
     required this.label,
+    required this.expanded,
     required this.onTap,
     this.selected = false,
-    this.strong = false,
-    this.indent = false,
+    this.small = false,
     this.tooltip,
   });
 
   final Widget icon;
   final String label;
+  final bool expanded;
   final VoidCallback onTap;
   final bool selected;
 
-  /// A place, rather than something under one.
-  final bool strong;
-  final bool indent;
+  /// Something under a place, rather than a place.
+  final bool small;
   final String? tooltip;
+
+  @override
+  State<_NavTile> createState() => _NavTileState();
+}
+
+class _NavTileState extends State<_NavTile> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    final item = Padding(
-      padding: EdgeInsets.only(left: indent ? Tk.s5 : 0, bottom: 2),
-      child: Material(
-        color: selected ? c.accentMuted : Colors.transparent,
-        borderRadius: BorderRadius.circular(Tk.radius),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(Tk.radius),
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: Tk.s3,
-              vertical: strong ? 10 : 7,
+    final selected = widget.selected;
+    final fg = selected
+        ? c.accent
+        : _hover
+        ? c.textPrimary
+        : c.textSecondary;
+    final bg = selected
+        ? c.accentMuted
+        : _hover
+        ? c.textPrimary.withValues(alpha: 0.06)
+        : Colors.transparent;
+    final height = widget.small ? 38.0 : 48.0;
+    final tile = MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: widget.label,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            height: height,
+            margin: const EdgeInsets.only(bottom: 4),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(Tk.radiusLg),
             ),
-            child: Row(
-              children: <Widget>[
-                IconTheme.merge(
-                  data: IconThemeData(
-                    color: selected ? c.accent : c.textSecondary,
-                  ),
-                  child: icon,
-                ),
-                const SizedBox(width: Tk.s3),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: (strong ? t.titleSmall : t.bodyMedium)?.copyWith(
-                      color: selected ? c.textPrimary : null,
+            child: widget.expanded
+                ? Row(
+                    children: <Widget>[
+                      SizedBox(width: widget.small ? 22 : 16),
+                      IconTheme.merge(
+                        data: IconThemeData(color: fg, size: 22),
+                        child: widget.icon,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.clip,
+                          style: (widget.small ? t.bodyMedium : t.titleSmall)
+                              ?.copyWith(
+                                color: fg,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Center(
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: fg, size: 22),
+                      child: widget.icon,
                     ),
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
     );
-    return tooltip == null ? item : Tooltip(message: tooltip, child: item);
+    // Slim, the name shows on hover; opened out, it's already there.
+    final tip = widget.tooltip ?? (widget.expanded ? null : widget.label);
+    return tip == null
+        ? tile
+        : Tooltip(
+            message: tip,
+            waitDuration: const Duration(milliseconds: 400),
+            child: tile,
+          );
   }
 }

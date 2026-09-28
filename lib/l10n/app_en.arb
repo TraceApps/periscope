@@ -1681,5 +1681,6 @@
   "settingsKeyboard": "Keyboard",
   "navCollapse": "Collapse Sidebar",
   "navExpand": "Expand Sidebar",
-  "navFavorites": "Favorites"
+  "navFavorites": "Favorites",
+  "shortcutsSidebar": "Open or close the sidebar"
 }

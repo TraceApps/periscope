@@ -40,7 +40,7 @@ void main() {
         device: device,
       );
       // Settings, from the rail.
-      await tester.tap(find.text('Settings').first);
+      await tester.tap(_settings());
       await tester.pumpAndSettle();
       for (final section in sections) {
         await tester.tap(find.text(section).first);
@@ -69,17 +69,17 @@ void main() {
           : find.byType(TabBar),
     ],
     'keys': <Finder Function()>[
-      () => find.text('Settings').first,
+      () => _settings(),
       () => find.text('Security').first,
       () => find.text('SSH Keys').last,
     ],
     'trusted': <Finder Function()>[
-      () => find.text('Settings').first,
+      () => _settings(),
       () => find.text('Security').first,
       () => find.text('Trusted Servers').last,
     ],
     'diagnostics': <Finder Function()>[
-      () => find.text('Settings').first,
+      () => _settings(),
       () => find.text('About').first,
       () => find.text('Diagnostics').last,
     ],
@@ -128,3 +128,9 @@ void main() {
     }
   }
 }
+
+/// Settings in the navigation: a slim sidebar names it in a tooltip, a
+/// phone's bottom bar in its label.
+Finder _settings() => find.byTooltip('Settings').evaluate().isNotEmpty
+    ? find.byTooltip('Settings').first
+    : find.text('Settings').first;
