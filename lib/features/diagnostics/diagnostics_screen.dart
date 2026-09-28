@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/diagnostics.dart';
 import '../../core/platform/save_file.dart';
 import '../../core/theme/tokens.dart';
@@ -39,24 +39,13 @@ class DiagnosticsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l.diagnosticsTitle)),
       body: ListenableBuilder(
         listenable: settings,
-        builder: (context, _) => ListView(
-          // Readable lines on a tablet or an unfolded foldable.
-          padding: EdgeInsets.symmetric(
-            horizontal: math.max(
-              Tk.s4,
-              (MediaQuery.sizeOf(context).width - 720) / 2,
-            ),
-            vertical: Tk.s4,
+        builder: (context, _) => AdaptivePage(
+          intro: Text(
+            l.diagnosticsIntro,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: c.textSecondary),
           ),
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s4),
-              child: Text(
-                l.diagnosticsIntro,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: c.textSecondary),
-              ),
-            ),
             SettingsGroup(
               footer: l.diagnosticsPrivacy,
               children: <Widget>[

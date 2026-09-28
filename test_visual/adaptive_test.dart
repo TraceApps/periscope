@@ -55,4 +55,76 @@ void main() {
       await done(tester);
     });
   }
+
+  // The other pages: pushed over the app, each at every size.
+  final pages = <String, List<Finder Function()>>{
+    'wake': <Finder Function()>[() => find.byTooltip('Wake-on-LAN')],
+    // A phone keeps it in the header's menu.
+    'find': <Finder Function()>[
+      () => find.byTooltip('Find Hosts').evaluate().isNotEmpty
+          ? find.byTooltip('Find Hosts')
+          : find.byIcon(Icons.more_vert).first,
+      () => find.text('Find Hosts').evaluate().isNotEmpty
+          ? find.text('Find Hosts').last
+          : find.byType(TabBar),
+    ],
+    'keys': <Finder Function()>[
+      () => find.text('Settings').first,
+      () => find.text('Security').first,
+      () => find.text('SSH Keys').last,
+    ],
+    'trusted': <Finder Function()>[
+      () => find.text('Settings').first,
+      () => find.text('Security').first,
+      () => find.text('Trusted Servers').last,
+    ],
+    'diagnostics': <Finder Function()>[
+      () => find.text('Settings').first,
+      () => find.text('About').first,
+      () => find.text('Diagnostics').last,
+    ],
+    'files': <Finder Function()>[() => find.text('Files').first],
+  };
+  for (final device in <Device>[
+    Device.phone,
+    Device.fold,
+    Device.wide,
+    Device.uhd,
+  ]) {
+    for (final MapEntry(key: page, value: taps) in pages.entries) {
+      // A phone reaches Settings' own pages through pages of their own,
+      // one column as ever; the wider sizes are the ones that change.
+      final throughSettings = taps.length > 1 && page != 'find';
+      if (device == Device.phone && throughSettings) continue;
+      testWidgets('$page ${device.name}', (tester) async {
+        final scope = (await tester.runAsync(seededScope))!;
+        await shot(
+          tester,
+          'adaptive_base',
+          const AppShell(),
+          scope: scope,
+          device: device,
+        );
+        for (final tap in taps) {
+          final target = tap();
+          await tester.ensureVisible(target);
+          await tester.pump();
+          await tester.tap(target);
+          // Pages that load from disk need real time, not the test's clock.
+          await tester.pump();
+          for (var i = 0; i < 6; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 200)),
+            );
+            await tester.pump(const Duration(milliseconds: 400));
+          }
+        }
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('shots/adaptive_${page}_${device.name}.png'),
+        );
+        await done(tester);
+      });
+    }
+  }
 }

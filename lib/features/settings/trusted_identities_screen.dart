@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
@@ -98,33 +99,21 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
       appBar: AppBar(title: Text(context.l10n.settingsTrustedServers)),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
-          : Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    Tk.s4,
-                    Tk.s3,
-                    Tk.s4,
-                    Tk.s7,
-                  ),
-                  children: <Widget>[
-                    _group(
-                      context.l10n.trustedSshKeys,
-                      Icons.terminal_rounded,
-                      _ssh,
-                      hex: false,
-                    ),
-                    _group(
-                      context.l10n.trustedRdpCerts,
-                      Icons.desktop_windows_outlined,
-                      _rdp,
-                      hex: true,
-                    ),
-                  ],
+          : AdaptivePage(
+              children: <Widget>[
+                _group(
+                  context.l10n.trustedSshKeys,
+                  Icons.terminal_rounded,
+                  _ssh,
+                  hex: false,
                 ),
-              ),
+                _group(
+                  context.l10n.trustedRdpCerts,
+                  Icons.desktop_windows_outlined,
+                  _rdp,
+                  hex: true,
+                ),
+              ],
             ),
     );
   }

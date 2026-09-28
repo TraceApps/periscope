@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../files/downloads.dart';
@@ -32,20 +33,18 @@ class TunnelsScreen extends StatelessWidget {
           ),
           body: host.forwards.isEmpty
               ? const _Empty()
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s4, 96),
+              // The cards side by side on a wide window, clear of the
+              // floating button at the end.
+              : AdaptivePage(
+                  runSpacing: Tk.s3,
+                  bottomPadding: 96,
+                  footer: Text(
+                    context.l10n.tunnelsIntro,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   children: <Widget>[
-                    for (final f in host.forwards) ...<Widget>[
+                    for (final f in host.forwards)
                       _ForwardCard(host: host, forward: f),
-                      const SizedBox(height: Tk.s3),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.only(top: Tk.s2),
-                      child: Text(
-                        context.l10n.tunnelsIntro,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
                   ],
                 ),
         );

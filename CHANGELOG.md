@@ -22,6 +22,7 @@
 ### Changed
 
 - **View menu on the host list:** Grid, List, the new **Compact** (one line per host) or Automatic, and previews and groups on or off, right beside Sort. **Show Groups** off gives one flat list. On a computer, drag a host onto a group's heading to move it there. The Compact Layout setting is now called Tight Spacing, which is what it does.
+- **Wide windows everywhere:** Settings, Wake-on-LAN, SSH Keys, Trusted Servers, Port Forwards, Diagnostics, Updates, Files and Find Hosts lay their groups and cards out side by side in as many columns as fit (one on a phone, two or three on a monitor, more at 4K), instead of one column in the middle or rows stretched edge to edge. On a book-style foldable, Settings' list ends on the hinge. Touch and Input is now two groups, Touch and Keyboard.
 - On a wide window, the host list uses the whole width in every view, rather than staying in a narrow strip in the middle: more columns of cards, list rows side by side, and a Compact line with room for what each host runs, its tags and when it was last used.
 - **Periscope's own title bar on Windows and Linux:** a slim, see-through bar with Periscope's name at the left and minimize, maximize and close at the right, in place of the system's (on Linux, a bar with only a close button). Drag it to move the window, and double-click to maximize.
 - On Linux, Periscope's app ID is now app.periscope.remote, as on Android. Hosts, settings, saved passwords and keys come across on first launch, and nothing under the old ID is removed.
@@ -35,6 +36,7 @@
 - Leaving a remote desktop with the keyboard (Alt+Tab to another window, switching tabs) left keys such as Alt held down on the remote. They're let go of now.
 - A remote desktop's Num Lock or Caps Lock could flip on the first key typed after connecting.
 - A password or passphrase prompt could briefly use its text field after closing, which showed an error in debug builds.
+- Find Hosts started its network scan before it could read the saved hosts, which showed an error in debug builds.
 
 ### Security
 

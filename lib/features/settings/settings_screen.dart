@@ -591,7 +591,7 @@ class _SectionBody extends StatelessWidget {
                   _Section.backup => const BackupSettings(),
                   _Section.updates => const UpdatesPanel(),
                   _ => BalancedColumns(
-                    minColumnWidth: settingsColumnWidth,
+                    minColumnWidth: pageColumnWidth,
                     runSpacing: 0,
                     children: switch (section) {
                       _Section.appearance => _appearance(context, settings),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
@@ -24,7 +25,14 @@ class DiscoveryScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.l10n.discoveryTitle),
+          // Half the width each on a phone; beside each other at the start
+          // on a wide window, rather than a screen apart.
           bottom: TabBar(
+            isScrollable:
+                MediaQuery.sizeOf(context).width >= Breakpoints.medium,
+            tabAlignment: MediaQuery.sizeOf(context).width >= Breakpoints.medium
+                ? TabAlignment.start
+                : TabAlignment.fill,
             tabs: <Widget>[
               Tab(text: context.l10n.discoveryThisNetwork),
               const Tab(text: 'Tailscale'),
@@ -109,7 +117,11 @@ class _NetworkTabState extends State<_NetworkTab>
   @override
   void initState() {
     super.initState();
-    unawaited(_scan());
+    // After the first frame: the scan reads the saved hosts from the app,
+    // which initState may not.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_scan());
+    });
   }
 
   Future<void> _scan() async {
@@ -189,16 +201,22 @@ class _NetworkTabState extends State<_NetworkTab>
                     ),
                   ),
                 )
-              : ListView.separated(
+              // Side by side on a wide window.
+              : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
                     Tk.s4,
                     Tk.s1,
-                    Tk.s4,
+                    Tk.s5,
                     Tk.s6,
                   ),
-                  itemCount: found.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: Tk.s2),
-                  itemBuilder: (context, i) => _FoundTile(host: found[i]),
+                  child: BalancedColumns(
+                    minColumnWidth: 420,
+                    spacing: Tk.s3,
+                    runSpacing: Tk.s2,
+                    children: <Widget>[
+                      for (final h in found) _FoundTile(host: h),
+                    ],
+                  ),
                 ),
         ),
       ],
@@ -375,37 +393,44 @@ class _TailscaleTabState extends State<_TailscaleTab>
 
     final devices = _devices;
     if (devices == null) {
-      return ListView(
-        padding: const EdgeInsets.all(Tk.s5),
-        children: <Widget>[
-          Text(context.l10n.discoveryTailnetTitle, style: t.titleMedium),
-          const SizedBox(height: Tk.s2),
-          Text(
-            Platform.isAndroid || Platform.isIOS
-                ? context.l10n.discoveryTailnetMobile
-                : context.l10n.discoveryTailnetDesktop,
-            style: t.bodyMedium?.copyWith(color: c.textSecondary),
+      // A form: a readable width however wide the window.
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.all(Tk.s5),
+            children: <Widget>[
+              Text(context.l10n.discoveryTailnetTitle, style: t.titleMedium),
+              const SizedBox(height: Tk.s2),
+              Text(
+                Platform.isAndroid || Platform.isIOS
+                    ? context.l10n.discoveryTailnetMobile
+                    : context.l10n.discoveryTailnetDesktop,
+                style: t.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(height: Tk.s4),
+              PasswordField(
+                controller: _token,
+                labelText: context.l10n.discoveryToken,
+                hintText: 'tskey-api-...',
+                onSubmitted: (v) => _fetch(v, save: true),
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: Tk.s2),
+                Text(_error!, style: t.bodySmall?.copyWith(color: c.danger)),
+              ],
+              const SizedBox(height: Tk.s3),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: () => _fetch(_token.text, save: true),
+                  child: Text(context.l10n.discoveryLoad),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: Tk.s4),
-          PasswordField(
-            controller: _token,
-            labelText: context.l10n.discoveryToken,
-            hintText: 'tskey-api-...',
-            onSubmitted: (v) => _fetch(v, save: true),
-          ),
-          if (_error != null) ...<Widget>[
-            const SizedBox(height: Tk.s2),
-            Text(_error!, style: t.bodySmall?.copyWith(color: c.danger)),
-          ],
-          const SizedBox(height: Tk.s3),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: () => _fetch(_token.text, save: true),
-              child: Text(context.l10n.discoveryLoad),
-            ),
-          ),
-        ],
+        ),
       );
     }
 
@@ -435,47 +460,60 @@ class _TailscaleTabState extends State<_TailscaleTab>
             child: Text(_error!, style: t.bodySmall?.copyWith(color: c.danger)),
           ),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s1, Tk.s4, Tk.s6),
-            itemCount: devices.length,
-            separatorBuilder: (_, _) => const SizedBox(height: Tk.s2),
-            itemBuilder: (context, i) {
-              final d = devices[i];
-              final protocol = d.likelyProtocol;
-              final added = _alreadyAdded(context, d.address, protocol);
-              return Card(
-                child: ListTile(
-                  leading: Icon(
-                    Icons.circle,
-                    size: 10,
-                    color: d.online ? c.reachable : c.textFaint,
-                  ),
-                  title: Text(d.name),
-                  subtitle: Text(
-                    '${d.address}  ·  ${d.os.isEmpty ? 'unknown' : d.os}',
-                    style: monoStyle(context, size: 11.5, color: c.textFaint),
-                  ),
-                  trailing: added
-                      ? Chip(
-                          avatar: const Icon(Icons.check, size: 16),
-                          label: Text(context.l10n.discoveryAdded),
-                        )
-                      : ActionChip(
-                          avatar: const Icon(Icons.add, size: 16),
-                          label: Text(
-                            context.l10n.discoveryAdd(protocol.label),
+          // Side by side on a wide window.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s1, Tk.s5, Tk.s6),
+            child: BalancedColumns(
+              minColumnWidth: 420,
+              spacing: Tk.s3,
+              runSpacing: Tk.s2,
+              children: <Widget>[
+                for (var i = 0; i < devices.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final d = devices[i];
+                      final protocol = d.likelyProtocol;
+                      final added = _alreadyAdded(context, d.address, protocol);
+                      return Card(
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.circle,
+                            size: 10,
+                            color: d.online ? c.reachable : c.textFaint,
                           ),
-                          onPressed: () => _add(
-                            context,
-                            label: d.name,
-                            address: d.address,
-                            protocol: protocol,
-                            port: protocol.defaultPort,
+                          title: Text(d.name),
+                          subtitle: Text(
+                            '${d.address}  ·  ${d.os.isEmpty ? 'unknown' : d.os}',
+                            style: monoStyle(
+                              context,
+                              size: 11.5,
+                              color: c.textFaint,
+                            ),
                           ),
+                          trailing: added
+                              ? Chip(
+                                  avatar: const Icon(Icons.check, size: 16),
+                                  label: Text(context.l10n.discoveryAdded),
+                                )
+                              : ActionChip(
+                                  avatar: const Icon(Icons.add, size: 16),
+                                  label: Text(
+                                    context.l10n.discoveryAdd(protocol.label),
+                                  ),
+                                  onPressed: () => _add(
+                                    context,
+                                    label: d.name,
+                                    address: d.address,
+                                    protocol: protocol,
+                                    port: protocol.defaultPort,
+                                  ),
+                                ),
                         ),
-                ),
-              );
-            },
+                      );
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ],

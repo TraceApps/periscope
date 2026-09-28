@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
@@ -56,11 +57,17 @@ class FilesHome extends StatelessWidget {
               .toList();
           final list = machines(hosts);
           if (list.isEmpty) return const _Empty();
-          return ListView(
-            padding: const EdgeInsets.symmetric(vertical: Tk.s2),
+          // Machines in columns on a wide window, each heading across them.
+          return AdaptivePage(
+            minColumnWidth: 360,
+            footer: Text(
+              l.filesHomeFooter,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: PsColors.of(context).textFaint),
+            ),
             children: <Widget>[
               if (open.isNotEmpty) ...<Widget>[
-                _Header(l.filesHomeOpen),
+                FullWidth(child: _Header(l.filesHomeOpen)),
                 for (final s in open)
                   _MachineTile(
                     host: s.host,
@@ -69,9 +76,8 @@ class FilesHome extends StatelessWidget {
                     // open() brings the existing tab forward, and the view with it.
                     onTap: () => scope.sessions.open(s.host, SessionKind.files),
                   ),
-                const SizedBox(height: Tk.s2),
               ],
-              _Header(l.filesHomeMachines),
+              FullWidth(child: _Header(l.filesHomeMachines)),
               for (final h in list)
                 _MachineTile(
                   host: h,
@@ -83,14 +89,6 @@ class FilesHome extends StatelessWidget {
                     SessionKind.files,
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s4),
-                child: Text(
-                  l.filesHomeFooter,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: PsColors.of(context).textFaint),
-                ),
-              ),
             ],
           );
         },

@@ -33,7 +33,7 @@ class BackupSettings extends StatelessWidget {
     final sshConfig = sshConfigFile() != null;
     // Its groups side by side on a wide window, as every settings page.
     return BalancedColumns(
-      minColumnWidth: settingsColumnWidth,
+      minColumnWidth: pageColumnWidth,
       runSpacing: 0,
       children: <Widget>[
         SettingsGroup(

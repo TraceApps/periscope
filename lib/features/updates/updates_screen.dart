@@ -20,14 +20,12 @@ class UpdatesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.updatesTitle)),
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s7),
-            children: const <Widget>[UpdatesPanel()],
-          ),
+      // The panel lays its groups out in columns itself.
+      body: const Align(
+        alignment: Alignment.topLeft,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s5, Tk.s7),
+          child: UpdatesPanel(),
         ),
       ),
     );
@@ -60,7 +58,7 @@ class UpdatesPanel extends StatelessWidget {
     final checking = updates.state == UpdateCheckState.checking;
     // Its groups side by side on a wide window, as every settings page.
     return BalancedColumns(
-      minColumnWidth: settingsColumnWidth,
+      minColumnWidth: pageColumnWidth,
       runSpacing: 0,
       children: <Widget>[
         SettingsGroup(

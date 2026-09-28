@@ -15,6 +15,11 @@ abstract final class Breakpoints {
   static const double large = 1200;
 }
 
+/// The narrowest a column of a page gets before the page goes back to one:
+/// a settings row's title, a line of its explanation and its control side
+/// by side, or a card of the same.
+const double pageColumnWidth = 460;
+
 /// Where a book-style foldable folds, as a distance from the left of the
 /// window, when it's folding vertically; null on anything else. Two panes
 /// split there rather than putting content across the crease.
@@ -36,7 +41,7 @@ double? verticalHingeX(BuildContext context) {
 class BalancedColumns extends MultiChildRenderObjectWidget {
   const BalancedColumns({
     required super.children,
-    this.minColumnWidth = 460,
+    this.minColumnWidth = pageColumnWidth,
     this.maxColumns = 4,
     this.spacing = Tk.s5,
     this.runSpacing = Tk.s5,
@@ -53,7 +58,7 @@ class BalancedColumns extends MultiChildRenderObjectWidget {
   /// How many columns [width] fits.
   static int columnsFor(
     double width, {
-    double minColumnWidth = 460,
+    double minColumnWidth = pageColumnWidth,
     int maxColumns = 4,
     double spacing = Tk.s5,
   }) => ((width + spacing) / (minColumnWidth + spacing)).floor().clamp(
@@ -243,4 +248,74 @@ double listPaneWidth(
   final atHinge = hinge - left;
   if (atHinge < min || available - atHinge < minDetail) return preferred;
   return atHinge;
+}
+
+/// A page of blocks (settings groups, cards) under an optional [intro], that
+/// uses the width it gets: one column on a phone, and on a wider window the
+/// blocks side by side in [BalancedColumns], so a big screen shows more at
+/// once rather than one column lost in the middle or rows stretched from
+/// edge to edge. The intro, a paragraph, keeps a readable line length.
+class AdaptivePage extends StatelessWidget {
+  const AdaptivePage({
+    required this.children,
+    this.intro,
+    this.footer,
+    this.minColumnWidth = pageColumnWidth,
+    this.runSpacing = 0,
+    this.bottomPadding = Tk.s7,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final Widget? intro;
+
+  /// Below every column, the width of the page.
+  final Widget? footer;
+  final double minColumnWidth;
+
+  /// Between blocks in a column; settings groups space themselves.
+  final double runSpacing;
+
+  /// Room at the end, as for a floating button.
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s5, bottomPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (intro case final intro?) ...<Widget>[
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: intro,
+                ),
+              ),
+              const SizedBox(height: Tk.s4),
+            ],
+            BalancedColumns(
+              minColumnWidth: minColumnWidth,
+              runSpacing: runSpacing,
+              children: children,
+            ),
+            if (footer case final footer?) ...<Widget>[
+              const SizedBox(height: Tk.s3),
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: footer,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

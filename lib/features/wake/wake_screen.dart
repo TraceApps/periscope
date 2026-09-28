@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
@@ -49,69 +50,61 @@ class _WakeScreenState extends State<WakeScreen> {
           final hosts = scope.hosts.hosts;
           final ready = hosts.where((h) => h.canWake).toList();
           final notSetUp = hosts.where((h) => !h.canWake).toList();
-          return Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s7),
-                children: <Widget>[
-                  Text(
-                    l.wakeScreenIntro,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: Tk.s4),
-                  if (ready.isNotEmpty)
-                    SettingsGroup(
-                      title: l.wakeReady,
-                      children: <Widget>[
-                        for (final h in ready) _readyRow(context, h),
-                      ],
-                    ),
-                  if (notSetUp.isNotEmpty)
-                    SettingsGroup(
-                      title: l.wakeNotSetUp,
-                      children: <Widget>[
-                        for (final h in notSetUp)
-                          SettingsRow(
-                            icon: Icons.bolt_outlined,
-                            title: h.label,
-                            subtitle: h.endpoint,
-                            trailing: TextButton(
-                              onPressed: () => widget.onSetUp(h),
-                              child: Text(l.wakeAddMac),
-                            ),
-                          ),
-                      ],
-                    ),
-                  SettingsGroup(
-                    title: l.wakeFindTitle,
-                    children: <Widget>[
-                      for (final line in <String>[
-                        l.wakeFindAuto,
-                        l.wakeFindWindows,
-                        l.wakeFindLinux,
-                        l.wakeFindMac,
-                        l.wakeFindFirmware,
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            Tk.s4,
-                            Tk.s3,
-                            Tk.s4,
-                            Tk.s1,
-                          ),
-                          child: Text(
-                            line,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
+          return AdaptivePage(
+            intro: Text(
+              l.wakeScreenIntro,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            children: <Widget>[
+              if (ready.isNotEmpty)
+                SettingsGroup(
+                  title: l.wakeReady,
+                  children: <Widget>[
+                    for (final h in ready) _readyRow(context, h),
+                  ],
+                ),
+              if (notSetUp.isNotEmpty)
+                SettingsGroup(
+                  title: l.wakeNotSetUp,
+                  children: <Widget>[
+                    for (final h in notSetUp)
+                      SettingsRow(
+                        icon: Icons.bolt_outlined,
+                        title: h.label,
+                        subtitle: h.endpoint,
+                        trailing: TextButton(
+                          onPressed: () => widget.onSetUp(h),
+                          child: Text(l.wakeAddMac),
                         ),
-                      const SizedBox(height: Tk.s3),
-                    ],
-                  ),
+                      ),
+                  ],
+                ),
+              SettingsGroup(
+                title: l.wakeFindTitle,
+                children: <Widget>[
+                  for (final line in <String>[
+                    l.wakeFindAuto,
+                    l.wakeFindWindows,
+                    l.wakeFindLinux,
+                    l.wakeFindMac,
+                    l.wakeFindFirmware,
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Tk.s4,
+                        Tk.s3,
+                        Tk.s4,
+                        Tk.s1,
+                      ),
+                      child: Text(
+                        line,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  const SizedBox(height: Tk.s3),
                 ],
               ),
-            ),
+            ],
           );
         },
       ),

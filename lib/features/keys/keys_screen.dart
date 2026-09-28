@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
@@ -29,21 +30,18 @@ class KeysScreen extends StatelessWidget {
         listenable: store,
         builder: (context, _) {
           final keys = store.keys;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s4, Tk.s6),
+          // The cards side by side on a wide window.
+          return AdaptivePage(
+            intro: _Actions(
+              onGenerate: () => _generate(context),
+              onImport: () => _import(context),
+            ),
+            runSpacing: Tk.s3,
             children: <Widget>[
-              _Actions(
-                onGenerate: () => _generate(context),
-                onImport: () => _import(context),
-              ),
-              const SizedBox(height: Tk.s4),
               if (keys.isEmpty)
-                const _Empty()
+                const FullWidth(child: _Empty())
               else
-                for (final key in keys) ...<Widget>[
-                  _KeyCard(sshKey: key),
-                  const SizedBox(height: Tk.s3),
-                ],
+                for (final key in keys) _KeyCard(sshKey: key),
             ],
           );
         },
