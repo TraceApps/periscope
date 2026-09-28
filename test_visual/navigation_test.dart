@@ -36,15 +36,16 @@ void main() {
         final h = hosts.hosts.firstWhere((h) => h.label == label);
         await t.runAsync(() => hosts.update(h.copyWith(favorite: true)));
       }
-      // Always there, slim; the brand in it rather than in the title bar,
-      // and the host list headed with its own name.
+      // Always there, slim; the name stays in the title bar until the
+      // sidebar opens, and the host list is headed with its own name.
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
-      expect(sidebarShowsBrand.value, isTrue);
+      expect(sidebarShowsBrand.value, isFalse);
       expect(find.text('Hosts'), findsWidgets);
       await t.tap(find.byTooltip('Expand Sidebar'));
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarWideWidth);
       expect(app(t).settings.sidebarExpanded, isTrue);
+      expect(sidebarShowsBrand.value, isTrue);
       expect(
         find.descendant(
           of: find.byType(NavSidebar),
@@ -66,6 +67,7 @@ void main() {
       await t.tap(find.byTooltip('Collapse Sidebar'));
       await settle(t);
       expect(t.getSize(find.byType(NavSidebar)).width, sidebarSlimWidth);
+      expect(sidebarShowsBrand.value, isFalse);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('shots/nav_slim_${device.name}.png'),

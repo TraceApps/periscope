@@ -405,7 +405,9 @@ class _AppShellState extends State<AppShell> {
         }
 
         final settings = AppScope.of(context).settings;
-        _showsBrand(true);
+        // The name is in the sidebar only when it's open; slim, the title
+        // bar keeps it.
+        _showsBrand(settings.sidebarExpanded);
         _hasDrawer(false);
         return Scaffold(
           body: Row(

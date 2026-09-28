@@ -25,7 +25,6 @@ import 'host_editor.dart';
 import '../../power/power_sheet.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/widgets/periscope_mark.dart';
-import '../../../core/widgets/window_frame.dart';
 import '../../../core/widgets/motion.dart';
 import 'host_card.dart';
 import 'status_dot.dart';
@@ -1237,98 +1236,91 @@ class _Header extends StatelessWidget {
             if (!probing && asleep > 0) context.l10n.hostsAsleepCount(asleep),
           ].join(' · ');
 
-    // Periscope's mark and name, unless the sidebar beside it has them:
-    // then the page's own name.
-    return ValueListenableBuilder<bool>(
-      valueListenable: sidebarShowsBrand,
-      builder: (context, brandElsewhere, _) => Row(
-        children: <Widget>[
-          // The menu (a phone's drawer), as on every main screen.
-          const ShellMenuButton(),
-          if (!brandElsewhere) ...<Widget>[
-            PeriscopeMark(size: wide ? 40 : 34),
-            const SizedBox(width: Tk.s3),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  brandElsewhere ? l.navHosts : 'Periscope',
-                  style: (wide ? t.headlineMedium : t.headlineSmall),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  summary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodySmall?.copyWith(color: c.textSecondary),
-                ),
-              ],
-            ),
+    // The page's own name, as every page has: Periscope's is in the
+    // sidebar (or a phone's drawer), and the title bar when that's slim.
+    return Row(
+      children: <Widget>[
+        // The menu (a phone's drawer), as on every main screen.
+        const ShellMenuButton(),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l.navHosts,
+                style: (wide ? t.headlineMedium : t.headlineSmall),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                summary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall?.copyWith(color: c.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: l.wakeScreenTitle,
+          onPressed: onWake,
+          icon: const Icon(Icons.bolt_outlined),
+        ),
+        // A phone has pull to refresh and little room, so the rest waits in
+        // a menu there; a wide window shows it all.
+        if (wide) ...<Widget>[
+          IconButton(
+            tooltip: l.hostsFind,
+            onPressed: onFind,
+            icon: const Icon(Icons.radar),
           ),
           IconButton(
-            tooltip: l.wakeScreenTitle,
-            onPressed: onWake,
-            icon: const Icon(Icons.bolt_outlined),
+            tooltip: l.hostsRecheckAll,
+            onPressed: probing ? null : onRefresh,
+            icon: probing
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: c.textSecondary,
+                    ),
+                  )
+                : const Icon(Icons.refresh),
           ),
-          // A phone has pull to refresh and little room, so the rest waits in
-          // a menu there; a wide window shows it all.
-          if (wide) ...<Widget>[
-            IconButton(
-              tooltip: l.hostsFind,
-              onPressed: onFind,
-              icon: const Icon(Icons.radar),
-            ),
-            IconButton(
-              tooltip: l.hostsRecheckAll,
-              onPressed: probing ? null : onRefresh,
-              icon: probing
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: c.textSecondary,
-                      ),
-                    )
-                  : const Icon(Icons.refresh),
-            ),
-          ] else
-            PopupMenuButton<VoidCallback>(
-              tooltip: l.commonMore,
-              icon: const Icon(Icons.more_vert),
-              onSelected: (action) => action(),
-              itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
-                _headerItem(onFind, Icons.radar, l.hostsFind),
-                _headerItem(
-                  onImport,
-                  Icons.move_to_inbox_outlined,
-                  l.hostsEmptyImport,
-                ),
-                if (!probing)
-                  _headerItem(onRefresh, Icons.refresh, l.hostsRecheckAll),
-              ],
-            ),
-          const SizedBox(width: Tk.s2),
-          if (wide)
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(context.l10n.hostsAdd),
-            )
-          else
-            IconButton.filled(
-              tooltip: context.l10n.hostsAdd,
-              onPressed: onAdd,
-              style: IconButton.styleFrom(
-                backgroundColor: c.accent,
-                foregroundColor: c.onAccent,
+        ] else
+          PopupMenuButton<VoidCallback>(
+            tooltip: l.commonMore,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+              _headerItem(onFind, Icons.radar, l.hostsFind),
+              _headerItem(
+                onImport,
+                Icons.move_to_inbox_outlined,
+                l.hostsEmptyImport,
               ),
-              icon: const Icon(Icons.add),
+              if (!probing)
+                _headerItem(onRefresh, Icons.refresh, l.hostsRecheckAll),
+            ],
+          ),
+        const SizedBox(width: Tk.s2),
+        if (wide)
+          FilledButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(context.l10n.hostsAdd),
+          )
+        else
+          IconButton.filled(
+            tooltip: context.l10n.hostsAdd,
+            onPressed: onAdd,
+            style: IconButton.styleFrom(
+              backgroundColor: c.accent,
+              foregroundColor: c.onAccent,
             ),
-        ],
-      ),
+            icon: const Icon(Icons.add),
+          ),
+      ],
     );
   }
 }

@@ -9,9 +9,9 @@ import '../platform/full_screen.dart';
 import '../theme/tokens.dart';
 import 'periscope_mark.dart';
 
-/// Whether the app's sidebar is on screen, carrying Periscope's mark and
-/// name: then the title bar leaves them out, and the host list's heading
-/// names the page instead, so the name appears once. Set by the app shell.
+/// Whether the app's sidebar is open on screen, carrying Periscope's mark
+/// and name: then the title bar leaves them out, so the name appears once.
+/// Set by the app shell.
 final ValueNotifier<bool> sidebarShowsBrand = ValueNotifier<bool>(false);
 
 /// The height of [WindowFrame]'s bar.
