@@ -5,6 +5,7 @@
 #   tool/build_appimage.sh                  # flutter build + package
 #   SKIP_BUILD=1 tool/build_appimage.sh     # package an existing bundle
 #   BUILD_NAME=1.0.0-dev04 tool/build_appimage.sh
+#   OUT=build/other.AppImage tool/build_appimage.sh  # while the usual one runs
 #
 # Output: build/Periscope-$ARCH.AppImage (ARCH x86_64 by default, or aarch64
 # on an arm64 machine; Flutter cannot cross-compile Linux desktop).
@@ -101,7 +102,7 @@ fi
 
 # 5. Package. No update information: Periscope updates itself in the app.
 export ARCH
-out="$root/build/Periscope-$ARCH.AppImage"
+out="${OUT:-$root/build/Periscope-$ARCH.AppImage}"
 "$tool" --appimage-extract-and-run "$appdir" "$out"
 echo
 echo "==> Built $out"
