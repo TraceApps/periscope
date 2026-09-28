@@ -13,6 +13,7 @@
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
 - **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - **RealVNC's encrypted sign-in (RSA-AES):** RealVNC Server, which Raspberry Pi OS came with before Bookworm, turns down VNC clients without it by default; Periscope now signs in to it, with the session encrypted. The server's key is asked about the first time and pinned, as certificates are. TigerVNC servers that offer it work too.
+- **UltraVNC's Windows sign-in (MS-Logon II):** give the host a Windows username (DOMAIN\name works) and password. Like UltraVNC's own viewer warns, it protects the password only weakly and doesn't encrypt the session; use it on a network you trust, or through an SSH host.
 - VNC servers that sign in with a user account and password (not just a Mac's) are supported; the username field now says Username (Optional).
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
 

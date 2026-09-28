@@ -24,6 +24,8 @@ pub(super) enum SecurityType {
     // sign-in (RealVNC, TigerVNC).
     RA2_256 = 129,
     RA2ne_256 = 130,
+    // Periscope: UltraVNC's Windows account sign-in.
+    MsLogon2 = 113,
 }
 
 impl TryFrom<u8> for SecurityType {
@@ -43,6 +45,7 @@ impl TryFrom<u8> for SecurityType {
             21 => Ok(Self::Md5Hash),
             22 => Ok(Self::ColinDeanXvp),
             30 => Ok(Self::AppleRemoteDesktop),
+            113 => Ok(Self::MsLogon2),
             129 => Ok(Self::RA2_256),
             130 => Ok(Self::RA2ne_256),
             invalid => Err(VncError::InvalidSecurityTyep(invalid)),

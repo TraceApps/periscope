@@ -87,6 +87,8 @@ exactly what Periscope changed:
   server's key goes to the application to decide on
   (`VncConnector::set_key_check`). aws-lc for RSA and SHA, RustCrypto's `eax`
   for AES-EAX.
+- **MS-Logon II** (`client/security/ms_logon.rs`), UltraVNC's Windows account
+  sign-in, checked byte for byte against libvncclient's `rfbClientEncryptBytes2`.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

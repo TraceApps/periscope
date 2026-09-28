@@ -59,6 +59,8 @@ pub enum Security {
     RsaAes,
     /// RSA-AES for the sign-in only; the session itself isn't encrypted.
     RsaAesSignIn,
+    /// UltraVNC's Windows account sign-in; the session isn't encrypted.
+    WindowsAccount,
 }
 
 impl Security {
@@ -218,12 +220,17 @@ where
     F: Future<Output = Result<String, VncError>>,
 {
     let ard = offered.contains(&SecurityType::AppleRemoteDesktop) && version != VncVersion::RFB33;
+    let ms_logon = offered.contains(&SecurityType::MsLogon2) && version != VncVersion::RFB33;
     let vnc = offered.contains(&SecurityType::VncAuth);
     let none = offered.contains(&SecurityType::None);
-    // A Mac's account sign-in when a username was given, or when there's
-    // nothing else to try.
-    if ard && (credentials.username.is_some() || (!vnc && !none)) {
+    // An account sign-in (a Mac's, or Windows' through UltraVNC) when a
+    // username was given, or when there's nothing else to try.
+    let account = credentials.username.is_some() || (!vnc && !none);
+    if ard && account {
         return Ok(SecurityType::AppleRemoteDesktop);
+    }
+    if ms_logon && account {
+        return Ok(SecurityType::MsLogon2);
     }
     if vnc && none {
         // Either works; no password saved means the server doesn't need one.
@@ -277,6 +284,13 @@ where
             super::security::ard::authenticate(stream, &username, &password).await?;
             security_result(stream, version).await?;
             Ok(Security::AppleAccount)
+        }
+        SecurityType::MsLogon2 => {
+            let username = credentials.username()?;
+            let password = credentials.password().await?;
+            super::security::ms_logon::authenticate(stream, &username, &password).await?;
+            security_result(stream, version).await?;
+            Ok(Security::WindowsAccount)
         }
         other => Err(VncError::General(format!(
             "unsupported security type: {other:?}"
@@ -455,6 +469,9 @@ mod tests {
         assert_eq!(pick(&[Ard, VncAuth], Some("me"), "pw").await.unwrap(), Ard);
         assert_eq!(pick(&[Ard, VncAuth], None, "pw").await.unwrap(), VncAuth);
         assert_eq!(pick(&[Ard], None, "pw").await.unwrap(), Ard);
+        let ms = SecurityType::MsLogon2;
+        assert_eq!(pick(&[ms, VncAuth], Some("me"), "pw").await.unwrap(), ms);
+        assert_eq!(pick(&[ms, VncAuth], None, "pw").await.unwrap(), VncAuth);
         let refused = pick(&[VeNCrypt], None, "pw").await.unwrap_err().to_string();
         assert!(refused.contains("security type"), "{refused}");
     }
