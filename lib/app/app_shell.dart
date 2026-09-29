@@ -202,35 +202,6 @@ class _AppShellState extends State<AppShell> {
                   ))
                 .take(4)
                 .toList(),
-      // Wherever the sidebar is open, a phone's menu included.
-      tools: !settings.sidebarTools
-          ? const <SidebarTool>[]
-          : <SidebarTool>[
-              SidebarTool(
-                Icons.near_me_outlined,
-                context.l10n.quickTitle,
-                () => _command(AppCommand.quickConnect),
-              ),
-              SidebarTool(
-                Icons.radar,
-                context.l10n.hostsFind,
-                () => _command(AppCommand.findHosts),
-              ),
-              SidebarTool(
-                Icons.bolt_outlined,
-                context.l10n.wakeScreenTitle,
-                () => _command(AppCommand.wake),
-              ),
-              SidebarTool(
-                Icons.move_to_inbox_outlined,
-                context.l10n.hostsEmptyImport,
-                () => _command(AppCommand.importHosts),
-              ),
-            ],
-      onTool: (tool) {
-        then?.call();
-        tool.run();
-      },
       // The host list connects it, as a launcher shortcut does: waking it
       // first where it's asleep, and so on.
       onConnect: (h) {
@@ -238,14 +209,6 @@ class _AppShellState extends State<AppShell> {
         HostRequests.instance.add(HostRequestKind.connect, h.id);
         then?.call();
       },
-    );
-  }
-
-  /// Goes to the hosts, which carry out [command].
-  void _command(AppCommand command) {
-    setState(() => _index = _hostsIndex);
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => appCommands.add(command),
     );
   }
 

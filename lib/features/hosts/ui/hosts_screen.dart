@@ -83,14 +83,6 @@ class _HostsScreenState extends State<HostsScreen> {
           );
         case AppCommand.addHost:
           unawaited(_addHost());
-        case AppCommand.quickConnect:
-          unawaited(showQuickConnect(context));
-        case AppCommand.findHosts:
-          _findHosts();
-        case AppCommand.wake:
-          _openWake();
-        case AppCommand.importHosts:
-          unawaited(_import());
       }
     });
   }
@@ -1384,19 +1376,21 @@ class _Header extends StatelessWidget {
             onPressed: onFind,
             icon: const Icon(Icons.radar),
           ),
-          IconButton(
-            tooltip: l.hostsRecheckAll,
-            onPressed: probing ? null : onRefresh,
-            icon: probing
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: c.textSecondary,
-                    ),
-                  )
-                : const Icon(Icons.refresh),
+          // The rarer ones, as a phone has them; checking shows in the
+          // summary under the title.
+          PopupMenuButton<VoidCallback>(
+            tooltip: l.commonMore,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+              _headerItem(
+                onImport,
+                Icons.move_to_inbox_outlined,
+                l.hostsEmptyImport,
+              ),
+              if (!probing)
+                _headerItem(onRefresh, Icons.refresh, l.hostsRecheckAll),
+            ],
           ),
         ] else
           PopupMenuButton<VoidCallback>(

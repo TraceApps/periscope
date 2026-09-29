@@ -32,15 +32,6 @@ class SidebarPlace {
 /// the two and the page beside it follows, so opening it feels like a
 /// drawer rather than a jump; names are clipped, never wrapped, so they
 /// appear smoothly as it widens.
-/// Something to do from the drawer, wherever you are.
-class SidebarTool {
-  const SidebarTool(this.icon, this.label, this.run);
-
-  final IconData icon;
-  final String label;
-  final VoidCallback run;
-}
-
 class NavSidebar extends StatelessWidget {
   const NavSidebar({
     required this.expanded,
@@ -56,8 +47,6 @@ class NavSidebar extends StatelessWidget {
     required this.favorites,
     required this.onConnect,
     this.recent = const <Host>[],
-    this.tools = const <SidebarTool>[],
-    this.onTool,
     super.key,
   });
 
@@ -79,10 +68,6 @@ class NavSidebar extends StatelessWidget {
 
   /// Hosts connected to lately, besides the favorites.
   final List<Host> recent;
-
-  /// Things to do from anywhere: Quick Connect, Find Hosts and the like.
-  final List<SidebarTool> tools;
-  final ValueChanged<SidebarTool>? onTool;
 
   @override
   Widget build(BuildContext context) {
@@ -204,17 +189,6 @@ class NavSidebar extends StatelessWidget {
                           small: true,
                           tooltip: l.shortcutConnect(h.label),
                           onTap: () => onConnect(h),
-                        ),
-                    ],
-                    if (expanded && tools.isNotEmpty) ...<Widget>[
-                      _heading(context, l.navTools),
-                      for (final tool in tools)
-                        _NavTile(
-                          icon: Icon(tool.icon, size: 18),
-                          label: tool.label,
-                          expanded: true,
-                          small: true,
-                          onTap: () => onTool?.call(tool),
                         ),
                     ],
                   ],

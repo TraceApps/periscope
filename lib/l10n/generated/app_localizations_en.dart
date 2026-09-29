@@ -3197,7 +3197,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsAppearance =>
-      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent tools animation motion';
+      'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent animation motion';
 
   @override
   String get settingsKeywordsConnections =>
@@ -3586,9 +3586,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navRecent => 'Recent';
 
   @override
-  String get navTools => 'Tools';
-
-  @override
   String get shortcutsSidebar => 'Open or close the sidebar';
 
   @override
@@ -3623,13 +3620,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSidebarRecentBody =>
       'The open sidebar lists the last few hosts you connected to.';
-
-  @override
-  String get settingsSidebarTools => 'Tools';
-
-  @override
-  String get settingsSidebarToolsBody =>
-      'The open sidebar offers Quick Connect, Find Hosts, Wake-on-LAN and Import.';
 
   @override
   String get settingsNavigation => 'Navigation';

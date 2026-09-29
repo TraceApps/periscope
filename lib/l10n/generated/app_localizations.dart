@@ -5389,7 +5389,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsAppearance.
   ///
   /// In en, this message translates to:
-  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent tools animation motion'**
+  /// **'theme dark light mode night oled amoled black color colour accent font zoom size density spacing grid list compact cards thumbnails previews groups folders sections view sidebar navigation bottom bar menu drawer recent animation motion'**
   String get settingsKeywordsAppearance;
 
   /// No description provided for @settingsKeywordsConnections.
@@ -6040,12 +6040,6 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get navRecent;
 
-  /// No description provided for @navTools.
-  ///
-  /// In en, this message translates to:
-  /// **'Tools'**
-  String get navTools;
-
   /// No description provided for @shortcutsSidebar.
   ///
   /// In en, this message translates to:
@@ -6105,18 +6099,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The open sidebar lists the last few hosts you connected to.'**
   String get settingsSidebarRecentBody;
-
-  /// No description provided for @settingsSidebarTools.
-  ///
-  /// In en, this message translates to:
-  /// **'Tools'**
-  String get settingsSidebarTools;
-
-  /// No description provided for @settingsSidebarToolsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The open sidebar offers Quick Connect, Find Hosts, Wake-on-LAN and Import.'**
-  String get settingsSidebarToolsBody;
 
   /// No description provided for @settingsNavigation.
   ///
