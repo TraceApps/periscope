@@ -17,7 +17,10 @@ void main() {
 
   const sections = <String>[
     'Appearance',
+    'Connections',
+    'Wake-on-LAN',
     'Remote Desktop',
+    'Terminal',
     'Touch and Input',
     'Security',
     'Backup and Import',
