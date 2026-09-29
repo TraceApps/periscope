@@ -154,6 +154,20 @@ pub struct ConnectionConfig {
     /// Desktop effects set one by one, over what `quality` chooses (RDP;
     /// Windows honors them, krdp streams its screen as it is).
     pub effects: Effects,
+    /// This computer's monitors, for a session spread across all of them
+    /// (RDP). Two or more make the remote desktop one screen per monitor;
+    /// fewer leaves `desktop_size` as it is.
+    pub monitors: Vec<ClientMonitor>,
+}
+
+/// One of this computer's monitors, in physical pixels on the desktop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClientMonitor {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
 }
 
 /// Each desktop effect on or off, or `None` for what the quality preset
@@ -279,6 +293,7 @@ mod tests {
             hardware_decode: true,
             gateway: None,
             effects: Default::default(),
+            monitors: Vec::new(),
         };
         for printed in [
             format!("{credentials:?}"),

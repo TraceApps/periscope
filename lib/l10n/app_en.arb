@@ -1717,5 +1717,7 @@
   "editorFontSmoothing": "Font Smoothing",
   "editorDesktopEffects": "Desktop Effects",
   "editorEffectByQuality": "As Quality has it",
-  "sessionInfoDesktopName": "Desktop"
+  "sessionInfoDesktopName": "Desktop",
+  "editorAllMonitors": "Use All Monitors",
+  "editorAllMonitorsBody": "Spread the session across every monitor here, one remote screen each, as Windows' own Remote Desktop client does. F11 gives the window back."
 }

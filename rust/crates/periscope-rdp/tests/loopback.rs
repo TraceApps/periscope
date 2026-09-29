@@ -738,6 +738,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         hardware_decode: true,
         gateway: None,
         effects: Default::default(),
+        monitors: Vec::new(),
     };
 
     let capture = Arc::new(Capture::default());

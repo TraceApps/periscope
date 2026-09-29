@@ -6213,6 +6213,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Desktop'**
   String get sessionInfoDesktopName;
+
+  /// No description provided for @editorAllMonitors.
+  ///
+  /// In en, this message translates to:
+  /// **'Use All Monitors'**
+  String get editorAllMonitors;
+
+  /// No description provided for @editorAllMonitorsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Spread the session across every monitor here, one remote screen each, as Windows\' own Remote Desktop client does. F11 gives the window back.'**
+  String get editorAllMonitorsBody;
 }
 
 class _AppLocalizationsDelegate

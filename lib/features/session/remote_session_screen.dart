@@ -13,6 +13,7 @@ import '../../app/app_scope.dart';
 import '../../core/platform/clipboard_files.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
+import '../../core/platform/monitor_span.dart';
 import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
@@ -252,6 +253,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// What a VNC server calls its desktop, for Session Info.
   String? _desktopName;
 
+  /// Every monitor here, for an RDP host set to use them all; null for one
+  /// window. Worked out as the session connects.
+  SpanLayout? _span;
+
   /// Watching only: nothing goes to the remote. Starts as the host says.
   late bool _viewOnly = widget.host.viewOnly;
   Timer? _reconnectTimer;
@@ -450,6 +455,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Asks the server to follow the window, once the window has settled.
   void _followWindowSize() {
+    // Across every monitor the desktop is those monitors, not the window.
+    if (_span != null) return;
     // RDP asks for a fixed size as it connects; VNC can only ask once
     // signed in, so it asks for a fixed one here too. The server's own
     // size is never asked about.
@@ -487,6 +494,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    // A session across every monitor gives the window back as it goes.
+    if (_span != null && FullScreen.instance.spanning) {
+      unawaited(FullScreen.instance.set(false));
+    }
     _clipPoll?.cancel();
     _dropTimeout?.cancel();
     _resizeDebounce?.cancel();
@@ -774,7 +785,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     bool overtaken() => !mounted || generation != _connectGeneration;
     final host = _host;
     final scope = AppScope.of(context);
-    final desired = _desiredDesktop();
+    // Across every monitor: one remote screen each, and a desktop the size
+    // of them all. Only where there's more than one and the desktop lets
+    // the window cover them (Windows, KDE Plasma, X11).
+    _span = !_isVnc && host.allMonitors
+        ? await MonitorSpan.instance.layout()
+        : null;
+    if (!mounted || overtaken()) return;
+    final span = _span?.desktop;
+    final (int, int, int?) desired = span == null
+        ? _desiredDesktop()
+        : (
+            span.width,
+            span.height,
+            (_span!.monitors.first.scale * 100).round().clamp(100, 500),
+          );
     // VNC asks once the first picture is in (see _followWindowSize).
     _requestedDesktop = _isVnc ? null : desired;
     final (desiredWidth, desiredHeight, scale) = desired;
@@ -868,6 +893,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         gatewayEndpoint: rdpExtras?.gateway,
         gatewayUsername: rdpExtras?.gatewayUsername,
         gatewayPassword: rdpExtras?.gatewayPassword,
+        monitors: <rust.BridgeClientMonitor>[
+          for (final m in _span?.monitors ?? const <LocalMonitor>[])
+            rust.BridgeClientMonitor(
+              x: m.x,
+              y: m.y,
+              width: m.width,
+              height: m.height,
+              primary: m.primary,
+            ),
+        ],
         // Null follows the Quality preset.
         wallpaper: _isVnc ? null : host.wallpaper,
         animations: _isVnc ? null : host.animations,
@@ -1001,6 +1036,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _status = tr.sshConnected;
         });
         if (_isVnc) _followWindowSize();
+        // Only now, with a picture to show, does the window cover every
+        // monitor; a session that never connects leaves it where it was.
+        final span = _span;
+        if (span != null && !FullScreen.instance.spanning) {
+          unawaited(FullScreen.instance.span(span));
+        }
         // On a computer the desktop takes the keyboard as it appears, as a
         // remote desktop window does, rather than waiting for a click (Tab
         // would otherwise move between Periscope's own buttons).
@@ -2371,6 +2412,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Over (ended, or failed to connect): the window comes back from
+    // across the monitors.
+    if (_ended && _span != null && FullScreen.instance.spanning) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (FullScreen.instance.spanning) {
+          unawaited(FullScreen.instance.set(false));
+        }
+      });
+    }
     // Focus, visibility, the picture and the setting can all change with a
     // build; the keys follow them.
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateKeyCapture());

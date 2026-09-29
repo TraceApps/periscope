@@ -104,6 +104,7 @@ class Host {
     this.animations,
     this.visualStyles,
     this.fontSmoothing,
+    this.allMonitors = false,
   });
 
   final String id;
@@ -194,6 +195,10 @@ class Host {
   final bool? visualStyles;
   final bool? fontSmoothing;
 
+  /// An RDP session spread across every monitor on this computer, one
+  /// remote screen per monitor (Windows and KDE Plasma).
+  final bool allMonitors;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -252,6 +257,7 @@ class Host {
     bool clearVisualStyles = false,
     bool? fontSmoothing,
     bool clearFontSmoothing = false,
+    bool? allMonitors,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -300,6 +306,7 @@ class Host {
       fontSmoothing: clearFontSmoothing
           ? null
           : (fontSmoothing ?? this.fontSmoothing),
+      allMonitors: allMonitors ?? this.allMonitors,
     );
   }
 
@@ -337,6 +344,7 @@ class Host {
     'animations': animations,
     'visualStyles': visualStyles,
     'fontSmoothing': fontSmoothing,
+    'allMonitors': allMonitors,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -387,6 +395,7 @@ class Host {
       animations: json['animations'] as bool?,
       visualStyles: json['visualStyles'] as bool?,
       fontSmoothing: json['fontSmoothing'] as bool?,
+      allMonitors: json['allMonitors'] as bool? ?? false,
     );
   }
 

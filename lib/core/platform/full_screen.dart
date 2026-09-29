@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'monitor_span.dart';
+
 /// Whether the window fills the screen. Desktop only: a phone has immersive
 /// mode instead, which [SessionChrome] handles.
 ///
@@ -34,8 +36,33 @@ class FullScreen extends ValueNotifier<bool> {
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
   }
 
+  /// Whether the window spans every monitor (an RDP session across all of
+  /// them) rather than filling one. Everything else takes it as full
+  /// screen; leaving full screen puts the window back.
+  bool get spanning => _spanning;
+  bool _spanning = false;
+
+  Future<void> span(SpanLayout layout) async {
+    if (!_installed || _spanning) return;
+    if (value) {
+      value = false;
+      try {
+        await windowManager.setFullScreen(false);
+      } catch (_) {}
+    }
+    await MonitorSpan.instance.span(layout);
+    _spanning = true;
+    value = true;
+  }
+
   Future<void> set(bool on) async {
     if (!_installed || on == value) return;
+    if (_spanning && !on) {
+      _spanning = false;
+      value = false;
+      await MonitorSpan.instance.unspan();
+      return;
+    }
     value = on;
     try {
       await windowManager.setFullScreen(on);

@@ -3677,4 +3677,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionInfoDesktopName => 'Desktop';
+
+  @override
+  String get editorAllMonitors => 'Use All Monitors';
+
+  @override
+  String get editorAllMonitorsBody =>
+      'Spread the session across every monitor here, one remote screen each, as Windows\' own Remote Desktop client does. F11 gives the window back.';
 }

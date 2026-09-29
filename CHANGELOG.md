@@ -18,6 +18,7 @@
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
 - **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
+- **Use All Monitors** for RDP (Edit Host, Display): the session spreads across every monitor on your computer, one remote screen each, as Windows' own Remote Desktop client does. On Windows and KDE Plasma (and X11 desktops); F11 or ending the session gives the window back. Monitors at different scales keep to one window.
 - **RDP desktop effects one by one:** Edit Host, This Host Only, Desktop Effects has switches for Wallpaper, Animations, Visual Styles and Font Smoothing, each starting where the host's Quality puts it, so Low Bandwidth with smooth fonts, or Best without the wallpaper, is a switch away. Windows honors them.
 
 ### Changed

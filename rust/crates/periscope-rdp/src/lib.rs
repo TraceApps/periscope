@@ -233,6 +233,7 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
 /// Split out and public so the settings it encodes can be asserted in tests
 /// rather than only discovered by connecting to something.
 pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
+    let layout = monitor_layout(config);
     connector::Config {
         credentials: Credentials::UsernamePassword {
             username: config.credentials.username.clone(),
@@ -253,11 +254,8 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         connection_type: connection_type(config.quality),
         ime_file_name: String::new(),
         dig_product_id: String::new(),
-        desktop_size: connector::DesktopSize {
-            width: config.desktop_size.0,
-            height: config.desktop_size.1,
-        },
-        monitor_layout: None,
+        desktop_size: layout.0,
+        monitor_layout: layout.1,
         bitmap: None,
         client_build: 0,
         client_name: "Periscope".to_owned(),
@@ -368,6 +366,67 @@ fn drive_backend(path: &str) -> Option<Box<dyn ironrdp_rdpdr::RdpdrBackend>> {
 
 
 
+
+/// The desktop to ask for, and its monitors: one remote screen per local
+/// monitor when the session spans two or more, with the desktop covering
+/// them all; otherwise the size asked for and no layout.
+///
+/// Monitors are placed relative to the primary one, whose top left the
+/// protocol puts at 0,0; the others may sit left of or above it. Their
+/// right and bottom edges are inclusive.
+pub fn monitor_layout(
+    config: &ConnectionConfig,
+) -> (
+    connector::DesktopSize,
+    Option<ironrdp::pdu::gcc::ClientMonitorData>,
+) {
+    use ironrdp::pdu::gcc::{ClientMonitorData, Monitor, MonitorFlags};
+    let single = connector::DesktopSize {
+        width: config.desktop_size.0,
+        height: config.desktop_size.1,
+    };
+    // The protocol takes at most 16.
+    let monitors = &config.monitors[..config.monitors.len().min(16)];
+    if monitors.len() < 2 {
+        return (single, None);
+    }
+    let primary = monitors
+        .iter()
+        .find(|m| m.primary)
+        .unwrap_or(&monitors[0]);
+    let (origin_x, origin_y) = (primary.x, primary.y);
+    let mut entries: Vec<Monitor> = monitors
+        .iter()
+        .map(|m| {
+            let left = m.x - origin_x;
+            let top = m.y - origin_y;
+            Monitor {
+                left,
+                top,
+                right: left + m.width as i32 - 1,
+                bottom: top + m.height as i32 - 1,
+                flags: if std::ptr::eq(m, primary) {
+                    MonitorFlags::PRIMARY
+                } else {
+                    MonitorFlags::empty()
+                },
+            }
+        })
+        .collect();
+    // The primary first, as Windows' own client sends it.
+    entries.sort_by_key(|m| !m.flags.contains(MonitorFlags::PRIMARY));
+    let left = entries.iter().map(|m| m.left).min().unwrap_or(0);
+    let top = entries.iter().map(|m| m.top).min().unwrap_or(0);
+    let right = entries.iter().map(|m| m.right).max().unwrap_or(0);
+    let bottom = entries.iter().map(|m| m.bottom).max().unwrap_or(0);
+    // Windows' largest desktop.
+    let width = (right - left + 1).clamp(200, 32766) as u16;
+    let height = (bottom - top + 1).clamp(200, 32766) as u16;
+    (
+        connector::DesktopSize { width, height },
+        Some(ClientMonitorData { monitors: entries }),
+    )
+}
 
 /// The network this is, as the quality preset says, so the server's own
 /// choices (Windows' graphics and effects) fit it. Always LAN once, even for
@@ -1529,6 +1588,7 @@ mod tests {
             hardware_decode: true,
             gateway: None,
             effects: Default::default(),
+            monitors: Vec::new(),
         }
     }
 
@@ -1715,6 +1775,47 @@ mod tests {
         assert!(flags.contains(F::DISABLE_FULLWINDOWDRAG | F::DISABLE_MENUANIMATIONS));
         assert!(flags.contains(F::DISABLE_THEMING));
         assert!(!flags.contains(F::DISABLE_WALLPAPER));
+    }
+
+    #[test]
+    fn two_monitors_make_one_desktop_with_the_primary_at_the_origin() {
+        use ironrdp::pdu::gcc::MonitorFlags;
+        use periscope_core::ClientMonitor;
+        let mut c = config(AuthMode::Auto);
+        // A 1080p monitor, and the primary 1440p one to its right.
+        c.monitors = vec![
+            ClientMonitor {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1080,
+                primary: false,
+            },
+            ClientMonitor {
+                x: 1920,
+                y: 0,
+                width: 2560,
+                height: 1440,
+                primary: true,
+            },
+        ];
+        let (size, layout) = monitor_layout(&c);
+        assert_eq!((size.width, size.height), (4480, 1440));
+        let monitors = layout.unwrap().monitors;
+        assert!(monitors[0].flags.contains(MonitorFlags::PRIMARY));
+        assert_eq!(
+            (monitors[0].left, monitors[0].top, monitors[0].right, monitors[0].bottom),
+            (0, 0, 2559, 1439)
+        );
+        assert_eq!(
+            (monitors[1].left, monitors[1].top, monitors[1].right, monitors[1].bottom),
+            (-1920, 0, -1, 1079)
+        );
+        // One monitor is just the window.
+        c.monitors.truncate(1);
+        let (size, layout) = monitor_layout(&c);
+        assert_eq!((size.width, size.height), (1920, 1080));
+        assert!(layout.is_none());
     }
 
     #[test]

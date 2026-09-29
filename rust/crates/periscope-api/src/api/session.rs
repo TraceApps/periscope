@@ -70,6 +70,19 @@ pub struct SessionRequest {
     pub animations: Option<bool>,
     pub visual_styles: Option<bool>,
     pub font_smoothing: Option<bool>,
+    /// This computer's monitors, in physical pixels, for a session spread
+    /// across all of them (RDP); empty for one window.
+    pub monitors: Vec<BridgeClientMonitor>,
+}
+
+/// One of this computer's monitors, in physical pixels on the desktop.
+#[derive(Debug, Clone, Copy)]
+pub struct BridgeClientMonitor {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
 }
 
 /// Redacts the password, as `periscope_core::Credentials` does.
@@ -155,6 +168,17 @@ impl SessionRequest {
                 visual_styles: self.visual_styles,
                 font_smoothing: self.font_smoothing,
             },
+            monitors: self
+                .monitors
+                .iter()
+                .map(|m| periscope_core::ClientMonitor {
+                    x: m.x,
+                    y: m.y,
+                    width: m.width,
+                    height: m.height,
+                    primary: m.primary,
+                })
+                .collect(),
             gateway: match &self.gateway_endpoint {
                 Some(endpoint) if !endpoint.trim().is_empty() => Some(Gateway {
                     endpoint: endpoint.trim().to_owned(),
@@ -426,6 +450,7 @@ mod tests {
             animations: None,
             visual_styles: None,
             font_smoothing: None,
+            monitors: Vec::new(),
         }
     }
 

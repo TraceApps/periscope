@@ -1,7 +1,13 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <gdk/gdkwayland.h>
+#include <gdk/gdkx.h>
+#include <glib/gstdio.h>
 #include <libsecret/secret.h>
+#include <unistd.h>
+
+#include <cstring>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -22,8 +28,15 @@ struct _MyApplication {
   // Files on the system clipboard (copied in Dolphin, say), for a remote
   // desktop to paste; see lib/core/platform/clipboard_files.dart.
   FlMethodChannel* clipboard;
+  // One remote desktop across every monitor; see
+  // lib/core/platform/monitor_span.dart.
+  FlMethodChannel* monitors;
   gboolean capture_wanted;
   gboolean captured;
+  // How the window was before it spanned the monitors, to put it back.
+  gboolean spanned;
+  gboolean was_maximized;
+  gint saved_x, saved_y, saved_width, saved_height;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -207,6 +220,202 @@ static void clipboard_method_cb(FlMethodChannel*, FlMethodCall* method_call,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// How the window can be spread across the monitors: X11 places windows as
+// asked; on Wayland only the compositor can, and KDE's (KWin) takes a script
+// to do it. Other Wayland desktops can't, so the option isn't offered.
+static const gchar* span_method() {
+  GdkDisplay* display = gdk_display_get_default();
+  if (GDK_IS_X11_DISPLAY(display)) return "x11";
+  const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (GDK_IS_WAYLAND_DISPLAY(display) && desktop != nullptr &&
+      strstr(desktop, "KDE") != nullptr) {
+    return "kwin";
+  }
+  return nullptr;
+}
+
+// Each monitor, in the desktop's logical pixels with its scale; the primary
+// one marked (on Wayland, where there is none, the one at 0,0).
+static FlValue* monitors_list() {
+  GdkDisplay* display = gdk_display_get_default();
+  GdkMonitor* primary = gdk_display_get_primary_monitor(display);
+  FlValue* list = fl_value_new_list();
+  const int count = gdk_display_get_n_monitors(display);
+  for (int i = 0; i < count; i++) {
+    GdkMonitor* monitor = gdk_display_get_monitor(display, i);
+    GdkRectangle geometry;
+    gdk_monitor_get_geometry(monitor, &geometry);
+    FlValue* entry = fl_value_new_map();
+    fl_value_set_string_take(entry, "x", fl_value_new_int(geometry.x));
+    fl_value_set_string_take(entry, "y", fl_value_new_int(geometry.y));
+    fl_value_set_string_take(entry, "width", fl_value_new_int(geometry.width));
+    fl_value_set_string_take(entry, "height",
+                             fl_value_new_int(geometry.height));
+    fl_value_set_string_take(
+        entry, "scale",
+        fl_value_new_float(gdk_monitor_get_scale_factor(monitor)));
+    const gboolean is_primary =
+        primary != nullptr ? monitor == primary
+                           : geometry.x == 0 && geometry.y == 0;
+    fl_value_set_string_take(entry, "primary", fl_value_new_bool(is_primary));
+    fl_value_append_take(list, entry);
+  }
+  return list;
+}
+
+// Runs a KWin script once, for placing the window on Wayland, where only the
+// compositor can. The same plugin name each time: loading unloads the last.
+static void run_kwin_script(const gchar* source) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
+  if (bus == nullptr) return;
+  gchar* path = nullptr;
+  const gint fd = g_file_open_tmp("periscope-span-XXXXXX.js", &path, &error);
+  if (fd < 0) return;
+  close(fd);
+  if (!g_file_set_contents(path, source, -1, nullptr)) {
+    g_free(path);
+    return;
+  }
+  const gchar* plugin = "periscope-span";
+  g_autoptr(GVariant) unloaded = g_dbus_connection_call_sync(
+      bus, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting",
+      "unloadScript", g_variant_new("(s)", plugin), nullptr,
+      G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr);
+  g_autoptr(GVariant) loaded = g_dbus_connection_call_sync(
+      bus, "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting",
+      "loadScript", g_variant_new("(ss)", path, plugin), G_VARIANT_TYPE("(i)"),
+      G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, &error);
+  if (loaded != nullptr) {
+    gint id = -1;
+    g_variant_get(loaded, "(i)", &id);
+    if (id >= 0) {
+      g_autofree gchar* object = g_strdup_printf("/Scripting/Script%d", id);
+      g_autoptr(GVariant) ran = g_dbus_connection_call_sync(
+          bus, "org.kde.KWin", object, "org.kde.kwin.Script", "run", nullptr,
+          nullptr, G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, nullptr);
+    }
+  }
+  g_unlink(path);
+  g_free(path);
+}
+
+// What the script does to this process's window, once GTK has dropped its
+// decorations; KWin script is JavaScript.
+typedef struct {
+  gchar* script;
+} KwinJob;
+
+static gboolean kwin_job_cb(gpointer data) {
+  KwinJob* job = static_cast<KwinJob*>(data);
+  run_kwin_script(job->script);
+  g_free(job->script);
+  g_free(job);
+  return G_SOURCE_REMOVE;
+}
+
+static void run_kwin_script_soon(gchar* script) {
+  KwinJob* job = g_new0(KwinJob, 1);
+  job->script = script;
+  // A moment for GTK to drop or restore its decorations first, so KWin
+  // places the window as it will be.
+  g_timeout_add(150, kwin_job_cb, job);
+}
+
+// Spreads the window over x, y, width and height (the desktop's logical
+// pixels): no decorations, above the panels.
+static void span_window(MyApplication* self, gint x, gint y, gint width,
+                        gint height) {
+  GtkWindow* window = self->window;
+  if (!self->spanned) {
+    self->was_maximized = gtk_window_is_maximized(window);
+    gtk_window_get_position(window, &self->saved_x, &self->saved_y);
+    gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+  }
+  self->spanned = TRUE;
+  gtk_window_unfullscreen(window);
+  gtk_window_unmaximize(window);
+  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_keep_above(window, TRUE);
+  gtk_window_resize(window, width, height);
+  if (g_strcmp0(span_method(), "x11") == 0) {
+    gtk_window_move(window, x, y);
+    return;
+  }
+  run_kwin_script_soon(g_strdup_printf(
+      "for (const w of workspace.windowList()) {\n"
+      "  if (w.pid !== %d || !w.normalWindow) continue;\n"
+      "  w.fullScreen = false;\n"
+      "  w.setMaximize(false, false);\n"
+      "  w.keepAbove = true;\n"
+      "  w.frameGeometry = {x: %d, y: %d, width: %d, height: %d};\n"
+      "}\n",
+      getpid(), x, y, width, height));
+}
+
+// Back as it was: decorated, at its old size (and place, where the desktop
+// lets an app say), or maximized again.
+static void unspan_window(MyApplication* self) {
+  if (!self->spanned) return;
+  self->spanned = FALSE;
+  GtkWindow* window = self->window;
+  gtk_window_set_keep_above(window, FALSE);
+  gtk_window_set_decorated(window, TRUE);
+  gtk_window_resize(window, self->saved_width, self->saved_height);
+  if (g_strcmp0(span_method(), "x11") == 0) {
+    gtk_window_move(window, self->saved_x, self->saved_y);
+    if (self->was_maximized) gtk_window_maximize(window);
+    return;
+  }
+  run_kwin_script_soon(g_strdup_printf(
+      "for (const w of workspace.windowList()) {\n"
+      "  if (w.pid !== %d || !w.normalWindow) continue;\n"
+      "  w.keepAbove = false;\n"
+      "  if (%s) { w.setMaximize(true, true); continue; }\n"
+      "  const area = workspace.clientArea(KWin.PlacementArea, w);\n"
+      "  w.frameGeometry = {x: area.x + (area.width - %d) / 2,\n"
+      "    y: area.y + (area.height - %d) / 2, width: %d, height: %d};\n"
+      "}\n",
+      getpid(), self->was_maximized ? "true" : "false", self->saved_width,
+      self->saved_height, self->saved_width, self->saved_height));
+}
+
+// "method": how the window can span ("x11", "kwin"), or null where it
+// can't. "list": the monitors. "span" ({x, y, width, height}): across them.
+// "unspan": back as it was.
+static void monitors_method_cb(FlMethodChannel*, FlMethodCall* method_call,
+                               gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* name = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(name, "method") == 0) {
+    const gchar* method = span_method();
+    g_autoptr(FlValue) result =
+        method == nullptr ? fl_value_new_null() : fl_value_new_string(method);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else if (g_strcmp0(name, "list") == 0) {
+    g_autoptr(FlValue) result = monitors_list();
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else if (g_strcmp0(name, "span") == 0 && span_method() != nullptr) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    auto get = [args](const char* key) -> gint {
+      FlValue* v = fl_value_lookup_string(args, key);
+      return v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_INT
+                 ? static_cast<gint>(fl_value_get_int(v))
+                 : 0;
+    };
+    span_window(self, get("x"), get("y"), get("width"), get("height"));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(name, "unspan") == 0) {
+    unspan_window(self);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -302,6 +511,11 @@ static void my_application_activate(GApplication* application) {
       "app.periscope/clipboard", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->clipboard,
                                             clipboard_method_cb, self, nullptr);
+  self->monitors = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.periscope/monitors", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->monitors, monitors_method_cb,
+                                            self, nullptr);
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), self);
   g_signal_connect(window, "focus-out-event", G_CALLBACK(focus_out_cb), self);
 
@@ -358,6 +572,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_object(&self->keyboard);
   g_clear_object(&self->legacy);
   g_clear_object(&self->clipboard);
+  g_clear_object(&self->monitors);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -375,6 +590,8 @@ static void my_application_init(MyApplication* self) {
   self->keyboard = nullptr;
   self->legacy = nullptr;
   self->clipboard = nullptr;
+  self->monitors = nullptr;
+  self->spanned = FALSE;
   self->capture_wanted = FALSE;
   self->captured = FALSE;
 }

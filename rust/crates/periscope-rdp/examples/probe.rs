@@ -68,6 +68,7 @@ fn main() {
         hardware_decode: true,
         gateway: None,
         effects: Default::default(),
+        monitors: Vec::new(),
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let typing = env("PROBE_KEYS") == "1";

@@ -52,6 +52,7 @@ fn config() -> ConnectionConfig {
         hardware_decode: true,
         gateway: None,
         effects: Default::default(),
+        monitors: Vec::new(),
     }
 }
 

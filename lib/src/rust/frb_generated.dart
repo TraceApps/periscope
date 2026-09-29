@@ -1589,6 +1589,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeClientMonitor dco_decode_bridge_client_monitor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeClientMonitor(
+      x: dco_decode_i_32(arr[0]),
+      y: dco_decode_i_32(arr[1]),
+      width: dco_decode_u_32(arr[2]),
+      height: dco_decode_u_32(arr[3]),
+      primary: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
   BridgeEvent dco_decode_bridge_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
@@ -1779,6 +1794,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeClientMonitor> dco_decode_list_bridge_client_monitor(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_bridge_client_monitor)
+        .toList();
+  }
+
+  @protected
   List<BridgeMonitor> dco_decode_list_bridge_monitor(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_bridge_monitor).toList();
@@ -1836,8 +1859,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 24)
-      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
+    if (arr.length != 25)
+      throw Exception('unexpected arr length: expect 25 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1863,6 +1886,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       animations: dco_decode_opt_box_autoadd_bool(arr[21]),
       visualStyles: dco_decode_opt_box_autoadd_bool(arr[22]),
       fontSmoothing: dco_decode_opt_box_autoadd_bool(arr[23]),
+      monitors: dco_decode_list_bridge_client_monitor(arr[24]),
     );
   }
 
@@ -2019,6 +2043,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeAuthMode.values[inner];
+  }
+
+  @protected
+  BridgeClientMonitor sse_decode_bridge_client_monitor(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_x = sse_decode_i_32(deserializer);
+    var var_y = sse_decode_i_32(deserializer);
+    var var_width = sse_decode_u_32(deserializer);
+    var var_height = sse_decode_u_32(deserializer);
+    var var_primary = sse_decode_bool(deserializer);
+    return BridgeClientMonitor(
+      x: var_x,
+      y: var_y,
+      width: var_width,
+      height: var_height,
+      primary: var_primary,
+    );
   }
 
   @protected
@@ -2250,6 +2293,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<BridgeClientMonitor> sse_decode_list_bridge_client_monitor(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <BridgeClientMonitor>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_bridge_client_monitor(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<BridgeMonitor> sse_decode_list_bridge_monitor(
     SseDeserializer deserializer,
   ) {
@@ -2375,6 +2432,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_animations = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_visualStyles = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_fontSmoothing = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_monitors = sse_decode_list_bridge_client_monitor(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -2400,6 +2458,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       animations: var_animations,
       visualStyles: var_visualStyles,
       fontSmoothing: var_fontSmoothing,
+      monitors: var_monitors,
     );
   }
 
@@ -2586,6 +2645,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_client_monitor(
+    BridgeClientMonitor self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.x, serializer);
+    sse_encode_i_32(self.y, serializer);
+    sse_encode_u_32(self.width, serializer);
+    sse_encode_u_32(self.height, serializer);
+    sse_encode_bool(self.primary, serializer);
   }
 
   @protected
@@ -2795,6 +2867,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_bridge_client_monitor(
+    List<BridgeClientMonitor> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_bridge_client_monitor(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_bridge_monitor(
     List<BridgeMonitor> self,
     SseSerializer serializer,
@@ -2923,6 +3007,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_bool(self.animations, serializer);
     sse_encode_opt_box_autoadd_bool(self.visualStyles, serializer);
     sse_encode_opt_box_autoadd_bool(self.fontSmoothing, serializer);
+    sse_encode_list_bridge_client_monitor(self.monitors, serializer);
   }
 
   @protected

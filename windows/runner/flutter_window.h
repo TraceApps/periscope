@@ -46,6 +46,17 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> clipboard_;
   flutter::EncodableList ClipboardFiles();
 
+  // One remote desktop across every monitor; see
+  // lib/core/platform/monitor_span.dart.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> monitors_;
+  flutter::EncodableList Monitors();
+  void Span(int x, int y, int width, int height);
+  void Unspan();
+  // How the window was before it spanned, to put it back.
+  bool spanned_ = false;
+  LONG_PTR saved_style_ = 0;
+  WINDOWPLACEMENT saved_placement_ = {sizeof(WINDOWPLACEMENT)};
+
   // Takes or gives back the system keys.
   void CaptureSystemKeys(bool on);
 

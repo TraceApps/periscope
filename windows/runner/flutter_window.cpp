@@ -5,6 +5,7 @@
 #include <optional>
 
 #include <flutter/standard_method_codec.h>
+#include <flutter_windows.h>
 
 #include <string>
 #include <utility>
@@ -188,6 +189,39 @@ bool FlutterWindow::OnCreate() {
         CaptureSystemKeys(on != nullptr && *on);
         result->Success(flutter::EncodableValue(hook_ != nullptr));
       });
+  monitors_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "app.periscope/monitors",
+      &flutter::StandardMethodCodec::GetInstance());
+  monitors_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& name = call.method_name();
+        if (name == "method") {
+          result->Success(flutter::EncodableValue(std::string("win32")));
+        } else if (name == "list") {
+          result->Success(flutter::EncodableValue(Monitors()));
+        } else if (name == "span") {
+          const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+          auto get = [args](const char* key) -> int {
+            if (args == nullptr) return 0;
+            auto it = args->find(flutter::EncodableValue(std::string(key)));
+            if (it == args->end()) return 0;
+            if (const auto* v = std::get_if<int32_t>(&it->second)) return *v;
+            if (const auto* v = std::get_if<int64_t>(&it->second)) {
+              return static_cast<int>(*v);
+            }
+            return 0;
+          };
+          Span(get("x"), get("y"), get("width"), get("height"));
+          result->Success();
+        } else if (name == "unspan") {
+          Unspan();
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -231,8 +265,70 @@ flutter::EncodableList FlutterWindow::ClipboardFiles() {
   return paths;
 }
 
+// Each monitor in physical pixels on the desktop (the runner is per-monitor
+// DPI aware), with its scale and whether it's the primary one.
+flutter::EncodableList FlutterWindow::Monitors() {
+  flutter::EncodableList list;
+  EnumDisplayMonitors(
+      nullptr, nullptr,
+      [](HMONITOR monitor, HDC, LPRECT, LPARAM data) -> BOOL {
+        auto* list = reinterpret_cast<flutter::EncodableList*>(data);
+        MONITORINFO info = {sizeof(MONITORINFO)};
+        if (!GetMonitorInfo(monitor, &info)) return TRUE;
+        const RECT& r = info.rcMonitor;
+        flutter::EncodableMap entry;
+        entry[flutter::EncodableValue("x")] = flutter::EncodableValue(
+            static_cast<int32_t>(r.left));
+        entry[flutter::EncodableValue("y")] = flutter::EncodableValue(
+            static_cast<int32_t>(r.top));
+        entry[flutter::EncodableValue("width")] = flutter::EncodableValue(
+            static_cast<int32_t>(r.right - r.left));
+        entry[flutter::EncodableValue("height")] = flutter::EncodableValue(
+            static_cast<int32_t>(r.bottom - r.top));
+        entry[flutter::EncodableValue("scale")] = flutter::EncodableValue(
+            FlutterDesktopGetDpiForMonitor(monitor) / 96.0);
+        entry[flutter::EncodableValue("primary")] = flutter::EncodableValue(
+            (info.dwFlags & MONITORINFOF_PRIMARY) != 0);
+        list->push_back(flutter::EncodableValue(entry));
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&list));
+  return list;
+}
+
+// Spreads the window over x, y, width and height (physical pixels), with no
+// frame, as Windows' own Remote Desktop client does across monitors.
+void FlutterWindow::Span(int x, int y, int width, int height) {
+  HWND window = GetHandle();
+  if (!spanned_) {
+    saved_style_ = GetWindowLongPtr(window, GWL_STYLE);
+    saved_placement_.length = sizeof(WINDOWPLACEMENT);
+    GetWindowPlacement(window, &saved_placement_);
+  }
+  spanned_ = true;
+  SetWindowLongPtr(window, GWL_STYLE,
+                   (saved_style_ & ~(WS_CAPTION | WS_THICKFRAME |
+                                     WS_MAXIMIZE | WS_MINIMIZE)) |
+                       WS_POPUP);
+  SetWindowPos(window, HWND_TOP, x, y, width, height,
+               SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+// Back as it was: its frame, place and size, maximized if it was.
+void FlutterWindow::Unspan() {
+  if (!spanned_) return;
+  spanned_ = false;
+  HWND window = GetHandle();
+  SetWindowLongPtr(window, GWL_STYLE, saved_style_);
+  SetWindowPlacement(window, &saved_placement_);
+  SetWindowPos(window, nullptr, 0, 0, 0, 0,
+               SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                   SWP_NOACTIVATE);
+}
+
 void FlutterWindow::OnDestroy() {
   CaptureSystemKeys(false);
+  monitors_ = nullptr;
   clipboard_ = nullptr;
   keyboard_ = nullptr;
   links_ = nullptr;

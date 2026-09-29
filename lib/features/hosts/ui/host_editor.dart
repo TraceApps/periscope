@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../../keys/keys_screen.dart';
+import '../../../core/platform/monitor_span.dart';
 import '../model/desktop_effects.dart';
 import '../model/host.dart';
 import 'host_card.dart';
@@ -99,6 +100,10 @@ class _HostEditorState extends State<_HostEditor> {
   bool? _microphone;
   bool _forwardAgent = false;
   bool _viewOnly = false;
+  bool _allMonitors = false;
+
+  /// Whether this computer can spread a session across its monitors.
+  late final Future<bool> _canSpan = MonitorSpan.instance.supported;
   bool _saving = false;
 
   /// Tracks whether the user has hand-edited the port. Until they do, changing
@@ -131,6 +136,7 @@ class _HostEditorState extends State<_HostEditor> {
     _microphone = h?.microphone;
     _forwardAgent = h?.forwardAgent ?? false;
     _viewOnly = h?.viewOnly ?? false;
+    _allMonitors = h?.allMonitors ?? false;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
     _address = TextEditingController(text: h?.address ?? '');
@@ -230,6 +236,7 @@ class _HostEditorState extends State<_HostEditor> {
       final viewOnly = !ssh && _viewOnly;
       if (shareFolder != null ||
           viewOnly ||
+          (rdp && _allMonitors) ||
           DesktopEffect.values.any((e) => effect(e) != null) ||
           microphone != null ||
           gateway != null ||
@@ -240,6 +247,7 @@ class _HostEditorState extends State<_HostEditor> {
           created.copyWith(
             forwardAgent: forwardAgent,
             viewOnly: viewOnly,
+            allMonitors: rdp && _allMonitors,
             wallpaper: effect(DesktopEffect.wallpaper),
             animations: effect(DesktopEffect.animations),
             visualStyles: effect(DesktopEffect.visualStyles),
@@ -297,6 +305,7 @@ class _HostEditorState extends State<_HostEditor> {
           clearGroup: group == null,
           forwardAgent: _protocol == Protocol.ssh && _forwardAgent,
           viewOnly: !ssh && _viewOnly,
+          allMonitors: rdp && _allMonitors,
           wallpaper: effect(DesktopEffect.wallpaper),
           clearWallpaper: effect(DesktopEffect.wallpaper) == null,
           animations: effect(DesktopEffect.animations),
@@ -635,6 +644,21 @@ class _HostEditorState extends State<_HostEditor> {
           onChanged: (r) => setState(() => _resolution = r),
         ),
       ],
+      // Only where this computer can: Windows, KDE Plasma, X11.
+      if (rdp)
+        FutureBuilder<bool>(
+          future: _canSpan,
+          builder: (context, can) => can.data ?? false
+              ? SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _allMonitors,
+                  onChanged: (v) => setState(() => _allMonitors = v),
+                  title: Text(l.editorAllMonitors),
+                  subtitle: Text(l.editorAllMonitorsBody),
+                  isThreeLine: true,
+                )
+              : const SizedBox.shrink(),
+        ),
       if (!ssh)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,

@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -58,6 +58,42 @@ class BackendSupport {
 
 /// Mirrors `periscope_core::AuthMode` across the bridge.
 enum BridgeAuthMode { auto, tlsOnly, nla }
+
+/// One of this computer's monitors, in physical pixels on the desktop.
+class BridgeClientMonitor {
+  final int x;
+  final int y;
+  final int width;
+  final int height;
+  final bool primary;
+
+  const BridgeClientMonitor({
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    required this.primary,
+  });
+
+  @override
+  int get hashCode =>
+      x.hashCode ^
+      y.hashCode ^
+      width.hashCode ^
+      height.hashCode ^
+      primary.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeClientMonitor &&
+          runtimeType == other.runtimeType &&
+          x == other.x &&
+          y == other.y &&
+          width == other.width &&
+          height == other.height &&
+          primary == other.primary;
+}
 
 @freezed
 sealed class BridgeEvent with _$BridgeEvent {
@@ -337,6 +373,10 @@ class SessionRequest {
   final bool? visualStyles;
   final bool? fontSmoothing;
 
+  /// This computer's monitors, in physical pixels, for a session spread
+  /// across all of them (RDP); empty for one window.
+  final List<BridgeClientMonitor> monitors;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -362,6 +402,7 @@ class SessionRequest {
     this.animations,
     this.visualStyles,
     this.fontSmoothing,
+    required this.monitors,
   });
 
   @override
@@ -389,7 +430,8 @@ class SessionRequest {
       wallpaper.hashCode ^
       animations.hashCode ^
       visualStyles.hashCode ^
-      fontSmoothing.hashCode;
+      fontSmoothing.hashCode ^
+      monitors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -419,5 +461,6 @@ class SessionRequest {
           wallpaper == other.wallpaper &&
           animations == other.animations &&
           visualStyles == other.visualStyles &&
-          fontSmoothing == other.fontSmoothing;
+          fontSmoothing == other.fontSmoothing &&
+          monitors == other.monitors;
 }

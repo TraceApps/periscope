@@ -43,6 +43,10 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   stays on until you hide it, for VNC too.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
+- **Use All Monitors** (Edit Host, Display): the other way round, a session
+  across every monitor on your computer, one remote screen each. Windows,
+  KDE Plasma and X11 desktops; GNOME on Wayland doesn't let an app span its
+  window. F11 gives the window back.
 - **Quality**: **Automatic**, **Best**, **Balanced** or **Low Bandwidth**,
   app-wide or per host. It decides the desktop's effects and tells the
   server what kind of network this is:
