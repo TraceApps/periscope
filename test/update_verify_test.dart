@@ -52,4 +52,61 @@ void main() {
     await verifyDownload(file, asset(<int>[1, 2, 3]));
     expect(file.existsSync(), isTrue);
   });
+
+  group('an update that is already downloaded', () {
+    ReleaseAsset apk(List<int> bytes, {bool withDigest = true}) =>
+        ReleaseAsset.fromJson(<String, dynamic>{
+          'name': 'Periscope.apk',
+          'size': bytes.length,
+          if (withDigest) 'digest': 'sha256:${sha256.convert(bytes)}',
+        });
+    final bytes = List<int>.generate(4096, (i) => i % 251);
+
+    test('is reused when it matches exactly', () async {
+      final file = File('${dir.path}/periscope-1.0.0.apk')
+        ..writeAsBytesSync(bytes);
+      expect(await fileMatchesAsset(file, apk(bytes)), isTrue);
+    });
+
+    test('is fetched again when cut short or damaged', () async {
+      final short = File('${dir.path}/short.apk')
+        ..writeAsBytesSync(bytes.sublist(0, 100));
+      expect(await fileMatchesAsset(short, apk(bytes)), isFalse);
+      final damaged = File('${dir.path}/damaged.apk')
+        ..writeAsBytesSync([...bytes]..[7] ^= 0xFF);
+      expect(await fileMatchesAsset(damaged, apk(bytes)), isFalse);
+    });
+
+    test('falls back to the size without a published checksum', () async {
+      final file = File('${dir.path}/periscope-1.0.0.apk')
+        ..writeAsBytesSync(bytes);
+      expect(await fileMatchesAsset(file, apk(bytes, withDigest: false)),
+          isTrue);
+      expect(await fileMatchesAsset(File('${dir.path}/none.apk'), apk(bytes)),
+          isFalse);
+    });
+  });
+
+  group('cleanup at launch', () {
+    final now = DateTime(2026, 9, 28);
+    bool spent(String name, {int ageDays = 0}) => stagedApkIsSpent(name,
+        currentVersion: '1.0.0-dev04',
+        modified: now.subtract(Duration(days: ageDays)),
+        now: now);
+
+    test('keeps a newer download that was never installed', () {
+      expect(spent('periscope-1.0.0-dev05.apk'), isFalse);
+    });
+
+    test('drops what is installed or older, and week-old leftovers', () {
+      expect(spent('periscope-1.0.0-dev04.apk'), isTrue);
+      expect(spent('periscope-1.0.0-dev03.apk'), isTrue);
+      expect(spent('periscope-1.0.0-dev05.apk', ageDays: 8), isTrue);
+    });
+
+    test('drops the old fixed-name file and leaves anything else alone', () {
+      expect(spent('periscope_update.apk'), isTrue);
+      expect(spent('keys.json'), isFalse);
+    });
+  });
 }

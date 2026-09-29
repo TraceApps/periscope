@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../l10n/l10n.dart';
+import '../platform/picture_in_picture.dart';
 import '../platform/full_screen.dart';
 import '../theme/tokens.dart';
 
@@ -33,9 +34,15 @@ class WindowFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!hasWindowFrame) return child;
-    return ValueListenableBuilder<bool>(
-      valueListenable: FullScreen.instance,
-      builder: (context, fullScreen, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[
+        FullScreen.instance,
+        PictureInPicture.instance,
+      ]),
+      builder: (context, _) {
+        // The small picture-in-picture window has no title bar either.
+        final fullScreen =
+            FullScreen.instance.value || PictureInPicture.instance.value;
         final mq = MediaQuery.of(context);
         final top = fullScreen ? 0.0 : windowBarHeight;
         return Stack(

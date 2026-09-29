@@ -1,6 +1,14 @@
 package app.periscope.periscope
 
 import android.Manifest
+import android.app.PendingIntent
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.graphics.drawable.Icon
+import android.util.Rational
+import androidx.core.content.ContextCompat
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -46,8 +54,46 @@ class MainActivity : FlutterFragmentActivity() {
     /** A save waiting on the system's file picker: the file, and who to tell. */
     private var pendingSave: Pair<File, MethodChannel.Result>? = null
 
+    /** Picture-in-picture for the session in front: Dart says when leaving
+     *  should shrink it, and hears when it has (lib/core/platform/picture_in_picture.dart). */
+    private var pip: MethodChannel? = null
+    private var pipWanted = false
+    private var pipAspect = Rational(16, 9)
+
+    /** The small window's Disconnect button. */
+    private val pipDisconnect = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            pip?.invokeMethod("disconnect", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        pip = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/pip")
+            .apply {
+                setMethodCallHandler { call, result ->
+                    when (call.method) {
+                        "supported" -> result.success(pipSupported())
+                        "setAuto" -> {
+                            pipWanted = call.argument<Boolean>("enabled") == true
+                            pipAspect = pipRational(
+                                call.argument<Int>("width") ?: 16,
+                                call.argument<Int>("height") ?: 9,
+                            )
+                            if (pipSupported()) setPictureInPictureParams(pipParams())
+                            result.success(null)
+                        }
+                        "enter" -> result.success(enterPip())
+                        else -> result.notImplemented()
+                    }
+                }
+            }
+        ContextCompat.registerReceiver(
+            this,
+            pipDisconnect,
+            IntentFilter(PIP_DISCONNECT),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // Android discards multicast unless an app holds this lock, so mDNS
         // discovery finds nothing without it. Held only while scanning.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/multicast")
@@ -297,6 +343,64 @@ class MainActivity : FlutterFragmentActivity() {
             }
     }
 
+    private fun pipSupported(): Boolean =
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    /** Android takes shapes between 1:2.39 and 2.39:1; a wider desktop is
+     *  shown letterboxed inside the widest it allows. */
+    private fun pipRational(width: Int, height: Int): Rational {
+        if (width <= 0 || height <= 0) return Rational(16, 9)
+        val ratio = width.toDouble() / height
+        return when {
+            ratio > 2.39 -> Rational(239, 100)
+            ratio < 1 / 2.39 -> Rational(100, 239)
+            else -> Rational(width, height)
+        }
+    }
+
+    private fun pipParams(): PictureInPictureParams {
+        val disconnect = RemoteAction(
+            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
+            getString(R.string.pip_disconnect),
+            getString(R.string.pip_disconnect),
+            PendingIntent.getBroadcast(
+                this,
+                0,
+                Intent(PIP_DISCONNECT).setPackage(packageName),
+                PendingIntent.FLAG_IMMUTABLE,
+            ),
+        )
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(pipAspect)
+            .setActions(listOf(disconnect))
+        // Android 12 and later shrink it themselves, smoothly, on the way out.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(pipWanted)
+        }
+        return builder.build()
+    }
+
+    private fun enterPip(): Boolean = pipSupported() &&
+        try {
+            enterPictureInPictureMode(pipParams())
+        } catch (_: IllegalStateException) {
+            false
+        }
+
+    /** Before Android 12 there is no auto-enter: leaving is the cue. */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (pipWanted && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pip?.invokeMethod("changed", isInPictureInPictureMode)
+    }
+
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         device?.invokeMethod("keyboard", hasKeyboard(newConfig))
@@ -426,6 +530,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         setLowLatency(false)
+        try {
+            unregisterReceiver(pipDisconnect)
+        } catch (_: IllegalArgumentException) {
+        }
         // The engine, and every session in it, goes with a finishing activity.
         if (isFinishing) {
             SessionService.onDisconnectAll = null
@@ -537,6 +645,8 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_CONNECT = "app.periscope.CONNECT"
         const val ACTION_WAKE = "app.periscope.WAKE"
         const val EXTRA_HOST = "host"
+        /** The picture-in-picture window's Disconnect button. */
+        private const val PIP_DISCONNECT = "app.periscope.PIP_DISCONNECT"
     }
 
     /** A shortcut's or the tile's request, for Dart. */

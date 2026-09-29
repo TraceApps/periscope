@@ -259,6 +259,12 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setStayConnected(bool v) =>
       _set('stayConnected', v, stayConnected);
 
+  /// Android: leaving the app during a live session shrinks it into
+  /// picture-in-picture rather than sending it to the background.
+  bool get pictureInPicture => _get('pictureInPicture', true);
+  Future<void> setPictureInPicture(bool v) =>
+      _set('pictureInPicture', v, pictureInPicture);
+
   /// Asks before closing a live session, so a stray tap does not end it.
   bool get confirmDisconnect => _get('confirmDisconnect', false);
   Future<void> setConfirmDisconnect(bool v) =>

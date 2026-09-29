@@ -52,8 +52,12 @@ class FlutterWindow : public Win32Window {
   flutter::EncodableList Monitors();
   void Span(int x, int y, int width, int height);
   void Unspan();
-  // How the window was before it spanned, to put it back.
+  // Picture-in-picture: small, borderless and on top in the corner.
+  void Float(int width, int height);
+  void Unfloat();
+  // How the window was before it spanned or floated, to put it back.
   bool spanned_ = false;
+  bool floating_ = false;
   LONG_PTR saved_style_ = 0;
   WINDOWPLACEMENT saved_placement_ = {sizeof(WINDOWPLACEMENT)};
 

@@ -44,6 +44,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   UpdateCheckException? _error;
 
   bool _installing = false;
+  bool _staged = false;
   double _progress = 0;
   String? _installError;
 
@@ -65,6 +66,10 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   UpdateCheckState get state => _state;
   UpdateCheckException? get error => _error;
   bool get installing => _installing;
+
+  /// The Android update is already downloaded (the install screen was left
+  /// and reopened, say), so installing only opens the installer again.
+  bool get updateStaged => _staged;
   double get progress => _progress;
   String? get installError => _installError;
 
@@ -85,7 +90,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       _buildNumber = info.buildNumber;
     }
     notifyListeners();
-    unawaited(cleanUpdateArtifacts());
+    unawaited(cleanUpdateArtifacts(_currentVersion!));
     WidgetsBinding.instance.addObserver(this);
     _resume();
     await maybeAutoCheck(startup: true);
@@ -144,6 +149,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
         token: await vault.secret(updateTokenSecret),
       );
       _state = UpdateCheckState.done;
+      await _refreshStaged();
       await settings.setUpdateLastCheck(DateTime.now().millisecondsSinceEpoch);
     } on UpdateCheckException catch (e) {
       _error = e;
@@ -162,6 +168,7 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await downloadAndInstall(
         asset,
+        version: _latest!.version,
         token: await vault.secret(updateTokenSecret),
         onProgress: (p) {
           _progress = p;
@@ -172,7 +179,16 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
       _installError = e.toString().replaceFirst('Bad state: ', '');
     }
     _installing = false;
+    await _refreshStaged();
     notifyListeners();
+  }
+
+  Future<void> _refreshStaged() async {
+    final latest = _latest;
+    final asset = latest?.platformAsset;
+    _staged = latest != null &&
+        asset != null &&
+        await isUpdateStaged(asset, latest.version);
   }
 
   Future<void> dismissBanner() async {

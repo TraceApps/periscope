@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The picture-in-picture window's button; Android shows it, so it
+         lives here rather than in the app's translations. -->
+    <string name="pip_disconnect">Disconnect</string>
+</resources>

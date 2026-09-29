@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app/app_scope.dart';
 import 'app/app_shell.dart';
 import 'core/diagnostics.dart';
+import 'core/platform/picture_in_picture.dart';
 import 'core/platform/full_screen.dart';
 import 'core/platform/desktop_integration.dart';
 import 'core/platform/keep_alive.dart';
@@ -87,6 +88,7 @@ Future<void> main(List<String> args) async {
   await RustLib.init();
   _captureDiagnostics();
   await FullScreen.instance.install();
+  PictureInPicture.instance.install();
   unawaited(HardwareKeyboardState.instance.start());
 
   // Before anything loads: the data kept under Linux's former app ID.

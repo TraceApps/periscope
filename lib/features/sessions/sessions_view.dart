@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/platform/picture_in_picture.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/theme/tokens.dart';
 import '../files/files_screen.dart';
@@ -33,7 +34,11 @@ class SessionsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final manager = AppScope.of(context).sessions;
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[manager, FullScreen.instance]),
+      listenable: Listenable.merge(<Listenable>[
+        manager,
+        FullScreen.instance,
+        PictureInPicture.instance,
+      ]),
       builder: (context, _) {
         final sessions = manager.sessions;
         if (sessions.isEmpty) return _Empty(onShowHosts: onShowHosts);
@@ -58,8 +63,8 @@ class SessionsView extends StatelessWidget {
       return Column(
         children: <Widget>[
           // Full screen is the desktop and nothing else; the session's own
-          // toolbar still offers the way out.
-          if (!FullScreen.instance.value)
+          // toolbar still offers the way out. So is picture-in-picture.
+          if (!FullScreen.instance.value && !PictureInPicture.instance.value)
             _TabStrip(
               sessions: sessions,
               selectedId: selected,

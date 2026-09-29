@@ -1836,6 +1836,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateDownloadInstall => 'Download & Install';
 
   @override
+  String get updateInstallDownloaded => 'Install';
+
+  @override
   String updateDownloading(String percent) {
     return 'Downloading… $percent%';
   }
@@ -3684,4 +3687,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorAllMonitorsBody =>
       'Spread the session across every monitor here, one remote screen each, as Windows\' own Remote Desktop client does. F11 gives the window back.';
+
+  @override
+  String get sessionPictureInPicture => 'Picture-in-Picture';
+
+  @override
+  String get sessionBackToFullSize => 'Back to Full Size';
+
+  @override
+  String get settingsPictureInPicture => 'Picture-in-Picture';
+
+  @override
+  String get settingsPictureInPictureBody =>
+      'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.';
 }

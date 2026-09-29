@@ -218,6 +218,23 @@ bool FlutterWindow::OnCreate() {
         } else if (name == "unspan") {
           Unspan();
           result->Success();
+        } else if (name == "float") {
+          const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+          auto get = [args](const char* key) -> int {
+            if (args == nullptr) return 0;
+            auto it = args->find(flutter::EncodableValue(std::string(key)));
+            if (it == args->end()) return 0;
+            if (const auto* v = std::get_if<int32_t>(&it->second)) return *v;
+            if (const auto* v = std::get_if<int64_t>(&it->second)) {
+              return static_cast<int>(*v);
+            }
+            return 0;
+          };
+          Float(get("width"), get("height"));
+          result->Success();
+        } else if (name == "unfloat") {
+          Unfloat();
+          result->Success();
         } else {
           result->NotImplemented();
         }
@@ -324,6 +341,42 @@ void FlutterWindow::Unspan() {
   SetWindowPos(window, nullptr, 0, 0, 0, 0,
                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                    SWP_NOACTIVATE);
+}
+
+// Shrinks the window to width by height (logical pixels, scaled to its
+// monitor), borderless but resizable, on top of the others, in the bottom
+// right corner of its monitor's work area: picture-in-picture for a session.
+void FlutterWindow::Float(int width, int height) {
+  if (spanned_ || floating_) return;
+  HWND window = GetHandle();
+  saved_style_ = GetWindowLongPtr(window, GWL_STYLE);
+  saved_placement_.length = sizeof(WINDOWPLACEMENT);
+  GetWindowPlacement(window, &saved_placement_);
+  floating_ = true;
+  HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info = {sizeof(MONITORINFO)};
+  GetMonitorInfo(monitor, &info);
+  const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+  const int w = static_cast<int>(width * scale);
+  const int h = static_cast<int>(height * scale);
+  const int margin = static_cast<int>(24 * scale);
+  const RECT& area = info.rcWork;
+  SetWindowLongPtr(window, GWL_STYLE,
+                   (saved_style_ & ~(WS_CAPTION | WS_MAXIMIZE | WS_MINIMIZE)) |
+                       WS_POPUP | WS_THICKFRAME);
+  SetWindowPos(window, HWND_TOPMOST, area.right - w - margin,
+               area.bottom - h - margin, w, h,
+               SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+void FlutterWindow::Unfloat() {
+  if (!floating_) return;
+  floating_ = false;
+  HWND window = GetHandle();
+  SetWindowLongPtr(window, GWL_STYLE, saved_style_);
+  SetWindowPlacement(window, &saved_placement_);
+  SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0,
+               SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
 
 void FlutterWindow::OnDestroy() {

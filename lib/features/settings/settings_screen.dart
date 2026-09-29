@@ -217,12 +217,18 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
       l.settingsAutoReconnect,
       l.settingsAutoReconnectBody,
     ),
-    if (android)
+    if (android) ...<_Entry>[
       _Entry(
         _Section.connections,
         l.settingsStayConnected,
         l.settingsStayConnectedBody,
       ),
+      _Entry(
+        _Section.connections,
+        l.settingsPictureInPicture,
+        l.settingsPictureInPictureBody,
+      ),
+    ],
     _Entry(
       _Section.connections,
       l.settingsConfirmDisconnect,
@@ -781,6 +787,14 @@ class _SectionBody extends StatelessWidget {
             subtitle: context.l10n.settingsStayConnectedBody,
             value: s.stayConnected,
             onChanged: s.setStayConnected,
+          ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SettingsSwitch(
+            icon: Icons.picture_in_picture_alt_outlined,
+            title: context.l10n.settingsPictureInPicture,
+            subtitle: context.l10n.settingsPictureInPictureBody,
+            value: s.pictureInPicture,
+            onChanged: s.setPictureInPicture,
           ),
         SettingsSwitch(
           icon: Icons.logout,

@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
@@ -14,6 +15,8 @@ import '../../core/platform/clipboard_files.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
 import '../../core/platform/monitor_span.dart';
+import '../../core/platform/picture_in_picture.dart';
+import '../../core/widgets/window_frame.dart' show hasWindowFrame;
 import '../../core/platform/system_key_capture.dart';
 import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
@@ -257,6 +260,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// window. Worked out as the session connects.
   SpanLayout? _span;
 
+  /// Whether this computer or phone can show a session small, in a corner.
+  bool _pipSupported = false;
+
+  /// What Android was last told about shrinking this session on leaving,
+  /// so it's told only of changes.
+  (bool, int, int)? _pipOffered;
+
+  /// Whether this session was small in the corner when last told.
+  bool _small = false;
+
+  /// Whether this session is the one small in the corner now.
+  bool get _inPip =>
+      PictureInPicture.instance.value && mounted && isSessionVisible(context);
+
   /// Watching only: nothing goes to the remote. Starts as the host says.
   late bool _viewOnly = widget.host.viewOnly;
   Timer? _reconnectTimer;
@@ -363,6 +380,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (!_focus.hasFocus) _releaseHeldKeys();
     });
     FullScreen.instance.addListener(_updateKeyCapture);
+    PictureInPicture.instance.addListener(_onPictureInPicture);
+    unawaited(
+      PictureInPicture.instance.supported.then((supported) {
+        if (mounted) setState(() => _pipSupported = supported);
+      }),
+    );
     _lifecycle = AppLifecycleListener(
       onResume: _checkClipboard,
       onStateChange: (state) {
@@ -494,6 +517,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    PictureInPicture.instance.removeListener(_onPictureInPicture);
+    if (_pipOffered?.$1 ?? false) {
+      unawaited(PictureInPicture.instance.offer(false));
+    }
+    // A session going away while small puts the window back.
+    if (_small) {
+      unawaited(PictureInPicture.instance.exit());
+    }
     // A session across every monitor gives the window back as it goes.
     if (_span != null && FullScreen.instance.spanning) {
       unawaited(FullScreen.instance.set(false));
@@ -1499,6 +1530,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _hasFrame &&
         !_ended &&
         !_keysGivenBack &&
+        // Small in a corner, it's there to watch, not to take the keys.
+        !PictureInPicture.instance.value &&
         _focus.hasFocus &&
         isSessionVisible(context) &&
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
@@ -1706,6 +1739,79 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _imeFocus.requestFocus();
     }
     if (!_keysVisible) setState(() => _keysVisible = true);
+  }
+
+  /// Small in the corner the session is watch-only, fitted whole; back at
+  /// full size it takes input again as it did.
+  void _onPictureInPicture() {
+    if (!mounted) return;
+    final small = _inPip;
+    _small = small;
+    if (small) {
+      _releaseHeldKeys();
+      _input?.setButtons(0);
+      _viewport.setZoom(1);
+      _monitorShown = null;
+    }
+    _input?.viewOnly = small || _viewOnly;
+    setState(() {});
+    _updateKeyCapture();
+  }
+
+  /// Android: whether leaving the app now shrinks this session, which it
+  /// does only for a live session in front, with the setting on.
+  void _updatePipOffer() {
+    if (!mounted || !_isTouchPlatform) return;
+    final want =
+        AppScope.of(context).settings.pictureInPicture &&
+        _hasFrame &&
+        !_ended &&
+        isSessionVisible(context);
+    final r = _viewport.remote;
+    final offer = (want, r.width.round(), r.height.round());
+    if (offer == _pipOffered) return;
+    _pipOffered = offer;
+    if (want) PictureInPicture.instance.onDisconnect = _disconnectFromPip;
+    unawaited(
+      PictureInPicture.instance.offer(want, width: offer.$2, height: offer.$3),
+    );
+  }
+
+  void _disconnectFromPip() {
+    if (mounted) closeSession(context);
+  }
+
+  Future<void> _enterPictureInPicture() async {
+    final r = _viewport.remote;
+    PictureInPicture.instance.onDisconnect = _disconnectFromPip;
+    await PictureInPicture.instance.enter(
+      width: r.width.round(),
+      height: r.height.round(),
+    );
+  }
+
+  /// The session alone, fitted: Android draws its own small window around
+  /// it; on a computer it's the whole (small, borderless) window.
+  Widget _pictureInPictureView(
+    BuildContext context,
+    int? id,
+    TouchMode touchMode,
+  ) {
+    final picture = ColoredBox(
+      color: Colors.black,
+      child: id == null
+          ? const SizedBox.expand()
+          : IgnorePointer(child: _desktop(context, id, touchMode)),
+    );
+    if (!hasWindowFrame) return picture;
+    return _MiniWindow(
+      onRestore: () => unawaited(PictureInPicture.instance.exit()),
+      onDisconnect: () {
+        unawaited(PictureInPicture.instance.exit());
+        closeSession(context);
+      },
+      child: picture,
+    );
   }
 
   /// Switches view-only mode, letting go of anything held first so the
@@ -2295,6 +2401,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           onPressed: _toggleSoftKeyboard,
         ),
       if (!_isTouchPlatform) const FullScreenButton(),
+      if (_pipSupported)
+        IconButton(
+          tooltip: l.sessionPictureInPicture,
+          icon: const Icon(Icons.picture_in_picture_alt_outlined),
+          onPressed: _hasFrame ? _enterPictureInPicture : null,
+        ),
       IconButton(
         tooltip: _keysVisible ? l.sessionHideKeys : l.sessionShowKeys,
         isSelected: _keysVisible,
@@ -2422,8 +2534,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       });
     }
     // Focus, visibility, the picture and the setting can all change with a
-    // build; the keys follow them.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _updateKeyCapture());
+    // build; the keys follow them, and so does picture-in-picture.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateKeyCapture();
+      _updatePipOffer();
+    });
     final c = PsColors.of(context);
     final l = context.l10n;
     final id = _textureId;
@@ -2434,6 +2549,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Tk.medium;
+    if (_inPip) return _pictureInPictureView(context, id, touchMode);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -2984,6 +3100,91 @@ class _DropOverlay extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: Colors.white70),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Picture-in-picture on a computer: the session with nothing around it,
+/// dragged anywhere, double-clicked back to full size; hovering shows the way
+/// back and Disconnect, and a corner to resize it by.
+class _MiniWindow extends StatefulWidget {
+  const _MiniWindow({
+    required this.onRestore,
+    required this.onDisconnect,
+    required this.child,
+  });
+
+  final VoidCallback onRestore;
+  final VoidCallback onDisconnect;
+  final Widget child;
+
+  @override
+  State<_MiniWindow> createState() => _MiniWindowState();
+}
+
+class _MiniWindowState extends State<_MiniWindow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(child: widget.child),
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => unawaited(windowManager.startDragging()),
+              onDoubleTap: widget.onRestore,
+            ),
+          ),
+          if (_hovered) ...<Widget>[
+            Positioned(
+              top: Tk.s2,
+              right: Tk.s2,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  IconButton.filledTonal(
+                    tooltip: l.sessionBackToFullSize,
+                    icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                    onPressed: widget.onRestore,
+                  ),
+                  const SizedBox(width: Tk.s1),
+                  IconButton.filledTonal(
+                    tooltip: l.commonDisconnect,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: widget.onDisconnect,
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeDownRight,
+                child: GestureDetector(
+                  onPanStart: (_) => unawaited(
+                    windowManager.startResizing(ResizeEdge.bottomRight),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(Tk.s1),
+                    child: Icon(
+                      Icons.south_east_rounded,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ],

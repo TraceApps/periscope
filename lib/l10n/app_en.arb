@@ -1070,6 +1070,10 @@
   "updateReleaseNotes": "Release Notes",
   "updateViewOnGitHub": "View on GitHub",
   "updateDownloadInstall": "Download & Install",
+  "updateInstallDownloaded": "Install",
+  "@updateInstallDownloaded": {
+    "description": "Android: the update is already downloaded, so the button only opens the system installer."
+  },
   "updateDownloading": "Downloading… {percent}%",
   "@updateDownloading": {
     "placeholders": {
@@ -1719,5 +1723,9 @@
   "editorEffectByQuality": "As Quality has it",
   "sessionInfoDesktopName": "Desktop",
   "editorAllMonitors": "Use All Monitors",
-  "editorAllMonitorsBody": "Spread the session across every monitor here, one remote screen each, as Windows' own Remote Desktop client does. F11 gives the window back."
+  "editorAllMonitorsBody": "Spread the session across every monitor here, one remote screen each, as Windows' own Remote Desktop client does. F11 gives the window back.",
+  "sessionPictureInPicture": "Picture-in-Picture",
+  "sessionBackToFullSize": "Back to Full Size",
+  "settingsPictureInPicture": "Picture-in-Picture",
+  "settingsPictureInPictureBody": "Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else."
 }

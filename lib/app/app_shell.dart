@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'keyboard_shortcuts.dart';
 import 'shell_menu.dart';
 import 'sidebar.dart';
 
+import '../core/platform/picture_in_picture.dart';
 import '../core/platform/full_screen.dart';
 import '../core/theme/tokens.dart';
 import '../core/widgets/launch_reveal.dart';
@@ -69,6 +72,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     FullScreen.instance.addListener(_rebuild);
+    PictureInPicture.instance.addListener(_rebuild);
     IncomingFiles(() => context).start();
   }
 
@@ -97,6 +101,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     FullScreen.instance.removeListener(_rebuild);
+    PictureInPicture.instance.removeListener(_rebuild);
     _updates?.removeListener(_rebuild);
     _sidebarSources?.removeListener(_rebuild);
     _sessions?.removeListener(_onSessionsChanged);
@@ -372,12 +377,15 @@ class _AppShellState extends State<AppShell> {
         }
 
         // Full screen belongs to sessions: leaving them leaves it too.
-        final fullScreen = FullScreen.instance.value;
+        // Picture-in-picture is the session alone, like full screen.
+        final fullScreen =
+            FullScreen.instance.value || PictureInPicture.instance.value;
         final inSessions = _index == _sessionsIndex && count > 0;
         if (fullScreen && !inSessions) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => FullScreen.instance.set(false),
-          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(FullScreen.instance.set(false));
+            unawaited(PictureInPicture.instance.exit());
+          });
         }
         if (fullScreen && inSessions) {
           _hasDrawer(false);

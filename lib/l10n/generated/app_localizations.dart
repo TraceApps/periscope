@@ -3226,6 +3226,12 @@ abstract class AppLocalizations {
   /// **'Download & Install'**
   String get updateDownloadInstall;
 
+  /// Android: the update is already downloaded, so the button only opens the system installer.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get updateInstallDownloaded;
+
   /// No description provided for @updateDownloading.
   ///
   /// In en, this message translates to:
@@ -6225,6 +6231,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spread the session across every monitor here, one remote screen each, as Windows\' own Remote Desktop client does. F11 gives the window back.'**
   String get editorAllMonitorsBody;
+
+  /// No description provided for @sessionPictureInPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-Picture'**
+  String get sessionPictureInPicture;
+
+  /// No description provided for @sessionBackToFullSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Full Size'**
+  String get sessionBackToFullSize;
+
+  /// No description provided for @settingsPictureInPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-Picture'**
+  String get settingsPictureInPicture;
+
+  /// No description provided for @settingsPictureInPictureBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.'**
+  String get settingsPictureInPictureBody;
 }
 
 class _AppLocalizationsDelegate

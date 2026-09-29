@@ -33,8 +33,10 @@ struct _MyApplication {
   FlMethodChannel* monitors;
   gboolean capture_wanted;
   gboolean captured;
-  // How the window was before it spanned the monitors, to put it back.
+  // How the window was before it spanned the monitors or floated small
+  // (picture-in-picture), to put it back.
   gboolean spanned;
+  gboolean floating;
   gboolean was_maximized;
   gint saved_x, saved_y, saved_width, saved_height;
 };
@@ -381,6 +383,57 @@ static void unspan_window(MyApplication* self) {
       self->saved_height, self->saved_width, self->saved_height));
 }
 
+// Shrinks the window to width by height (logical pixels), borderless and on
+// top, in the bottom right corner of its monitor: picture-in-picture for a
+// session. On a Wayland desktop other than KDE Plasma it still shrinks, but
+// only the user can keep it on top there (the window menu).
+static void float_window(MyApplication* self, gint width, gint height) {
+  GtkWindow* window = self->window;
+  if (self->spanned || self->floating) return;
+  self->was_maximized = gtk_window_is_maximized(window);
+  gtk_window_get_position(window, &self->saved_x, &self->saved_y);
+  gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+  self->floating = TRUE;
+  gtk_window_unfullscreen(window);
+  gtk_window_unmaximize(window);
+  // Smaller than the host list's own minimum.
+  gtk_widget_set_size_request(GTK_WIDGET(window), 160, 90);
+  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_keep_above(window, TRUE);
+  gtk_window_resize(window, width, height);
+  const gchar* method = span_method();
+  if (g_strcmp0(method, "x11") == 0) {
+    GdkDisplay* display = gdk_display_get_default();
+    GdkMonitor* monitor = gdk_display_get_monitor_at_window(
+        display, gtk_widget_get_window(GTK_WIDGET(window)));
+    GdkRectangle area;
+    gdk_monitor_get_workarea(monitor, &area);
+    gtk_window_move(window, area.x + area.width - width - 24,
+                    area.y + area.height - height - 24);
+  } else if (g_strcmp0(method, "kwin") == 0) {
+    run_kwin_script_soon(g_strdup_printf(
+        "for (const w of workspace.windowList()) {\n"
+        "  if (w.pid !== %d || !w.normalWindow) continue;\n"
+        "  w.fullScreen = false;\n"
+        "  w.setMaximize(false, false);\n"
+        "  w.keepAbove = true;\n"
+        "  const area = workspace.clientArea(KWin.PlacementArea, w);\n"
+        "  w.frameGeometry = {x: area.x + area.width - %d - 24,\n"
+        "    y: area.y + area.height - %d - 24, width: %d, height: %d};\n"
+        "}\n",
+        getpid(), width, height, width, height));
+  }
+}
+
+static void unfloat_window(MyApplication* self) {
+  if (!self->floating) return;
+  self->floating = FALSE;
+  gtk_widget_set_size_request(GTK_WIDGET(self->window), 360, 480);
+  // The same way back as from spanning.
+  self->spanned = TRUE;
+  unspan_window(self);
+}
+
 // "method": how the window can span ("x11", "kwin"), or null where it
 // can't. "list": the monitors. "span" ({x, y, width, height}): across them.
 // "unspan": back as it was.
@@ -409,6 +462,19 @@ static void monitors_method_cb(FlMethodChannel*, FlMethodCall* method_call,
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (g_strcmp0(name, "unspan") == 0) {
     unspan_window(self);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(name, "float") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    auto get = [args](const char* key) -> gint {
+      FlValue* v = fl_value_lookup_string(args, key);
+      return v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_INT
+                 ? static_cast<gint>(fl_value_get_int(v))
+                 : 0;
+    };
+    float_window(self, get("width"), get("height"));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (g_strcmp0(name, "unfloat") == 0) {
+    unfloat_window(self);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
@@ -592,6 +658,7 @@ static void my_application_init(MyApplication* self) {
   self->clipboard = nullptr;
   self->monitors = nullptr;
   self->spanned = FALSE;
+  self->floating = FALSE;
   self->capture_wanted = FALSE;
   self->captured = FALSE;
 }

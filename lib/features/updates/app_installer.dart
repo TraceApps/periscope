@@ -13,23 +13,82 @@ import 'app_updates.dart';
 
 const MethodChannel _channel = MethodChannel('app.periscope/updates');
 
-/// Where the downloaded APK waits for the installer. One fixed name, so each
-/// download replaces the last instead of piling up.
-Future<File> _apkFile() async {
-  final dir =
-      await getExternalStorageDirectory() ?? await getTemporaryDirectory();
-  return File('${dir.path}${Platform.pathSeparator}periscope_update.apk');
+/// Where downloaded APKs wait for the installer: the app's external files
+/// dir, which the FileProvider shares with the system installer.
+Future<Directory> _updateDir() async =>
+    await getExternalStorageDirectory() ?? await getTemporaryDirectory();
+
+/// The downloaded APK for [version]. Named by version so a download that
+/// hasn't been installed yet can be told apart from one that has, and reused
+/// rather than fetched again when the install screen is left and reopened.
+File _apkFile(Directory dir, String version) =>
+    File('${dir.path}${Platform.pathSeparator}periscope-$version.apk');
+
+/// Downloaded APKs: this naming, and the fixed name before it.
+final _stagedName = RegExp(r'^periscope-(.+)\.apk$');
+const _legacyStagedName = 'periscope_update.apk';
+
+/// Whether a file in the update folder is a downloaded APK Periscope no
+/// longer needs: the old fixed-name file, one for [currentVersion] or older
+/// (already installed), or one left more than a week. Anything that isn't a
+/// downloaded APK is never touched.
+@visibleForTesting
+bool stagedApkIsSpent(String name,
+    {required String currentVersion,
+    required DateTime modified,
+    required DateTime now}) {
+  if (name == _legacyStagedName) return true;
+  final staged = _stagedName.firstMatch(name);
+  if (staged == null) return false;
+  return compareSemver(staged.group(1)!, currentVersion) <= 0 ||
+      now.difference(modified) > const Duration(days: 7);
 }
 
-/// Removes the APK a previous update left behind. By the next launch the
-/// installer has either used it or been canceled, so it is spent either
-/// way. Best effort, Android only, never throws.
-Future<void> cleanUpdateArtifacts() async {
+/// Removes downloaded APKs that are no longer needed, at launch. A download
+/// for a newer version is kept, so backing out of the install screen doesn't
+/// mean fetching it all again. Best effort, Android only, never throws.
+Future<void> cleanUpdateArtifacts(String currentVersion) async {
   if (!Platform.isAndroid) return;
   try {
-    final file = await _apkFile();
-    if (file.existsSync()) await file.delete();
+    final now = DateTime.now();
+    await for (final f in (await _updateDir()).list()) {
+      if (f is! File) continue;
+      if (stagedApkIsSpent(f.uri.pathSegments.last,
+          currentVersion: currentVersion,
+          modified: await f.lastModified(),
+          now: now)) {
+        await f.delete();
+      }
+    }
   } catch (_) {}
+}
+
+/// Whether the APK for [version] is already downloaded and complete, going by
+/// its size alone: cheap enough for the Updates screen to label its button
+/// Install. The full check, checksum included, runs at install.
+Future<bool> isUpdateStaged(ReleaseAsset asset, String version) async {
+  if (!Platform.isAndroid || asset.size <= 0) return false;
+  try {
+    final apk = _apkFile(await _updateDir(), version);
+    return await apk.exists() && await apk.length() == asset.size;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Whether [file] is exactly the release asset: the right size and, when
+/// GitHub lists one, the right SHA-256. A copy that isn't is never reused.
+@visibleForTesting
+Future<bool> fileMatchesAsset(File file, ReleaseAsset asset) async {
+  try {
+    if (!await file.exists()) return false;
+    if (asset.size > 0 && await file.length() != asset.size) return false;
+    final want = asset.sha256;
+    if (want == null) return asset.size > 0;
+    return (await sha256.bind(file.openRead()).first).toString() == want;
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Downloads [asset] and installs it.
@@ -45,6 +104,7 @@ Future<void> cleanUpdateArtifacts() async {
 /// reports 0 to 1. Throws a [StateError] with a readable reason on failure.
 Future<void> downloadAndInstall(
   ReleaseAsset asset, {
+  required String version,
   String? token,
   void Function(double progress)? onProgress,
 }) async {
@@ -57,9 +117,26 @@ Future<void> downloadAndInstall(
   if (!Platform.isAndroid) {
     throw UnsupportedError('In-app install is not supported here.');
   }
-  final file = await _apkFile();
-  await _download(asset, file, token: token, onProgress: onProgress);
-  await _verify(file, asset);
+  final dir = await _updateDir();
+  final file = _apkFile(dir, version);
+  if (await fileMatchesAsset(file, asset)) {
+    // Already downloaded, intact: straight to the installer.
+    onProgress?.call(1);
+  } else {
+    // Clear the way: older downloads, and a partial or damaged copy of this
+    // one, so abandoned APKs don't pile up.
+    await for (final f in dir.list()) {
+      final name = f.uri.pathSegments.last;
+      if (f is File &&
+          (name == _legacyStagedName || _stagedName.hasMatch(name))) {
+        try {
+          await f.delete();
+        } catch (_) {}
+      }
+    }
+    await _download(asset, file, token: token, onProgress: onProgress);
+    await _verify(file, asset);
+  }
   try {
     await _channel.invokeMethod<void>('installApk', file.path);
   } on PlatformException catch (e) {
