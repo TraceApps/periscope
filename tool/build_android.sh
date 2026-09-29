@@ -3,14 +3,19 @@
 # Builds the release APK a GitHub release carries, stamped with its version:
 #
 #   tool/build_android.sh 1.0.0-dev02
+#   tool/build_android.sh 1.0.0-dev02 --arm64   # a quicker one, to test on a phone
 #
 # The version must match the release tag without its "v": the in-app updater
 # compares the running version against release tags, so an unstamped build
 # (pubspec's plain 1.0.0) would never see a dev build as newer. The Android
 # version code is the commit count, so every build installs over the last.
 #
-# Also clears the Rust library's per-ABI output first (cargokit never cleans
-# it, and an ABI left from an earlier build leaks into the APK), then checks
+# --arm64 builds for 64-bit ARM alone, which every current phone is, in
+# about half the time; releases carry 32-bit ARM too.
+#
+# Also clears the Rust libraries' per-ABI output first (cargokit never cleans
+# it, and an ABI left from an earlier build leaks into the APK), keeping
+# Cargo's build beside it so only what changed is compiled again. Then checks
 # the result: native dependencies, the R8 keep rules, and the signature.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,9 +23,12 @@ cd "$(dirname "$0")/.."
 version="${1:?usage: tool/build_android.sh VERSION, e.g. 1.0.0-dev02}"
 code=$(git rev-list --count HEAD)
 
-rm -rf build/periscope_api build/irondash_engine_context
+platforms=android-arm64,android-arm
+[ "${2:-}" = --arm64 ] && platforms=android-arm64
+
+rm -rf build/periscope_api/jniLibs build/irondash_engine_context/jniLibs
 flutter build apk --release \
-  --target-platform android-arm64,android-arm \
+  --target-platform "$platforms" \
   --build-name="$version" --build-number="$code"
 
 apk=build/app/outputs/flutter-apk/app-release.apk
