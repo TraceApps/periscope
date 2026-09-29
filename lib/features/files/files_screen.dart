@@ -513,9 +513,7 @@ class _FilesScreenState extends State<FilesScreen> {
             child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: PsColors.of(ctx).danger,
-            ),
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(context.l10n.commonDelete),
           ),
@@ -987,7 +985,15 @@ class _Pane extends StatelessWidget {
               itemBuilder: (_) => <PopupMenuEntry<_EntryAction>>[
                 for (final a in actions) ...<PopupMenuEntry<_EntryAction>>[
                   if (a == _EntryAction.delete) const PopupMenuDivider(),
-                  PopupMenuItem(value: a, child: Text(actionLabel(a))),
+                  PopupMenuItem(
+                    value: a,
+                    child: Text(
+                      actionLabel(a),
+                      style: a == _EntryAction.delete
+                          ? TextStyle(color: c.danger)
+                          : null,
+                    ),
+                  ),
                 ],
               ],
             ),

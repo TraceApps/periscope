@@ -97,7 +97,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsWakeAndConnectBody.
   ///
   /// In en, this message translates to:
-  /// **'{host} is not answering. Send a magic packet and connect when it is up?'**
+  /// **'{host} isn\'t answering. Send a magic packet and connect when it\'s up?'**
   String hostsWakeAndConnectBody(String host);
 
   /// No description provided for @hostsWakeBody.
@@ -133,7 +133,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'Its saved password, preview and port forwards go with it. This cannot be undone.'**
+  /// **'Its saved password, preview and port forwards go with it. This can\'t be undone.'**
   String get hostsDeleteBody;
 
   /// A filter chip for a host tag.
@@ -679,7 +679,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsProbeBody.
   ///
   /// In en, this message translates to:
-  /// **'A brief connection to each host to see if it is up. Turn off on metered connections.'**
+  /// **'A brief connection to each host to see if it\'s up. Turn off on metered connections.'**
   String get settingsProbeBody;
 
   /// No description provided for @settingsWakeRouter.
@@ -949,7 +949,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeepScreenOnBody.
   ///
   /// In en, this message translates to:
-  /// **'The screen does not sleep while a session is open.'**
+  /// **'The screen doesn\'t sleep while a session is open.'**
   String get settingsKeepScreenOnBody;
 
   /// No description provided for @settingsTouch.
@@ -1579,7 +1579,7 @@ abstract class AppLocalizations {
   /// No description provided for @certChangedBody.
   ///
   /// In en, this message translates to:
-  /// **'The certificate for {endpoint} is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.'**
+  /// **'The certificate for {endpoint} isn\'t the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.'**
   String certChangedBody(String endpoint);
 
   /// A function key cap, F1 to F12.
@@ -2131,7 +2131,7 @@ abstract class AppLocalizations {
   /// No description provided for @keysUnlockWrong.
   ///
   /// In en, this message translates to:
-  /// **'That passphrase did not unlock the key. Try again.'**
+  /// **'That passphrase didn\'t unlock the key. Try again.'**
   String get keysUnlockWrong;
 
   /// No description provided for @keysPassphrase.
@@ -2167,7 +2167,7 @@ abstract class AppLocalizations {
   /// No description provided for @keysEmptyBody.
   ///
   /// In en, this message translates to:
-  /// **'A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.'**
+  /// **'A key signs you in without a password, and can\'t be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.'**
   String get keysEmptyBody;
 
   /// No description provided for @keysActions.
@@ -2275,7 +2275,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesNoSftp.
   ///
   /// In en, this message translates to:
-  /// **'This host does not offer file access: {error}'**
+  /// **'This host doesn\'t offer file access: {error}'**
   String filesNoSftp(String error);
 
   /// No description provided for @filesOpenFailed.
@@ -2353,13 +2353,13 @@ abstract class AppLocalizations {
   /// No description provided for @filesDeleteFolderBody.
   ///
   /// In en, this message translates to:
-  /// **'{name} and everything in it will be deleted from {host}. This cannot be undone.'**
+  /// **'{name} and everything in it will be deleted from {host}. This can\'t be undone.'**
   String filesDeleteFolderBody(String name, String host);
 
   /// No description provided for @filesDeleteFileBody.
   ///
   /// In en, this message translates to:
-  /// **'{name} will be deleted from {host}. This cannot be undone.'**
+  /// **'{name} will be deleted from {host}. This can\'t be undone.'**
   String filesDeleteFileBody(String name, String host);
 
   /// No description provided for @filesTitle.
@@ -2683,7 +2683,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshKeyUnloadable.
   ///
   /// In en, this message translates to:
-  /// **'The key for this host could not be loaded, so only the password will be tried.'**
+  /// **'The key for this host couldn\'t be loaded, so only the password will be tried.'**
   String get sshKeyUnloadable;
 
   /// No description provided for @sshConnected.
@@ -2701,7 +2701,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshKeyNotAccepted.
   ///
   /// In en, this message translates to:
-  /// **'The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.'**
+  /// **'The server didn\'t accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.'**
   String get sshKeyNotAccepted;
 
   /// No description provided for @sshCanceled.
@@ -2755,7 +2755,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshChangedKeyBody.
   ///
   /// In en, this message translates to:
-  /// **'The key for {endpoint} is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.'**
+  /// **'The key for {endpoint} isn\'t the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.'**
   String sshChangedKeyBody(String endpoint);
 
   /// No description provided for @sshPrevious.
@@ -2797,7 +2797,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshChangedKeyShort.
   ///
   /// In en, this message translates to:
-  /// **'The key for {endpoint} is not the one previously accepted. Only continue if you know why it changed.'**
+  /// **'The key for {endpoint} isn\'t the one previously accepted. Only continue if you know why it changed.'**
   String sshChangedKeyShort(String endpoint);
 
   /// No description provided for @sshConnectFailed.
@@ -2863,7 +2863,7 @@ abstract class AppLocalizations {
   /// No description provided for @discoveryNothing.
   ///
   /// In en, this message translates to:
-  /// **'Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.'**
+  /// **'Nothing answered. Hosts that are asleep, behind a firewall, or on another network won\'t show up here.'**
   String get discoveryNothing;
 
   /// No description provided for @discoveryAdd.
@@ -2899,13 +2899,13 @@ abstract class AppLocalizations {
   /// No description provided for @discoveryTailnetMobile.
   ///
   /// In en, this message translates to:
-  /// **'The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.'**
+  /// **'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.'**
   String get discoveryTailnetMobile;
 
   /// No description provided for @discoveryTailnetDesktop.
   ///
   /// In en, this message translates to:
-  /// **'The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.'**
+  /// **'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.'**
   String get discoveryTailnetDesktop;
 
   /// No description provided for @discoveryToken.
@@ -3001,7 +3001,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyErrorNotPrivate.
   ///
   /// In en, this message translates to:
-  /// **'That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.'**
+  /// **'That isn\'t a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.'**
   String get keyErrorNotPrivate;
 
   /// No description provided for @keyErrorNeedsPassphrase.
@@ -3025,13 +3025,13 @@ abstract class AppLocalizations {
   /// No description provided for @keyErrorEmpty.
   ///
   /// In en, this message translates to:
-  /// **'The file does not contain a key.'**
+  /// **'The file doesn\'t contain a key.'**
   String get keyErrorEmpty;
 
   /// No description provided for @tailscaleTokenRejected.
   ///
   /// In en, this message translates to:
-  /// **'Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.'**
+  /// **'Tailscale didn\'t accept the token. It may have expired; access tokens last at most 90 days.'**
   String get tailscaleTokenRejected;
 
   /// No description provided for @tailscaleStatus.
@@ -3049,7 +3049,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyInstallUnsafe.
   ///
   /// In en, this message translates to:
-  /// **'The public key contains characters that cannot be installed safely.'**
+  /// **'The public key contains characters that can\'t be installed safely.'**
   String get keyInstallUnsafe;
 
   /// No description provided for @keyInstallExit.
@@ -3319,7 +3319,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateTokenBody.
   ///
   /// In en, this message translates to:
-  /// **'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It is kept in the system keychain.'**
+  /// **'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It\'s kept in the system keychain.'**
   String get updateTokenBody;
 
   /// No description provided for @updateErrorRefused.
@@ -3367,7 +3367,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeRelayFailed.
   ///
   /// In en, this message translates to:
-  /// **'{host} could not send the wake packet.'**
+  /// **'{host} couldn\'t send the wake packet.'**
   String wakeRelayFailed(String host);
 
   /// No description provided for @editorWakeThrough.
@@ -3439,7 +3439,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeFindWindows.
   ///
   /// In en, this message translates to:
-  /// **'Windows: run getmac /v, or open the network adapter\'s properties; it is the Physical Address.'**
+  /// **'Windows: run getmac /v, or open the network adapter\'s properties; it\'s the Physical Address.'**
   String get wakeFindWindows;
 
   /// No description provided for @wakeFindLinux.
@@ -3715,7 +3715,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLockBiometric.
   ///
   /// In en, this message translates to:
-  /// **'Unlock With Fingerprint or Face'**
+  /// **'Unlock with Fingerprint or Face'**
   String get settingsLockBiometric;
 
   /// No description provided for @settingsLockBiometricBody.
@@ -3781,7 +3781,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeFinding.
   ///
   /// In en, this message translates to:
-  /// **'Looking for it on the network...'**
+  /// **'Looking for it on the network…'**
   String get wakeFinding;
 
   /// No description provided for @wakeFindFound.
@@ -3829,7 +3829,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupRestore.
   ///
   /// In en, this message translates to:
-  /// **'Restore From a Backup'**
+  /// **'Restore from a Backup'**
   String get backupRestore;
 
   /// No description provided for @backupRestoreBody.
@@ -3895,13 +3895,13 @@ abstract class AppLocalizations {
   /// No description provided for @backupWorking.
   ///
   /// In en, this message translates to:
-  /// **'Encrypting the backup...'**
+  /// **'Encrypting the backup…'**
   String get backupWorking;
 
   /// No description provided for @backupRestoring.
   ///
   /// In en, this message translates to:
-  /// **'Restoring...'**
+  /// **'Restoring…'**
   String get backupRestoring;
 
   /// No description provided for @backupSaved.
@@ -4189,7 +4189,7 @@ abstract class AppLocalizations {
   /// No description provided for @importRemmina.
   ///
   /// In en, this message translates to:
-  /// **'Import From Remmina'**
+  /// **'Import from Remmina'**
   String get importRemmina;
 
   /// No description provided for @importRemminaBody.
@@ -4417,7 +4417,7 @@ abstract class AppLocalizations {
   /// No description provided for @tileSending.
   ///
   /// In en, this message translates to:
-  /// **'Sending...'**
+  /// **'Sending…'**
   String get tileSending;
 
   /// No description provided for @tileSent.
@@ -4621,7 +4621,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostUnfavorite.
   ///
   /// In en, this message translates to:
-  /// **'Remove From Favorites'**
+  /// **'Remove from Favorites'**
   String get hostUnfavorite;
 
   /// No description provided for @hostsSort.
@@ -5581,7 +5581,7 @@ abstract class AppLocalizations {
   /// No description provided for @importSshConfig.
   ///
   /// In en, this message translates to:
-  /// **'Import From SSH Config'**
+  /// **'Import from SSH Config'**
   String get importSshConfig;
 
   /// No description provided for @importSshConfigBody.

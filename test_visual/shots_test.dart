@@ -122,7 +122,7 @@ void main() {
         then: (tester) async {
           await tester.enterText(find.byType(TextField).first, 'finger');
           await tester.pump();
-          await tester.tap(find.text('Unlock With Fingerprint or Face').first);
+          await tester.tap(find.text('Unlock with Fingerprint or Face').first);
         },
       );
     });

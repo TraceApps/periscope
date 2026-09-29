@@ -774,10 +774,7 @@ class _HostsScreenState extends State<HostsScreen> {
                 child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: PsColors.of(ctx).danger,
-                  foregroundColor: Colors.white,
-                ),
+                style: dangerButtonStyle(ctx),
                 onPressed: () => Navigator.of(ctx).pop(true),
                 child: Text(context.l10n.commonDelete),
               ),

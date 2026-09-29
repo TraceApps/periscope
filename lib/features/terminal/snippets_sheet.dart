@@ -116,7 +116,12 @@ class _Snippets extends StatelessWidget {
                                   ),
                                   PopupMenuItem<String>(
                                     value: 'delete',
-                                    child: Text(l.commonDelete),
+                                    child: Text(
+                                      l.commonDelete,
+                                      style: TextStyle(
+                                        color: PsColors.of(context).danger,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),

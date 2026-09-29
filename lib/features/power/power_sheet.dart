@@ -5,6 +5,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
+import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_prompt.dart';
 import '../../l10n/l10n.dart';
@@ -349,7 +350,6 @@ class _Notice extends StatelessWidget {
 Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
   if (a == PowerAction.sleep) return true;
   final l = context.l10n;
-  final c = PsColors.of(context);
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -365,12 +365,7 @@ Future<bool> _confirm(BuildContext context, Host host, PowerAction a) async {
           child: Text(l.commonCancel),
         ),
         FilledButton(
-          style: a == PowerAction.shutDown
-              ? FilledButton.styleFrom(
-                  backgroundColor: c.danger,
-                  foregroundColor: Colors.white,
-                )
-              : null,
+          style: a == PowerAction.shutDown ? dangerButtonStyle(ctx) : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(
             a == PowerAction.restart ? l.powerRestart : l.powerShutDown,

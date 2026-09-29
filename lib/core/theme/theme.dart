@@ -434,6 +434,20 @@ ThemeData buildTheme(
 }
 
 /// Monospaced style for addresses, ports, MACs and fingerprints.
+/// A filled button for something that can't be taken back (Delete, Erase,
+/// Shut Down): the danger color, with text that stays readable on it in
+/// either theme.
+ButtonStyle dangerButtonStyle(BuildContext context) {
+  final c = PsColors.of(context);
+  return FilledButton.styleFrom(
+    backgroundColor: c.danger,
+    foregroundColor:
+        ThemeData.estimateBrightnessForColor(c.danger) == Brightness.dark
+        ? Colors.white
+        : c.canvas,
+  );
+}
+
 TextStyle monoStyle(
   BuildContext context, {
   double size = 12.5,

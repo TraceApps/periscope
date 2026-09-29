@@ -11,7 +11,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String hostsWakeAndConnectBody(String host) {
-    return '$host is not answering. Send a magic packet and connect when it is up?';
+    return '$host isn\'t answering. Send a magic packet and connect when it\'s up?';
   }
 
   @override
@@ -40,7 +40,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hostsDeleteBody =>
-      'Its saved password, preview and port forwards go with it. This cannot be undone.';
+      'Its saved password, preview and port forwards go with it. This can\'t be undone.';
 
   @override
   String hostsTagFilter(String tag) {
@@ -360,7 +360,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsProbeBody =>
-      'A brief connection to each host to see if it is up. Turn off on metered connections.';
+      'A brief connection to each host to see if it\'s up. Turn off on metered connections.';
 
   @override
   String get settingsWakeRouter => 'Router';
@@ -517,7 +517,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeepScreenOnBody =>
-      'The screen does not sleep while a session is open.';
+      'The screen doesn\'t sleep while a session is open.';
 
   @override
   String get settingsTouch => 'Touch';
@@ -875,7 +875,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String certChangedBody(String endpoint) {
-    return 'The certificate for $endpoint is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.';
+    return 'The certificate for $endpoint isn\'t the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.';
   }
 
   @override
@@ -1175,7 +1175,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keysUnlockWrong =>
-      'That passphrase did not unlock the key. Try again.';
+      'That passphrase didn\'t unlock the key. Try again.';
 
   @override
   String get keysPassphrase => 'Passphrase';
@@ -1194,7 +1194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keysEmptyBody =>
-      'A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.';
+      'A key signs you in without a password, and can\'t be guessed or phished. Generate one here, install it on a host, then pick it in that host\'s settings.';
 
   @override
   String get keysActions => 'Key Actions';
@@ -1257,7 +1257,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filesNoSftp(String error) {
-    return 'This host does not offer file access: $error';
+    return 'This host doesn\'t offer file access: $error';
   }
 
   @override
@@ -1310,12 +1310,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filesDeleteFolderBody(String name, String host) {
-    return '$name and everything in it will be deleted from $host. This cannot be undone.';
+    return '$name and everything in it will be deleted from $host. This can\'t be undone.';
   }
 
   @override
   String filesDeleteFileBody(String name, String host) {
-    return '$name will be deleted from $host. This cannot be undone.';
+    return '$name will be deleted from $host. This can\'t be undone.';
   }
 
   @override
@@ -1514,7 +1514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshKeyUnloadable =>
-      'The key for this host could not be loaded, so only the password will be tried.';
+      'The key for this host couldn\'t be loaded, so only the password will be tried.';
 
   @override
   String get sshConnected => 'Connected';
@@ -1524,7 +1524,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshKeyNotAccepted =>
-      'The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.';
+      'The server didn\'t accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.';
 
   @override
   String get sshCanceled => 'Canceled';
@@ -1554,7 +1554,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshChangedKeyBody(String endpoint) {
-    return 'The key for $endpoint is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.';
+    return 'The key for $endpoint isn\'t the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.';
   }
 
   @override
@@ -1579,7 +1579,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshChangedKeyShort(String endpoint) {
-    return 'The key for $endpoint is not the one previously accepted. Only continue if you know why it changed.';
+    return 'The key for $endpoint isn\'t the one previously accepted. Only continue if you know why it changed.';
   }
 
   @override
@@ -1618,7 +1618,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoveryNothing =>
-      'Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.';
+      'Nothing answered. Hosts that are asleep, behind a firewall, or on another network won\'t show up here.';
 
   @override
   String discoveryAdd(String protocol) {
@@ -1651,11 +1651,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoveryTailnetMobile =>
-      'The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.';
+      'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.';
 
   @override
   String get discoveryTailnetDesktop =>
-      'The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.';
+      'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.';
 
   @override
   String get discoveryToken => 'API Access Token';
@@ -1705,7 +1705,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyErrorNotPrivate =>
-      'That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.';
+      'That isn\'t a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.';
 
   @override
   String get keyErrorNeedsPassphrase =>
@@ -1721,11 +1721,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get keyErrorEmpty => 'The file does not contain a key.';
+  String get keyErrorEmpty => 'The file doesn\'t contain a key.';
 
   @override
   String get tailscaleTokenRejected =>
-      'Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.';
+      'Tailscale didn\'t accept the token. It may have expired; access tokens last at most 90 days.';
 
   @override
   String tailscaleStatus(String code) {
@@ -1739,7 +1739,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyInstallUnsafe =>
-      'The public key contains characters that cannot be installed safely.';
+      'The public key contains characters that can\'t be installed safely.';
 
   @override
   String keyInstallExit(String code) {
@@ -1895,7 +1895,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateTokenBody =>
-      'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It is kept in the system keychain.';
+      'A fine-grained token with read access to the repository\'s contents lets Periscope see and download its private releases. It\'s kept in the system keychain.';
 
   @override
   String updateErrorRefused(String status) {
@@ -1932,7 +1932,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String wakeRelayFailed(String host) {
-    return '$host could not send the wake packet.';
+    return '$host couldn\'t send the wake packet.';
   }
 
   @override
@@ -1974,7 +1974,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeFindWindows =>
-      'Windows: run getmac /v, or open the network adapter\'s properties; it is the Physical Address.';
+      'Windows: run getmac /v, or open the network adapter\'s properties; it\'s the Physical Address.';
 
   @override
   String get wakeFindLinux =>
@@ -2148,7 +2148,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'While the lock is on, Android 13 and later show no picture of Periscope in Recent Apps.';
 
   @override
-  String get settingsLockBiometric => 'Unlock With Fingerprint or Face';
+  String get settingsLockBiometric => 'Unlock with Fingerprint or Face';
 
   @override
   String get settingsLockBiometricBody =>
@@ -2183,7 +2183,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeFindAuto => 'Find It Automatically';
 
   @override
-  String get wakeFinding => 'Looking for it on the network...';
+  String get wakeFinding => 'Looking for it on the network…';
 
   @override
   String get wakeFindFound => 'Found it on the network. Save to keep it.';
@@ -2210,7 +2210,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save your hosts, and optionally their passwords, SSH keys and settings, to one encrypted file.';
 
   @override
-  String get backupRestore => 'Restore From a Backup';
+  String get backupRestore => 'Restore from a Backup';
 
   @override
   String get backupRestoreBody =>
@@ -2248,10 +2248,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupSave => 'Save Backup';
 
   @override
-  String get backupWorking => 'Encrypting the backup...';
+  String get backupWorking => 'Encrypting the backup…';
 
   @override
-  String get backupRestoring => 'Restoring...';
+  String get backupRestoring => 'Restoring…';
 
   @override
   String backupSaved(String name) {
@@ -2432,7 +2432,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'From .rdp files, Remmina profiles, an aRDP export or an SSH config.';
 
   @override
-  String get importRemmina => 'Import From Remmina';
+  String get importRemmina => 'Import from Remmina';
 
   @override
   String get importRemminaBody =>
@@ -2587,7 +2587,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get tileSending => 'Sending...';
+  String get tileSending => 'Sending…';
 
   @override
   String get tileSent => 'Wake sent';
@@ -2705,7 +2705,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostFavorite => 'Add to Favorites';
 
   @override
-  String get hostUnfavorite => 'Remove From Favorites';
+  String get hostUnfavorite => 'Remove from Favorites';
 
   @override
   String get hostsSort => 'Sort';
@@ -3307,7 +3307,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you\'re connected, anyone with admin rights there can use them.';
 
   @override
-  String get importSshConfig => 'Import From SSH Config';
+  String get importSshConfig => 'Import from SSH Config';
 
   @override
   String get importSshConfigBody =>

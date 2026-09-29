@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "hostsWakeAndConnectBody": "{host} is not answering. Send a magic packet and connect when it is up?",
+  "hostsWakeAndConnectBody": "{host} isn't answering. Send a magic packet and connect when it's up?",
   "@hostsWakeAndConnectBody": {
     "placeholders": {
       "host": {
@@ -41,7 +41,7 @@
       }
     }
   },
-  "hostsDeleteBody": "Its saved password, preview and port forwards go with it. This cannot be undone.",
+  "hostsDeleteBody": "Its saved password, preview and port forwards go with it. This can't be undone.",
   "hostsTagFilter": "#{tag}",
   "@hostsTagFilter": {
     "description": "A filter chip for a host tag.",
@@ -210,7 +210,7 @@
   "settingsReduceMotion": "Reduce Motion",
   "settingsReduceMotionBody": "Fewer animations, whatever the system setting.",
   "settingsProbe": "Check Hosts on Launch",
-  "settingsProbeBody": "A brief connection to each host to see if it is up. Turn off on metered connections.",
+  "settingsProbeBody": "A brief connection to each host to see if it's up. Turn off on metered connections.",
   "settingsWakeRouter": "Router",
   "settingsWakeRouterBody": "Wake machines from anywhere and find their addresses, through your router over SSH.",
   "settingsWakeRouterClear": "Remove as Router",
@@ -257,7 +257,7 @@
   "settingsImmersive": "Full Screen on Phones",
   "settingsImmersiveBody": "Hides the status and navigation bars during a session.",
   "settingsKeepScreenOn": "Keep Screen On",
-  "settingsKeepScreenOnBody": "The screen does not sleep while a session is open.",
+  "settingsKeepScreenOnBody": "The screen doesn't sleep while a session is open.",
   "settingsTouch": "Touch",
   "settingsTouchMode": "Touch Mode",
   "settingsTouchTrackpadBody": "Drag to move a cursor, tap to click where it is. Precise on a small screen.",
@@ -459,7 +459,7 @@
       }
     }
   },
-  "certChangedBody": "The certificate for {endpoint} is not the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.",
+  "certChangedBody": "The certificate for {endpoint} isn't the one trusted before. Servers sometimes renew their certificates, and someone intercepting the connection would also present a different one. Only trust it if you know why it changed.",
   "@certChangedBody": {
     "placeholders": {
       "endpoint": {
@@ -608,13 +608,13 @@
   },
   "keysUnlockTitle": "Unlock Key",
   "keysUnlockBody": "This key is protected by a passphrase. It is needed once, to import the key; after that the system keychain protects it.",
-  "keysUnlockWrong": "That passphrase did not unlock the key. Try again.",
+  "keysUnlockWrong": "That passphrase didn't unlock the key. Try again.",
   "keysPassphrase": "Passphrase",
   "keysUnlock": "Unlock",
   "keysName": "Name",
   "keysImportKey": "Import Key",
   "keysEmptyTitle": "No keys yet",
-  "keysEmptyBody": "A key signs you in without a password, and cannot be guessed or phished. Generate one here, install it on a host, then pick it in that host's settings.",
+  "keysEmptyBody": "A key signs you in without a password, and can't be guessed or phished. Generate one here, install it on a host, then pick it in that host's settings.",
   "keysActions": "Key Actions",
   "keysCopyPublic": "Copy Public Key",
   "keysInstall": "Install on Host",
@@ -653,7 +653,7 @@
   "keysChooseFile": "Choose File",
   "keysImport": "Import",
   "filesNotConnected": "Not connected",
-  "filesNoSftp": "This host does not offer file access: {error}",
+  "filesNoSftp": "This host doesn't offer file access: {error}",
   "@filesNoSftp": {
     "placeholders": {
       "error": {
@@ -718,7 +718,7 @@
   "filesRename": "Rename",
   "filesDeleteFolderTitle": "Delete Folder?",
   "filesDeleteFileTitle": "Delete File?",
-  "filesDeleteFolderBody": "{name} and everything in it will be deleted from {host}. This cannot be undone.",
+  "filesDeleteFolderBody": "{name} and everything in it will be deleted from {host}. This can't be undone.",
   "@filesDeleteFolderBody": {
     "placeholders": {
       "name": {
@@ -729,7 +729,7 @@
       }
     }
   },
-  "filesDeleteFileBody": "{name} will be deleted from {host}. This cannot be undone.",
+  "filesDeleteFileBody": "{name} will be deleted from {host}. This can't be undone.",
   "@filesDeleteFileBody": {
     "placeholders": {
       "name": {
@@ -854,10 +854,10 @@
   "wakeConnectAnyway": "Connect Anyway",
   "sshConnecting": "Connecting",
   "sshNoUsername": "No username set for this host",
-  "sshKeyUnloadable": "The key for this host could not be loaded, so only the password will be tried.",
+  "sshKeyUnloadable": "The key for this host couldn't be loaded, so only the password will be tried.",
   "sshConnected": "Connected",
   "sshKeyRejected": "Host Key Rejected",
-  "sshKeyNotAccepted": "The server did not accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.",
+  "sshKeyNotAccepted": "The server didn't accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.",
   "sshCanceled": "Canceled",
   "sshNoShell": "Could not open a shell",
   "sshClosed": "Session Closed",
@@ -873,7 +873,7 @@
   "sshFingerprint": "Fingerprint",
   "sshAccept": "Accept",
   "sshChangedKeyTitle": "Host Key Changed",
-  "sshChangedKeyBody": "The key for {endpoint} is not the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.",
+  "sshChangedKeyBody": "The key for {endpoint} isn't the one previously accepted. This can mean the server was rebuilt, or that the connection is being intercepted. Only continue if you know why it changed.",
   "@sshChangedKeyBody": {
     "placeholders": {
       "endpoint": {
@@ -894,7 +894,7 @@
   },
   "sshBrowseFiles": "Browse Files",
   "sshSetUsername": "Set a username on this host first.",
-  "sshChangedKeyShort": "The key for {endpoint} is not the one previously accepted. Only continue if you know why it changed.",
+  "sshChangedKeyShort": "The key for {endpoint} isn't the one previously accepted. Only continue if you know why it changed.",
   "@sshChangedKeyShort": {
     "placeholders": {
       "endpoint": {
@@ -926,7 +926,7 @@
   "discoveryThisNetwork": "This Network",
   "discoveryScanning": "Looking for SSH, RDP and VNC servers nearby",
   "discoveryScanAgain": "Scan Again",
-  "discoveryNothing": "Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.",
+  "discoveryNothing": "Nothing answered. Hosts that are asleep, behind a firewall, or on another network won't show up here.",
   "discoveryAdd": "Add {protocol}",
   "discoveryFound": "{count, plural, =1{1 host found} other{{count} hosts found}}",
   "@discoveryFound": {
@@ -963,8 +963,8 @@
     }
   },
   "discoveryTailnetTitle": "Connect to Your Tailnet",
-  "discoveryTailnetMobile": "The Tailscale app does not share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.",
-  "discoveryTailnetDesktop": "The tailscale command is not available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It is kept in the system keychain.",
+  "discoveryTailnetMobile": "The Tailscale app doesn't share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It's kept in the system keychain.",
+  "discoveryTailnetDesktop": "The tailscale command isn't available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It's kept in the system keychain.",
   "discoveryToken": "API Access Token",
   "discoveryLoad": "Load Devices",
   "discoveryForgetToken": "Forget Token",
@@ -980,7 +980,7 @@
   "pipelineSurface": "Surface",
   "pipelineNotCopied": "Not copied over FFI",
   "pipelineBody": "Rust renders on its own thread and Flutter composites the texture directly. Only the frame counters cross the bridge.",
-  "keyErrorNotPrivate": "That is not a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.",
+  "keyErrorNotPrivate": "That isn't a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.",
   "keyErrorNeedsPassphrase": "This key is protected by a passphrase.",
   "keyErrorWrongPassphrase": "Could not unlock the key. Check the passphrase.",
   "keyErrorUnreadable": "Could not read the key: {error}",
@@ -991,8 +991,8 @@
       }
     }
   },
-  "keyErrorEmpty": "The file does not contain a key.",
-  "tailscaleTokenRejected": "Tailscale did not accept the token. It may have expired; access tokens last at most 90 days.",
+  "keyErrorEmpty": "The file doesn't contain a key.",
+  "tailscaleTokenRejected": "Tailscale didn't accept the token. It may have expired; access tokens last at most 90 days.",
   "tailscaleStatus": "Tailscale answered with status {code}.",
   "@tailscaleStatus": {
     "placeholders": {
@@ -1009,7 +1009,7 @@
       }
     }
   },
-  "keyInstallUnsafe": "The public key contains characters that cannot be installed safely.",
+  "keyInstallUnsafe": "The public key contains characters that can't be installed safely.",
   "keyInstallExit": "The host reported exit status {code}.",
   "@keyInstallExit": {
     "placeholders": {
@@ -1109,7 +1109,7 @@
   "updateTokenSet": "Set. Stored in the system keychain.",
   "updateTokenRemove": "Remove Token",
   "updateTokenTitle": "GitHub Token",
-  "updateTokenBody": "A fine-grained token with read access to the repository's contents lets Periscope see and download its private releases. It is kept in the system keychain.",
+  "updateTokenBody": "A fine-grained token with read access to the repository's contents lets Periscope see and download its private releases. It's kept in the system keychain.",
   "updateErrorRefused": "The download was refused (HTTP {status}).",
   "@updateErrorRefused": {
     "placeholders": {
@@ -1162,7 +1162,7 @@
       }
     }
   },
-  "wakeRelayFailed": "{host} could not send the wake packet.",
+  "wakeRelayFailed": "{host} couldn't send the wake packet.",
   "@wakeRelayFailed": {
     "placeholders": {
       "host": {
@@ -1188,7 +1188,7 @@
     }
   },
   "wakeFindTitle": "Finding a MAC Address",
-  "wakeFindWindows": "Windows: run getmac /v, or open the network adapter's properties; it is the Physical Address.",
+  "wakeFindWindows": "Windows: run getmac /v, or open the network adapter's properties; it's the Physical Address.",
   "wakeFindLinux": "Linux: run ip link; it follows link/ether. To let Periscope find it by itself, set publish-workstation=yes in /etc/avahi/avahi-daemon.conf and restart avahi-daemon.",
   "wakeFindMac": "macOS: run ifconfig en0 | grep ether.",
   "wakeFindAutoBody": "Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network's address table, and SSH hosts when you connect.",
@@ -1251,7 +1251,7 @@
   "settingsAppLock": "Lock Periscope",
   "settingsAppLockBody": "Ask for a PIN or your fingerprint to open Periscope. Open sessions keep running while it's locked.",
   "settingsAppLockFooter": "While the lock is on, Android 13 and later show no picture of Periscope in Recent Apps.",
-  "settingsLockBiometric": "Unlock With Fingerprint or Face",
+  "settingsLockBiometric": "Unlock with Fingerprint or Face",
   "settingsLockBiometricBody": "Instead of typing the PIN each time.",
   "settingsLockAfter": "Lock After",
   "settingsLockAfterBody": "How long Periscope can be in the background before it asks again.",
@@ -1262,7 +1262,7 @@
   "settingsChangePin": "Change PIN",
   "settingsLockNow": "Lock Now",
   "wakeFindAuto": "Find It Automatically",
-  "wakeFinding": "Looking for it on the network...",
+  "wakeFinding": "Looking for it on the network…",
   "wakeFindFound": "Found it on the network. Save to keep it.",
   "wakeFindNotFound": "Couldn't find it automatically. Windows PCs answer when they're on your network. For Linux, choose an SSH host on its network (its router, say) under Wake Through and try again, or look the address up as shown below.",
   "wakeFindYourself": "Find It Yourself",
@@ -1270,7 +1270,7 @@
   "settingsBackupSummary": "Back up, restore, and bring hosts in from other apps",
   "backupCreate": "Back Up Periscope",
   "backupCreateBody": "Save your hosts, and optionally their passwords, SSH keys and settings, to one encrypted file.",
-  "backupRestore": "Restore From a Backup",
+  "backupRestore": "Restore from a Backup",
   "backupRestoreBody": "Bring in hosts from a backup made on this or another device.",
   "backupFooter": "Backups are encrypted with a password you choose. Nobody can open one without it, including you, so keep it somewhere safe.",
   "backupIncludeSecrets": "Include Passwords and SSH Keys",
@@ -1282,8 +1282,8 @@
   "backupPasswordConfirm": "Confirm Password",
   "backupPasswordMismatch": "The passwords don't match.",
   "backupSave": "Save Backup",
-  "backupWorking": "Encrypting the backup...",
-  "backupRestoring": "Restoring...",
+  "backupWorking": "Encrypting the backup…",
+  "backupRestoring": "Restoring…",
   "backupSaved": "Backup saved: {name}",
   "@backupSaved": {"placeholders": {"name": {"type": "String"}}},
   "backupFailed": "Something went wrong. Nothing was changed.",
@@ -1337,7 +1337,7 @@
   "importGroup": "From Other Apps",
   "importFiles": "Import Hosts",
   "importFilesBody": "From .rdp files, Remmina profiles, an aRDP export or an SSH config.",
-  "importRemmina": "Import From Remmina",
+  "importRemmina": "Import from Remmina",
   "importRemminaBody": "Every connection saved in Remmina on this computer.",
   "importTitle": "Import Hosts",
   "importFound": "{count, plural, =1{Found 1 host.} other{Found {count} hosts.}}",
@@ -1382,7 +1382,7 @@
   "@shortcutConnect": {"placeholders": {"host": {"type": "String"}}},
   "shortcutWake": "Wake {host}",
   "@shortcutWake": {"placeholders": {"host": {"type": "String"}}},
-  "tileSending": "Sending...",
+  "tileSending": "Sending…",
   "tileSent": "Wake sent",
   "tileFailed": "Couldn't send",
   "tileDefault": "Wake-on-LAN",
@@ -1421,7 +1421,7 @@
   "sshReconnect": "Try Again",
   "snippetsCommandHint": "sudo systemctl restart nginx",
   "hostFavorite": "Add to Favorites",
-  "hostUnfavorite": "Remove From Favorites",
+  "hostUnfavorite": "Remove from Favorites",
   "hostsSort": "Sort",
   "hostsSortAndView": "Sort and View",
   "hostsSortRecent": "Recently Used",
@@ -1611,7 +1611,7 @@
   "@sshAgentUsed": {"placeholders": {"host": {"type": "String"}, "key": {"type": "String"}}},
   "editorForwardAgent": "Forward SSH Agent",
   "editorForwardAgentBody": "Lets programs on this machine (git, ssh to the next one) sign in with your Periscope keys without the keys being copied there. Only for machines you trust: while you're connected, anyone with admin rights there can use them.",
-  "importSshConfig": "Import From SSH Config",
+  "importSshConfig": "Import from SSH Config",
   "importSshConfigBody": "The hosts in ~/.ssh/config on this computer, with the keys they sign in with.",
   "importKey": "Key: {files}",
   "@importKey": {"placeholders": {"files": {"type": "String"}}},

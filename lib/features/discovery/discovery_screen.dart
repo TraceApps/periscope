@@ -465,7 +465,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
               PasswordField(
                 controller: _token,
                 labelText: context.l10n.discoveryToken,
-                hintText: 'tskey-api-...',
+                hintText: 'tskey-api-…',
                 onSubmitted: (v) => _fetch(v, save: true),
               ),
               if (_error != null) ...<Widget>[

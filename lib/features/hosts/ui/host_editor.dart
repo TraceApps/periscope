@@ -362,9 +362,7 @@ class _HostEditorState extends State<_HostEditor> {
             child: Text(l.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: PsColors.of(ctx).danger,
-            ),
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(l.commonDelete),
           ),

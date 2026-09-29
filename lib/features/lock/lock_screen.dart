@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/adaptive.dart';
+import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../l10n/l10n.dart';
@@ -169,9 +170,7 @@ class _LockScreenState extends State<LockScreen> {
             child: Text(l.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: PsColors.of(ctx).danger,
-            ),
+            style: dangerButtonStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(l.lockEraseEverything),
           ),

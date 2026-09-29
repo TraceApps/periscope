@@ -225,7 +225,10 @@ class _ForwardCardState extends State<_ForwardCard> {
                 ),
                 PopupMenuItem(
                   value: _ForwardAction.delete,
-                  child: Text(context.l10n.commonDelete),
+                  child: Text(
+                    context.l10n.commonDelete,
+                    style: TextStyle(color: PsColors.of(context).danger),
+                  ),
                 ),
               ],
             ),

@@ -267,7 +267,10 @@ class _KeyCard extends StatelessWidget {
                 const PopupMenuDivider(),
                 PopupMenuItem(
                   value: _KeyAction.delete,
-                  child: Text(context.l10n.commonDelete),
+                  child: Text(
+                    context.l10n.commonDelete,
+                    style: TextStyle(color: PsColors.of(context).danger),
+                  ),
                 ),
               ],
             ),
@@ -315,9 +318,7 @@ class _KeyCard extends StatelessWidget {
                 child: Text(context.l10n.commonCancel),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: PsColors.of(ctx).danger,
-                ),
+                style: dangerButtonStyle(ctx),
                 onPressed: () => Navigator.of(ctx).pop(true),
                 child: Text(context.l10n.commonDelete),
               ),

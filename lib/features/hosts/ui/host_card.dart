@@ -657,14 +657,19 @@ List<PopupMenuEntry<HostAction>> _menuItems(
   Reachability status,
   bool connected,
 ) {
+  // Deleting in the danger color, as everywhere.
+  final danger = PsColors.of(context).danger;
   PopupMenuItem<HostAction> item(HostAction a, IconData icon, String label) =>
       PopupMenuItem<HostAction>(
         value: a,
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 18),
+            Icon(icon, size: 18, color: a == HostAction.delete ? danger : null),
             const SizedBox(width: Tk.s3),
-            Text(label),
+            Text(
+              label,
+              style: a == HostAction.delete ? TextStyle(color: danger) : null,
+            ),
           ],
         ),
       );
