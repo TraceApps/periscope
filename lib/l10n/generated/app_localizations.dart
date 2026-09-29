@@ -5737,7 +5737,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSupportSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.'**
+  /// **'Periscope is free. The current goal is a Mac and an iPhone, so Periscope can come to Apple devices.'**
   String get settingsSupportSubtitle;
 
   /// Settings row that opens the GitHub Sponsors page. GitHub Sponsors is a product name; keep it as is.
