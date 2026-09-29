@@ -6196,11 +6196,17 @@ abstract class AppLocalizations {
   /// **'Font Smoothing'**
   String get editorFontSmoothing;
 
-  /// No description provided for @editorByQuality.
+  /// No description provided for @editorDesktopEffects.
   ///
   /// In en, this message translates to:
-  /// **'By Quality ({value})'**
-  String editorByQuality(String value);
+  /// **'Desktop Effects'**
+  String get editorDesktopEffects;
+
+  /// No description provided for @editorEffectByQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'As Quality has it'**
+  String get editorEffectByQuality;
 }
 
 class _AppLocalizationsDelegate

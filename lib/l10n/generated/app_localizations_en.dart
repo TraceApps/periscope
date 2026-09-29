@@ -3670,7 +3670,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorFontSmoothing => 'Font Smoothing';
 
   @override
-  String editorByQuality(String value) {
-    return 'By Quality ($value)';
-  }
+  String get editorDesktopEffects => 'Desktop Effects';
+
+  @override
+  String get editorEffectByQuality => 'As Quality has it';
 }

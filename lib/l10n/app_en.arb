@@ -1715,12 +1715,6 @@
   "editorAnimations": "Animations",
   "editorVisualStyles": "Visual Styles",
   "editorFontSmoothing": "Font Smoothing",
-  "editorByQuality": "By Quality ({value})",
-  "@editorByQuality": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  }
+  "editorDesktopEffects": "Desktop Effects",
+  "editorEffectByQuality": "As Quality has it"
 }

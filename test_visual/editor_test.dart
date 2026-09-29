@@ -48,6 +48,23 @@ void main() {
       await tester.tap(find.byTooltip('Use the App Default'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Use the App Default'), findsNothing);
+
+      // RDP's desktop effects: four switches as Quality has them, and one
+      // moved is this host's own.
+      await tester.tap(find.text('Customize for This Host'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desktop Effects').last);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      expect(find.text('As Quality has it'), findsNWidgets(4));
+      await tester.tap(find.text('Wallpaper'));
+      await tester.pumpAndSettle();
+      expect(find.text('As Quality has it'), findsNWidgets(3));
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('shots/editor_${device.name}_effects.png'),
+      );
       await tester.pump(const Duration(seconds: 5));
     });
   }

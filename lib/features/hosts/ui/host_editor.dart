@@ -848,43 +848,21 @@ class _HostEditorState extends State<_HostEditor> {
           set: _microphone != null,
           clear: () => _microphone = null,
         ),
-        // Each over what the Quality in effect chooses, and saying so.
-        for (final (effect, icon, label) in <(DesktopEffect, IconData, String)>[
-          (
-            DesktopEffect.wallpaper,
-            Icons.wallpaper_outlined,
-            l.editorWallpaper,
+        // Four switches in one place, as the Windows client's Experience
+        // tab has them: each starts where Quality puts it, and one moved
+        // is this host's own.
+        _OverrideSpec.custom(
+          'effects',
+          icon: Icons.wallpaper_outlined,
+          label: l.editorDesktopEffects,
+          field: _DesktopEffects(
+            quality: _quality ?? settings.quality,
+            values: _effects,
+            onChanged: (effect, on) => setState(() => _effects[effect] = on),
           ),
-          (
-            DesktopEffect.animations,
-            Icons.animation_outlined,
-            l.editorAnimations,
-          ),
-          (
-            DesktopEffect.visualStyles,
-            Icons.style_outlined,
-            l.editorVisualStyles,
-          ),
-          (
-            DesktopEffect.fontSmoothing,
-            Icons.text_fields_rounded,
-            l.editorFontSmoothing,
-          ),
-        ])
-          _OverrideSpec(
-            'effect-${effect.name}',
-            _Override<bool>(
-              icon: icon,
-              label: label,
-              value: _effects[effect],
-              appValue: (_quality ?? settings.quality).effect(effect),
-              defaultLabel: l.editorByQuality,
-              options: onOff,
-              onChanged: (v) => setState(() => _effects[effect] = v),
-            ),
-            set: _effects[effect] != null,
-            clear: () => _effects[effect] = null,
-          ),
+          set: _effects.values.any((v) => v != null),
+          clear: () => _effects.updateAll((_, _) => null),
+        ),
       ],
       _OverrideSpec(
         'clipboard',
@@ -933,9 +911,9 @@ class _HostEditorState extends State<_HostEditor> {
             menuChildren: <Widget>[
               for (final o in hidden)
                 MenuItemButton(
-                  leadingIcon: Icon(o.field.icon, size: 20),
+                  leadingIcon: Icon(o.icon, size: 20),
                   onPressed: () => setState(() => _shownOverrides.add(o.id)),
-                  child: Text(o.field.label),
+                  child: Text(o.label),
                 ),
             ],
             builder: (context, menu, _) => OutlinedButton.icon(
@@ -951,10 +929,28 @@ class _HostEditorState extends State<_HostEditor> {
 
 /// One of the settings a host can have its own way.
 class _OverrideSpec {
-  _OverrideSpec(this.id, this.field, {required this.set, required this.clear});
+  _OverrideSpec(
+    this.id,
+    _Override<Object> this.field, {
+    required this.set,
+    required this.clear,
+  }) : icon = field.icon,
+       label = field.label;
+
+  /// A setting shown as its own widget rather than one dropdown.
+  _OverrideSpec.custom(
+    this.id, {
+    required this.icon,
+    required this.label,
+    required this.field,
+    required this.set,
+    required this.clear,
+  });
 
   final String id;
-  final _Override<Object> field;
+  final Widget field;
+  final IconData icon;
+  final String label;
 
   /// Whether this host has its own value now.
   final bool set;
@@ -1198,12 +1194,7 @@ class _Override<T extends Object> extends StatelessWidget {
     required this.appValue,
     required this.options,
     required this.onChanged,
-    this.defaultLabel,
   });
-
-  /// How the default reads, with the value it stands for; "App Default
-  /// (On)" unless given.
-  final String Function(String value)? defaultLabel;
 
   final IconData icon;
   final String label;
@@ -1224,14 +1215,58 @@ class _Override<T extends Object> extends StatelessWidget {
       ),
       items: <DropdownMenuItem<T?>>[
         DropdownMenuItem<T?>(
-          child: Text(
-            (defaultLabel ?? l.editorAppDefault)(options[appValue] ?? ''),
-          ),
+          child: Text(l.editorAppDefault(options[appValue] ?? '')),
         ),
         for (final e in options.entries)
           DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+/// RDP's desktop effects as switches, each where the host's Quality puts it
+/// until moved.
+class _DesktopEffects extends StatelessWidget {
+  const _DesktopEffects({
+    required this.quality,
+    required this.values,
+    required this.onChanged,
+  });
+
+  final QualityPreset quality;
+  final Map<DesktopEffect, bool?> values;
+  final void Function(DesktopEffect effect, bool on) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final small = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: PsColors.of(context).textSecondary);
+    return InputDecorator(
+      // No icon: beside four rows it would float in the middle.
+      decoration: InputDecoration(labelText: l.editorDesktopEffects),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (final (effect, label) in <(DesktopEffect, String)>[
+            (DesktopEffect.wallpaper, l.editorWallpaper),
+            (DesktopEffect.animations, l.editorAnimations),
+            (DesktopEffect.visualStyles, l.editorVisualStyles),
+            (DesktopEffect.fontSmoothing, l.editorFontSmoothing),
+          ])
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(label),
+              subtitle: values[effect] == null
+                  ? Text(l.editorEffectByQuality, style: small)
+                  : null,
+              value: values[effect] ?? quality.effect(effect),
+              onChanged: (on) => onChanged(effect, on),
+            ),
+        ],
+      ),
     );
   }
 }
