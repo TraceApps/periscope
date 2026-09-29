@@ -8,6 +8,8 @@
 - **VNC desktops that can change size follow the window,** as RDP ones do: a virtual desktop (TigerVNC's, for one) is sized to the window and resized with it. Real screens keep their own size. Edit Host, Display, Resolution also takes a fixed size, or Server's Own Size to never ask.
 - **The VNC clipboard carries any language** (Chinese, emoji, accented letters) with servers that have the extended clipboard: TigerVNC, and servers built on libvncserver such as KDE's Desktop Sharing and x11vnc. Others still get Latin-1.
 - **Less lag on VNC servers that push changes** (TigerVNC, TurboVNC): they send each change as it happens, without waiting to be asked, which saves a round trip per picture over a VPN or mobile data.
+- **See-through pointers on VNC:** servers that send the pointer with real transparency (TigerVNC) get soft edges and shadows, not a cut-out.
+- Session Info shows what a VNC server calls its desktop.
 - **Pick a monitor on VNC too:** a VNC desktop made of several monitors (TigerVNC and other servers that report each screen) gets the same Monitor menu as RDP, to show one monitor or all of them.
 - **Keys by position on VNC servers that take them** (QEMU and so libvirt and Proxmox consoles, TigerVNC): a virtual machine's own keyboard layout decides what a key types, as with a keyboard plugged into it, so keys no longer come out wrong when the layouts differ.
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.

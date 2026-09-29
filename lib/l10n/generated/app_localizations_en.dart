@@ -3674,4 +3674,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorEffectByQuality => 'As Quality has it';
+
+  @override
+  String get sessionInfoDesktopName => 'Desktop';
 }

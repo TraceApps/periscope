@@ -249,6 +249,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _vncEncrypted = false;
   bool _vncVerified = false;
 
+  /// What a VNC server calls its desktop, for Session Info.
+  String? _desktopName;
+
   /// Watching only: nothing goes to the remote. Starts as the host says.
   late bool _viewOnly = widget.host.viewOnly;
   Timer? _reconnectTimer;
@@ -1046,6 +1049,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (os != null) {
           unawaited(saveHostOs(AppScope.of(context), _host, os));
         }
+      case rust.BridgeEvent_DesktopName(:final name):
+        _desktopName = name;
       case rust.BridgeEvent_Security(:final encrypted, :final verified):
         _vncEncrypted = encrypted;
         _vncVerified = verified;
@@ -2100,6 +2105,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final rows = <(String, String)>[
       (l.sessionInfoProtocol, host.protocol.label),
       (l.sessionInfoAddress, host.endpoint),
+      if (_isVnc && _desktopName != null)
+        (l.sessionInfoDesktopName, _desktopName!),
       if (jump != null) (l.sessionInfoThrough, jump.label),
       (l.sessionInfoResolution, '${r.width.round()} × ${r.height.round()}'),
       (

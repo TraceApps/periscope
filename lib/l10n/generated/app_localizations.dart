@@ -6207,6 +6207,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'As Quality has it'**
   String get editorEffectByQuality;
+
+  /// No description provided for @sessionInfoDesktopName.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get sessionInfoDesktopName;
 }
 
 class _AppLocalizationsDelegate

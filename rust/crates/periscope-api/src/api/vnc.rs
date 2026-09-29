@@ -48,6 +48,7 @@ fn to_bridge(update: VncUpdate) -> BridgeEvent {
         VncUpdate::Error(message) => BridgeEvent::Error { message },
         VncUpdate::ServerVersion(version) => BridgeEvent::ServerVersion { version },
         VncUpdate::Stats(stats) => stats.into(),
+        VncUpdate::DesktopName(name) => BridgeEvent::DesktopName { name },
         VncUpdate::Monitors(monitors) => BridgeEvent::Monitors {
             monitors: monitors
                 .into_iter()

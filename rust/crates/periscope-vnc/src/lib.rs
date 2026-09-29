@@ -47,6 +47,8 @@ pub enum VncUpdate {
     /// How it signed in: whether what's said is encrypted, and whether the
     /// server's identity was checked (a certificate) or not (anonymous TLS).
     Security { encrypted: bool, verified: bool },
+    /// The desktop's name, as the server calls it.
+    DesktopName(String),
 }
 
 /// Input traveling the other way, from the UI to the server.
@@ -138,6 +140,10 @@ pub async fn run_session<F>(
 
     if let Some(v) = version.get() {
         on_update(VncUpdate::ServerVersion(v));
+    }
+    let name = client.desktop_name().trim();
+    if !name.is_empty() {
+        on_update(VncUpdate::DesktopName(name.to_owned()));
     }
     let security = client.security();
     on_update(VncUpdate::Security {
@@ -269,7 +275,9 @@ async fn sign_in<F: FnMut(VncUpdate)>(
         .add_encoding(vnc::VncEncoding::CopyRect)
         .add_encoding(vnc::VncEncoding::Raw)
         // Pointer shapes sent separately, so the pointer is drawn locally and
-        // moves without waiting for the server to redraw it.
+        // moves without waiting for the server to redraw it; with real
+        // transparency where the server has it (TigerVNC).
+        .add_encoding(vnc::VncEncoding::CursorWithAlphaPseudo)
         .add_encoding(vnc::VncEncoding::CursorPseudo)
         // The desktop changing size (a resolution change, a monitor plugged
         // in) resizes the session instead of ending it.
@@ -570,6 +578,7 @@ impl Session {
                     .map_err(|e| format!("clipboard failed: {e}"))?;
             }
             VncEvent::Bell => on_update(VncUpdate::Bell),
+            VncEvent::DesktopName(name) => on_update(VncUpdate::DesktopName(name)),
             // First the server saying it has continuous updates, so they
             // go on; after that, the server having stopped them.
             VncEvent::EndOfContinuousUpdates => {

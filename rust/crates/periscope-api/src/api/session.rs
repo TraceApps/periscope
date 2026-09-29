@@ -237,6 +237,10 @@ pub enum BridgeEvent {
         encrypted: bool,
         verified: bool,
     },
+    /// What a VNC server calls its desktop ("sam's X desktop").
+    DesktopName {
+        name: String,
+    },
     /// How the session is doing, once a second, for the performance
     /// overlay.
     Stats {

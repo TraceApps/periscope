@@ -324,6 +324,8 @@ pub struct VncClient {
     input_ch: Sender<ClientMsg>,
     /// Periscope: how the session was signed in.
     pub(super) security: super::negotiate::Security,
+    /// Periscope: the desktop's name, as the server gave it on connecting.
+    name: String,
 }
 
 impl VncClient {
@@ -340,9 +342,16 @@ impl VncClient {
         Ok(Self {
             desktop: Arc::clone(&inner.desktop),
             input_ch: inner.input_ch.clone(),
+            name: inner.name.clone(),
             inner: Arc::new(Mutex::new(inner)),
             security: super::negotiate::Security::None,
         })
+    }
+
+    /// Periscope: the desktop's name, as the server gave it on connecting
+    /// (`VncEvent::DesktopName` brings any later one).
+    pub fn desktop_name(&self) -> &str {
+        &self.name
     }
 
     /// Periscope: how the session was signed in, and whether it's encrypted.
@@ -425,6 +434,7 @@ impl Clone for VncClient {
             desktop: Arc::clone(&self.desktop),
             input_ch: self.input_ch.clone(),
             security: self.security,
+            name: self.name.clone(),
         }
     }
 }
@@ -560,6 +570,7 @@ where
                             | VncEncoding::ExtendedDesktopSizePseudo
                             | VncEncoding::LastRectPseudo
                             | VncEncoding::CursorPseudo
+                            | VncEncoding::CursorWithAlphaPseudo
                             | VncEncoding::DesktopNamePseudo
                             | VncEncoding::QemuExtendedKeyEventPseudo
                             | VncEncoding::ExtendedMouseButtonsPseudo
@@ -569,6 +580,7 @@ where
                     if !matches!(
                         rect.encoding,
                         VncEncoding::CursorPseudo
+                            | VncEncoding::CursorWithAlphaPseudo
                             | VncEncoding::ExtendedDesktopSizePseudo
                             | VncEncoding::LastRectPseudo
                             | VncEncoding::DesktopNamePseudo
@@ -633,6 +645,10 @@ where
                         }
                         VncEncoding::CursorPseudo => {
                             cursor.decode(pf, &rect.rect, stream, output_func).await?;
+                        }
+                        VncEncoding::CursorWithAlphaPseudo => {
+                            codec::decode_cursor_with_alpha(&rect.rect, stream, output_func)
+                                .await?;
                         }
                         VncEncoding::ExtendedDesktopSizePseudo => {
                             // Confirm only after the entire message excludes framebuffer changes.

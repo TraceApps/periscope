@@ -120,6 +120,10 @@ sealed class BridgeEvent with _$BridgeEvent {
     required bool verified,
   }) = BridgeEvent_Security;
 
+  /// What a VNC server calls its desktop ("sam's X desktop").
+  const factory BridgeEvent.desktopName({required String name}) =
+      BridgeEvent_DesktopName;
+
   /// How the session is doing, once a second, for the performance
   /// overlay.
   const factory BridgeEvent.stats({

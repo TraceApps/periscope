@@ -667,3 +667,31 @@ async fn rsa_aes_signs_in_with_the_key_asked_about() {
     assert!(updates.iter().any(|u| u == "Security { encrypted: false, verified: false }"));
     assert!(updates.iter().any(|u| u == "FirstFrame"));
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "needs the periscope-vnc-tiger docker server on 127.0.0.1:5910"]
+async fn the_desktop_name_comes_through() {
+    let sink: Arc<dyn FrameSink> = Arc::new(Counting::default());
+    let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let names = Arc::new(Mutex::new(Vec::new()));
+    let n = names.clone();
+    let config = config();
+    let _ = tokio::time::timeout(
+        Duration::from_secs(3),
+        periscope_vnc::run_session(
+            &config,
+            sink,
+            move |update| {
+                if let periscope_vnc::VncUpdate::DesktopName(name) = update {
+                    n.lock().unwrap().push(name);
+                }
+            },
+            rx,
+            Box::new(|_| false),
+        ),
+    )
+    .await;
+    // TigerVNC names it after the user and host, "root@<container>".
+    let names = names.lock().unwrap();
+    assert!(names.iter().any(|n| n.starts_with("root@")), "{names:?}");
+}

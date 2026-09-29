@@ -239,3 +239,25 @@ async fn zlib_decodes_across_updates_on_one_stream() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_cursor_with_alpha_comes_out_straight() {
+    let rect = Rect {
+        x: 1,
+        y: 1,
+        width: 2,
+        height: 1,
+    };
+    // Raw; half-transparent red premultiplied to 128, then opaque blue.
+    let bytes = [0, 0, 0, 0, 128, 0, 0, 128, 0, 0, 255, 255];
+    let output = Mutex::new(Vec::new());
+    decode_cursor_with_alpha(&rect, &mut bytes.as_slice(), &|event| {
+        output.lock().unwrap().push(event);
+        async { Ok(()) }
+    })
+    .await
+    .unwrap();
+    assert!(
+        matches!(&output.into_inner().unwrap()[0], VncEvent::SetCursor(_, rgba) if rgba == &[255, 0, 0, 128, 0, 0, 255, 255])
+    );
+}

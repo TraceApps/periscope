@@ -1645,6 +1645,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           verified: dco_decode_bool(raw[2]),
         );
       case 16:
+        return BridgeEvent_DesktopName(name: dco_decode_String(raw[1]));
+      case 17:
         return BridgeEvent_Stats(
           fps: dco_decode_f_32(raw[1]),
           kbps: dco_decode_u_32(raw[2]),
@@ -1653,23 +1655,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           width: dco_decode_u_16(raw[5]),
           height: dco_decode_u_16(raw[6]),
         );
-      case 17:
-        return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
       case 18:
+        return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
+      case 19:
         return BridgeEvent_RemoteFiles(
           files: dco_decode_list_bridge_remote_file(raw[1]),
         );
-      case 19:
+      case 20:
         return BridgeEvent_RemoteFilesHere(
           paths: dco_decode_list_String(raw[1]),
         );
-      case 20:
-        return BridgeEvent_FilesOffered(ok: dco_decode_bool(raw[1]));
       case 21:
+        return BridgeEvent_FilesOffered(ok: dco_decode_bool(raw[1]));
+      case 22:
         return BridgeEvent_FileTransfer(
           progress: dco_decode_box_autoadd_bridge_transfer(raw[1]),
         );
-      case 22:
+      case 23:
         return BridgeEvent_Certificate(
           sha256: dco_decode_String(raw[1]),
           subject: dco_decode_String(raw[2]),
@@ -2088,6 +2090,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           verified: var_verified,
         );
       case 16:
+        var var_name = sse_decode_String(deserializer);
+        return BridgeEvent_DesktopName(name: var_name);
+      case 17:
         var var_fps = sse_decode_f_32(deserializer);
         var var_kbps = sse_decode_u_32(deserializer);
         var var_rttMs = sse_decode_opt_box_autoadd_u_32(deserializer);
@@ -2102,22 +2107,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           width: var_width,
           height: var_height,
         );
-      case 17:
+      case 18:
         var var_supported = sse_decode_bool(deserializer);
         return BridgeEvent_FilesSupported(supported: var_supported);
-      case 18:
+      case 19:
         var var_files = sse_decode_list_bridge_remote_file(deserializer);
         return BridgeEvent_RemoteFiles(files: var_files);
-      case 19:
+      case 20:
         var var_paths = sse_decode_list_String(deserializer);
         return BridgeEvent_RemoteFilesHere(paths: var_paths);
-      case 20:
+      case 21:
         var var_ok = sse_decode_bool(deserializer);
         return BridgeEvent_FilesOffered(ok: var_ok);
-      case 21:
+      case 22:
         var var_progress = sse_decode_box_autoadd_bridge_transfer(deserializer);
         return BridgeEvent_FileTransfer(progress: var_progress);
-      case 22:
+      case 23:
         var var_sha256 = sse_decode_String(deserializer);
         var var_subject = sse_decode_String(deserializer);
         var var_issuer = sse_decode_String(deserializer);
@@ -2649,6 +2654,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(15, serializer);
         sse_encode_bool(encrypted, serializer);
         sse_encode_bool(verified, serializer);
+      case BridgeEvent_DesktopName(name: final name):
+        sse_encode_i_32(16, serializer);
+        sse_encode_String(name, serializer);
       case BridgeEvent_Stats(
         fps: final fps,
         kbps: final kbps,
@@ -2657,7 +2665,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         width: final width,
         height: final height,
       ):
-        sse_encode_i_32(16, serializer);
+        sse_encode_i_32(17, serializer);
         sse_encode_f_32(fps, serializer);
         sse_encode_u_32(kbps, serializer);
         sse_encode_opt_box_autoadd_u_32(rttMs, serializer);
@@ -2665,19 +2673,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_16(width, serializer);
         sse_encode_u_16(height, serializer);
       case BridgeEvent_FilesSupported(supported: final supported):
-        sse_encode_i_32(17, serializer);
+        sse_encode_i_32(18, serializer);
         sse_encode_bool(supported, serializer);
       case BridgeEvent_RemoteFiles(files: final files):
-        sse_encode_i_32(18, serializer);
+        sse_encode_i_32(19, serializer);
         sse_encode_list_bridge_remote_file(files, serializer);
       case BridgeEvent_RemoteFilesHere(paths: final paths):
-        sse_encode_i_32(19, serializer);
+        sse_encode_i_32(20, serializer);
         sse_encode_list_String(paths, serializer);
       case BridgeEvent_FilesOffered(ok: final ok):
-        sse_encode_i_32(20, serializer);
+        sse_encode_i_32(21, serializer);
         sse_encode_bool(ok, serializer);
       case BridgeEvent_FileTransfer(progress: final progress):
-        sse_encode_i_32(21, serializer);
+        sse_encode_i_32(22, serializer);
         sse_encode_box_autoadd_bridge_transfer(progress, serializer);
       case BridgeEvent_Certificate(
         sha256: final sha256,
@@ -2686,7 +2694,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         notAfter: final notAfter,
         previous: final previous,
       ):
-        sse_encode_i_32(22, serializer);
+        sse_encode_i_32(23, serializer);
         sse_encode_String(sha256, serializer);
         sse_encode_String(subject, serializer);
         sse_encode_String(issuer, serializer);

@@ -88,3 +88,39 @@ impl Decoder {
         Ok(())
     }
 }
+
+/// Periscope: a pointer shape with real transparency (Cursor With Alpha,
+/// -314): the pixel data's own encoding, then red, green, blue and alpha
+/// bytes with the colors premultiplied. Sent here as straight alpha, as the
+/// plain cursor's shape is. TigerVNC's server always sends it Raw, the only
+/// encoding taken.
+pub async fn decode_with_alpha<S, F, Fut>(
+    rect: &Rect,
+    input: &mut S,
+    output_func: &F,
+) -> Result<(), VncError>
+where
+    S: AsyncRead + Unpin,
+    F: Fn(VncEvent) -> Fut,
+    Fut: Future<Output = Result<(), VncError>>,
+{
+    let encoding = input.read_i32().await?;
+    if rect.width == 0 || rect.height == 0 {
+        return output_func(VncEvent::SetCursor(*rect, Vec::new())).await;
+    }
+    crate::limits::dimensions(rect.width, rect.height)?;
+    if encoding != 0 {
+        return Err(VncError::General(format!(
+            "a pointer with transparency in encoding {encoding}"
+        )));
+    }
+    let mut pixels = initialized_vec(usize::from(rect.width) * usize::from(rect.height) * 4);
+    input.read_exact(&mut pixels).await?;
+    for pixel in pixels.chunks_exact_mut(4) {
+        let alpha = u32::from(pixel[3].max(1));
+        for channel in &mut pixel[..3] {
+            *channel = (u32::from(*channel) * 255 / alpha).min(255) as u8;
+        }
+    }
+    output_func(VncEvent::SetCursor(*rect, pixels)).await
+}

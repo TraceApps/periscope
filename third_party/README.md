@@ -89,6 +89,8 @@ exactly what Periscope changed:
   for AES-EAX.
 - **MS-Logon II** (`client/security/ms_logon.rs`), UltraVNC's Windows account
   sign-in, checked byte for byte against libvncclient's `rfbClientEncryptBytes2`.
+- **Cursor With Alpha** (-314, `codec/cursor.rs`): Raw only, which is all
+  TigerVNC's server sends, unpremultiplied; and `VncClient::desktop_name`.
 - **Framebuffers up to 7680x4320** (was 3840x2160), for 5K and 6K Macs and
   two 4K monitors side by side.
 - The crate's examples, integration tests and dev-dependencies are left out, and

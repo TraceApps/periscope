@@ -1716,5 +1716,6 @@
   "editorVisualStyles": "Visual Styles",
   "editorFontSmoothing": "Font Smoothing",
   "editorDesktopEffects": "Desktop Effects",
-  "editorEffectByQuality": "As Quality has it"
+  "editorEffectByQuality": "As Quality has it",
+  "sessionInfoDesktopName": "Desktop"
 }
