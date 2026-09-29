@@ -16,3 +16,4 @@ ashpd = { version = "0.13", default-features = false, features = ["tokio", "scre
 pipewire = "0.10"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
+futures-util = { version = "0.3", default-features = false }

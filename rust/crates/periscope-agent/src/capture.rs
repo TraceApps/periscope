@@ -12,6 +12,7 @@
 
 use std::os::fd::OwnedFd;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -69,9 +70,18 @@ pub struct Capture {
     pub latest: Arc<Latest>,
     /// Where a viewer's input goes, when the capture was started with it.
     pub input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    /// False once the desktop has ended the session. KDE keeps one remote
+    /// session at a time, so another (krdp, say) taking over ends this one.
+    alive: Arc<AtomicBool>,
     // Kept alive: the portal session ends when these go.
     _runtime: tokio::runtime::Runtime,
     _session: Box<dyn std::any::Any>,
+}
+
+impl Capture {
+    pub fn alive(&self) -> bool {
+        self.alive.load(Ordering::Relaxed)
+    }
 }
 
 fn token_path(name: &str) -> PathBuf {
@@ -156,10 +166,34 @@ pub fn start_remote() -> Result<Capture> {
     let latest = spawn_pipewire(fd, node)?;
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
     let (w, h) = size.map(|(w, h)| (w as f64, h as f64)).unwrap_or((1920.0, 1080.0));
+    let alive = Arc::new(AtomicBool::new(true));
+    let alive_task = alive.clone();
     // Portal calls go one after another, in order, on the runtime; the
-    // session lives as long as this task.
+    // session lives as long as this task, which also hears when the desktop
+    // ends it.
     runtime.spawn(async move {
-        while let Some(ev) = rx.recv().await {
+        use futures_util::StreamExt;
+        let mut closed = match session.receive_closed().await {
+            Ok(stream) => Some(Box::pin(stream)),
+            Err(_) => None,
+        };
+        loop {
+            let ev = tokio::select! {
+                ev = rx.recv() => match ev {
+                    Some(ev) => ev,
+                    None => break,
+                },
+                _ = async {
+                    match closed.as_mut() {
+                        Some(c) => { c.next().await; }
+                        None => std::future::pending::<()>().await,
+                    }
+                } => {
+                    eprintln!("the desktop ended the remote session");
+                    alive_task.store(false, Ordering::Relaxed);
+                    break;
+                }
+            };
             let result = match ev {
                 InputEvent::Move { x, y } => {
                     desktop
@@ -198,6 +232,10 @@ pub fn start_remote() -> Result<Capture> {
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");
+                if e.to_string().contains("Invalid session") {
+                    alive_task.store(false, Ordering::Relaxed);
+                    break;
+                }
             }
         }
     });
@@ -205,6 +243,7 @@ pub fn start_remote() -> Result<Capture> {
     Ok(Capture {
         latest,
         input: Some(tx),
+        alive,
         _runtime: runtime,
         _session: Box::new(()),
     })
@@ -256,6 +295,7 @@ pub fn start() -> Result<Capture> {
     Ok(Capture {
         latest,
         input: None,
+        alive: Arc::new(AtomicBool::new(true)),
         _runtime: runtime,
         _session: Box::new(session),
     })

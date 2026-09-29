@@ -3657,6 +3657,7 @@ dependencies = [
  "anyhow",
  "ashpd",
  "ffmpeg-next",
+ "futures-util",
  "periscope-stream",
  "pipewire",
  "str0m",

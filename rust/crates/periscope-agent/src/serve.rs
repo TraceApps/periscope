@@ -44,7 +44,7 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
             }
         })?;
     println!("Open http://{ip}:{port} in a browser on the same network");
-    stream(cap.latest.clone(), cap.input.clone(), rx, bitrate)
+    stream(cap, rx, bitrate)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
@@ -97,12 +97,9 @@ struct Viewer {
     keyframe: bool,
 }
 
-fn stream(
-    latest: Arc<capture::Latest>,
-    input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
-    viewers: Receiver<Peer>,
-    bitrate: i64,
-) -> Result<()> {
+fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
+    let mut latest: Arc<capture::Latest> = cap.latest.clone();
+    let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
     let start = Instant::now();
     let mut viewer: Option<Viewer> = None;
     let mut encoder: Option<(Encoder, u32, u32)> = None;
@@ -112,6 +109,20 @@ fn stream(
     loop {
         if let Ok(peer) = viewers.try_recv() {
             eprintln!("viewer joining");
+            // Taken over since (by krdp, say): back again, with the
+            // permission already given, so nothing is asked.
+            if !cap.alive() {
+                eprintln!("reconnecting to the desktop");
+                match capture::start_remote() {
+                    Ok(c) => {
+                        cap = c;
+                        latest = cap.latest.clone();
+                        input = cap.input.clone();
+                        last = None;
+                    }
+                    Err(e) => eprintln!("couldn't reconnect: {e:#}"),
+                }
+            }
             viewer = Some(Viewer {
                 peer,
                 mid: None,
