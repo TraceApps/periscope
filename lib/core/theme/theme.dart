@@ -224,6 +224,8 @@ ThemeData buildTheme(
       iconTheme: IconThemeData(color: ps.textSecondary, size: 16),
       checkmarkColor: ps.accent,
       padding: const EdgeInsets.symmetric(horizontal: Tk.s1),
+      // Snug to the icon, so a phone's row of filters fits across.
+      labelPadding: const EdgeInsets.only(left: 2, right: 6),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(

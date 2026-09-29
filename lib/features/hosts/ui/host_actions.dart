@@ -67,13 +67,15 @@ class _HostActions extends StatelessWidget {
           accent: true,
           onTap: () => pick(HostAction.connect),
         ),
-      _Big(
-        icon: Icons.bolt_rounded,
-        label: host.canWake ? l.commonWake : l.hostSetUpWake,
-        tint: c.sleeping,
-        onTap: () =>
-            pick(host.canWake ? HostAction.wake : HostAction.setUpWake),
-      ),
+      // Nothing to wake while it answers.
+      if (!(host.canWake && status == Reachability.reachable))
+        _Big(
+          icon: Icons.bolt_rounded,
+          label: host.canWake ? l.commonWake : l.hostSetUpWake,
+          tint: c.sleeping,
+          onTap: () =>
+              pick(host.canWake ? HostAction.wake : HostAction.setUpWake),
+        ),
       if (host.protocol != Protocol.sftp)
         _Big(
           icon: Icons.folder_open_outlined,

@@ -2053,7 +2053,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorOverridesBody.
   ///
   /// In en, this message translates to:
-  /// **'For this host only; everything else follows Settings.'**
+  /// **'Everything else follows Settings.'**
   String get editorOverridesBody;
 
   /// No description provided for @editorAppDefault.
@@ -4612,6 +4612,12 @@ abstract class AppLocalizations {
   /// **'Sort'**
   String get hostsSort;
 
+  /// No description provided for @hostsSortAndView.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort and View'**
+  String get hostsSortAndView;
+
   /// No description provided for @hostsSortRecent.
   ///
   /// In en, this message translates to:
@@ -5821,7 +5827,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorOverridesNone.
   ///
   /// In en, this message translates to:
-  /// **'This host follows Settings in everything. Customize a setting for it alone:'**
+  /// **'It follows Settings in everything.'**
   String get editorOverridesNone;
 
   /// No description provided for @editorCustomizeForHost.
@@ -6015,6 +6021,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Favorites'**
   String get navFavorites;
+
+  /// No description provided for @navRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get navRecent;
+
+  /// No description provided for @navTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get navTools;
 
   /// No description provided for @shortcutsSidebar.
   ///

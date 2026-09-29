@@ -32,6 +32,15 @@ class SidebarPlace {
 /// the two and the page beside it follows, so opening it feels like a
 /// drawer rather than a jump; names are clipped, never wrapped, so they
 /// appear smoothly as it widens.
+/// Something to do from the drawer, wherever you are.
+class SidebarTool {
+  const SidebarTool(this.icon, this.label, this.run);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback run;
+}
+
 class NavSidebar extends StatelessWidget {
   const NavSidebar({
     required this.expanded,
@@ -46,6 +55,9 @@ class NavSidebar extends StatelessWidget {
     required this.onOpenSession,
     required this.favorites,
     required this.onConnect,
+    this.recent = const <Host>[],
+    this.tools = const <SidebarTool>[],
+    this.onTool,
     super.key,
   });
 
@@ -64,6 +76,13 @@ class NavSidebar extends StatelessWidget {
   final ValueChanged<OpenSession> onOpenSession;
   final List<Host> favorites;
   final ValueChanged<Host> onConnect;
+
+  /// Hosts connected to lately, besides the favorites.
+  final List<Host> recent;
+
+  /// Things to do from anywhere: Quick Connect, Find Hosts and the like.
+  final List<SidebarTool> tools;
+  final ValueChanged<SidebarTool>? onTool;
 
   @override
   Widget build(BuildContext context) {
@@ -156,21 +175,7 @@ class NavSidebar extends StatelessWidget {
                           ),
                     ],
                     if (expanded && favorites.isNotEmpty) ...<Widget>[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Tk.s4,
-                          Tk.s5,
-                          Tk.s2,
-                          Tk.s2,
-                        ),
-                        child: Text(
-                          l.navFavorites,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.clip,
-                          style: sectionHeadingStyle(context),
-                        ),
-                      ),
+                      _heading(context, l.navFavorites),
                       for (final h in favorites)
                         _NavTile(
                           icon: Icon(
@@ -185,6 +190,33 @@ class NavSidebar extends StatelessWidget {
                           onTap: () => onConnect(h),
                         ),
                     ],
+                    if (expanded && recent.isNotEmpty) ...<Widget>[
+                      _heading(context, l.navRecent),
+                      for (final h in recent)
+                        _NavTile(
+                          icon: Icon(
+                            Icons.history_rounded,
+                            size: 18,
+                            color: c.textSecondary,
+                          ),
+                          label: h.label,
+                          expanded: true,
+                          small: true,
+                          tooltip: l.shortcutConnect(h.label),
+                          onTap: () => onConnect(h),
+                        ),
+                    ],
+                    if (expanded && tools.isNotEmpty) ...<Widget>[
+                      _heading(context, l.navTools),
+                      for (final tool in tools)
+                        _NavTile(
+                          icon: Icon(tool.icon, size: 18),
+                          label: tool.label,
+                          expanded: true,
+                          small: true,
+                          onTap: () => onTool?.call(tool),
+                        ),
+                    ],
                   ],
                 ),
               ),
@@ -194,6 +226,17 @@ class NavSidebar extends StatelessWidget {
       ),
     );
   }
+
+  static Widget _heading(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s5, Tk.s2, Tk.s2),
+    child: Text(
+      text,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.clip,
+      style: sectionHeadingStyle(context),
+    ),
+  );
 
   static IconData _kindIcon(SessionKind kind) => switch (kind) {
     SessionKind.desktop => Icons.desktop_windows_outlined,

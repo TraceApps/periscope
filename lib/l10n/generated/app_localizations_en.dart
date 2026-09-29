@@ -1128,8 +1128,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorSectionOverrides => 'This Host Only';
 
   @override
-  String get editorOverridesBody =>
-      'For this host only; everything else follows Settings.';
+  String get editorOverridesBody => 'Everything else follows Settings.';
 
   @override
   String editorAppDefault(String value) {
@@ -2692,6 +2691,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsSort => 'Sort';
 
   @override
+  String get hostsSortAndView => 'Sort and View';
+
+  @override
   String get hostsSortRecent => 'Recently Used';
 
   @override
@@ -3456,8 +3458,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonTryAgain => 'Try Again';
 
   @override
-  String get editorOverridesNone =>
-      'This host follows Settings in everything. Customize a setting for it alone:';
+  String get editorOverridesNone => 'It follows Settings in everything.';
 
   @override
   String get editorCustomizeForHost => 'Customize for This Host';
@@ -3564,6 +3565,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navFavorites => 'Favorites';
+
+  @override
+  String get navRecent => 'Recent';
+
+  @override
+  String get navTools => 'Tools';
 
   @override
   String get shortcutsSidebar => 'Open or close the sidebar';

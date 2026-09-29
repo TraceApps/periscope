@@ -685,14 +685,15 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
       ],
     <PopupMenuEntry<HostAction>>[
-      if (host.canWake)
-        item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake)
-      else
+      // Nothing to wake while it answers.
+      if (!host.canWake)
         item(
           HostAction.setUpWake,
           Icons.bolt_outlined,
           context.l10n.hostSetUpWake,
-        ),
+        )
+      else if (status != Reachability.reachable)
+        item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake),
       item(
         HostAction.power,
         Icons.settings_power_rounded,

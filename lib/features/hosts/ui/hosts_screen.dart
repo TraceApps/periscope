@@ -9,6 +9,8 @@ import '../os_detection.dart';
 import '../../../app/app_commands.dart';
 import '../../../app/shell_menu.dart';
 import '../../../app/app_scope.dart';
+import '../../../core/widgets/edge_fade.dart';
+import '../../../core/widgets/settings_widgets.dart' show sectionHeadingStyle;
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../model/host.dart';
@@ -77,6 +79,14 @@ class _HostsScreenState extends State<HostsScreen> {
           );
         case AppCommand.addHost:
           unawaited(_addHost());
+        case AppCommand.quickConnect:
+          unawaited(showQuickConnect(context));
+        case AppCommand.findHosts:
+          _findHosts();
+        case AppCommand.wake:
+          _openWake();
+        case AppCommand.importHosts:
+          unawaited(_import());
       }
     });
   }
@@ -1195,14 +1205,15 @@ class _HostsScreenState extends State<HostsScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: <Widget>[
-          _SortButton(
-            value: AppScope.of(context).settings.hostSort,
-            onChanged: AppScope.of(context).settings.setHostSort,
-            iconOnly: MediaQuery.sizeOf(context).width < 600,
-          ),
+          // A phone has one button for both, so the filters fit.
+          if (MediaQuery.sizeOf(context).width >= 600)
+            _SortButton(
+              value: AppScope.of(context).settings.hostSort,
+              onChanged: AppScope.of(context).settings.setHostSort,
+            ),
           _ViewButton(
             settings: AppScope.of(context).settings,
-            iconOnly: MediaQuery.sizeOf(context).width < 600,
+            withSort: MediaQuery.sizeOf(context).width < 600,
           ),
           Padding(
             padding: const EdgeInsets.only(right: Tk.s2),
@@ -1265,9 +1276,9 @@ class _HostsScreenState extends State<HostsScreen> {
         if (constraints.maxWidth >= 1100) {
           return Row(
             children: <Widget>[
-              SizedBox(width: 440, child: search),
+              SizedBox(width: 360, child: search),
               const SizedBox(width: Tk.s4),
-              Expanded(child: filters),
+              Expanded(child: EdgeFade(child: filters)),
             ],
           );
         }
@@ -1276,7 +1287,7 @@ class _HostsScreenState extends State<HostsScreen> {
           children: <Widget>[
             search,
             const SizedBox(height: Tk.s3),
-            filters,
+            EdgeFade(child: filters),
           ],
         );
       },
@@ -1353,14 +1364,19 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          tooltip: l.wakeScreenTitle,
-          onPressed: onWake,
-          icon: const Icon(Icons.bolt_outlined),
-        ),
+        // With no hosts yet, the page itself offers finding, adding and
+        // importing them, and there's nothing to wake or check.
+        if (hosts.isNotEmpty)
+          IconButton(
+            tooltip: l.wakeScreenTitle,
+            onPressed: onWake,
+            icon: const Icon(Icons.bolt_outlined),
+          ),
         // A phone has pull to refresh and little room, so the rest waits in
         // a menu there; a wide window shows it all.
-        if (wide) ...<Widget>[
+        if (hosts.isEmpty)
+          const SizedBox.shrink()
+        else if (wide) ...<Widget>[
           IconButton(
             tooltip: l.hostsFind,
             onPressed: onFind,
@@ -1633,27 +1649,22 @@ class _QuickConnectTile extends StatelessWidget {
 
 /// The host list's order, as a compact menu at the start of the filters.
 class _SortButton extends StatelessWidget {
-  const _SortButton({
-    required this.value,
-    required this.onChanged,
-    this.iconOnly = false,
-  });
-
-  /// Just the sort icon, on a phone: the menu says which order is on.
-  final bool iconOnly;
+  const _SortButton({required this.value, required this.onChanged});
 
   final HostSort value;
   final ValueChanged<HostSort> onChanged;
 
+  static Map<HostSort, String> labels(AppLocalizations l) => <HostSort, String>{
+    HostSort.recent: l.hostsSortRecent,
+    HostSort.name: l.hostsSortName,
+    HostSort.status: l.hostsSortStatus,
+    HostSort.added: l.hostsSortAdded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final labels = <HostSort, String>{
-      HostSort.recent: l.hostsSortRecent,
-      HostSort.name: l.hostsSortName,
-      HostSort.status: l.hostsSortStatus,
-      HostSort.added: l.hostsSortAdded,
-    };
+    final labels = _SortButton.labels(l);
     return Padding(
       padding: const EdgeInsets.only(right: Tk.s2),
       child: PopupMenuButton<HostSort>(
@@ -1668,33 +1679,25 @@ class _SortButton extends StatelessWidget {
               child: Text(e.value),
             ),
         ],
-        child: iconOnly
-            ? Chip(
-                label: const Icon(Icons.sort_rounded, size: 18),
-                labelPadding: EdgeInsets.zero,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Tk.s2,
-                  vertical: 6,
-                ),
-              )
-            : Chip(
-                avatar: const Icon(Icons.sort_rounded, size: 16),
-                label: Text(labels[value]!),
-              ),
+        child: Chip(
+          avatar: const Icon(Icons.sort_rounded, size: 16),
+          label: Text(labels[value]!),
+        ),
       ),
     );
   }
 }
 
 /// How the list looks, where it's looked at: the layout, previews and
-/// groups, the same settings as Settings > Appearance.
+/// groups, the same settings as Settings > Appearance. Named for the layout
+/// that's on, as Sort is for the order.
 class _ViewButton extends StatelessWidget {
-  const _ViewButton({required this.settings, this.iconOnly = false});
+  const _ViewButton({required this.settings, this.withSort = false});
 
   final SettingsStore settings;
 
-  /// Just the icon, on a phone.
-  final bool iconOnly;
+  /// On a phone: the order too, in the same menu, behind just an icon.
+  final bool withSort;
 
   @override
   Widget build(BuildContext context) {
@@ -1712,12 +1715,36 @@ class _ViewButton extends StatelessWidget {
           checked: layout == v,
           child: Text(label),
         );
+    final layouts = <HostLayout, String>{
+      HostLayout.auto: l.commonAutomatic,
+      HostLayout.grid: l.settingsGrid,
+      HostLayout.list: l.settingsList,
+      HostLayout.dense: l.settingsListDense,
+    };
+    PopupMenuEntry<VoidCallback> heading(String text) =>
+        PopupMenuItem<VoidCallback>(
+          enabled: false,
+          height: 32,
+          child: Text(text, style: sectionHeadingStyle(context)),
+        );
+    final sort = settings.hostSort;
     return Padding(
       padding: const EdgeInsets.only(right: Tk.s2),
       child: PopupMenuButton<VoidCallback>(
-        tooltip: l.hostsView,
+        tooltip: withSort ? l.hostsSortAndView : l.hostsView,
         onSelected: (apply) => apply(),
         itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
+          if (withSort) ...<PopupMenuEntry<VoidCallback>>[
+            heading(l.hostsSort),
+            for (final e in _SortButton.labels(l).entries)
+              CheckedPopupMenuItem<VoidCallback>(
+                value: () => settings.setHostSort(e.key),
+                checked: sort == e.key,
+                child: Text(e.value),
+              ),
+            const PopupMenuDivider(),
+            heading(l.hostsView),
+          ],
           choice(HostLayout.auto, l.commonAutomatic),
           choice(HostLayout.grid, l.settingsGrid),
           choice(HostLayout.list, l.settingsList),
@@ -1736,16 +1763,16 @@ class _ViewButton extends StatelessWidget {
             child: Text(l.settingsShowGroups),
           ),
         ],
-        child: iconOnly
+        child: withSort
             ? Chip(
-                label: Icon(icon, size: 18),
+                label: const Icon(Icons.sort_rounded, size: 18),
                 labelPadding: EdgeInsets.zero,
                 padding: const EdgeInsets.symmetric(
                   horizontal: Tk.s2,
                   vertical: 6,
                 ),
               )
-            : Chip(avatar: Icon(icon, size: 16), label: Text(l.hostsView)),
+            : Chip(avatar: Icon(icon, size: 16), label: Text(layouts[layout]!)),
       ),
     );
   }

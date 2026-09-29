@@ -574,7 +574,7 @@
     }
   },
   "editorSectionOverrides": "This Host Only",
-  "editorOverridesBody": "For this host only; everything else follows Settings.",
+  "editorOverridesBody": "Everything else follows Settings.",
   "editorAppDefault": "App Default ({value})",
   "@editorAppDefault": {
     "placeholders": {
@@ -1407,6 +1407,7 @@
   "hostFavorite": "Add to Favorites",
   "hostUnfavorite": "Remove From Favorites",
   "hostsSort": "Sort",
+  "hostsSortAndView": "Sort and View",
   "hostsSortRecent": "Recently Used",
   "hostsSortName": "Name",
   "hostsSortStatus": "Online First",
@@ -1650,7 +1651,7 @@
   "sessionCouldNotConnectTitle": "Couldn't Connect to {host}",
   "@sessionCouldNotConnectTitle": {"placeholders": {"host": {"type": "String"}}},
   "commonTryAgain": "Try Again",
-  "editorOverridesNone": "This host follows Settings in everything. Customize a setting for it alone:",
+  "editorOverridesNone": "It follows Settings in everything.",
   "editorCustomizeForHost": "Customize for This Host",
   "editorOverrideReset": "Use the App Default",
   "shortcutsTitle": "Keyboard Shortcuts",
@@ -1686,6 +1687,8 @@
   "navCollapse": "Collapse Sidebar",
   "navExpand": "Expand Sidebar",
   "navFavorites": "Favorites",
+  "navRecent": "Recent",
+  "navTools": "Tools",
   "shortcutsSidebar": "Open or close the sidebar",
   "statusWaking": "Waking…",
   "hostsAwake": "{host} is awake",

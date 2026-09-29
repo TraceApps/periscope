@@ -40,7 +40,7 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
               constraints: const BoxConstraints(maxWidth: 640),
               child: Padding(
                 padding: const EdgeInsets.only(top: Tk.s5),
-                child: _PowerSheet(host: host),
+                child: _PowerSheet(host: host, dialog: true),
               ),
             ),
           ),
@@ -51,9 +51,12 @@ Future<PowerAction?> showPower(BuildContext context, Host host) async {
 }
 
 class _PowerSheet extends StatelessWidget {
-  const _PowerSheet({required this.host});
+  const _PowerSheet({required this.host, this.dialog = false});
 
   final Host host;
+
+  /// In a dialog, which gets a close button; a sheet has its handle.
+  final bool dialog;
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +192,12 @@ class _PowerSheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (dialog)
+                  IconButton(
+                    tooltip: l.commonClose,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
               ],
             ),
             const SizedBox(height: Tk.s5),

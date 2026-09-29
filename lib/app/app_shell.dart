@@ -175,6 +175,43 @@ class _AppShellState extends State<AppShell> {
         for (final h in AppScope.of(context).hosts.hosts)
           if (h.favorite) h,
       ],
+      // The last few connected to, besides the favorites, most recent first.
+      recent:
+          (AppScope.of(context).hosts.hosts
+                  .where((h) => !h.favorite && h.lastConnected != null)
+                  .toList()
+                ..sort((a, b) => b.lastConnected!.compareTo(a.lastConnected!)))
+              .take(4)
+              .toList(),
+      // Only as the drawer, a phone's; the rail has room for none of it.
+      tools: then == null
+          ? const <SidebarTool>[]
+          : <SidebarTool>[
+              SidebarTool(
+                Icons.near_me_outlined,
+                context.l10n.quickTitle,
+                () => _command(AppCommand.quickConnect),
+              ),
+              SidebarTool(
+                Icons.radar,
+                context.l10n.hostsFind,
+                () => _command(AppCommand.findHosts),
+              ),
+              SidebarTool(
+                Icons.bolt_outlined,
+                context.l10n.wakeScreenTitle,
+                () => _command(AppCommand.wake),
+              ),
+              SidebarTool(
+                Icons.move_to_inbox_outlined,
+                context.l10n.hostsEmptyImport,
+                () => _command(AppCommand.importHosts),
+              ),
+            ],
+      onTool: (tool) {
+        then?.call();
+        tool.run();
+      },
       // The host list connects it, as a launcher shortcut does: waking it
       // first where it's asleep, and so on.
       onConnect: (h) {
@@ -182,6 +219,14 @@ class _AppShellState extends State<AppShell> {
         HostRequests.instance.add(HostRequestKind.connect, h.id);
         then?.call();
       },
+    );
+  }
+
+  /// Goes to the hosts, which carry out [command].
+  void _command(AppCommand command) {
+    setState(() => _index = _hostsIndex);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => appCommands.add(command),
     );
   }
 

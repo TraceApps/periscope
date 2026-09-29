@@ -19,6 +19,8 @@ void main() {
   AppScope app(WidgetTester t) => AppScope.of(t.element(find.byType(AppShell)));
 
   for (final device in <Device>[Device.phone, Device.desktop]) {
+    // A phone's one button holds Sort too.
+    final view = device == Device.phone ? 'Sort and View' : 'View';
     testWidgets('compact list ${device.name}', (tester) async {
       final scope = (await tester.runAsync(() => seededScope(grouped: true)))!;
       await shot(
@@ -29,7 +31,7 @@ void main() {
         device: device,
       );
       // The View menu, from the list itself.
-      await tester.tap(find.byTooltip('View'));
+      await tester.tap(find.byTooltip(view));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -44,7 +46,7 @@ void main() {
       );
 
       // Groups off: one list, no headings.
-      await tester.tap(find.byTooltip('View'));
+      await tester.tap(find.byTooltip(view));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show Groups').last);
       await tester.pumpAndSettle();
