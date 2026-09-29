@@ -3712,7 +3712,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get agentAuthPairBody =>
-      'Someone at the computer allows it once. After that, this device connects on its own.';
+      'Type the code the computer shows. After that, this device connects on its own.';
+
+  @override
+  String get agentAuthPairCode => 'Code';
+
+  @override
+  String get agentAuthPairEnter =>
+      'Type the code shown on the computer. It works for a minute.';
+
+  @override
+  String get agentAuthWrongPairCode =>
+      'That doesn\'t match the code on the computer.';
 
   @override
   String get agentAuthOnce => 'Just This Once';

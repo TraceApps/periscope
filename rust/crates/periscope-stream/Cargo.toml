@@ -21,5 +21,9 @@ ringbuf = "0.5"
 # Who's at each end (src/identity.rs).
 base64 = "0.22"
 sha2 = "0.10"
+# Pairing by a typed code (src/pairing.rs).
+spake2 = "0.4"
+hmac = "0.12"
+getrandom = "0.2"
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
 tokio = { version = "1", features = ["sync"] }

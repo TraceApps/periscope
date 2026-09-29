@@ -1083,6 +1083,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             host: _host.label,
             auth: _agentAuth,
             onPair: () => act(() => agent.agentPair(textureId: id)),
+            onPairCode: (code) =>
+                act(() => agent.agentPairCode(textureId: id, code: code)),
             onOnce: () => act(() => agent.agentAllowOnce(textureId: id)),
             onPassword: (password, remember) => act(
               () => agent.agentPassword(

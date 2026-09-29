@@ -6259,8 +6259,26 @@ abstract class AppLocalizations {
   /// No description provided for @agentAuthPairBody.
   ///
   /// In en, this message translates to:
-  /// **'Someone at the computer allows it once. After that, this device connects on its own.'**
+  /// **'Type the code the computer shows. After that, this device connects on its own.'**
   String get agentAuthPairBody;
+
+  /// No description provided for @agentAuthPairCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get agentAuthPairCode;
+
+  /// No description provided for @agentAuthPairEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the code shown on the computer. It works for a minute.'**
+  String get agentAuthPairEnter;
+
+  /// No description provided for @agentAuthWrongPairCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t match the code on the computer.'**
+  String get agentAuthWrongPairCode;
 
   /// No description provided for @agentAuthOnce.
   ///

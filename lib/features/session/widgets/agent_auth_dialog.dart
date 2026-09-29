@@ -21,6 +21,7 @@ class AgentAuthDialog extends StatefulWidget {
     required this.host,
     required this.auth,
     required this.onPair,
+    required this.onPairCode,
     required this.onOnce,
     required this.onPassword,
     required this.onCode,
@@ -30,6 +31,7 @@ class AgentAuthDialog extends StatefulWidget {
   final String host;
   final ValueNotifier<AgentAuthState?> auth;
   final VoidCallback onPair;
+  final void Function(String code) onPairCode;
   final VoidCallback onOnce;
   final void Function(String password, bool remember) onPassword;
   final void Function(String code) onCode;
@@ -38,7 +40,7 @@ class AgentAuthDialog extends StatefulWidget {
   State<AgentAuthDialog> createState() => _AgentAuthDialogState();
 }
 
-enum _Entry { none, password, code }
+enum _Entry { none, password, code, pair }
 
 class _AgentAuthDialogState extends State<AgentAuthDialog> {
   _Entry _entry = _Entry.none;
@@ -47,7 +49,25 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
   bool _sent = false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.auth.addListener(_onAuth);
+  }
+
+  /// Pairing: the computer shows a code now, for typing here.
+  void _onAuth() {
+    if (widget.auth.value?.state == 'enter' && _entry != _Entry.pair) {
+      setState(() {
+        _entry = _Entry.pair;
+        _text.clear();
+        _sent = false;
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    widget.auth.removeListener(_onAuth);
     _text.dispose();
     super.dispose();
   }
@@ -56,10 +76,13 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
     final value = _text.text.trim();
     if (value.isEmpty) return;
     setState(() => _sent = true);
-    if (_entry == _Entry.password) {
-      widget.onPassword(_text.text, _remember);
-    } else {
-      widget.onCode(value);
+    switch (_entry) {
+      case _Entry.password:
+        widget.onPassword(_text.text, _remember);
+      case _Entry.pair:
+        widget.onPairCode(value);
+      case _Entry.code || _Entry.none:
+        widget.onCode(value);
     }
   }
 
@@ -144,8 +167,19 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
   Widget _entering(BuildContext context, bool wrong) {
     final l = context.l10n;
     final password = _entry == _Entry.password;
+    final pair = _entry == _Entry.pair;
+    final label = password
+        ? l.agentAuthPassword
+        : pair
+        ? l.agentAuthPairCode
+        : l.agentAuthCode;
+    final error = password
+        ? l.agentAuthWrongPassword
+        : pair
+        ? l.agentAuthWrongPairCode
+        : l.agentAuthWrongCode;
     return AlertDialog(
-      title: Text(password ? l.agentAuthPassword : l.agentAuthCode),
+      title: Text(pair ? l.agentAuthPair : label),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,10 +195,10 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              labelText: password ? l.agentAuthPassword : l.agentAuthCode,
-              errorText: wrong && !_sent
-                  ? (password ? l.agentAuthWrongPassword : l.agentAuthWrongCode)
-                  : null,
+              labelText: label,
+              helperText: pair ? l.agentAuthPairEnter : null,
+              helperMaxLines: 3,
+              errorText: wrong && !_sent ? error : null,
             ),
           ),
           if (password)

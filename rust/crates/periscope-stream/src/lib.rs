@@ -11,6 +11,7 @@
 
 mod audio;
 pub mod identity;
+pub mod pairing;
 pub mod peer;
 pub mod wire;
 
@@ -90,6 +91,8 @@ pub enum Control {
     /// Ways in (see [StreamUpdate::Auth]): pair this device, be let in
     /// this once, a password (and whether to pair with it), a one-time code.
     Pair,
+    /// The pairing code shown at the computer, as typed.
+    PairCode(String),
     Once,
     Password { password: String, remember: bool },
     OneTime(String),
@@ -230,6 +233,8 @@ fn session(
         code: code.clone(),
     };
     let mut methods: Vec<String> = Vec::new();
+    // Pairing by a typed code, under way (see crate::pairing).
+    let mut exchange: Option<pairing::Exchange> = None;
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
     peer.rtc.sdp_api().accept_answer(pending, answer)?;
 
@@ -316,6 +321,26 @@ fn session(
                         on_update(StreamUpdate::Cursor(cursor));
                     } else if let Some(text) = wire::parse_clipboard(&d.data) {
                         on_update(StreamUpdate::Clipboard(text));
+                    } else if d.data.first() == Some(&b'K')
+                        && d.data.len() == 1 + pairing::MESSAGE + pairing::PROOF
+                        && let Some(exchange) = exchange.take()
+                    {
+                        // The computer's half of pairing: its proof is
+                        // checked here first, and a code that doesn't match
+                        // gets no proof back, only zeros.
+                        let (theirs_msg, their_proof) = d.data[1..].split_at(pairing::MESSAGE);
+                        let key = exchange.finish(theirs_msg);
+                        let proof = key
+                            .filter(|k| pairing::proof_matches(k, "agent", &theirs, &mine, their_proof))
+                            .map(|k| pairing::proof(&k, "viewer", &theirs, &mine))
+                            .unwrap_or([0; pairing::PROOF]);
+                        if let Some(id) = channel
+                            && let Some(mut ch) = peer.rtc.channel(id)
+                        {
+                            let mut reply = vec![b'k'];
+                            reply.extend_from_slice(&proof);
+                            let _ = ch.write(true, &reply);
+                        }
                     }
                 }
                 Event::ChannelData(d) => {
@@ -342,6 +367,9 @@ fn session(
                             }
                             wire::AgentMessage::Hello(wire::Hello::Wait) => {
                                 on_update(auth("wait", &methods));
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Enter) => {
+                                on_update(auth("enter", &methods));
                             }
                             wire::AgentMessage::Hello(wire::Hello::Wrong) => {
                                 on_update(auth("wrong", &methods));
@@ -508,6 +536,18 @@ fn session(
         while let Some(c) = deferred.pop_front().or_else(|| control.try_recv().ok()) {
             let say = match c {
                 Control::Pair => format!("P {}", me.name),
+                Control::PairCode(code) => {
+                    let started = pairing::Exchange::start(&code);
+                    if let Some(id) = channel
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        let mut msg = vec![b'K'];
+                        msg.extend_from_slice(&started.message);
+                        let _ = ch.write(true, &msg);
+                    }
+                    exchange = Some(started);
+                    continue;
+                }
                 Control::Once => format!("N {}", me.name),
                 Control::Password { password, remember } => {
                     if let Some(id) = channel

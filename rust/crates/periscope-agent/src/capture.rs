@@ -525,7 +525,9 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::Pair(_)
                 | InputEvent::Once(_)
                 | InputEvent::Password { .. }
-                | InputEvent::OneTime(_) => continue,
+                | InputEvent::OneTime(_)
+                | InputEvent::PairKey(_)
+                | InputEvent::PairProof(_) => continue,
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");

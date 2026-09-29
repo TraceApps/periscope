@@ -10,6 +10,7 @@ use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use periscope_stream::identity::pairing_code;
+use periscope_stream::pairing::{self, Exchange};
 use periscope_stream::peer::Peer;
 use periscope_stream::wire::{self, Hello, InputEvent};
 use str0m::media::MediaKind;
@@ -27,9 +28,20 @@ const WAIT: Duration = Duration::from_secs(180);
 
 /// What someone at the computer is being asked about.
 enum Asked {
-    Pair(String),
     Once(String),
 }
+
+/// Pairing under way: the code shown at the computer, until when it
+/// works, the device's name, and the key agreed from its last try.
+struct Pairing {
+    code: String,
+    name: String,
+    until: Instant,
+    key: Option<Vec<u8>>,
+}
+
+/// How long a pairing code works.
+const PAIRING_FOR: Duration = Duration::from_secs(60);
 
 pub struct Joining {
     pub viewer: Viewer,
@@ -38,6 +50,7 @@ pub struct Joining {
     /// This computer's, for the pairing code.
     agent: String,
     asked: Option<(Receiver<bool>, Asked)>,
+    pairing: Option<Pairing>,
     tries: u32,
     since: Instant,
     /// Turned away: gone once it has had a moment to hear so.
@@ -57,6 +70,7 @@ impl Joining {
             fingerprint,
             agent,
             asked: None,
+            pairing: None,
             tries: 0,
             since: Instant::now(),
             leaving: None,
@@ -64,11 +78,45 @@ impl Joining {
     }
 
     fn say(&mut self, hello: &Hello) {
+        self.send(false, wire::hello_message(hello).as_bytes());
+    }
+
+    fn send(&mut self, binary: bool, data: &[u8]) {
         if let Some(id) = self.viewer.channel
             && let Some(mut ch) = self.viewer.peer.rtc.channel(id)
         {
-            let _ = ch.write(false, wire::hello_message(hello).as_bytes());
+            let _ = ch.write(binary, data);
         }
+    }
+
+    /// Pairing: a fresh code shown at the computer, for the device to type.
+    fn start_pairing(&mut self, name: String, approvals: Option<&Approvals>) -> Option<Step> {
+        if self.pairing.as_ref().is_some_and(|p| Instant::now() < p.until) {
+            self.say(&Hello::Enter);
+            return None;
+        }
+        let Some(approvals) = approvals else {
+            self.turn_away("there's no way to show a code at the computer");
+            return None;
+        };
+        let code = pairing::new_code();
+        approvals.tell(
+            format!("Pairing \u{201c}{name}\u{201d}"),
+            format!("Type {code} on it to pair it with this computer. The code works for a minute."),
+        );
+        eprintln!("pairing {name}: code shown at the computer");
+        // For testing from a script, which can't read the notification.
+        if std::env::var_os("AGENT_DEBUG").is_some() {
+            eprintln!("pairing code: {code}");
+        }
+        self.pairing = Some(Pairing {
+            code,
+            name,
+            until: Instant::now() + PAIRING_FOR,
+            key: None,
+        });
+        self.say(&Hello::Enter);
+        None
     }
 
     fn turn_away(&mut self, why: &str) {
@@ -147,15 +195,8 @@ impl Joining {
         if let Some((rx, _)) = &self.asked {
             match rx.try_recv() {
                 Ok(true) => {
-                    let (_, asked) = self.asked.take().unwrap();
-                    if let Asked::Pair(name) = asked {
-                        let mut access = Access::load();
-                        access.pair(&self.fingerprint, &name);
-                        let _ = access.save();
-                        eprintln!("viewer paired: {name}");
-                    } else {
-                        eprintln!("viewer let in this once");
-                    }
+                    let (_, Asked::Once(name)) = self.asked.take().unwrap();
+                    eprintln!("viewer let in this once: {name}");
                     self.say(&Hello::Ok);
                     return Step::In;
                 }
@@ -177,8 +218,51 @@ impl Joining {
             return None;
         }
         match ev {
-            InputEvent::Pair(name) => self.ask_at_computer(Asked::Pair(name), approvals),
+            InputEvent::Pair(name) => self.start_pairing(name, approvals),
             InputEvent::Once(name) => self.ask_at_computer(Asked::Once(name), approvals),
+            InputEvent::PairKey(message) => {
+                let Some(code) = self
+                    .pairing
+                    .as_ref()
+                    .filter(|p| Instant::now() < p.until)
+                    .map(|p| p.code.clone())
+                else {
+                    self.pairing = None;
+                    return self.wrong();
+                };
+                let exchange = Exchange::start(&code);
+                let mine = exchange.message.clone();
+                let Some(key) = exchange.finish(&message) else {
+                    return self.wrong();
+                };
+                let mut reply = vec![b'K'];
+                reply.extend_from_slice(&mine);
+                reply.extend_from_slice(&pairing::proof(&key, "agent", &self.agent, &self.fingerprint));
+                if let Some(p) = self.pairing.as_mut() {
+                    p.key = Some(key);
+                }
+                self.send(true, &reply);
+                None
+            }
+            InputEvent::PairProof(proof) => {
+                let key = self.pairing.as_mut().and_then(|p| p.key.take());
+                let good = key.is_some_and(|key| {
+                    pairing::proof_matches(&key, "viewer", &self.agent, &self.fingerprint, &proof)
+                });
+                if !good {
+                    return self.wrong();
+                }
+                let name = self.pairing.take().map(|p| p.name).unwrap_or_default();
+                let mut access = Access::load();
+                access.pair(&self.fingerprint, &name);
+                let _ = access.save();
+                eprintln!("viewer paired: {name}");
+                if let Some(a) = approvals {
+                    a.tell(format!("Paired \u{201c}{name}\u{201d}"), format!("{name} connects to this computer on its own now."));
+                }
+                self.say(&Hello::Ok);
+                Some(Step::In)
+            }
             InputEvent::Password {
                 password,
                 remember,
@@ -232,13 +316,6 @@ impl Joining {
         };
         let code = self.code();
         let (title, body) = match &asked {
-            Asked::Pair(name) => (
-                format!("Pair \u{201c}{name}\u{201d}?"),
-                format!(
-                    "{name} wants to control this computer, now and later without asking. \
-                     Allow it only if it shows {code}."
-                ),
-            ),
             Asked::Once(name) => (
                 format!("Allow \u{201c}{name}\u{201d} to Connect?"),
                 format!(

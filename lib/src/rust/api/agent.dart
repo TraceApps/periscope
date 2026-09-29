@@ -47,6 +47,13 @@ Future<String> newAgentIdentity() =>
 void agentPair({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiAgentAgentPair(textureId: textureId);
 
+/// The code the computer shows while pairing, as typed.
+void agentPairCode({required PlatformInt64 textureId, required String code}) =>
+    RustLib.instance.api.crateApiAgentAgentPairCode(
+      textureId: textureId,
+      code: code,
+    );
+
 void agentAllowOnce({required PlatformInt64 textureId}) =>
     RustLib.instance.api.crateApiAgentAgentAllowOnce(textureId: textureId);
 

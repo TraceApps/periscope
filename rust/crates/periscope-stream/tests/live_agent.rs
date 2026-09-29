@@ -124,6 +124,17 @@ fn connects_to_a_running_agent() {
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
             StreamUpdate::Auth { state, methods, code } => {
                 println!("auth: {state} {methods:?} code {code}");
+                // Pairing: the code as the agent's log has it (AGENT_LOG),
+                // with CODE_OFFSET added to it to try a wrong one.
+                if state == "enter" {
+                    let log = std::fs::read_to_string(std::env::var("AGENT_LOG").unwrap()).unwrap();
+                    let code = log.lines().rev().find_map(|l| l.strip_prefix("pairing code: ")).unwrap();
+                    let offset: u32 = std::env::var("CODE_OFFSET").ok().and_then(|o| o.parse().ok()).unwrap_or(0);
+                    let n: u32 = code.replace(' ', "").parse().unwrap();
+                    let typed = format!("{:06}", (n + offset) % 1_000_000);
+                    println!("typing {typed}");
+                    let _ = auth_tx.send(periscope_stream::Control::PairCode(typed));
+                }
                 if state == "ask" || state == "wrong" && auth.starts_with("password") {
                     use periscope_stream::Control;
                     let c = match auth.split_once(':') {

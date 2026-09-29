@@ -55,6 +55,10 @@ pub enum InputEvent {
     Password { password: String, remember: bool, name: String },
     /// A one-time code read off the computer.
     OneTime(String),
+    /// Pairing by the code typed in: the viewer's SPAKE2 message, and its
+    /// proof (see crate::pairing).
+    PairKey(Vec<u8>),
+    PairProof(Vec<u8>),
 }
 
 /// How the agent answers a viewer, before anything else flows: let in, the
@@ -65,6 +69,8 @@ pub enum Hello {
     Ok,
     Ask(Vec<String>),
     Wait,
+    /// Pairing: the computer shows a code; type it on the device.
+    Enter,
     Wrong,
     Denied,
 }
@@ -74,6 +80,7 @@ pub fn hello_message(h: &Hello) -> String {
         Hello::Ok => "h ok".to_owned(),
         Hello::Ask(methods) => format!("h ask {}", methods.join(",")),
         Hello::Wait => "h wait".to_owned(),
+        Hello::Enter => "h enter".to_owned(),
         Hello::Wrong => "h wrong".to_owned(),
         Hello::Denied => "h denied".to_owned(),
     }
@@ -114,6 +121,8 @@ pub fn parse_auth(data: &[u8]) -> Option<InputEvent> {
             })
         }
         (&b'O', rest) => Some(InputEvent::OneTime(String::from_utf8_lossy(rest).into_owned())),
+        (&b'K', rest) => Some(InputEvent::PairKey(rest.to_vec())),
+        (&b'k', rest) => Some(InputEvent::PairProof(rest.to_vec())),
         _ => None,
     }
 }
@@ -280,6 +289,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
                     .collect(),
             ),
             "wait" => Hello::Wait,
+            "enter" => Hello::Enter,
             "wrong" => Hello::Wrong,
             _ => Hello::Denied,
         })),
@@ -478,7 +488,14 @@ mod tests {
             })
         );
         assert_eq!(parse_auth(&one_time_message("123 456 789")), Some(InputEvent::OneTime("123 456 789".into())));
-        for h in [Hello::Ok, Hello::Ask(vec!["pair".into(), "once".into()]), Hello::Wait, Hello::Wrong, Hello::Denied] {
+        for h in [
+            Hello::Ok,
+            Hello::Ask(vec!["pair".into(), "once".into()]),
+            Hello::Wait,
+            Hello::Enter,
+            Hello::Wrong,
+            Hello::Denied,
+        ] {
             assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
         }
     }

@@ -77,6 +77,12 @@ pub fn agent_pair(texture_id: i64) -> Result<(), String> {
     control(texture_id, Control::Pair)
 }
 
+/// The code the computer shows while pairing, as typed.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_pair_code(texture_id: i64, code: String) -> Result<(), String> {
+    control(texture_id, Control::PairCode(code))
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn agent_allow_once(texture_id: i64) -> Result<(), String> {
     control(texture_id, Control::Once)

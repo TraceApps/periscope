@@ -16,7 +16,8 @@ const WAIT: Duration = Duration::from_secs(60);
 struct Question {
     title: String,
     body: String,
-    answer: Sender<bool>,
+    /// None for a notice with nothing to answer.
+    answer: Option<Sender<bool>>,
 }
 
 /// Where questions go; each is answered on its own receiver.
@@ -40,7 +41,9 @@ impl Approvals {
                             eprintln!("no desktop session to ask in: {e}");
                             // Every question is a no.
                             while let Some(q) = rx.recv().await {
-                                let _ = q.answer.send(false);
+                                if let Some(a) = q.answer {
+                                    let _ = a.send(false);
+                                }
                             }
                             return;
                         }
@@ -48,11 +51,17 @@ impl Approvals {
                     while let Some(q) = rx.recv().await {
                         let conn = conn.clone();
                         tokio::spawn(async move {
+                            let Some(answer) = q.answer else {
+                                if let Err(e) = tell(&conn, &q.title, &q.body).await {
+                                    eprintln!("couldn't tell the computer: {e:#}");
+                                }
+                                return;
+                            };
                             let yes = ask(&conn, &q.title, &q.body).await.unwrap_or_else(|e| {
                                 eprintln!("couldn't ask at the computer: {e:#}");
                                 false
                             });
-                            let _ = q.answer.send(yes);
+                            let _ = answer.send(yes);
                         });
                     }
                 });
@@ -63,9 +72,51 @@ impl Approvals {
     /// Asks; the answer arrives on the receiver (false for no answer).
     pub fn ask(&self, title: String, body: String) -> Receiver<bool> {
         let (answer, rx) = channel();
-        let _ = self.questions.send(Question { title, body, answer });
+        let _ = self.questions.send(Question {
+            title,
+            body,
+            answer: Some(answer),
+        });
         rx
     }
+
+    /// Shows a notice at the computer, for [WAIT].
+    pub fn tell(&self, title: String, body: String) {
+        let _ = self.questions.send(Question {
+            title,
+            body,
+            answer: None,
+        });
+    }
+}
+
+async fn tell(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
+    let proxy = zbus::Proxy::new(
+        conn,
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await?;
+    let mut hints: HashMap<&str, Value> = HashMap::new();
+    hints.insert("urgency", Value::U8(2));
+    let _: u32 = proxy
+        .call(
+            "Notify",
+            &(
+                "Periscope Agent",
+                0u32,
+                "preferences-desktop-remote-desktop",
+                title,
+                body,
+                Vec::<&str>::new(),
+                hints,
+                WAIT.as_millis() as i32,
+            ),
+        )
+        .await
+        .context("the desktop has no notifications")?;
+    Ok(())
 }
 
 async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<bool> {
