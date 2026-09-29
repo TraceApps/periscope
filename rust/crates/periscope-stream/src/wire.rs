@@ -102,6 +102,23 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
 
 pub use periscope_core::{CursorShape, CursorUpdate};
 
+/// The most clipboard text sent either way, which fits a data channel
+/// message.
+pub const CLIPBOARD_MOST: usize = 200_000;
+
+/// Clipboard text, either way: a binary message so newlines stay in it.
+pub fn clipboard_message(text: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len() + 1);
+    out.push(b'X');
+    out.extend_from_slice(text.as_bytes());
+    out
+}
+
+pub fn parse_clipboard(data: &[u8]) -> Option<String> {
+    let (&b'X', text) = data.split_first()? else { return None };
+    Some(String::from_utf8_lossy(text).into_owned())
+}
+
 /// The pointer's image, as the agent sends it; None for no pointer.
 pub fn cursor_message(shape: Option<&CursorShape>) -> Vec<u8> {
     let mut out = vec![b'C'];
@@ -348,6 +365,13 @@ mod tests {
         assert_eq!(parse("r 0"), None);
         assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
+    }
+
+    #[test]
+    fn clipboard_text_keeps_its_lines() {
+        let text = "one\ntwo\r\nthree";
+        assert_eq!(parse_clipboard(&clipboard_message(text)).as_deref(), Some(text));
+        assert_eq!(parse_clipboard(b"C...."), None);
     }
 
     #[test]

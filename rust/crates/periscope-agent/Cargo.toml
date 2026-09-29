@@ -17,6 +17,10 @@ pipewire = { version = "0.10", features = ["v0_3_65"] }
 # The computer's sound, for the viewer (src/audio.rs). libopus is built from
 # source, as for RDP sound.
 opus2 = { version = "0.4", features = ["bundled"] }
+# The clipboard, through Wayland's data-control protocol (src/clipboard.rs).
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+libc = "0.2"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }

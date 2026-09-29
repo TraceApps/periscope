@@ -16,7 +16,7 @@ use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
-use crate::audio;
+use crate::{audio, clipboard};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
@@ -54,7 +54,10 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let sound = audio::start()
         .inspect_err(|e| eprintln!("no sound: {e:#}"))
         .ok();
-    stream(cap, rx, bitrate, sound)
+    let clipboard = clipboard::start()
+        .inspect_err(|e| eprintln!("no clipboard: {e:#}"))
+        .ok();
+    stream(cap, rx, bitrate, sound, clipboard)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
@@ -423,6 +426,7 @@ fn stream(
     viewers: Receiver<Peer>,
     bitrate: i64,
     sound: Option<Receiver<audio::Packet>>,
+    clipboard: Option<clipboard::Clipboard>,
 ) -> Result<()> {
     let mut tally = Tally::default();
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
@@ -467,8 +471,9 @@ fn stream(
             });
         }
         let Some(v) = viewer.as_mut() else {
-            // Nobody to hear it.
+            // Nobody to hear it, or paste it.
             while sound.as_ref().is_some_and(|s| s.try_recv().is_ok()) {}
+            while clipboard.as_ref().is_some_and(|c| c.changes.try_recv().is_ok()) {}
             // Nobody watching: keep only the newest frame. A new viewer
             // starts on every monitor.
             view = View::All;
@@ -515,6 +520,14 @@ fn stream(
                     v.told = None;
                     v.cursor_sent = 0;
                     v.monitors_sent = false;
+                }
+                // Copied at the viewer: onto this computer's clipboard.
+                Event::ChannelData(d) if d.binary => {
+                    if let Some(text) = input::parse_clipboard(&d.data)
+                        && let Some(c) = &clipboard
+                    {
+                        c.set(text);
+                    }
                 }
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
@@ -647,6 +660,15 @@ fn stream(
                 eprintln!("send failed: {e}");
             }
             let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+        }
+
+        // Copied on this computer: to the viewer.
+        while let Some(text) = clipboard.as_ref().and_then(|c| c.changes.try_recv().ok()) {
+            if let Some(id) = v.channel
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+            {
+                let _ = ch.write(true, &input::clipboard_message(&text));
+            }
         }
 
         // The sound, as it comes; any held up past a moment is dropped

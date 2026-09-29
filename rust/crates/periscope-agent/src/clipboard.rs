@@ -1,0 +1,290 @@
+//! The computer's clipboard, text only, kept in step with the viewer's.
+//!
+//! On Linux this is Wayland's data-control protocol (ext-data-control-v1),
+//! which KDE Plasma and the wlroots desktops (Sway, Hyprland) offer for
+//! clipboard managers: it sees every copy and can set the clipboard without
+//! a window of its own, and asks nothing of the user. GNOME doesn't offer
+//! it; there the Remote Desktop portal's clipboard is the way, for later.
+//! Other systems get a module of their own beside this one.
+
+use std::io::{Read as _, Write as _};
+use std::os::fd::AsRawFd as _;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::{Arc, Mutex};
+
+use anyhow::{Context, Result};
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::{wl_registry, wl_seat};
+use wayland_client::{Connection, Dispatch, Proxy as _, QueueHandle, event_created_child};
+use wayland_protocols::ext::data_control::v1::client::{
+    ext_data_control_device_v1::{self, ExtDataControlDeviceV1},
+    ext_data_control_manager_v1::ExtDataControlManagerV1,
+    ext_data_control_offer_v1::{self, ExtDataControlOfferV1},
+    ext_data_control_source_v1::{self, ExtDataControlSourceV1},
+};
+
+/// The most text passed either way: a data channel message's worth.
+pub const MOST: usize = 200_000;
+
+/// Text types, best first: what's offered when setting the clipboard, and
+/// what's looked for in what others copy.
+const TEXT: [&str; 5] = [
+    "text/plain;charset=utf-8",
+    "UTF8_STRING",
+    "text/plain",
+    "TEXT",
+    "STRING",
+];
+
+/// The clipboard: set it with [Clipboard::set], and hear of every copy made
+/// on the computer from [Clipboard::changes].
+pub struct Clipboard {
+    set: Sender<String>,
+    pub changes: Receiver<String>,
+}
+
+impl Clipboard {
+    pub fn set(&self, text: String) {
+        let _ = self.set.send(text);
+    }
+}
+
+pub fn start() -> Result<Clipboard> {
+    let conn = Connection::connect_to_env().context("no Wayland display")?;
+    let (globals, queue) = registry_queue_init::<State>(&conn)?;
+    let qh = queue.handle();
+    let seat: wl_seat::WlSeat = globals.bind(&qh, 1..=8, ()).context("no seat")?;
+    let manager: ExtDataControlManagerV1 = globals
+        .bind(&qh, 1..=1, ())
+        .context("the desktop doesn't offer clipboard access (ext-data-control)")?;
+    let device = manager.get_data_device(&seat, &qh, ());
+    let (set_tx, set_rx) = channel();
+    let (changes_tx, changes) = channel();
+    let state = State {
+        changes: changes_tx,
+        mine: Arc::default(),
+        source: None,
+        offer: None,
+    };
+    std::thread::Builder::new()
+        .name("clipboard".into())
+        .spawn(move || {
+            if let Err(e) = run(conn, queue, state, manager, device, set_rx) {
+                eprintln!("clipboard stopped: {e:#}");
+            }
+        })?;
+    Ok(Clipboard {
+        set: set_tx,
+        changes,
+    })
+}
+
+struct State {
+    changes: Sender<String>,
+    /// The text last set from the viewer: the copy it makes on the computer
+    /// isn't news to send back.
+    mine: Arc<Mutex<Option<String>>>,
+    /// What this has put on the clipboard, until something else replaces it.
+    source: Option<ExtDataControlSourceV1>,
+    /// The clipboard's current contents, as offered.
+    offer: Option<ExtDataControlOfferV1>,
+}
+
+fn run(
+    // Kept open for as long as this runs.
+    _conn: Connection,
+    mut queue: wayland_client::EventQueue<State>,
+    mut state: State,
+    manager: ExtDataControlManagerV1,
+    device: ExtDataControlDeviceV1,
+    set: Receiver<String>,
+) -> Result<()> {
+    let qh = queue.handle();
+    loop {
+        loop {
+            match set.try_recv() {
+                Ok(text) => {
+                    let source = manager.create_data_source(&qh, Arc::new(text.clone()));
+                    for mime in TEXT {
+                        source.offer(mime.to_owned());
+                    }
+                    device.set_selection(Some(&source));
+                    *state.mine.lock().unwrap() = Some(text);
+                    if let Some(old) = state.source.replace(source) {
+                        old.destroy();
+                    }
+                }
+                Err(TryRecvError::Empty) => break,
+                // The agent is gone.
+                Err(TryRecvError::Disconnected) => return Ok(()),
+            }
+        }
+        queue.dispatch_pending(&mut state)?;
+        queue.flush()?;
+        // Wait for the desktop a little at a time, to see to the agent's
+        // requests between.
+        if let Some(guard) = queue.prepare_read() {
+            let mut fd = libc::pollfd {
+                fd: guard.connection_fd().as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: one valid pollfd.
+            let ready = unsafe { libc::poll(&mut fd, 1, 100) };
+            if ready > 0 {
+                guard.read()?;
+            }
+        }
+        queue.dispatch_pending(&mut state)?;
+    }
+}
+
+impl State {
+    /// Something new is on the clipboard: its text, read on a thread of its
+    /// own (the program that copied it writes it when it gets to it), goes
+    /// to the viewer.
+    fn read(&mut self, offer: &ExtDataControlOfferV1) {
+        let mimes = offer
+            .data::<Mutex<Vec<String>>>()
+            .map(|m| m.lock().unwrap().clone())
+            .unwrap_or_default();
+        let Some(mime) = TEXT.iter().find(|t| mimes.iter().any(|m| m == *t)) else {
+            return;
+        };
+        let Ok((mut reader, writer)) = std::io::pipe() else { return };
+        offer.receive((*mime).to_owned(), std::os::fd::AsFd::as_fd(&writer));
+        drop(writer);
+        let (changes, mine) = (self.changes.clone(), self.mine.clone());
+        let _ = std::thread::Builder::new()
+            .name("clipboard-read".into())
+            .spawn(move || {
+                let mut bytes = Vec::new();
+                if (&mut reader).take(MOST as u64 + 1).read_to_end(&mut bytes).is_err()
+                    || bytes.len() > MOST
+                {
+                    return;
+                }
+                let text = String::from_utf8_lossy(&bytes).into_owned();
+                if text.is_empty() || mine.lock().unwrap().as_deref() == Some(text.as_str()) {
+                    return;
+                }
+                let _ = changes.send(text);
+            });
+    }
+}
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
+    fn event(
+        _: &mut Self,
+        _: &wl_registry::WlRegistry,
+        _: wl_registry::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<wl_seat::WlSeat, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &wl_seat::WlSeat,
+        _: wl_seat::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ExtDataControlManagerV1, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &ExtDataControlManagerV1,
+        _: <ExtDataControlManagerV1 as wayland_client::Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ExtDataControlDeviceV1, ()> for State {
+    fn event(
+        state: &mut Self,
+        _: &ExtDataControlDeviceV1,
+        event: ext_data_control_device_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            ext_data_control_device_v1::Event::Selection { id } => {
+                if let Some(old) = state.offer.take() {
+                    old.destroy();
+                }
+                if let Some(offer) = id {
+                    state.read(&offer);
+                    state.offer = Some(offer);
+                }
+            }
+            // The other clipboard (middle-click paste) isn't shared.
+            ext_data_control_device_v1::Event::PrimarySelection { id: Some(offer) } => {
+                offer.destroy();
+            }
+            _ => {}
+        }
+    }
+
+    event_created_child!(State, ExtDataControlDeviceV1, [
+        ext_data_control_device_v1::EVT_DATA_OFFER_OPCODE => (ExtDataControlOfferV1, Mutex::new(Vec::new())),
+    ]);
+}
+
+impl Dispatch<ExtDataControlOfferV1, Mutex<Vec<String>>> for State {
+    fn event(
+        _: &mut Self,
+        _: &ExtDataControlOfferV1,
+        event: ext_data_control_offer_v1::Event,
+        mimes: &Mutex<Vec<String>>,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let ext_data_control_offer_v1::Event::Offer { mime_type } = event {
+            mimes.lock().unwrap().push(mime_type);
+        }
+    }
+}
+
+impl Dispatch<ExtDataControlSourceV1, Arc<String>> for State {
+    fn event(
+        state: &mut Self,
+        source: &ExtDataControlSourceV1,
+        event: ext_data_control_source_v1::Event,
+        text: &Arc<String>,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            // A program pasting: the text, written on a thread of its own so
+            // a slow reader holds nothing up.
+            ext_data_control_source_v1::Event::Send { fd, .. } => {
+                let text = text.clone();
+                let _ = std::thread::Builder::new()
+                    .name("clipboard-write".into())
+                    .spawn(move || {
+                        let mut file = std::fs::File::from(fd);
+                        let _ = file.write_all(text.as_bytes());
+                    });
+            }
+            // Something else was copied since.
+            ext_data_control_source_v1::Event::Cancelled => {
+                source.destroy();
+                if state.source.as_ref() == Some(source) {
+                    state.source = None;
+                }
+            }
+            _ => {}
+        }
+    }
+}

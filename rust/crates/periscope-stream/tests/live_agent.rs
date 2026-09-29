@@ -72,6 +72,12 @@ fn connects_to_a_running_agent() {
     // Ends the session after a few seconds by closing the input. MOVE=1
     // sweeps the pointer across the screen meanwhile.
     std::thread::spawn(move || {
+        // CLIP=text puts that on the computer's clipboard.
+        if let Ok(text) = std::env::var("CLIP") {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            println!("-> clipboard");
+            let _ = tx.send(periscope_vnc::VncInput::Clipboard(text));
+        }
         if std::env::var_os("MOVE").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(1));
             // Every monitor is shown (2560x720 for two side by side): the

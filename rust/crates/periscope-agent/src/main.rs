@@ -4,6 +4,7 @@
 
 mod audio;
 mod capture;
+mod clipboard;
 mod decode;
 mod encode;
 mod gpu;

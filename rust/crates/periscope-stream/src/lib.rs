@@ -51,6 +51,8 @@ pub enum StreamUpdate {
     },
     /// The machine's monitors, where they sit in the every-monitor picture.
     Monitors(Vec<wire::MonitorRect>),
+    /// Something was copied on the computer.
+    Clipboard(String),
     Disconnected(Option<String>),
     Error(String),
 }
@@ -209,6 +211,8 @@ fn session(
                 Event::ChannelData(d) if d.binary => {
                     if let Some(cursor) = wire::parse_cursor(&d.data) {
                         on_update(StreamUpdate::Cursor(cursor));
+                    } else if let Some(text) = wire::parse_clipboard(&d.data) {
+                        on_update(StreamUpdate::Clipboard(text));
                     }
                 }
                 Event::ChannelData(d) => {
@@ -417,6 +421,15 @@ fn session(
         }
         loop {
             match input.try_recv() {
+                // Copied here: to the computer's clipboard, whole.
+                Ok(VncInput::Clipboard(text)) => {
+                    if text.len() <= wire::CLIPBOARD_MOST
+                        && let Some(id) = channel
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        let _ = ch.write(true, &wire::clipboard_message(&text));
+                    }
+                }
                 Ok(ev) => {
                     let (Some(id), Some((w, h))) = (channel, shared.shown()) else { continue };
                     let Some(mut ch) = peer.rtc.channel(id) else { continue };

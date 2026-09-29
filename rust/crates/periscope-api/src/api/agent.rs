@@ -89,6 +89,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
                 })
                 .collect(),
         },
+        StreamUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
     }
