@@ -5281,7 +5281,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsMagnifierBody.
   ///
   /// In en, this message translates to:
-  /// **'A close-up under your finger while you hold or drag, for small buttons and text.'**
+  /// **'A close-up under your finger when you press and hold, for small buttons and text.'**
   String get settingsMagnifierBody;
 
   /// No description provided for @sessionMinimap.

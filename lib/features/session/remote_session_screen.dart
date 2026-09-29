@@ -302,7 +302,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The magnifier: where the finger is while it shows, and which finger.
   final ValueNotifier<Offset?> _loupeAt = ValueNotifier<Offset?>(null);
   int? _loupeFinger;
-  Offset _loupeStart = Offset.zero;
   bool _loupeArmed = false;
 
   /// Pointers that went down on the overview, which moves the view rather
@@ -1512,11 +1511,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   Offset _loupeLast = Offset.zero;
 
   /// Pointing directly at a desktop drawn small, the finger hides what it
-  /// aims at; the magnifier shows it once the finger is held or dragged.
+  /// aims at; the magnifier shows it once the finger is held there (and
+  /// follows as it slides on), as the system's own does over text. Not on a
+  /// plain drag, which is moving something while watching it, and not once
+  /// zoomed in far enough that what's under the finger is big enough to
+  /// hit (half a point a pixel: a 24-pixel button is then about a
+  /// fingertip across).
   bool get _loupeWanted =>
       _touch.mode == TouchMode.direct &&
       _hasFrame &&
-      _viewport.scale < 1.0 &&
+      _viewport.scale < 0.5 &&
       AppScope.of(context).settings.magnifier;
 
   void _showLoupe(Offset at) {
@@ -1532,7 +1536,6 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       return;
     }
     _loupeFinger = e.pointer;
-    _loupeStart = e.localPosition;
     _loupeLast = e.localPosition;
     _loupeArmed = false;
   }
@@ -1540,10 +1543,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _loupeMove(PointerMoveEvent e) {
     if (e.pointer != _loupeFinger) return;
     _loupeLast = e.localPosition;
-    if (_loupeArmed ||
-        (e.localPosition - _loupeStart).distance > TouchInterpreter.tapSlop) {
-      _showLoupe(e.localPosition);
-    }
+    if (_loupeArmed) _showLoupe(e.localPosition);
   }
 
   void _loupeUp(PointerEvent e) {

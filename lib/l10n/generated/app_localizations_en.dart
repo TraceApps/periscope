@@ -3140,7 +3140,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMagnifierBody =>
-      'A close-up under your finger while you hold or drag, for small buttons and text.';
+      'A close-up under your finger when you press and hold, for small buttons and text.';
 
   @override
   String get sessionMinimap => 'Desktop overview; drag to move around';
