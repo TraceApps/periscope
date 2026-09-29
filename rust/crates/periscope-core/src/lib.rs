@@ -275,6 +275,13 @@ pub trait FrameSink: Send + Sync {
     /// A decoder is drawing into [`Self::video_surface`] (or has stopped):
     /// while it is, the sink draws nothing there itself.
     fn video_surface_in_use(&self, _in_use: bool) {}
+
+    /// Whether a copy of the picture is wanted in the sink's own buffer
+    /// (for a screenshot) while a decoder draws into [`Self::video_surface`],
+    /// where the picture can't be read back. Asking clears it.
+    fn snapshot_wanted(&self) -> bool {
+        false
+    }
 }
 
 /// A platform surface for a video decoder; see [`FrameSink::video_surface`].

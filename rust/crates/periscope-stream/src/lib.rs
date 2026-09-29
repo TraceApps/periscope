@@ -189,10 +189,21 @@ fn session(
     let mut no_player = false;
     // Sound packets played in the last second.
     let mut heard = 0u32;
+    let mut last_snapshot = Instant::now();
 
     loop {
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
+        }
+        // A copy of the picture for a screenshot, or every minute for the
+        // host list's "as last seen": it's made from a keyframe.
+        if shared.direct.load(Ordering::Relaxed)
+            && !paused
+            && (sink.snapshot_wanted() || last_snapshot.elapsed() > SNAPSHOT_EVERY)
+        {
+            shared.snapshot_owed.store(true, Ordering::Relaxed);
+            owe_keyframe = true;
+            last_snapshot = Instant::now();
         }
         let mut media_mid = None;
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
@@ -469,6 +480,9 @@ struct Shared {
     generation: AtomicU64,
     /// The decoder draws straight into the screen's surface.
     direct: AtomicBool,
+    /// A copy of the picture is wanted in memory (a screenshot, or the host
+    /// list's preview) while the decoder draws straight to the screen.
+    snapshot_owed: AtomicBool,
 }
 
 impl Shared {
@@ -495,6 +509,10 @@ impl Shared {
 /// How many pictures may wait for the decoder before it's behind.
 const DECODE_QUEUE: usize = 4;
 
+/// How often a copy of the picture is kept in memory, for the host list's
+/// preview, while the decoder draws straight to the screen.
+const SNAPSHOT_EVERY: Duration = Duration::from_secs(60);
+
 /// How long a decoder with work may go without finishing any.
 const DECODER_STALL: Duration = Duration::from_secs(2);
 
@@ -518,7 +536,8 @@ fn spawn_decoder(
             if hardware_decode && let Some(surface) = sink.video_surface() {
                 sink.video_surface_in_use(true);
                 shared.direct.store(true, Ordering::Relaxed);
-                let gave_up = decode_to_surface(surface, &jobs, &shared, &updates, generation);
+                let gave_up =
+                    decode_to_surface(surface, &sink, &jobs, &shared, &updates, generation);
                 sink.video_surface_in_use(false);
                 let Some(known) = gave_up else { return };
                 tracing::warn!("the decoder can't draw to the screen; decoding through memory instead");
@@ -628,6 +647,7 @@ const SURFACE_DECODER_PROVEN: Duration = Duration::from_secs(10);
 #[cfg(target_os = "android")]
 fn decode_to_surface(
     surface: periscope_core::VideoSurface,
+    sink: &Arc<dyn FrameSink>,
     jobs: &Receiver<Job>,
     shared: &Arc<Shared>,
     updates: &Sender<StreamUpdate>,
@@ -666,6 +686,9 @@ fn decode_to_surface(
     };
     let (mut failures, mut since) = (0u32, Instant::now());
     let mut pts = 0u64;
+    let snapshots = spawn_snapshots(sink.clone(), screen.clone());
+    // The first picture makes the host list's preview.
+    shared.snapshot_owed.store(true, Ordering::Relaxed);
     while let Ok(job) = jobs.recv() {
         if shared.generation.load(Ordering::Relaxed) != generation {
             return None;
@@ -679,6 +702,13 @@ fn decode_to_surface(
             Job::Frame(data) => data,
         };
         pts += 1;
+        if is_keyframe(&data)
+            && shared.snapshot_owed.load(Ordering::Relaxed)
+            && let Some(tx) = &snapshots
+            && tx.try_send(data.clone()).is_ok()
+        {
+            shared.snapshot_owed.store(false, Ordering::Relaxed);
+        }
         decoder.queue(&data, pts);
         if shared.generation.load(Ordering::Relaxed) != generation {
             return None;
@@ -713,6 +743,34 @@ fn decode_to_surface(
         }
     }
     None
+}
+
+/// Copies of the picture in the sink's own memory while the decoder draws
+/// straight to the screen, where it can't be read back: each keyframe sent
+/// here is decoded again, in software, on a thread of its own so the screen
+/// never waits for it. Only a keyframe will do, being whole on its own.
+#[cfg(target_os = "android")]
+fn spawn_snapshots(
+    sink: Arc<dyn FrameSink>,
+    screen: Arc<Mutex<Option<(u32, u32)>>>,
+) -> Option<SyncSender<Arc<[u8]>>> {
+    let (tx, rx) = sync_channel::<Arc<[u8]>>(1);
+    std::thread::Builder::new()
+        .name("periscope-snapshot".into())
+        .spawn(move || {
+            let Ok(mut decoder) = AnyFramingDecoder::for_stream(false) else { return };
+            while let Ok(data) = rx.recv() {
+                let Some((rgba, w, h)) = decoder.decode_rgba(&data) else { continue };
+                let (sw, sh) = visible(*screen.lock().unwrap(), w, h);
+                sink.resize(sw as u16, sh as u16);
+                blit_cropped(&*sink, &rgba, w, sw, sh);
+                // Counted as a picture, which is what a waiting screenshot
+                // looks for; nothing is drawn, the decoder has the screen.
+                sink.commit();
+            }
+        })
+        .ok()?;
+    Some(tx)
 }
 
 /// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the

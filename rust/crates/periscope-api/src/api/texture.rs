@@ -70,6 +70,9 @@ struct TextureEntry {
     started: Instant,
     /// Set to stop any running test-pattern thread.
     stop: Arc<Mutex<bool>>,
+    /// A snapshot asked for while a decoder draws straight to the screen;
+    /// see [`periscope_core::FrameSink::snapshot_wanted`].
+    snapshot_wanted: std::sync::atomic::AtomicBool,
 }
 
 /// The last reference to an entry goes wherever it happens to be let go: the
@@ -93,6 +96,16 @@ enum Output {
 }
 
 impl TextureEntry {
+    /// Whether a decoder is drawing straight to the screen, so the frame
+    /// buffer holds only what snapshots put there.
+    fn decoded_elsewhere(&self) -> bool {
+        match &*self.texture {
+            #[cfg(target_os = "android")]
+            Output::Window { decoder, .. } => decoder.load(Ordering::Relaxed),
+            _ => false,
+        }
+    }
+
     /// Shows the frame buffer.
     fn present(&self) {
         match &*self.texture {
@@ -260,6 +273,7 @@ fn register(id: i64, provider: Arc<FrameProvider>, output: Output) {
             produced: AtomicU64::new(0),
             started: Instant::now(),
             stop: Arc::new(Mutex::new(false)),
+            snapshot_wanted: std::sync::atomic::AtomicBool::new(false),
         }),
     );
 }
@@ -375,6 +389,16 @@ pub struct TextureSnapshot {
 /// host list's "as last seen" previews. None when nothing has been drawn.
 pub fn snapshot_texture(texture_id: i64, max_width: u32) -> Option<TextureSnapshot> {
     let entry = registry().lock().unwrap().get(&texture_id).cloned()?;
+    // Decoded straight to the screen: the session makes a copy of the
+    // picture on the side, from the next keyframe, which takes a moment.
+    if entry.decoded_elsewhere() {
+        let before = entry.produced.load(Ordering::Relaxed);
+        entry.snapshot_wanted.store(true, Ordering::Relaxed);
+        let deadline = Instant::now() + std::time::Duration::from_millis(1500);
+        while entry.produced.load(Ordering::Relaxed) == before && Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
     let frame = entry.provider.frame.lock().unwrap();
     if frame.width <= 0 || frame.height <= 0 || frame.data.iter().all(|b| *b == 0) {
         return None;
@@ -567,6 +591,10 @@ impl periscope_core::FrameSink for TextureSink {
             }
             _ => None,
         }
+    }
+
+    fn snapshot_wanted(&self) -> bool {
+        self.entry.snapshot_wanted.swap(false, Ordering::Relaxed)
     }
 
     fn video_surface_in_use(&self, in_use: bool) {
