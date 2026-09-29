@@ -37,7 +37,8 @@ fn connects_to_a_running_agent() {
         auth_mode: AuthMode::Auto,
         desktop_size: (1920, 1080),
         certificate_pin: None,
-        play_audio: false,
+        // SOUND=1 asks for the agent's sound (and plays it here).
+        play_audio: std::env::var_os("SOUND").is_some(),
         scale_factor: None,
         quality: Quality::default(),
         keyboard_layout: 0,

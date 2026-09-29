@@ -951,7 +951,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         height: remote.height.toInt(),
         // VNC's is for VeNCrypt servers with a certificate.
         certificatePin: _certificates.fingerprintFor(_endpoint),
-        playAudio: !_isVnc && (host.playAudio ?? scope.settings.playAudio),
+        // VNC has no sound; RDP and Periscope's agent do.
+        playAudio:
+            (_isAgent || !_isVnc) &&
+            (host.playAudio ?? scope.settings.playAudio),
         scaleFactor: _isVnc ? null : scale,
         quality: switch (host.quality ?? scope.settings.quality) {
           QualityPreset.auto => rust.BridgeQuality.auto,

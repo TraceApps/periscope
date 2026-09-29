@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use str0m::change::SdpOffer;
 use str0m::format::Codec;
-use str0m::media::{MediaKind, MediaTime, Mid};
+use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
+use crate::audio;
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
@@ -49,7 +50,11 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
             }
         })?;
     println!("Open http://{ip}:{port} in a browser on the same network");
-    stream(cap, rx, bitrate)
+    // Without sound (no PipeWire session, say) the picture still goes.
+    let sound = audio::start()
+        .inspect_err(|e| eprintln!("no sound: {e:#}"))
+        .ok();
+    stream(cap, rx, bitrate, sound)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
@@ -114,6 +119,8 @@ struct Viewer {
     max_rate: u32,
     /// Its app is in the background: nothing is sent.
     paused: bool,
+    /// Where its sound goes, when it wants sound.
+    sound: Option<Mid>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -389,6 +396,8 @@ struct Tally {
     rate: u32,
     /// Pointer and key events from the viewer, handed to the desktop.
     input: u32,
+    /// Sound packets sent.
+    sound: u32,
     keyframes: u32,
     bytes: usize,
     encode: Duration,
@@ -401,6 +410,7 @@ impl Default for Tally {
             frames: 0,
             rate: 0,
             input: 0,
+            sound: 0,
             keyframes: 0,
             bytes: 0,
             encode: Duration::ZERO,
@@ -408,7 +418,12 @@ impl Default for Tally {
     }
 }
 
-fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
+fn stream(
+    mut cap: capture::Capture,
+    viewers: Receiver<Peer>,
+    bitrate: i64,
+    sound: Option<Receiver<audio::Packet>>,
+) -> Result<()> {
     let mut tally = Tally::default();
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
     let mut source = Source::default();
@@ -448,9 +463,12 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 keyframe: true,
                 max_rate: 60,
                 paused: false,
+                sound: None,
             });
         }
         let Some(v) = viewer.as_mut() else {
+            // Nobody to hear it.
+            while sound.as_ref().is_some_and(|s| s.try_recv().is_ok()) {}
             // Nobody watching: keep only the newest frame. A new viewer
             // starts on every monitor.
             view = View::All;
@@ -482,6 +500,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             }
             match e {
                 Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.sound = Some(m.mid),
                 Event::Connected => {
                     eprintln!("viewer connected");
                     v.connected = true;
@@ -630,6 +649,27 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
 
+        // The sound, as it comes; any held up past a moment is dropped
+        // rather than played late.
+        while let Some(p) = sound.as_ref().and_then(|s| s.try_recv().ok()) {
+            if v.paused || p.captured.elapsed() > Duration::from_millis(100) {
+                continue;
+            }
+            let Some(writer) = v.sound.and_then(|m| v.peer.rtc.writer(m)) else { continue };
+            let Some(pt) = writer
+                .payload_params()
+                .find(|p| p.spec().codec == Codec::Opus)
+                .map(|p| p.pt())
+            else {
+                continue;
+            };
+            let at = MediaTime::new(p.samples, Frequency::FORTY_EIGHT_KHZ);
+            if writer.write(pt, p.captured, at, p.data).is_ok() {
+                tally.sound += 1;
+            }
+            let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+        }
+
         if tally.since.elapsed() >= Duration::from_secs(1) {
             if std::env::var_os("AGENT_DEBUG").is_some() {
                 let secs = tally.since.elapsed().as_secs_f64();
@@ -650,7 +690,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                     Some((node, x, y)) => format!(", pointer at {x},{y} on node {node}"),
                     None => String::new(),
                 };
-                let pointer = format!(", {} input{pointer}", tally.input);
+                let pointer = format!(", {} input, {} sound{pointer}", tally.input, tally.sound);
                 eprintln!(
                     "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
                     f64::from(tally.frames) / secs,

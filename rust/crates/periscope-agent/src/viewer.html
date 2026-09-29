@@ -52,6 +52,7 @@ function wireInput(send) {
     if (p) send(`m ${p}`);
   });
   video.addEventListener('pointerdown', e => {
+    unmute();
     const p = spot(e);
     if (!p) return;
     video.setPointerCapture(e.pointerId);
@@ -72,6 +73,7 @@ function wireInput(send) {
   }, { passive: false });
   const key = down => e => {
     if (!e.code) return;
+    unmute();
     e.preventDefault();
     send(`k ${e.code} ${down ? 1 : 0}`);
   };
@@ -79,11 +81,45 @@ function wireInput(send) {
   window.addEventListener('keyup', key(false));
 }
 
+// Browsers let a page make sound only once it's been used: the sound comes
+// on with the first click, tap or key.
+function unmute() {
+  if (!video.muted) return;
+  video.muted = false;
+  video.play().catch(() => {});
+}
+
+// This screen's refresh rate, from how often it draws: the agent sends up
+// to that many frames a second.
+function refreshRate() {
+  return new Promise(done => {
+    const times = [];
+    const tick = t => {
+      times.push(t);
+      if (times.length < 31) return requestAnimationFrame(tick);
+      const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+      done(Math.round(1000 / gaps[gaps.length >> 1]));
+    };
+    requestAnimationFrame(tick);
+    // A hidden tab draws nothing.
+    setTimeout(() => done(60), 2000);
+  });
+}
+
 async function connect() {
   const pc = new RTCPeerConnection();
   // Mouse, touch and keys go back on this, in order.
   const dc = pc.createDataChannel('input', { ordered: true });
-  wireInput(m => { if (dc.readyState === 'open') dc.send(m); });
+  const send = m => { if (dc.readyState === 'open') dc.send(m); };
+  wireInput(send);
+  dc.onopen = async () => {
+    send(`r ${await refreshRate()}`);
+    if (document.hidden) send('p 1');
+  };
+  // Nothing sent while the tab can't be seen.
+  document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 1 : 0}`));
+  // The computer's sound, beside the picture.
+  pc.addTransceiver('audio', { direction: 'recvonly' });
   const tr = pc.addTransceiver('video', { direction: 'recvonly' });
   // H.264 first, since that's what the agent sends.
   const caps = RTCRtpReceiver.getCapabilities('video');
@@ -96,7 +132,11 @@ async function connect() {
   if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = 0;
   if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = 0;
 
-  pc.ontrack = e => { video.srcObject = new MediaStream([e.track]); };
+  const media = new MediaStream();
+  pc.ontrack = e => {
+    media.addTrack(e.track);
+    video.srcObject = media;
+  };
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(done => {
     if (pc.iceGatheringState === 'complete') return done();

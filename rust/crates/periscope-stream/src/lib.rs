@@ -9,6 +9,7 @@
 //! posts its WebRTC offer to the agent's web port and gets the answer
 //! back. Going through a Periscope server comes later.
 
+mod audio;
 pub mod peer;
 pub mod wire;
 
@@ -127,7 +128,11 @@ fn session(
 
     let mut peer = peer::Peer::new(&local_ip)?;
     let mut api = peer.rtc.sdp_api();
-    api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+    let video = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+    // Sound only when it's wanted: without it asked for, none is sent.
+    let sound = config
+        .play_audio
+        .then(|| api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None));
     api.add_channel("input".to_owned());
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
@@ -177,6 +182,11 @@ fn session(
     let (mut struggling, mut steady) = (0u32, 0u32);
     let mut told_rate: Option<u32> = None;
     let mut paused = false;
+    // The agent's sound, played from its first packet.
+    let mut player: Option<audio::Player> = None;
+    let mut no_player = false;
+    // Sound packets played in the last second.
+    let mut heard = 0u32;
 
     loop {
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
@@ -216,7 +226,28 @@ fn session(
                         }
                     }
                 }
-                Event::MediaData(m) => {
+                Event::MediaData(m) if Some(m.mid) == sound => {
+                    bytes += m.data.len() as u64;
+                    if paused {
+                        continue;
+                    }
+                    // Started with the first sound, once; a device with no
+                    // way to play it goes without.
+                    if player.is_none() && !no_player {
+                        match audio::Player::new() {
+                            Ok(p) => player = Some(p),
+                            Err(e) => {
+                                tracing::warn!("no sound: {e:#}");
+                                no_player = true;
+                            }
+                        }
+                    }
+                    if let Some(p) = player.as_mut() {
+                        p.packet(&m.data);
+                        heard += 1;
+                    }
+                }
+                Event::MediaData(m) if m.mid == video => {
                     media_mid = Some(m.mid);
                     bytes += m.data.len() as u64;
                     if !m.contiguous {
@@ -305,7 +336,7 @@ fn session(
                     let _ = ch.write(
                         false,
                         format!(
-                            "t {:.0} of {} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {kbps} kbit/s",
+                            "t {:.0} of {} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {heard} sound, {kbps} kbit/s",
                             frames as f32 / secs,
                             told_rate.unwrap_or(0),
                         )
@@ -336,7 +367,7 @@ fn session(
                 decode_cap = step_above(cap).filter(|r| *r < display_rate);
                 steady = 0;
             }
-            (gaps, asked, skipped) = (0, 0, 0);
+            (gaps, asked, skipped, heard) = (0, 0, 0, 0);
             (bytes, since) = (0, Instant::now());
         }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {
@@ -357,6 +388,10 @@ fn session(
                 }
                 Control::Paused(p) if p != paused => {
                     paused = p;
+                    // Out of sight is out of earshot, and the output is let go.
+                    if p {
+                        player = None;
+                    }
                     // Back: start again from the keyframe the agent sends.
                     if !p {
                         skipping = true;

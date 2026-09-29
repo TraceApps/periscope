@@ -2,6 +2,7 @@
 //! frame can go from the screen to a client over WebRTC with the GPU's
 //! encoder, before building the rest on it.
 
+mod audio;
 mod capture;
 mod decode;
 mod encode;

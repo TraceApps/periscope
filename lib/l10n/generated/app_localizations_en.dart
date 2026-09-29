@@ -493,7 +493,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPlayAudioBody =>
-      'Sound from RDP hosts plays on this device. Takes effect on the next connection.';
+      'Sound from RDP and agent hosts plays on this device. Takes effect on the next connection.';
 
   @override
   String get settingsShareClipboard => 'Share Clipboard';

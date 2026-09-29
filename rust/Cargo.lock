@@ -3661,6 +3661,7 @@ dependencies = [
  "bindgen",
  "ffmpeg-next",
  "futures-util",
+ "opus2",
  "periscope-stream",
  "pipewire",
  "str0m",
@@ -3727,9 +3728,12 @@ name = "periscope-stream"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "cpal",
+ "opus2",
  "periscope-core",
  "periscope-rdp",
  "periscope-vnc",
+ "ringbuf",
  "socket2",
  "str0m",
  "tokio",

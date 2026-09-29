@@ -907,7 +907,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlayAudioBody.
   ///
   /// In en, this message translates to:
-  /// **'Sound from RDP hosts plays on this device. Takes effect on the next connection.'**
+  /// **'Sound from RDP and agent hosts plays on this device. Takes effect on the next connection.'**
   String get settingsPlayAudioBody;
 
   /// No description provided for @settingsShareClipboard.

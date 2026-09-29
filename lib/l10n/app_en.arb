@@ -250,7 +250,7 @@
   "settingsQualityBandwidth": "Low Bandwidth",
   "settingsSoundClipboard": "Sound, Clipboard and Files",
   "settingsPlayAudio": "Play Remote Audio",
-  "settingsPlayAudioBody": "Sound from RDP hosts plays on this device. Takes effect on the next connection.",
+  "settingsPlayAudioBody": "Sound from RDP and agent hosts plays on this device. Takes effect on the next connection.",
   "settingsShareClipboard": "Share Clipboard",
   "settingsShareClipboardBody": "Text copied on either side can be pasted on the other.",
   "settingsScreen": "Screen",
