@@ -2,6 +2,7 @@
 //! frame can go from the screen to a client over WebRTC with the GPU's
 //! encoder, before building the rest on it.
 
+mod capture;
 mod decode;
 mod encode;
 mod peer;
@@ -26,8 +27,19 @@ fn main() -> Result<()> {
         }
         Some("bench-stream") => {
             for (w, h) in [(1920, 1080), (2560, 1440)] {
-                bench_stream(w, h, 600)?;
+                bench_stream(w, h, 600, None)?;
             }
+        }
+        Some("bench-capture") => {
+            let cap = capture::start()?;
+            // The portal may not say the size; the first frame does.
+            let first = cap
+                .latest
+                .take(Duration::from_secs(10))
+                .ok_or_else(|| anyhow::anyhow!("no frame from the screen in 10 s"))?;
+            let (w, h) = (first.width, first.height);
+            println!("screen {w}x{h}: move something on it (a video, a window) for the next 20 s");
+            bench_stream(w, h, 600, Some(cap.latest.clone()))?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -74,7 +86,12 @@ fn percentiles(v: &[f64]) -> (f64, f64) {
 /// The whole path but the screen: a test pattern encoded on the GPU, sent
 /// over WebRTC on this machine to a second peer that decodes it, at 60 fps.
 /// Prints each stage's p50 and p99.
-fn bench_stream(width: u32, height: u32, frames: usize) -> Result<()> {
+fn bench_stream(
+    width: u32,
+    height: u32,
+    frames: usize,
+    screen: Option<Arc<capture::Latest>>,
+) -> Result<()> {
     let mut agent = peer::Peer::new("127.0.0.1")?;
     let mut client = peer::Peer::new("127.0.0.1")?;
     let mut api = agent.rtc.sdp_api();
@@ -95,7 +112,15 @@ fn bench_stream(width: u32, height: u32, frames: usize) -> Result<()> {
         let (mut frame, mut connected, mut keyframe) = (0usize, false, true);
         let stop = Instant::now() + Duration::from_secs(60);
         while frame < frames + 30 && Instant::now() < stop {
-            for e in agent.run_until(next)? {
+            // A screen is encoded as each frame arrives, not on a tick: a
+            // frame waiting for the next tick is latency for nothing. Until
+            // connected, though, there's only the network to wait for.
+            let until = match (&screen, connected) {
+                (Some(_), true) => Instant::now() + Duration::from_micros(500),
+                (Some(_), false) => Instant::now() + Duration::from_millis(5),
+                (None, _) => next,
+            };
+            for e in agent.run_until(until)? {
                 if std::env::var_os("AGENT_DEBUG").is_some() {
                     eprintln!("agent event {e:?}");
                 }
@@ -105,16 +130,32 @@ fn bench_stream(width: u32, height: u32, frames: usize) -> Result<()> {
                     _ => {}
                 }
             }
-            if Instant::now() < next {
-                continue;
+            if screen.is_none() {
+                if Instant::now() < next {
+                    continue;
+                }
+                next += interval;
             }
-            next += interval;
             if !connected {
                 continue;
             }
-            encode::test_pattern(&mut bgra, width, height, frame);
-            let taken = Instant::now();
-            let out = enc.encode_bgra_strided(&bgra, (width * 4) as i32, frame as i64, keyframe)?;
+            // The screen's newest frame, or the test pattern.
+            let (taken, out) = if let Some(screen) = &screen {
+                let Some(f) = screen.take(Duration::from_millis(3)) else {
+                    continue;
+                };
+                if f.width != width || f.height != height {
+                    continue;
+                }
+                let out = enc.encode_bgra_strided(&f.data, f.stride, frame as i64, keyframe)?;
+                (f.captured, out)
+            } else {
+                encode::test_pattern(&mut bgra, width, height, frame);
+                let taken = Instant::now();
+                let out =
+                    enc.encode_bgra_strided(&bgra, (width * 4) as i32, frame as i64, keyframe)?;
+                (taken, out)
+            };
             keyframe = false;
             let encoded = Instant::now();
             let data: Vec<u8> = out.packets.concat();
