@@ -518,7 +518,7 @@
   "editorSectionProtocol": "Protocol",
   "editorProtocolSshBody": "Terminal, files and tunnels",
   "editorProtocolSftpBody": "Files only, over SSH",
-  "editorProtocolRdpBody": "Windows and Linux desktops",
+  "editorProtocolRdpBody": "Windows and Linux",
   "editorProtocolVncBody": "Any shared screen",
   "editorSectionConnection": "Connection",
   "editorName": "Name",

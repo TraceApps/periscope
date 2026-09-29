@@ -139,8 +139,20 @@ ThemeData buildTheme(
       ),
       hintStyle: t(14, FontWeight.w400, ps.textFaint),
       labelStyle: t(13.5, FontWeight.w500, ps.textSecondary),
-      floatingLabelStyle: t(13, FontWeight.w600, ps.accent),
-      helperStyle: t(12, FontWeight.w400, ps.textFaint, h: 1.4),
+      // Teal only on the field being typed in; a filled field at rest is
+      // not the one in focus.
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (s) => t(
+          13,
+          FontWeight.w600,
+          s.contains(WidgetState.error)
+              ? ps.danger
+              : s.contains(WidgetState.focused)
+              ? ps.accent
+              : ps.textSecondary,
+        ),
+      ),
+      helperStyle: t(12, FontWeight.w400, ps.textSecondary, h: 1.4),
       errorStyle: t(12, FontWeight.w500, ps.danger),
       prefixIconColor: ps.textFaint,
       suffixIconColor: ps.textFaint,
@@ -357,7 +369,7 @@ ThemeData buildTheme(
       selectedIconTheme: IconThemeData(color: ps.accent, size: 22),
       unselectedIconTheme: IconThemeData(color: ps.textFaint, size: 22),
       selectedLabelTextStyle: t(11.5, FontWeight.w600, ps.textPrimary),
-      unselectedLabelTextStyle: t(11.5, FontWeight.w500, ps.textFaint),
+      unselectedLabelTextStyle: t(11.5, FontWeight.w500, ps.textSecondary),
       minWidth: 76,
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -370,7 +382,7 @@ ThemeData buildTheme(
         (s) => t(
           11.5,
           s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-          s.contains(WidgetState.selected) ? ps.textPrimary : ps.textFaint,
+          s.contains(WidgetState.selected) ? ps.textPrimary : ps.textSecondary,
         ),
       ),
       iconTheme: WidgetStateProperty.resolveWith(

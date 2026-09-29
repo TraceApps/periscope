@@ -4,6 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 
+/// A group's heading, in Title Case as written and the quiet secondary
+/// color: the accent is for what's live or chosen, never for labels. One
+/// style for every page's headings (Settings, Edit Host, Files, the
+/// sidebar, shortcuts).
+TextStyle? sectionHeadingStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleSmall
+        ?.copyWith(color: PsColors.of(context).textSecondary, fontSize: 13);
+
 /// A titled card of settings rows, divided.
 class SettingsGroup extends StatelessWidget {
   const SettingsGroup({
@@ -29,7 +37,7 @@ class SettingsGroup extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s2),
-              child: Text(title!.toUpperCase(), style: t.labelSmall),
+              child: Text(title!, style: sectionHeadingStyle(context)),
             ),
           Material(
             color: c.surface,
@@ -213,7 +221,7 @@ class SettingsRow extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           subtitle!,
-                          style: t.bodySmall?.copyWith(color: c.textFaint),
+                          style: t.bodySmall?.copyWith(color: c.textSecondary),
                         ),
                       ],
                     ],

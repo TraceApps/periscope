@@ -33,10 +33,12 @@ const _legacyStagedName = 'periscope_update.apk';
 /// (already installed), or one left more than a week. Anything that isn't a
 /// downloaded APK is never touched.
 @visibleForTesting
-bool stagedApkIsSpent(String name,
-    {required String currentVersion,
-    required DateTime modified,
-    required DateTime now}) {
+bool stagedApkIsSpent(
+  String name, {
+  required String currentVersion,
+  required DateTime modified,
+  required DateTime now,
+}) {
   if (name == _legacyStagedName) return true;
   final staged = _stagedName.firstMatch(name);
   if (staged == null) return false;
@@ -53,10 +55,12 @@ Future<void> cleanUpdateArtifacts(String currentVersion) async {
     final now = DateTime.now();
     await for (final f in (await _updateDir()).list()) {
       if (f is! File) continue;
-      if (stagedApkIsSpent(f.uri.pathSegments.last,
-          currentVersion: currentVersion,
-          modified: await f.lastModified(),
-          now: now)) {
+      if (stagedApkIsSpent(
+        f.uri.pathSegments.last,
+        currentVersion: currentVersion,
+        modified: await f.lastModified(),
+        now: now,
+      )) {
         await f.delete();
       }
     }

@@ -186,7 +186,8 @@ class UpdateController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _refreshStaged() async {
     final latest = _latest;
     final asset = latest?.platformAsset;
-    _staged = latest != null &&
+    _staged =
+        latest != null &&
         asset != null &&
         await isUpdateStaged(asset, latest.version);
   }

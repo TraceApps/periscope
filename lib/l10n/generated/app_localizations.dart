@@ -1801,7 +1801,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorProtocolRdpBody.
   ///
   /// In en, this message translates to:
-  /// **'Windows and Linux desktops'**
+  /// **'Windows and Linux'**
   String get editorProtocolRdpBody;
 
   /// No description provided for @editorProtocolVncBody.

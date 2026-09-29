@@ -77,6 +77,15 @@ class StatusPill extends StatelessWidget {
       Reachability.unreachable => (context.l10n.statusOffline, c.textFaint),
       Reachability.unknown => (context.l10n.statusChecking, c.textFaint),
     };
+    // Over a preview: a dark glass pill in the dark theme, a light one in
+    // the light theme, so the dot's color reads on any picture.
+    final light = Theme.of(context).brightness == Brightness.light;
+    final glass = light
+        ? c.surface.withValues(alpha: 0.9)
+        : Colors.black.withValues(alpha: 0.55);
+    final glassText = light
+        ? c.textPrimary
+        : Colors.white.withValues(alpha: 0.92);
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -84,12 +93,14 @@ class StatusPill extends StatelessWidget {
       curve: Tk.ease,
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
       decoration: BoxDecoration(
-        color: onImage
-            ? Colors.black.withValues(alpha: 0.55)
-            : color.withValues(alpha: 0.12),
+        color: onImage ? glass : color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(99),
         border: onImage
-            ? Border.all(color: Colors.white.withValues(alpha: 0.12))
+            ? Border.all(
+                color: light
+                    ? c.border
+                    : Colors.white.withValues(alpha: 0.12),
+              )
             : null,
       ),
       child: Row(
@@ -107,7 +118,7 @@ class StatusPill extends StatelessWidget {
               fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.2,
-              color: onImage ? Colors.white.withValues(alpha: 0.92) : color,
+              color: onImage ? glassText : color,
             ),
           ),
         ],

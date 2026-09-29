@@ -10,6 +10,7 @@ import '../hosts/model/host.dart';
 import '../hosts/ui/os_badge.dart';
 import '../sessions/session_manager.dart';
 import 'files_host.dart';
+import '../../core/widgets/settings_widgets.dart';
 
 /// The Files destination: every machine whose files Periscope can browse,
 /// and the file browsers already open.
@@ -105,10 +106,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s1),
-    child: Text(
-      text.toUpperCase(),
-      style: Theme.of(context).textTheme.labelSmall,
-    ),
+    child: Text(text, style: sectionHeadingStyle(context)),
   );
 }
 

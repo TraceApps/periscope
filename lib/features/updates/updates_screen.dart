@@ -236,13 +236,16 @@ class UpdatesPanel extends StatelessWidget {
         FilledButton.icon(
           onPressed: updates.install,
           icon: Icon(
-              updates.updateStaged
-                  ? Icons.install_mobile_rounded
-                  : Icons.system_update_alt_rounded,
-              size: 18),
-          label: Text(updates.updateStaged
-              ? l.updateInstallDownloaded
-              : l.updateDownloadInstall),
+            updates.updateStaged
+                ? Icons.install_mobile_rounded
+                : Icons.system_update_alt_rounded,
+            size: 18,
+          ),
+          label: Text(
+            updates.updateStaged
+                ? l.updateInstallDownloaded
+                : l.updateDownloadInstall,
+          ),
         ),
         const SizedBox(height: Tk.s2),
         viewButton,

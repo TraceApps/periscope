@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/theme.dart';
 import '../core/theme/tokens.dart';
 import '../l10n/l10n.dart';
+import '../core/widgets/settings_widgets.dart';
 
 /// Every keyboard shortcut, in one place (Ctrl+/).
 Future<void> showKeyboardShortcuts(BuildContext context) {
@@ -53,10 +54,7 @@ Future<void> showKeyboardShortcuts(BuildContext context) {
                 for (final (title, rows) in groups) ...<Widget>[
                   Padding(
                     padding: const EdgeInsets.only(top: Tk.s3, bottom: Tk.s2),
-                    child: Text(
-                      title.toUpperCase(),
-                      style: t.labelSmall?.copyWith(color: c.accent),
-                    ),
+                    child: Text(title, style: sectionHeadingStyle(context)),
                   ),
                   for (final (keys, what) in rows)
                     Padding(

@@ -121,7 +121,8 @@ class PsColors extends ThemeExtension<PsColors> {
     borderStrong: Color(0xFF2D3745),
     textPrimary: Color(0xFFE8EDF3),
     textSecondary: Color(0xFF9AA6B6),
-    textFaint: Color(0xFF5F6B7B),
+    // At least 4.5:1 on every dark surface, still clearly under secondary.
+    textFaint: Color(0xFF7C8899),
     accent: Color(0xFF45D6C6),
     accentMuted: Color(0xFF10302E),
     accentAlt: Color(0xFF3B9BFF),
@@ -143,7 +144,8 @@ class PsColors extends ThemeExtension<PsColors> {
     borderStrong: Color(0xFFC7CFDA),
     textPrimary: Color(0xFF0F151D),
     textSecondary: Color(0xFF526071),
-    textFaint: Color(0xFF8A95A5),
+    // At least 4.5:1 on white and the light canvas.
+    textFaint: Color(0xFF66717F),
     accent: Color(0xFF0B9484),
     accentMuted: Color(0xFFD5F3EF),
     accentAlt: Color(0xFF1D6FE0),

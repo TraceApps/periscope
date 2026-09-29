@@ -16,6 +16,7 @@ import '../../session/keyboard_layouts.dart';
 import '../../session/layout_names.dart';
 import '../model/host_os.dart';
 import 'os_badge.dart';
+import '../../../core/widgets/settings_widgets.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
@@ -1060,14 +1061,9 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = PsColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: Tk.s5, bottom: Tk.s3),
-      child: Text(
-        title.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: c.accent, letterSpacing: 1.1),
-      ),
+      child: Text(title, style: sectionHeadingStyle(context)),
     );
   }
 }
@@ -1186,12 +1182,9 @@ class _ProtocolCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Tk.s2),
-                Text(
-                  protocol.label,
-                  style: t.titleSmall?.copyWith(
-                    color: selected ? c.textPrimary : c.textSecondary,
-                  ),
-                ),
+                // Every choice reads at full strength; the border, fill and
+                // check mark say which is chosen.
+                Text(protocol.label, style: t.titleSmall),
                 const SizedBox(height: 2),
                 Text(
                   body,

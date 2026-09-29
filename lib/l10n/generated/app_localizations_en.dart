@@ -991,7 +991,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorProtocolSftpBody => 'Files only, over SSH';
 
   @override
-  String get editorProtocolRdpBody => 'Windows and Linux desktops';
+  String get editorProtocolRdpBody => 'Windows and Linux';
 
   @override
   String get editorProtocolVncBody => 'Any shared screen';

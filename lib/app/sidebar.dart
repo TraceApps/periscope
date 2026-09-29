@@ -5,6 +5,7 @@ import '../core/widgets/periscope_mark.dart';
 import '../features/hosts/model/host.dart';
 import '../features/sessions/session_manager.dart';
 import '../l10n/l10n.dart';
+import '../core/widgets/settings_widgets.dart';
 
 /// The sidebar's width, slim (icons) and opened out (icons and names).
 const double sidebarSlimWidth = 76;
@@ -163,14 +164,11 @@ class NavSidebar extends StatelessWidget {
                           Tk.s2,
                         ),
                         child: Text(
-                          l.navFavorites.toUpperCase(),
+                          l.navFavorites,
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.clip,
-                          style: t.labelSmall?.copyWith(
-                            color: c.textFaint,
-                            letterSpacing: 0.8,
-                          ),
+                          style: sectionHeadingStyle(context),
                         ),
                       ),
                       for (final h in favorites)
