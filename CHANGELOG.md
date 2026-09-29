@@ -18,14 +18,27 @@
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
 - **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
-- **Picture-in-picture** for VNC and RDP sessions: on Android, leaving the app during a session shrinks it into a small floating window with a Disconnect button (Settings, Connections, Picture-in-Picture turns that off). On Windows and Linux the toolbar's Picture-in-Picture button shrinks Periscope to a small borderless window above the others: drag it anywhere, resize it from its corner, double-click it or hover for Back to Full Size. It's for watching; back at full size the session takes input again.
+- **Picture-in-picture** for VNC and RDP sessions: on Android, leaving the app during a session shrinks it into a small floating window with a Disconnect button (Settings, Remote Desktop, Picture-in-Picture turns that off). On Windows and Linux the toolbar's Picture-in-Picture button shrinks Periscope to a small borderless window above the others: drag it anywhere, resize it from its corner, double-click it or hover for Back to Full Size. It's for watching; back at full size the session takes input again.
 - **Use All Monitors** for RDP (Edit Host, Display): the session spreads across every monitor on your computer, one remote screen each, as Windows' own Remote Desktop client does. On Windows and KDE Plasma (and X11 desktops); F11 or ending the session gives the window back. Monitors at different scales keep to one window.
 - **RDP desktop effects one by one:** Edit Host, This Host Only, Desktop Effects has switches for Wallpaper, Animations, Visual Styles and Font Smoothing, each starting where the host's Quality puts it, so Low Bandwidth with smooth fonts, or Best without the wallpaper, is a switch away. Windows honors them.
+- **Recent Hosts** in the open sidebar and the phone's menu: one tap to connect to a machine you used lately, even from inside another session. Settings, Appearance, Navigation turns it off.
+- **Find Hosts** offers Connect for a machine you've already saved, and shows what it's doing while it looks.
+- **Files:** the folder path is a row of steps you can tap to go back up, and an empty folder says so.
+- **Reconnect Now** on the note shown while a dropped session tries again.
 
 ### Changed
 
 - VNC works with desktops up to 8K (7680×4320), so a 5K or 6K Mac, or two 4K monitors side by side, can connect. The limit was 4K.
 - A VNC host without a username signs in with its password alone, and a Mac account named "vnc" can now sign in with its username.
+- **Settings has nine sections in three groups.** Updates is now part of About, "Backup and Restore" is now "Backup and Import", and the Picture-in-Picture switch moved to Remote Desktop.
+- **A dropped session keeps its desktop in sight,** dimmed, under a small note counting down to the next try, instead of the full connecting page.
+- **An SSH connection that fails** shows the same page as a remote desktop: what went wrong, Details, Try Again, Wake and Connect where it may be asleep, and Edit Host.
+- **On an unfolded foldable,** nothing sits on the crease: the host grid, Settings and other pages, dialogs, menus, the lock screen and Files all keep to one side or split at the fold. Settings pages such as SSH Keys open beside the Settings list.
+- **On a phone,** the host filters fit on one row (Sort is inside View), the session toolbar fits (Picture-in-Picture is under More), and key bar keys are taller, with the row fading where there's more to scroll.
+- **On a big screen,** search and filters share a row, and Edit Host lays out in two columns.
+- **Hosts:** Wake is only offered for machines that aren't online, the View button names the layout that's on, and the Hosts header drops its menu for plain buttons.
+- **Files:** dates read the way a file manager's do and follow the 24-hour setting, and a folder that can't be opened offers Try Again.
+- **Easier-to-read** descriptions and hints, consistent wording, and Delete in red wherever it appears.
 
 ### Fixed
 
@@ -36,6 +49,9 @@
 - Accented and other non-English characters copied on a VNC server pasted here garbled, and some copied here arrived garbled there.
 - Print Screen, Pause, Scroll Lock, Num Lock, the Menu key, F13 to F24, the keypad with Num Lock off, and media and browser keys did nothing in a VNC session, including the key bar's PrtSc button.
 - When a VNC session failed because of what the server sent, it ended without saying why.
+- Keyboard shortcuts (Ctrl+K, Ctrl+N and the rest) did nothing until you clicked in the window.
+- On a phone, the Sessions tab had no button for the menu.
+- Wake-on-LAN's help showed a button label where its explanation belonged.
 
 ### Security
 
