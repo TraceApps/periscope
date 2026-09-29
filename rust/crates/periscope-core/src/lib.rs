@@ -151,6 +151,21 @@ pub struct ConnectionConfig {
     pub hardware_decode: bool,
     /// Reach the host through a Remote Desktop Gateway (RDP only).
     pub gateway: Option<Gateway>,
+    /// Desktop effects set one by one, over what `quality` chooses (RDP;
+    /// Windows honors them, krdp streams its screen as it is).
+    pub effects: Effects,
+}
+
+/// Each desktop effect on or off, or `None` for what the quality preset
+/// chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Effects {
+    pub wallpaper: Option<bool>,
+    /// Menu and window animations, and window contents while dragging.
+    pub animations: Option<bool>,
+    /// Themes: rounded, shaded windows rather than flat ones.
+    pub visual_styles: Option<bool>,
+    pub font_smoothing: Option<bool>,
 }
 
 /// A local folder the remote sees as a drive, e.g. `\\tsclient\Periscope`.
@@ -263,6 +278,7 @@ mod tests {
             microphone: false,
             hardware_decode: true,
             gateway: None,
+            effects: Default::default(),
         };
         for printed in [
             format!("{credentials:?}"),

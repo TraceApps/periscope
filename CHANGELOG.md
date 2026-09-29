@@ -11,6 +11,7 @@
 - **Pick a monitor on VNC too:** a VNC desktop made of several monitors (TigerVNC and other servers that report each screen) gets the same Monitor menu as RDP, to show one monitor or all of them.
 - **Keys by position on VNC servers that take them** (QEMU and so libvirt and Proxmox consoles, TigerVNC): a virtual machine's own keyboard layout decides what a key types, as with a keyboard plugged into it, so keys no longer come out wrong when the layouts differ.
 - **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
+- **RDP desktop effects one by one:** Wallpaper, Animations, Visual Styles and Font Smoothing can each be set for a host (Edit Host, This Host Only), over what Quality chooses; each shows what Quality would do. Windows honors them.
 - **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - **RealVNC's encrypted sign-in (RSA-AES):** RealVNC Server, which Raspberry Pi OS came with before Bookworm, turns down VNC clients without it by default; Periscope now signs in to it, with the session encrypted. The server's key is asked about the first time and pinned, as certificates are. TigerVNC servers that offer it work too.
 - **UltraVNC's Windows sign-in (MS-Logon II):** give the host a Windows username (DOMAIN\name works) and password. Like UltraVNC's own viewer warns, it protects the password only weakly and doesn't encrypt the session; use it on a network you trust, or through an SSH host.
@@ -24,6 +25,7 @@
 
 ### Fixed
 
+- RDP always told the server it was on a fast local network, even at Low Bandwidth. The network it reports now follows Quality, so Windows can make its own choices for a slower link.
 - A VNC session kept a processor core busy the whole time it was open, draining a phone's battery. It now waits for the server and uses almost no processor time between pictures.
 - VNC asked the server for a new picture every 16 ms whether or not the last one had arrived. It now asks once each picture has arrived, so a slow link doesn't pile up requests.
 - A VNC session ended when the remote desktop changed resolution (or a monitor was plugged in or unplugged). It now resizes to match.

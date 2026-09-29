@@ -737,6 +737,7 @@ fn connect(server: &TestServer, pin: Option<String>, accept: bool) -> Client {
         microphone: false,
         hardware_decode: true,
         gateway: None,
+        effects: Default::default(),
     };
 
     let capture = Arc::new(Capture::default());

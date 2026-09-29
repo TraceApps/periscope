@@ -8,6 +8,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../../keys/keys_screen.dart';
+import '../model/desktop_effects.dart';
 import '../model/host.dart';
 import 'host_card.dart';
 import '../../session/keyboard_layouts.dart';
@@ -89,6 +90,9 @@ class _HostEditorState extends State<_HostEditor> {
   String? _wakeViaId;
   QualityPreset? _quality;
   bool? _playAudio;
+
+  /// RDP desktop effects, each null to follow Quality.
+  final Map<DesktopEffect, bool?> _effects = <DesktopEffect, bool?>{};
   RemoteLayout? _keyboardLayout;
   bool? _shareClipboard;
   bool? _shareFolder;
@@ -116,6 +120,11 @@ class _HostEditorState extends State<_HostEditor> {
     _wakeViaId = h?.wakeViaId;
     _quality = h?.quality;
     _playAudio = h?.playAudio;
+    _effects
+      ..[DesktopEffect.wallpaper] = h?.wallpaper
+      ..[DesktopEffect.animations] = h?.animations
+      ..[DesktopEffect.visualStyles] = h?.visualStyles
+      ..[DesktopEffect.fontSmoothing] = h?.fontSmoothing;
     _keyboardLayout = h?.keyboardLayout;
     _shareClipboard = h?.shareClipboard;
     _shareFolder = h?.shareFolder;
@@ -181,6 +190,7 @@ class _HostEditorState extends State<_HostEditor> {
     // VNC uses quality too: how much JPEG a Tight server may send.
     final quality = ssh ? null : _quality;
     final playAudio = rdp ? _playAudio : null;
+    bool? effect(DesktopEffect e) => rdp ? _effects[e] : null;
     final keyboardLayout = rdp ? _keyboardLayout : null;
     final shareFolder = rdp ? _shareFolder : null;
     final microphone = rdp ? _microphone : null;
@@ -220,6 +230,7 @@ class _HostEditorState extends State<_HostEditor> {
       final viewOnly = !ssh && _viewOnly;
       if (shareFolder != null ||
           viewOnly ||
+          DesktopEffect.values.any((e) => effect(e) != null) ||
           microphone != null ||
           gateway != null ||
           notes != null ||
@@ -229,6 +240,10 @@ class _HostEditorState extends State<_HostEditor> {
           created.copyWith(
             forwardAgent: forwardAgent,
             viewOnly: viewOnly,
+            wallpaper: effect(DesktopEffect.wallpaper),
+            animations: effect(DesktopEffect.animations),
+            visualStyles: effect(DesktopEffect.visualStyles),
+            fontSmoothing: effect(DesktopEffect.fontSmoothing),
             group: group,
             shareFolder: shareFolder,
             microphone: microphone,
@@ -282,6 +297,14 @@ class _HostEditorState extends State<_HostEditor> {
           clearGroup: group == null,
           forwardAgent: _protocol == Protocol.ssh && _forwardAgent,
           viewOnly: !ssh && _viewOnly,
+          wallpaper: effect(DesktopEffect.wallpaper),
+          clearWallpaper: effect(DesktopEffect.wallpaper) == null,
+          animations: effect(DesktopEffect.animations),
+          clearAnimations: effect(DesktopEffect.animations) == null,
+          visualStyles: effect(DesktopEffect.visualStyles),
+          clearVisualStyles: effect(DesktopEffect.visualStyles) == null,
+          fontSmoothing: effect(DesktopEffect.fontSmoothing),
+          clearFontSmoothing: effect(DesktopEffect.fontSmoothing) == null,
         ),
       );
     }
@@ -825,6 +848,43 @@ class _HostEditorState extends State<_HostEditor> {
           set: _microphone != null,
           clear: () => _microphone = null,
         ),
+        // Each over what the Quality in effect chooses, and saying so.
+        for (final (effect, icon, label) in <(DesktopEffect, IconData, String)>[
+          (
+            DesktopEffect.wallpaper,
+            Icons.wallpaper_outlined,
+            l.editorWallpaper,
+          ),
+          (
+            DesktopEffect.animations,
+            Icons.animation_outlined,
+            l.editorAnimations,
+          ),
+          (
+            DesktopEffect.visualStyles,
+            Icons.style_outlined,
+            l.editorVisualStyles,
+          ),
+          (
+            DesktopEffect.fontSmoothing,
+            Icons.text_fields_rounded,
+            l.editorFontSmoothing,
+          ),
+        ])
+          _OverrideSpec(
+            'effect-${effect.name}',
+            _Override<bool>(
+              icon: icon,
+              label: label,
+              value: _effects[effect],
+              appValue: (_quality ?? settings.quality).effect(effect),
+              defaultLabel: l.editorByQuality,
+              options: onOff,
+              onChanged: (v) => setState(() => _effects[effect] = v),
+            ),
+            set: _effects[effect] != null,
+            clear: () => _effects[effect] = null,
+          ),
       ],
       _OverrideSpec(
         'clipboard',
@@ -1138,7 +1198,12 @@ class _Override<T extends Object> extends StatelessWidget {
     required this.appValue,
     required this.options,
     required this.onChanged,
+    this.defaultLabel,
   });
+
+  /// How the default reads, with the value it stands for; "App Default
+  /// (On)" unless given.
+  final String Function(String value)? defaultLabel;
 
   final IconData icon;
   final String label;
@@ -1159,7 +1224,9 @@ class _Override<T extends Object> extends StatelessWidget {
       ),
       items: <DropdownMenuItem<T?>>[
         DropdownMenuItem<T?>(
-          child: Text(l.editorAppDefault(options[appValue] ?? '')),
+          child: Text(
+            (defaultLabel ?? l.editorAppDefault)(options[appValue] ?? ''),
+          ),
         ),
         for (final e in options.entries)
           DropdownMenuItem<T?>(value: e.key, child: Text(e.value)),

@@ -44,7 +44,19 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
 - **Quality**: **Automatic**, **Best**, **Balanced** or **Low Bandwidth**,
-  app-wide or per host.
+  app-wide or per host. It decides the desktop's effects and tells the
+  server what kind of network this is:
+
+  | Quality | Wallpaper | Animations | Visual Styles | Font Smoothing |
+  | --- | --- | --- | --- | --- |
+  | Best | On | On | On | On |
+  | Automatic | On | Off | On | On |
+  | Balanced | Off | Off | On | On |
+  | Low Bandwidth | Off | Off | Off | Off |
+
+  Each can also be set on its own for a host (Edit Host, This Host Only):
+  a slow link with smooth fonts kept, say, or Best without the wallpaper.
+  Windows honors these; a KDE desktop (krdp) streams its screen as it is.
 
 Tap the handle at the top of the screen to bring back the toolbar. Its menu
 has **Send Ctrl+Alt+Del**, **Type Clipboard Text** (for login screens and

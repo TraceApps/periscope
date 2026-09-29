@@ -74,6 +74,7 @@ async fn a_solid_red_desktop_decodes_as_rgba_red() {
         microphone: false,
         hardware_decode: true,
         gateway: None,
+        effects: Default::default(),
     };
 
     let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -156,6 +157,7 @@ async fn clipboard_text_travels_both_ways() {
         microphone: false,
         hardware_decode: true,
         gateway: None,
+        effects: Default::default(),
     };
     let sink: Arc<dyn FrameSink> = Arc::new(Capture::default());
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();

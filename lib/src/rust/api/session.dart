@@ -326,6 +326,13 @@ class SessionRequest {
   final String? gatewayUsername;
   final String? gatewayPassword;
 
+  /// Desktop effects one by one over what `quality` chooses; `None`
+  /// follows it (RDP).
+  final bool? wallpaper;
+  final bool? animations;
+  final bool? visualStyles;
+  final bool? fontSmoothing;
+
   const SessionRequest({
     required this.protocol,
     required this.host,
@@ -347,6 +354,10 @@ class SessionRequest {
     this.gatewayEndpoint,
     this.gatewayUsername,
     this.gatewayPassword,
+    this.wallpaper,
+    this.animations,
+    this.visualStyles,
+    this.fontSmoothing,
   });
 
   @override
@@ -370,7 +381,11 @@ class SessionRequest {
       hardwareDecode.hashCode ^
       gatewayEndpoint.hashCode ^
       gatewayUsername.hashCode ^
-      gatewayPassword.hashCode;
+      gatewayPassword.hashCode ^
+      wallpaper.hashCode ^
+      animations.hashCode ^
+      visualStyles.hashCode ^
+      fontSmoothing.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -396,5 +411,9 @@ class SessionRequest {
           hardwareDecode == other.hardwareDecode &&
           gatewayEndpoint == other.gatewayEndpoint &&
           gatewayUsername == other.gatewayUsername &&
-          gatewayPassword == other.gatewayPassword;
+          gatewayPassword == other.gatewayPassword &&
+          wallpaper == other.wallpaper &&
+          animations == other.animations &&
+          visualStyles == other.visualStyles &&
+          fontSmoothing == other.fontSmoothing;
 }

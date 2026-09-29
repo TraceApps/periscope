@@ -1785,6 +1785,17 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::texture::TextureSnapshot> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1843,6 +1854,10 @@ impl SseDecode for crate::api::session::SessionRequest {
         let mut var_gatewayEndpoint = <Option<String>>::sse_decode(deserializer);
         let mut var_gatewayUsername = <Option<String>>::sse_decode(deserializer);
         let mut var_gatewayPassword = <Option<String>>::sse_decode(deserializer);
+        let mut var_wallpaper = <Option<bool>>::sse_decode(deserializer);
+        let mut var_animations = <Option<bool>>::sse_decode(deserializer);
+        let mut var_visualStyles = <Option<bool>>::sse_decode(deserializer);
+        let mut var_fontSmoothing = <Option<bool>>::sse_decode(deserializer);
         return crate::api::session::SessionRequest {
             protocol: var_protocol,
             host: var_host,
@@ -1864,6 +1879,10 @@ impl SseDecode for crate::api::session::SessionRequest {
             gateway_endpoint: var_gatewayEndpoint,
             gateway_username: var_gatewayUsername,
             gateway_password: var_gatewayPassword,
+            wallpaper: var_wallpaper,
+            animations: var_animations,
+            visual_styles: var_visualStyles,
+            font_smoothing: var_fontSmoothing,
         };
     }
 }
@@ -2333,6 +2352,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::SessionRequest {
             self.gateway_endpoint.into_into_dart().into_dart(),
             self.gateway_username.into_into_dart().into_dart(),
             self.gateway_password.into_into_dart().into_dart(),
+            self.wallpaper.into_into_dart().into_dart(),
+            self.animations.into_into_dart().into_dart(),
+            self.visual_styles.into_into_dart().into_dart(),
+            self.font_smoothing.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2753,6 +2776,16 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::texture::TextureSnapshot> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2806,6 +2839,10 @@ impl SseEncode for crate::api::session::SessionRequest {
         <Option<String>>::sse_encode(self.gateway_endpoint, serializer);
         <Option<String>>::sse_encode(self.gateway_username, serializer);
         <Option<String>>::sse_encode(self.gateway_password, serializer);
+        <Option<bool>>::sse_encode(self.wallpaper, serializer);
+        <Option<bool>>::sse_encode(self.animations, serializer);
+        <Option<bool>>::sse_encode(self.visual_styles, serializer);
+        <Option<bool>>::sse_encode(self.font_smoothing, serializer);
     }
 }
 

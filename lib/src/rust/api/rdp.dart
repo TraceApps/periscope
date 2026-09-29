@@ -36,7 +36,7 @@ void sendRdpPointer({
   y: y,
 );
 
-/// Mouse button: 0 left, 1 middle, 2 right.
+/// Mouse button: 0 left, 1 middle, 2 right, 3 back, 4 forward.
 void sendRdpButton({
   required PlatformInt64 textureId,
   required int button,

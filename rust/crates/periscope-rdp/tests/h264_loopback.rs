@@ -303,6 +303,7 @@ fn a_stream_starting_without_its_key_frame_does_not_end_the_session() {
         microphone: false,
         hardware_decode: false,
         gateway: None,
+        effects: Default::default(),
     };
     let sink = Arc::new(Commits::default());
     let updates = Arc::new(Mutex::new(Vec::<String>::new()));

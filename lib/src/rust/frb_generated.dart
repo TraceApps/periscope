@@ -1547,6 +1547,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool dco_decode_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
   BridgeTransfer dco_decode_box_autoadd_bridge_transfer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_transfer(raw);
@@ -1801,6 +1807,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool? dco_decode_opt_box_autoadd_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_bool(raw);
+  }
+
+  @protected
   TextureSnapshot? dco_decode_opt_box_autoadd_texture_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_texture_snapshot(raw);
@@ -1822,8 +1834,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SessionRequest dco_decode_session_request(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 20)
-      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
+    if (arr.length != 24)
+      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
     return SessionRequest(
       protocol: dco_decode_bridge_protocol(arr[0]),
       host: dco_decode_String(arr[1]),
@@ -1845,6 +1857,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gatewayEndpoint: dco_decode_opt_String(arr[17]),
       gatewayUsername: dco_decode_opt_String(arr[18]),
       gatewayPassword: dco_decode_opt_String(arr[19]),
+      wallpaper: dco_decode_opt_box_autoadd_bool(arr[20]),
+      animations: dco_decode_opt_box_autoadd_bool(arr[21]),
+      visualStyles: dco_decode_opt_box_autoadd_bool(arr[22]),
+      fontSmoothing: dco_decode_opt_box_autoadd_bool(arr[23]),
     );
   }
 
@@ -1952,6 +1968,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  bool sse_decode_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bool(deserializer));
   }
 
   @protected
@@ -2276,6 +2298,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bool(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   TextureSnapshot? sse_decode_opt_box_autoadd_texture_snapshot(
     SseDeserializer deserializer,
   ) {
@@ -2333,6 +2366,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_gatewayEndpoint = sse_decode_opt_String(deserializer);
     var var_gatewayUsername = sse_decode_opt_String(deserializer);
     var var_gatewayPassword = sse_decode_opt_String(deserializer);
+    var var_wallpaper = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_animations = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_visualStyles = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_fontSmoothing = sse_decode_opt_box_autoadd_bool(deserializer);
     return SessionRequest(
       protocol: var_protocol,
       host: var_host,
@@ -2354,6 +2391,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gatewayEndpoint: var_gatewayEndpoint,
       gatewayUsername: var_gatewayUsername,
       gatewayPassword: var_gatewayPassword,
+      wallpaper: var_wallpaper,
+      animations: var_animations,
+      visualStyles: var_visualStyles,
+      fontSmoothing: var_fontSmoothing,
     );
   }
 
@@ -2486,6 +2527,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self, serializer);
   }
 
   @protected
@@ -2796,6 +2843,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bool(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_texture_snapshot(
     TextureSnapshot? self,
     SseSerializer serializer,
@@ -2854,6 +2911,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.gatewayEndpoint, serializer);
     sse_encode_opt_String(self.gatewayUsername, serializer);
     sse_encode_opt_String(self.gatewayPassword, serializer);
+    sse_encode_opt_box_autoadd_bool(self.wallpaper, serializer);
+    sse_encode_opt_box_autoadd_bool(self.animations, serializer);
+    sse_encode_opt_box_autoadd_bool(self.visualStyles, serializer);
+    sse_encode_opt_box_autoadd_bool(self.fontSmoothing, serializer);
   }
 
   @protected

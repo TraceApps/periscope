@@ -6171,6 +6171,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Asked for this size where the server allows it (a virtual desktop); the window scales it to fit.'**
   String get editorResolutionFixedVncBody;
+
+  /// No description provided for @editorWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get editorWallpaper;
+
+  /// No description provided for @editorAnimations.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get editorAnimations;
+
+  /// No description provided for @editorVisualStyles.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual Styles'**
+  String get editorVisualStyles;
+
+  /// No description provided for @editorFontSmoothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Smoothing'**
+  String get editorFontSmoothing;
+
+  /// No description provided for @editorByQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'By Quality ({value})'**
+  String editorByQuality(String value);
 }
 
 class _AppLocalizationsDelegate

@@ -3656,4 +3656,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editorResolutionFixedVncBody =>
       'Asked for this size where the server allows it (a virtual desktop); the window scales it to fit.';
+
+  @override
+  String get editorWallpaper => 'Wallpaper';
+
+  @override
+  String get editorAnimations => 'Animations';
+
+  @override
+  String get editorVisualStyles => 'Visual Styles';
+
+  @override
+  String get editorFontSmoothing => 'Font Smoothing';
+
+  @override
+  String editorByQuality(String value) {
+    return 'By Quality ($value)';
+  }
 }

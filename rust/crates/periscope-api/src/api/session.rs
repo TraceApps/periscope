@@ -64,6 +64,12 @@ pub struct SessionRequest {
     pub gateway_endpoint: Option<String>,
     pub gateway_username: Option<String>,
     pub gateway_password: Option<String>,
+    /// Desktop effects one by one over what `quality` chooses; `None`
+    /// follows it (RDP).
+    pub wallpaper: Option<bool>,
+    pub animations: Option<bool>,
+    pub visual_styles: Option<bool>,
+    pub font_smoothing: Option<bool>,
 }
 
 /// Redacts the password, as `periscope_core::Credentials` does.
@@ -143,6 +149,12 @@ impl SessionRequest {
             },
             microphone: self.microphone,
             hardware_decode: self.hardware_decode,
+            effects: periscope_core::Effects {
+                wallpaper: self.wallpaper,
+                animations: self.animations,
+                visual_styles: self.visual_styles,
+                font_smoothing: self.font_smoothing,
+            },
             gateway: match &self.gateway_endpoint {
                 Some(endpoint) if !endpoint.trim().is_empty() => Some(Gateway {
                     endpoint: endpoint.trim().to_owned(),
@@ -406,6 +418,10 @@ mod tests {
             gateway_endpoint: None,
             gateway_username: None,
             gateway_password: None,
+            wallpaper: None,
+            animations: None,
+            visual_styles: None,
+            font_smoothing: None,
         }
     }
 

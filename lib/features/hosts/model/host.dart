@@ -100,6 +100,10 @@ class Host {
     this.notes,
     this.forwardAgent = false,
     this.viewOnly = false,
+    this.wallpaper,
+    this.animations,
+    this.visualStyles,
+    this.fontSmoothing,
   });
 
   final String id;
@@ -183,6 +187,13 @@ class Host {
   /// goes to the remote. Switchable in the session too.
   final bool viewOnly;
 
+  // RDP desktop effects, each over what the Quality preset chooses; null
+  // follows it. See desktop_effects.dart.
+  final bool? wallpaper;
+  final bool? animations;
+  final bool? visualStyles;
+  final bool? fontSmoothing;
+
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
@@ -233,6 +244,14 @@ class Host {
     bool clearNotes = false,
     bool? forwardAgent,
     bool? viewOnly,
+    bool? wallpaper,
+    bool clearWallpaper = false,
+    bool? animations,
+    bool clearAnimations = false,
+    bool? visualStyles,
+    bool clearVisualStyles = false,
+    bool? fontSmoothing,
+    bool clearFontSmoothing = false,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -273,6 +292,14 @@ class Host {
       notes: clearNotes ? null : (notes ?? this.notes),
       forwardAgent: forwardAgent ?? this.forwardAgent,
       viewOnly: viewOnly ?? this.viewOnly,
+      wallpaper: clearWallpaper ? null : (wallpaper ?? this.wallpaper),
+      animations: clearAnimations ? null : (animations ?? this.animations),
+      visualStyles: clearVisualStyles
+          ? null
+          : (visualStyles ?? this.visualStyles),
+      fontSmoothing: clearFontSmoothing
+          ? null
+          : (fontSmoothing ?? this.fontSmoothing),
     );
   }
 
@@ -306,6 +333,10 @@ class Host {
     'notes': notes,
     'forwardAgent': forwardAgent,
     'viewOnly': viewOnly,
+    'wallpaper': wallpaper,
+    'animations': animations,
+    'visualStyles': visualStyles,
+    'fontSmoothing': fontSmoothing,
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -352,6 +383,10 @@ class Host {
       notes: json['notes'] as String?,
       forwardAgent: json['forwardAgent'] as bool? ?? false,
       viewOnly: json['viewOnly'] as bool? ?? false,
+      wallpaper: json['wallpaper'] as bool?,
+      animations: json['animations'] as bool?,
+      visualStyles: json['visualStyles'] as bool?,
+      fontSmoothing: json['fontSmoothing'] as bool?,
     );
   }
 

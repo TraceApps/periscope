@@ -250,7 +250,7 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         keyboard_subtype: 0,
         keyboard_layout: config.keyboard_layout,
         keyboard_functional_keys_count: 12,
-        connection_type: ConnectionType::Lan,
+        connection_type: connection_type(config.quality),
         ime_file_name: String::new(),
         dig_product_id: String::new(),
         desktop_size: connector::DesktopSize {
@@ -287,7 +287,7 @@ pub fn build_connector_config(config: &ConnectionConfig) -> connector::Config {
         // into the frame, where it would lag behind the mouse by a round trip
         // and sit under a second, local cursor.
         pointer_software_rendering: false,
-        performance_flags: performance_flags(config.quality),
+        performance_flags: performance_flags(config.quality, config.effects),
         desktop_scale_factor: config
             .scale_factor
             .filter(|s| (100..=500).contains(s))
@@ -369,10 +369,43 @@ fn drive_backend(path: &str) -> Option<Box<dyn ironrdp_rdpdr::RdpdrBackend>> {
 
 
 
-/// What the server may leave out to save bandwidth, by quality preset.
+/// The network this is, as the quality preset says, so the server's own
+/// choices (Windows' graphics and effects) fit it. Always LAN once, even for
+/// Low Bandwidth.
+pub fn connection_type(quality: periscope_core::Quality) -> ConnectionType {
+    use periscope_core::Quality;
+    match quality {
+        Quality::Auto | Quality::Best => ConnectionType::Lan,
+        Quality::Balanced => ConnectionType::BroadbandHigh,
+        Quality::Bandwidth => ConnectionType::BroadbandLow,
+    }
+}
+
+/// What the server may leave out to save bandwidth: the quality preset's
+/// choices, then each effect set on its own.
 pub fn performance_flags(
     quality: periscope_core::Quality,
+    effects: periscope_core::Effects,
 ) -> ironrdp_pdu::rdp::client_info::PerformanceFlags {
+    use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
+    let mut flags = preset_flags(quality);
+    let mut set = |flag: F, on: Option<bool>| {
+        if let Some(on) = on {
+            flags.set(flag, on);
+        }
+    };
+    // Most of these say what to turn off, so "on" is the flag cleared.
+    set(F::DISABLE_WALLPAPER, effects.wallpaper.map(|on| !on));
+    set(
+        F::DISABLE_FULLWINDOWDRAG | F::DISABLE_MENUANIMATIONS,
+        effects.animations.map(|on| !on),
+    );
+    set(F::DISABLE_THEMING, effects.visual_styles.map(|on| !on));
+    set(F::ENABLE_FONT_SMOOTHING, effects.font_smoothing);
+    flags
+}
+
+fn preset_flags(quality: periscope_core::Quality) -> ironrdp_pdu::rdp::client_info::PerformanceFlags {
     use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
     use periscope_core::Quality;
     match quality {
@@ -1495,6 +1528,7 @@ mod tests {
             microphone: false,
             hardware_decode: true,
             gateway: None,
+            effects: Default::default(),
         }
     }
 
@@ -1644,11 +1678,49 @@ mod tests {
     #[test]
     fn low_bandwidth_turns_the_cosmetics_off_and_best_turns_them_on() {
         use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
-        let low = performance_flags(periscope_core::Quality::Bandwidth);
+        let none = periscope_core::Effects::default();
+        let low = performance_flags(periscope_core::Quality::Bandwidth, none);
         assert!(low.contains(F::DISABLE_WALLPAPER | F::DISABLE_THEMING));
         assert!(!low.contains(F::ENABLE_FONT_SMOOTHING));
-        let best = performance_flags(periscope_core::Quality::Best);
+        let best = performance_flags(periscope_core::Quality::Best, none);
         assert!(best.contains(F::ENABLE_DESKTOP_COMPOSITION));
         assert!(!best.contains(F::DISABLE_WALLPAPER));
+    }
+
+    #[test]
+    fn each_effect_overrides_the_preset() {
+        use ironrdp_pdu::rdp::client_info::PerformanceFlags as F;
+        use periscope_core::{Effects, Quality};
+        // Low Bandwidth, but with the wallpaper and smooth fonts.
+        let flags = performance_flags(
+            Quality::Bandwidth,
+            Effects {
+                wallpaper: Some(true),
+                font_smoothing: Some(true),
+                ..Effects::default()
+            },
+        );
+        assert!(!flags.contains(F::DISABLE_WALLPAPER));
+        assert!(flags.contains(F::ENABLE_FONT_SMOOTHING));
+        assert!(flags.contains(F::DISABLE_THEMING), "the rest as the preset has it");
+        // Best, without animations or visual styles.
+        let flags = performance_flags(
+            Quality::Best,
+            Effects {
+                animations: Some(false),
+                visual_styles: Some(false),
+                ..Effects::default()
+            },
+        );
+        assert!(flags.contains(F::DISABLE_FULLWINDOWDRAG | F::DISABLE_MENUANIMATIONS));
+        assert!(flags.contains(F::DISABLE_THEMING));
+        assert!(!flags.contains(F::DISABLE_WALLPAPER));
+    }
+
+    #[test]
+    fn the_connection_type_follows_the_preset() {
+        use periscope_core::Quality;
+        assert_eq!(connection_type(Quality::Best), ConnectionType::Lan);
+        assert_eq!(connection_type(Quality::Bandwidth), ConnectionType::BroadbandLow);
     }
 }

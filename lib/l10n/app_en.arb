@@ -1710,5 +1710,17 @@
   "editorResolutionServer": "Server's Own Size",
   "editorResolutionServerBody": "The desktop stays the size the server has; the window scales it to fit.",
   "editorResolutionMatchVncBody": "Where the server allows it (a virtual desktop, such as TigerVNC's), the desktop is sized to this window and follows it. A real screen keeps its own size.",
-  "editorResolutionFixedVncBody": "Asked for this size where the server allows it (a virtual desktop); the window scales it to fit."
+  "editorResolutionFixedVncBody": "Asked for this size where the server allows it (a virtual desktop); the window scales it to fit.",
+  "editorWallpaper": "Wallpaper",
+  "editorAnimations": "Animations",
+  "editorVisualStyles": "Visual Styles",
+  "editorFontSmoothing": "Font Smoothing",
+  "editorByQuality": "By Quality ({value})",
+  "@editorByQuality": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

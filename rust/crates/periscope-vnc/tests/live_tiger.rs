@@ -51,6 +51,7 @@ fn config() -> ConnectionConfig {
         microphone: false,
         hardware_decode: true,
         gateway: None,
+        effects: Default::default(),
     }
 }
 

@@ -67,6 +67,7 @@ fn main() {
         microphone: false,
         hardware_decode: true,
         gateway: None,
+        effects: Default::default(),
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let typing = env("PROBE_KEYS") == "1";

@@ -865,6 +865,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         gatewayEndpoint: rdpExtras?.gateway,
         gatewayUsername: rdpExtras?.gatewayUsername,
         gatewayPassword: rdpExtras?.gatewayPassword,
+        // Null follows the Quality preset.
+        wallpaper: _isVnc ? null : host.wallpaper,
+        animations: _isVnc ? null : host.animations,
+        visualStyles: _isVnc ? null : host.visualStyles,
+        fontSmoothing: _isVnc ? null : host.fontSmoothing,
       );
 
       // For Diagnostics: what was asked for, never the credentials.
