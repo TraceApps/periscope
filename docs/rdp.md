@@ -43,6 +43,12 @@ Sound comes through from Windows, GNOME and xrdp. KDE's Remote Desktop
   stays on until you hide it, for VNC too.
 - **Monitors**: a machine with several screens can be shown all at once or
   one at a time from the toolbar's **Monitors** button.
+- **Picture-in-Picture**: keep watching a session small while you use
+  other apps. On Android it happens as you leave the app (Settings,
+  Connections, Picture-in-Picture), with Disconnect on the small window; on
+  Windows and Linux the toolbar's button shrinks Periscope into a small
+  window on top of the others. Drag it, resize it from its corner, and
+  double-click it to come back. It's watch-only; VNC sessions have it too.
 - **Use All Monitors** (Edit Host, Display): the other way round, a session
   across every monitor on your computer, one remote screen each. Windows,
   KDE Plasma and X11 desktops; GNOME on Wayland doesn't let an app span its
