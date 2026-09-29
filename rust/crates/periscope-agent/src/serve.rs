@@ -37,10 +37,7 @@ fn lan_ip() -> Result<String> {
 pub fn run(port: u16, bitrate: i64) -> Result<()> {
     // AGENT_PATTERN=120 streams a test picture at that many frames a second
     // instead of the screen.
-    let cap = match std::env::var("AGENT_PATTERN").ok().and_then(|f| f.parse().ok()) {
-        Some(fps) => capture::pattern(fps)?,
-        None => capture::start_remote()?,
-    };
+    let pattern: Option<u32> = std::env::var("AGENT_PATTERN").ok().and_then(|f| f.parse().ok());
     let ip = lan_ip()?;
     // This computer's own certificate, kept, so paired devices know it.
     let identity = access::identity()?;
@@ -73,7 +70,7 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
         about.name.as_deref().unwrap_or("?"),
         about.gpu.as_deref().unwrap_or("no graphics card found")
     );
-    stream(cap, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about)
+    stream(pattern, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Arrival>, identity: &Identity) -> Result<()> {
@@ -475,8 +472,22 @@ impl Default for Tally {
     }
 }
 
+/// Taking the screen (or the test picture), with its input: the desktop
+/// asks once the first time, and remembers the answer.
+fn take_screen(pattern: Option<u32>) -> Result<capture::Capture> {
+    match pattern {
+        Some(fps) => capture::pattern(fps),
+        None => capture::start_remote(),
+    }
+}
+
+/// How long the screen is kept after the last viewer leaves: long enough
+/// for a reconnect, short enough that the desktop stops saying it's being
+/// shared, and krdp can have its one remote session, soon after.
+const LET_GO_AFTER: Duration = Duration::from_secs(60);
+
 fn stream(
-    mut cap: capture::Capture,
+    pattern: Option<u32>,
     viewers: Receiver<Arrival>,
     bitrate: i64,
     sound: Option<Receiver<audio::Packet>>,
@@ -488,7 +499,10 @@ fn stream(
     // A viewer being let in, beside the one watching (see crate::joining).
     let mut joining: Option<Joining> = None;
     let mut tally = Tally::default();
-    let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
+    // The screen, taken only while someone's watching (and a minute after).
+    let mut slot: Option<capture::Capture> = None;
+    let mut idle_since: Option<Instant> = None;
+    let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = None;
     let mut source = Source::default();
     let mut view = View::All;
     let start = Instant::now();
@@ -513,17 +527,23 @@ fn stream(
                 Step::Waiting => {}
                 Step::Gone => joining = None,
                 Step::In => {
-                    // Taken over since (by krdp, say): back again, with the
-                    // permission already given, so nothing is asked.
-                    if !cap.alive() {
-                        eprintln!("reconnecting to the desktop");
-                        match capture::start_remote() {
+                    // The screen, taken now if it isn't (or was taken over
+                    // since, by krdp say), with the permission given before.
+                    if slot.as_ref().is_none_or(|c| !c.alive()) {
+                        eprintln!("taking the screen");
+                        slot = None;
+                        match take_screen(pattern) {
                             Ok(c) => {
-                                cap = c;
-                                input = cap.input.clone();
+                                input = c.input.clone();
+                                slot = Some(c);
                                 source = Source::default();
+                                view = View::All;
                             }
-                            Err(e) => eprintln!("couldn't reconnect: {e:#}"),
+                            Err(e) => {
+                                eprintln!("couldn't take the screen: {e:#}");
+                                joining = None;
+                                continue;
+                            }
                         }
                     }
                     // In, and watching now, in place of whoever was.
@@ -541,9 +561,25 @@ fn stream(
             // Nobody watching: keep only the newest frame. A new viewer
             // starts on every monitor.
             view = View::All;
-            *cap.view.lock().unwrap() = view;
-            let wait = if joining.is_some() { 1 } else { 50 };
-            source.next(&cap, view, Duration::from_millis(wait), false);
+            let wait = Duration::from_millis(if joining.is_some() { 1 } else { 50 });
+            match slot.as_ref() {
+                Some(cap) => {
+                    *cap.view.lock().unwrap() = view;
+                    source.next(cap, view, wait, false);
+                    if idle_since.get_or_insert_with(Instant::now).elapsed() > LET_GO_AFTER {
+                        eprintln!("letting the screen go: nobody's watching");
+                        slot = None;
+                        input = None;
+                        source = Source::default();
+                    }
+                }
+                None => std::thread::sleep(wait),
+            }
+            continue;
+        };
+        idle_since = None;
+        let Some(cap) = slot.as_ref() else {
+            viewer = None;
             continue;
         };
 
