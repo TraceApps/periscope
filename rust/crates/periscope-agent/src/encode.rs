@@ -1,0 +1,249 @@
+//! Hardware H.264 encoding through FFmpeg: VAAPI on Linux for now (AMD and
+//! Intel; NVENC, AMF and QSV go through the same FFmpeg calls later), tuned
+//! for latency rather than size: no B-frames, one frame in flight, and a
+//! small rate buffer so a frame never waits on the ones after it.
+
+use std::ffi::CString;
+use std::ptr;
+use std::time::Instant;
+
+use anyhow::{Result, bail};
+use ffmpeg_next::ffi::*;
+
+/// What one frame cost.
+pub struct EncodeStats {
+    /// Converting the captured BGRA to the encoder's NV12 and uploading it.
+    pub convert_ms: f64,
+    /// Encoded bytes out for this frame.
+    pub bytes: usize,
+    /// Packets that came out for this call: normally one, the frame just in.
+    pub packets: Vec<Vec<u8>>,
+}
+
+pub struct Encoder {
+    ctx: *mut AVCodecContext,
+    hw_device: *mut AVBufferRef,
+    hw_frames: *mut AVBufferRef,
+    sws: *mut SwsContext,
+    sw_frame: *mut AVFrame,
+    pkt: *mut AVPacket,
+    width: u32,
+    height: u32,
+}
+
+// The FFmpeg objects are used from one thread at a time.
+unsafe impl Send for Encoder {}
+
+fn check(ret: i32, what: &str) -> Result<i32> {
+    if ret < 0 {
+        let mut buf = [0i8; 128];
+        unsafe { av_strerror(ret, buf.as_mut_ptr(), buf.len()) };
+        let msg = unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) };
+        bail!("{what}: {}", msg.to_string_lossy());
+    }
+    Ok(ret)
+}
+
+impl Encoder {
+    pub fn new(width: u32, height: u32, fps: i32, bitrate: i64) -> Result<Self> {
+        unsafe {
+            let mut hw_device = ptr::null_mut();
+            let node = CString::new("/dev/dri/renderD128")?;
+            check(
+                av_hwdevice_ctx_create(
+                    &mut hw_device,
+                    AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
+                    node.as_ptr(),
+                    ptr::null_mut(),
+                    0,
+                ),
+                "open VAAPI device",
+            )?;
+
+            let name = CString::new("h264_vaapi")?;
+            let codec = avcodec_find_encoder_by_name(name.as_ptr());
+            if codec.is_null() {
+                bail!("FFmpeg has no h264_vaapi encoder");
+            }
+            let ctx = avcodec_alloc_context3(codec);
+            (*ctx).width = width as i32;
+            (*ctx).height = height as i32;
+            (*ctx).time_base = AVRational { num: 1, den: fps };
+            (*ctx).framerate = AVRational { num: fps, den: 1 };
+            (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_VAAPI;
+            (*ctx).bit_rate = bitrate;
+            (*ctx).rc_max_rate = bitrate;
+            // About two frames' worth: a big frame is spread thin rather
+            // than held back.
+            (*ctx).rc_buffer_size = (bitrate / fps as i64 * 2) as i32;
+            (*ctx).max_b_frames = 0;
+            // Long: a keyframe only at the start and when the client asks
+            // after a loss, since keyframes are the big, slow ones.
+            (*ctx).gop_size = fps * 60;
+            (*ctx).flags |= AV_CODEC_FLAG_LOW_DELAY as i32;
+
+            let hw_frames = av_hwframe_ctx_alloc(hw_device);
+            let frames = (*hw_frames).data as *mut AVHWFramesContext;
+            (*frames).format = AVPixelFormat::AV_PIX_FMT_VAAPI;
+            (*frames).sw_format = AVPixelFormat::AV_PIX_FMT_NV12;
+            (*frames).width = width as i32;
+            (*frames).height = height as i32;
+            (*frames).initial_pool_size = 8;
+            check(av_hwframe_ctx_init(hw_frames), "set up VAAPI frames")?;
+            (*ctx).hw_frames_ctx = av_buffer_ref(hw_frames);
+
+            let mut opts = ptr::null_mut();
+            for (k, v) in [
+                ("async_depth", "1"),
+                ("rc_mode", "CBR"),
+                ("profile", "high"),
+            ] {
+                let (k, v) = (CString::new(k)?, CString::new(v)?);
+                av_dict_set(&mut opts, k.as_ptr(), v.as_ptr(), 0);
+            }
+            let opened = avcodec_open2(ctx, codec, &mut opts);
+            av_dict_free(&mut opts);
+            check(opened, "open the encoder")?;
+
+            let sws = sws_getContext(
+                width as i32,
+                height as i32,
+                AVPixelFormat::AV_PIX_FMT_BGRA,
+                width as i32,
+                height as i32,
+                AVPixelFormat::AV_PIX_FMT_NV12,
+                SwsFlags::SWS_POINT as i32,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null(),
+            );
+            if sws.is_null() {
+                bail!("no BGRA to NV12 converter");
+            }
+            let sw_frame = av_frame_alloc();
+            (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+            (*sw_frame).width = width as i32;
+            (*sw_frame).height = height as i32;
+            check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
+
+            Ok(Self {
+                ctx,
+                hw_device,
+                hw_frames,
+                sws,
+                sw_frame,
+                pkt: av_packet_alloc(),
+                width,
+                height,
+            })
+        }
+    }
+
+    /// Encodes one BGRA frame, [width] × [height], 4 bytes a pixel, rows
+    /// packed. Returns the packets that are ready.
+    pub fn encode_bgra(&mut self, bgra: &[u8], pts: i64) -> Result<EncodeStats> {
+        self.encode_bgra_strided(bgra, (self.width * 4) as i32, pts, false)
+    }
+
+    /// As [encode_bgra], with rows [stride] bytes apart; [keyframe] forces
+    /// one (a client that lost a frame asks for it).
+    pub fn encode_bgra_strided(
+        &mut self,
+        bgra: &[u8],
+        stride: i32,
+        pts: i64,
+        keyframe: bool,
+    ) -> Result<EncodeStats> {
+        unsafe {
+            let t0 = Instant::now();
+            check(av_frame_make_writable(self.sw_frame), "reuse a frame")?;
+            let src = [bgra.as_ptr(), ptr::null(), ptr::null(), ptr::null()];
+            let src_stride = [stride, 0, 0, 0];
+            sws_scale(
+                self.sws,
+                src.as_ptr(),
+                src_stride.as_ptr(),
+                0,
+                self.height as i32,
+                (*self.sw_frame).data.as_ptr(),
+                (*self.sw_frame).linesize.as_ptr(),
+            );
+            let mut hw = av_frame_alloc();
+            check(
+                av_hwframe_get_buffer(self.hw_frames, hw, 0),
+                "take a GPU frame",
+            )?;
+            check(
+                av_hwframe_transfer_data(hw, self.sw_frame, 0),
+                "upload the frame",
+            )?;
+            let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+            (*hw).pts = pts;
+            if keyframe {
+                (*hw).pict_type = AVPictureType::AV_PICTURE_TYPE_I;
+                (*hw).flags |= AV_FRAME_FLAG_KEY as i32;
+            }
+            let sent = avcodec_send_frame(self.ctx, hw);
+            av_frame_free(&mut hw);
+            check(sent, "encode")?;
+
+            let mut packets = Vec::new();
+            let mut bytes = 0;
+            loop {
+                let ret = avcodec_receive_packet(self.ctx, self.pkt);
+                if ret == AVERROR(EAGAIN) || ret == AVERROR_EOF {
+                    break;
+                }
+                check(ret, "take the encoded frame")?;
+                let data =
+                    std::slice::from_raw_parts((*self.pkt).data, (*self.pkt).size as usize);
+                bytes += data.len();
+                packets.push(data.to_vec());
+                av_packet_unref(self.pkt);
+            }
+            Ok(EncodeStats {
+                convert_ms,
+                bytes,
+                packets,
+            })
+        }
+    }
+}
+
+impl Drop for Encoder {
+    fn drop(&mut self) {
+        unsafe {
+            avcodec_free_context(&mut self.ctx);
+            av_frame_free(&mut self.sw_frame);
+            av_packet_free(&mut self.pkt);
+            sws_freeContext(self.sws);
+            av_buffer_unref(&mut self.hw_frames);
+            av_buffer_unref(&mut self.hw_device);
+        }
+    }
+}
+
+/// A frame of moving bars and a sweeping block, so every frame differs as
+/// a desktop in motion does.
+pub fn test_pattern(bgra: &mut [u8], width: u32, height: u32, frame: usize) {
+    let (w, h) = (width as usize, height as usize);
+    let shift = frame * 8;
+    for y in 0..h {
+        let row = &mut bgra[y * w * 4..(y + 1) * w * 4];
+        for x in 0..w {
+            let v = (((x + shift) / 64 + y / 64) % 2) as u8 * 180 + 30;
+            let i = x * 4;
+            row[i] = v;
+            row[i + 1] = (x * 255 / w) as u8;
+            row[i + 2] = (y * 255 / h) as u8;
+            row[i + 3] = 255;
+        }
+    }
+    let bx = (frame * 16) % w.saturating_sub(200).max(1);
+    for y in h / 3..h / 3 + 200 {
+        for x in bx..bx + 200 {
+            let i = (y * w + x) * 4;
+            bgra[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+        }
+    }
+}

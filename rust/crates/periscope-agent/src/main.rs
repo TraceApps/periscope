@@ -1,0 +1,187 @@
+//! Periscope's host agent. Phase 0: a latency spike, to learn how fast a
+//! frame can go from the screen to a client over WebRTC with the GPU's
+//! encoder, before building the rest on it.
+
+mod decode;
+mod encode;
+mod peer;
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use str0m::format::Codec;
+use str0m::media::{Direction, MediaKind, MediaTime};
+use str0m::Event;
+
+fn main() -> Result<()> {
+    ffmpeg_next::init()?;
+    str0m::crypto::from_feature_flags().install_process_default();
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("bench-encode") | None => {
+            for (w, h) in [(1920, 1080), (2560, 1440)] {
+                bench_encode(w, h, 300)?;
+            }
+        }
+        Some("bench-stream") => {
+            for (w, h) in [(1920, 1080), (2560, 1440)] {
+                bench_stream(w, h, 600)?;
+            }
+        }
+        Some(other) => anyhow::bail!("unknown command {other}"),
+    }
+    Ok(())
+}
+
+/// Encodes [frames] of a moving test pattern at 60 fps pacing-free and
+/// prints how long each stage takes per frame.
+fn bench_encode(width: u32, height: u32, frames: usize) -> Result<()> {
+    let mut enc = encode::Encoder::new(width, height, 60, 20_000_000)?;
+    let mut bgra = vec![0u8; (width * height * 4) as usize];
+    let mut convert = Vec::new();
+    let mut total = Vec::new();
+    let mut bytes = 0usize;
+    for i in 0..frames {
+        encode::test_pattern(&mut bgra, width, height, i);
+        let t0 = Instant::now();
+        let stats = enc.encode_bgra(&bgra, i as i64)?;
+        total.push(t0.elapsed().as_secs_f64() * 1e3);
+        convert.push(stats.convert_ms);
+        bytes += stats.bytes;
+    }
+    // The first frames warm the GPU up; judge the steady state.
+    let steady = |v: &mut Vec<f64>| {
+        let mut s: Vec<f64> = v[30..].to_vec();
+        s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        (s[s.len() / 2], s[s.len() * 99 / 100])
+    };
+    let (c50, c99) = steady(&mut convert);
+    let (t50, t99) = steady(&mut total);
+    println!(
+        "{width}x{height}: convert+upload p50 {c50:.2} ms p99 {c99:.2} ms | frame in to packet out p50 {t50:.2} ms p99 {t99:.2} ms | {:.1} Mbit/s at 60 fps",
+        bytes as f64 * 8.0 / frames as f64 * 60.0 / 1e6
+    );
+    Ok(())
+}
+
+fn percentiles(v: &[f64]) -> (f64, f64) {
+    let mut s = v.to_vec();
+    s.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    (s[s.len() / 2], s[(s.len() * 99 / 100).min(s.len() - 1)])
+}
+
+/// The whole path but the screen: a test pattern encoded on the GPU, sent
+/// over WebRTC on this machine to a second peer that decodes it, at 60 fps.
+/// Prints each stage's p50 and p99.
+fn bench_stream(width: u32, height: u32, frames: usize) -> Result<()> {
+    let mut agent = peer::Peer::new("127.0.0.1")?;
+    let mut client = peer::Peer::new("127.0.0.1")?;
+    let mut api = agent.rtc.sdp_api();
+    let mid = api.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
+    let (offer, pending) = api.apply().expect("an offer");
+    let answer = client.rtc.sdp_api().accept_offer(offer)?;
+    agent.rtc.sdp_api().accept_answer(pending, answer)?;
+
+    // When each frame was taken and when it left the encoder, by number.
+    let sent: Arc<Mutex<Vec<(Instant, Instant)>>> = Arc::default();
+    let sent_by_agent = sent.clone();
+    let interval = Duration::from_micros(16_667);
+
+    let agent_thread = std::thread::spawn(move || -> Result<()> {
+        let mut enc = encode::Encoder::new(width, height, 60, 20_000_000)?;
+        let mut bgra = vec![0u8; (width * height * 4) as usize];
+        let mut next = Instant::now();
+        let (mut frame, mut connected, mut keyframe) = (0usize, false, true);
+        let stop = Instant::now() + Duration::from_secs(60);
+        while frame < frames + 30 && Instant::now() < stop {
+            for e in agent.run_until(next)? {
+                if std::env::var_os("AGENT_DEBUG").is_some() {
+                    eprintln!("agent event {e:?}");
+                }
+                match e {
+                    Event::Connected => connected = true,
+                    Event::KeyframeRequest(_) => keyframe = true,
+                    _ => {}
+                }
+            }
+            if Instant::now() < next {
+                continue;
+            }
+            next += interval;
+            if !connected {
+                continue;
+            }
+            encode::test_pattern(&mut bgra, width, height, frame);
+            let taken = Instant::now();
+            let out = enc.encode_bgra_strided(&bgra, (width * 4) as i32, frame as i64, keyframe)?;
+            keyframe = false;
+            let encoded = Instant::now();
+            let data: Vec<u8> = out.packets.concat();
+            if data.is_empty() {
+                continue;
+            }
+            let Some(writer) = agent.rtc.writer(mid) else { continue };
+            let Some(pt) = writer
+                .payload_params()
+                .find(|p| p.spec().codec == Codec::H264)
+                .map(|p| p.pt())
+            else {
+                anyhow::bail!("no H.264 in the answer");
+            };
+            sent_by_agent.lock().unwrap().push((taken, encoded));
+            writer.write(pt, taken, MediaTime::from_90khz(frame as u64 * 1500), data)?;
+            // Packetized and sent now, not at str0m's next timer.
+            agent.rtc.handle_input(str0m::Input::Timeout(Instant::now()))?;
+            frame += 1;
+        }
+        // Long enough for the last frames to arrive.
+        agent.run_until(Instant::now() + Duration::from_millis(300))?;
+        Ok(())
+    });
+
+    let mut dec = decode::Decoder::new()?;
+    let (mut encode_ms, mut network_ms, mut decode_ms, mut total_ms) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut received = 0usize;
+    let stop = Instant::now() + Duration::from_secs(60);
+    while received < frames + 30 && Instant::now() < stop && !agent_thread.is_finished() {
+        for e in client.run_until(Instant::now() + Duration::from_millis(2))? {
+            if let Event::MediaData(d) = e {
+                let arrived = Instant::now();
+                dec.decode(&d.data)?;
+                let decoded = Instant::now();
+                let Some(&(taken, encoded)) = sent.lock().unwrap().get(received) else {
+                    continue;
+                };
+                received += 1;
+                // The first frames warm everything up.
+                if received > 30 {
+                    let ms = |a: Instant, b: Instant| (b - a).as_secs_f64() * 1e3;
+                    encode_ms.push(ms(taken, encoded));
+                    network_ms.push(ms(encoded, arrived));
+                    decode_ms.push(ms(arrived, decoded));
+                    total_ms.push(ms(taken, decoded));
+                }
+            }
+        }
+    }
+    let agent_result = agent_thread.join();
+    if total_ms.is_empty() {
+        eprintln!("agent: {:?}; received {received}", agent_result.map(|r| r.map_err(|e| e.to_string())));
+        anyhow::bail!("no frames arrived");
+    }
+    let show = |name: &str, v: &[f64]| {
+        let (p50, p99) = percentiles(v);
+        format!("{name} {p50:.2}/{p99:.2}")
+    };
+    println!(
+        "{width}x{height} over WebRTC, {} frames (ms, p50/p99): {} | {} | {} | frame in to picture out {}",
+        total_ms.len(),
+        show("encode", &encode_ms),
+        show("send+receive", &network_ms),
+        show("decode", &decode_ms),
+        show("", &total_ms).trim_start(),
+    );
+    Ok(())
+}

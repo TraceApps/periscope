@@ -1,0 +1,13 @@
+[package]
+name = "periscope-agent"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Periscope's host agent: captures, encodes and streams a machine's screen"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
+str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
