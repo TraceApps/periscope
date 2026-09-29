@@ -321,6 +321,8 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
 struct Tally {
     since: Instant,
     frames: u32,
+    /// Pointer and key events from the viewer, handed to the desktop.
+    input: u32,
     keyframes: u32,
     bytes: usize,
     encode: Duration,
@@ -331,6 +333,7 @@ impl Default for Tally {
         Self {
             since: Instant::now(),
             frames: 0,
+            input: 0,
             keyframes: 0,
             bytes: 0,
             encode: Duration::ZERO,
@@ -448,7 +451,10 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                             last = None;
                             source = Source::default();
                         } else if let Some(tx) = &input {
-                            let _ = tx.send(ev);
+                            tally.input += 1;
+                            if tx.send(ev).is_err() {
+                                eprintln!("input isn't reaching the desktop: its session has ended");
+                            }
                         }
                     }
                 }
@@ -567,8 +573,13 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                         }
                     })
                     .collect();
+                let pointer = match *cap.cursor.at.lock().unwrap() {
+                    Some((node, x, y)) => format!(", pointer at {x},{y} on node {node}"),
+                    None => String::new(),
+                };
+                let pointer = format!(", {} input{pointer}", tally.input);
                 eprintln!(
-                    "agent: {:.0} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s",
+                    "agent: {:.0} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
                     f64::from(tally.frames) / secs,
                     captured.join(" + "),
                     tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),

@@ -137,6 +137,9 @@ pub struct Latest {
 #[derive(Default)]
 pub struct CursorSlot {
     cursor: Mutex<(u64, Option<periscope_stream::wire::CursorShape>)>,
+    /// Where the pointer last was on its monitor, by that monitor's node,
+    /// for the log.
+    pub at: Mutex<Option<(u32, i32, i32)>>,
 }
 
 impl Latest {
@@ -584,6 +587,7 @@ pub fn start() -> Result<Capture> {
 }
 
 struct StreamState {
+    node: u32,
     format: spa::param::video::VideoInfoRaw,
     sink: Arc<Latest>,
     cursor: Arc<CursorSlot>,
@@ -731,6 +735,7 @@ fn connect_stream<'c>(
         },
     )?;
     let state = StreamState {
+        node,
         format: Default::default(),
         sink,
         cursor,
@@ -781,11 +786,15 @@ fn connect_stream<'c>(
         })
         .process(|stream, state| {
             let Some(mut buffer) = stream.dequeue_buffer() else { return };
-            if let Some(shape) = buffer
-                .find_meta::<spa::buffer::meta::MetaCursor>()
-                .and_then(cursor_from_meta)
-            {
-                state.cursor.set_cursor(shape);
+            if let Some(meta) = buffer.find_meta::<spa::buffer::meta::MetaCursor>() {
+                // Only the monitor the pointer is on reports it.
+                if meta.is_valid() {
+                    let p = meta.position();
+                    *state.cursor.at.lock().unwrap() = Some((state.node, p.x, p.y));
+                }
+                if let Some(shape) = cursor_from_meta(meta) {
+                    state.cursor.set_cursor(shape);
+                }
             }
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else { return };

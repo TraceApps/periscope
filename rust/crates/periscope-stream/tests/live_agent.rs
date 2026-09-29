@@ -53,6 +53,10 @@ fn connects_to_a_running_agent() {
     let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
     // Monitor 1 after a couple of seconds, then all of them again.
     std::thread::spawn(move || {
+        if std::env::var_os("MOVE").is_some() {
+            drop(control_tx);
+            return;
+        }
         std::thread::sleep(std::time::Duration::from_secs(2));
         println!("-> monitor 1");
         let _ = control_tx.send(periscope_stream::Control::ShowMonitor(Some(0)));
@@ -60,9 +64,21 @@ fn connects_to_a_running_agent() {
         println!("-> all monitors");
         let _ = control_tx.send(periscope_stream::Control::ShowMonitor(None));
     });
-    // Ends the session after a few seconds by closing the input.
+    // Ends the session after a few seconds by closing the input. MOVE=1
+    // sweeps the pointer across the screen meanwhile.
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(6));
+        if std::env::var_os("MOVE").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            // Every monitor is shown (2560x720 for two side by side): the
+            // middle of the left one, then of the right one.
+            for (x, y) in [(640u16, 360u16), (1920, 360), (640, 360)] {
+                println!("-> pointer to {x},{y}");
+                let _ = tx.send(periscope_vnc::VncInput::PointerMove { x, y, buttons: 0 });
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+            }
+        } else {
+            std::thread::sleep(std::time::Duration::from_secs(6));
+        }
         drop(tx);
     });
     run_session(
