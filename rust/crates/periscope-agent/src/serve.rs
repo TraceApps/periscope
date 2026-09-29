@@ -6,7 +6,6 @@
 //! and the start of the web client.
 
 use std::net::UdpSocket;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -16,7 +15,7 @@ use str0m::format::Codec;
 use str0m::media::{MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
-use crate::capture::{self, Frame};
+use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
 use periscope_stream::peer::Peer;
@@ -95,13 +94,102 @@ struct Viewer {
     told: Option<(u32, u32)>,
     /// The pointer image last sent, by its count.
     cursor_sent: u64,
+    /// Whether it's been told the monitors.
+    monitors_sent: bool,
     connected: bool,
     keyframe: bool,
 }
 
+/// Frames for what the viewer is looking at: one monitor's as they come,
+/// or every monitor's, placed as they sit on the desktop.
+#[derive(Default)]
+struct Source {
+    /// Each monitor's last frame, for putting them together.
+    lasts: Vec<Option<Frame>>,
+}
+
+impl Source {
+    fn next(&mut self, cap: &capture::Capture, view: View, wait: Duration) -> Option<Frame> {
+        let monitors = &cap.monitors;
+        match view {
+            View::One(i) => monitors.get(i)?.latest.take(wait),
+            View::All if monitors.len() == 1 => monitors[0].latest.take(wait),
+            View::All => {
+                self.lasts.resize_with(monitors.len(), || None);
+                let mut fresh = self.poll(monitors);
+                if !fresh {
+                    if let Some(f) = monitors[0].latest.take(wait) {
+                        self.lasts[0] = Some(f);
+                        fresh = true;
+                    }
+                    fresh |= self.poll(monitors);
+                }
+                fresh.then(|| self.compose(monitors)).flatten()
+            }
+        }
+    }
+
+    /// Takes any new frames without waiting; true if there were some.
+    fn poll(&mut self, monitors: &[capture::Monitor]) -> bool {
+        let mut fresh = false;
+        for (i, m) in monitors.iter().enumerate() {
+            if let Some(f) = m.latest.take(Duration::ZERO) {
+                self.lasts[i] = Some(f);
+                fresh = true;
+            }
+        }
+        fresh
+    }
+
+    /// Every monitor's last frame in one picture.
+    fn compose(&self, monitors: &[capture::Monitor]) -> Option<Frame> {
+        let (left, top, right, bottom) = capture::bounds(monitors)?;
+        let (w, h) = ((right - left) as usize, (bottom - top) as usize);
+        let mut data = vec![0u8; w * h * 4];
+        let mut captured = None;
+        for (m, f) in monitors.iter().zip(&self.lasts) {
+            let Some(f) = f else { continue };
+            let (ox, oy) = ((m.x - left) as usize, (m.y - top) as usize);
+            let cols = (f.width as usize).min(w.saturating_sub(ox));
+            for y in 0..(f.height as usize).min(h.saturating_sub(oy)) {
+                let src = y * f.stride as usize;
+                let dst = ((oy + y) * w + ox) * 4;
+                if let Some(row) = f.data.get(src..src + cols * 4) {
+                    data[dst..dst + cols * 4].copy_from_slice(row);
+                }
+            }
+            captured = Some(captured.map_or(f.captured, |c: Instant| c.max(f.captured)));
+        }
+        Some(Frame {
+            data,
+            width: w as u32,
+            height: h as u32,
+            stride: (w * 4) as i32,
+            captured: captured?,
+        })
+    }
+}
+
+/// The monitors as the viewer is told them: in the every-monitor picture.
+fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
+    let Some((left, top, _, _)) = capture::bounds(monitors) else {
+        return Vec::new();
+    };
+    monitors
+        .iter()
+        .map(|m| input::MonitorRect {
+            x: (m.x - left) as u32,
+            y: (m.y - top) as u32,
+            width: m.width,
+            height: m.height,
+        })
+        .collect()
+}
+
 fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
-    let mut latest: Arc<capture::Latest> = cap.latest.clone();
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
+    let mut source = Source::default();
+    let mut view = View::All;
     let start = Instant::now();
     let mut viewer: Option<Viewer> = None;
     let mut encoder: Option<(Encoder, u32, u32)> = None;
@@ -118,8 +206,8 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 match capture::start_remote() {
                     Ok(c) => {
                         cap = c;
-                        latest = cap.latest.clone();
                         input = cap.input.clone();
+                        source = Source::default();
                         last = None;
                     }
                     Err(e) => eprintln!("couldn't reconnect: {e:#}"),
@@ -131,13 +219,17 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 channel: None,
                 told: None,
                 cursor_sent: 0,
+                monitors_sent: false,
                 connected: false,
                 keyframe: true,
             });
         }
         let Some(v) = viewer.as_mut() else {
-            // Nobody watching: keep only the newest frame.
-            if let Some(f) = latest.take(Duration::from_millis(50)) {
+            // Nobody watching: keep only the newest frame. A new viewer
+            // starts on every monitor.
+            view = View::All;
+            *cap.view.lock().unwrap() = view;
+            if let Some(f) = source.next(&cap, view, Duration::from_millis(50)) {
                 last = Some(f);
             }
             continue;
@@ -176,13 +268,26 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                     v.channel = Some(id);
                     v.told = None;
                     v.cursor_sent = 0;
+                    v.monitors_sent = false;
                 }
                 Event::ChannelData(d) => {
-                    let (Some(tx), Ok(text)) = (&input, std::str::from_utf8(&d.data)) else {
-                        continue;
-                    };
+                    let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for ev in text.lines().filter_map(input::parse) {
-                        let _ = tx.send(ev);
+                        if let InputEvent::ShowMonitor(n) = ev {
+                            view = match n {
+                                Some(i) if usize::from(i) < cap.monitors.len() => {
+                                    View::One(usize::from(i))
+                                }
+                                _ => View::All,
+                            };
+                            *cap.view.lock().unwrap() = view;
+                            // A different picture: a keyframe of it, now.
+                            v.keyframe = true;
+                            last = None;
+                            source = Source::default();
+                        } else if let Some(tx) = &input {
+                            let _ = tx.send(ev);
+                        }
                     }
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
@@ -197,9 +302,19 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
         let Some(mid) = v.mid.filter(|_| v.connected) else {
             continue;
         };
+        // Which monitors there are, once.
+        if let Some(id) = v.channel
+            && !v.monitors_sent
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch
+                .write(false, input::monitors_message(&monitor_rects(&cap.monitors)).as_bytes())
+                .is_ok()
+        {
+            v.monitors_sent = true;
+        }
         // The pointer's image, whenever it changes.
         if let Some(id) = v.channel
-            && let Some((count, shape)) = latest.cursor_since(v.cursor_sent)
+            && let Some((count, shape)) = cap.cursor.cursor_since(v.cursor_sent)
             && let Some(mut ch) = v.peer.rtc.channel(id)
             && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
         {
@@ -208,7 +323,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
 
         // The newest frame; with a keyframe owed and a still screen, the
         // last one again, so a new viewer isn't left looking at nothing.
-        let frame = match latest.take(Duration::from_millis(3)) {
+        let frame = match source.next(&cap, view, Duration::from_millis(3)) {
             Some(f) => Some(f),
             None if v.keyframe => last.take(),
             None => None,

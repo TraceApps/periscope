@@ -40,14 +40,19 @@ pub struct Frame {
     pub captured: Instant,
 }
 
-/// The newest frame, replaced as new ones come: the encoder always takes
-/// the latest and never works through a backlog. Also the pointer's image,
-/// which comes as metadata beside the frames rather than drawn into them.
+/// A monitor's newest frame, replaced as new ones come: the encoder always
+/// takes the latest and never works through a backlog.
 #[derive(Default)]
 pub struct Latest {
     slot: Mutex<Option<Frame>>,
     ready: Condvar,
-    /// The pointer's image and a count that goes up when it changes.
+}
+
+/// The pointer's image, which comes as metadata beside the frames (from
+/// whichever monitor it's on) rather than drawn into them, and a count that
+/// goes up when it changes.
+#[derive(Default)]
+pub struct CursorSlot {
     cursor: Mutex<(u64, Option<periscope_stream::wire::CursorShape>)>,
 }
 
@@ -66,7 +71,9 @@ impl Latest {
         *self.slot.lock().unwrap() = Some(frame);
         self.ready.notify_one();
     }
+}
 
+impl CursorSlot {
     /// The pointer's image if it changed since [seen], with its new count.
     pub fn cursor_since(&self, seen: u64) -> Option<(u64, Option<periscope_stream::wire::CursorShape>)> {
         let c = self.cursor.lock().unwrap();
@@ -77,8 +84,6 @@ impl Latest {
         let mut c = self.cursor.lock().unwrap();
         c.0 += 1;
         c.1 = shape;
-        // The pointer can change on a still screen; wake the encoder loop.
-        self.ready.notify_one();
     }
 }
 
@@ -125,9 +130,32 @@ fn cursor_from_meta(cursor: &spa::buffer::meta::MetaCursor) -> Option<Option<per
     }))
 }
 
-/// A running capture; frames arrive in [latest] until it's dropped.
-pub struct Capture {
+/// One monitor being captured: where it sits on the desktop (logical
+/// pixels, as the portal gives them), and its frames.
+pub struct Monitor {
+    pub node: u32,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
     pub latest: Arc<Latest>,
+}
+
+/// What the viewer is looking at: every monitor, or one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    All,
+    One(usize),
+}
+
+/// A running capture; each monitor's frames arrive in its [Monitor::latest]
+/// until it's dropped.
+pub struct Capture {
+    pub monitors: Arc<Vec<Monitor>>,
+    pub cursor: Arc<CursorSlot>,
+    /// What the viewer is looking at, which is also what its pointer
+    /// positions are fractions of.
+    pub view: Arc<Mutex<View>>,
     /// Where a viewer's input goes, when the capture was started with it.
     pub input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
     /// False once the desktop has ended the session. KDE keeps one remote
@@ -160,17 +188,89 @@ fn save_token(name: &str, token: &str) -> Result<()> {
     Ok(())
 }
 
-fn spawn_pipewire(fd: OwnedFd, node: u32) -> Result<Arc<Latest>> {
-    let latest = Arc::new(Latest::default());
-    let sink = latest.clone();
+/// Starts capturing each of [streams] (node, position, size) on one
+/// PipeWire connection.
+fn spawn_pipewire(
+    fd: OwnedFd,
+    streams: Vec<(u32, (i32, i32), (u32, u32))>,
+) -> Result<(Arc<Vec<Monitor>>, Arc<CursorSlot>)> {
+    let monitors: Vec<Monitor> = streams
+        .into_iter()
+        .map(|(node, (x, y), (width, height))| Monitor {
+            node,
+            x,
+            y,
+            width,
+            height,
+            latest: Arc::default(),
+        })
+        .collect();
+    let cursor = Arc::new(CursorSlot::default());
+    let sinks: Vec<(u32, Arc<Latest>)> =
+        monitors.iter().map(|m| (m.node, m.latest.clone())).collect();
+    let cursor_sink = cursor.clone();
     std::thread::Builder::new()
         .name("pipewire".into())
         .spawn(move || {
-            if let Err(e) = run_pipewire(fd, node, sink) {
+            if let Err(e) = run_pipewire(fd, sinks, cursor_sink) {
                 eprintln!("capture stopped: {e:#}");
             }
         })?;
-    Ok(latest)
+    Ok((Arc::new(monitors), cursor))
+}
+
+/// A stream's place and size, as the portal reports them.
+fn placement(stream: &ashpd::desktop::screencast::Stream) -> (u32, (i32, i32), (u32, u32)) {
+    let (w, h) = stream.size().unwrap_or((1920, 1080));
+    (
+        stream.pipe_wire_node_id(),
+        stream.position().unwrap_or((0, 0)),
+        (w.max(1) as u32, h.max(1) as u32),
+    )
+}
+
+/// Where a pointer at [x], [y] (fractions of the view) is: which monitor's
+/// stream, and where on it, in its own logical pixels.
+fn locate(monitors: &[Monitor], view: View, x: f64, y: f64) -> Option<(u32, f64, f64)> {
+    match view {
+        View::One(i) => {
+            let m = monitors.get(i)?;
+            Some((m.node, x * f64::from(m.width), y * f64::from(m.height)))
+        }
+        View::All => {
+            let (left, top, right, bottom) = bounds(monitors)?;
+            let px = f64::from(left) + x * f64::from(right - left);
+            let py = f64::from(top) + y * f64::from(bottom - top);
+            let inside = |m: &&Monitor| {
+                px >= f64::from(m.x)
+                    && px < f64::from(m.x) + f64::from(m.width)
+                    && py >= f64::from(m.y)
+                    && py < f64::from(m.y) + f64::from(m.height)
+            };
+            // Between monitors (they needn't line up), the nearest one.
+            let m = monitors.iter().find(inside).or_else(|| {
+                monitors.iter().min_by_key(|m| {
+                    let cx = f64::from(m.x) + f64::from(m.width) / 2.0;
+                    let cy = f64::from(m.y) + f64::from(m.height) / 2.0;
+                    ((px - cx).powi(2) + (py - cy).powi(2)) as u64
+                })
+            })?;
+            Some((
+                m.node,
+                (px - f64::from(m.x)).clamp(0.0, f64::from(m.width) - 1.0),
+                (py - f64::from(m.y)).clamp(0.0, f64::from(m.height) - 1.0),
+            ))
+        }
+    }
+}
+
+/// The rectangle around every monitor: left, top, right, bottom.
+pub fn bounds(monitors: &[Monitor]) -> Option<(i32, i32, i32, i32)> {
+    let left = monitors.iter().map(|m| m.x).min()?;
+    let top = monitors.iter().map(|m| m.y).min()?;
+    let right = monitors.iter().map(|m| m.x + m.width as i32).max()?;
+    let bottom = monitors.iter().map(|m| m.y + m.height as i32).max()?;
+    Some((left, top, right, bottom))
 }
 
 /// The screen with control of it: frames, plus a sender for the viewer's
@@ -180,11 +280,13 @@ pub fn start_remote() -> Result<Capture> {
         .worker_threads(1)
         .enable_all()
         .build()?;
-    let (desktop, session, fd, node, size) = runtime.block_on(async {
+    let (desktop, session, fd, streams) = runtime.block_on(async {
         let desktop = RemoteDesktop::new().await.context("no Remote Desktop portal")?;
         let screencast = Screencast::new().await.context("no ScreenCast portal")?;
         let session = desktop.create_session(CreateSessionOptions::default()).await?;
-        let token = std::fs::read_to_string(token_path("remote-desktop-token")).ok();
+        // A new name: the choice now is monitor by monitor, so an older
+        // saved answer (one screen, or all as one) is asked again once.
+        let token = std::fs::read_to_string(token_path("remote-desktop-monitors")).ok();
         desktop
             .select_devices(
                 &session,
@@ -202,7 +304,8 @@ pub fn start_remote() -> Result<Capture> {
                     // viewer draws it where it points, with no wait for a frame.
                     .set_cursor_mode(CursorMode::Metadata)
                     .set_sources(Some(SourceType::Monitor.into()))
-                    .set_multiple(false),
+                    // Each monitor its own stream, so a viewer can pick one.
+                    .set_multiple(true),
             )
             .await?;
         let selected = desktop
@@ -211,22 +314,27 @@ pub fn start_remote() -> Result<Capture> {
             .response()
             .context("remote control wasn't allowed")?;
         if let Some(token) = selected.restore_token() {
-            save_token("remote-desktop-token", token)?;
+            save_token("remote-desktop-monitors", token)?;
         }
-        let stream = selected
-            .streams()
-            .first()
-            .context("no screen was chosen")?
-            .clone();
+        let mut streams: Vec<_> = selected.streams().iter().map(placement).collect();
+        if streams.is_empty() {
+            anyhow::bail!("no screen was chosen");
+        }
+        // Left to right, then top to bottom: Monitor 1 is the leftmost.
+        streams.sort_by_key(|(_, (x, y), _)| (*x, *y));
         let fd = screencast
             .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
             .await?;
-        anyhow::Ok((desktop, session, fd, stream.pipe_wire_node_id(), stream.size()))
+        anyhow::Ok((desktop, session, fd, streams))
     })?;
 
-    let latest = spawn_pipewire(fd, node)?;
+    for (i, (node, (x, y), (w, h))) in streams.iter().enumerate() {
+        eprintln!("monitor {}: {w}x{h} at {x},{y} (node {node})", i + 1);
+    }
+    let (monitors, cursor) = spawn_pipewire(fd, streams)?;
+    let view = Arc::new(Mutex::new(View::All));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
-    let (w, h) = size.map(|(w, h)| (w as f64, h as f64)).unwrap_or((1920.0, 1080.0));
+    let (task_monitors, task_view) = (monitors.clone(), view.clone());
     let alive = Arc::new(AtomicBool::new(true));
     let alive_task = alive.clone();
     // Portal calls go one after another, in order, on the runtime; the
@@ -257,8 +365,12 @@ pub fn start_remote() -> Result<Capture> {
             };
             let result = match ev {
                 InputEvent::Move { x, y } => {
+                    let view = *task_view.lock().unwrap();
+                    let Some((node, px, py)) = locate(&task_monitors, view, x, y) else {
+                        continue;
+                    };
                     desktop
-                        .notify_pointer_motion_absolute(&session, node, x * w, y * h, Default::default())
+                        .notify_pointer_motion_absolute(&session, node, px, py, Default::default())
                         .await
                 }
                 InputEvent::Button { code, down } => {
@@ -290,6 +402,8 @@ pub fn start_remote() -> Result<Capture> {
                         .notify_keyboard_keysym(&session, sym, key_state(down), Default::default())
                         .await
                 }
+                // The streaming loop's to handle, not the desktop's.
+                InputEvent::ShowMonitor(_) => continue,
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");
@@ -302,7 +416,9 @@ pub fn start_remote() -> Result<Capture> {
     });
 
     Ok(Capture {
-        latest,
+        monitors,
+        cursor,
+        view,
         input: Some(tx),
         alive,
         _runtime: runtime,
@@ -318,7 +434,7 @@ pub fn start() -> Result<Capture> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let (session, fd, node) = runtime.block_on(async {
+    let (session, fd, stream) = runtime.block_on(async {
         let proxy = Screencast::new().await.context("no ScreenCast portal")?;
         let session = proxy.create_session(CreateSessionOptions::default()).await?;
         let token = std::fs::read_to_string(token_path("screencast-token")).ok();
@@ -349,12 +465,14 @@ pub fn start() -> Result<Capture> {
         let fd = proxy
             .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
             .await?;
-        anyhow::Ok((session, fd, stream.pipe_wire_node_id()))
+        anyhow::Ok((session, fd, placement(&stream)))
     })?;
 
-    let latest = spawn_pipewire(fd, node)?;
+    let (monitors, cursor) = spawn_pipewire(fd, vec![stream])?;
     Ok(Capture {
-        latest,
+        monitors,
+        cursor,
+        view: Arc::new(Mutex::new(View::All)),
         input: None,
         alive: Arc::new(AtomicBool::new(true)),
         _runtime: runtime,
@@ -365,6 +483,7 @@ pub fn start() -> Result<Capture> {
 struct StreamState {
     format: spa::param::video::VideoInfoRaw,
     sink: Arc<Latest>,
+    cursor: Arc<CursorSlot>,
 }
 
 /// The Meta param that asks for cursor metadata big enough for a
@@ -395,11 +514,32 @@ fn cursor_meta_param() -> Option<Vec<u8>> {
         .map(|(c, _)| c.into_inner())
 }
 
-fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
+fn run_pipewire(fd: OwnedFd, sinks: Vec<(u32, Arc<Latest>)>, cursor: Arc<CursorSlot>) -> Result<()> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
     let core = context.connect_fd_rc(fd, None)?;
+    // Kept for as long as the loop runs: dropping them stops the streams.
+    let mut kept = Vec::new();
+    for (node, sink) in sinks {
+        kept.push(connect_stream(&core, node, sink, cursor.clone())?);
+    }
+    mainloop.run();
+    drop(kept);
+    Ok(())
+}
+
+type Connected<'c> = (
+    pw::stream::StreamBox<'c>,
+    pw::stream::StreamListener<StreamState>,
+);
+
+fn connect_stream<'c>(
+    core: &'c pw::core::CoreRc,
+    node: u32,
+    sink: Arc<Latest>,
+    cursor: Arc<CursorSlot>,
+) -> Result<Connected<'c>> {
     let stream = pw::stream::StreamBox::new(
         &core,
         "periscope-agent",
@@ -412,8 +552,9 @@ fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
     let state = StreamState {
         format: Default::default(),
         sink,
+        cursor,
     };
-    let _listener = stream
+    let listener = stream
         .add_local_listener_with_user_data(state)
         .param_changed(|stream, state, id, param| {
             let Some(param) = param else { return };
@@ -443,7 +584,7 @@ fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
                 .find_meta::<spa::buffer::meta::MetaCursor>()
                 .and_then(cursor_from_meta)
             {
-                state.sink.set_cursor(shape);
+                state.cursor.set_cursor(shape);
             }
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else { return };
@@ -532,6 +673,5 @@ fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
         pw::stream::StreamFlags::AUTOCONNECT | pw::stream::StreamFlags::MAP_BUFFERS,
         &mut params,
     )?;
-    mainloop.run();
-    Ok(())
+    Ok((stream, listener))
 }

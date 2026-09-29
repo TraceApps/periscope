@@ -47,6 +47,12 @@ fn connects_to_a_running_agent() {
     };
     let frames = Arc::new(Count(AtomicUsize::new(0)));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
+    // Monitor 1 after a couple of seconds, if there's more than one.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let _ = control_tx.send(periscope_stream::Control::ShowMonitor(Some(0)));
+    });
     // Ends the session after a few seconds by closing the input.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(6));
@@ -63,6 +69,7 @@ fn connects_to_a_running_agent() {
             u => println!("update: {u:?}"),
         },
         rx,
+        control_rx,
         false,
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));

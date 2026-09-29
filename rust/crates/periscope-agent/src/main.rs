@@ -33,13 +33,13 @@ fn main() -> Result<()> {
         Some("bench-capture") => {
             let cap = capture::start()?;
             // The portal may not say the size; the first frame does.
-            let first = cap
+            let first = cap.monitors[0]
                 .latest
                 .take(Duration::from_secs(10))
                 .ok_or_else(|| anyhow::anyhow!("no frame from the screen in 10 s"))?;
             let (w, h) = (first.width, first.height);
             println!("screen {w}x{h}: move something on it (a video, a window) for the next 20 s");
-            bench_stream(w, h, 600, Some(cap.latest.clone()))?;
+            bench_stream(w, h, 600, Some(cap.monitors[0].latest.clone()))?;
         }
         Some("serve") => {
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);

@@ -6,7 +6,11 @@
 
 use std::sync::Arc;
 
-use periscope_stream::{StreamUpdate, run_session};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use periscope_stream::{Control, StreamUpdate, run_session};
+use tokio::sync::mpsc::UnboundedSender;
 use periscope_vnc::VncInput;
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -14,6 +18,25 @@ use super::session::{BridgeEvent, SessionRequest};
 use super::texture::sink_for;
 use super::vnc::{LiveSession, sessions};
 use crate::frb_generated::StreamSink;
+
+/// Each session's controls (which monitor to show), by texture.
+fn controls() -> &'static Mutex<HashMap<i64, UnboundedSender<Control>>> {
+    static CONTROLS: OnceLock<Mutex<HashMap<i64, UnboundedSender<Control>>>> = OnceLock::new();
+    CONTROLS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Shows one of the machine's monitors (from 0), or all of them for a
+/// negative [index]. The agent then sends just that picture.
+#[flutter_rust_bridge::frb(sync)]
+pub fn show_agent_monitor(texture_id: i64, index: i32) -> Result<(), String> {
+    controls()
+        .lock()
+        .unwrap()
+        .get(&texture_id)
+        .ok_or_else(|| "no live session".to_owned())?
+        .send(Control::ShowMonitor(u16::try_from(index).ok()))
+        .map_err(|_| "session has ended".to_owned())
+}
 
 fn to_bridge(update: StreamUpdate) -> BridgeEvent {
     match update {
@@ -35,6 +58,17 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             codec: Some(decoder),
             width,
             height,
+        },
+        StreamUpdate::Monitors(list) => BridgeEvent::Monitors {
+            monitors: list
+                .into_iter()
+                .map(|m| super::session::BridgeMonitor {
+                    x: m.x,
+                    y: m.y,
+                    width: m.width,
+                    height: m.height,
+                })
+                .collect(),
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -66,6 +100,8 @@ fn start(
     let frame_sink = sink_for(texture_id)?;
     let config = request.to_config();
     let (tx, rx) = unbounded_channel::<VncInput>();
+    let (control_tx, control_rx) = unbounded_channel::<Control>();
+    controls().lock().unwrap().insert(texture_id, control_tx);
     sessions()
         .lock()
         .unwrap()
@@ -82,9 +118,11 @@ fn start(
                     let _ = sink.add(to_bridge(update));
                 },
                 rx,
+                control_rx,
                 hardware,
             );
             sessions().lock().unwrap().remove(&texture_id);
+            controls().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
     Ok(())

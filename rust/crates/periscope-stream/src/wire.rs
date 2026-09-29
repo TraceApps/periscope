@@ -6,7 +6,8 @@
 //! forward, as browsers number them), `w dx dy` (wheel steps, down and
 //! right positive), `k Code 1|0` (a key by a browser's KeyboardEvent.code),
 //! `e n 1|0` (a key by Linux's evdev code, for native clients), `y n 1|0`
-//! (a character by its X11 keysym, for what a phone's keyboard types).
+//! (a character by its X11 keysym, for what a phone's keyboard types), `o n`
+//! (show monitor n, from 0; `o -1` for every monitor at once).
 //!
 //! The pointer isn't in the picture: a viewer draws its own where it
 //! points, with no wait for a frame, as it does for RDP and VNC. Its image
@@ -16,7 +17,8 @@
 //!
 //! Agent to viewer: `s w h` (the screen's size, sent as the channel opens
 //! and whenever it changes; a decoder's pictures can be taller, rounded up
-//! to a whole number of macroblocks).
+//! to a whole number of macroblocks), `M x y w h;x y w h…` (the monitors,
+//! left to right, where they sit in the every-monitor picture).
 
 /// One thing the viewer did.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,12 +33,18 @@ pub enum InputEvent {
     Key { code: i32, down: bool },
     /// A character, by its X11 keysym: the desktop finds the key for it.
     Keysym { sym: i32, down: bool },
+    /// Show this monitor alone (from 0), or every monitor when None.
+    ShowMonitor(Option<u16>),
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
     let mut parts = msg.split_ascii_whitespace();
     let kind = parts.next()?;
     let a = parts.next()?;
+    if kind == "o" {
+        let n: i32 = a.parse().ok()?;
+        return Some(InputEvent::ShowMonitor(u16::try_from(n).ok()));
+    }
     let b = parts.next()?;
     Some(match kind {
         "m" => InputEvent::Move {
@@ -112,10 +120,28 @@ pub fn parse_cursor(data: &[u8]) -> Option<CursorUpdate> {
     })
 }
 
-/// Something the agent tells its viewer.
+/// A monitor's place in the every-monitor picture, and its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MonitorRect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Something the agent tells its viewer.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentMessage {
     ScreenSize { width: u32, height: u32 },
+    Monitors(Vec<MonitorRect>),
+}
+
+pub fn monitors_message(monitors: &[MonitorRect]) -> String {
+    let list: Vec<String> = monitors
+        .iter()
+        .map(|m| format!("{} {} {} {}", m.x, m.y, m.width, m.height))
+        .collect();
+    format!("M {}", list.join(";"))
 }
 
 pub fn screen_size(width: u32, height: u32) -> String {
@@ -129,6 +155,20 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
             width: parts.next()?.parse().ok()?,
             height: parts.next()?.parse().ok()?,
         }),
+        "M" => {
+            let rest = msg.get(2..)?;
+            let mut list = Vec::new();
+            for m in rest.split(';') {
+                let n: Vec<u32> = m
+                    .split_ascii_whitespace()
+                    .map(str::parse)
+                    .collect::<Result<_, _>>()
+                    .ok()?;
+                let [x, y, width, height] = n[..] else { return None };
+                list.push(MonitorRect { x, y, width, height });
+            }
+            Some(AgentMessage::Monitors(list))
+        }
         _ => None,
     }
 }
@@ -295,6 +335,16 @@ mod tests {
             Some(AgentMessage::ScreenSize { width: 1920, height: 1080 })
         );
         assert_eq!(parse_agent("q"), None);
+        let monitors = vec![
+            MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
+            MonitorRect { x: 1920, y: 0, width: 1920, height: 1080 },
+        ];
+        assert_eq!(
+            parse_agent(&monitors_message(&monitors)),
+            Some(AgentMessage::Monitors(monitors))
+        );
+        assert_eq!(parse("o -1"), Some(InputEvent::ShowMonitor(None)));
+        assert_eq!(parse("o 1"), Some(InputEvent::ShowMonitor(Some(1))));
     }
 
     #[test]

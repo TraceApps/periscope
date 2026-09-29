@@ -2169,6 +2169,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   void _showMonitor(int? index) {
     _userZoomed = true;
+    // The agent sends just the monitor asked for, rather than all of them
+    // to be zoomed into: half the picture to send and decode.
+    final id = _textureId;
+    if (_isAgent && id != null) {
+      agent.showAgentMonitor(textureId: id, index: index ?? -1);
+      setState(() {
+        _monitorShown = index;
+        _viewport.setZoom(1);
+      });
+      return;
+    }
     setState(() {
       _monitorShown = index;
       if (index == null) {

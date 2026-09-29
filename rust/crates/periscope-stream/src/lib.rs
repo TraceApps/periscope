@@ -46,8 +46,17 @@ pub enum StreamUpdate {
         height: u16,
         decoder: String,
     },
+    /// The machine's monitors, where they sit in the every-monitor picture.
+    Monitors(Vec<wire::MonitorRect>),
     Disconnected(Option<String>),
     Error(String),
+}
+
+/// What the app asks of a session, beyond input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Control {
+    /// Show this monitor alone (from 0), or every monitor when None.
+    ShowMonitor(Option<u16>),
 }
 
 /// How long to wait for the agent to answer and the link to come up.
@@ -64,10 +73,11 @@ pub fn run_session(
     sink: Arc<dyn FrameSink>,
     mut on_update: impl FnMut(StreamUpdate),
     mut input: UnboundedReceiver<VncInput>,
+    mut control: UnboundedReceiver<Control>,
     hardware_decode: bool,
 ) {
     on_update(StreamUpdate::Connecting);
-    match session(config, sink, &mut on_update, &mut input, hardware_decode) {
+    match session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode) {
         Ok(reason) => on_update(StreamUpdate::Disconnected(reason)),
         Err(e) => on_update(StreamUpdate::Error(format!("{e:#}"))),
     }
@@ -78,6 +88,7 @@ fn session(
     sink: Arc<dyn FrameSink>,
     on_update: &mut impl FnMut(StreamUpdate),
     input: &mut UnboundedReceiver<VncInput>,
+    control: &mut UnboundedReceiver<Control>,
     hardware_decode: bool,
 ) -> Result<Option<String>> {
     let agent = (config.host.as_str(), config.port)
@@ -141,8 +152,14 @@ fn session(
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for msg in text.lines().filter_map(wire::parse_agent) {
-                        let wire::AgentMessage::ScreenSize { width, height } = msg;
-                        screen = Some((width, height));
+                        match msg {
+                            wire::AgentMessage::ScreenSize { width, height } => {
+                                screen = Some((width, height));
+                            }
+                            wire::AgentMessage::Monitors(list) => {
+                                on_update(StreamUpdate::Monitors(list));
+                            }
+                        }
                     }
                 }
                 Event::MediaData(m) => {
@@ -210,6 +227,14 @@ fn session(
             );
         }
 
+        while let Ok(Control::ShowMonitor(n)) = control.try_recv() {
+            if let Some(id) = channel
+                && let Some(mut ch) = peer.rtc.channel(id)
+            {
+                let n = n.map_or(-1, i32::from);
+                let _ = ch.write(false, format!("o {n}").as_bytes());
+            }
+        }
         loop {
             match input.try_recv() {
                 Ok(ev) => {
