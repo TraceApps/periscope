@@ -127,6 +127,8 @@ pub struct Latest {
     ready: Condvar,
     /// Frames PipeWire delivered since last asked, for the log.
     delivered: std::sync::atomic::AtomicU32,
+    /// Buffers that only moved the pointer, since last asked.
+    cursor_only: std::sync::atomic::AtomicU32,
 }
 
 /// The pointer's image, which comes as metadata beside the frames (from
@@ -159,9 +161,18 @@ impl Latest {
         self.delivered.fetch_add(1, Ordering::Relaxed);
     }
 
+    fn count_cursor_only(&self) {
+        self.cursor_only.fetch_add(1, Ordering::Relaxed);
+    }
+
     /// Frames delivered since the last call.
     pub fn take_delivered(&self) -> u32 {
         self.delivered.swap(0, Ordering::Relaxed)
+    }
+
+    /// Pointer-only buffers since the last call.
+    pub fn take_cursor_only(&self) -> u32 {
+        self.cursor_only.swap(0, Ordering::Relaxed)
     }
 }
 
@@ -778,6 +789,13 @@ fn connect_stream<'c>(
             }
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else { return };
+            // A pointer move with no new picture: KDE sends the cursor on a
+            // buffer marked as holding nothing. Taking it as a frame would
+            // send the same picture again for every move.
+            if data.chunk().flags().contains(spa::buffer::ChunkFlags::CORRUPTED) {
+                state.sink.count_cursor_only();
+                return;
+            }
             if data.type_() == spa::buffer::DataType::DmaBuf {
                 let Some(gpu) = crate::gpu::gpu() else {
                     state.sink.count_only();

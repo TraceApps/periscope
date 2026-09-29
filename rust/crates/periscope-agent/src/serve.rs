@@ -218,6 +218,10 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
         .collect()
 }
 
+/// The least time between frames sent: a little under a 60 Hz screen's, so
+/// its frames go straight through.
+const MIN_FRAME_GAP: Duration = Duration::from_millis(15);
+
 /// A frame for the encoder thread, and whether it's to be a keyframe.
 struct EncodeJob {
     frame: Arc<Frame>,
@@ -346,6 +350,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
     let (encoding, encoded) = spawn_encoder(bitrate)?;
     // The last frame, for a viewer joining while the screen is still.
     let mut last: Option<Arc<Frame>> = None;
+    let mut last_sent: Option<Instant> = None;
     loop {
         if let Ok(peer) = viewers.try_recv() {
             eprintln!("viewer joining");
@@ -486,12 +491,18 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
         }
         // The newest frame; with a keyframe owed and a still screen, the
         // last one again, so a new viewer isn't left looking at nothing.
-        let frame = match source.next(&cap, view, Duration::from_millis(1)) {
+        // No more often than the screen refreshes: every monitor at once
+        // would otherwise send one for each monitor's frame, twice the rate
+        // with two, more than a phone can decode. Frames waiting meanwhile
+        // are replaced by newer ones.
+        let paced = last_sent.is_none_or(|t: Instant| t.elapsed() >= MIN_FRAME_GAP);
+        let frame = match paced.then(|| source.next(&cap, view, Duration::from_millis(1))).flatten() {
             Some(f) => Some(Arc::new(f)),
-            None if v.keyframe => last.clone(),
+            None if v.keyframe && paced => last.clone(),
             None => None,
         };
         if let Some(f) = frame {
+            last_sent = Some(Instant::now());
             // To the encoder thread, replacing any frame still waiting there:
             // it always works on the newest.
             encoding.submit(f.clone(), v.keyframe);
@@ -546,7 +557,15 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 let captured: Vec<String> = cap
                     .monitors
                     .iter()
-                    .map(|m| format!("{:.0}", f64::from(m.latest.take_delivered()) / secs))
+                    .map(|m| {
+                        let pointer = m.latest.take_cursor_only();
+                        let frames = f64::from(m.latest.take_delivered()) / secs;
+                        if pointer > 0 {
+                            format!("{frames:.0}, {pointer} pointer-only")
+                        } else {
+                            format!("{frames:.0}")
+                        }
+                    })
                     .collect();
                 eprintln!(
                     "agent: {:.0} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s",
