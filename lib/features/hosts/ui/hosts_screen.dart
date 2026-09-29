@@ -913,7 +913,6 @@ class _HostsScreenState extends State<HostsScreen> {
                                 onAdd: _addHost,
                                 onFind: _findHosts,
                                 onWake: _openWake,
-                                onImport: _import,
                               ),
                             ),
                           ),
@@ -1299,7 +1298,6 @@ class _Header extends StatelessWidget {
     required this.onAdd,
     required this.onFind,
     required this.onWake,
-    required this.onImport,
   });
 
   final List<Host> hosts;
@@ -1310,7 +1308,6 @@ class _Header extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onFind;
   final VoidCallback onWake;
-  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -1366,8 +1363,7 @@ class _Header extends StatelessWidget {
             onPressed: onWake,
             icon: const Icon(Icons.bolt_outlined),
           ),
-        // A phone has pull to refresh and little room, so the rest waits in
-        // a menu there; a wide window shows it all.
+        // A wide window shows each; a phone has room for Find.
         if (hosts.isEmpty)
           const SizedBox.shrink()
         else if (wide) ...<Widget>[
@@ -1391,20 +1387,12 @@ class _Header extends StatelessWidget {
                 : const Icon(Icons.refresh),
           ),
         ] else
-          PopupMenuButton<VoidCallback>(
-            tooltip: l.commonMore,
-            icon: const Icon(Icons.more_vert),
-            onSelected: (action) => action(),
-            itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
-              _headerItem(onFind, Icons.radar, l.hostsFind),
-              _headerItem(
-                onImport,
-                Icons.move_to_inbox_outlined,
-                l.hostsEmptyImport,
-              ),
-              if (!probing)
-                _headerItem(onRefresh, Icons.refresh, l.hostsRecheckAll),
-            ],
+          // A phone rechecks with a pull on the list, and imports from
+          // Settings: finding hosts is the one left, in sight.
+          IconButton(
+            tooltip: l.hostsFind,
+            onPressed: onFind,
+            icon: const Icon(Icons.radar),
           ),
         const SizedBox(width: Tk.s2),
         if (wide)
