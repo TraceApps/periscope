@@ -2,7 +2,6 @@ import 'dart:ui' show DisplayFeature;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/shell_menu.dart';
 import '../../app/app_scope.dart';
@@ -31,6 +30,7 @@ import '../terminal/snippets_sheet.dart';
 import '../terminal/terminal_themes.dart';
 import '../../app/keyboard_shortcuts.dart';
 import '../../l10n/l10n.dart';
+import 'support_screen.dart';
 import '../updates/updates_screen.dart';
 import 'trusted_identities_screen.dart';
 
@@ -1378,32 +1378,14 @@ class _SectionBody extends StatelessWidget {
               ),
             ),
           ),
-          SettingsRow(
-            icon: Icons.local_cafe_rounded,
+          SettingsLink(
+            icon: Icons.volunteer_activism_rounded,
             title: context.l10n.settingsSupport,
             subtitle: context.l10n.settingsSupportSubtitle,
-            trailing: Icon(
-              Icons.open_in_new_rounded,
-              size: 18,
-              color: PsColors.of(context).textFaint,
-            ),
-            onTap: () => launchUrl(
-              Uri.parse('https://ko-fi.com/traceapps'),
-              mode: LaunchMode.externalApplication,
-            ),
-          ),
-          SettingsRow(
-            icon: Icons.favorite_rounded,
-            title: context.l10n.settingsSponsor,
-            subtitle: context.l10n.settingsSponsorSubtitle,
-            trailing: Icon(
-              Icons.open_in_new_rounded,
-              size: 18,
-              color: PsColors.of(context).textFaint,
-            ),
-            onTap: () => launchUrl(
-              Uri.parse('https://github.com/sponsors/TraceApps'),
-              mode: LaunchMode.externalApplication,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SupportScreen(),
+              ),
             ),
           ),
           SettingsLink(

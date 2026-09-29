@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
+import '../../core/widgets/settings_widgets.dart';
+import '../../l10n/l10n.dart';
+
+/// Settings > Support. The only place the app asks for support: no banners,
+/// popups or reminders anywhere else. Money and free ways to help share the
+/// page, so everyone who opens it has something to do. Same layout as the
+/// Support page in Fathom and the Trace apps.
+class SupportScreen extends StatelessWidget {
+  const SupportScreen({super.key});
+
+  static const _kofi = 'https://ko-fi.com/traceapps';
+  static const _sponsors = 'https://github.com/sponsors/TraceApps';
+  static const _repo = 'https://github.com/thebigjoe1/periscope';
+  static const _newIssue = 'https://github.com/thebigjoe1/periscope/issues/new';
+  static const _translate =
+      'https://github.com/thebigjoe1/periscope#translating';
+
+  static void _open(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final text = Theme.of(context).textTheme;
+    Widget openIcon() =>
+        Icon(Icons.open_in_new_rounded, size: 18, color: c.textFaint);
+    return Scaffold(
+      appBar: AppBar(title: Text(l.settingsSupport)),
+      body: AdaptivePage(
+        children: <Widget>[
+          SettingsGroup(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(Tk.s4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(Icons.volunteer_activism_rounded,
+                        color: c.accent, size: 28),
+                    const SizedBox(width: Tk.s3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(l.supportLead, style: text.bodyLarge),
+                          const SizedBox(height: Tk.s3),
+                          Wrap(
+                            spacing: Tk.s2,
+                            runSpacing: Tk.s2,
+                            children: <Widget>[
+                              OutlinedButton.icon(
+                                onPressed: () => _open(_kofi),
+                                icon: const Icon(Icons.local_cafe_rounded,
+                                    size: 18),
+                                label: const Text('Ko-fi'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _open(_sponsors),
+                                icon: const Icon(Icons.favorite_rounded,
+                                    size: 18),
+                                label: Text(l.settingsSponsor),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SettingsGroup(
+            title: l.supportOtherWays,
+            children: <Widget>[
+              SettingsRow(
+                icon: Icons.star_rounded,
+                title: l.supportStar,
+                subtitle: l.supportStarSubtitle,
+                trailing: openIcon(),
+                onTap: () => _open(_repo),
+              ),
+              SettingsRow(
+                icon: Icons.bug_report_outlined,
+                title: l.supportReportBug,
+                subtitle: l.supportReportBugSubtitle,
+                trailing: openIcon(),
+                onTap: () => _open(_newIssue),
+              ),
+              SettingsRow(
+                icon: Icons.translate_rounded,
+                title: l.supportTranslate,
+                subtitle: l.supportTranslateSubtitle,
+                trailing: openIcon(),
+                onTap: () => _open(_translate),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

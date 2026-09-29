@@ -3407,18 +3407,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileDropUnsupported => 'This server can\'t take files';
 
   @override
-  String get settingsSupport => 'Support Development';
+  String get settingsSupport => 'Support';
 
   @override
   String get settingsSupportSubtitle =>
-      'Periscope is free. The current goal is a Mac and an iPhone, so Periscope can come to Apple devices.';
+      'Ko-fi, GitHub Sponsors, and free ways to help';
 
   @override
   String get settingsSponsor => 'GitHub Sponsors';
 
   @override
-  String get settingsSponsorSubtitle =>
-      'Monthly support, for the tools Periscope is built with.';
+  String get supportLead =>
+      'Periscope is free and always will be. Support is optional and never unlocks anything.';
+
+  @override
+  String get supportOtherWays => 'Other Ways to Help';
+
+  @override
+  String get supportStar => 'Star on GitHub';
+
+  @override
+  String get supportStarSubtitle =>
+      'Stars are how open source projects get found.';
+
+  @override
+  String get supportReportBug => 'Report a Bug';
+
+  @override
+  String get supportReportBugSubtitle =>
+      'A clear report fixes it for everyone who hits the same thing.';
+
+  @override
+  String get supportTranslate => 'Help Translate';
+
+  @override
+  String get supportTranslateSubtitle =>
+      'Make Periscope usable in your language.';
 
   @override
   String get settingsWakeRouters => 'Routers';
