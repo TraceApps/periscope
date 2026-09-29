@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dartssh2/dartssh2.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -724,6 +725,7 @@ class _FilesScreenState extends State<FilesScreen> {
     onUp: () => _open(SftpBrowser.parent(_path)),
     onRefresh: () => _open(_path),
     onOpenFolder: (e) => _open(e.path),
+    onOpenPath: _open,
     onFile: (e) => _twoPane ? _send(_Side.remote, e) : _download(e),
     onDrop: (d) => _send(d.side, d.entry),
     actionsFor: (e) => _actionsFor(_Side.remote, e),
@@ -758,6 +760,13 @@ class _FilesScreenState extends State<FilesScreen> {
     onUp: () => _openLocal(_local!.parent(_localPath)),
     onRefresh: () => _openLocal(_localPath),
     onOpenFolder: (e) => _openLocal(e.path),
+    // Not above the folder this device lets it see (a phone's storage).
+    onOpenPath: (path) {
+      final root = _local?.root;
+      if (root == null || p.isWithin(root, path) || p.equals(root, path)) {
+        _openLocal(path);
+      }
+    },
     onFile: (e) => _send(_Side.local, e),
     onDrop: (d) => _send(d.side, d.entry),
     actionsFor: (e) => _actionsFor(_Side.local, e),
@@ -802,6 +811,7 @@ class _Pane extends StatelessWidget {
     required this.onUp,
     required this.onRefresh,
     required this.onOpenFolder,
+    required this.onOpenPath,
     required this.onFile,
     required this.onDrop,
     required this.actionsFor,
@@ -824,6 +834,9 @@ class _Pane extends StatelessWidget {
   final VoidCallback onUp;
   final Future<void> Function() onRefresh;
   final void Function(RemoteEntry) onOpenFolder;
+
+  /// Opens a folder by its path, from a breadcrumb.
+  final void Function(String) onOpenPath;
   final void Function(RemoteEntry) onFile;
   final void Function(_Dragged) onDrop;
   final List<_EntryAction> Function(RemoteEntry) actionsFor;
@@ -864,15 +877,7 @@ class _Pane extends StatelessWidget {
                             style: t.titleSmall,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            path,
-                            overflow: TextOverflow.ellipsis,
-                            style: monoStyle(
-                              context,
-                              size: 11,
-                              color: c.textFaint,
-                            ),
-                          ),
+                          _Breadcrumbs(path: path, onOpen: onOpenPath),
                         ],
                       ),
                     ),
@@ -901,20 +906,37 @@ class _Pane extends StatelessWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(Tk.s5),
-          child: Text(
-            error,
-            textAlign: TextAlign.center,
-            style: t.bodyMedium?.copyWith(color: c.textSecondary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.folder_off_outlined, size: 36, color: c.textFaint),
+              const SizedBox(height: Tk.s3),
+              Text(
+                error,
+                textAlign: TextAlign.center,
+                style: t.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+              const SizedBox(height: Tk.s3),
+              OutlinedButton.icon(
+                onPressed: onRefresh,
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: Text(context.l10n.commonTryAgain),
+              ),
+            ],
           ),
         ),
       );
     }
-    if (!ready) return const SizedBox.shrink();
+    // Opening: a spinner until there's a folder to show.
+    if (!ready || (loading && entries.isEmpty)) {
+      return const Center(child: CircularProgressIndicator());
+    }
     final touch = Platform.isAndroid || Platform.isIOS;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView.builder(
-        itemCount: entries.length + (atRoot ? 0 : 1),
+        // Up one level, then the entries, or a word that there are none.
+        itemCount: (entries.isEmpty ? 1 : entries.length) + (atRoot ? 0 : 1),
         itemBuilder: (context, i) {
           if (!atRoot && i == 0) {
             return ListTile(
@@ -926,10 +948,20 @@ class _Pane extends StatelessWidget {
               onTap: onUp,
             );
           }
+          if (entries.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(Tk.s6),
+              child: Text(
+                context.l10n.filesEmptyFolder,
+                textAlign: TextAlign.center,
+                style: t.bodyMedium?.copyWith(color: c.textSecondary),
+              ),
+            );
+          }
           final e = entries[atRoot ? i : i - 1];
           final meta = <String>[
             if (!e.isDirectory && e.size != null) formatBytes(e.size!),
-            if (e.modified != null) _date(e.modified!),
+            if (e.modified != null) _date(context, e.modified!),
           ].join('  ·  ');
           final actions = actionsFor(e);
           final Widget tile = ListTile(
@@ -1006,9 +1038,19 @@ class _Pane extends StatelessWidget {
     );
   }
 
-  static String _date(DateTime d) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${d.year}-${two(d.month)}-${two(d.day)} ${two(d.hour)}:${two(d.minute)}';
+  /// The time for today, the day for this year, the date before that: as
+  /// a file manager says when something changed.
+  static String _date(BuildContext context, DateTime d) {
+    final m = MaterialLocalizations.of(context);
+    final now = DateTime.now();
+    final local = d.toLocal();
+    if (local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day) {
+      return m.formatTimeOfDay(TimeOfDay.fromDateTime(local));
+    }
+    if (local.year == now.year) return m.formatShortMonthDay(local);
+    return m.formatShortDate(local);
   }
 
   static IconData _iconFor(String name) {
@@ -1130,6 +1172,54 @@ class _TransferPanel extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Where a folder is, as steps back to the top that open when tapped; a
+/// path that isn't made of slashes (a Windows drive) as plain text.
+class _Breadcrumbs extends StatelessWidget {
+  const _Breadcrumbs({required this.path, required this.onOpen});
+
+  final String path;
+  final void Function(String) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    final style = monoStyle(context, size: 11, color: c.textFaint);
+    if (!path.startsWith('/')) {
+      return Text(path, overflow: TextOverflow.ellipsis, style: style);
+    }
+    final parts = path.split('/').where((p) => p.isNotEmpty).toList();
+    Widget crumb(String label, String target, {bool last = false}) => InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: last ? null : () => onOpen(target),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: Text(
+          label,
+          style: last ? style.copyWith(color: c.textSecondary) : style,
+        ),
+      ),
+    );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // The deepest folder in sight, the rest scrolled off to the left.
+      reverse: true,
+      child: Row(
+        children: <Widget>[
+          crumb('/', '/', last: parts.isEmpty),
+          for (var i = 0; i < parts.length; i++) ...<Widget>[
+            if (i > 0) Text('/', style: style),
+            crumb(
+              parts[i],
+              '/${parts.sublist(0, i + 1).join('/')}',
+              last: i == parts.length - 1,
+            ),
+          ],
+        ],
       ),
     );
   }

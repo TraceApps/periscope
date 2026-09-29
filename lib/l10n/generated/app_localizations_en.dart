@@ -1333,6 +1333,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesUp => 'Up One Level';
 
   @override
+  String get filesEmptyFolder => 'This folder is empty.';
+
+  @override
   String get filesActions => 'Actions';
 
   @override
@@ -1623,6 +1626,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String discoveryFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hosts found',
+      one: '1 host found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String discoveryConnectProtocol(String protocol) {
+    return 'Connect ($protocol)';
+  }
+
+  @override
   String discoveryAddPort(String protocol, String port) {
     return 'Add $protocol :$port';
   }
@@ -1646,9 +1665,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoveryForgetToken => 'Forget Token';
-
-  @override
-  String get discoveryAdded => 'Added';
 
   @override
   String get pipelineNoTexture => 'Texture unavailable';
@@ -1968,7 +1984,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeFindMac => 'macOS: run ifconfig en0 | grep ether.';
 
   @override
-  String get wakeFindAuto => 'Find It Automatically';
+  String get wakeFindAutoBody =>
+      'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.';
 
   @override
   String get wakeFindFirmware =>
@@ -2161,6 +2178,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLockNow => 'Lock Now';
+
+  @override
+  String get wakeFindAuto => 'Find It Automatically';
 
   @override
   String get wakeFinding => 'Looking for it on the network...';

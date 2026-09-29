@@ -2386,6 +2386,12 @@ abstract class AppLocalizations {
   /// **'Up One Level'**
   String get filesUp;
 
+  /// No description provided for @filesEmptyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder is empty.'**
+  String get filesEmptyFolder;
+
   /// No description provided for @filesActions.
   ///
   /// In en, this message translates to:
@@ -2866,6 +2872,18 @@ abstract class AppLocalizations {
   /// **'Add {protocol}'**
   String discoveryAdd(String protocol);
 
+  /// No description provided for @discoveryFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 host found} other{{count} hosts found}}'**
+  String discoveryFound(int count);
+
+  /// No description provided for @discoveryConnectProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect ({protocol})'**
+  String discoveryConnectProtocol(String protocol);
+
   /// No description provided for @discoveryAddPort.
   ///
   /// In en, this message translates to:
@@ -2907,12 +2925,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Forget Token'**
   String get discoveryForgetToken;
-
-  /// No description provided for @discoveryAdded.
-  ///
-  /// In en, this message translates to:
-  /// **'Added'**
-  String get discoveryAdded;
 
   /// No description provided for @pipelineNoTexture.
   ///
@@ -3442,11 +3454,11 @@ abstract class AppLocalizations {
   /// **'macOS: run ifconfig en0 | grep ether.'**
   String get wakeFindMac;
 
-  /// No description provided for @wakeFindAuto.
+  /// No description provided for @wakeFindAutoBody.
   ///
   /// In en, this message translates to:
-  /// **'Find It Automatically'**
-  String get wakeFindAuto;
+  /// **'Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network\'s address table, and SSH hosts when you connect.'**
+  String get wakeFindAutoBody;
 
   /// No description provided for @wakeFindFirmware.
   ///
@@ -3759,6 +3771,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lock Now'**
   String get settingsLockNow;
+
+  /// No description provided for @wakeFindAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Find It Automatically'**
+  String get wakeFindAuto;
 
   /// No description provided for @wakeFinding.
   ///

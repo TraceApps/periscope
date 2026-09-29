@@ -751,6 +751,7 @@
   "filesUpload": "Upload Files",
   "filesRefresh": "Refresh",
   "filesUp": "Up One Level",
+  "filesEmptyFolder": "This folder is empty.",
   "filesActions": "Actions",
   "filesDownload": "Download",
   "filesTransfers": "Transfers",
@@ -927,6 +928,22 @@
   "discoveryScanAgain": "Scan Again",
   "discoveryNothing": "Nothing answered. Hosts that are asleep, behind a firewall, or on another network will not show up here.",
   "discoveryAdd": "Add {protocol}",
+  "discoveryFound": "{count, plural, =1{1 host found} other{{count} hosts found}}",
+  "@discoveryFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "discoveryConnectProtocol": "Connect ({protocol})",
+  "@discoveryConnectProtocol": {
+    "placeholders": {
+      "protocol": {
+        "type": "String"
+      }
+    }
+  },
   "@discoveryAdd": {
     "placeholders": {
       "protocol": {
@@ -951,7 +968,6 @@
   "discoveryToken": "API Access Token",
   "discoveryLoad": "Load Devices",
   "discoveryForgetToken": "Forget Token",
-  "discoveryAdded": "Added",
   "pipelineNoTexture": "Texture unavailable",
   "pipelineTitle": "Frame Pipeline Test",
   "pipelineStop": "Stop",
@@ -1175,7 +1191,7 @@
   "wakeFindWindows": "Windows: run getmac /v, or open the network adapter's properties; it is the Physical Address.",
   "wakeFindLinux": "Linux: run ip link; it follows link/ether. To let Periscope find it by itself, set publish-workstation=yes in /etc/avahi/avahi-daemon.conf and restart avahi-daemon.",
   "wakeFindMac": "macOS: run ifconfig en0 | grep ether.",
-  "wakeFindAuto": "Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network's address table, and SSH hosts when you connect.",
+  "wakeFindAutoBody": "Periscope fills it in by itself when it can: Linux machines found on this network, desktop builds from the network's address table, and SSH hosts when you connect.",
   "wakeFindFirmware": "The machine also needs Wake-on-LAN turned on in its firmware and network adapter settings, and should sleep rather than shut down.",
   "wakeLearnedMac": "Learned the MAC address of {host}, so it can now be woken.",
   "@wakeLearnedMac": {

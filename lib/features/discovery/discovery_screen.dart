@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../hosts/model/host.dart';
 import '../hosts/ui/host_editor.dart';
+import '../shortcuts/launcher_shortcuts.dart';
 import 'network_scan.dart';
 import 'tailscale.dart';
 import '../../l10n/l10n.dart';
@@ -94,9 +95,23 @@ mixin _FollowsHosts<T extends StatefulWidget> on State<T> {
   }
 }
 
-bool _alreadyAdded(BuildContext context, String address, Protocol protocol) =>
+/// The saved host at [address] over [protocol], if there is one.
+Host? _saved(BuildContext context, String address, Protocol protocol) =>
     AppScope.of(context).hosts.hosts
-        .any((h) => h.address == address && h.protocol == protocol);
+        .where((h) => h.address == address && h.protocol == protocol)
+        .firstOrNull;
+
+/// Already saved: one tap connects, from the host list, which wakes it
+/// first where it's asleep and so on.
+Widget _connectChip(BuildContext context, Host host, {String? label}) =>
+    ActionChip(
+      avatar: const Icon(Icons.play_arrow_rounded, size: 16),
+      label: Text(label ?? context.l10n.commonConnect),
+      onPressed: () {
+        HostRequests.instance.add(HostRequestKind.connect, host.id);
+        Navigator.of(context).popUntil((r) => r.isFirst);
+      },
+    );
 
 class _NetworkTab extends StatefulWidget {
   const _NetworkTab();
@@ -166,6 +181,34 @@ class _NetworkTabState extends State<_NetworkTab>
     final t = Theme.of(context).textTheme;
     final found = _scanner.found.where((h) => h.services.isNotEmpty).toList();
 
+    // Nothing yet: the page says what it's doing, not an empty list.
+    if (_scanning && found.isEmpty) {
+      return Column(
+        children: <Widget>[
+          const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(Tk.s6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(Icons.radar, size: 48, color: c.accent),
+                    const SizedBox(height: Tk.s4),
+                    Text(
+                      context.l10n.discoveryScanning,
+                      textAlign: TextAlign.center,
+                      style: t.bodyLarge?.copyWith(color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: <Widget>[
         if (_scanning) const LinearProgressIndicator(minHeight: 2),
@@ -177,7 +220,7 @@ class _NetworkTabState extends State<_NetworkTab>
                 child: Text(
                   _scanning
                       ? context.l10n.discoveryScanning
-                      : '${found.length} ${found.length == 1 ? 'host' : 'hosts'} found',
+                      : context.l10n.discoveryFound(found.length),
                   style: t.bodyMedium?.copyWith(color: c.textSecondary),
                 ),
               ),
@@ -241,44 +284,53 @@ class _FoundTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(host.label, style: t.titleSmall),
-            const SizedBox(height: 2),
-            Text(
-              host.mac == null
-                  ? host.address
-                  : '${host.address}  ·  ${host.mac}',
-              style: monoStyle(context, size: 11.5, color: c.textFaint),
-            ),
+            // An address with no name is the title itself, not said twice.
+            Text(host.name ?? host.address, style: t.titleSmall),
+            if (host.name != null || host.mac != null) ...<Widget>[
+              const SizedBox(height: 2),
+              Text(
+                <String>[
+                  if (host.name != null) host.address,
+                  ?host.mac,
+                ].join('  ·  '),
+                style: monoStyle(context, size: 11.5, color: c.textFaint),
+              ),
+            ],
             const SizedBox(height: Tk.s2),
             Wrap(
               spacing: Tk.s2,
               runSpacing: Tk.s2,
               children: <Widget>[
                 for (final s in services)
-                  _alreadyAdded(context, host.address, s.protocol)
-                      ? Chip(
-                          avatar: const Icon(Icons.check, size: 16),
-                          label: Text('${s.protocol.label} Added'),
-                        )
-                      : ActionChip(
-                          avatar: const Icon(Icons.add, size: 16),
-                          label: Text(
-                            s.port == s.protocol.defaultPort
-                                ? context.l10n.discoveryAdd(s.protocol.label)
-                                : context.l10n.discoveryAddPort(
-                                    s.protocol.label,
-                                    '${s.port}',
-                                  ),
-                          ),
-                          onPressed: () => _add(
-                            context,
-                            label: host.name ?? host.address,
-                            address: host.address,
-                            protocol: s.protocol,
-                            port: s.port,
-                            mac: host.mac,
-                          ),
-                        ),
+                  if (_saved(context, host.address, s.protocol)
+                      case final saved?)
+                    _connectChip(
+                      context,
+                      saved,
+                      label: context.l10n.discoveryConnectProtocol(
+                        s.protocol.label,
+                      ),
+                    )
+                  else
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 16),
+                      label: Text(
+                        s.port == s.protocol.defaultPort
+                            ? context.l10n.discoveryAdd(s.protocol.label)
+                            : context.l10n.discoveryAddPort(
+                                s.protocol.label,
+                                '${s.port}',
+                              ),
+                      ),
+                      onPressed: () => _add(
+                        context,
+                        label: host.name ?? host.address,
+                        address: host.address,
+                        protocol: s.protocol,
+                        port: s.port,
+                        mac: host.mac,
+                      ),
+                    ),
               ],
             ),
           ],
@@ -473,7 +525,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
                     builder: (context) {
                       final d = devices[i];
                       final protocol = d.likelyProtocol;
-                      final added = _alreadyAdded(context, d.address, protocol);
+                      final saved = _saved(context, d.address, protocol);
                       return Card(
                         child: ListTile(
                           leading: Icon(
@@ -483,18 +535,18 @@ class _TailscaleTabState extends State<_TailscaleTab>
                           ),
                           title: Text(d.name),
                           subtitle: Text(
-                            '${d.address}  ·  ${d.os.isEmpty ? 'unknown' : d.os}',
+                            <String>[
+                              d.address,
+                              if (d.os.isNotEmpty) d.os,
+                            ].join('  ·  '),
                             style: monoStyle(
                               context,
                               size: 11.5,
                               color: c.textFaint,
                             ),
                           ),
-                          trailing: added
-                              ? Chip(
-                                  avatar: const Icon(Icons.check, size: 16),
-                                  label: Text(context.l10n.discoveryAdded),
-                                )
+                          trailing: saved != null
+                              ? _connectChip(context, saved)
                               : ActionChip(
                                   avatar: const Icon(Icons.add, size: 16),
                                   label: Text(

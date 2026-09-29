@@ -83,7 +83,7 @@ class _WakeScreenState extends State<WakeScreen> {
                 title: l.wakeFindTitle,
                 children: <Widget>[
                   for (final line in <String>[
-                    l.wakeFindAuto,
+                    l.wakeFindAutoBody,
                     l.wakeFindWindows,
                     l.wakeFindLinux,
                     l.wakeFindMac,
@@ -96,10 +96,7 @@ class _WakeScreenState extends State<WakeScreen> {
                         Tk.s4,
                         Tk.s1,
                       ),
-                      child: Text(
-                        line,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
+                      child: _HelpLine(line),
                     ),
                   const SizedBox(height: Tk.s3),
                 ],
@@ -135,12 +132,60 @@ class _WakeScreenState extends State<WakeScreen> {
           ),
         ],
       ),
-      trailing: FilledButton.tonal(
-        onPressed: () async {
-          await widget.onWake(h);
-          await _probe();
-        },
-        child: Text(l.commonWake),
+      // Awake already: nothing to do but say so.
+      trailing: status == Reachability.reachable
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Tk.s3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: c.reachable,
+                  ),
+                  const SizedBox(width: Tk.s1),
+                  Text(
+                    l.statusOnline,
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: c.reachable),
+                  ),
+                ],
+              ),
+            )
+          : FilledButton.tonal(
+              onPressed: () async {
+                await widget.onWake(h);
+                await _probe();
+              },
+              child: Text(l.commonWake),
+            ),
+    );
+  }
+}
+
+/// A line of help, its lead-in ("Windows:") in bold so each system's
+/// instructions are easy to find.
+class _HelpLine extends StatelessWidget {
+  const _HelpLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final colon = text.indexOf(': ');
+    if (colon < 0 || colon > 12) return Text(text, style: style);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: <InlineSpan>[
+          TextSpan(
+            text: text.substring(0, colon + 1),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          TextSpan(text: text.substring(colon + 1)),
+        ],
       ),
     );
   }
