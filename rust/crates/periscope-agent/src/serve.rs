@@ -124,6 +124,9 @@ struct Viewer {
     paused: bool,
     /// Where its sound goes, when it wants sound.
     sound: Option<Mid>,
+    /// A keyframe has been sent: before one, the encoder's output (frames
+    /// encoded for a viewer that just left, say) is held back.
+    started: bool,
     /// Muted at the viewer's end: no sound sent. A browser never says, and
     /// gets sound.
     sound_on: bool,
@@ -472,6 +475,7 @@ fn stream(
                 paused: false,
                 sound: None,
                 sound_on: true,
+                started: false,
             });
         }
         let Some(v) = viewer.as_mut() else {
@@ -633,6 +637,11 @@ fn stream(
 
         // Whatever the encoder has finished, out to the viewer.
         while let Ok(done) = encoded.try_recv() {
+            // A new viewer starts from a whole picture.
+            if !v.started && !done.keyframe {
+                continue;
+            }
+            v.started = true;
             tally.frames += 1;
             tally.encode += done.took;
             tally.bytes += done.data.len();

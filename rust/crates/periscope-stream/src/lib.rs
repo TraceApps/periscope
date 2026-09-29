@@ -176,7 +176,10 @@ fn session(
     // the numbers told to the agent.
     let (mut gaps, mut asked, mut skipped) = (0u32, 0u32, 0u32);
     // Fell behind: pictures are skipped until a keyframe to start again from.
-    let mut skipping = false;
+    // Nothing is decoded before the first keyframe: frames before one
+    // depend on a picture this decoder never had, and a hardware decoder
+    // given one can fail outright.
+    let mut skipping = true;
     // The most frames a second to ask for: the screen's refresh rate (60
     // until the app says), and the most this decoder has kept up with,
     // found by stepping down when it falls behind two seconds running and
