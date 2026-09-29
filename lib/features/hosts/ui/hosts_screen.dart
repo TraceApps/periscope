@@ -48,6 +48,10 @@ class _HostsScreenState extends State<HostsScreen> {
   final Map<String, Reachability> _status = <String, Reachability>{};
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+
+  /// Keeps the search field (and its focus) when a wider window moves it
+  /// beside the filters.
+  final GlobalKey _searchKey = GlobalKey();
   StreamSubscription<AppCommand>? _commands;
   bool _probing = false;
 
@@ -1170,6 +1174,7 @@ class _HostsScreenState extends State<HostsScreen> {
         );
 
     final search = TextField(
+      key: _searchKey,
       controller: _search,
       focusNode: _searchFocus,
       onChanged: (_) => setState(() {}),

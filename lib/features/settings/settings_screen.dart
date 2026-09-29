@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -178,6 +180,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 }
 
+/// The Settings pane's navigator, while one is on screen, so the shell's
+/// back can close a page open in it before leaving Settings.
+final ValueNotifier<GlobalKey<NavigatorState>?> _settingsPane =
+    ValueNotifier<GlobalKey<NavigatorState>?>(null);
+
+/// Closes the page open in the Settings pane, if there is one; true if it
+/// did. For the shell's back.
+bool popSettingsPane() {
+  final navigator = _settingsPane.value?.currentState;
+  if (navigator == null || !navigator.canPop()) return false;
+  navigator.pop();
+  return true;
+}
+
 /// The content pane beside the section list, with its own navigator: a
 /// page a section opens (SSH Keys, Diagnostics) opens in the pane, with the
 /// list still beside it, and back closes it there.
@@ -194,9 +210,25 @@ class _PaneState extends State<_Pane> {
   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
 
   @override
+  void initState() {
+    super.initState();
+    _settingsPane.value = _navigator;
+  }
+
+  @override
+  void dispose() {
+    if (identical(_settingsPane.value, _navigator)) _settingsPane.value = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return NavigatorPopHandler<Object?>(
-      onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+    // Menus in the pane place themselves in its coordinates, which a
+    // foldable's crease, given in the window's, would throw off; the pane
+    // sits on one side of it anyway.
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(displayFeatures: const <DisplayFeature>[]),
       child: Navigator(
         key: _navigator,
         onGenerateRoute: (settings) => PageRouteBuilder<void>(

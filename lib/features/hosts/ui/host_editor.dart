@@ -41,6 +41,7 @@ Future<bool> showHostEditor(
         existing: existing,
         template: template,
         fullscreen: compact,
+        twoColumns: wide,
       );
       if (compact) return Dialog.fullscreen(child: editor);
       return Dialog(
@@ -60,13 +61,21 @@ Future<bool> showHostEditor(
 }
 
 class _HostEditor extends StatefulWidget {
-  const _HostEditor({required this.fullscreen, this.existing, this.template});
+  const _HostEditor({
+    required this.fullscreen,
+    this.twoColumns = false,
+    this.existing,
+    this.template,
+  });
 
   final Host? existing;
 
   /// Starting values for a new host.
   final Host? template;
   final bool fullscreen;
+
+  /// Laid out in two columns, in a dialog on a big screen.
+  final bool twoColumns;
 
   @override
   State<_HostEditor> createState() => _HostEditorState();
@@ -391,10 +400,12 @@ class _HostEditorState extends State<_HostEditor> {
     final sections = _sections(context);
     final form = Form(
       key: _formKey,
-      child: LayoutBuilder(
-        builder: (context, box) {
+      child: Builder(
+        builder: (context) {
           final split = sections.indexWhere((w) => w is _ColumnBreak);
-          if (box.maxWidth < 820 || split < 0) {
+          // Chosen once, as it opens: the fields rebuilt mid-edit by a
+          // window crossing a width would lose focus and what they showed.
+          if (!widget.twoColumns || split < 0) {
             return ListView(padding: padding, children: sections);
           }
           // Two columns under the protocol: how to reach the host on the

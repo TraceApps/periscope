@@ -177,7 +177,20 @@ class _TabStrip extends StatelessWidget {
             children: <Widget>[
               // On a phone: ☰ opens the sidebar, with Hosts, the other
               // places and the open sessions, as on every other screen.
-              if (onHome != null) const ShellMenuButton(compact: true),
+              // Where there's no drawer (a phone on its side, full screen),
+              // a way back to Hosts instead.
+              if (onHome != null)
+                ValueListenableBuilder<bool>(
+                  valueListenable: shellHasDrawer,
+                  builder: (context, drawer, _) => drawer
+                      ? const ShellMenuButton(compact: true)
+                      : IconButton(
+                          tooltip: context.l10n.navHosts,
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.dns_outlined, size: 20),
+                          onPressed: onHome,
+                        ),
+                ),
               for (final s in sessions)
                 _Tab(
                   icon: _icon(s.kind),

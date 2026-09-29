@@ -81,13 +81,26 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
   }
 
-  /// Takes focus back when it has fallen to the page itself (at startup,
-  /// or once a search field lets go of it): keys go from what has focus up
-  /// through its ancestors, so from there they'd never reach the shortcuts.
+  /// The shell's route, whose page focus falls back to, and the navigator
+  /// it's in: the page's own scopes lie between the two.
+  ModalRoute<Object?>? _route;
+  FocusNode? _navigatorFocus;
+
+  /// Takes focus back when it has fallen to the shell's own page (at
+  /// startup, or once a search field lets go of it): keys go from what has
+  /// focus up through its ancestors, so from there they'd never reach the
+  /// shortcuts. Not while the window is in the background, where the system
+  /// parks focus at the top and gives it back to what had it on return, nor
+  /// under a dialog or a page pushed over the shell.
   void _keepFocus() {
-    final primary = FocusManager.instance.primaryFocus;
     if (!mounted || _focus.hasFocus || !_focus.canRequestFocus) return;
-    if (primary is FocusScopeNode && _focus.ancestors.contains(primary)) {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    final route = _route;
+    if (route != null && !route.isCurrent) return;
+    final primary = FocusManager.instance.primaryFocus;
+    final page = _focus.ancestors.takeWhile((n) => n != _navigatorFocus);
+    if (primary is FocusScopeNode && page.contains(primary)) {
       _focus.requestFocus();
     }
   }
@@ -97,6 +110,8 @@ class _AppShellState extends State<AppShell> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    _navigatorFocus = Navigator.maybeOf(context)?.focusNode;
     final updates = AppScope.of(context).updates;
     if (!identical(updates, _updates)) {
       _updates?.removeListener(_rebuild);
@@ -292,7 +307,10 @@ class _AppShellState extends State<AppShell> {
       // Back from sessions or settings goes to the hosts, not out of the app.
       canPop: _index == _hostsIndex,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _index = _hostsIndex);
+        if (didPop) return;
+        // A page open in the Settings pane closes first.
+        if (_index == _settingsIndex && popSettingsPane()) return;
+        setState(() => _index = _hostsIndex);
       },
       child: Stack(
         children: <Widget>[

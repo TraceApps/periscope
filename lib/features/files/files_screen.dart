@@ -86,6 +86,11 @@ class _FilesScreenState extends State<FilesScreen> {
 
   LocalBrowser? _local;
   String _localPath = '';
+
+  /// The folders that last failed to open, which Try Again tries again
+  /// (the path shown stays the last one that opened).
+  String? _failedPath;
+  String? _localFailedPath;
   List<RemoteEntry> _localEntries = const <RemoteEntry>[];
   bool _localLoading = false;
   String? _localError;
@@ -168,6 +173,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _path = path;
+        _failedPath = null;
         _entries = entries;
         _loading = false;
       });
@@ -175,6 +181,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
+        _failedPath = path;
         _error = tr.filesOpenFailed(path, '$e');
       });
     }
@@ -213,6 +220,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _localPath = path;
+        _localFailedPath = null;
         _localEntries = entries;
         _localLoading = false;
       });
@@ -220,6 +228,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       setState(() {
         _localLoading = false;
+        _localFailedPath = path;
         _localError = tr.filesOpenFailed(path, '$e');
       });
     }
@@ -721,7 +730,7 @@ class _FilesScreenState extends State<FilesScreen> {
     showHeader: _twoPane,
     draggable: _twoPane,
     onUp: () => _open(SftpBrowser.parent(_path)),
-    onRefresh: () => _open(_path),
+    onRefresh: () => _open(_failedPath ?? _path),
     onOpenFolder: (e) => _open(e.path),
     onOpenPath: _open,
     onFile: (e) => _twoPane ? _send(_Side.remote, e) : _download(e),
@@ -756,14 +765,13 @@ class _FilesScreenState extends State<FilesScreen> {
     showHeader: true,
     draggable: true,
     onUp: () => _openLocal(_local!.parent(_localPath)),
-    onRefresh: () => _openLocal(_localPath),
+    onRefresh: () => _openLocal(_localFailedPath ?? _localPath),
     onOpenFolder: (e) => _openLocal(e.path),
+    onOpenPath: _openLocal,
     // Not above the folder this device lets it see (a phone's storage).
-    onOpenPath: (path) {
+    canOpenPath: (path) {
       final root = _local?.root;
-      if (root == null || p.isWithin(root, path) || p.equals(root, path)) {
-        _openLocal(path);
-      }
+      return root == null || p.isWithin(root, path) || p.equals(root, path);
     },
     onFile: (e) => _send(_Side.local, e),
     onDrop: (d) => _send(d.side, d.entry),
@@ -810,6 +818,7 @@ class _Pane extends StatelessWidget {
     required this.onRefresh,
     required this.onOpenFolder,
     required this.onOpenPath,
+    this.canOpenPath,
     required this.onFile,
     required this.onDrop,
     required this.actionsFor,
@@ -835,6 +844,9 @@ class _Pane extends StatelessWidget {
 
   /// Opens a folder by its path, from a breadcrumb.
   final void Function(String) onOpenPath;
+
+  /// Which folders a breadcrumb may open; all when null.
+  final bool Function(String)? canOpenPath;
   final void Function(RemoteEntry) onFile;
   final void Function(_Dragged) onDrop;
   final List<_EntryAction> Function(RemoteEntry) actionsFor;
@@ -875,7 +887,11 @@ class _Pane extends StatelessWidget {
                             style: t.titleSmall,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          _Breadcrumbs(path: path, onOpen: onOpenPath),
+                          _Breadcrumbs(
+                            path: path,
+                            onOpen: onOpenPath,
+                            canOpen: canOpenPath,
+                          ),
                         ],
                       ),
                     ),
@@ -1053,7 +1069,10 @@ class _Pane extends StatelessWidget {
     if (local.year == now.year &&
         local.month == now.month &&
         local.day == now.day) {
-      return m.formatTimeOfDay(TimeOfDay.fromDateTime(local));
+      return m.formatTimeOfDay(
+        TimeOfDay.fromDateTime(local),
+        alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+      );
     }
     if (local.year == now.year) return m.formatShortMonthDay(local);
     return m.formatShortDate(local);
@@ -1186,10 +1205,13 @@ class _TransferPanel extends StatelessWidget {
 /// Where a folder is, as steps back to the top that open when tapped; a
 /// path that isn't made of slashes (a Windows drive) as plain text.
 class _Breadcrumbs extends StatelessWidget {
-  const _Breadcrumbs({required this.path, required this.onOpen});
+  const _Breadcrumbs({required this.path, required this.onOpen, this.canOpen});
 
   final String path;
   final void Function(String) onOpen;
+
+  /// Folders above what may be browsed show, but don't open.
+  final bool Function(String)? canOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1201,7 +1223,9 @@ class _Breadcrumbs extends StatelessWidget {
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
     Widget crumb(String label, String target, {bool last = false}) => InkWell(
       borderRadius: BorderRadius.circular(4),
-      onTap: last ? null : () => onOpen(target),
+      onTap: last || !(canOpen?.call(target) ?? true)
+          ? null
+          : () => onOpen(target),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Text(

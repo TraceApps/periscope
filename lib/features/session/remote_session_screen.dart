@@ -570,8 +570,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// its request to restart the picture: connect again, as the user would.
   void _noPicture() {
     if (!mounted || _hasFrame || _ended) return;
+    // Counting down to a retry already.
+    if (_reconnectTimer?.isActive ?? false) return;
     debugPrint('SESSIONSTATUS no picture after signing in; connecting again');
-    _reconnect();
+    _reconnect(retrying: _retrying);
   }
 
   /// Ends the current session and releases its texture.
@@ -739,6 +741,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     if (_reconnectAttempts >= _maxReconnects) return false;
     _reconnectAttempts++;
+    // A retry that signed in and dropped before its picture: its wait for
+    // one is void too, or it would cut the countdown short.
+    _pictureWatch.cancel();
+    // The desktop as it was when it dropped, for the note to sit over; the
+    // texture holds its last frame until the retry releases it.
+    final id = _textureId;
+    if (_hasFrame && id != null) unawaited(_capturePreview(id));
     var left = 1 << _reconnectAttempts;
     String countdown() => context.l10n.sessionReconnectingIn(
       left,
@@ -2624,7 +2633,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                               onWakeAndConnect: _unreachable && _host.canWake
                                   ? _wakeAndReconnect
                                   : null,
-                              onReconnect: _reconnect,
+                              // Reconnect Now keeps the note, as the
+                              // countdown's own retry does.
+                              onReconnect: () =>
+                                  _reconnect(retrying: _retrying && !_ended),
                               onClose: () => closeSession(context),
                               onEdit:
                                   widget.host.id.isEmpty ||
