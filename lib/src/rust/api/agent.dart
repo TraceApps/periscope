@@ -38,13 +38,61 @@ void setAgentPaused({required PlatformInt64 textureId, required bool paused}) =>
       paused: paused,
     );
 
+/// A new identity for this device, to keep (it holds a private key: keep it
+/// with the app's secrets) and pass to every [open_agent_session].
+Future<String> newAgentIdentity() =>
+    RustLib.instance.api.crateApiAgentNewAgentIdentity();
+
+/// Ways in, when the agent asks (see `BridgeEvent::AgentAuth`).
+void agentPair({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentPair(textureId: textureId);
+
+void agentAllowOnce({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentAllowOnce(textureId: textureId);
+
+/// The computer's password, and whether to pair this device with it.
+void agentPassword({
+  required PlatformInt64 textureId,
+  required String password,
+  required bool remember,
+}) => RustLib.instance.api.crateApiAgentAgentPassword(
+  textureId: textureId,
+  password: password,
+  remember: remember,
+);
+
+void agentOneTimeCode({
+  required PlatformInt64 textureId,
+  required String code,
+}) => RustLib.instance.api.crateApiAgentAgentOneTimeCode(
+  textureId: textureId,
+  code: code,
+);
+
+/// Whether to go on with a computer that isn't the one remembered.
+void answerAgentCertificate({
+  required PlatformInt64 textureId,
+  required bool trust,
+}) => RustLib.instance.api.crateApiAgentAnswerAgentCertificate(
+  textureId: textureId,
+  trust: trust,
+);
+
 /// Opens a session with a machine's Periscope agent, rendering into
 /// `texture_id` and streaming lifecycle events back. Every failure arrives
 /// as an `Error` event, as VNC's do.
+///
+/// `identity` is this device's, from [new_agent_identity] and kept by the
+/// app (pairing lasts as long as it does); `device_name` is what the
+/// computer shows when it asks about this device.
 Stream<BridgeEvent> openAgentSession({
   required SessionRequest request,
   required PlatformInt64 textureId,
+  required String identity,
+  required String deviceName,
 }) => RustLib.instance.api.crateApiAgentOpenAgentSession(
   request: request,
   textureId: textureId,
+  identity: identity,
+  deviceName: deviceName,
 );

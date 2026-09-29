@@ -46,6 +46,76 @@ pub enum InputEvent {
     Paused(bool),
     /// Whether the viewer wants the computer's sound (muted or not).
     Sound(bool),
+    /// Asks to pair this device, by this name: someone at the computer
+    /// allows it once, and it's let in on its own from then on.
+    Pair(String),
+    /// Asks someone at the computer to let this device in this one time.
+    Once(String),
+    /// The computer's password, and whether to pair this device with it.
+    Password { password: String, remember: bool, name: String },
+    /// A one-time code read off the computer.
+    OneTime(String),
+}
+
+/// How the agent answers a viewer, before anything else flows: let in, the
+/// ways it may ask to be, waiting for someone at the computer, a wrong
+/// password or code (it may try again), or turned away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hello {
+    Ok,
+    Ask(Vec<String>),
+    Wait,
+    Wrong,
+    Denied,
+}
+
+pub fn hello_message(h: &Hello) -> String {
+    match h {
+        Hello::Ok => "h ok".to_owned(),
+        Hello::Ask(methods) => format!("h ask {}", methods.join(",")),
+        Hello::Wait => "h wait".to_owned(),
+        Hello::Wrong => "h wrong".to_owned(),
+        Hello::Denied => "h denied".to_owned(),
+    }
+}
+
+/// The longest device name passed along.
+const NAME_MOST: usize = 60;
+
+fn name_from(s: &str) -> String {
+    s.trim().chars().filter(|c| !c.is_control()).take(NAME_MOST).collect()
+}
+
+/// A password (binary, so it goes as it is), with whether to pair.
+pub fn password_message(password: &str, remember: bool, name: &str) -> Vec<u8> {
+    let mut out = vec![b'W', u8::from(remember)];
+    out.extend_from_slice(name_from(name).as_bytes());
+    out.push(0);
+    out.extend_from_slice(password.as_bytes());
+    out
+}
+
+pub fn one_time_message(code: &str) -> Vec<u8> {
+    let mut out = vec![b'O'];
+    out.extend_from_slice(code.as_bytes());
+    out
+}
+
+/// A binary message from a viewer asking to be let in.
+pub fn parse_auth(data: &[u8]) -> Option<InputEvent> {
+    match data.split_first()? {
+        (&b'W', rest) => {
+            let (&remember, rest) = rest.split_first()?;
+            let at = rest.iter().position(|b| *b == 0)?;
+            Some(InputEvent::Password {
+                name: name_from(&String::from_utf8_lossy(&rest[..at])),
+                password: String::from_utf8(rest[at + 1..].to_vec()).ok()?,
+                remember: remember == 1,
+            })
+        }
+        (&b'O', rest) => Some(InputEvent::OneTime(String::from_utf8_lossy(rest).into_owned())),
+        _ => None,
+    }
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
@@ -54,6 +124,12 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     let a = parts.next()?;
     if kind == "t" {
         return Some(InputEvent::ViewerStats(msg.get(2..)?.to_owned()));
+    }
+    if kind == "P" {
+        return Some(InputEvent::Pair(name_from(msg.get(2..)?)));
+    }
+    if kind == "N" {
+        return Some(InputEvent::Once(name_from(msg.get(2..)?)));
     }
     if kind == "o" {
         let n: i32 = a.parse().ok()?;
@@ -174,6 +250,7 @@ pub struct MonitorRect {
 pub enum AgentMessage {
     ScreenSize { width: u32, height: u32 },
     Monitors(Vec<MonitorRect>),
+    Hello(Hello),
 }
 
 pub fn monitors_message(monitors: &[MonitorRect]) -> String {
@@ -191,6 +268,21 @@ pub fn screen_size(width: u32, height: u32) -> String {
 pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     let mut parts = msg.split_ascii_whitespace();
     match parts.next()? {
+        "h" => Some(AgentMessage::Hello(match parts.next()? {
+            "ok" => Hello::Ok,
+            "ask" => Hello::Ask(
+                parts
+                    .next()
+                    .unwrap_or_default()
+                    .split(',')
+                    .filter(|m| !m.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            ),
+            "wait" => Hello::Wait,
+            "wrong" => Hello::Wrong,
+            _ => Hello::Denied,
+        })),
         "s" => Some(AgentMessage::ScreenSize {
             width: parts.next()?.parse().ok()?,
             height: parts.next()?.parse().ok()?,
@@ -371,6 +463,24 @@ mod tests {
         assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
+    }
+
+    #[test]
+    fn asking_to_be_let_in_parses() {
+        assert_eq!(parse("P Pixel 11 Pro Fold"), Some(InputEvent::Pair("Pixel 11 Pro Fold".into())));
+        assert_eq!(parse("N Laptop"), Some(InputEvent::Once("Laptop".into())));
+        assert_eq!(
+            parse_auth(&password_message("pa ss\u{0}word", true, "Phone")),
+            Some(InputEvent::Password {
+                password: "pa ss\u{0}word".into(),
+                remember: true,
+                name: "Phone".into()
+            })
+        );
+        assert_eq!(parse_auth(&one_time_message("123 456 789")), Some(InputEvent::OneTime("123 456 789".into())));
+        for h in [Hello::Ok, Hello::Ask(vec!["pair".into(), "once".into()]), Hello::Wait, Hello::Wrong, Hello::Denied] {
+            assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
+        }
     }
 
     #[test]

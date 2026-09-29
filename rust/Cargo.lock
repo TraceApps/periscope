@@ -3663,6 +3663,7 @@ name = "periscope-agent"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
  "ashpd",
  "bindgen",
  "ffmpeg-next",
@@ -3671,11 +3672,15 @@ dependencies = [
  "opus2",
  "periscope-stream",
  "pipewire",
+ "serde",
+ "serde_json",
  "str0m",
+ "subtle",
  "tiny_http",
  "tokio",
  "wayland-client",
  "wayland-protocols",
+ "zbus",
 ]
 
 [[package]]
@@ -3737,12 +3742,14 @@ name = "periscope-stream"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "cpal",
  "opus2",
  "periscope-core",
  "periscope-rdp",
  "periscope-vnc",
  "ringbuf",
+ "sha2 0.10.9",
  "socket2",
  "str0m",
  "tokio",

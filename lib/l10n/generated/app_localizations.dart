@@ -232,6 +232,12 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// No description provided for @commonBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get commonBack;
+
   /// No description provided for @hostsWakeAndConnect.
   ///
   /// In en, this message translates to:
@@ -6237,6 +6243,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unmute'**
   String get sessionUnmute;
+
+  /// No description provided for @agentAuthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to {host}'**
+  String agentAuthTitle(String host);
+
+  /// No description provided for @agentAuthPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair This Device'**
+  String get agentAuthPair;
+
+  /// No description provided for @agentAuthPairBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at the computer allows it once. After that, this device connects on its own.'**
+  String get agentAuthPairBody;
+
+  /// No description provided for @agentAuthOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Just This Once'**
+  String get agentAuthOnce;
+
+  /// No description provided for @agentAuthOnceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at the computer allows this connection only.'**
+  String get agentAuthOnceBody;
+
+  /// No description provided for @agentAuthPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get agentAuthPassword;
+
+  /// No description provided for @agentAuthPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The password set on the computer. Nobody needs to be there.'**
+  String get agentAuthPasswordBody;
+
+  /// No description provided for @agentAuthCode.
+  ///
+  /// In en, this message translates to:
+  /// **'One-Time Code'**
+  String get agentAuthCode;
+
+  /// No description provided for @agentAuthCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A code shown on the computer, good for one connection.'**
+  String get agentAuthCodeBody;
+
+  /// No description provided for @agentAuthRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair This Device'**
+  String get agentAuthRemember;
+
+  /// No description provided for @agentAuthRememberBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect without the password from now on.'**
+  String get agentAuthRememberBody;
+
+  /// No description provided for @agentAuthConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get agentAuthConnect;
+
+  /// No description provided for @agentAuthWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for someone at the computer to allow it.'**
+  String get agentAuthWaiting;
+
+  /// No description provided for @agentAuthCheckCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow it only if the computer shows this code:'**
+  String get agentAuthCheckCode;
+
+  /// No description provided for @agentAuthWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'That password isn\'t right.'**
+  String get agentAuthWrongPassword;
+
+  /// No description provided for @agentAuthWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code isn\'t right, or it has run out.'**
+  String get agentAuthWrongCode;
+
+  /// No description provided for @agentAuthDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer didn\'t let this device in.'**
+  String get agentAuthDenied;
 
   /// No description provided for @sessionViewOnlyOn.
   ///

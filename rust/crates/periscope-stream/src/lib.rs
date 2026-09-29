@@ -10,6 +10,7 @@
 //! back. Going through a Periscope server comes later.
 
 mod audio;
+pub mod identity;
 pub mod peer;
 pub mod wire;
 
@@ -53,12 +54,28 @@ pub enum StreamUpdate {
     Monitors(Vec<wire::MonitorRect>),
     /// Something was copied on the computer.
     Clipboard(String),
+    /// Being let in: "ask" with the ways the agent offers, "wait" while
+    /// someone at the computer decides, "wrong" after a wrong password or
+    /// code, "ok" once in. [code] is the pairing code this device shows,
+    /// which the computer's matches.
+    Auth {
+        state: String,
+        methods: Vec<String>,
+        code: String,
+    },
+    /// The computer isn't the one this device knew at this address: its
+    /// fingerprint, and the one remembered. The session waits for
+    /// [Control::Trust].
+    Certificate { fingerprint: String, previous: String },
+    /// The computer, known now by this fingerprint, let this device in:
+    /// worth remembering, so another answering there later is noticed.
+    Trusted(String),
     Disconnected(Option<String>),
     Error(String),
 }
 
 /// What the app asks of a session, beyond input.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Control {
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
@@ -70,6 +87,35 @@ pub enum Control {
     Paused(bool),
     /// Sound on or off (muted), without reconnecting.
     Sound(bool),
+    /// Ways in (see [StreamUpdate::Auth]): pair this device, be let in
+    /// this once, a password (and whether to pair with it), a one-time code.
+    Pair,
+    Once,
+    Password { password: String, remember: bool },
+    OneTime(String),
+    /// Whether to go ahead with a computer that isn't the one remembered.
+    Trust(bool),
+}
+
+/// This device, as the agent knows it: its identity (kept by the app, so
+/// pairing lasts) and its name, shown at the computer when it asks.
+pub struct Me {
+    pub identity: Option<identity::Identity>,
+    pub name: String,
+}
+
+/// Why a session ended when the computer turned this device away.
+pub const DENIED: &str = "The computer didn't let this device in";
+
+/// Whether two fingerprints are the same, however they're written.
+fn same_fingerprint(a: &str, b: &str) -> bool {
+    let norm = |s: &str| {
+        s.chars()
+            .filter(char::is_ascii_hexdigit)
+            .collect::<String>()
+            .to_ascii_uppercase()
+    };
+    norm(a) == norm(b)
 }
 
 /// Frame rates asked for, stepping down while the decoder falls behind and
@@ -102,9 +148,10 @@ pub fn run_session(
     mut input: UnboundedReceiver<VncInput>,
     mut control: UnboundedReceiver<Control>,
     hardware_decode: bool,
+    me: Me,
 ) {
     on_update(StreamUpdate::Connecting);
-    match session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode) {
+    match session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode, &me) {
         Ok(reason) => on_update(StreamUpdate::Disconnected(reason)),
         Err(e) => on_update(StreamUpdate::Error(format!("{e:#}"))),
     }
@@ -117,6 +164,7 @@ fn session(
     input: &mut UnboundedReceiver<VncInput>,
     control: &mut UnboundedReceiver<Control>,
     hardware_decode: bool,
+    me: &Me,
 ) -> Result<Option<String>> {
     let agent = (config.host.as_str(), config.port)
         .to_socket_addrs()
@@ -130,7 +178,7 @@ fn session(
     let local_ip = route.local_addr()?.ip().to_string();
     drop(route);
 
-    let mut peer = peer::Peer::new(&local_ip)?;
+    let mut peer = peer::Peer::new(&local_ip, me.identity.as_ref())?;
     let mut api = peer.rtc.sdp_api();
     let video = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
     // Sound is always offered, so it can be turned on mid-session; while it's
@@ -145,7 +193,43 @@ fn session(
     // Across subnets, or through NAT, a router passes those replies but
     // may drop packets the agent starts toward an address of its own
     // choosing, which left the handshake unanswered.
-    let answer = post_offer(agent, &without_candidates(&offer.to_sdp_string()))?;
+    let offer = offer.to_sdp_string();
+    let answer = post_offer(agent, &without_candidates(&offer))?;
+    let mine = identity::sdp_fingerprint(&offer).context("this device's offer has no fingerprint")?;
+    let theirs = identity::sdp_fingerprint(&answer).context("the agent's answer has no fingerprint")?;
+    // Controls that come while this waits on the person, kept for after.
+    let mut deferred: std::collections::VecDeque<Control> = Default::default();
+    // Another computer answering where a known one was: nothing more
+    // happens until the person says whether to go on.
+    if let Some(pin) = config.certificate_pin.as_deref()
+        && !same_fingerprint(pin, &theirs)
+    {
+        on_update(StreamUpdate::Certificate {
+            fingerprint: theirs.clone(),
+            previous: pin.to_owned(),
+        });
+        let asked = Instant::now();
+        loop {
+            match control.try_recv() {
+                Ok(Control::Trust(true)) => break,
+                Ok(Control::Trust(false)) => bail!("certificate not trusted"),
+                Ok(other) => deferred.push_back(other),
+                Err(TryRecvError::Disconnected) => return Ok(None),
+                Err(TryRecvError::Empty) if asked.elapsed() > Duration::from_secs(120) => {
+                    bail!("certificate not trusted")
+                }
+                Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+    }
+    let known = config.certificate_pin.is_some();
+    let code = identity::pairing_code(&theirs, &mine);
+    let auth = |state: &str, methods: &[String]| StreamUpdate::Auth {
+        state: state.to_owned(),
+        methods: methods.to_vec(),
+        code: code.clone(),
+    };
+    let mut methods: Vec<String> = Vec::new();
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
     peer.rtc.sdp_api().accept_answer(pending, answer)?;
 
@@ -245,6 +329,25 @@ fn session(
                             }
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Ok) => {
+                                on_update(auth("ok", &methods));
+                                if !known {
+                                    on_update(StreamUpdate::Trusted(theirs.clone()));
+                                }
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Ask(m)) => {
+                                methods = m;
+                                on_update(auth("ask", &methods));
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Wait) => {
+                                on_update(auth("wait", &methods));
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Wrong) => {
+                                on_update(auth("wrong", &methods));
+                            }
+                            wire::AgentMessage::Hello(wire::Hello::Denied) => {
+                                return Ok(Some(DENIED.to_owned()));
                             }
                         }
                     }
@@ -402,8 +505,27 @@ fn session(
             );
         }
 
-        while let Ok(c) = control.try_recv() {
+        while let Some(c) = deferred.pop_front().or_else(|| control.try_recv().ok()) {
             let say = match c {
+                Control::Pair => format!("P {}", me.name),
+                Control::Once => format!("N {}", me.name),
+                Control::Password { password, remember } => {
+                    if let Some(id) = channel
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        let _ = ch.write(true, &wire::password_message(&password, remember, &me.name));
+                    }
+                    continue;
+                }
+                Control::OneTime(code) => {
+                    if let Some(id) = channel
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        let _ = ch.write(true, &wire::one_time_message(&code));
+                    }
+                    continue;
+                }
+                Control::Trust(_) => continue,
                 Control::ShowMonitor(n) => format!("o {}", n.map_or(-1, i32::from)),
                 Control::DisplayRate(rate) => {
                     display_rate = rate.clamp(1, 1000);

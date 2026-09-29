@@ -311,6 +311,18 @@ pub enum BridgeEvent {
         /// What was pinned before; `None` on first contact.
         previous: Option<String>,
     },
+    /// Periscope's agent, letting this device in: "ask" with the ways it
+    /// offers (pair, once, password, code), "wait" while someone at the
+    /// computer decides, "wrong" after a wrong password or code, "ok" once
+    /// in. `code` is the pairing code to compare with the computer's.
+    AgentAuth {
+        state: String,
+        methods: Vec<String>,
+        code: String,
+    },
+    /// The agent let this device in and is known by this fingerprint: pin
+    /// it, so another computer answering there later is noticed.
+    AgentTrusted { sha256: String },
 }
 
 /// A file or folder on the remote's clipboard.

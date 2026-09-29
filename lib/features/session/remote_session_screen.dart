@@ -12,6 +12,7 @@ import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/platform/clipboard_files.dart';
+import '../../core/platform/device_name.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
 import '../../core/platform/monitor_span.dart';
@@ -71,6 +72,7 @@ import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
 import '../power/power_sheet.dart';
 import 'widgets/desktop_minimap.dart';
+import 'widgets/agent_auth_dialog.dart';
 import 'widgets/magnifier_loupe.dart';
 import 'widgets/stats_overlay.dart';
 
@@ -286,6 +288,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// own), and as switched from the menu since, which outlives reconnects.
   bool _soundAsked = false;
   bool? _soundChoice;
+
+  /// Periscope's agent asking how this device means to get in; the dialog
+  /// that asks the person follows it (see [AgentAuthDialog]).
+  final ValueNotifier<AgentAuthState?> _agentAuth =
+      ValueNotifier<AgentAuthState?>(null);
+  BuildContext? _agentAuthDialog;
   bool get _soundOn => _soundChoice ?? _soundAsked;
 
   /// Periscope's agent can start or stop its sound at any time; RDP agrees
@@ -564,6 +572,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _chromeTimer?.cancel();
     _minimapTimer?.cancel();
     _loupeAt.dispose();
+    _agentAuth.dispose();
     _stats.dispose();
     _lifecycle.dispose();
     _remoteCursor.dispose();
@@ -749,6 +758,21 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// fix itself. Returns whether a retry was scheduled.
   /// Whether the server ended the session deliberately, as the Rust side
   /// reports it (`SERVER_ENDED`, `SERVER_CLOSED` in periscope-rdp).
+  /// How the agent's session says the computer turned this device away
+  /// (periscope_stream::DENIED).
+  static const String _agentDenied = "The computer didn't let this device in";
+
+  /// This device's identity for Periscope's agent, made once and kept with
+  /// the app's secrets: pairing lasts as long as it does.
+  Future<String> _agentIdentity() async {
+    final vault = AppScope.of(context).vault;
+    final kept = await vault.secret('agentIdentity');
+    if (kept != null && kept.isNotEmpty) return kept;
+    final made = await agent.newAgentIdentity();
+    await vault.setSecret('agentIdentity', made);
+    return made;
+  }
+
   static bool _endedOnPurpose(String? reason) =>
       reason != null &&
       (reason.startsWith('server ended the session') ||
@@ -941,8 +965,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       // The texture is this screen's now; teardown releases it.
       if (overtaken()) return;
       _soundAsked =
-          (_isAgent || !_isVnc) &&
-          (host.playAudio ?? scope.settings.playAudio);
+          (_isAgent || !_isVnc) && (host.playAudio ?? scope.settings.playAudio);
       final request = rust.SessionRequest(
         protocol: _isAgent
             ? rust.BridgeProtocol.agent
@@ -1008,7 +1031,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         '${password.isEmpty ? ' no password' : ''}',
       );
       final stream = _isAgent
-          ? agent.openAgentSession(request: request, textureId: id)
+          ? agent.openAgentSession(
+              request: request,
+              textureId: id,
+              identity: await _agentIdentity(),
+              deviceName: await deviceName(),
+            )
           : _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
           : rdp.openRdpSession(request: request, textureId: id);
@@ -1022,9 +1050,64 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
-  Future<void> _answerCertificate(int id, {required bool trust}) => _isVnc
-      ? vnc.answerVncCertificate(textureId: id, trust: trust)
-      : rdp.answerRdpCertificate(textureId: id, trust: trust);
+  Future<void> _answerCertificate(int id, {required bool trust}) async {
+    if (_isAgent) {
+      agent.answerAgentCertificate(textureId: id, trust: trust);
+    } else if (_isVnc) {
+      await vnc.answerVncCertificate(textureId: id, trust: trust);
+    } else {
+      await rdp.answerRdpCertificate(textureId: id, trust: trust);
+    }
+  }
+
+  /// Asks the person how to get in to the agent's computer, once; later
+  /// answers from the agent update the same dialog.
+  void _showAgentAuth() {
+    final id = _textureId;
+    if (_agentAuthDialog != null || id == null || !mounted) return;
+    void act(void Function() call) {
+      try {
+        call();
+      } catch (_) {
+        // The session has ended; its own event says why.
+      }
+    }
+
+    unawaited(
+      showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) {
+          _agentAuthDialog = dialog;
+          return AgentAuthDialog(
+            host: _host.label,
+            auth: _agentAuth,
+            onPair: () => act(() => agent.agentPair(textureId: id)),
+            onOnce: () => act(() => agent.agentAllowOnce(textureId: id)),
+            onPassword: (password, remember) => act(
+              () => agent.agentPassword(
+                textureId: id,
+                password: password,
+                remember: remember,
+              ),
+            ),
+            onCode: (code) =>
+                act(() => agent.agentOneTimeCode(textureId: id, code: code)),
+          );
+        },
+      ).then((cancelled) {
+        _agentAuthDialog = null;
+        if (cancelled == true && mounted) closeSession(context);
+      }),
+    );
+  }
+
+  void _closeAgentAuth() {
+    final dialog = _agentAuthDialog;
+    _agentAuthDialog = null;
+    _agentAuth.value = null;
+    if (dialog != null && dialog.mounted) Navigator.of(dialog).pop(false);
+  }
 
   Future<void> _onCertificate(rust.BridgeEvent_Certificate cert) async {
     final id = _textureId;
@@ -1048,7 +1131,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ),
       (context.l10n.certSubject, cert.subject),
       if (cert.issuer != cert.subject) (context.l10n.certIssuer, cert.issuer),
-      (context.l10n.certExpires, cert.notAfter),
+      if (cert.notAfter.isNotEmpty) (context.l10n.certExpires, cert.notAfter),
     ];
     final trusted = await showTrustDialog(
       context,
@@ -1169,6 +1252,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _updateClipboardPolling();
       case rust.BridgeEvent_Resized(:final width, :final height):
         setState(() => _setRemoteSize(width, height));
+      case rust.BridgeEvent_AgentAuth(
+        :final state,
+        :final methods,
+        :final code,
+      ):
+        if (state == 'ok') {
+          _closeAgentAuth();
+          _setStatus(tr.sessionStatusAuthenticating);
+        } else {
+          _agentAuth.value = (state: state, methods: methods, code: code);
+          _showAgentAuth();
+        }
+      case rust.BridgeEvent_AgentTrusted(:final sha256):
+        // Let in by this computer: remembered, so another answering at
+        // this address later is noticed.
+        unawaited(_certificates.trust(_endpoint, sha256));
       case rust.BridgeEvent_Clipboard(:final text):
         // Some servers announce an empty clipboard on connect; writing that
         // locally would wipe whatever the user had copied.
@@ -1225,6 +1324,18 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
+        _closeAgentAuth();
+        // Turned away by the agent's computer: said plainly, and not
+        // retried, which would only ask again.
+        if (reason == _agentDenied) {
+          setState(() {
+            _hasFrame = false;
+            _ended = true;
+            _status = context.l10n.agentAuthDenied;
+            _technical = null;
+          });
+          return;
+        }
         _clipPoll?.cancel();
         _clipPoll = null;
         // Ended on purpose over there (someone disconnected this session on
@@ -1268,6 +1379,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _technical = reason != null && _status != reason ? reason : null;
         });
       case rust.BridgeEvent_Error(:final message):
+        _closeAgentAuth();
         if (_retryAfterTrust) {
           _retryAfterTrust = false;
           _reconnect();

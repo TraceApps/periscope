@@ -2,12 +2,15 @@
 //! frame can go from the screen to a client over WebRTC with the GPU's
 //! encoder, before building the rest on it.
 
+mod access;
+mod approve;
 mod audio;
 mod capture;
 mod clipboard;
 mod decode;
 mod encode;
 mod gpu;
+mod joining;
 mod serve;
 mod va;
 
@@ -28,6 +31,71 @@ fn main() -> Result<()> {
             for (w, h) in [(1920, 1080), (2560, 1440), (3840, 1080)] {
                 bench_encode(w, h, 300)?;
             }
+        }
+        // Who may connect: see access.rs.
+        Some("password") => {
+            let mut access = access::Access::load();
+            if args.get(2).map(String::as_str) == Some("--clear") {
+                access.set_password(None)?;
+                access.save()?;
+                println!("No password now: devices get in by pairing, or by being let in at the computer.");
+            } else {
+                let first = read_secret("New password: ")?;
+                if first.chars().count() < 8 {
+                    anyhow::bail!("a password needs at least 8 characters");
+                }
+                if read_secret("Again: ")? != first {
+                    anyhow::bail!("the two didn't match; nothing changed");
+                }
+                access.set_password(Some(&first))?;
+                access.save()?;
+                println!("Password set: a device that knows it gets in without anyone at the computer.");
+            }
+        }
+        Some("code") => {
+            let mut access = access::Access::load();
+            let code = access.new_one_time();
+            access.save()?;
+            println!(
+                "One-time code: {code}\nIt lets one connection in, within {} minutes.",
+                access::ONE_TIME_FOR.as_secs() / 60
+            );
+        }
+        Some("devices") => {
+            let access = access::Access::load();
+            if access.devices.is_empty() {
+                println!("No paired devices.");
+            }
+            for (i, d) in access.devices.iter().enumerate() {
+                println!("{}. {}  (paired {}, last seen {})", i + 1, d.name, ago(d.paired), ago(d.last_seen));
+            }
+        }
+        Some("unpair") => {
+            let mut access = access::Access::load();
+            let which = args.get(2).and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=access.devices.len()).contains(n));
+            let Some(n) = which else {
+                anyhow::bail!("which one? `periscope-agent devices` lists them by number");
+            };
+            let gone = access.devices.remove(n - 1);
+            access.save()?;
+            println!("{} is no longer paired.", gone.name);
+        }
+        Some("ask-every-time") => {
+            let mut access = access::Access::load();
+            access.ask_every_time = match args.get(2).map(String::as_str) {
+                Some("on") => true,
+                Some("off") => false,
+                _ => anyhow::bail!("on or off?"),
+            };
+            access.save()?;
+            println!(
+                "{}",
+                if access.ask_every_time {
+                    "Every connection is asked about at the computer, paired or not."
+                } else {
+                    "Paired devices connect without asking."
+                }
+            );
         }
         Some("bench-stream") => {
             for (w, h) in [(1920, 1080), (2560, 1440)] {
@@ -114,8 +182,8 @@ fn bench_stream(
     frames: usize,
     screen: Option<Arc<capture::Latest>>,
 ) -> Result<()> {
-    let mut agent = periscope_stream::peer::Peer::new("127.0.0.1")?;
-    let mut client = periscope_stream::peer::Peer::new("127.0.0.1")?;
+    let mut agent = periscope_stream::peer::Peer::new("127.0.0.1", None)?;
+    let mut client = periscope_stream::peer::Peer::new("127.0.0.1", None)?;
     let mut api = agent.rtc.sdp_api();
     let mid = api.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
     let (offer, pending) = api.apply().expect("an offer");
@@ -252,4 +320,39 @@ fn bench_stream(
         show("", &total_ms).trim_start(),
     );
     Ok(())
+}
+
+/// How long ago a time (seconds since 1970) was, roughly.
+fn ago(t: u64) -> String {
+    let s = access::now().saturating_sub(t);
+    match s {
+        0..60 => "just now".to_owned(),
+        60..3600 => format!("{} min ago", s / 60),
+        3600..86_400 => format!("{} h ago", s / 3600),
+        _ => format!("{} days ago", s / 86_400),
+    }
+}
+
+/// A line typed at the terminal without showing it.
+fn read_secret(prompt: &str) -> Result<String> {
+    use std::io::Write as _;
+    print!("{prompt}");
+    std::io::stdout().flush()?;
+    let fd = libc::STDIN_FILENO;
+    // SAFETY: termios is plain data, filled in by tcgetattr.
+    let mut term: libc::termios = unsafe { std::mem::zeroed() };
+    let tty = unsafe { libc::tcgetattr(fd, &mut term) } == 0;
+    if tty {
+        let mut quiet = term;
+        quiet.c_lflag &= !libc::ECHO;
+        unsafe { libc::tcsetattr(fd, libc::TCSANOW, &quiet) };
+    }
+    let mut line = String::new();
+    let read = std::io::stdin().read_line(&mut line);
+    if tty {
+        unsafe { libc::tcsetattr(fd, libc::TCSANOW, &term) };
+        println!();
+    }
+    read?;
+    Ok(line.trim_end_matches(['\r', '\n']).to_owned())
 }

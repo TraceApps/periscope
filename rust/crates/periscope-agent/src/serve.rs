@@ -16,10 +16,12 @@ use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
-use crate::{audio, clipboard};
+use crate::joining::{Joining, Step};
+use crate::{access, approve, audio, clipboard};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
+use periscope_stream::identity::{Identity, sdp_fingerprint};
 use periscope_stream::peer::Peer;
 
 const PAGE: &str = include_str!("viewer.html");
@@ -40,12 +42,16 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
         None => capture::start_remote()?,
     };
     let ip = lan_ip()?;
+    // This computer's own certificate, kept, so paired devices know it.
+    let identity = access::identity()?;
+    eprintln!("this computer is {}", identity.fingerprint());
     let (tx, rx) = channel();
     let http_ip = ip.clone();
+    let http_identity = identity.clone();
     std::thread::Builder::new()
         .name("http".into())
         .spawn(move || {
-            if let Err(e) = http(port, &http_ip, tx) {
+            if let Err(e) = http(port, &http_ip, tx, &http_identity) {
                 eprintln!("web server stopped: {e:#}");
             }
         })?;
@@ -57,10 +63,14 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let clipboard = clipboard::start()
         .inspect_err(|e| eprintln!("no clipboard: {e:#}"))
         .ok();
-    stream(cap, rx, bitrate, sound, clipboard)
+    // Asking whoever is at the computer, to pair a device or let one in.
+    let approvals = approve::Approvals::start()
+        .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
+        .ok();
+    stream(cap, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals)
 }
 
-fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
+fn http(port: u16, ip: &str, viewers: Sender<Arrival>, identity: &Identity) -> Result<()> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
     for mut req in server.incoming_requests() {
@@ -74,9 +84,9 @@ fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
             (tiny_http::Method::Post, "/offer") => {
                 let mut sdp = String::new();
                 req.as_reader().read_to_string(&mut sdp)?;
-                match answer(ip, &sdp) {
-                    Ok((peer, answer)) => {
-                        let _ = viewers.send(peer);
+                match answer(ip, &sdp, identity) {
+                    Ok((arrival, answer)) => {
+                        let _ = viewers.send(arrival);
                         tiny_http::Response::from_string(answer)
                     }
                     Err(e) => {
@@ -92,44 +102,73 @@ fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
     Ok(())
 }
 
-fn answer(ip: &str, sdp: &str) -> Result<(Peer, String)> {
-    let offer = SdpOffer::from_sdp_string(sdp).context("not an SDP offer")?;
-    let mut peer = Peer::new(ip)?;
-    let answer = peer.rtc.sdp_api().accept_offer(offer)?;
-    Ok((peer, answer.to_sdp_string()))
+/// A new viewer: its end of the link, and its certificate's fingerprint.
+struct Arrival {
+    peer: Peer,
+    fingerprint: String,
 }
 
-struct Viewer {
-    peer: Peer,
-    mid: Option<Mid>,
+fn answer(ip: &str, sdp: &str, identity: &Identity) -> Result<(Arrival, String)> {
+    let fingerprint = sdp_fingerprint(sdp).context("the offer has no fingerprint")?;
+    let offer = SdpOffer::from_sdp_string(sdp).context("not an SDP offer")?;
+    let mut peer = Peer::new(ip, Some(identity))?;
+    let answer = peer.rtc.sdp_api().accept_offer(offer)?;
+    Ok((Arrival { peer, fingerprint }, answer.to_sdp_string()))
+}
+
+impl Viewer {
+    pub(crate) fn new(peer: Peer) -> Self {
+        Self {
+            peer,
+            mid: None,
+            channel: None,
+            told: None,
+            cursor_sent: 0,
+            monitors_sent: false,
+            last_keyframe: None,
+            keyframe_owed: false,
+            connected: false,
+            keyframe: true,
+            max_rate: 60,
+            paused: false,
+            sound: None,
+            sound_on: true,
+            started: false,
+        }
+    }
+}
+
+pub(crate) struct Viewer {
+    pub(crate) peer: Peer,
+    pub(crate) mid: Option<Mid>,
     /// The input channel, which also carries the screen's size back.
-    channel: Option<str0m::channel::ChannelId>,
+    pub(crate) channel: Option<str0m::channel::ChannelId>,
     /// The size last told to the viewer.
-    told: Option<(u32, u32)>,
+    pub(crate) told: Option<(u32, u32)>,
     /// The pointer image last sent, by its count.
-    cursor_sent: u64,
+    pub(crate) cursor_sent: u64,
     /// Whether it's been told the monitors.
-    monitors_sent: bool,
+    pub(crate) monitors_sent: bool,
     /// The last keyframe sent: requests coming quicker are folded into one.
-    last_keyframe: Option<Instant>,
+    pub(crate) last_keyframe: Option<Instant>,
     /// Asked for too soon after the last: sent once the wait is over, never
     /// dropped (a viewer skipping ahead waits for it).
-    keyframe_owed: bool,
-    connected: bool,
-    keyframe: bool,
+    pub(crate) keyframe_owed: bool,
+    pub(crate) connected: bool,
+    pub(crate) keyframe: bool,
     /// The most frames a second it wants (see [InputEvent::MaxRate]); 60
     /// until it says, which a browser never does.
-    max_rate: u32,
+    pub(crate) max_rate: u32,
     /// Its app is in the background: nothing is sent.
-    paused: bool,
+    pub(crate) paused: bool,
     /// Where its sound goes, when it wants sound.
-    sound: Option<Mid>,
+    pub(crate) sound: Option<Mid>,
     /// A keyframe has been sent: before one, the encoder's output (frames
     /// encoded for a viewer that just left, say) is held back.
-    started: bool,
+    pub(crate) started: bool,
     /// Muted at the viewer's end: no sound sent. A browser never says, and
     /// gets sound.
-    sound_on: bool,
+    pub(crate) sound_on: bool,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -429,11 +468,15 @@ impl Default for Tally {
 
 fn stream(
     mut cap: capture::Capture,
-    viewers: Receiver<Peer>,
+    viewers: Receiver<Arrival>,
     bitrate: i64,
     sound: Option<Receiver<audio::Packet>>,
     clipboard: Option<clipboard::Clipboard>,
+    me: String,
+    approvals: Option<approve::Approvals>,
 ) -> Result<()> {
+    // A viewer being let in, beside the one watching (see crate::joining).
+    let mut joining: Option<Joining> = None;
     let mut tally = Tally::default();
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
     let mut source = Source::default();
@@ -445,38 +488,41 @@ fn stream(
     let (encoding, encoded) = spawn_encoder(bitrate)?;
     let mut last_sent: Option<Instant> = None;
     loop {
-        if let Ok(peer) = viewers.try_recv() {
+        if let Ok(arrival) = viewers.try_recv() {
             eprintln!("viewer joining");
-            // Taken over since (by krdp, say): back again, with the
-            // permission already given, so nothing is asked.
-            if !cap.alive() {
-                eprintln!("reconnecting to the desktop");
-                match capture::start_remote() {
-                    Ok(c) => {
-                        cap = c;
-                        input = cap.input.clone();
-                        source = Source::default();
+            joining = Some(Joining::new(arrival.peer, arrival.fingerprint, me.clone()));
+        }
+        if let Some(j) = joining.as_mut() {
+            // Only a moment when someone's watching; the stream goes on.
+            let wait = if viewer.is_some() {
+                Duration::ZERO
+            } else {
+                Duration::from_millis(2)
+            };
+            match j.step(wait, approvals.as_ref()) {
+                Step::Waiting => {}
+                Step::Gone => joining = None,
+                Step::In => {
+                    // Taken over since (by krdp, say): back again, with the
+                    // permission already given, so nothing is asked.
+                    if !cap.alive() {
+                        eprintln!("reconnecting to the desktop");
+                        match capture::start_remote() {
+                            Ok(c) => {
+                                cap = c;
+                                input = cap.input.clone();
+                                source = Source::default();
+                            }
+                            Err(e) => eprintln!("couldn't reconnect: {e:#}"),
+                        }
                     }
-                    Err(e) => eprintln!("couldn't reconnect: {e:#}"),
+                    // In, and watching now, in place of whoever was.
+                    if viewer.is_some() {
+                        eprintln!("the viewer before gives way");
+                    }
+                    viewer = joining.take().map(|j| j.viewer);
                 }
             }
-            viewer = Some(Viewer {
-                peer,
-                mid: None,
-                channel: None,
-                told: None,
-                cursor_sent: 0,
-                monitors_sent: false,
-                last_keyframe: None,
-                keyframe_owed: false,
-                connected: false,
-                keyframe: true,
-                max_rate: 60,
-                paused: false,
-                sound: None,
-                sound_on: true,
-                started: false,
-            });
         }
         let Some(v) = viewer.as_mut() else {
             // Nobody to hear it, or paste it.
@@ -486,7 +532,8 @@ fn stream(
             // starts on every monitor.
             view = View::All;
             *cap.view.lock().unwrap() = view;
-            source.next(&cap, view, Duration::from_millis(50), false);
+            let wait = if joining.is_some() { 1 } else { 50 };
+            source.next(&cap, view, Duration::from_millis(wait), false);
             continue;
         };
 

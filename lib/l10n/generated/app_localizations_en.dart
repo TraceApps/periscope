@@ -118,6 +118,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
+  String get commonBack => 'Back';
+
+  @override
   String get hostsWakeAndConnect => 'Wake and Connect';
 
   @override
@@ -3698,6 +3701,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionUnmute => 'Unmute';
+
+  @override
+  String agentAuthTitle(String host) {
+    return 'Connect to $host';
+  }
+
+  @override
+  String get agentAuthPair => 'Pair This Device';
+
+  @override
+  String get agentAuthPairBody =>
+      'Someone at the computer allows it once. After that, this device connects on its own.';
+
+  @override
+  String get agentAuthOnce => 'Just This Once';
+
+  @override
+  String get agentAuthOnceBody =>
+      'Someone at the computer allows this connection only.';
+
+  @override
+  String get agentAuthPassword => 'Password';
+
+  @override
+  String get agentAuthPasswordBody =>
+      'The password set on the computer. Nobody needs to be there.';
+
+  @override
+  String get agentAuthCode => 'One-Time Code';
+
+  @override
+  String get agentAuthCodeBody =>
+      'A code shown on the computer, good for one connection.';
+
+  @override
+  String get agentAuthRemember => 'Pair This Device';
+
+  @override
+  String get agentAuthRememberBody =>
+      'Connect without the password from now on.';
+
+  @override
+  String get agentAuthConnect => 'Connect';
+
+  @override
+  String get agentAuthWaiting =>
+      'Waiting for someone at the computer to allow it.';
+
+  @override
+  String get agentAuthCheckCode =>
+      'Allow it only if the computer shows this code:';
+
+  @override
+  String get agentAuthWrongPassword => 'That password isn\'t right.';
+
+  @override
+  String get agentAuthWrongCode => 'That code isn\'t right, or it has run out.';
+
+  @override
+  String get agentAuthDenied => 'The computer didn\'t let this device in.';
 
   @override
   String get sessionViewOnlyOn =>

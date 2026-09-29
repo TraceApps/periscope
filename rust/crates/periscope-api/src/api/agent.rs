@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use periscope_stream::{Control, StreamUpdate, run_session};
+use periscope_stream::identity::Identity;
+use periscope_stream::{Control, Me, StreamUpdate, run_session};
 use tokio::sync::mpsc::UnboundedSender;
 use periscope_vnc::VncInput;
 use tokio::sync::mpsc::unbounded_channel;
@@ -62,6 +63,42 @@ pub fn set_agent_paused(texture_id: i64, paused: bool) -> Result<(), String> {
     control(texture_id, Control::Paused(paused))
 }
 
+/// A new identity for this device, to keep (it holds a private key: keep it
+/// with the app's secrets) and pass to every [open_agent_session].
+pub fn new_agent_identity() -> Result<String, String> {
+    Identity::generate()
+        .map(|id| id.to_text())
+        .map_err(|e| format!("{e:#}"))
+}
+
+/// Ways in, when the agent asks (see `BridgeEvent::AgentAuth`).
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_pair(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::Pair)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_allow_once(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::Once)
+}
+
+/// The computer's password, and whether to pair this device with it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_password(texture_id: i64, password: String, remember: bool) -> Result<(), String> {
+    control(texture_id, Control::Password { password, remember })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_one_time_code(texture_id: i64, code: String) -> Result<(), String> {
+    control(texture_id, Control::OneTime(code))
+}
+
+/// Whether to go on with a computer that isn't the one remembered.
+#[flutter_rust_bridge::frb(sync)]
+pub fn answer_agent_certificate(texture_id: i64, trust: bool) -> Result<(), String> {
+    control(texture_id, Control::Trust(trust))
+}
+
 fn to_bridge(update: StreamUpdate) -> BridgeEvent {
     match update {
         StreamUpdate::Connecting => BridgeEvent::Connecting,
@@ -95,6 +132,26 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
                 .collect(),
         },
         StreamUpdate::Clipboard(text) => BridgeEvent::Clipboard { text },
+        StreamUpdate::Auth {
+            state,
+            methods,
+            code,
+        } => BridgeEvent::AgentAuth {
+            state,
+            methods,
+            code,
+        },
+        StreamUpdate::Certificate {
+            fingerprint,
+            previous,
+        } => BridgeEvent::Certificate {
+            sha256: fingerprint,
+            subject: "Periscope Agent".to_owned(),
+            issuer: "Periscope Agent".to_owned(),
+            not_after: String::new(),
+            previous: Some(previous),
+        },
+        StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
     }
@@ -103,12 +160,22 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
 /// Opens a session with a machine's Periscope agent, rendering into
 /// `texture_id` and streaming lifecycle events back. Every failure arrives
 /// as an `Error` event, as VNC's do.
+///
+/// `identity` is this device's, from [new_agent_identity] and kept by the
+/// app (pairing lasts as long as it does); `device_name` is what the
+/// computer shows when it asks about this device.
 pub fn open_agent_session(
     request: SessionRequest,
     texture_id: i64,
+    identity: String,
+    device_name: String,
     sink: StreamSink<BridgeEvent>,
 ) -> Result<(), String> {
-    if let Err(message) = start(request, texture_id, sink.clone()) {
+    let me = Me {
+        identity: Identity::from_text(&identity),
+        name: device_name,
+    };
+    if let Err(message) = start(request, texture_id, sink.clone(), me) {
         let _ = sink.add(BridgeEvent::Error { message });
     }
     Ok(())
@@ -118,6 +185,7 @@ fn start(
     request: SessionRequest,
     texture_id: i64,
     sink: StreamSink<BridgeEvent>,
+    me: Me,
 ) -> Result<(), String> {
     if let Some(problem) = super::session::validate_session_request(request.clone()) {
         return Err(problem);
@@ -145,6 +213,7 @@ fn start(
                 rx,
                 control_rx,
                 hardware,
+                me,
             );
             sessions().lock().unwrap().remove(&texture_id);
             controls().lock().unwrap().remove(&texture_id);

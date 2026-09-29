@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../../../l10n/l10n.dart';
+
+/// Where Periscope's agent has got to in letting this device in, as the
+/// session hears it: "ask" with the ways it offers, "wait" while someone at
+/// the computer decides, "wrong" after a wrong password or code. [code] is
+/// the pairing code this device shows, which the computer's must match.
+typedef AgentAuthState = ({String state, List<String> methods, String code});
+
+/// Asking to be let in to a computer running Periscope's agent: pair this
+/// device (someone at the computer allows it once, and it connects on its
+/// own after), be let in just this once, the computer's password, or a
+/// one-time code read off it. The computer decides which are offered.
+///
+/// It follows [auth] as the agent answers, and ends (true) when the person
+/// cancels; the session closes it when the agent lets the device in.
+class AgentAuthDialog extends StatefulWidget {
+  const AgentAuthDialog({
+    required this.host,
+    required this.auth,
+    required this.onPair,
+    required this.onOnce,
+    required this.onPassword,
+    required this.onCode,
+    super.key,
+  });
+
+  final String host;
+  final ValueNotifier<AgentAuthState?> auth;
+  final VoidCallback onPair;
+  final VoidCallback onOnce;
+  final void Function(String password, bool remember) onPassword;
+  final void Function(String code) onCode;
+
+  @override
+  State<AgentAuthDialog> createState() => _AgentAuthDialogState();
+}
+
+enum _Entry { none, password, code }
+
+class _AgentAuthDialogState extends State<AgentAuthDialog> {
+  _Entry _entry = _Entry.none;
+  final TextEditingController _text = TextEditingController();
+  bool _remember = true;
+  bool _sent = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _text.text.trim();
+    if (value.isEmpty) return;
+    setState(() => _sent = true);
+    if (_entry == _Entry.password) {
+      widget.onPassword(_text.text, _remember);
+    } else {
+      widget.onCode(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<AgentAuthState?>(
+      valueListenable: widget.auth,
+      builder: (context, auth, _) {
+        if (auth == null) return const SizedBox.shrink();
+        final wrong = auth.state == 'wrong';
+        // A wrong answer comes back to the field it was typed in.
+        if (wrong && _sent) {
+          _sent = false;
+          _text.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: _text.text.length,
+          );
+        }
+        if (auth.state == 'wait') return _waiting(context, auth.code);
+        if (_entry != _Entry.none) return _entering(context, wrong);
+        return _choices(context, auth.methods);
+      },
+    );
+  }
+
+  Widget _choices(BuildContext context, List<String> methods) {
+    final l = context.l10n;
+    Widget choice(IconData icon, String title, String body, VoidCallback on) =>
+        ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text(body),
+          contentPadding: EdgeInsets.zero,
+          onTap: on,
+        );
+    return AlertDialog(
+      title: Text(l.agentAuthTitle(widget.host)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (methods.contains('pair'))
+              choice(
+                Icons.link_rounded,
+                l.agentAuthPair,
+                l.agentAuthPairBody,
+                widget.onPair,
+              ),
+            if (methods.contains('once'))
+              choice(
+                Icons.touch_app_outlined,
+                l.agentAuthOnce,
+                l.agentAuthOnceBody,
+                widget.onOnce,
+              ),
+            if (methods.contains('password'))
+              choice(
+                Icons.password_rounded,
+                l.agentAuthPassword,
+                l.agentAuthPasswordBody,
+                () => setState(() => _entry = _Entry.password),
+              ),
+            if (methods.contains('code'))
+              choice(
+                Icons.pin_outlined,
+                l.agentAuthCode,
+                l.agentAuthCodeBody,
+                () => setState(() => _entry = _Entry.code),
+              ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.commonCancel),
+        ),
+      ],
+    );
+  }
+
+  Widget _entering(BuildContext context, bool wrong) {
+    final l = context.l10n;
+    final password = _entry == _Entry.password;
+    return AlertDialog(
+      title: Text(password ? l.agentAuthPassword : l.agentAuthCode),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          TextField(
+            controller: _text,
+            autofocus: true,
+            obscureText: password,
+            enabled: !_sent,
+            keyboardType: password
+                ? TextInputType.visiblePassword
+                : TextInputType.number,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: password ? l.agentAuthPassword : l.agentAuthCode,
+              errorText: wrong && !_sent
+                  ? (password ? l.agentAuthWrongPassword : l.agentAuthWrongCode)
+                  : null,
+            ),
+          ),
+          if (password)
+            CheckboxListTile(
+              value: _remember,
+              onChanged: _sent
+                  ? null
+                  : (v) => setState(() => _remember = v ?? true),
+              title: Text(l.agentAuthRemember),
+              subtitle: Text(l.agentAuthRememberBody),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _sent
+              ? null
+              : () => setState(() {
+                  _entry = _Entry.none;
+                  _text.clear();
+                }),
+          child: Text(l.commonBack),
+        ),
+        FilledButton(
+          onPressed: _sent ? null : _submit,
+          child: Text(l.agentAuthConnect),
+        ),
+      ],
+    );
+  }
+
+  Widget _waiting(BuildContext context, String code) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(l.agentAuthTitle(widget.host)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: Tk.s3),
+              Expanded(child: Text(l.agentAuthWaiting)),
+            ],
+          ),
+          const SizedBox(height: Tk.s4),
+          Text(l.agentAuthCheckCode, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: Tk.s2),
+          Text(
+            code,
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              letterSpacing: 2,
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.commonCancel),
+        ),
+      ],
+    );
+  }
+}

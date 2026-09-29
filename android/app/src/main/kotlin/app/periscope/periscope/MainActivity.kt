@@ -206,8 +206,19 @@ class MainActivity : FlutterFragmentActivity() {
         device = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/device")
             .apply {
                 setMethodCallHandler { call, result ->
-                    if (call.method == "hasKeyboard") result.success(hasKeyboard(resources.configuration))
-                    else result.notImplemented()
+                    when (call.method) {
+                        "hasKeyboard" -> result.success(hasKeyboard(resources.configuration))
+                        // What the phone is called in its settings ("Jay's
+                        // Pixel"), else its model, for a computer to show
+                        // when it asks about this device.
+                        "name" -> result.success(
+                            android.provider.Settings.Global.getString(
+                                contentResolver,
+                                android.provider.Settings.Global.DEVICE_NAME,
+                            )?.takeIf { it.isNotBlank() } ?: Build.MODEL,
+                        )
+                        else -> result.notImplemented()
+                    }
                 }
             }
         // The microphone, for a session that sends it to the remote.

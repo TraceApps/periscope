@@ -52,6 +52,21 @@ fn connects_to_a_running_agent() {
     let frames = Arc::new(Count(AtomicUsize::new(0), Default::default()));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
+    // How it asks to be let in, when the agent asks: AUTH=pair, once,
+    // password:<password>, password+:<password> (and pair) or code:<code>.
+    let auth = std::env::var("AUTH").unwrap_or_else(|_| "pair".into());
+    let auth_tx = control_tx.clone();
+    // An identity kept between runs (IDENTITY=path), so pairing lasts.
+    let identity = std::env::var("IDENTITY").ok().map(|path| {
+        std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| periscope_stream::identity::Identity::from_text(&t))
+            .unwrap_or_else(|| {
+                let id = periscope_stream::identity::Identity::generate().unwrap();
+                std::fs::write(&path, id.to_text()).unwrap();
+                id
+            })
+    });
     // RATE=120 says the screen here refreshes that often.
     if let Some(rate) = std::env::var("RATE").ok().and_then(|r| r.parse().ok()) {
         let _ = control_tx.send(periscope_stream::Control::DisplayRate(rate));
@@ -107,11 +122,31 @@ fn connects_to_a_running_agent() {
                 println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
             }
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
+            StreamUpdate::Auth { state, methods, code } => {
+                println!("auth: {state} {methods:?} code {code}");
+                if state == "ask" || state == "wrong" && auth.starts_with("password") {
+                    use periscope_stream::Control;
+                    let c = match auth.split_once(':') {
+                        Some(("password", p)) => Control::Password { password: p.into(), remember: false },
+                        Some(("password+", p)) => Control::Password { password: p.into(), remember: true },
+                        Some(("code", c)) => Control::OneTime(c.into()),
+                        _ if auth == "once" => Control::Once,
+                        _ => Control::Pair,
+                    };
+                    if state == "ask" {
+                        let _ = auth_tx.send(c);
+                    }
+                }
+            }
             u => println!("update: {u:?}"),
         },
         rx,
         control_rx,
         false,
+        periscope_stream::Me {
+            identity,
+            name: "Periscope test".into(),
+        },
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));
     // DUMP=path.ppm keeps the last picture, to look at.

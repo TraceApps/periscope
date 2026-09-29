@@ -20,14 +20,15 @@ pub struct Peer {
 }
 
 impl Peer {
-    /// A peer on a fresh UDP port of [ip].
-    pub fn new(ip: &str) -> Result<Self> {
+    /// A peer on a fresh UDP port of [ip], known by [identity] (a new one
+    /// each time without).
+    pub fn new(ip: &str, identity: Option<&crate::identity::Identity>) -> Result<Self> {
         let socket = UdpSocket::bind(format!("{ip}:0"))?;
         // Room for a keyframe's worth of packets while nobody's reading.
         let sock = socket2::SockRef::from(&socket);
         let _ = sock.set_recv_buffer_size(4 << 20);
         let _ = sock.set_send_buffer_size(4 << 20);
-        let mut rtc = Rtc::builder()
+        let mut config = Rtc::builder()
             // A frame waits for a missing packet among up to this many
             // behind it. str0m's 30 is smaller than a 1080p keyframe, so
             // every keyframe counted as a loss, was asked for again, and
@@ -37,8 +38,11 @@ impl Peer {
             // on a home network, where str0m's 2 s froze the picture.
             .set_reordering_timeout_video(Some(Duration::from_millis(150)))
             // Room for a whole keyframe and its resends.
-            .set_send_buffer_video(3000)
-            .build(Instant::now());
+            .set_send_buffer_video(3000);
+        if let Some(id) = identity {
+            config = config.set_dtls_cert(id.0.clone());
+        }
+        let mut rtc = config.build(Instant::now());
         rtc.add_local_candidate(Candidate::host(socket.local_addr()?, "udp")?)
             .ok_or_else(|| anyhow::anyhow!("candidate refused"))?;
         Ok(Self {
@@ -55,6 +59,9 @@ impl Peer {
     /// the events that came out.
     pub fn run_until(&mut self, deadline: Instant) -> Result<Vec<Event>> {
         let mut events = Vec::new();
+        // Packets already here are taken in even when there's no time to
+        // wait, or a peer given none would never hear anything.
+        let mut drained = false;
         loop {
             let timeout = match self.rtc.poll_output()? {
                 Output::Timeout(t) => t,
@@ -70,6 +77,12 @@ impl Peer {
             };
             let now = Instant::now();
             if now >= deadline {
+                if !drained {
+                    drained = true;
+                    if self.take_waiting()? {
+                        continue;
+                    }
+                }
                 return Ok(events);
             }
             let wait = timeout.min(deadline).saturating_duration_since(now);
@@ -101,5 +114,39 @@ impl Peer {
             };
             self.rtc.handle_input(input)?;
         }
+    }
+
+    /// Hands str0m whatever has arrived, without waiting; whether there
+    /// was anything.
+    fn take_waiting(&mut self) -> Result<bool> {
+        self.socket.set_nonblocking(true)?;
+        let mut any = false;
+        let result = loop {
+            self.buf.resize(2000, 0);
+            match self.socket.recv_from(&mut self.buf) {
+                Ok((n, source)) => {
+                    any = true;
+                    self.received += 1;
+                    self.buf.truncate(n);
+                    let destination = self.socket.local_addr()?;
+                    let input = Input::Receive(
+                        Instant::now(),
+                        Receive {
+                            proto: Protocol::Udp,
+                            source,
+                            destination,
+                            contents: self.buf.as_slice().try_into()?,
+                        },
+                    );
+                    if let Err(e) = self.rtc.handle_input(input) {
+                        break Err(e.into());
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::WouldBlock => break Ok(any),
+                Err(e) => break Err(e.into()),
+            }
+        };
+        self.socket.set_nonblocking(false)?;
+        result
     }
 }

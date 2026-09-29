@@ -218,6 +218,21 @@ sealed class BridgeEvent with _$BridgeEvent {
     /// What was pinned before; `None` on first contact.
     String? previous,
   }) = BridgeEvent_Certificate;
+
+  /// Periscope's agent, letting this device in: "ask" with the ways it
+  /// offers (pair, once, password, code), "wait" while someone at the
+  /// computer decides, "wrong" after a wrong password or code, "ok" once
+  /// in. `code` is the pairing code to compare with the computer's.
+  const factory BridgeEvent.agentAuth({
+    required String state,
+    required List<String> methods,
+    required String code,
+  }) = BridgeEvent_AgentAuth;
+
+  /// The agent let this device in and is known by this fingerprint: pin
+  /// it, so another computer answering there later is noticed.
+  const factory BridgeEvent.agentTrusted({required String sha256}) =
+      BridgeEvent_AgentTrusted;
 }
 
 /// One remote monitor, in desktop pixels.
