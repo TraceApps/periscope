@@ -27,11 +27,12 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             kbps,
             width,
             height,
+            decoder,
         } => BridgeEvent::Stats {
             fps,
             kbps,
             rtt_ms: None,
-            codec: Some("H.264".to_owned()),
+            codec: Some(decoder),
             width,
             height,
         },

@@ -23,7 +23,7 @@ use periscope_rdp::h264::AnyFramingDecoder;
 use periscope_vnc::VncInput;
 use str0m::change::SdpAnswer;
 use str0m::channel::ChannelId;
-use str0m::media::{Direction, MediaKind};
+use str0m::media::{Direction, KeyframeRequestKind, MediaKind};
 use str0m::{Event, IceConnectionState};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::error::TryRecvError;
@@ -37,8 +37,15 @@ pub enum StreamUpdate {
     Resized { width: u16, height: u16 },
     /// What the pointer looks like: an ordinary arrow until the agent says.
     Cursor(periscope_core::CursorUpdate),
-    /// Once a second: frames shown, bitrate, and the picture's size.
-    Stats { fps: f32, kbps: u32, width: u16, height: u16 },
+    /// Once a second: frames shown, bitrate, the picture's size, and how
+    /// it's being decoded ("H.264, hardware, 4 ms").
+    Stats {
+        fps: f32,
+        kbps: u32,
+        width: u16,
+        height: u16,
+        decoder: String,
+    },
     Disconnected(Option<String>),
     Error(String),
 }
@@ -113,6 +120,10 @@ fn session(
     let mut reached: Vec<String> = Vec::new();
     // For the once-a-second stats.
     let (mut frames, mut bytes, mut since) = (0u32, 0u64, Instant::now());
+    let mut decode_time = Duration::ZERO;
+    // A lost packet breaks every picture after it until the next keyframe;
+    // one is asked for at once, but not more than a few times a second.
+    let mut asked_keyframe: Option<Instant> = None;
 
     loop {
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
@@ -135,7 +146,17 @@ fn session(
                     }
                 }
                 Event::MediaData(m) => {
-                    let Some((rgba, w, h)) = decoder.decode_rgba(&m.data) else { continue };
+                    let decode_start = Instant::now();
+                    let decoded = decoder.decode_rgba(&m.data);
+                    decode_time += decode_start.elapsed();
+                    if (!m.contiguous || decoded.is_none())
+                        && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
+                        && let Some(mut writer) = peer.rtc.writer(m.mid)
+                    {
+                        let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
+                        asked_keyframe = Some(Instant::now());
+                    }
+                    let Some((rgba, w, h)) = decoded else { continue };
                     // The agent's size, or the picture's until it says.
                     let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
                     if shown != Some((sw, sh)) {
@@ -165,14 +186,20 @@ fn session(
         if since.elapsed() >= Duration::from_secs(1) {
             let secs = since.elapsed().as_secs_f32();
             if let Some((w, h)) = shown {
+                let per_frame = decode_time.as_secs_f32() * 1000.0 / frames.max(1) as f32;
                 on_update(StreamUpdate::Stats {
                     fps: frames as f32 / secs,
                     kbps: (bytes as f32 * 8.0 / 1000.0 / secs) as u32,
                     width: w as u16,
                     height: h as u16,
+                    decoder: format!(
+                        "H.264, {}, {per_frame:.0} ms",
+                        if decoder.on_hardware() { "hardware" } else { "software" }
+                    ),
                 });
             }
             (frames, bytes, since) = (0, 0, Instant::now());
+            decode_time = Duration::ZERO;
         }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {
             bail!(
