@@ -48,10 +48,14 @@ fn connects_to_a_running_agent() {
     let frames = Arc::new(Count(AtomicUsize::new(0)));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
-    // Monitor 1 after a couple of seconds, if there's more than one.
+    // Monitor 1 after a couple of seconds, then all of them again.
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(3));
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        println!("-> monitor 1");
         let _ = control_tx.send(periscope_stream::Control::ShowMonitor(Some(0)));
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        println!("-> all monitors");
+        let _ = control_tx.send(periscope_stream::Control::ShowMonitor(None));
     });
     // Ends the session after a few seconds by closing the input.
     std::thread::spawn(move || {
@@ -65,7 +69,7 @@ fn connects_to_a_running_agent() {
             StreamUpdate::Cursor(periscope_core::CursorUpdate::Shape(s)) => {
                 println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
             }
-            StreamUpdate::Stats { .. } => {}
+            StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
             u => println!("update: {u:?}"),
         },
         rx,

@@ -263,8 +263,8 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     Ok(o) => Encoded {
                         data: o.packets.concat(),
                         captured: f.captured,
-                        width: f.width,
-                        height: f.height,
+                        width: enc.output_size().0,
+                        height: enc.output_size().1,
                         keyframe,
                         took: start.elapsed(),
                     },

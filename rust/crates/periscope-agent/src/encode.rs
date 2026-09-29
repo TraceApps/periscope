@@ -30,6 +30,24 @@ pub struct Encoder {
     src_frame: *mut AVFrame,
     pkt: *mut AVPacket,
     width: u32,
+    /// What it encodes to: the input, or smaller to fit [MAX_OUTPUT].
+    out: (u32, u32),
+}
+
+/// The largest picture sent, each way. Every monitor at once (3840×1080
+/// for two side by side) is scaled to fit, about one 1080p screen's worth
+/// of pixels, which a phone decodes as fast as frames come; one monitor
+/// shows at its own size.
+pub const MAX_OUTPUT: (u32, u32) = (2560, 1440);
+
+/// [width] × [height] scaled down, keeping its shape, to fit [max]; even,
+/// as the encoder's 4:2:0 color needs.
+pub fn fit(width: u32, height: u32, max: (u32, u32)) -> (u32, u32) {
+    let scale = (f64::from(max.0) / f64::from(width))
+        .min(f64::from(max.1) / f64::from(height))
+        .min(1.0);
+    let even = |v: f64| ((v.round() as u32) & !1).max(2);
+    (even(f64::from(width) * scale), even(f64::from(height) * scale))
 }
 
 // The FFmpeg objects are used from one thread at a time.
@@ -59,6 +77,7 @@ impl Encoder {
         bitrate: i64,
         profile: &str,
     ) -> Result<Self> {
+        let (ow, oh) = fit(width, height, MAX_OUTPUT);
         unsafe {
             let mut hw_device = ptr::null_mut();
             let node = CString::new("/dev/dri/renderD128")?;
@@ -79,8 +98,8 @@ impl Encoder {
                 bail!("FFmpeg has no h264_vaapi encoder");
             }
             let ctx = avcodec_alloc_context3(codec);
-            (*ctx).width = width as i32;
-            (*ctx).height = height as i32;
+            (*ctx).width = ow as i32;
+            (*ctx).height = oh as i32;
             (*ctx).time_base = AVRational { num: 1, den: fps };
             (*ctx).framerate = AVRational { num: fps, den: 1 };
             (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_VAAPI;
@@ -100,8 +119,8 @@ impl Encoder {
             let frames = (*hw_frames).data as *mut AVHWFramesContext;
             (*frames).format = AVPixelFormat::AV_PIX_FMT_VAAPI;
             (*frames).sw_format = AVPixelFormat::AV_PIX_FMT_NV12;
-            (*frames).width = width as i32;
-            (*frames).height = height as i32;
+            (*frames).width = ow as i32;
+            (*frames).height = oh as i32;
             (*frames).initial_pool_size = 8;
             check(av_hwframe_ctx_init(hw_frames), "set up VAAPI frames")?;
             (*ctx).hw_frames_ctx = av_buffer_ref(hw_frames);
@@ -131,10 +150,19 @@ impl Encoder {
                 ("srcw", width as i64),
                 ("srch", height as i64),
                 ("src_format", AVPixelFormat::AV_PIX_FMT_BGRA as i64),
-                ("dstw", width as i64),
-                ("dsth", height as i64),
+                ("dstw", ow as i64),
+                ("dsth", oh as i64),
                 ("dst_format", AVPixelFormat::AV_PIX_FMT_NV12 as i64),
-                ("sws_flags", SwsFlags::SWS_POINT as i64),
+                // Sharp when the size stays, and averaged when scaled down so
+                // text doesn't shimmer.
+                (
+                    "sws_flags",
+                    if (ow, oh) == (width, height) {
+                        SwsFlags::SWS_POINT as i64
+                    } else {
+                        SwsFlags::SWS_AREA as i64
+                    },
+                ),
                 ("threads", threads as i64),
             ] {
                 let k = CString::new(k)?;
@@ -149,8 +177,8 @@ impl Encoder {
             )?;
             let sw_frame = av_frame_alloc();
             (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
-            (*sw_frame).width = width as i32;
-            (*sw_frame).height = height as i32;
+            (*sw_frame).width = ow as i32;
+            (*sw_frame).height = oh as i32;
             check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
 
             let src_frame = av_frame_alloc();
@@ -167,8 +195,14 @@ impl Encoder {
                 src_frame,
                 pkt: av_packet_alloc(),
                 width,
+                out: (ow, oh),
             })
         }
+    }
+
+    /// The size of the pictures it makes.
+    pub fn output_size(&self) -> (u32, u32) {
+        self.out
     }
 
     /// Encodes one BGRA frame, [width] × [height], 4 bytes a pixel, rows
@@ -277,5 +311,17 @@ pub fn test_pattern(bgra: &mut [u8], width: u32, height: u32, frame: usize) {
             let i = (y * w + x) * 4;
             bgra[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn big_pictures_are_scaled_to_fit() {
+        assert_eq!(fit(1920, 1080, MAX_OUTPUT), (1920, 1080));
+        assert_eq!(fit(3840, 1080, MAX_OUTPUT), (2560, 720));
+        assert_eq!(fit(3840, 2160, MAX_OUTPUT), (2560, 1440));
     }
 }
