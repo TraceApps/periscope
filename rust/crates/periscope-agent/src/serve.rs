@@ -96,6 +96,8 @@ struct Viewer {
     cursor_sent: u64,
     /// Whether it's been told the monitors.
     monitors_sent: bool,
+    /// The last keyframe sent: requests coming quicker are folded into one.
+    last_keyframe: Option<Instant>,
     connected: bool,
     keyframe: bool,
 }
@@ -186,7 +188,29 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
         .collect()
 }
 
+/// What the agent did in the last second, for its log.
+struct Tally {
+    since: Instant,
+    frames: u32,
+    keyframes: u32,
+    bytes: usize,
+    encode: Duration,
+}
+
+impl Default for Tally {
+    fn default() -> Self {
+        Self {
+            since: Instant::now(),
+            frames: 0,
+            keyframes: 0,
+            bytes: 0,
+            encode: Duration::ZERO,
+        }
+    }
+}
+
 fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
+    let mut tally = Tally::default();
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = cap.input.clone();
     let mut source = Source::default();
     let mut view = View::All;
@@ -220,6 +244,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 told: None,
                 cursor_sent: 0,
                 monitors_sent: false,
+                last_keyframe: None,
                 connected: false,
                 keyframe: true,
             });
@@ -263,7 +288,12 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                     v.connected = true;
                     v.keyframe = true;
                 }
-                Event::KeyframeRequest(_) => v.keyframe = true,
+                Event::KeyframeRequest(_) => {
+                    // At most two a second, however often it's asked.
+                    if v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
+                        v.keyframe = true;
+                    }
+                }
                 Event::ChannelOpen(id, _) => {
                     v.channel = Some(id);
                     v.told = None;
@@ -273,7 +303,9 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for ev in text.lines().filter_map(input::parse) {
-                        if let InputEvent::ShowMonitor(n) = ev {
+                        if let InputEvent::ViewerStats(stats) = &ev {
+                            eprintln!("viewer says: {stats}");
+                        } else if let InputEvent::ShowMonitor(n) = ev {
                             view = match n {
                                 Some(i) if usize::from(i) < cap.monitors.len() => {
                                     View::One(usize::from(i))
@@ -346,9 +378,30 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             v.told = Some((f.width, f.height));
         }
         let (enc, _, _) = encoder.as_mut().unwrap();
+        let encode_start = Instant::now();
         let out = enc.encode_bgra_strided(&f.data, f.stride, pts, v.keyframe)?;
         pts += 1;
+        if v.keyframe {
+            v.last_keyframe = Some(Instant::now());
+            tally.keyframes += 1;
+        }
         v.keyframe = false;
+        tally.frames += 1;
+        tally.encode += encode_start.elapsed();
+        tally.bytes += out.bytes;
+        if tally.since.elapsed() >= Duration::from_secs(1) && std::env::var_os("AGENT_DEBUG").is_some() {
+            let secs = tally.since.elapsed().as_secs_f64();
+            eprintln!(
+                "agent: {:.0} fps {}x{}, encode {:.1} ms, {} keyframes, {:.0} kbit/s",
+                f64::from(tally.frames) / secs,
+                f.width,
+                f.height,
+                tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),
+                tally.keyframes,
+                tally.bytes as f64 * 8.0 / 1e3 / secs,
+            );
+            tally = Tally::default();
+        }
         let data: Vec<u8> = out.packets.concat();
         let captured = f.captured;
         last = Some(f);

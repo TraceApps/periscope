@@ -403,7 +403,7 @@ pub fn start_remote() -> Result<Capture> {
                         .await
                 }
                 // The streaming loop's to handle, not the desktop's.
-                InputEvent::ShowMonitor(_) => continue,
+                InputEvent::ShowMonitor(_) | InputEvent::ViewerStats(_) => continue,
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");

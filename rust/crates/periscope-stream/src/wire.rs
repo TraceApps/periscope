@@ -7,7 +7,8 @@
 //! right positive), `k Code 1|0` (a key by a browser's KeyboardEvent.code),
 //! `e n 1|0` (a key by Linux's evdev code, for native clients), `y n 1|0`
 //! (a character by its X11 keysym, for what a phone's keyboard types), `o n`
-//! (show monitor n, from 0; `o -1` for every monitor at once).
+//! (show monitor n, from 0; `o -1` for every monitor at once), `t …` (the
+//! viewer's own numbers once a second, for the agent's log).
 //!
 //! The pointer isn't in the picture: a viewer draws its own where it
 //! points, with no wait for a frame, as it does for RDP and VNC. Its image
@@ -21,7 +22,7 @@
 //! left to right, where they sit in the every-monitor picture).
 
 /// One thing the viewer did.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum InputEvent {
     /// Pointer moved to x, y, each 0 to 1 across the screen.
     Move { x: f64, y: f64 },
@@ -35,12 +36,17 @@ pub enum InputEvent {
     Keysym { sym: i32, down: bool },
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
+    /// How it's going at the viewer's end, for the agent's log.
+    ViewerStats(String),
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
     let mut parts = msg.split_ascii_whitespace();
     let kind = parts.next()?;
     let a = parts.next()?;
+    if kind == "t" {
+        return Some(InputEvent::ViewerStats(msg.get(2..)?.to_owned()));
+    }
     if kind == "o" {
         let n: i32 = a.parse().ok()?;
         return Some(InputEvent::ShowMonitor(u16::try_from(n).ok()));

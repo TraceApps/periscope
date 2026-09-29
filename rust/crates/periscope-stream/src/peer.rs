@@ -23,7 +23,18 @@ impl Peer {
     /// A peer on a fresh UDP port of [ip].
     pub fn new(ip: &str) -> Result<Self> {
         let socket = UdpSocket::bind(format!("{ip}:0"))?;
-        let mut rtc = Rtc::builder().build(Instant::now());
+        let mut rtc = Rtc::builder()
+            // A frame waits for a missing packet among up to this many
+            // behind it. str0m's 30 is smaller than a 1080p keyframe, so
+            // every keyframe counted as a loss, was asked for again, and
+            // counted as a loss again.
+            .set_reordering_size_video(2000)
+            // And for no longer than this: time enough for a resend or two
+            // on a home network, where str0m's 2 s froze the picture.
+            .set_reordering_timeout_video(Some(Duration::from_millis(150)))
+            // Room for a whole keyframe and its resends.
+            .set_send_buffer_video(3000)
+            .build(Instant::now());
         rtc.add_local_candidate(Candidate::host(socket.local_addr()?, "udp")?)
             .ok_or_else(|| anyhow::anyhow!("candidate refused"))?;
         Ok(Self {

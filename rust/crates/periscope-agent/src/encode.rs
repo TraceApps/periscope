@@ -90,10 +90,10 @@ impl Encoder {
             // than held back.
             (*ctx).rc_buffer_size = (bitrate / fps as i64 * 2) as i32;
             (*ctx).max_b_frames = 0;
-            // Long, since keyframes are the big, slow ones: one at the start
-            // and whenever a viewer asks after a loss, and every few seconds
-            // in case the asking is lost too.
-            (*ctx).gop_size = fps * 5;
+            // Long: keyframes are the big ones, and with the tight rate
+            // control latency needs, each is blurry or starves the frames
+            // after it. One at the start and when a viewer asks after a loss.
+            (*ctx).gop_size = fps * 60;
             (*ctx).flags |= AV_CODEC_FLAG_LOW_DELAY as i32;
 
             let hw_frames = av_hwframe_ctx_alloc(hw_device);

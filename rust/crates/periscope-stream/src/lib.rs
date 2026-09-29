@@ -135,6 +135,9 @@ fn session(
     // A lost packet breaks every picture after it until the next keyframe;
     // one is asked for at once, but not more than a few times a second.
     let mut asked_keyframe: Option<Instant> = None;
+    // Pictures that wouldn't decode in a row, gaps and keyframes asked for
+    // in the last second: the numbers told to the agent.
+    let (mut failed_in_a_row, mut gaps, mut asked) = (0u32, 0u32, 0u32);
 
     loop {
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
@@ -166,12 +169,19 @@ fn session(
                     let decode_start = Instant::now();
                     let decoded = decoder.decode_rgba(&m.data);
                     decode_time += decode_start.elapsed();
-                    if (!m.contiguous || decoded.is_none())
+                    if !m.contiguous {
+                        gaps += 1;
+                    }
+                    failed_in_a_row = if decoded.is_some() { 0 } else { failed_in_a_row + 1 };
+                    // A gap in the stream, or several pictures in a row that
+                    // wouldn't decode (one alone can be the decoder settling).
+                    if (!m.contiguous || failed_in_a_row >= 3)
                         && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
                         && let Some(mut writer) = peer.rtc.writer(m.mid)
                     {
                         let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
                         asked_keyframe = Some(Instant::now());
+                        asked += 1;
                     }
                     let Some((rgba, w, h)) = decoded else { continue };
                     // The agent's size, or the picture's until it says.
@@ -204,15 +214,27 @@ fn session(
             let secs = since.elapsed().as_secs_f32();
             if let Some((w, h)) = shown {
                 let per_frame = decode_time.as_secs_f32() * 1000.0 / frames.max(1) as f32;
+                let hardware = if decoder.on_hardware() { "hardware" } else { "software" };
+                if let Some(id) = channel
+                    && let Some(mut ch) = peer.rtc.channel(id)
+                {
+                    let _ = ch.write(
+                        false,
+                        format!(
+                            "t {:.0} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {} kbit/s",
+                            frames as f32 / secs,
+                            (bytes as f32 * 8.0 / 1000.0 / secs) as u32
+                        )
+                        .as_bytes(),
+                    );
+                }
+                (gaps, asked) = (0, 0);
                 on_update(StreamUpdate::Stats {
                     fps: frames as f32 / secs,
                     kbps: (bytes as f32 * 8.0 / 1000.0 / secs) as u32,
                     width: w as u16,
                     height: h as u16,
-                    decoder: format!(
-                        "H.264, {}, {per_frame:.0} ms",
-                        if decoder.on_hardware() { "hardware" } else { "software" }
-                    ),
+                    decoder: format!("H.264, {hardware}, {per_frame:.0} ms"),
                 });
             }
             (frames, bytes, since) = (0, 0, Instant::now());
