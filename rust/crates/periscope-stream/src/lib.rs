@@ -14,7 +14,7 @@ pub mod wire;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -124,7 +124,12 @@ fn session(
     // drained: a phone that decodes in 15 ms while packets arrive would
     // otherwise overflow its receive buffer and lose them.
     let shared = Arc::new(Shared::default());
-    let (jobs, updates) = spawn_decoder(sink, shared.clone(), hardware_decode)?;
+    let (mut jobs, mut updates) = spawn_decoder(sink.clone(), shared.clone(), hardware_decode)?;
+    // Jobs handed to the decoder, and when it last finished one: a decoder
+    // that stops finishing them (a hardware one can hang) is replaced.
+    let (mut queued, mut last_done, mut progress) = (0u64, 0u64, Instant::now());
+    // The agent's size, for a replacement decoder.
+    let mut screen: Option<(u32, u32)> = None;
     let mut channel: Option<ChannelId> = None;
     let mut connected = false;
     let mut pointer = Pointer::default();
@@ -134,8 +139,10 @@ fn session(
     // For the once-a-second stats.
     let (mut bytes, mut since) = (0u64, Instant::now());
     // A lost packet breaks every picture after it until the next keyframe;
-    // one is asked for at once, but not more than a few times a second.
+    // one is asked for at once, but not more than a few times a second; one
+    // held back by that is still asked for once the wait is over.
     let mut asked_keyframe: Option<Instant> = None;
+    let mut owe_keyframe = false;
     // Gaps, keyframes asked for and pictures skipped in the last second:
     // the numbers told to the agent.
     let (mut gaps, mut asked, mut skipped) = (0u32, 0u32, 0u32);
@@ -143,7 +150,9 @@ fn session(
     let mut skipping = false;
 
     loop {
-        let mut want_keyframe = shared.want_keyframe.swap(false, Ordering::Relaxed);
+        if shared.want_keyframe.swap(false, Ordering::Relaxed) {
+            owe_keyframe = true;
+        }
         let mut media_mid = None;
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
             if let Event::IceConnectionStateChange(state) = &e {
@@ -162,6 +171,8 @@ fn session(
                     for msg in text.lines().filter_map(wire::parse_agent) {
                         match msg {
                             wire::AgentMessage::ScreenSize { width, height } => {
+                                screen = Some((width, height));
+                                queued += 1;
                                 let _ = jobs.send(Job::Screen(width, height));
                             }
                             wire::AgentMessage::Monitors(list) => {
@@ -175,7 +186,7 @@ fn session(
                     bytes += m.data.len() as u64;
                     if !m.contiguous {
                         gaps += 1;
-                        want_keyframe = true;
+                        owe_keyframe = true;
                     }
                     if skipping && !is_keyframe(&m.data) {
                         skipped += 1;
@@ -183,13 +194,13 @@ fn session(
                     }
                     skipping = false;
                     match jobs.try_send(Job::Frame(m.data)) {
-                        Ok(()) => {}
+                        Ok(()) => queued += 1,
                         // The decoder is behind: skip ahead to a keyframe
                         // rather than fall further behind.
                         Err(TrySendError::Full(_)) => {
                             skipping = true;
                             skipped += 1;
-                            want_keyframe = true;
+                            owe_keyframe = true;
                         }
                         Err(TrySendError::Disconnected(_)) => bail!("the decoder stopped"),
                     }
@@ -200,13 +211,35 @@ fn session(
                 _ => {}
             }
         }
-        if want_keyframe
+        // Skipping ahead and the keyframe asked for hasn't come (lost, or
+        // the agent missed the ask): ask again.
+        if skipping && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
+            owe_keyframe = true;
+        }
+        // The decoder has work and hasn't finished any for a while: it's
+        // stuck. A fresh one takes over from the next keyframe.
+        let done = shared.done.load(Ordering::Relaxed);
+        if done != last_done || queued == done {
+            (last_done, progress) = (done, Instant::now());
+        } else if progress.elapsed() > DECODER_STALL {
+            shared.generation.fetch_add(1, Ordering::Relaxed);
+            (jobs, updates) = spawn_decoder(sink.clone(), shared.clone(), hardware_decode)?;
+            (queued, last_done, progress) = (done, done, Instant::now());
+            if let Some((w, h)) = screen {
+                queued += 1;
+                let _ = jobs.send(Job::Screen(w, h));
+            }
+            skipping = true;
+            owe_keyframe = true;
+        }
+        if owe_keyframe
             && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
             && let Some(mid) = media_mid.or(shared.mid())
             && let Some(mut writer) = peer.rtc.writer(mid)
         {
             let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
             asked_keyframe = Some(Instant::now());
+            owe_keyframe = false;
             asked += 1;
         }
         if let Some(mid) = media_mid {
@@ -298,6 +331,10 @@ struct Shared {
     /// The decoder couldn't make pictures of several in a row.
     want_keyframe: AtomicBool,
     mid: Mutex<Option<Mid>>,
+    /// Jobs the decoder has finished, pictures or not.
+    done: AtomicU64,
+    /// Which decoder is current: one that was replaced stops.
+    generation: AtomicU64,
 }
 
 impl Shared {
@@ -324,6 +361,9 @@ impl Shared {
 /// How many pictures may wait for the decoder before it's behind.
 const DECODE_QUEUE: usize = 4;
 
+/// How long a decoder with work may go without finishing any.
+const DECODER_STALL: Duration = Duration::from_secs(2);
+
 /// Starts the decoding thread: pictures go in, and it draws them into
 /// [sink] and says what the app needs to hear.
 fn spawn_decoder(
@@ -332,6 +372,7 @@ fn spawn_decoder(
     hardware_decode: bool,
 ) -> Result<(SyncSender<Job>, Receiver<StreamUpdate>)> {
     let (jobs_tx, jobs) = sync_channel::<Job>(DECODE_QUEUE);
+    let generation = shared.generation.load(Ordering::Relaxed);
     let (updates, updates_rx) = channel::<StreamUpdate>();
     std::thread::Builder::new()
         .name("periscope-decode".into())
@@ -348,15 +389,24 @@ fn spawn_decoder(
             let mut failed_in_a_row = 0u32;
             // Ends when the network loop drops its sender.
             while let Ok(job) = jobs.recv() {
+                if shared.generation.load(Ordering::Relaxed) != generation {
+                    return;
+                }
                 let data = match job {
                     Job::Screen(w, h) => {
                         screen = Some((w, h));
+                        shared.done.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
                     Job::Frame(data) => data,
                 };
                 let start = Instant::now();
                 let decoded = decoder.decode_rgba(&data);
+                if shared.generation.load(Ordering::Relaxed) != generation {
+                    // Replaced while stuck in there: its picture is stale.
+                    return;
+                }
+                shared.done.fetch_add(1, Ordering::Relaxed);
                 {
                     let mut s = shared.stats.lock().unwrap();
                     s.1 += start.elapsed();

@@ -99,6 +99,9 @@ struct Viewer {
     monitors_sent: bool,
     /// The last keyframe sent: requests coming quicker are folded into one.
     last_keyframe: Option<Instant>,
+    /// Asked for too soon after the last: sent once the wait is over, never
+    /// dropped (a viewer skipping ahead waits for it).
+    keyframe_owed: bool,
     connected: bool,
     keyframe: bool,
 }
@@ -368,6 +371,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 cursor_sent: 0,
                 monitors_sent: false,
                 last_keyframe: None,
+                keyframe_owed: false,
                 connected: false,
                 keyframe: true,
             });
@@ -413,9 +417,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 }
                 Event::KeyframeRequest(_) => {
                     // At most two a second, however often it's asked.
-                    if v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
-                        v.keyframe = true;
-                    }
+                    v.keyframe_owed = true;
                 }
                 Event::ChannelOpen(id, _) => {
                     v.channel = Some(id);
@@ -476,6 +478,12 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             v.cursor_sent = count;
         }
 
+        if v.keyframe_owed
+            && v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500))
+        {
+            v.keyframe = true;
+            v.keyframe_owed = false;
+        }
         // The newest frame; with a keyframe owed and a still screen, the
         // last one again, so a new viewer isn't left looking at nothing.
         let frame = match source.next(&cap, view, Duration::from_millis(1)) {
@@ -489,6 +497,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             encoding.submit(f.clone(), v.keyframe);
             if v.keyframe {
                 v.last_keyframe = Some(Instant::now());
+                v.keyframe_owed = false;
             }
             v.keyframe = false;
             last = Some(f);
