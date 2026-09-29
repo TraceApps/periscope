@@ -14,3 +14,4 @@ str0m = { version = "0.24", default-features = false, features = ["rust-crypto"]
 ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast"] }
 pipewire = "0.10"
 tokio = { version = "1", features = ["rt", "macros"] }
+tiny_http = "0.12"

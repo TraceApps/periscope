@@ -6,6 +6,7 @@ mod capture;
 mod decode;
 mod encode;
 mod peer;
+mod serve;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -40,6 +41,10 @@ fn main() -> Result<()> {
             let (w, h) = (first.width, first.height);
             println!("screen {w}x{h}: move something on it (a video, a window) for the next 20 s");
             bench_stream(w, h, 600, Some(cap.latest.clone()))?;
+        }
+        Some("serve") => {
+            let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
+            serve::run(port, 15_000_000)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }

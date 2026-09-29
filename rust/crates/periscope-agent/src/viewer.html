@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Periscope Viewer</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; color: #e6edf3;
+    font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    background: #000; }
+  #stats { position: fixed; left: 8px; top: 8px; padding: 6px 10px; border-radius: 8px;
+    background: rgba(13, 17, 23, 0.72); font-variant-numeric: tabular-nums;
+    white-space: pre; pointer-events: none; }
+  #hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center;
+    color: #8b949e; pointer-events: none; }
+</style>
+</head>
+<body>
+<video id="video" autoplay muted playsinline></video>
+<div id="stats">Connecting…</div>
+<div id="hint">Tap for full screen</div>
+<script>
+const video = document.getElementById('video');
+const stats = document.getElementById('stats');
+const hint = document.getElementById('hint');
+
+document.body.addEventListener('click', () => {
+  hint.remove();
+  document.documentElement.requestFullscreen?.().catch(() => {});
+});
+
+async function connect() {
+  const pc = new RTCPeerConnection();
+  const tr = pc.addTransceiver('video', { direction: 'recvonly' });
+  // H.264 first, since that's what the agent sends.
+  const caps = RTCRtpReceiver.getCapabilities('video');
+  if (caps && tr.setCodecPreferences) {
+    const h264 = caps.codecs.filter(c => c.mimeType === 'video/H264');
+    const rest = caps.codecs.filter(c => c.mimeType !== 'video/H264');
+    tr.setCodecPreferences([...h264, ...rest]);
+  }
+  // Show each frame as soon as it's decoded, with no buffer to smooth it.
+  if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = 0;
+  if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = 0;
+
+  pc.ontrack = e => { video.srcObject = new MediaStream([e.track]); };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(done => {
+    if (pc.iceGatheringState === 'complete') return done();
+    pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
+    setTimeout(done, 1500);
+  });
+  const res = await fetch('/offer', { method: 'POST', body: pc.localDescription.sdp });
+  if (!res.ok) throw new Error(await res.text());
+  await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') stats.textContent = 'Connection failed';
+  };
+  let prev = null;
+  setInterval(async () => {
+    const report = await pc.getStats();
+    report.forEach(s => {
+      if (s.type !== 'inbound-rtp' || s.kind !== 'video') return;
+      const p = prev; prev = s;
+      if (!p) return;
+      const dFrames = s.framesDecoded - p.framesDecoded;
+      const decode = dFrames ? (s.totalDecodeTime - p.totalDecodeTime) / dFrames * 1000 : 0;
+      const dEmit = s.jitterBufferEmittedCount - p.jitterBufferEmittedCount;
+      const jitter = dEmit ? (s.jitterBufferDelay - p.jitterBufferDelay) / dEmit * 1000 : 0;
+      const mbps = (s.bytesReceived - p.bytesReceived) * 8 / 1e6;
+      let codec = '';
+      report.forEach(c => { if (c.id === s.codecId) codec = c.mimeType.split('/')[1]; });
+      stats.textContent =
+        `${s.frameWidth || 0}×${s.frameHeight || 0} ${codec}  ${(s.framesPerSecond || 0).toFixed(0)} fps  ` +
+        `${mbps.toFixed(1)} Mbit/s\n` +
+        `decode ${decode.toFixed(1)} ms  buffer ${jitter.toFixed(1)} ms  lost ${s.packetsLost}`;
+    });
+  }, 1000);
+}
+
+connect().catch(e => { stats.textContent = 'Couldn\'t connect: ' + e.message; });
+</script>
+</body>
+</html>

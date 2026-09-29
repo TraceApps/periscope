@@ -1,0 +1,200 @@
+//! The screen, streamed to a browser: the agent serves a small page, the
+//! browser offers a WebRTC connection through it, and frames go straight
+//! from the encoder to the browser's own decoder. One viewer at a time; a
+//! new one takes over. For judging the feel on a phone, and the start of
+//! the web client.
+
+use std::net::UdpSocket;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result};
+use str0m::change::SdpOffer;
+use str0m::format::Codec;
+use str0m::media::{MediaKind, MediaTime, Mid};
+use str0m::{Event, IceConnectionState, Input};
+
+use crate::capture::{self, Frame};
+use crate::encode::Encoder;
+use crate::peer::Peer;
+
+const PAGE: &str = include_str!("viewer.html");
+
+/// This machine's address on the network, as others would reach it.
+fn lan_ip() -> Result<String> {
+    let probe = UdpSocket::bind("0.0.0.0:0")?;
+    // No packet is sent: connecting a UDP socket only picks the route.
+    probe.connect("10.255.255.255:9")?;
+    Ok(probe.local_addr()?.ip().to_string())
+}
+
+pub fn run(port: u16, bitrate: i64) -> Result<()> {
+    let cap = capture::start()?;
+    let ip = lan_ip()?;
+    let (tx, rx) = channel();
+    let http_ip = ip.clone();
+    std::thread::Builder::new()
+        .name("http".into())
+        .spawn(move || {
+            if let Err(e) = http(port, &http_ip, tx) {
+                eprintln!("web server stopped: {e:#}");
+            }
+        })?;
+    println!("Open http://{ip}:{port} in a browser on the same network");
+    stream(cap.latest.clone(), rx, bitrate)
+}
+
+fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
+    let server = tiny_http::Server::http(("0.0.0.0", port))
+        .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
+    for mut req in server.incoming_requests() {
+        let response = match (req.method(), req.url()) {
+            (tiny_http::Method::Get, "/") => tiny_http::Response::from_string(PAGE)
+                .with_header(
+                    "Content-Type: text/html; charset=utf-8"
+                        .parse::<tiny_http::Header>()
+                        .unwrap(),
+                ),
+            (tiny_http::Method::Post, "/offer") => {
+                let mut sdp = String::new();
+                req.as_reader().read_to_string(&mut sdp)?;
+                match answer(ip, &sdp) {
+                    Ok((peer, answer)) => {
+                        let _ = viewers.send(peer);
+                        tiny_http::Response::from_string(answer)
+                    }
+                    Err(e) => {
+                        eprintln!("viewer refused: {e:#}");
+                        tiny_http::Response::from_string(format!("{e:#}")).with_status_code(400)
+                    }
+                }
+            }
+            _ => tiny_http::Response::from_string("Not found").with_status_code(404),
+        };
+        let _ = req.respond(response);
+    }
+    Ok(())
+}
+
+fn answer(ip: &str, sdp: &str) -> Result<(Peer, String)> {
+    let offer = SdpOffer::from_sdp_string(sdp).context("not an SDP offer")?;
+    let mut peer = Peer::new(ip)?;
+    let answer = peer.rtc.sdp_api().accept_offer(offer)?;
+    Ok((peer, answer.to_sdp_string()))
+}
+
+struct Viewer {
+    peer: Peer,
+    mid: Option<Mid>,
+    connected: bool,
+    keyframe: bool,
+}
+
+fn stream(latest: Arc<capture::Latest>, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
+    let start = Instant::now();
+    let mut viewer: Option<Viewer> = None;
+    let mut encoder: Option<(Encoder, u32, u32)> = None;
+    // The last frame, for a viewer joining while the screen is still.
+    let mut last: Option<Frame> = None;
+    let mut pts = 0i64;
+    loop {
+        if let Ok(peer) = viewers.try_recv() {
+            eprintln!("viewer joining");
+            viewer = Some(Viewer {
+                peer,
+                mid: None,
+                connected: false,
+                keyframe: true,
+            });
+        }
+        let Some(v) = viewer.as_mut() else {
+            // Nobody watching: keep only the newest frame.
+            if let Some(f) = latest.take(Duration::from_millis(50)) {
+                last = Some(f);
+            }
+            continue;
+        };
+
+        let until = Instant::now()
+            + if v.connected {
+                Duration::from_micros(500)
+            } else {
+                Duration::from_millis(5)
+            };
+        let events = match v.peer.run_until(until) {
+            Ok(e) => e,
+            Err(e) => {
+                eprintln!("viewer dropped: {e:#}");
+                viewer = None;
+                continue;
+            }
+        };
+        let mut gone = false;
+        for e in events {
+            match e {
+                Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
+                Event::Connected => {
+                    eprintln!("viewer connected");
+                    v.connected = true;
+                    v.keyframe = true;
+                }
+                Event::KeyframeRequest(_) => v.keyframe = true,
+                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
+                _ => {}
+            }
+        }
+        if gone {
+            eprintln!("viewer left");
+            viewer = None;
+            continue;
+        }
+        let Some(mid) = v.mid.filter(|_| v.connected) else {
+            continue;
+        };
+
+        // The newest frame; with a keyframe owed and a still screen, the
+        // last one again, so a new viewer isn't left looking at nothing.
+        let frame = match latest.take(Duration::from_millis(3)) {
+            Some(f) => Some(f),
+            None if v.keyframe => last.take(),
+            None => None,
+        };
+        let Some(f) = frame else { continue };
+
+        if encoder
+            .as_ref()
+            .is_none_or(|(_, w, h)| (*w, *h) != (f.width, f.height))
+        {
+            encoder = Some((Encoder::new(f.width, f.height, 60, bitrate)?, f.width, f.height));
+            v.keyframe = true;
+        }
+        let (enc, _, _) = encoder.as_mut().unwrap();
+        let out = enc.encode_bgra_strided(&f.data, f.stride, pts, v.keyframe)?;
+        pts += 1;
+        v.keyframe = false;
+        let data: Vec<u8> = out.packets.concat();
+        let captured = f.captured;
+        last = Some(f);
+        if data.is_empty() {
+            continue;
+        }
+        let Some(writer) = v.peer.rtc.writer(mid) else { continue };
+        // High profile when the browser offers it, for the sharper picture.
+        let Some(pt) = writer
+            .payload_params()
+            .filter(|p| p.spec().codec == Codec::H264)
+            .max_by_key(|p| p.spec().format.profile_level_id.map(|id| id >> 16))
+            .map(|p| p.pt())
+        else {
+            eprintln!("the browser didn't offer H.264");
+            viewer = None;
+            continue;
+        };
+        let rtp = (captured - start).as_micros() as u64 * 9 / 100;
+        if let Err(e) = writer.write(pt, captured, MediaTime::from_90khz(rtp), data) {
+            eprintln!("send failed: {e}");
+        }
+        let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
+    }
+}
