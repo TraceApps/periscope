@@ -65,7 +65,7 @@ impl PayloadProvider<BoxedPixelData> for FrameProvider {
 struct TextureEntry {
     provider: Arc<FrameProvider>,
     /// Released only on the platform thread; see the `Drop` impl.
-    texture: ManuallyDrop<SharedTexture>,
+    texture: ManuallyDrop<Output>,
     produced: AtomicU64,
     started: Instant,
     /// Set to stop any running test-pattern thread.
@@ -77,6 +77,65 @@ struct TextureEntry {
 /// allows a texture to be released on the platform thread (on Android,
 /// Flutter throws from `unregisterTexture` otherwise and the app is killed),
 /// so the texture itself is handed there to be dropped.
+/// How pictures reach Flutter.
+enum Output {
+    /// irondash copies the frame buffer in on each commit.
+    Pixels(SharedTexture),
+    /// A surface a video decoder draws into itself; see
+    /// [`create_video_texture`]. Until one does, the frame buffer is copied
+    /// in here, as irondash would.
+    #[cfg(target_os = "android")]
+    Window {
+        _texture: Arc<SendableTexture<irondash_texture::NativeWindow>>,
+        window: ndk::native_window::NativeWindow,
+        decoder: std::sync::atomic::AtomicBool,
+    },
+}
+
+impl TextureEntry {
+    /// Shows the frame buffer.
+    fn present(&self) {
+        match &*self.texture {
+            Output::Pixels(texture) => texture.mark_frame_available(),
+            #[cfg(target_os = "android")]
+            Output::Window {
+                window, decoder, ..
+            } => {
+                if !decoder.load(Ordering::Relaxed) {
+                    draw_to_window(window, &self.provider.frame.lock().unwrap());
+                }
+            }
+        }
+    }
+}
+
+/// Copies [frame] into [window]'s next buffer and posts it; the surface
+/// tells Flutter itself.
+#[cfg(target_os = "android")]
+fn draw_to_window(window: &ndk::native_window::NativeWindow, frame: &FrameBuffer) {
+    use ndk::hardware_buffer_format::HardwareBufferFormat;
+    if frame.width <= 0 || frame.height <= 0 {
+        return;
+    }
+    if (window.width(), window.height()) != (frame.width, frame.height) {
+        let _ = window.set_buffers_geometry(
+            frame.width,
+            frame.height,
+            Some(HardwareBufferFormat::R8G8B8A8_UNORM),
+        );
+    }
+    let Ok(mut buffer) = window.lock(None) else { return };
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let (dst_w, dst_h, stride) = (buffer.width(), buffer.height(), buffer.stride());
+    let bits = buffer.bits() as *mut u8;
+    let row = w.min(dst_w) * 4;
+    for y in 0..h.min(dst_h) {
+        let src = &frame.data[y * w * 4..y * w * 4 + row];
+        // SAFETY: the locked buffer is `stride` pixels a row, `dst_h` rows.
+        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), bits.add(y * stride * 4), row) };
+    }
+}
+
 impl Drop for TextureEntry {
     fn drop(&mut self) {
         // SAFETY: taken exactly once, here, and never touched again.
@@ -142,19 +201,67 @@ pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Resu
         });
 
     let (id, texture) = result?;
+    register(id, provider, Output::Pixels(texture));
+    Ok(id)
+}
 
+/// A texture for video: on Android, a surface the phone's hardware decoder
+/// draws into itself, so pictures never pass through the processor (see
+/// `periscope_rdp::h264_surface`). Everywhere else, and whenever no decoder
+/// takes the surface, it works as [`create_frame_texture`]'s does.
+pub fn create_video_texture(engine_handle: i64, width: i32, height: i32) -> Result<i64, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        create_frame_texture(engine_handle, width, height)
+    }
+    #[cfg(target_os = "android")]
+    {
+        if width <= 0 || height <= 0 {
+            return Err("width and height must be positive".to_owned());
+        }
+        let provider = Arc::new(FrameProvider {
+            frame: Mutex::new(FrameBuffer::blank(width, height)),
+            rasterized: AtomicU64::new(0),
+        });
+        let (id, texture, window) = RunLoop::sender_for_main_thread()
+            .map_err(|e| format!("no main thread run loop: {e:?}"))?
+            .send_and_wait(move || -> Result<_, String> {
+                crate::android::init_ndk_context(engine_handle);
+                let texture = Texture::<irondash_texture::NativeWindow>::new(engine_handle)
+                    .map_err(|e| format!("could not create texture: {e:?}"))?;
+                let window = texture.get();
+                // irondash's ndk-sys is an older one than ndk's: the same
+                // ANativeWindow, typed twice.
+                let window = std::ptr::NonNull::new(window.get_native_window().cast())
+                    .ok_or("the texture has no surface")?;
+                // SAFETY: live while irondash's handle is; this takes its own.
+                let window = unsafe { ndk::native_window::NativeWindow::clone_from_ptr(window) };
+                Ok((texture.id(), texture.into_sendable_texture(), window))
+            })?;
+        register(
+            id,
+            provider,
+            Output::Window {
+                _texture: texture,
+                window,
+                decoder: std::sync::atomic::AtomicBool::new(false),
+            },
+        );
+        Ok(id)
+    }
+}
+
+fn register(id: i64, provider: Arc<FrameProvider>, output: Output) {
     registry().lock().unwrap().insert(
         id,
         Arc::new(TextureEntry {
             provider,
-            texture: ManuallyDrop::new(texture),
+            texture: ManuallyDrop::new(output),
             produced: AtomicU64::new(0),
             started: Instant::now(),
             stop: Arc::new(Mutex::new(false)),
         }),
     );
-
-    Ok(id)
 }
 
 fn entry(texture_id: i64) -> Result<Arc<TextureEntry>, String> {
@@ -186,7 +293,7 @@ pub fn push_frame(texture_id: i64, width: i32, height: i32, data: Vec<u8>) -> Re
         frame.data = data;
     }
     entry.produced.fetch_add(1, Ordering::Relaxed);
-    entry.texture.mark_frame_available();
+    entry.present();
     Ok(())
 }
 
@@ -216,7 +323,7 @@ pub fn start_test_pattern(texture_id: i64) -> Result<(), String> {
                 render_pattern(&mut frame.data, width, height, tick);
             }
             entry_for_thread.produced.fetch_add(1, Ordering::Relaxed);
-            entry_for_thread.texture.mark_frame_available();
+            entry_for_thread.present();
             tick = tick.wrapping_add(1);
 
             // Cap at roughly 120fps. Running flat out would measure how fast
@@ -449,7 +556,25 @@ impl periscope_core::FrameSink for TextureSink {
 
     fn commit(&self) {
         self.entry.produced.fetch_add(1, Ordering::Relaxed);
-        self.entry.texture.mark_frame_available();
+        self.entry.present();
+    }
+
+    fn video_surface(&self) -> Option<periscope_core::VideoSurface> {
+        match &*self.entry.texture {
+            #[cfg(target_os = "android")]
+            Output::Window { window, .. } => {
+                Some(periscope_core::VideoSurface(window.ptr().cast()))
+            }
+            _ => None,
+        }
+    }
+
+    fn video_surface_in_use(&self, in_use: bool) {
+        #[cfg(target_os = "android")]
+        if let Output::Window { decoder, .. } = &*self.entry.texture {
+            decoder.store(in_use, Ordering::Relaxed);
+        }
+        let _ = in_use;
     }
 }
 

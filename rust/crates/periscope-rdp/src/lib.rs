@@ -42,6 +42,8 @@ mod gateway;
 pub mod h264;
 #[cfg(target_os = "android")]
 mod h264_android;
+#[cfg(target_os = "android")]
+pub mod h264_surface;
 mod monitors;
 mod platform;
 mod relay;

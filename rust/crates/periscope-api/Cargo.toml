@@ -41,5 +41,7 @@ unexpected_cfgs = { level = "allow", check-cfg = ['cfg(frb_expand)'] }
 # Flutter app does. Versions match what irondash already links.
 jni = "0.21"
 ndk-context = "0.1"
+# The surface a video texture's decoder draws into (api/texture.rs).
+ndk = { version = "0.9", default-features = false, features = ["api-level-26"] }
 # The allocator; see lib.rs.
 mimalloc = { version = "0.1", default-features = false }

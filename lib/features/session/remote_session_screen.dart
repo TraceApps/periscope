@@ -890,12 +890,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     try {
       final handle = await EngineContext.instance.getEngineHandle();
       // The texture starts at a provisional size; the server tells us the real
-      // one and the sink reallocates.
-      final id = await tex.createFrameTexture(
-        engineHandle: handle,
-        width: remote.width.toInt(),
-        height: remote.height.toInt(),
-      );
+      // one and the sink reallocates. The agent sends video, which the
+      // phone's decoder can draw into a video texture itself.
+      final id = _isAgent
+          ? await tex.createVideoTexture(
+              engineHandle: handle,
+              width: remote.width.toInt(),
+              height: remote.height.toInt(),
+            )
+          : await tex.createFrameTexture(
+              engineHandle: handle,
+              width: remote.width.toInt(),
+              height: remote.height.toInt(),
+            );
       if (overtaken()) {
         unawaited(tex.disposeTexture(textureId: id));
         return;

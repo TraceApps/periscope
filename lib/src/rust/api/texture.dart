@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`, `downscale`, `entry`, `registry`, `render_pattern`, `sink_for`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `TextureEntry`, `TextureSink`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `fmt`, `get_payload`, `resize`
+// These functions are ignored because they are not marked as `pub`: `blank`, `downscale`, `entry`, `present`, `register`, `registry`, `render_pattern`, `sink_for`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `Output`, `TextureEntry`, `TextureSink`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `fmt`, `get_payload`, `resize`, `video_surface_in_use`, `video_surface`
 
 /// Creates a texture and returns its id for Flutter's `Texture` widget.
 ///
@@ -20,6 +20,20 @@ Future<PlatformInt64> createFrameTexture({
   required int width,
   required int height,
 }) => RustLib.instance.api.crateApiTextureCreateFrameTexture(
+  engineHandle: engineHandle,
+  width: width,
+  height: height,
+);
+
+/// A texture for video: on Android, a surface the phone's hardware decoder
+/// draws into itself, so pictures never pass through the processor (see
+/// `periscope_rdp::h264_surface`). Everywhere else, and whenever no decoder
+/// takes the surface, it works as [`create_frame_texture`]'s does.
+Future<PlatformInt64> createVideoTexture({
+  required PlatformInt64 engineHandle,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiTextureCreateVideoTexture(
   engineHandle: engineHandle,
   width: width,
   height: height,

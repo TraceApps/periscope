@@ -264,7 +264,26 @@ pub trait FrameSink: Send + Sync {
     /// Everything since the last commit forms one frame. Presenting per
     /// rectangle instead would tear and waste vsyncs.
     fn commit(&self);
+
+    /// A surface a video decoder can draw into itself, where the platform
+    /// has one (an Android `ANativeWindow`): the picture then never passes
+    /// through the processor. Valid for as long as the sink.
+    fn video_surface(&self) -> Option<VideoSurface> {
+        None
+    }
+
+    /// A decoder is drawing into [`Self::video_surface`] (or has stopped):
+    /// while it is, the sink draws nothing there itself.
+    fn video_surface_in_use(&self, _in_use: bool) {}
 }
+
+/// A platform surface for a video decoder; see [`FrameSink::video_surface`].
+#[derive(Debug, Clone, Copy)]
+pub struct VideoSurface(pub std::ptr::NonNull<std::ffi::c_void>);
+
+// SAFETY: a native window may be used from any thread; the sink keeps it
+// alive.
+unsafe impl Send for VideoSurface {}
 
 #[cfg(test)]
 mod tests {

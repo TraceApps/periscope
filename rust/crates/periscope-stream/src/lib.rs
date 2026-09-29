@@ -15,7 +15,7 @@ pub mod wire;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError, channel, sync_channel};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -254,7 +254,11 @@ fn session(
             let (frames, decode_time, hardware) = shared.take_stats();
             if let Some((w, h)) = shared.shown() {
                 let per_frame = decode_time.as_secs_f32() * 1000.0 / frames.max(1) as f32;
-                let hardware = if hardware { "hardware" } else { "software" };
+                let hardware = match (hardware, shared.direct.load(Ordering::Relaxed)) {
+                    (true, true) => "hardware direct",
+                    (true, false) => "hardware",
+                    _ => "software",
+                };
                 let kbps = (bytes as f32 * 8.0 / 1000.0 / secs) as u32;
                 if let Some(id) = channel
                     && let Some(mut ch) = peer.rtc.channel(id)
@@ -335,6 +339,8 @@ struct Shared {
     done: AtomicU64,
     /// Which decoder is current: one that was replaced stops.
     generation: AtomicU64,
+    /// The decoder draws straight into the screen's surface.
+    direct: AtomicBool,
 }
 
 impl Shared {
@@ -377,6 +383,20 @@ fn spawn_decoder(
     std::thread::Builder::new()
         .name("periscope-decode".into())
         .spawn(move || {
+            #[cfg(target_os = "android")]
+            if hardware_decode && let Some(surface) = sink.video_surface() {
+                match periscope_rdp::h264_surface::SurfaceDecoder::new(surface.0) {
+                    Ok(decoder) => {
+                        sink.video_surface_in_use(true);
+                        shared.direct.store(true, Ordering::Relaxed);
+                        decode_to_surface(decoder, &jobs, &shared, &updates, generation);
+                        sink.video_surface_in_use(false);
+                        return;
+                    }
+                    Err(e) => tracing::warn!("{e}; decoding through memory instead"),
+                }
+            }
+            shared.direct.store(false, Ordering::Relaxed);
             let mut decoder = match AnyFramingDecoder::for_stream(hardware_decode) {
                 Ok(d) => d,
                 Err(e) => {
@@ -422,16 +442,10 @@ fn spawn_decoder(
                 shared.stats.lock().unwrap().0 += 1;
                 // The agent's size, or the picture's until it says.
                 let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
-                let before = shared.shown();
-                if before != Some((sw, sh)) {
+                if shared.shown() != Some((sw, sh)) {
                     sink.resize(sw as u16, sh as u16);
-                    *shared.shown.lock().unwrap() = Some((sw, sh));
-                    let _ = updates.send(if before.is_none() {
-                        StreamUpdate::Connected { width: sw as u16, height: sh as u16 }
-                    } else {
-                        StreamUpdate::Resized { width: sw as u16, height: sh as u16 }
-                    });
                 }
+                report_size(&shared, &updates, (sw, sh));
                 blit_cropped(&*sink, &rgba, w, sw, sh);
                 sink.commit();
                 if first_frame {
@@ -441,6 +455,74 @@ fn spawn_decoder(
             }
         })?;
     Ok((jobs_tx, updates_rx))
+}
+
+/// Tells the app when the picture's size is first known, or changes.
+fn report_size(shared: &Shared, updates: &Sender<StreamUpdate>, (w, h): (u32, u32)) {
+    let before = shared.shown();
+    if before == Some((w, h)) {
+        return;
+    }
+    *shared.shown.lock().unwrap() = Some((w, h));
+    let (width, height) = (w as u16, h as u16);
+    let _ = updates.send(if before.is_none() {
+        StreamUpdate::Connected { width, height }
+    } else {
+        StreamUpdate::Resized { width, height }
+    });
+}
+
+/// The decoding thread's work when the phone's decoder draws straight into
+/// the screen's surface: nothing to copy or convert, only sizes and counts
+/// to keep.
+#[cfg(target_os = "android")]
+fn decode_to_surface(
+    mut decoder: periscope_rdp::h264_surface::SurfaceDecoder,
+    jobs: &Receiver<Job>,
+    shared: &Shared,
+    updates: &Sender<StreamUpdate>,
+    generation: u64,
+) {
+    let mut screen: Option<(u32, u32)> = None;
+    let mut first_frame = true;
+    let mut failed_in_a_row = 0u32;
+    let mut pts = 0i64;
+    while let Ok(job) = jobs.recv() {
+        if shared.generation.load(Ordering::Relaxed) != generation {
+            return;
+        }
+        let data = match job {
+            Job::Screen(w, h) => {
+                screen = Some((w, h));
+                shared.done.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            Job::Frame(data) => data,
+        };
+        let start = Instant::now();
+        pts += 1;
+        let shown = decoder.decode(&data, pts);
+        if shared.generation.load(Ordering::Relaxed) != generation {
+            return;
+        }
+        shared.done.fetch_add(1, Ordering::Relaxed);
+        {
+            let mut s = shared.stats.lock().unwrap();
+            s.1 += start.elapsed();
+            s.2 = true;
+        }
+        failed_in_a_row = if shown.is_some() { 0 } else { failed_in_a_row + 1 };
+        if failed_in_a_row >= 3 {
+            shared.want_keyframe.store(true, Ordering::Relaxed);
+        }
+        let Some((w, h)) = shown else { continue };
+        shared.stats.lock().unwrap().0 += 1;
+        report_size(shared, updates, screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h))));
+        if first_frame {
+            first_frame = false;
+            let _ = updates.send(StreamUpdate::FirstFrame);
+        }
+    }
 }
 
 /// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the

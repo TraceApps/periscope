@@ -3767,6 +3767,7 @@ dependencies = [
  "jni",
  "log",
  "mimalloc",
+ "ndk",
  "ndk-context",
  "periscope-core",
  "periscope-rdp",
