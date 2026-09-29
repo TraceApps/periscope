@@ -1,0 +1,107 @@
+//! What this computer is, for the viewer: the system and its version, the
+//! desktop, and what the picture is made with. The app shows the system's
+//! logo on the host and the rest in the session's details, and picks what
+//! fits it (Ctrl+Alt+Del is a Windows thing).
+//!
+//! Linux here, from os-release, uname and the desktop's own tools; other
+//! systems get their own when their agents come.
+
+use std::process::Command;
+use std::time::Duration;
+
+use periscope_stream::wire::About;
+
+pub fn about() -> About {
+    let release = std::fs::read_to_string("/etc/os-release")
+        .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
+        .unwrap_or_default();
+    let field = |key: &str| {
+        release.lines().find_map(|l| {
+            let v = l.strip_prefix(key)?.strip_prefix('=')?;
+            Some(v.trim().trim_matches('"').to_owned()).filter(|v| !v.is_empty())
+        })
+    };
+    let uname = uname();
+    About {
+        id: Some(field("ID").unwrap_or_else(|| "linux".to_owned())),
+        name: field("PRETTY_NAME").or_else(|| field("NAME")).or_else(|| Some("Linux".to_owned())),
+        version: field("VERSION_ID"),
+        kernel: uname.as_ref().map(|u| format!("{} {}", u.0, u.1)),
+        arch: uname.as_ref().map(|u| u.2.clone()),
+        host: uname.as_ref().map(|u| u.3.clone()),
+        desktop: desktop(),
+        session: std::env::var("XDG_SESSION_TYPE").ok().map(|s| match s.as_str() {
+            "wayland" => "Wayland".to_owned(),
+            "x11" => "X11".to_owned(),
+            other => other.to_owned(),
+        }),
+        gpu: crate::gpu::gpu().and_then(|g| g.name()),
+        encoder: Some(if crate::gpu::gpu().is_some() {
+            "H.264 on the graphics card (VAAPI)".to_owned()
+        } else {
+            "H.264".to_owned()
+        }),
+    }
+}
+
+/// System, release, machine and node name, as uname gives them.
+fn uname() -> Option<(String, String, String, String)> {
+    // SAFETY: utsname is plain data, filled in by uname.
+    let mut u: libc::utsname = unsafe { std::mem::zeroed() };
+    if unsafe { libc::uname(&mut u) } != 0 {
+        return None;
+    }
+    let s = |f: &[libc::c_char]| {
+        let bytes: Vec<u8> = f.iter().take_while(|c| **c != 0).map(|c| *c as u8).collect();
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+    Some((s(&u.sysname), s(&u.release), s(&u.machine), s(&u.nodename)))
+}
+
+/// The desktop and its version: "KDE Plasma 6.4.5", "GNOME 47.1".
+fn desktop() -> Option<String> {
+    let current = std::env::var("XDG_CURRENT_DESKTOP").ok()?;
+    let first = current.split(':').next().unwrap_or(&current).to_owned();
+    let version = |cmd: &str| -> Option<String> {
+        let out = run(cmd, &["--version"])?;
+        out.split_whitespace().last().map(str::to_owned)
+    };
+    Some(match first.as_str() {
+        "KDE" => match version("plasmashell") {
+            Some(v) => format!("KDE Plasma {v}"),
+            None => "KDE Plasma".to_owned(),
+        },
+        "GNOME" => match version("gnome-shell") {
+            Some(v) => format!("GNOME {v}"),
+            None => "GNOME".to_owned(),
+        },
+        other => other.to_owned(),
+    })
+}
+
+/// A command's first line of output, given a couple of seconds.
+fn run(cmd: &str, args: &[&str]) -> Option<String> {
+    let mut child = Command::new(cmd)
+        .args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(2);
+    loop {
+        if child.try_wait().ok()?.is_some() {
+            break;
+        }
+        if std::time::Instant::now() > deadline {
+            let _ = child.kill();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = child.wait_with_output().ok()?;
+    String::from_utf8(out.stdout)
+        .ok()?
+        .lines()
+        .next()
+        .map(str::to_owned)
+}

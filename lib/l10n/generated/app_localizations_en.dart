@@ -823,7 +823,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionInfoAgentSecurity =>
-      'Encrypted (WebRTC); the agent\'s identity isn\'t checked yet';
+      'Encrypted (WebRTC). This computer\'s identity is checked against the one you first connected to.';
+
+  @override
+  String get sessionInfoSystem => 'System';
+
+  @override
+  String get sessionInfoGraphics => 'Graphics';
+
+  @override
+  String get sessionInfoVideo => 'Video';
 
   @override
   String get sessionInfoVncTunnelled => 'Encrypted by the SSH tunnel';

@@ -158,6 +158,18 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             previous: Some(previous),
         },
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
+        StreamUpdate::About(a) => BridgeEvent::AgentAbout {
+            os_id: a.id,
+            os_name: a.name,
+            os_version: a.version,
+            kernel: a.kernel,
+            arch: a.arch,
+            host: a.host,
+            desktop: a.desktop,
+            session: a.session,
+            gpu: a.gpu,
+            encoder: a.encoder,
+        },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
     }

@@ -323,6 +323,20 @@ pub enum BridgeEvent {
     /// The agent let this device in and is known by this fingerprint: pin
     /// it, so another computer answering there later is noticed.
     AgentTrusted { sha256: String },
+    /// What the agent's computer is. `os_id` picks the logo (an os-release
+    /// ID such as "arch", or "windows", "macos").
+    AgentAbout {
+        os_id: Option<String>,
+        os_name: Option<String>,
+        os_version: Option<String>,
+        kernel: Option<String>,
+        arch: Option<String>,
+        host: Option<String>,
+        desktop: Option<String>,
+        session: Option<String>,
+        gpu: Option<String>,
+        encoder: Option<String>,
+    },
 }
 
 /// A file or folder on the remote's clipboard.

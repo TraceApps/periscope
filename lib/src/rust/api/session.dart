@@ -233,6 +233,21 @@ sealed class BridgeEvent with _$BridgeEvent {
   /// it, so another computer answering there later is noticed.
   const factory BridgeEvent.agentTrusted({required String sha256}) =
       BridgeEvent_AgentTrusted;
+
+  /// What the agent's computer is. `os_id` picks the logo (an os-release
+  /// ID such as "arch", or "windows", "macos").
+  const factory BridgeEvent.agentAbout({
+    String? osId,
+    String? osName,
+    String? osVersion,
+    String? kernel,
+    String? arch,
+    String? host,
+    String? desktop,
+    String? session,
+    String? gpu,
+    String? encoder,
+  }) = BridgeEvent_AgentAbout;
 }
 
 /// One remote monitor, in desktop pixels.

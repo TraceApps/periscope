@@ -155,6 +155,22 @@ impl Gpu {
         }
     }
 
+    /// The graphics card's name, from its VAAPI driver: "AMD Radeon RX 5700
+    /// XT" out of "Mesa Gallium driver 25.2 for AMD Radeon RX 5700 XT (...)".
+    pub fn name(&self) -> Option<String> {
+        // SAFETY: a string the driver owns, valid while the display is.
+        let vendor = unsafe { va::vaQueryVendorString(self.display) };
+        if vendor.is_null() {
+            return None;
+        }
+        let vendor = unsafe { std::ffi::CStr::from_ptr(vendor) }.to_string_lossy().into_owned();
+        let name = match vendor.split_once(" for ") {
+            Some((_, rest)) => rest.split(" (").next().unwrap_or(rest),
+            None => vendor.as_str(),
+        };
+        Some(name.trim().to_owned()).filter(|n| !n.is_empty())
+    }
+
     /// Waits for the GPU to finish with [surface].
     pub fn sync(&self, surface: va::VASurfaceID) -> Result<()> {
         unsafe { va_check(va::vaSyncSurface(self.display, surface), "GPU sync") }

@@ -2064,6 +2064,30 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_sha256 = <String>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentTrusted { sha256: var_sha256 };
             }
+            26 => {
+                let mut var_osId = <Option<String>>::sse_decode(deserializer);
+                let mut var_osName = <Option<String>>::sse_decode(deserializer);
+                let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
+                let mut var_kernel = <Option<String>>::sse_decode(deserializer);
+                let mut var_arch = <Option<String>>::sse_decode(deserializer);
+                let mut var_host = <Option<String>>::sse_decode(deserializer);
+                let mut var_desktop = <Option<String>>::sse_decode(deserializer);
+                let mut var_session = <Option<String>>::sse_decode(deserializer);
+                let mut var_gpu = <Option<String>>::sse_decode(deserializer);
+                let mut var_encoder = <Option<String>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::AgentAbout {
+                    os_id: var_osId,
+                    os_name: var_osName,
+                    os_version: var_osVersion,
+                    kernel: var_kernel,
+                    arch: var_arch,
+                    host: var_host,
+                    desktop: var_desktop,
+                    session: var_session,
+                    gpu: var_gpu,
+                    encoder: var_encoder,
+                };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -2734,6 +2758,31 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::AgentTrusted { sha256 } => {
                 [25.into_dart(), sha256.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentAbout {
+                os_id,
+                os_name,
+                os_version,
+                kernel,
+                arch,
+                host,
+                desktop,
+                session,
+                gpu,
+                encoder,
+            } => [
+                26.into_dart(),
+                os_id.into_into_dart().into_dart(),
+                os_name.into_into_dart().into_dart(),
+                os_version.into_into_dart().into_dart(),
+                kernel.into_into_dart().into_dart(),
+                arch.into_into_dart().into_dart(),
+                host.into_into_dart().into_dart(),
+                desktop.into_into_dart().into_dart(),
+                session.into_into_dart().into_dart(),
+                gpu.into_into_dart().into_dart(),
+                encoder.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -3186,6 +3235,30 @@ impl SseEncode for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::AgentTrusted { sha256 } => {
                 <i32>::sse_encode(25, serializer);
                 <String>::sse_encode(sha256, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentAbout {
+                os_id,
+                os_name,
+                os_version,
+                kernel,
+                arch,
+                host,
+                desktop,
+                session,
+                gpu,
+                encoder,
+            } => {
+                <i32>::sse_encode(26, serializer);
+                <Option<String>>::sse_encode(os_id, serializer);
+                <Option<String>>::sse_encode(os_name, serializer);
+                <Option<String>>::sse_encode(os_version, serializer);
+                <Option<String>>::sse_encode(kernel, serializer);
+                <Option<String>>::sse_encode(arch, serializer);
+                <Option<String>>::sse_encode(host, serializer);
+                <Option<String>>::sse_encode(desktop, serializer);
+                <Option<String>>::sse_encode(session, serializer);
+                <Option<String>>::sse_encode(gpu, serializer);
+                <Option<String>>::sse_encode(encoder, serializer);
             }
             _ => {
                 unimplemented!("");

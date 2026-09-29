@@ -55,6 +55,8 @@ pub enum StreamUpdate {
     Monitors(Vec<wire::MonitorRect>),
     /// Something was copied on the computer.
     Clipboard(String),
+    /// What the computer is: its system, desktop, graphics card.
+    About(wire::About),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
     /// someone at the computer decides, "wrong" after a wrong password or
     /// code, "ok" once in. [code] is the pairing code this device shows,
@@ -354,6 +356,9 @@ fn session(
                             }
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
+                            }
+                            wire::AgentMessage::About(about) => {
+                                on_update(StreamUpdate::About(about));
                             }
                             wire::AgentMessage::Hello(wire::Hello::Ok) => {
                                 on_update(auth("ok", &methods));

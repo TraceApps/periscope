@@ -260,6 +260,37 @@ pub enum AgentMessage {
     ScreenSize { width: u32, height: u32 },
     Monitors(Vec<MonitorRect>),
     Hello(Hello),
+    About(About),
+}
+
+/// What the agent's computer is (see the agent's about.rs), sent once the
+/// viewer is let in. Every field may be missing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct About {
+    /// An os-release ID ("arch", "ubuntu"), or "windows", "macos": which
+    /// logo.
+    pub id: Option<String>,
+    /// "Arch Linux", "Ubuntu 24.04.1 LTS", "Windows 11 Pro".
+    pub name: Option<String>,
+    pub version: Option<String>,
+    /// "Linux 7.2.7-arch1-1".
+    pub kernel: Option<String>,
+    pub arch: Option<String>,
+    /// The computer's name on its network.
+    pub host: Option<String>,
+    /// "KDE Plasma 6.4.5".
+    pub desktop: Option<String>,
+    /// "Wayland", "X11".
+    pub session: Option<String>,
+    /// The graphics card: "AMD Radeon RX 5700 XT".
+    pub gpu: Option<String>,
+    /// How the picture is encoded: "H.264 on the graphics card (VAAPI)".
+    pub encoder: Option<String>,
+}
+
+pub fn about_message(about: &About) -> String {
+    format!("i {}", serde_json::to_string(about).unwrap_or_default())
 }
 
 pub fn monitors_message(monitors: &[MonitorRect]) -> String {
@@ -277,6 +308,7 @@ pub fn screen_size(width: u32, height: u32) -> String {
 pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     let mut parts = msg.split_ascii_whitespace();
     match parts.next()? {
+        "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "h" => Some(AgentMessage::Hello(match parts.next()? {
             "ok" => Hello::Ok,
             "ask" => Hello::Ask(
@@ -498,6 +530,17 @@ mod tests {
         ] {
             assert_eq!(parse_agent(&hello_message(&h)), Some(AgentMessage::Hello(h)));
         }
+    }
+
+    #[test]
+    fn the_computer_s_report_parses() {
+        let about = About {
+            id: Some("arch".into()),
+            name: Some("Arch Linux".into()),
+            desktop: Some("KDE Plasma 6.4.5".into()),
+            ..Default::default()
+        };
+        assert_eq!(parse_agent(&about_message(&about)), Some(AgentMessage::About(about)));
     }
 
     #[test]

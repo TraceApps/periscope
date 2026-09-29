@@ -3,6 +3,10 @@ import 'package:flutter/foundation.dart';
 /// How an OS was found out, best first. A better source is never replaced
 /// by a worse one.
 enum OsSource {
+  /// Told by Periscope's agent on the machine itself: as exact as SSH, and
+  /// the desktop too.
+  agent,
+
   /// Asked over SSH: exact name, version, kernel and architecture.
   ssh,
 
@@ -25,6 +29,7 @@ class HostOs {
     this.version,
     this.kernel,
     this.arch,
+    this.desktop,
   });
 
   /// Which logo: an os-release `ID` such as `arch` or `ubuntu`, or
@@ -39,6 +44,9 @@ class HostOs {
   /// "Linux 7.2.6-arch2-1", "Darwin 24.1.0", "10.0.22631".
   final String? kernel;
   final String? arch;
+
+  /// "KDE Plasma 6.4.5 (Wayland)", when Periscope's agent said.
+  final String? desktop;
   final OsSource source;
   final DateTime checked;
 
@@ -50,6 +58,7 @@ class HostOs {
     version: version,
     kernel: kernel,
     arch: arch,
+    desktop: desktop,
   );
 
   /// Whether [next] should replace this: a better or equal source, or this
@@ -71,6 +80,7 @@ class HostOs {
     'version': ?version,
     'kernel': ?kernel,
     'arch': ?arch,
+    'desktop': ?desktop,
     'source': source.name,
     'checked': checked.toUtc().toIso8601String(),
   };
@@ -86,6 +96,7 @@ class HostOs {
       version: json['version'] as String?,
       kernel: json['kernel'] as String?,
       arch: json['arch'] as String?,
+      desktop: json['desktop'] as String?,
       source: OsSource.fromName(json['source'] as String?),
       checked:
           DateTime.tryParse('${json['checked']}')?.toLocal() ??
@@ -101,10 +112,12 @@ class HostOs {
       other.version == version &&
       other.kernel == kernel &&
       other.arch == arch &&
+      other.desktop == desktop &&
       other.source == source;
 
   @override
-  int get hashCode => Object.hash(id, name, version, kernel, arch, source);
+  int get hashCode =>
+      Object.hash(id, name, version, kernel, arch, desktop, source);
 }
 
 /// Run over SSH on anything POSIX. Sections are marked, so a missing tool

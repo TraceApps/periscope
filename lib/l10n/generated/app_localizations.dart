@@ -1513,8 +1513,26 @@ abstract class AppLocalizations {
   /// No description provided for @sessionInfoAgentSecurity.
   ///
   /// In en, this message translates to:
-  /// **'Encrypted (WebRTC); the agent\'s identity isn\'t checked yet'**
+  /// **'Encrypted (WebRTC). This computer\'s identity is checked against the one you first connected to.'**
   String get sessionInfoAgentSecurity;
+
+  /// No description provided for @sessionInfoSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get sessionInfoSystem;
+
+  /// No description provided for @sessionInfoGraphics.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphics'**
+  String get sessionInfoGraphics;
+
+  /// No description provided for @sessionInfoVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get sessionInfoVideo;
 
   /// No description provided for @sessionInfoVncTunnelled.
   ///

@@ -2160,6 +2160,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 25:
         return BridgeEvent_AgentTrusted(sha256: dco_decode_String(raw[1]));
+      case 26:
+        return BridgeEvent_AgentAbout(
+          osId: dco_decode_opt_String(raw[1]),
+          osName: dco_decode_opt_String(raw[2]),
+          osVersion: dco_decode_opt_String(raw[3]),
+          kernel: dco_decode_opt_String(raw[4]),
+          arch: dco_decode_opt_String(raw[5]),
+          host: dco_decode_opt_String(raw[6]),
+          desktop: dco_decode_opt_String(raw[7]),
+          session: dco_decode_opt_String(raw[8]),
+          gpu: dco_decode_opt_String(raw[9]),
+          encoder: dco_decode_opt_String(raw[10]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -2656,6 +2669,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 25:
         var var_sha256 = sse_decode_String(deserializer);
         return BridgeEvent_AgentTrusted(sha256: var_sha256);
+      case 26:
+        var var_osId = sse_decode_opt_String(deserializer);
+        var var_osName = sse_decode_opt_String(deserializer);
+        var var_osVersion = sse_decode_opt_String(deserializer);
+        var var_kernel = sse_decode_opt_String(deserializer);
+        var var_arch = sse_decode_opt_String(deserializer);
+        var var_host = sse_decode_opt_String(deserializer);
+        var var_desktop = sse_decode_opt_String(deserializer);
+        var var_session = sse_decode_opt_String(deserializer);
+        var var_gpu = sse_decode_opt_String(deserializer);
+        var var_encoder = sse_decode_opt_String(deserializer);
+        return BridgeEvent_AgentAbout(
+          osId: var_osId,
+          osName: var_osName,
+          osVersion: var_osVersion,
+          kernel: var_kernel,
+          arch: var_arch,
+          host: var_host,
+          desktop: var_desktop,
+          session: var_session,
+          gpu: var_gpu,
+          encoder: var_encoder,
+        );
       default:
         throw UnimplementedError('');
     }
@@ -3262,6 +3298,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_AgentTrusted(sha256: final sha256):
         sse_encode_i_32(25, serializer);
         sse_encode_String(sha256, serializer);
+      case BridgeEvent_AgentAbout(
+        osId: final osId,
+        osName: final osName,
+        osVersion: final osVersion,
+        kernel: final kernel,
+        arch: final arch,
+        host: final host,
+        desktop: final desktop,
+        session: final session,
+        gpu: final gpu,
+        encoder: final encoder,
+      ):
+        sse_encode_i_32(26, serializer);
+        sse_encode_opt_String(osId, serializer);
+        sse_encode_opt_String(osName, serializer);
+        sse_encode_opt_String(osVersion, serializer);
+        sse_encode_opt_String(kernel, serializer);
+        sse_encode_opt_String(arch, serializer);
+        sse_encode_opt_String(host, serializer);
+        sse_encode_opt_String(desktop, serializer);
+        sse_encode_opt_String(session, serializer);
+        sse_encode_opt_String(gpu, serializer);
+        sse_encode_opt_String(encoder, serializer);
     }
   }
 

@@ -7,7 +7,7 @@ fn main() {
     println!("cargo:rustc-link-lib=va");
     let bindings = bindgen::Builder::default()
         .header("va_wrapper.h")
-        .allowlist_function("va(CreateConfig|DestroyConfig|CreateContext|DestroyContext|CreateBuffer|DestroyBuffer|BeginPicture|RenderPicture|EndPicture|SyncSurface|CreateSurfaces|DestroySurfaces|ErrorStr)")
+        .allowlist_function("va(CreateConfig|DestroyConfig|CreateContext|DestroyContext|CreateBuffer|DestroyBuffer|BeginPicture|RenderPicture|EndPicture|SyncSurface|CreateSurfaces|DestroySurfaces|ErrorStr|QueryVendorString)")
         .allowlist_type("VAProcPipelineParameterBuffer|VADRMPRIMESurfaceDescriptor|VASurfaceAttrib|VARectangle")
         .allowlist_var("VA_.*|VAProc.*|VAConfigAttrib.*|VASurfaceAttrib.*|VAProfileNone|VAEntrypointVideoProc|VAProcPipelineParameterBufferType")
         .derive_default(true)

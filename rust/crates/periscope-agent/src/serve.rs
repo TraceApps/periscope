@@ -17,7 +17,7 @@ use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
 use crate::joining::{Joining, Step};
-use crate::{access, approve, audio, clipboard};
+use crate::{about, access, approve, audio, clipboard};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
@@ -67,7 +67,13 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let approvals = approve::Approvals::start()
         .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
         .ok();
-    stream(cap, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals)
+    let about = about::about();
+    eprintln!(
+        "this is {} on {}",
+        about.name.as_deref().unwrap_or("?"),
+        about.gpu.as_deref().unwrap_or("no graphics card found")
+    );
+    stream(cap, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Arrival>, identity: &Identity) -> Result<()> {
@@ -125,6 +131,7 @@ impl Viewer {
             told: None,
             cursor_sent: 0,
             monitors_sent: false,
+            about_sent: false,
             last_keyframe: None,
             keyframe_owed: false,
             connected: false,
@@ -149,6 +156,8 @@ pub(crate) struct Viewer {
     pub(crate) cursor_sent: u64,
     /// Whether it's been told the monitors.
     pub(crate) monitors_sent: bool,
+    /// Whether it's been told what this computer is.
+    pub(crate) about_sent: bool,
     /// The last keyframe sent: requests coming quicker are folded into one.
     pub(crate) last_keyframe: Option<Instant>,
     /// Asked for too soon after the last: sent once the wait is over, never
@@ -474,6 +483,7 @@ fn stream(
     clipboard: Option<clipboard::Clipboard>,
     me: String,
     approvals: Option<approve::Approvals>,
+    about: input::About,
 ) -> Result<()> {
     // A viewer being let in, beside the one watching (see crate::joining).
     let mut joining: Option<Joining> = None;
@@ -641,6 +651,14 @@ fn stream(
                 .is_ok()
         {
             v.monitors_sent = true;
+        }
+        // What this computer is, once.
+        if let Some(id) = v.channel
+            && !v.about_sent
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(false, input::about_message(&about).as_bytes()).is_ok()
+        {
+            v.about_sent = true;
         }
         // The pointer's image, whenever it changes.
         if let Some(id) = v.channel

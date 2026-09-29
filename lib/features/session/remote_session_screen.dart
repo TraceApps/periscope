@@ -294,6 +294,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   final ValueNotifier<AgentAuthState?> _agentAuth =
       ValueNotifier<AgentAuthState?>(null);
   BuildContext? _agentAuthDialog;
+
+  /// What the agent's computer said it is, for Session Info.
+  String? _agentSystem;
+  String? _agentDesktop;
+  String? _agentGpu;
+  String? _agentEncoder;
   bool get _soundOn => _soundChoice ?? _soundAsked;
 
   /// Periscope's agent can start or stop its sound at any time; RDP agrees
@@ -1265,6 +1271,46 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         } else {
           _agentAuth.value = (state: state, methods: methods, code: code);
           _showAgentAuth();
+        }
+      case rust.BridgeEvent_AgentAbout(
+        :final osId,
+        :final osName,
+        :final osVersion,
+        :final kernel,
+        :final arch,
+        :final desktop,
+        :final session,
+        :final gpu,
+        :final encoder,
+      ):
+        final shown = desktop == null
+            ? null
+            : session == null
+            ? desktop
+            : '$desktop ($session)';
+        setState(() {
+          _agentSystem = osName;
+          _agentDesktop = shown;
+          _agentGpu = gpu;
+          _agentEncoder = encoder;
+        });
+        if (osId != null && osName != null) {
+          unawaited(
+            saveHostOs(
+              AppScope.of(context),
+              _host,
+              HostOs(
+                id: osId,
+                name: osName,
+                version: osVersion,
+                kernel: kernel,
+                arch: arch,
+                desktop: shown,
+                source: OsSource.agent,
+                checked: DateTime.now(),
+              ),
+            ),
+          );
         }
       case rust.BridgeEvent_AgentTrusted(:final sha256):
         // Let in by this computer: remembered, so another answering at
@@ -2485,8 +2531,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final rows = <(String, String)>[
       (l.sessionInfoProtocol, host.protocol.label),
       (l.sessionInfoAddress, host.endpoint),
-      if (_isVnc && _desktopName != null)
+      if (_isVnc && !_isAgent && _desktopName != null)
         (l.sessionInfoDesktopName, _desktopName!),
+      if (_agentSystem != null) (l.sessionInfoSystem, _agentSystem!),
+      if (_agentDesktop != null) (l.sessionInfoDesktopName, _agentDesktop!),
+      if (_agentGpu != null) (l.sessionInfoGraphics, _agentGpu!),
+      if (_agentEncoder != null) (l.sessionInfoVideo, _agentEncoder!),
       if (jump != null) (l.sessionInfoThrough, jump.label),
       (l.sessionInfoResolution, '${r.width.round()} × ${r.height.round()}'),
       (
