@@ -15,12 +15,34 @@
     white-space: pre; pointer-events: none; }
   #full { position: fixed; right: 8px; top: 8px; padding: 6px 10px; border: 0;
     border-radius: 8px; background: rgba(13, 17, 23, 0.72); color: #e6edf3; font: inherit; }
+  #auth { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+    background: rgba(1, 4, 9, 0.72); }
+  #auth[hidden] { display: none; }
+  .card { width: min(420px, 100%); background: #161b22; border: 1px solid #2b313a; border-radius: 14px;
+    padding: 20px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); }
+  .card h2 { margin: 0 0 14px; font-size: 18px; font-weight: 650; }
+  .card p { margin: 0 0 12px; color: #8d96a0; }
+  .choice { display: block; width: 100%; text-align: left; margin: 0 0 8px; padding: 12px 14px;
+    border: 1px solid #2b313a; border-radius: 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .choice:hover { border-color: #4493f8; }
+  .choice b { display: block; font-weight: 600; }
+  .choice span { color: #8d96a0; font-size: 13px; }
+  .card input[type=password], .card input[type=text] { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px;
+    border-radius: 9px; border: 1px solid #2b313a; background: #0d1117; color: inherit; margin-bottom: 10px; }
+  .card label.check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: #c9d1d9; }
+  .card .error { color: #f47067; min-height: 1.2em; margin-bottom: 8px; font-size: 13px; }
+  .card .actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .card .actions button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid #2b313a; background: transparent; color: inherit; }
+  .card .actions button.primary { background: #4493f8; border-color: #4493f8; color: #0d1117; }
+  .card .code { font-size: 32px; font-weight: 650; letter-spacing: 3px; font-variant-numeric: tabular-nums; margin: 6px 0 14px; }
 </style>
 </head>
 <body>
 <video id="video" autoplay muted playsinline></video>
 <div id="stats">Connecting…</div>
 <button id="full">Full Screen</button>
+<div id="auth" hidden><div class="card" id="authCard"></div></div>
 <script>
 const video = document.getElementById('video');
 const stats = document.getElementById('stats');
@@ -106,11 +128,191 @@ function refreshRate() {
   });
 }
 
+// This browser's own certificate, kept (IndexedDB), so a computer that
+// remembers it knows it next time. Browsers cap how long one lasts; a new
+// one is made before it runs out, and is remembered afresh.
+function identity() {
+  return new Promise(resolve => {
+    const fresh = () => RTCPeerConnection.generateCertificate({
+      name: 'ECDSA', namedCurve: 'P-256', expires: 360 * 86400 * 1000,
+    });
+    let open;
+    try { open = indexedDB.open('periscope-viewer', 1); } catch { return fresh().then(resolve); }
+    open.onupgradeneeded = () => open.result.createObjectStore('keys');
+    open.onerror = () => fresh().then(resolve);
+    open.onsuccess = () => {
+      const db = open.result;
+      const get = db.transaction('keys').objectStore('keys').get('identity');
+      get.onsuccess = async () => {
+        let cert = get.result;
+        if (!cert || cert.expires < Date.now() + 86400 * 1000) {
+          cert = await fresh();
+          db.transaction('keys', 'readwrite').objectStore('keys').put(cert, 'identity');
+        }
+        resolve(cert);
+      };
+      get.onerror = () => fresh().then(resolve);
+    };
+  });
+}
+
+// What this browser is called at the computer: "Chrome on Android".
+function browserName() {
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS/.test(ua) ? 'macOS' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return os ? `${browser} on ${os}` : browser;
+}
+
+// A description's certificate fingerprint, as the agent writes them.
+function fingerprint(sdp) {
+  const m = /a=fingerprint:sha-256 ([0-9A-Fa-f:]+)/.exec(sdp);
+  return m ? m[1].toUpperCase() : '';
+}
+
+// SHA-256, written out: a page served over plain HTTP on the network has no
+// crypto.subtle, which browsers keep for secure (HTTPS or localhost) pages.
+function sha256(data) {
+  const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+  const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const len = data.length;
+  const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+  padded.set(data);
+  padded[len] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 4, len * 8);
+  view.setUint32(padded.length - 8, Math.floor(len / 0x20000000));
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < padded.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+  }
+  const out = new Uint8Array(32);
+  const ov = new DataView(out.buffer);
+  h.forEach((v, i) => ov.setUint32(i * 4, v));
+  return out;
+}
+
+// The code the computer shows beside its question, worked out the same way
+// here (periscope_stream::identity::pairing_code): they match when nothing
+// sits between.
+async function pairingCode(agent, viewer) {
+  const d = sha256(new TextEncoder().encode(`periscope-pair|${agent}|${viewer}`));
+  const n = new DataView(d.buffer).getUint32(0) % 1000000;
+  return `${String(Math.floor(n / 1000)).padStart(3, '0')} ${String(n % 1000).padStart(3, '0')}`;
+}
+
+// Asking to be let in: the ways the computer offers, as the agent says them
+// (`h ask pair,once,password,code`). Pairing by a typed code needs the app.
+function signIn(dc, code, name) {
+  const card = document.getElementById('authCard');
+  const box = document.getElementById('auth');
+  const bytes = parts => {
+    const out = [];
+    for (const p of parts) out.push(...(typeof p === 'number' ? [p] : new TextEncoder().encode(p)));
+    return new Uint8Array(out);
+  };
+  let methods = [];
+  let entry = null;
+  const html = (strings, ...values) => strings.reduce((a, s, i) => a + s + (i < values.length
+    ? String(values[i]).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]) : ''), '');
+
+  function choices() {
+    entry = null;
+    const offer = [];
+    if (methods.includes('once')) offer.push(['once', 'Just This Once', 'Someone at the computer allows this connection.']);
+    if (methods.includes('password')) offer.push(['password', 'Password', 'The password set on the computer.']);
+    if (methods.includes('code')) offer.push(['code', 'One-Time Code', 'A code shown on the computer, good for one connection.']);
+    card.innerHTML = html`<h2>Connect to ${location.hostname}</h2>` +
+      (offer.length ? '' : '<p>Pair this computer from the Periscope app first, or set a password on it.</p>') +
+      offer.map(([k, t, b]) => html`<button class="choice" data-k="${k}"><b>${t}</b><span>${b}</span></button>`).join('') +
+      (methods.includes('pair') ? '<p>To pair for good, use the Periscope app, or a password with Remember This Browser.</p>' : '');
+    card.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+      if (b.dataset.k === 'once') dc.send(`N ${name}`);
+      else enter(b.dataset.k);
+    });
+  }
+
+  function enter(kind, error = '') {
+    entry = kind;
+    const password = kind === 'password';
+    // Markup of its own here, not through html``, which would escape it.
+    const remember = password
+      ? '<label class="check"><input type="checkbox" id="r" checked> Remember This Browser</label>'
+      : '';
+    card.innerHTML = html`<h2>${password ? 'Password' : 'One-Time Code'}</h2>
+      <form id="f"><input id="v" type="${password ? 'password' : 'text'}" inputmode="${password ? 'text' : 'numeric'}"
+        placeholder="${password ? 'Password' : 'Code'}" autocomplete="off">` + remember + html`
+      <div class="error">${error}</div>
+      <div class="actions"><button type="button" id="b">Back</button><button class="primary">Connect</button></div></form>`;
+    const v = card.querySelector('#v');
+    v.focus();
+    card.querySelector('#b').onclick = choices;
+    card.querySelector('#f').onsubmit = e => {
+      e.preventDefault();
+      if (!v.value) return;
+      if (password) {
+        const remember = card.querySelector('#r').checked ? 1 : 0;
+        dc.send(bytes(['W', remember, name, 0, v.value]));
+      } else {
+        dc.send(bytes(['O', v.value]));
+      }
+      card.querySelectorAll('button, input').forEach(el => el.disabled = true);
+    };
+  }
+
+  return line => {
+    const [, state, list] = line.split(' ');
+    if (state === 'ok') { box.hidden = true; return; }
+    box.hidden = false;
+    if (state === 'ask') { methods = (list || '').split(',').filter(Boolean); choices(); }
+    else if (state === 'wait') {
+      card.innerHTML = html`<h2>Waiting for the Computer</h2>
+        <p>Someone at the computer needs to allow it. Allow it only if the computer shows this code:</p>
+        <div class="code">${code}</div>`;
+    } else if (state === 'wrong') {
+      enter(entry || 'password', entry === 'code' ? "That code isn't right, or it has run out." : "That password isn't right.");
+    } else {
+      card.innerHTML = '<h2>Not Let In</h2><p>The computer didn\'t let this browser in.</p>';
+    }
+  };
+}
+
 async function connect() {
-  const pc = new RTCPeerConnection();
+  const pc = new RTCPeerConnection({ certificates: [await identity()] });
   // Mouse, touch and keys go back on this, in order.
   const dc = pc.createDataChannel('input', { ordered: true });
+  dc.binaryType = 'arraybuffer';
   const send = m => { if (dc.readyState === 'open') dc.send(m); };
+  // Answers from the agent: the sign-in, for now; the rest is for the app.
+  let hello = () => {};
+  dc.onmessage = e => {
+    if (typeof e.data !== 'string') return;
+    for (const line of e.data.split('\n')) if (line.startsWith('h ')) hello(line);
+  };
   wireInput(send);
   dc.onopen = async () => {
     send(`r ${await refreshRate()}`);
@@ -145,7 +347,10 @@ async function connect() {
   });
   const res = await fetch('/offer', { method: 'POST', body: pc.localDescription.sdp });
   if (!res.ok) throw new Error(await res.text());
-  await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+  const answer = await res.text();
+  await pc.setRemoteDescription({ type: 'answer', sdp: answer });
+  const code = await pairingCode(fingerprint(answer), fingerprint(pc.localDescription.sdp));
+  hello = signIn(dc, code, browserName());
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed') stats.textContent = 'Connection failed';
   };
