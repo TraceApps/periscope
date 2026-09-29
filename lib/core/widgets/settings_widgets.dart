@@ -143,9 +143,10 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
 
 /// The icon at the start of a settings row, in a soft tile.
 class _RowIcon extends StatelessWidget {
-  const _RowIcon(this.icon);
+  const _RowIcon(this.icon, [this.color]);
 
   final IconData icon;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +158,7 @@ class _RowIcon extends StatelessWidget {
         color: c.surfaceHigh,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Icon(icon, size: 17, color: c.textSecondary),
+      child: Icon(icon, size: 17, color: color ?? c.textSecondary),
     );
   }
 }
@@ -172,6 +173,7 @@ class SettingsRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.below,
+    this.iconColor,
     super.key,
   });
 
@@ -180,6 +182,9 @@ class SettingsRow extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// For a row that reports a state: green for fine, red for a failure.
+  final Color? iconColor;
 
   /// A control too wide for the end of the row, shown under the text.
   final Widget? below;
@@ -203,7 +208,7 @@ class SettingsRow extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                _RowIcon(icon),
+                _RowIcon(icon, iconColor),
                 const SizedBox(width: Tk.s3),
                 Expanded(
                   child: Column(

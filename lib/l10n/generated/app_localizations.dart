@@ -349,7 +349,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsPointWakeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Wake on LAN'**
+  /// **'Wake-on-LAN'**
   String get hostsPointWakeTitle;
 
   /// No description provided for @hostsPointWakeBody.
@@ -541,8 +541,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutSummary.
   ///
   /// In en, this message translates to:
-  /// **'Version, diagnostics, support and licenses'**
+  /// **'Version, updates, diagnostics and support'**
   String get settingsAboutSummary;
+
+  /// No description provided for @settingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help and Support'**
+  String get settingsHelp;
 
   /// No description provided for @settingsVersion.
   ///
@@ -3106,12 +3112,6 @@ abstract class AppLocalizations {
   /// **'Updates'**
   String get updatesTitle;
 
-  /// No description provided for @updatesSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Release channel and automatic updates'**
-  String get updatesSummary;
-
   /// No description provided for @updateCurrentVersion.
   ///
   /// In en, this message translates to:
@@ -3787,13 +3787,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackup.
   ///
   /// In en, this message translates to:
-  /// **'Backup and Restore'**
+  /// **'Backup and Import'**
   String get settingsBackup;
 
   /// No description provided for @settingsBackupSummary.
   ///
   /// In en, this message translates to:
-  /// **'Move hosts, keys and settings to another device'**
+  /// **'Back up, restore, and bring hosts in from other apps'**
   String get settingsBackupSummary;
 
   /// No description provided for @backupCreate.
@@ -5416,16 +5416,10 @@ abstract class AppLocalizations {
   /// **'export import restore move phone migrate rdp remmina ardp'**
   String get settingsKeywordsBackup;
 
-  /// No description provided for @settingsKeywordsUpdates.
-  ///
-  /// In en, this message translates to:
-  /// **'update version channel dev stable beta github token automatic'**
-  String get settingsKeywordsUpdates;
-
   /// No description provided for @settingsKeywordsAbout.
   ///
   /// In en, this message translates to:
-  /// **'version logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund'**
+  /// **'version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund'**
   String get settingsKeywordsAbout;
 
   /// No description provided for @hostsType.

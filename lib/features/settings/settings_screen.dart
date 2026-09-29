@@ -35,17 +35,21 @@ import 'trusted_identities_screen.dart';
 /// The version shown before the running one has been read.
 const String _fallbackVersion = '1.0.0';
 
+/// In three groups: how the app looks and reaches machines; the kinds of
+/// session; keeping things safe and about the app.
 enum _Section {
   appearance,
   connections,
   wake,
   desktop,
-  input,
   terminal,
+  input,
   security,
   backup,
-  updates,
   about;
+
+  /// Starts a new group in the list.
+  bool get startsGroup => this == desktop || this == security;
 
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
@@ -56,7 +60,6 @@ enum _Section {
     terminal => Icons.terminal_rounded,
     security => Icons.shield_outlined,
     backup => Icons.settings_backup_restore_rounded,
-    updates => Icons.system_update_alt_rounded,
     about => Icons.info_outline,
   };
 
@@ -69,7 +72,6 @@ enum _Section {
     terminal => l.settingsTerminal,
     security => l.settingsSecurity,
     backup => l.settingsBackup,
-    updates => l.updatesTitle,
     about => l.settingsAbout,
   };
 
@@ -83,7 +85,6 @@ enum _Section {
     terminal => l.settingsKeywordsTerminal,
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
-    updates => l.settingsKeywordsUpdates,
     about => l.settingsKeywordsAbout,
   };
 
@@ -96,7 +97,6 @@ enum _Section {
     terminal => l.settingsTerminalSummary,
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
-    updates => l.updatesSummary,
     about => l.settingsAboutSummary,
   };
 }
@@ -253,11 +253,6 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
         l.settingsStayConnected,
         l.settingsStayConnectedBody,
       ),
-      _Entry(
-        _Section.connections,
-        l.settingsPictureInPicture,
-        l.settingsPictureInPictureBody,
-      ),
     ],
     _Entry(
       _Section.connections,
@@ -289,8 +284,14 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.desktop, l.settingsShareFolder, l.settingsShareFolderBody),
     _Entry(_Section.desktop, l.settingsSharedFolderPath),
     _Entry(_Section.desktop, l.settingsMicrophone, l.settingsMicrophoneBody),
-    if (android)
+    if (android) ...<_Entry>[
       _Entry(_Section.desktop, l.settingsImmersive, l.settingsImmersiveBody),
+      _Entry(
+        _Section.desktop,
+        l.settingsPictureInPicture,
+        l.settingsPictureInPictureBody,
+      ),
+    ],
     _Entry(
       _Section.desktop,
       l.settingsKeepScreenOn,
@@ -334,10 +335,11 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.backup, l.importFiles, l.importFilesBody),
     if (sshConfigFile() != null)
       _Entry(_Section.backup, l.importSshConfig, l.importSshConfigBody),
-    _Entry(_Section.updates, l.updateChannel, l.updateChannelHelp),
-    _Entry(_Section.updates, l.updateAutoCheck),
-    _Entry(_Section.updates, l.updateFrequency),
-    _Entry(_Section.updates, l.updateToken, l.updatePrivateReleases),
+    _Entry(_Section.about, l.updateCheckNow),
+    _Entry(_Section.about, l.updateChannel, l.updateChannelHelp),
+    _Entry(_Section.about, l.updateAutoCheck),
+    _Entry(_Section.about, l.updateFrequency),
+    _Entry(_Section.about, l.updateToken, l.updatePrivateReleases),
     _Entry(_Section.about, l.diagnosticsTitle, l.diagnosticsSubtitle),
     _Entry(
       _Section.about,
@@ -490,7 +492,15 @@ class _SectionListState extends State<_SectionList> {
           for (final sec in sections)
             _Result(section: sec, onTap: () => widget.onOpen(sec)),
         ] else
-          for (final s in _Section.values)
+          for (final s in _Section.values) ...<Widget>[
+            if (s.startsGroup)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s3,
+                  vertical: Tk.s2,
+                ),
+                child: Divider(height: 1, color: c.border),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Material(
@@ -532,6 +542,7 @@ class _SectionListState extends State<_SectionList> {
                 ),
               ),
             ),
+          ],
       ],
     );
     return embedded
@@ -634,7 +645,6 @@ class _SectionBody extends StatelessWidget {
                 switch (section) {
                   // Their own columns, their own groups.
                   _Section.backup => const BackupSettings(),
-                  _Section.updates => const UpdatesPanel(),
                   _ => BalancedColumns(
                     minColumnWidth: pageColumnWidth,
                     runSpacing: 0,
@@ -647,7 +657,7 @@ class _SectionBody extends StatelessWidget {
                       _Section.terminal => _terminal(context, settings),
                       _Section.security => _security(context),
                       _Section.about => _about(context),
-                      _Section.backup || _Section.updates => const <Widget>[],
+                      _Section.backup => const <Widget>[],
                     },
                   ),
                 },
@@ -817,14 +827,6 @@ class _SectionBody extends StatelessWidget {
             subtitle: context.l10n.settingsStayConnectedBody,
             value: s.stayConnected,
             onChanged: s.setStayConnected,
-          ),
-        if (Theme.of(context).platform == TargetPlatform.android)
-          SettingsSwitch(
-            icon: Icons.picture_in_picture_alt_outlined,
-            title: context.l10n.settingsPictureInPicture,
-            subtitle: context.l10n.settingsPictureInPictureBody,
-            value: s.pictureInPicture,
-            onChanged: s.setPictureInPicture,
           ),
         SettingsSwitch(
           icon: Icons.logout,
@@ -1041,6 +1043,14 @@ class _SectionBody extends StatelessWidget {
           value: s.keepScreenOn,
           onChanged: s.setKeepScreenOn,
         ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SettingsSwitch(
+            icon: Icons.picture_in_picture_alt_outlined,
+            title: context.l10n.settingsPictureInPicture,
+            subtitle: context.l10n.settingsPictureInPictureBody,
+            value: s.pictureInPicture,
+            onChanged: s.setPictureInPicture,
+          ),
       ],
     ),
   ];
@@ -1302,6 +1312,15 @@ class _SectionBody extends StatelessWidget {
               ],
             ),
           ),
+          // Whether this is the latest, and Check Now.
+          const UpdateCheck(),
+        ],
+      ),
+      const UpdateOptions(),
+      const UpdateTokenGroup(),
+      SettingsGroup(
+        title: context.l10n.settingsHelp,
+        children: <Widget>[
           SettingsLink(
             icon: Icons.bug_report_outlined,
             title: context.l10n.diagnosticsTitle,

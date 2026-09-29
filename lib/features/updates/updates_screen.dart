@@ -33,29 +33,16 @@ class UpdatesScreen extends StatelessWidget {
 }
 
 /// The version, the channel, automatic checks, and the result of the last
-/// check with a way to install it. Used by the Updates page and the Updates
-/// section of Settings.
+/// check with a way to install it, for the Updates page. Settings shows the
+/// same pieces under About.
 class UpdatesPanel extends StatelessWidget {
   const UpdatesPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scope = AppScope.of(context);
-    final updates = scope.updates;
+    final updates = AppScope.of(context).updates;
     if (updates == null) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable>[updates, scope.settings]),
-      builder: (context, _) => _content(context, updates, scope.settings),
-    );
-  }
-
-  Widget _content(
-    BuildContext context,
-    UpdateController updates,
-    SettingsStore s,
-  ) {
     final l = context.l10n;
-    final checking = updates.state == UpdateCheckState.checking;
     // Its groups side by side on a wide window, as every settings page.
     return BalancedColumns(
       minColumnWidth: pageColumnWidth,
@@ -63,99 +50,157 @@ class UpdatesPanel extends StatelessWidget {
       children: <Widget>[
         SettingsGroup(
           children: <Widget>[
-            SettingsRow(
-              icon: Icons.tag_rounded,
-              title: l.updateCurrentVersion,
-              trailing: Text(
-                updates.displayVersion ?? '…',
-                style: monoStyle(context, size: 13),
+            ListenableBuilder(
+              listenable: updates,
+              builder: (context, _) => SettingsRow(
+                icon: Icons.tag_rounded,
+                title: l.updateCurrentVersion,
+                trailing: Text(
+                  updates.displayVersion ?? '…',
+                  style: monoStyle(context, size: 13),
+                ),
               ),
             ),
-            SettingsChoice<UpdateChannel>(
-              icon: Icons.fork_right_rounded,
-              title: l.updateChannel,
-              subtitle: l.updateChannelHelp,
-              value: s.updateChannel,
-              options: <UpdateChannel, String>{
-                UpdateChannel.stable: l.updateChannelStable,
-                UpdateChannel.dev: l.updateChannelDev,
-              },
-              onChanged: (v) async {
-                await s.setUpdateChannel(v);
-                await updates.check();
-              },
-            ),
+            const UpdateCheck(),
           ],
         ),
-        SettingsGroup(
-          title: l.updateAutomatic,
-          children: <Widget>[
-            SettingsSwitch(
-              icon: Icons.update_rounded,
-              title: l.updateAutoCheck,
-              value: s.updateAutoCheck,
-              onChanged: s.setUpdateAutoCheck,
+        const UpdateOptions(),
+        const UpdateTokenGroup(),
+      ],
+    );
+  }
+}
+
+/// How updates arrive: the channel, and whether and how often to check.
+class UpdateOptions extends StatelessWidget {
+  const UpdateOptions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final updates = scope.updates;
+    if (updates == null) return const SizedBox.shrink();
+    final s = scope.settings;
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) => SettingsGroup(
+        title: l.updatesTitle,
+        children: <Widget>[
+          SettingsChoice<UpdateChannel>(
+            icon: Icons.fork_right_rounded,
+            title: l.updateChannel,
+            subtitle: l.updateChannelHelp,
+            value: s.updateChannel,
+            options: <UpdateChannel, String>{
+              UpdateChannel.stable: l.updateChannelStable,
+              UpdateChannel.dev: l.updateChannelDev,
+            },
+            onChanged: (v) async {
+              await s.setUpdateChannel(v);
+              await updates.check();
+            },
+          ),
+          SettingsSwitch(
+            icon: Icons.update_rounded,
+            title: l.updateAutoCheck,
+            value: s.updateAutoCheck,
+            onChanged: s.setUpdateAutoCheck,
+          ),
+          if (s.updateAutoCheck)
+            SettingsChoice<UpdateFrequency>(
+              icon: Icons.schedule_rounded,
+              title: l.updateFrequency,
+              value: s.updateFrequency,
+              options: <UpdateFrequency, String>{
+                UpdateFrequency.launch: l.updateFrequencyLaunch,
+                UpdateFrequency.daily: l.updateFrequencyDaily,
+                UpdateFrequency.weekly: l.updateFrequencyWeekly,
+              },
+              onChanged: s.setUpdateFrequency,
             ),
-            if (s.updateAutoCheck)
-              SettingsChoice<UpdateFrequency>(
-                icon: Icons.schedule_rounded,
-                title: l.updateFrequency,
-                value: s.updateFrequency,
-                options: <UpdateFrequency, String>{
-                  UpdateFrequency.launch: l.updateFrequencyLaunch,
-                  UpdateFrequency.daily: l.updateFrequencyDaily,
-                  UpdateFrequency.weekly: l.updateFrequencyWeekly,
-                },
-                onChanged: s.setUpdateFrequency,
-              ),
-          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A row saying where the last check got to, with Check Now beside it, and
+/// under it, when there's a newer version, its notes and how to install it.
+/// Sits in a settings group.
+class UpdateCheck extends StatelessWidget {
+  const UpdateCheck({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final updates = AppScope.of(context).updates;
+    if (updates == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: updates,
+      builder: (context, _) => _content(context, updates),
+    );
+  }
+
+  Widget _content(BuildContext context, UpdateController updates) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final checking = updates.state == UpdateCheckState.checking;
+    final available =
+        updates.state == UpdateCheckState.done &&
+        updates.updateAvailable &&
+        updates.latest != null;
+    final (IconData icon, Color? color, String title) = switch (updates.state) {
+      UpdateCheckState.checking => (Icons.sync_rounded, null, l.updateChecking),
+      UpdateCheckState.failed => (
+        Icons.error_outline_rounded,
+        c.danger,
+        updates.error?.needsToken ?? false
+            ? l.updateNeedsToken
+            : l.updateCheckFailed,
+      ),
+      UpdateCheckState.done when available => (
+        Icons.new_releases_outlined,
+        c.accent,
+        l.updateAvailable(updates.latest!.version),
+      ),
+      UpdateCheckState.done => (
+        Icons.check_circle_outline_rounded,
+        c.reachable,
+        l.updateUpToDate,
+      ),
+      UpdateCheckState.idle => (
+        Icons.system_update_alt_rounded,
+        null,
+        l.updatesTitle,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SettingsRow(
+          icon: icon,
+          iconColor: color,
+          title: title,
+          trailing: TextButton(
+            onPressed: checking ? null : updates.check,
+            child: Text(l.updateCheckNow),
+          ),
         ),
-        FilledButton.icon(
-          onPressed: checking ? null : updates.check,
-          icon: checking
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.youtube_searched_for_rounded, size: 18),
-          label: Text(checking ? l.updateChecking : l.updateCheckNow),
-        ),
-        const SizedBox(height: Tk.s4),
-        _result(context, updates),
-        const SizedBox(height: Tk.s5),
-        const _TokenGroup(),
+        if (available)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s4, 0, Tk.s4, Tk.s4),
+            child: _result(context, updates),
+          ),
       ],
     );
   }
 
+  /// The newer version's notes and how to install it.
   Widget _result(BuildContext context, UpdateController updates) {
     final l = context.l10n;
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
-    switch (updates.state) {
-      case UpdateCheckState.idle:
-      case UpdateCheckState.checking:
-        return const SizedBox.shrink();
-      case UpdateCheckState.failed:
-        return Text(
-          updates.error?.needsToken ?? false
-              ? l.updateNeedsToken
-              : l.updateCheckFailed,
-          style: t.bodyMedium,
-        );
-      case UpdateCheckState.done:
-        break;
-    }
-    final latest = updates.latest;
-    if (latest == null || !updates.updateAvailable) {
-      return Row(
-        children: <Widget>[
-          Icon(Icons.check_circle_rounded, color: c.reachable, size: 20),
-          const SizedBox(width: Tk.s2),
-          Expanded(child: Text(l.updateUpToDate, style: t.bodyLarge)),
-        ],
-      );
-    }
+    final latest = updates.latest!;
     return Container(
       padding: const EdgeInsets.all(Tk.s4),
       decoration: BoxDecoration(
@@ -166,9 +211,7 @@ class UpdatesPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(l.updateAvailable(latest.version), style: t.titleMedium),
           if (latest.body.isNotEmpty) ...<Widget>[
-            const SizedBox(height: Tk.s3),
             Text(l.updateReleaseNotes, style: t.labelLarge),
             const SizedBox(height: Tk.s1),
             ConstrainedBox(
@@ -255,14 +298,14 @@ class UpdatesPanel extends StatelessWidget {
 }
 
 /// The GitHub token for checking a private repository's releases.
-class _TokenGroup extends StatefulWidget {
-  const _TokenGroup();
+class UpdateTokenGroup extends StatefulWidget {
+  const UpdateTokenGroup({super.key});
 
   @override
-  State<_TokenGroup> createState() => _TokenGroupState();
+  State<UpdateTokenGroup> createState() => _TokenGroupState();
 }
 
-class _TokenGroupState extends State<_TokenGroup> {
+class _TokenGroupState extends State<UpdateTokenGroup> {
   bool? _hasToken;
 
   @override

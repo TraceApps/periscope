@@ -177,7 +177,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'SSH with keys, port forwards and a file browser.';
 
   @override
-  String get hostsPointWakeTitle => 'Wake on LAN';
+  String get hostsPointWakeTitle => 'Wake-on-LAN';
 
   @override
   String get hostsPointWakeBody =>
@@ -280,7 +280,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAboutSummary =>
-      'Version, diagnostics, support and licenses';
+      'Version, updates, diagnostics and support';
+
+  @override
+  String get settingsHelp => 'Help and Support';
 
   @override
   String settingsVersion(String version) {
@@ -1770,9 +1773,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updatesTitle => 'Updates';
 
   @override
-  String get updatesSummary => 'Release channel and automatic updates';
-
-  @override
   String get updateCurrentVersion => 'Current Version';
 
   @override
@@ -2176,11 +2176,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeFindYourself => 'Find It Yourself';
 
   @override
-  String get settingsBackup => 'Backup and Restore';
+  String get settingsBackup => 'Backup and Import';
 
   @override
   String get settingsBackupSummary =>
-      'Move hosts, keys and settings to another device';
+      'Back up, restore, and bring hosts in from other apps';
 
   @override
   String get backupCreate => 'Back Up Periscope';
@@ -3208,12 +3208,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'export import restore move phone migrate rdp remmina ardp';
 
   @override
-  String get settingsKeywordsUpdates =>
-      'update version channel dev stable beta github token automatic';
-
-  @override
   String get settingsKeywordsAbout =>
-      'version logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund';
+      'version update channel dev stable beta github token automatic logs diagnostics bug report licenses open source engine rust input log support donate donation ko-fi fund';
 
   @override
   String get hostsType => 'Type';

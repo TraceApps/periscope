@@ -20,7 +20,7 @@ void main() {
     'Remote Desktop',
     'Touch and Input',
     'Security',
-    'Backup and Restore',
+    'Backup and Import',
     'About',
   ];
 
