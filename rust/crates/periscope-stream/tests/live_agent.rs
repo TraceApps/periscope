@@ -1,0 +1,63 @@
+//! Against a running agent: `AGENT=host:port cargo test -p periscope-stream
+//! --test live_agent -- --ignored --nocapture`.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use periscope_core::{AuthMode, ConnectionConfig, Credentials, Effects, FrameSink, Quality};
+use periscope_stream::{StreamUpdate, run_session};
+
+struct Count(AtomicUsize);
+
+impl FrameSink for Count {
+    fn resize(&self, _: u16, _: u16) {}
+    fn blit(&self, _: u16, _: u16, _: u16, _: u16, _: &[u8]) {}
+    fn copy_rect(&self, _: u16, _: u16, _: u16, _: u16, _: u16, _: u16) {}
+    fn commit(&self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[test]
+#[ignore]
+fn connects_to_a_running_agent() {
+    let target = std::env::var("AGENT").unwrap_or_else(|_| "127.0.0.1:8740".into());
+    let (host, port) = target.rsplit_once(':').unwrap();
+    let config = ConnectionConfig {
+        host: host.into(),
+        port: port.parse().unwrap(),
+        credentials: Credentials {
+            username: String::new(),
+            password: String::new(),
+            domain: None,
+        },
+        auth_mode: AuthMode::Auto,
+        desktop_size: (1920, 1080),
+        certificate_pin: None,
+        play_audio: false,
+        scale_factor: None,
+        quality: Quality::default(),
+        keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        hardware_decode: false,
+        gateway: None,
+        effects: Effects::default(),
+        monitors: Vec::new(),
+    };
+    let frames = Arc::new(Count(AtomicUsize::new(0)));
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    // Ends the session after a few seconds by closing the input.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(6));
+        drop(tx);
+    });
+    run_session(
+        &config,
+        frames.clone(),
+        |u: StreamUpdate| println!("update: {u:?}"),
+        rx,
+        false,
+    );
+    println!("frames: {}", frames.0.load(Ordering::Relaxed));
+}

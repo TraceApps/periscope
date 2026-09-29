@@ -14,6 +14,9 @@ pub struct Peer {
     pub rtc: Rtc,
     socket: UdpSocket,
     buf: Vec<u8>,
+    /// Datagrams sent and received, for saying where a connection stalled.
+    pub sent: u64,
+    pub received: u64,
 }
 
 impl Peer {
@@ -27,6 +30,8 @@ impl Peer {
             rtc,
             socket,
             buf: vec![0; 2000],
+            sent: 0,
+            received: 0,
         })
     }
 
@@ -40,6 +45,7 @@ impl Peer {
                 Output::Timeout(t) => t,
                 Output::Transmit(t) => {
                     self.socket.send_to(&t.contents, t.destination)?;
+                    self.sent += 1;
                     continue;
                 }
                 Output::Event(e) => {
@@ -61,6 +67,7 @@ impl Peer {
             self.buf.resize(2000, 0);
             let input = match self.socket.recv_from(&mut self.buf) {
                 Ok((n, source)) => {
+                    self.received += 1;
                     self.buf.truncate(n);
                     Input::Receive(
                         Instant::now(),

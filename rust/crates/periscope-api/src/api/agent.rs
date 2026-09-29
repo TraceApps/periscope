@@ -21,6 +21,20 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::Connected { width, height } => BridgeEvent::Connected { width, height },
         StreamUpdate::FirstFrame => BridgeEvent::FirstFrame,
         StreamUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
+        StreamUpdate::CursorDefault => BridgeEvent::CursorDefault,
+        StreamUpdate::Stats {
+            fps,
+            kbps,
+            width,
+            height,
+        } => BridgeEvent::Stats {
+            fps,
+            kbps,
+            rtt_ms: None,
+            codec: Some("H.264".to_owned()),
+            width,
+            height,
+        },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
     }

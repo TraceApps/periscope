@@ -29,12 +29,16 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::error::TryRecvError;
 
 /// What a session reports, as it goes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum StreamUpdate {
     Connecting,
     Connected { width: u16, height: u16 },
     FirstFrame,
     Resized { width: u16, height: u16 },
+    /// The pointer is the viewer's to draw: an ordinary arrow.
+    CursorDefault,
+    /// Once a second: frames shown, bitrate, and the picture's size.
+    Stats { fps: f32, kbps: u32, width: u16, height: u16 },
     Disconnected(Option<String>),
     Error(String),
 }
@@ -87,7 +91,12 @@ fn session(
     api.add_channel("input".to_owned());
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
-    let answer = post_offer(agent, &offer.to_sdp_string())?;
+    // The offer goes without this device's own addresses, as a browser's
+    // does: the agent then answers wherever the app's packets come from.
+    // Across subnets, or through NAT, a router passes those replies but
+    // may drop packets the agent starts toward an address of its own
+    // choosing, which left the handshake unanswered.
+    let answer = post_offer(agent, &without_candidates(&offer.to_sdp_string()))?;
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
     peer.rtc.sdp_api().accept_answer(pending, answer)?;
 
@@ -100,9 +109,16 @@ fn session(
     let mut first_frame = true;
     let mut pointer = Pointer::default();
     let started = Instant::now();
+    // How far it got, for the message if it stalls.
+    let mut reached: Vec<String> = Vec::new();
+    // For the once-a-second stats.
+    let (mut frames, mut bytes, mut since) = (0u32, 0u64, Instant::now());
 
     loop {
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
+            if let Event::IceConnectionStateChange(state) = &e {
+                reached.push(format!("{state:?}"));
+            }
             match e {
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, _) => channel = Some(id),
@@ -131,7 +147,10 @@ fn session(
                     if first_frame {
                         first_frame = false;
                         on_update(StreamUpdate::FirstFrame);
+                        on_update(StreamUpdate::CursorDefault);
                     }
+                    frames += 1;
+                    bytes += m.data.len() as u64;
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                     return Ok(Some("the agent went away".to_owned()));
@@ -139,8 +158,25 @@ fn session(
                 _ => {}
             }
         }
+        if since.elapsed() >= Duration::from_secs(1) {
+            let secs = since.elapsed().as_secs_f32();
+            if let Some((w, h)) = shown {
+                on_update(StreamUpdate::Stats {
+                    fps: frames as f32 / secs,
+                    kbps: (bytes as f32 * 8.0 / 1000.0 / secs) as u32,
+                    width: w as u16,
+                    height: h as u16,
+                });
+            }
+            (frames, bytes, since) = (0, 0, Instant::now());
+        }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {
-            bail!("the agent at {agent} didn't answer");
+            bail!(
+                "the agent at {agent} didn't answer (from {local_ip}: {}; {} sent, {} received)",
+                if reached.is_empty() { "no ICE".to_owned() } else { reached.join(", ") },
+                peer.sent,
+                peer.received,
+            );
         }
 
         loop {
@@ -216,9 +252,18 @@ impl Pointer {
                 }
                 self.buttons = buttons;
             }
-            VncInput::Key { down, keycode, .. } => {
+            // By where the key is when that's known (shortcuts, modifiers, a
+            // hardware keyboard); a phone keyboard's characters come with no
+            // key, so by the character, and the desktop finds the key.
+            VncInput::Key {
+                keysym,
+                down,
+                keycode,
+            } => {
                 if let Some(code) = wire::xt_to_evdev(keycode) {
                     out.push(format!("e {code} {}", u8::from(down)));
+                } else if keysym != 0 {
+                    out.push(format!("y {keysym} {}", u8::from(down)));
                 }
             }
             // Not in the protocol yet.
@@ -226,6 +271,16 @@ impl Pointer {
         }
         out
     }
+}
+
+/// An SDP with its ICE candidates taken out.
+fn without_candidates(sdp: &str) -> String {
+    sdp.split_inclusive('\n')
+        .filter(|line| {
+            let line = line.trim_start();
+            !line.starts_with("a=candidate:") && !line.starts_with("a=end-of-candidates")
+        })
+        .collect()
 }
 
 /// Posts the offer to the agent's web port and returns its answer.
@@ -284,6 +339,12 @@ mod tests {
         assert!(
             p.translate(VncInput::PointerMove { x: 0, y: 0, buttons: 0 }, 100, 100).is_empty()
         );
+    }
+
+    #[test]
+    fn an_offer_goes_without_its_candidates() {
+        let sdp = "v=0\r\na=ice-ufrag:x\r\na=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=end-of-candidates\r\na=mid:0\r\n";
+        assert_eq!(without_candidates(sdp), "v=0\r\na=ice-ufrag:x\r\na=mid:0\r\n");
     }
 
     #[test]

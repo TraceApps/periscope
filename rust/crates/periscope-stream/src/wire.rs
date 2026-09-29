@@ -5,7 +5,11 @@
 //! `b n 1|0` (button n down or up: 0 left, 1 middle, 2 right, 3 back, 4
 //! forward, as browsers number them), `w dx dy` (wheel steps, down and
 //! right positive), `k Code 1|0` (a key by a browser's KeyboardEvent.code),
-//! `e n 1|0` (a key by Linux's evdev code, for native clients).
+//! `e n 1|0` (a key by Linux's evdev code, for native clients), `y n 1|0`
+//! (a character by its X11 keysym, for what a phone's keyboard types).
+//!
+//! The pointer isn't in the picture: a viewer draws its own where it
+//! points, with no wait for a frame, as it does for RDP and VNC.
 //!
 //! Agent to viewer: `s w h` (the screen's size, sent as the channel opens
 //! and whenever it changes; a decoder's pictures can be taller, rounded up
@@ -22,6 +26,8 @@ pub enum InputEvent {
     Wheel { dx: i32, dy: i32 },
     /// A key, by Linux's evdev code.
     Key { code: i32, down: bool },
+    /// A character, by its X11 keysym: the desktop finds the key for it.
+    Keysym { sym: i32, down: bool },
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
@@ -55,6 +61,10 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         },
         "e" => InputEvent::Key {
             code: a.parse().ok().filter(|c| (1..0x300).contains(c))?,
+            down: b == "1",
+        },
+        "y" => InputEvent::Keysym {
+            sym: a.parse().ok().filter(|s| *s > 0)?,
             down: b == "1",
         },
         _ => return None,

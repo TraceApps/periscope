@@ -145,6 +145,11 @@ fn stream(
         };
         let mut gone = false;
         for e in events {
+            if std::env::var_os("AGENT_DEBUG").is_some()
+                && !matches!(e, Event::ChannelData(_) | Event::MediaEgressStats(_))
+            {
+                eprintln!("viewer event {e:?}");
+            }
             match e {
                 Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
                 Event::Connected => {

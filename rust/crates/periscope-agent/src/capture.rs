@@ -128,7 +128,8 @@ pub fn start_remote() -> Result<Capture> {
             .select_sources(
                 &session,
                 SelectSourcesOptions::default()
-                    .set_cursor_mode(CursorMode::Embedded)
+                    // The viewer draws its own pointer, without waiting for a frame.
+                    .set_cursor_mode(CursorMode::Hidden)
                     .set_sources(Some(SourceType::Monitor.into()))
                     .set_multiple(false),
             )
@@ -187,6 +188,11 @@ pub fn start_remote() -> Result<Capture> {
                 InputEvent::Key { code, down } => {
                     desktop
                         .notify_keyboard_keycode(&session, code, key_state(down), Default::default())
+                        .await
+                }
+                InputEvent::Keysym { sym, down } => {
+                    desktop
+                        .notify_keyboard_keysym(&session, sym, key_state(down), Default::default())
                         .await
                 }
             };
