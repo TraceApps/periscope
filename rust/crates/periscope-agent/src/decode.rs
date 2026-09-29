@@ -25,7 +25,7 @@ impl Decoder {
             let ctx = avcodec_alloc_context3(codec);
             (*ctx).flags |= AV_CODEC_FLAG_LOW_DELAY as i32;
             // Slices in parallel, never frames: frame threads hold frames back.
-            (*ctx).thread_type = FF_THREAD_SLICE as i32;
+            (*ctx).thread_type = FF_THREAD_SLICE;
             (*ctx).thread_count = 0;
             if avcodec_open2(ctx, codec, ptr::null_mut()) < 0 {
                 bail!("couldn't open the H.264 decoder");

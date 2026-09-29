@@ -58,8 +58,6 @@ impl Latest {
 /// A running capture; frames arrive in [latest] until it's dropped.
 pub struct Capture {
     pub latest: Arc<Latest>,
-    pub width: u32,
-    pub height: u32,
     // Kept alive: the portal session ends when these go.
     _runtime: tokio::runtime::Runtime,
     _session: Box<dyn std::any::Any>,
@@ -76,7 +74,7 @@ pub fn start() -> Result<Capture> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
-    let (session, fd, node, width, height) = runtime.block_on(async {
+    let (session, fd, node) = runtime.block_on(async {
         let proxy = Screencast::new().await.context("no ScreenCast portal")?;
         let session = proxy.create_session(CreateSessionOptions::default()).await?;
         let token = std::fs::read_to_string(token_path()).ok();
@@ -108,11 +106,10 @@ pub fn start() -> Result<Capture> {
             .first()
             .context("no screen was chosen")?
             .clone();
-        let (w, h) = stream.size().unwrap_or((0, 0));
         let fd = proxy
             .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
             .await?;
-        anyhow::Ok((session, fd, stream.pipe_wire_node_id(), w as u32, h as u32))
+        anyhow::Ok((session, fd, stream.pipe_wire_node_id()))
     })?;
 
     let latest = Arc::new(Latest::default());
@@ -127,8 +124,6 @@ pub fn start() -> Result<Capture> {
 
     Ok(Capture {
         latest,
-        width,
-        height,
         _runtime: runtime,
         _session: Box::new(session),
     })

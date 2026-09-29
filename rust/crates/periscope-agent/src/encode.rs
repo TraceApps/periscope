@@ -26,9 +26,10 @@ pub struct Encoder {
     hw_frames: *mut AVBufferRef,
     sws: *mut SwsContext,
     sw_frame: *mut AVFrame,
+    /// Points at the caller's BGRA for each conversion; owns no memory.
+    src_frame: *mut AVFrame,
     pkt: *mut AVPacket,
     width: u32,
-    height: u32,
 }
 
 // The FFmpeg objects are used from one thread at a time.
@@ -105,26 +106,44 @@ impl Encoder {
             av_dict_free(&mut opts);
             check(opened, "open the encoder")?;
 
-            let sws = sws_getContext(
-                width as i32,
-                height as i32,
-                AVPixelFormat::AV_PIX_FMT_BGRA,
-                width as i32,
-                height as i32,
-                AVPixelFormat::AV_PIX_FMT_NV12,
-                SwsFlags::SWS_POINT as i32,
-                ptr::null_mut(),
-                ptr::null_mut(),
-                ptr::null(),
-            );
+            // The color conversion runs on the CPU until frames come in as
+            // DMA-BUFs, so it's split across cores: a frame's rows in
+            // slices, each on its own thread.
+            let sws = sws_alloc_context();
             if sws.is_null() {
                 bail!("no BGRA to NV12 converter");
             }
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+            for (k, v) in [
+                ("srcw", width as i64),
+                ("srch", height as i64),
+                ("src_format", AVPixelFormat::AV_PIX_FMT_BGRA as i64),
+                ("dstw", width as i64),
+                ("dsth", height as i64),
+                ("dst_format", AVPixelFormat::AV_PIX_FMT_NV12 as i64),
+                ("sws_flags", SwsFlags::SWS_POINT as i64),
+                ("threads", threads as i64),
+            ] {
+                let k = CString::new(k)?;
+                check(
+                    av_opt_set_int(sws as *mut _, k.as_ptr(), v, 0),
+                    "configure the converter",
+                )?;
+            }
+            check(
+                sws_init_context(sws, ptr::null_mut(), ptr::null_mut()),
+                "start the converter",
+            )?;
             let sw_frame = av_frame_alloc();
             (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
             (*sw_frame).width = width as i32;
             (*sw_frame).height = height as i32;
             check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
+
+            let src_frame = av_frame_alloc();
+            (*src_frame).format = AVPixelFormat::AV_PIX_FMT_BGRA as i32;
+            (*src_frame).width = width as i32;
+            (*src_frame).height = height as i32;
 
             Ok(Self {
                 ctx,
@@ -132,9 +151,9 @@ impl Encoder {
                 hw_frames,
                 sws,
                 sw_frame,
+                src_frame,
                 pkt: av_packet_alloc(),
                 width,
-                height,
             })
         }
     }
@@ -157,17 +176,16 @@ impl Encoder {
         unsafe {
             let t0 = Instant::now();
             check(av_frame_make_writable(self.sw_frame), "reuse a frame")?;
-            let src = [bgra.as_ptr(), ptr::null(), ptr::null(), ptr::null()];
-            let src_stride = [stride, 0, 0, 0];
-            sws_scale(
-                self.sws,
-                src.as_ptr(),
-                src_stride.as_ptr(),
-                0,
-                self.height as i32,
-                (*self.sw_frame).data.as_ptr(),
-                (*self.sw_frame).linesize.as_ptr(),
-            );
+            // The captured picture, wrapped (not copied) as a frame.
+            let src = self.src_frame;
+            (*src).data[0] = bgra.as_ptr() as *mut u8;
+            (*src).linesize[0] = stride;
+            // Frame to frame, so FFmpeg can split it across its threads.
+            check(
+                sws_scale_frame(self.sws, self.sw_frame, src),
+                "convert the frame",
+            )?;
+            (*src).data[0] = ptr::null_mut();
             let mut hw = av_frame_alloc();
             check(
                 av_hwframe_get_buffer(self.hw_frames, hw, 0),
@@ -181,7 +199,7 @@ impl Encoder {
             (*hw).pts = pts;
             if keyframe {
                 (*hw).pict_type = AVPictureType::AV_PICTURE_TYPE_I;
-                (*hw).flags |= AV_FRAME_FLAG_KEY as i32;
+                (*hw).flags |= AV_FRAME_FLAG_KEY;
             }
             let sent = avcodec_send_frame(self.ctx, hw);
             av_frame_free(&mut hw);
@@ -215,6 +233,7 @@ impl Drop for Encoder {
         unsafe {
             avcodec_free_context(&mut self.ctx);
             av_frame_free(&mut self.sw_frame);
+            av_frame_free(&mut self.src_frame);
             av_packet_free(&mut self.pkt);
             sws_freeContext(self.sws);
             av_buffer_unref(&mut self.hw_frames);
