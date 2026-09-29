@@ -190,6 +190,17 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setShowBottomBar(bool v) =>
       _set('showBottomBar', v, showBottomBar);
 
+  /// The open sidebar (and a phone's menu) lists the hosts connected to
+  /// lately, under the favorites.
+  bool get sidebarRecent => _get('sidebarRecent', true);
+  Future<void> setSidebarRecent(bool v) =>
+      _set('sidebarRecent', v, sidebarRecent);
+
+  /// The open sidebar (and a phone's menu) offers Quick Connect, Find
+  /// Hosts, Wake-on-LAN and Import.
+  bool get sidebarTools => _get('sidebarTools', true);
+  Future<void> setSidebarTools(bool v) => _set('sidebarTools', v, sidebarTools);
+
   /// Hosts in their groups, each a section; off, one list.
   bool get showGroups => _get('showGroups', true);
   Future<void> setShowGroups(bool v) => _set('showGroups', v, showGroups);

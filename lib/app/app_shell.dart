@@ -160,6 +160,7 @@ class _AppShellState extends State<AppShell> {
     VoidCallback? then,
   }) {
     final sessions = AppScope.of(context).sessions;
+    final settings = AppScope.of(context).settings;
     return NavSidebar(
       expanded: expanded,
       onToggle: onToggle,
@@ -191,15 +192,18 @@ class _AppShellState extends State<AppShell> {
           if (h.favorite) h,
       ],
       // The last few connected to, besides the favorites, most recent first.
-      recent:
-          (AppScope.of(context).hosts.hosts
-                  .where((h) => !h.favorite && h.lastConnected != null)
-                  .toList()
-                ..sort((a, b) => b.lastConnected!.compareTo(a.lastConnected!)))
-              .take(4)
-              .toList(),
-      // Only as the drawer, a phone's; the rail has room for none of it.
-      tools: then == null
+      recent: !settings.sidebarRecent
+          ? const <Host>[]
+          : (AppScope.of(context).hosts.hosts
+                    .where((h) => !h.favorite && h.lastConnected != null)
+                    .toList()
+                  ..sort(
+                    (a, b) => b.lastConnected!.compareTo(a.lastConnected!),
+                  ))
+                .take(4)
+                .toList(),
+      // Wherever the sidebar is open, a phone's menu included.
+      tools: !settings.sidebarTools
           ? const <SidebarTool>[]
           : <SidebarTool>[
               SidebarTool(

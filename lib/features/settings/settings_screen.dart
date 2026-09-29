@@ -267,6 +267,16 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.appearance, l.settingsShowGroups, l.settingsShowGroupsBody),
     _Entry(_Section.appearance, l.settingsSidebar, l.settingsSidebarBody),
     _Entry(_Section.appearance, l.settingsBottomBar, l.settingsBottomBarBody),
+    _Entry(
+      _Section.appearance,
+      l.settingsSidebarRecent,
+      l.settingsSidebarRecentBody,
+    ),
+    _Entry(
+      _Section.appearance,
+      l.settingsSidebarTools,
+      l.settingsSidebarToolsBody,
+    ),
     _Entry(_Section.appearance, l.settingsPreviews, l.settingsPreviewsBody),
     _Entry(
       _Section.appearance,
@@ -824,6 +834,20 @@ class _SectionBody extends StatelessWidget {
           subtitle: context.l10n.settingsBottomBarBody,
           value: s.showBottomBar,
           onChanged: s.setShowBottomBar,
+        ),
+        SettingsSwitch(
+          icon: Icons.history_rounded,
+          title: context.l10n.settingsSidebarRecent,
+          subtitle: context.l10n.settingsSidebarRecentBody,
+          value: s.sidebarRecent,
+          onChanged: s.setSidebarRecent,
+        ),
+        SettingsSwitch(
+          icon: Icons.handyman_outlined,
+          title: context.l10n.settingsSidebarTools,
+          subtitle: context.l10n.settingsSidebarToolsBody,
+          value: s.sidebarTools,
+          onChanged: s.setSidebarTools,
         ),
       ],
     ),
