@@ -1336,6 +1336,12 @@ abstract class AppLocalizations {
   /// **'Reconnect'**
   String get sessionReconnect;
 
+  /// No description provided for @sessionReconnectNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect Now'**
+  String get sessionReconnectNow;
+
   /// No description provided for @sessionClosedByServer.
   ///
   /// In en, this message translates to:
@@ -4575,12 +4581,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{host} closed the connection as it opened. The server may not speak this protocol on that port.'**
   String netReset(String host);
-
-  /// No description provided for @sshFailedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t Connect'**
-  String get sshFailedTitle;
 
   /// No description provided for @sshReconnect.
   ///

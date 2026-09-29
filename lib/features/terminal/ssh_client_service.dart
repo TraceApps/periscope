@@ -68,9 +68,15 @@ class SshCanceled extends SshConnectResult {
 }
 
 class SshFailed extends SshConnectResult {
-  const SshFailed(this.message);
+  const SshFailed(this.message, {this.technical, this.mayBeAsleep = false});
 
   final String message;
+
+  /// The error as it came, when [message] puts it in plain words.
+  final String? technical;
+
+  /// Nothing answered, as a sleeping machine doesn't: waking it may help.
+  final bool mayBeAsleep;
 }
 
 /// Opens interactive SSH shells with real host key verification.
@@ -268,7 +274,12 @@ class SshClientService {
             ? SshNeedsPassword(keyRejected: identities?.isNotEmpty ?? false)
             : SshFailed(tr.sshAuthFailed);
       }
-      return SshFailed(describeNetworkError(e, host, port, tr) ?? e.toString());
+      final plain = describeNetworkError(e, host, port, tr);
+      return SshFailed(
+        plain ?? e.toString(),
+        technical: plain == null ? null : e.toString(),
+        mayBeAsleep: mayBeAsleep(e),
+      );
     }
   }
 }

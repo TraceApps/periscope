@@ -730,6 +730,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionReconnect => 'Reconnect';
 
   @override
+  String get sessionReconnectNow => 'Reconnect Now';
+
+  @override
   String get sessionClosedByServer => 'The connection was closed.';
 
   @override
@@ -2672,9 +2675,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String netReset(String host) {
     return '$host closed the connection as it opened. The server may not speak this protocol on that port.';
   }
-
-  @override
-  String get sshFailedTitle => 'Couldn\'t Connect';
 
   @override
   String get sshReconnect => 'Try Again';

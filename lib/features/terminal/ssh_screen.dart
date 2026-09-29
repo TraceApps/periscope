@@ -34,6 +34,9 @@ import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../previews/preview_store.dart';
 import '../power/power_sheet.dart';
+import '../hosts/ui/host_editor.dart';
+import '../session/widgets/session_overlay.dart';
+import '../wake/wake_dialog.dart';
 
 /// The visible screen of [terminal] as plain text, for a host card: its
 /// last [maxLines] lines with anything after the last written line left
@@ -86,6 +89,12 @@ class _SshScreenState extends State<SshScreen> {
   /// Why the connection could not be made; shown over the terminal with a
   /// way to try again. Null while connecting or connected.
   String? _failure;
+
+  /// The failure as the library reported it, behind Details.
+  String? _technical;
+
+  /// It failed without an answer, so Wake and Connect is offered.
+  bool _unreachable = false;
   double _pinchBase = 13;
   bool _connected = false;
 
@@ -206,13 +215,21 @@ class _SshScreenState extends State<SshScreen> {
     if (mounted) setState(() => _state = s);
   }
 
-  void _fail(String s) {
+  void _fail(String s, {String? technical, bool unreachable = false}) {
     if (mounted) {
       setState(() {
         _state = s;
         _failure = s;
+        _technical = technical;
+        _unreachable = unreachable;
       });
     }
+  }
+
+  /// Wakes the machine, waits for it to answer, then connects again.
+  Future<void> _wakeAndConnect() async {
+    final go = await wakeAndWaitFor(context, _host);
+    if (go && mounted) await _connect();
   }
 
   /// The host as it is now, not as it was when the tab opened, so a fix
@@ -359,8 +376,8 @@ class _SshScreenState extends State<SshScreen> {
       case SshCanceled():
         _fail(tr.sshCanceled);
 
-      case SshFailed(message: final m):
-        _fail(m);
+      case SshFailed(message: final m, :final technical, :final mayBeAsleep):
+        _fail(m, technical: technical, unreachable: mayBeAsleep);
     }
   }
 
@@ -640,8 +657,27 @@ class _SshScreenState extends State<SshScreen> {
               unawaited(settings.setTerminalFontSize(size));
             }
           },
+          // The same page as a remote desktop that couldn't connect.
           child: _failure != null
-              ? _FailureCard(message: _failure!, onRetry: () => _connect())
+              ? SessionStateOverlay(
+                  stage: SessionStage.ended,
+                  hostLabel: _host.label,
+                  endpoint: _host.endpoint,
+                  detail: _failure!,
+                  technical: _technical,
+                  neverConnected: true,
+                  os: _host.os,
+                  onReconnect: () => _connect(),
+                  onWakeAndConnect: _unreachable && _host.canWake
+                      ? _wakeAndConnect
+                      : null,
+                  onClose: () => closeSession(context),
+                  onEdit:
+                      widget.host.id.isEmpty ||
+                          widget.host.id.startsWith('quick:')
+                      ? null
+                      : () => showHostEditor(context, existing: _host),
+                )
               : Stack(
                   children: <Widget>[
                     Positioned.fill(
@@ -712,55 +748,6 @@ class _SshScreenState extends State<SshScreen> {
 /// Room at the top of the terminal for the find bar: its height and the
 /// gap above it.
 const double _findBarSpace = 64;
-
-/// Why the terminal could not connect, and a way to try again.
-class _FailureCard extends StatelessWidget {
-  const _FailureCard({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = PsColors.of(context);
-    final t = Theme.of(context).textTheme;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Padding(
-          padding: const EdgeInsets.all(Tk.s5),
-          child: Material(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(Tk.radiusLg),
-            child: Padding(
-              padding: const EdgeInsets.all(Tk.s5),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(Icons.link_off_rounded, size: 36, color: c.danger),
-                  const SizedBox(height: Tk.s3),
-                  Text(context.l10n.sshFailedTitle, style: t.titleMedium),
-                  const SizedBox(height: Tk.s2),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: t.bodyMedium?.copyWith(color: c.textSecondary),
-                  ),
-                  const SizedBox(height: Tk.s4),
-                  FilledButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.replay_rounded, size: 18),
-                    label: Text(context.l10n.sshReconnect),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 PopupMenuItem<VoidCallback> _menuItem(
   VoidCallback action,

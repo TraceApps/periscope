@@ -62,7 +62,7 @@ Future<bool> showTrustDialog(
                 for (final (label, value) in details) ...<Widget>[
                   Text(
                     label,
-                    style: t.labelSmall?.copyWith(color: c.textFaint),
+                    style: t.labelMedium?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: Tk.s1),
                   Container(

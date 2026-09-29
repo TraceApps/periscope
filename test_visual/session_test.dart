@@ -96,6 +96,28 @@ void main() {
       );
     });
 
+    testWidgets('retrying ${device.name}', (tester) async {
+      final png = (await tester.runAsync(
+        () => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215)),
+      ))!;
+      await _render(
+        tester,
+        'retrying',
+        SessionStateOverlay(
+          backdrop: png,
+          stage: SessionStage.reconnecting,
+          retrying: true,
+          hostLabel: 'Office Desktop',
+          endpoint: '198.51.100.159:33892',
+          detail: 'Connection lost. Reconnecting in 4s (2 of 3)',
+          onReconnect: () {},
+          onClose: () {},
+        ),
+        device: device,
+        precache: MemoryImage(png),
+      );
+    });
+
     testWidgets('filled ${device.name}', (tester) async {
       final png = (await tester.runAsync(
         () => PreviewStore.encodePng(1280, 720, fakeDesktop(1280, 720, 215)),
@@ -194,10 +216,6 @@ void main() {
                           IconButton(
                             onPressed: () {},
                             icon: const Icon(Icons.zoom_in_map_outlined),
-                          ),
-                          IconButton(
-                            onPressed: () {},
-                            icon: const Icon(Icons.keyboard_outlined),
                           ),
                           IconButton(
                             onPressed: () {},

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/edge_fade.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../input/modifier_latch.dart';
@@ -47,115 +48,118 @@ class KeyBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 52,
-          child: ListenableBuilder(
-            listenable: latch,
-            builder: (context, _) => ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Tk.s2,
-                vertical: Tk.s2,
+          // Caps a thumb can hit: 44 tall.
+          height: 60,
+          child: EdgeFade(
+            child: ListenableBuilder(
+              listenable: latch,
+              builder: (context, _) => ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s2,
+                  vertical: Tk.s2,
+                ),
+                children: <Widget>[
+                  _Cap(
+                    tooltip: keyboardVisible
+                        ? context.l10n.keyBarHideKeyboard
+                        : context.l10n.keyBarShowKeyboard,
+                    icon: keyboardVisible
+                        ? Icons.keyboard_hide_outlined
+                        : Icons.keyboard_outlined,
+                    onTap: onToggleKeyboard,
+                  ),
+                  const _Gap(),
+                  _Cap(
+                    label: context.l10n.keyCapEsc,
+                    onTap: () => onKey(RemoteKey.escape),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapTab,
+                    onTap: () => onKey(RemoteKey.tab),
+                  ),
+                  const _Gap(),
+                  for (final (key, label) in <(RemoteKey, String)>[
+                    (RemoteKey.control, context.l10n.keyCapCtrl),
+                    (RemoteKey.alt, context.l10n.keyCapAlt),
+                    (RemoteKey.shift, context.l10n.keyCapShift),
+                    (RemoteKey.meta, metaLabel),
+                  ])
+                    _Cap(
+                      label: label,
+                      latch: latch.stateOf(key),
+                      isModifier: true,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        latch.cycle(key);
+                      },
+                    ),
+                  const _Gap(),
+                  _Cap(
+                    tooltip: context.l10n.keyLeft,
+                    icon: Icons.keyboard_arrow_left,
+                    onTap: () => onKey(RemoteKey.arrowLeft),
+                  ),
+                  _Cap(
+                    tooltip: context.l10n.keyUp,
+                    icon: Icons.keyboard_arrow_up,
+                    onTap: () => onKey(RemoteKey.arrowUp),
+                  ),
+                  _Cap(
+                    tooltip: context.l10n.keyDown,
+                    icon: Icons.keyboard_arrow_down,
+                    onTap: () => onKey(RemoteKey.arrowDown),
+                  ),
+                  _Cap(
+                    tooltip: context.l10n.keyRight,
+                    icon: Icons.keyboard_arrow_right,
+                    onTap: () => onKey(RemoteKey.arrowRight),
+                  ),
+                  const _Gap(),
+                  _Cap(
+                    label: context.l10n.keyCapHome,
+                    onTap: () => onKey(RemoteKey.home),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapEnd,
+                    onTap: () => onKey(RemoteKey.end),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapPageUp,
+                    onTap: () => onKey(RemoteKey.pageUp),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapPageDown,
+                    onTap: () => onKey(RemoteKey.pageDown),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapInsert,
+                    onTap: () => onKey(RemoteKey.insert),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapDelete,
+                    onTap: () => onKey(RemoteKey.delete),
+                  ),
+                  const _Gap(),
+                  for (var i = 0; i < RemoteKey.functionKeys.length; i++)
+                    _Cap(
+                      label: context.l10n.keyCapFunction(i + 1),
+                      onTap: () => onKey(RemoteKey.functionKeys[i]),
+                    ),
+                  const _Gap(),
+                  _Cap(
+                    label: context.l10n.keyCapPrintScreen,
+                    onTap: () => onKey(RemoteKey.printScreen),
+                  ),
+                  _Cap(
+                    label: context.l10n.keyCapCtrlAltDel,
+                    onTap: () => onChord(const <RemoteKey>[
+                      RemoteKey.control,
+                      RemoteKey.alt,
+                    ], RemoteKey.delete),
+                  ),
+                ],
               ),
-              children: <Widget>[
-                _Cap(
-                  tooltip: keyboardVisible
-                      ? context.l10n.keyBarHideKeyboard
-                      : context.l10n.keyBarShowKeyboard,
-                  icon: keyboardVisible
-                      ? Icons.keyboard_hide_outlined
-                      : Icons.keyboard_outlined,
-                  onTap: onToggleKeyboard,
-                ),
-                const _Gap(),
-                _Cap(
-                  label: context.l10n.keyCapEsc,
-                  onTap: () => onKey(RemoteKey.escape),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapTab,
-                  onTap: () => onKey(RemoteKey.tab),
-                ),
-                const _Gap(),
-                for (final (key, label) in <(RemoteKey, String)>[
-                  (RemoteKey.control, context.l10n.keyCapCtrl),
-                  (RemoteKey.alt, context.l10n.keyCapAlt),
-                  (RemoteKey.shift, context.l10n.keyCapShift),
-                  (RemoteKey.meta, metaLabel),
-                ])
-                  _Cap(
-                    label: label,
-                    latch: latch.stateOf(key),
-                    isModifier: true,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      latch.cycle(key);
-                    },
-                  ),
-                const _Gap(),
-                _Cap(
-                  tooltip: context.l10n.keyLeft,
-                  icon: Icons.keyboard_arrow_left,
-                  onTap: () => onKey(RemoteKey.arrowLeft),
-                ),
-                _Cap(
-                  tooltip: context.l10n.keyUp,
-                  icon: Icons.keyboard_arrow_up,
-                  onTap: () => onKey(RemoteKey.arrowUp),
-                ),
-                _Cap(
-                  tooltip: context.l10n.keyDown,
-                  icon: Icons.keyboard_arrow_down,
-                  onTap: () => onKey(RemoteKey.arrowDown),
-                ),
-                _Cap(
-                  tooltip: context.l10n.keyRight,
-                  icon: Icons.keyboard_arrow_right,
-                  onTap: () => onKey(RemoteKey.arrowRight),
-                ),
-                const _Gap(),
-                _Cap(
-                  label: context.l10n.keyCapHome,
-                  onTap: () => onKey(RemoteKey.home),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapEnd,
-                  onTap: () => onKey(RemoteKey.end),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapPageUp,
-                  onTap: () => onKey(RemoteKey.pageUp),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapPageDown,
-                  onTap: () => onKey(RemoteKey.pageDown),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapInsert,
-                  onTap: () => onKey(RemoteKey.insert),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapDelete,
-                  onTap: () => onKey(RemoteKey.delete),
-                ),
-                const _Gap(),
-                for (var i = 0; i < RemoteKey.functionKeys.length; i++)
-                  _Cap(
-                    label: context.l10n.keyCapFunction(i + 1),
-                    onTap: () => onKey(RemoteKey.functionKeys[i]),
-                  ),
-                const _Gap(),
-                _Cap(
-                  label: context.l10n.keyCapPrintScreen,
-                  onTap: () => onKey(RemoteKey.printScreen),
-                ),
-                _Cap(
-                  label: context.l10n.keyCapCtrlAltDel,
-                  onTap: () => onChord(const <RemoteKey>[
-                    RemoteKey.control,
-                    RemoteKey.alt,
-                  ], RemoteKey.delete),
-                ),
-              ],
             ),
           ),
         ),

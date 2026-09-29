@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
+import '../../core/widgets/edge_fade.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
@@ -113,70 +114,79 @@ class TerminalKeyBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 52,
-          child: ListenableBuilder(
-            listenable: modifiers,
-            builder: (context, _) => ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: Tk.s2,
-                vertical: Tk.s2,
+          // Caps a thumb can hit: 44 tall.
+          height: 60,
+          child: EdgeFade(
+            child: ListenableBuilder(
+              listenable: modifiers,
+              builder: (context, _) => ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Tk.s2,
+                  vertical: Tk.s2,
+                ),
+                children: <Widget>[
+                  _Cap(
+                    icon: Icons.text_snippet_outlined,
+                    tooltip: l.snippetsTitle,
+                    onTap: onSnippets,
+                  ),
+                  const _Gap(),
+                  _Cap(
+                    label: l.keyCapEsc,
+                    onTap: () => _key(TerminalKey.escape),
+                  ),
+                  _Cap(label: l.keyCapTab, onTap: () => _key(TerminalKey.tab)),
+                  _Cap(
+                    label: l.keyCapCtrl,
+                    latch: modifiers.ctrl,
+                    onTap: modifiers.cycleCtrl,
+                  ),
+                  _Cap(
+                    label: l.keyCapAlt,
+                    latch: modifiers.alt,
+                    onTap: modifiers.cycleAlt,
+                  ),
+                  const _Gap(),
+                  _Cap(
+                    icon: Icons.keyboard_arrow_left,
+                    tooltip: l.keyLeft,
+                    onTap: () => _key(TerminalKey.arrowLeft),
+                  ),
+                  _Cap(
+                    icon: Icons.keyboard_arrow_up,
+                    tooltip: l.keyUp,
+                    onTap: () => _key(TerminalKey.arrowUp),
+                  ),
+                  _Cap(
+                    icon: Icons.keyboard_arrow_down,
+                    tooltip: l.keyDown,
+                    onTap: () => _key(TerminalKey.arrowDown),
+                  ),
+                  _Cap(
+                    icon: Icons.keyboard_arrow_right,
+                    tooltip: l.keyRight,
+                    onTap: () => _key(TerminalKey.arrowRight),
+                  ),
+                  const _Gap(),
+                  for (final s in const <String>['|', '/', '~', '-', r'$', '*'])
+                    _Cap(label: s, onTap: () => _text(s)),
+                  const _Gap(),
+                  _Cap(
+                    label: l.keyCapHome,
+                    onTap: () => _key(TerminalKey.home),
+                  ),
+                  _Cap(label: l.keyCapEnd, onTap: () => _key(TerminalKey.end)),
+                  _Cap(
+                    label: l.keyCapPageUp,
+                    onTap: () => _key(TerminalKey.pageUp),
+                  ),
+                  _Cap(
+                    label: l.keyCapPageDown,
+                    onTap: () => _key(TerminalKey.pageDown),
+                  ),
+                ],
               ),
-              children: <Widget>[
-                _Cap(
-                  icon: Icons.text_snippet_outlined,
-                  tooltip: l.snippetsTitle,
-                  onTap: onSnippets,
-                ),
-                const _Gap(),
-                _Cap(label: l.keyCapEsc, onTap: () => _key(TerminalKey.escape)),
-                _Cap(label: l.keyCapTab, onTap: () => _key(TerminalKey.tab)),
-                _Cap(
-                  label: l.keyCapCtrl,
-                  latch: modifiers.ctrl,
-                  onTap: modifiers.cycleCtrl,
-                ),
-                _Cap(
-                  label: l.keyCapAlt,
-                  latch: modifiers.alt,
-                  onTap: modifiers.cycleAlt,
-                ),
-                const _Gap(),
-                _Cap(
-                  icon: Icons.keyboard_arrow_left,
-                  tooltip: l.keyLeft,
-                  onTap: () => _key(TerminalKey.arrowLeft),
-                ),
-                _Cap(
-                  icon: Icons.keyboard_arrow_up,
-                  tooltip: l.keyUp,
-                  onTap: () => _key(TerminalKey.arrowUp),
-                ),
-                _Cap(
-                  icon: Icons.keyboard_arrow_down,
-                  tooltip: l.keyDown,
-                  onTap: () => _key(TerminalKey.arrowDown),
-                ),
-                _Cap(
-                  icon: Icons.keyboard_arrow_right,
-                  tooltip: l.keyRight,
-                  onTap: () => _key(TerminalKey.arrowRight),
-                ),
-                const _Gap(),
-                for (final s in const <String>['|', '/', '~', '-', r'$', '*'])
-                  _Cap(label: s, onTap: () => _text(s)),
-                const _Gap(),
-                _Cap(label: l.keyCapHome, onTap: () => _key(TerminalKey.home)),
-                _Cap(label: l.keyCapEnd, onTap: () => _key(TerminalKey.end)),
-                _Cap(
-                  label: l.keyCapPageUp,
-                  onTap: () => _key(TerminalKey.pageUp),
-                ),
-                _Cap(
-                  label: l.keyCapPageDown,
-                  onTap: () => _key(TerminalKey.pageDown),
-                ),
-              ],
             ),
           ),
         ),

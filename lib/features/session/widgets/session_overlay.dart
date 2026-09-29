@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/adaptive.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/periscope_mark.dart';
@@ -38,6 +39,7 @@ class SessionStateOverlay extends StatefulWidget {
     this.technical,
     this.onWakeAndConnect,
     this.neverConnected = false,
+    this.retrying = false,
     this.backdrop,
     this.os,
     super.key,
@@ -71,6 +73,11 @@ class SessionStateOverlay extends StatefulWidget {
   /// It failed before ever showing the desktop: "couldn't connect", not
   /// "disconnected".
   final bool neverConnected;
+
+  /// Trying again on its own after a working session dropped: a short
+  /// interruption, so the desktop stays in sight, dimmed, under a small
+  /// note rather than the whole connecting page.
+  final bool retrying;
 
   @override
   State<SessionStateOverlay> createState() => _SessionStateOverlayState();
@@ -141,6 +148,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     final ended = widget.stage == SessionStage.ended;
 
     final backdrop = widget.backdrop;
+    if (widget.retrying && !ended) return _retryingView(context, c, t, l);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -176,7 +184,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
               ],
             ),
           ),
-          child: Center(
+          child: _OffTheCrease(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(Tk.s5),
               child: ConstrainedBox(
@@ -186,6 +194,96 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
                   child: ended
                       ? _ended(context, c, t, l)
                       : _connecting(context, c, t, l),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _retryingView(
+    BuildContext context,
+    PsColors c,
+    TextTheme t,
+    AppLocalizations l,
+  ) {
+    final backdrop = widget.backdrop;
+    final counting = widget.stage == SessionStage.reconnecting;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        const ColoredBox(color: Colors.black),
+        if (backdrop != null)
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+            child: Opacity(
+              opacity: 0.4,
+              child: Image.memory(
+                backdrop,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+              ),
+            ),
+          ),
+        _OffTheCrease(
+          child: Padding(
+            padding: const EdgeInsets.all(Tk.s4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.surfaceRaised.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(Tk.radiusXl),
+                  border: Border.all(color: c.borderStrong),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Tk.s4,
+                    Tk.s4,
+                    Tk.s2,
+                    Tk.s2,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: Tk.s3),
+                          Expanded(
+                            child: Text(
+                              widget.detail,
+                              style: t.bodyMedium?.copyWith(
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: Tk.s2),
+                        ],
+                      ),
+                      const SizedBox(height: Tk.s2),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          TextButton(
+                            onPressed: widget.onClose,
+                            child: Text(l.commonCancel),
+                          ),
+                          if (counting)
+                            TextButton(
+                              onPressed: widget.onReconnect,
+                              child: Text(l.sessionReconnectNow),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -244,13 +342,15 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         const SizedBox(height: Tk.s5),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (var i = 0; i < steps.length; i++) ...<Widget>[
               if (i > 0)
+                // Level with the circles' middles.
                 Container(
                   width: 28,
                   height: 2,
-                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  margin: const EdgeInsets.fromLTRB(6, 10, 6, 0),
                   color: i <= _step ? c.accent : c.border,
                 ),
               _Step(label: steps[i], done: i < _step, current: i == _step),
@@ -371,6 +471,32 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
   }
 }
 
+/// Centers [child], in the right-hand pane on a book-style foldable so no
+/// words sit on the crease. The overlay reaches the window's right edge.
+class _OffTheCrease extends StatelessWidget {
+  const _OffTheCrease({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final hinge = verticalHingeX(context);
+        final left = MediaQuery.sizeOf(context).width - box.maxWidth;
+        final split = hinge == null ? null : hinge - left;
+        if (split == null || split < 0 || box.maxWidth - split < 320) {
+          return Center(child: child);
+        }
+        return Padding(
+          padding: EdgeInsets.only(left: split),
+          child: Center(child: child),
+        );
+      },
+    );
+  }
+}
+
 class _Step extends StatelessWidget {
   const _Step({required this.label, required this.done, required this.current});
 
@@ -449,7 +575,9 @@ class SessionToolbar extends StatelessWidget {
               ),
               const SizedBox(width: Tk.s2),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180),
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width < 520 ? 120 : 180,
+                ),
                 child: Text(
                   hostLabel,
                   overflow: TextOverflow.ellipsis,

@@ -184,6 +184,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Where connecting has got to, while there is no picture.
   SessionStage _pendingStage = SessionStage.connecting;
 
+  /// Trying again on its own after a working session dropped: the last
+  /// picture stays, dimmed, under a small note rather than the full page.
+  bool _retrying = false;
+
   SessionStage get _stage => _hasFrame
       ? SessionStage.live
       : _ended
@@ -735,19 +739,25 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     if (_reconnectAttempts >= _maxReconnects) return false;
     _reconnectAttempts++;
-    final wait = Duration(seconds: 1 << _reconnectAttempts);
+    var left = 1 << _reconnectAttempts;
+    String countdown() => context.l10n.sessionReconnectingIn(
+      left,
+      _reconnectAttempts,
+      _maxReconnects,
+    );
     setState(() {
       _hasFrame = false;
+      _retrying = true;
       _pendingStage = SessionStage.reconnecting;
-      _status = context.l10n.sessionReconnectingIn(
-        wait.inSeconds,
-        _reconnectAttempts,
-        _maxReconnects,
-      );
+      _status = countdown();
     });
+    // Counting down in the note, a second at a time.
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(wait, () {
-      if (mounted) _reconnect();
+    _reconnectTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      if (--left > 0) return setState(() => _status = countdown());
+      t.cancel();
+      _reconnect(retrying: true);
     });
     return true;
   }
@@ -798,15 +808,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (go && mounted) _reconnect();
   }
 
-  void _reconnect() {
+  void _reconnect({bool retrying = false}) {
+    _reconnectTimer?.cancel();
     _technical = null;
     _unreachable = false;
     _teardown();
     setState(() {
       _hasFrame = false;
       _ended = false;
+      _retrying = retrying;
       _pendingStage = SessionStage.connecting;
-      _status = tr.sshConnecting;
+      _status = retrying
+          ? context.l10n.sessionStageReconnecting
+          : tr.sshConnecting;
     });
     unawaited(_connect());
   }
@@ -1838,6 +1852,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   Future<void> _onAction(_SessionAction action) async {
     switch (action) {
+      case _SessionAction.pictureInPicture:
+        await _enterPictureInPicture();
       case _SessionAction.viewOnly:
         _setViewOnly(!_viewOnly);
       case _SessionAction.ctrlAltDel:
@@ -2287,10 +2303,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       SizedBox(
-                        width: 110,
+                        width: 120,
                         child: Text(
                           k,
-                          style: Theme.of(ctx).textTheme.labelMedium,
+                          style: Theme.of(ctx).textTheme.bodySmall
+                              ?.copyWith(color: c.textSecondary),
                         ),
                       ),
                       Expanded(
@@ -2328,6 +2345,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   List<Widget> _toolbarActions(BuildContext context, TouchMode touchMode) {
     final l = context.l10n;
+    // A phone's pill has room for five or so; Picture-in-Picture moves to
+    // More there (leaving the app does it anyway).
+    final narrow = MediaQuery.sizeOf(context).width < 520;
     return <Widget>[
       // Always in sight while only watching, and one tap from control.
       if (_viewOnly)
@@ -2388,7 +2408,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         ),
         onPressed: _hasFrame ? _toggleZoom : null,
       ),
-      if (_isTouchPlatform)
+      // The key bar has its own keyboard button, by the keys.
+      if (_isTouchPlatform && !_keysVisible)
         IconButton(
           tooltip: _softKeyboardUp
               ? l.keyBarHideKeyboard
@@ -2401,7 +2422,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           onPressed: _toggleSoftKeyboard,
         ),
       if (!_isTouchPlatform) const FullScreenButton(),
-      if (_pipSupported)
+      if (_pipSupported && !narrow)
         IconButton(
           tooltip: l.sessionPictureInPicture,
           icon: const Icon(Icons.picture_in_picture_alt_outlined),
@@ -2480,6 +2501,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 ),
             ],
             <PopupMenuEntry<_SessionAction>>[
+              if (_pipSupported && narrow)
+                item(
+                  _SessionAction.pictureInPicture,
+                  Icons.picture_in_picture_alt_outlined,
+                  l.sessionPictureInPicture,
+                ),
               item(
                 _SessionAction.screenshot,
                 Icons.photo_camera_outlined,
@@ -2588,6 +2615,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                         .previewFor(widget.host.id),
                               os: _host.os,
                               stage: stage,
+                              retrying: _retrying,
                               hostLabel: _host.label,
                               endpoint: _host.endpoint,
                               detail: _status,
@@ -2896,7 +2924,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     if (_hasFrame && AppScope.of(context).settings.showStats)
                       Positioned(
                         left: Tk.s3,
-                        top: 76,
+                        // Below the toolbar, which sits below the status bar.
+                        top: MediaQuery.paddingOf(context).top + 68,
                         child: IgnorePointer(
                           child: StatsOverlay(history: _stats),
                         ),
@@ -2904,7 +2933,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     if (_hasFrame && !_viewport.isFitted)
                       Positioned(
                         right: Tk.s3,
-                        top: 76,
+                        // Below the toolbar, which sits below the status bar.
+                        top: MediaQuery.paddingOf(context).top + 68,
                         child: AnimatedOpacity(
                           opacity: _minimapShown ? 1 : 0,
                           duration: MediaQuery.disableAnimationsOf(context)
@@ -3017,6 +3047,7 @@ class _ArrowPainter extends CustomPainter {
 }
 
 enum _SessionAction {
+  pictureInPicture,
   viewOnly,
   ctrlAltDel,
   typeClipboard,
