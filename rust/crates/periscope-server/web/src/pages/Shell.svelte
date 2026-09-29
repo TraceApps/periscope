@@ -1,0 +1,109 @@
+<!-- Signed in: the sidebar, and the page it has chosen. On a phone the
+     sidebar becomes a bar along the top. -->
+<script>
+  import { api } from '../lib/api.js';
+  import Logo from '../lib/Logo.svelte';
+  import Icon from '../lib/Icon.svelte';
+  import Devices from './Devices.svelte';
+  import Soon from './Soon.svelte';
+
+  let { user, onSignedOut } = $props();
+
+  const pages = [
+    { path: '/devices', label: 'Devices', icon: 'devices' },
+    { path: '/people', label: 'People', icon: 'people', admin: true },
+    { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
+    { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
+    { path: '/settings', label: 'Settings', icon: 'settings', admin: true },
+  ];
+  const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
+
+  let path = $state(location.pathname);
+  const current = $derived(shown.find((p) => p.path === path) ?? shown[0]);
+
+  function go(e, to) {
+    e.preventDefault();
+    history.pushState(null, '', to);
+    path = to;
+  }
+
+  $effect(() => {
+    const back = () => (path = location.pathname);
+    addEventListener('popstate', back);
+    return () => removeEventListener('popstate', back);
+  });
+
+  $effect(() => {
+    document.title = `${current.label} · Periscope`;
+  });
+
+  async function signOut() {
+    await api('POST', '/logout').catch(() => {});
+    onSignedOut();
+  }
+</script>
+
+<div class="shell">
+  <nav aria-label="Main">
+    <div class="brand"><Logo /><span>Periscope</span></div>
+    <div class="items">
+      {#each shown as p (p.path)}
+        <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
+          onclick={(e) => go(e, p.path)}>
+          <Icon name={p.icon} />{p.label}
+        </a>
+      {/each}
+    </div>
+    <div class="me">
+      <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
+      <div class="who">
+        <span class="name">{user.name}</span>
+        <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
+      </div>
+      <button class="out" type="button" aria-label="Sign out" title="Sign out" onclick={signOut}><Icon name="logout" size={18} /></button>
+    </div>
+  </nav>
+
+  <main>
+    {#if current.path === '/devices'}
+      <Devices {user} />
+    {:else}
+      <Soon title={current.label} />
+    {/if}
+  </main>
+</div>
+
+<style>
+  .shell { display: flex; min-height: 100%; }
+  nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+  .items { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
+  .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--radius);
+    color: var(--text-2); text-decoration: none; font-weight: 500; }
+  .items a:hover { background: var(--raised); color: var(--text); }
+  .items a.current { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
+  .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--high); display: flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: 14px; color: var(--accent); flex-shrink: 0; }
+  .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
+  .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .role { font-size: 12px; color: var(--text-2); }
+  .out { width: 36px; height: 36px; border-radius: 9px; border: 0; background: transparent; color: var(--text-2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; }
+  .out:hover { background: var(--high); color: var(--text); }
+  main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
+
+  @media (max-width: 760px) {
+    .shell { flex-direction: column; }
+    nav { width: auto; height: auto; position: static; flex-direction: row; align-items: center; padding: 10px 16px;
+      border-right: 0; border-bottom: 1px solid var(--border); }
+    .brand { padding: 0; }
+    .brand span { display: none; }
+    .items { flex-direction: row; overflow-x: auto; }
+    .items a { flex-shrink: 0; }
+    .me { padding: 0; background: none; border: 0; }
+    .who { display: none; }
+    main { padding: 24px 16px; }
+  }
+</style>

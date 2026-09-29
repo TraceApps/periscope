@@ -64,3 +64,7 @@ test_visual/failures/
 
 # MkDocs build output.
 /site/
+
+# Periscope Server's web interface: its packages and its build
+rust/crates/periscope-server/web/node_modules/
+rust/crates/periscope-server/web/dist/

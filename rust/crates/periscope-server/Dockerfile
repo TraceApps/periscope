@@ -1,0 +1,33 @@
+# Periscope Server, as one small image. Build from the repository's root:
+#
+#   docker build -f rust/crates/periscope-server/Dockerfile -t periscope-server .
+#
+# Run it with a volume for its data:
+#
+#   docker run -d -p 8080:8080 -v periscope:/data periscope-server
+
+FROM node:22-bookworm-slim AS web
+WORKDIR /web
+COPY rust/crates/periscope-server/web/package.json rust/crates/periscope-server/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY rust/crates/periscope-server/web/ ./
+RUN npm run build
+
+FROM rust:1-bookworm AS server
+WORKDIR /src
+COPY rust/ ./
+COPY third_party/ /third_party/
+COPY --from=web /web/dist crates/periscope-server/web/dist
+RUN cargo build --release -p periscope-server && \
+    cp target/release/periscope-server /periscope-server
+
+FROM debian:12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd --system --uid 1000 --home /data periscope && mkdir /data && chown periscope /data
+COPY --from=server /periscope-server /usr/local/bin/periscope-server
+USER periscope
+ENV PERISCOPE_DATA=/data PERISCOPE_PORT=8080
+VOLUME /data
+EXPOSE 8080
+CMD ["periscope-server"]

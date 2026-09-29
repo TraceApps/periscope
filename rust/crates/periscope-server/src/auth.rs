@@ -1,0 +1,286 @@
+//! Signing in. The first person to open a new server makes the admin
+//! account; everyone signs in with a username and password after that,
+//! which gets them a session cookie.
+//!
+//! The cookie is HttpOnly (no script reads it) and SameSite=Strict (no other
+//! site's page sends it), and every change the API takes is JSON, which a
+//! page on another site can't send here without asking first: together, no
+//! other site can act as a signed-in person.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use argon2::password_hash::rand_core::OsRng;
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use axum::Json;
+use axum::extract::{FromRequestParts, State};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::App;
+
+const COOKIE: &str = "periscope_session";
+/// How long a sign-in lasts without being used.
+const SESSION_DAYS: i64 = 30;
+/// Wrong passwords for a username before it's held off for a minute.
+const TRIES: u32 = 5;
+
+/// An error as the API answers it: a status and a sentence for a person.
+pub struct ApiError(pub StatusCode, pub String);
+
+impl ApiError {
+    pub fn new(status: StatusCode, message: impl Into<String>) -> Self {
+        Self(status, message.into())
+    }
+}
+
+impl<E: Into<anyhow::Error>> From<E> for ApiError {
+    fn from(e: E) -> Self {
+        let e = e.into();
+        eprintln!("error: {e:#}");
+        Self(StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong on the server.".into())
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({ "error": self.1 }))).into_response()
+    }
+}
+
+pub type ApiResult<T> = Result<T, ApiError>;
+
+/// Someone signed in.
+#[derive(Debug, Clone, Serialize)]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub username: String,
+    pub role: String,
+}
+
+impl User {
+    pub fn admin(&self) -> bool {
+        self.role == "admin"
+    }
+}
+
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Random letters and digits, for tokens.
+pub fn token(bytes: usize) -> String {
+    let mut b = vec![0u8; bytes];
+    getrandom::getrandom(&mut b).expect("the system has no randomness");
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn hash(password: &str) -> anyhow::Result<String> {
+    let salt = SaltString::generate(&mut OsRng);
+    Ok(argon2::Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|e| anyhow::anyhow!("{e}"))?
+        .to_string())
+}
+
+fn matches(password: &str, stored: &str) -> bool {
+    PasswordHash::new(stored)
+        .map(|h| argon2::Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
+        .unwrap_or(false)
+}
+
+fn session_cookie(app: &App, token: &str, max_age: i64) -> HeaderValue {
+    let secure = if app.secure { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!(
+        "{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
+    ))
+    .expect("a valid cookie")
+}
+
+fn cookie_token(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_owned))
+}
+
+/// A new session for [user], as the Set-Cookie header that carries it.
+fn start_session(app: &App, user: i64) -> anyhow::Result<HeaderValue> {
+    let token = token(32);
+    let max_age = SESSION_DAYS * 86_400;
+    app.db.lock().unwrap().execute(
+        "INSERT INTO sessions (token, user_id, expires) VALUES (?1, ?2, ?3)",
+        params![token, user, now() + max_age],
+    )?;
+    Ok(session_cookie(app, &token, max_age))
+}
+
+impl FromRequestParts<Arc<App>> for User {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Self::Rejection> {
+        let signed_out = || ApiError::new(StatusCode::UNAUTHORIZED, "Sign in first.");
+        let token = cookie_token(&parts.headers).ok_or_else(signed_out)?;
+        let db = app.db.lock().unwrap();
+        let user = db
+            .query_row(
+                "SELECT u.id, u.name, u.username, u.role FROM sessions s
+                 JOIN users u ON u.id = s.user_id WHERE s.token = ?1 AND s.expires > ?2",
+                params![token, now()],
+                |r| {
+                    Ok(User {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        username: r.get(2)?,
+                        role: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?
+            .ok_or_else(signed_out)?;
+        // Used: good for another stretch from now.
+        db.execute(
+            "UPDATE sessions SET expires = ?1 WHERE token = ?2",
+            params![now() + SESSION_DAYS * 86_400, token],
+        )?;
+        Ok(user)
+    }
+}
+
+/// Whether the server still needs its first account.
+pub async fn setup_needed(State(app): State<Arc<App>>) -> ApiResult<Json<serde_json::Value>> {
+    let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+    Ok(Json(json!({ "needed": users == 0 })))
+}
+
+#[derive(Deserialize)]
+pub struct Setup {
+    name: String,
+    username: String,
+    password: String,
+}
+
+fn check_new(name: &str, username: &str, password: &str) -> ApiResult<()> {
+    if name.trim().is_empty() || username.trim().is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name and a username, please."));
+    }
+    if password.chars().count() < 10 {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "A password needs at least 10 characters.",
+        ));
+    }
+    Ok(())
+}
+
+/// The first account, an admin; refused once there is one.
+pub async fn setup(State(app): State<Arc<App>>, Json(s): Json<Setup>) -> ApiResult<Response> {
+    check_new(&s.name, &s.username, &s.password)?;
+    let password = hash(&s.password)?;
+    let id = {
+        let db = app.db.lock().unwrap();
+        let users: i64 = db.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+        if users > 0 {
+            return Err(ApiError::new(StatusCode::CONFLICT, "This server is set up already."));
+        }
+        db.execute(
+            "INSERT INTO users (name, username, password, role, created) VALUES (?1, ?2, ?3, 'admin', ?4)",
+            params![s.name.trim(), s.username.trim(), password, now()],
+        )?;
+        db.last_insert_rowid()
+    };
+    let cookie = start_session(&app, id)?;
+    Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct Login {
+    username: String,
+    password: String,
+}
+
+pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResult<Response> {
+    let key = l.username.trim().to_lowercase();
+    let held = {
+        let failures = app.failures.lock().unwrap();
+        failures
+            .get(&key)
+            .is_some_and(|(n, at)| *n >= TRIES && at.elapsed() < Duration::from_secs(60))
+    };
+    if held {
+        return Err(ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many tries. Wait a minute, then try again.",
+        ));
+    }
+    let found: Option<(i64, String)> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT id, password FROM users WHERE username = ?1",
+            params![l.username.trim()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let ok = found.as_ref().is_some_and(|(_, stored)| matches(&l.password, stored));
+    let Some((id, _)) = found.filter(|_| ok) else {
+        let mut failures = app.failures.lock().unwrap();
+        let entry = failures.entry(key).or_insert((0, Instant::now()));
+        if entry.1.elapsed() > Duration::from_secs(60) {
+            *entry = (0, Instant::now());
+        }
+        entry.0 += 1;
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "That username and password don't match.",
+        ));
+    };
+    app.failures.lock().unwrap().remove(&key);
+    let cookie = start_session(&app, id)?;
+    Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
+}
+
+pub async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> ApiResult<Response> {
+    if let Some(token) = cookie_token(&headers) {
+        app.db
+            .lock()
+            .unwrap()
+            .execute("DELETE FROM sessions WHERE token = ?1", params![token])?;
+    }
+    Ok(([(header::SET_COOKIE, session_cookie(&app, "", 0))], Json(json!({ "ok": true }))).into_response())
+}
+
+pub async fn me(user: User) -> Json<User> {
+    Json(user)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_password_is_kept_hashed_and_checked() {
+        let h = hash("a good long password").unwrap();
+        assert!(!h.contains("good"));
+        assert!(matches("a good long password", &h));
+        assert!(!matches("wrong", &h));
+    }
+
+    #[test]
+    fn the_session_is_read_from_its_cookie_among_others() {
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, HeaderValue::from_static("theme=dark; periscope_session=abc123; x=1"));
+        assert_eq!(cookie_token(&h).as_deref(), Some("abc123"));
+    }
+}

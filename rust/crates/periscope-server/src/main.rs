@@ -1,0 +1,76 @@
+//! Periscope Server: the self-hosted hub for Periscope's agents. People
+//! sign in to it, see the computers they may reach, add new ones with an
+//! install link, and connect to them from anywhere, through it when there's
+//! no direct way.
+//!
+//! One program: the web interface is built into it (web/, see web.rs), and
+//! everything it keeps is one SQLite file in its data folder.
+//!
+//! Settings, from the environment:
+//! * PERISCOPE_DATA: the data folder (./data);
+//! * PERISCOPE_PORT: the port for the web interface and the API (8080);
+//! * PERISCOPE_PUBLIC_URL: how people reach it (https://remote.example.com),
+//!   which also says whether cookies need HTTPS.
+
+mod auth;
+mod db;
+mod web;
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use anyhow::{Context, Result};
+use axum::Router;
+use axum::routing::{get, post};
+
+/// What every request shares.
+pub struct App {
+    pub db: Mutex<rusqlite::Connection>,
+    /// Cookies marked Secure: the server is reached over HTTPS.
+    pub secure: bool,
+    /// Wrong passwords lately, by username: how many and since when.
+    pub failures: Mutex<HashMap<String, (u32, Instant)>>,
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty())
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));
+    let port: u16 = env("PERISCOPE_PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);
+    let public = env("PERISCOPE_PUBLIC_URL");
+    let app = Arc::new(App {
+        db: Mutex::new(db::open(&data)?),
+        secure: public.as_deref().is_some_and(|u| u.starts_with("https://")),
+        failures: Mutex::default(),
+    });
+
+    let api = Router::new()
+        .route("/setup", get(auth::setup_needed).post(auth::setup))
+        .route("/login", post(auth::login))
+        .route("/logout", post(auth::logout))
+        .route("/me", get(auth::me));
+    let router = Router::new()
+        .nest("/api", api)
+        .fallback(web::serve)
+        .with_state(app);
+
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
+        .await
+        .with_context(|| format!("can't listen on port {port}"))?;
+    println!(
+        "Periscope Server on port {port}{}, keeping its data in {}",
+        public.map(|u| format!(" ({u})")).unwrap_or_default(),
+        data.display()
+    );
+    axum::serve(listener, router)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await?;
+    Ok(())
+}
