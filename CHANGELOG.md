@@ -5,20 +5,20 @@
 ### Added
 
 - **Encrypted VNC:** servers that offer encryption (TigerVNC, servers built on libvncserver, QEMU) are now connected to over TLS, with the VNC password, a user account or no sign-in inside it. A server with a certificate is asked about the first time, as RDP servers are, and a changed certificate stops the connection before any password is sent. Session Info says whether a VNC session is encrypted and whether the server's identity was checked.
-- **VNC desktops that can change size follow the window,** as RDP ones do: a virtual desktop (TigerVNC's, for one) is sized to the window and resized with it. Real screens keep their own size. Edit Host, Display, Resolution also takes a fixed size, or Server's Own Size to never ask.
-- **The VNC clipboard carries any language** (Chinese, emoji, accented letters) with servers that have the extended clipboard: TigerVNC, and servers built on libvncserver such as KDE's Desktop Sharing and x11vnc. Others still get Latin-1.
-- **Less lag on VNC servers that push changes** (TigerVNC, TurboVNC): they send each change as it happens, without waiting to be asked, which saves a round trip per picture over a VPN or mobile data.
-- **See-through pointers on VNC:** servers that send the pointer with real transparency (TigerVNC) get soft edges and shadows, not a cut-out.
-- Session Info shows what a VNC server calls its desktop.
-- **Pick a monitor on VNC too:** a VNC desktop made of several monitors (TigerVNC and other servers that report each screen) gets the same Monitor menu as RDP, to show one monitor or all of them.
-- **Keys by position on VNC servers that take them** (QEMU and so libvirt and Proxmox consoles, TigerVNC): a virtual machine's own keyboard layout decides what a key types, as with a keyboard plugged into it, so keys no longer come out wrong when the layouts differ.
-- **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
-- **RDP desktop effects one by one:** Edit Host, This Host Only, Desktop Effects has switches for Wallpaper, Animations, Visual Styles and Font Smoothing, each starting where the host's Quality puts it, so Low Bandwidth with smooth fonts, or Best without the wallpaper, is a switch away. Windows honors them.
-- **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
 - **RealVNC's encrypted sign-in (RSA-AES):** RealVNC Server, which Raspberry Pi OS came with before Bookworm, turns down VNC clients without it by default; Periscope now signs in to it, with the session encrypted. The server's key is asked about the first time and pinned, as certificates are. TigerVNC servers that offer it work too.
 - **UltraVNC's Windows sign-in (MS-Logon II):** give the host a Windows username (DOMAIN\name works) and password. Like UltraVNC's own viewer warns, it protects the password only weakly and doesn't encrypt the session; use it on a network you trust, or through an SSH host.
 - VNC servers that sign in with a user account and password (not just a Mac's) are supported; the username field now says Username (Optional).
+- **The VNC clipboard carries any language** (Chinese, emoji, accented letters) with servers that have the extended clipboard: TigerVNC, and servers built on libvncserver such as KDE's Desktop Sharing and x11vnc. Others still get Latin-1.
+- **Less lag on VNC servers that push changes** (TigerVNC, TurboVNC): they send each change as it happens, without waiting to be asked, which saves a round trip per picture over a VPN or mobile data.
+- **VNC desktops that can change size follow the window,** as RDP ones do: a virtual desktop (TigerVNC's, for one) is sized to the window and resized with it. Real screens keep their own size. Edit Host, Display, Resolution also takes a fixed size, or Server's Own Size to never ask.
+- **Pick a monitor on VNC too:** a VNC desktop made of several monitors (TigerVNC and other servers that report each screen) gets the same Monitor menu as RDP, to show one monitor or all of them.
+- **Keys by position on VNC servers that take them** (QEMU and so libvirt and Proxmox consoles, TigerVNC): a virtual machine's own keyboard layout decides what a key types, as with a keyboard plugged into it, so keys no longer come out wrong when the layouts differ.
+- **See-through pointers on VNC:** servers that send the pointer with real transparency (TigerVNC) get soft edges and shadows, not a cut-out.
+- Session Info shows what a VNC server calls its desktop.
 - VNC servers that offer only Hextile or Zlib (older and embedded ones: KVM switches, some Raspberry Pi setups) now get compressed pictures instead of uncompressed ones.
+- **View Only** for VNC and RDP: watch a remote screen without sending your mouse, keyboard or clipboard. Switch it from the session's menu, or make it a host's default (Edit Host, Display). While it's on, an eye button in the toolbar takes control again.
+- **Back and forward mouse buttons** work in RDP sessions, and in VNC sessions where the server takes them.
+- **RDP desktop effects one by one:** Edit Host, This Host Only, Desktop Effects has switches for Wallpaper, Animations, Visual Styles and Font Smoothing, each starting where the host's Quality puts it, so Low Bandwidth with smooth fonts, or Best without the wallpaper, is a switch away. Windows honors them.
 
 ### Changed
 
@@ -34,6 +34,12 @@
 - Accented and other non-English characters copied on a VNC server pasted here garbled, and some copied here arrived garbled there.
 - Print Screen, Pause, Scroll Lock, Num Lock, the Menu key, F13 to F24, the keypad with Num Lock off, and media and browser keys did nothing in a VNC session, including the key bar's PrtSc button.
 - When a VNC session failed because of what the server sent, it ended without saying why.
+
+### Security
+
+- VNC sessions are encrypted whenever the server offers it (VeNCrypt, or RealVNC's RSA-AES), instead of only through an SSH host. A server whose certificate or key isn't the one you trusted is stopped before any password is sent.
+- Servers that offer only anonymous TLS (TigerVNC's default) are encrypted too, but can't prove who they are; Session Info says so.
+- UltraVNC's Windows sign-in protects the password only weakly and leaves the session unencrypted, as UltraVNC's own viewer warns.
 
 ## [1.0.0-dev05] - 2026-09-27
 
