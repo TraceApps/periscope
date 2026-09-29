@@ -2,11 +2,13 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:io';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/widgets/adaptive.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
@@ -189,6 +191,22 @@ enum Device {
   final Size logical;
   final double dpr;
 
+  /// Sizes [tester]'s view as this device, the fold with its hinge down
+  /// the middle, so a layout that puts something on the crease shows it.
+  void apply(WidgetTester tester) {
+    tester.view.physicalSize = logical * dpr;
+    tester.view.devicePixelRatio = dpr;
+    tester.view.displayFeatures = <DisplayFeature>[
+      if (this == fold)
+        DisplayFeature(
+          // In logical pixels, as dart:ui gives them.
+          bounds: Rect.fromLTWH(logical.width / 2, 0, 0, logical.height),
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureFlat,
+        ),
+    ];
+  }
+
   /// The usual three.
   static const List<Device> common = <Device>[phone, fold, desktop];
 }
@@ -202,8 +220,7 @@ Future<void> shot(
   Brightness brightness = Brightness.dark,
   Future<void> Function(WidgetTester tester)? then,
 }) async {
-  tester.view.physicalSize = device.logical * device.dpr;
-  tester.view.devicePixelRatio = device.dpr;
+  device.apply(tester);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     scope(
@@ -212,6 +229,8 @@ Future<void> shot(
         supportedLocales: AppLocalizations.supportedLocales,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(brightness),
+        // As the app does: dialogs keep off a foldable's crease.
+        builder: (context, child) => HingeAwareDialogs(child: child!),
         home: screen,
       ),
     ),

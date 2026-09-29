@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../l10n/l10n.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
@@ -675,7 +676,16 @@ class _FilesScreenState extends State<FilesScreen> {
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            Expanded(child: _localPane(localAtRoot)),
+                            // Halves, or split on a foldable's crease.
+                            SizedBox(
+                              width: listPaneWidth(
+                                context,
+                                constraints.maxWidth,
+                                preferred: (constraints.maxWidth - 1) / 2,
+                                minDetail: 260,
+                              ),
+                              child: _localPane(localAtRoot),
+                            ),
                             VerticalDivider(width: 1, color: c.border),
                             Expanded(child: _remotePane(remoteAtRoot)),
                           ],

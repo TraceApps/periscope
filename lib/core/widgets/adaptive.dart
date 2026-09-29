@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show DisplayFeatureType;
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -32,6 +32,43 @@ double? verticalHingeX(BuildContext context) {
   return null;
 }
 
+/// Dialogs, bottom sheets and menus on a book-style foldable open on one
+/// side of the crease rather than across it. Flutter keeps them off a hinge
+/// or a half-open fold, but lets a fold that's open flat be spanned, which
+/// puts a centered dialog on the crease; so the app's routes are told any
+/// fold is half open. Wraps the app's navigator.
+class HingeAwareDialogs extends StatelessWidget {
+  const HingeAwareDialogs({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final features = MediaQuery.displayFeaturesOf(context);
+    if (!features.any(_flatFold)) return child;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        displayFeatures: <DisplayFeature>[
+          for (final f in features)
+            _flatFold(f)
+                ? DisplayFeature(
+                    bounds: f.bounds,
+                    type: f.type,
+                    state: DisplayFeatureState.postureHalfOpened,
+                  )
+                : f,
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  static bool _flatFold(DisplayFeature f) =>
+      f.type == DisplayFeatureType.fold &&
+      f.state != DisplayFeatureState.postureHalfOpened &&
+      f.bounds.shortestSide == 0;
+}
+
 /// A page's blocks (settings groups, cards of rows) in as many columns as
 /// fit at [minColumnWidth] or more, up to [maxColumns]: one on a phone, more
 /// on a wide window, so a big screen shows more at once rather than one
@@ -45,11 +82,17 @@ class BalancedColumns extends MultiChildRenderObjectWidget {
     this.maxColumns = 4,
     this.spacing = Tk.s5,
     this.runSpacing = Tk.s5,
+    this.splitAt,
     super.key,
   });
 
   final double minColumnWidth;
   final int maxColumns;
+
+  /// Where a foldable's crease crosses the blocks, from their left edge:
+  /// then there are two columns, one each side, with the gap on it. Blocks
+  /// that would span every column keep to the left one.
+  final double? splitAt;
 
   /// Between columns, and between blocks in a column.
   final double spacing;
@@ -73,6 +116,7 @@ class BalancedColumns extends MultiChildRenderObjectWidget {
         maxColumns: maxColumns,
         spacing: spacing,
         runSpacing: runSpacing,
+        splitAt: splitAt,
       );
 
   @override
@@ -84,7 +128,8 @@ class BalancedColumns extends MultiChildRenderObjectWidget {
       ..minColumnWidth = minColumnWidth
       ..maxColumns = maxColumns
       ..spacing = spacing
-      ..runSpacing = runSpacing;
+      ..runSpacing = runSpacing
+      ..splitAt = splitAt;
   }
 }
 
@@ -121,7 +166,15 @@ class RenderBalancedColumns extends RenderBox
     required this._maxColumns,
     required this._spacing,
     required this._runSpacing,
+    this._splitAt,
   });
+
+  double? _splitAt;
+  set splitAt(double? v) {
+    if (v == _splitAt) return;
+    _splitAt = v;
+    markNeedsLayout();
+  }
 
   double _minColumnWidth;
   set minColumnWidth(double v) {
@@ -161,13 +214,27 @@ class RenderBalancedColumns extends RenderBox
   @override
   void performLayout() {
     final width = constraints.maxWidth;
-    final count = BalancedColumns.columnsFor(
-      width,
-      minColumnWidth: _minColumnWidth,
-      maxColumns: _maxColumns,
-      spacing: _spacing,
-    );
-    final columnWidth = (width - (count - 1) * _spacing) / count;
+    final split = _splitAt;
+    final hinged =
+        split != null &&
+        split > 160 + _spacing &&
+        width - split > 160 + _spacing;
+    final count = hinged
+        ? 2
+        : BalancedColumns.columnsFor(
+            width,
+            minColumnWidth: _minColumnWidth,
+            maxColumns: _maxColumns,
+            spacing: _spacing,
+          );
+    final evenWidth = (width - (count - 1) * _spacing) / count;
+    // Each column's left edge and width: even, or either side of the crease.
+    double columnLeft(int i) => hinged
+        ? (i == 0 ? 0 : split + _spacing / 2)
+        : i * (evenWidth + _spacing);
+    double columnWidthOf(int i) => hinged
+        ? (i == 0 ? split - _spacing / 2 : width - split - _spacing / 2)
+        : evenWidth;
     // Where each column's next block goes.
     final tops = List<double>.filled(count, 0);
     var child = firstChild;
@@ -176,7 +243,7 @@ class RenderBalancedColumns extends RenderBox
       if (data.fullWidth) {
         final top = tops.reduce(math.max);
         child.layout(
-          BoxConstraints.tightFor(width: width),
+          BoxConstraints.tightFor(width: hinged ? columnWidthOf(0) : width),
           parentUsesSize: true,
         );
         data.offset = Offset(0, top);
@@ -187,13 +254,10 @@ class RenderBalancedColumns extends RenderBox
           if (tops[i] < tops[shortest] - 0.5) shortest = i;
         }
         child.layout(
-          BoxConstraints.tightFor(width: columnWidth),
+          BoxConstraints.tightFor(width: columnWidthOf(shortest)),
           parentUsesSize: true,
         );
-        data.offset = Offset(
-          shortest * (columnWidth + _spacing),
-          tops[shortest],
-        );
+        data.offset = Offset(columnLeft(shortest), tops[shortest]);
         tops[shortest] += child.size.height + _runSpacing;
       }
       child = data.nextSibling;
@@ -281,6 +345,22 @@ class AdaptivePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A foldable's crease across the page (which runs to the screen's
+        // right edge): the columns split on it, and text keeps left of it.
+        final hinge = verticalHingeX(context);
+        final left = MediaQuery.sizeOf(context).width - constraints.maxWidth;
+        final splitAt = hinge == null ? null : hinge - left - Tk.s4;
+        final textWidth = splitAt != null && splitAt > 200
+            ? math.min(720.0, splitAt - Tk.s5 / 2)
+            : 720.0;
+        return _page(splitAt, textWidth);
+      },
+    );
+  }
+
+  Widget _page(double? splitAt, double textWidth) {
     return Align(
       alignment: Alignment.topLeft,
       child: SingleChildScrollView(
@@ -292,7 +372,7 @@ class AdaptivePage extends StatelessWidget {
               Align(
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: BoxConstraints(maxWidth: textWidth),
                   child: intro,
                 ),
               ),
@@ -301,6 +381,7 @@ class AdaptivePage extends StatelessWidget {
             BalancedColumns(
               minColumnWidth: minColumnWidth,
               runSpacing: runSpacing,
+              splitAt: splitAt,
               children: children,
             ),
             if (footer case final footer?) ...<Widget>[
@@ -308,7 +389,7 @@ class AdaptivePage extends StatelessWidget {
               Align(
                 alignment: Alignment.topLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: BoxConstraints(maxWidth: textWidth),
                   child: footer,
                 ),
               ),

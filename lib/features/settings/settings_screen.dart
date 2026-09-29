@@ -149,7 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: Tk.medium,
-                    child: KeyedSubtree(
+                    child: _Pane(
                       key: ValueKey<String>('$_selected $_shown'),
                       child: _SectionBody(
                         section: _selected,
@@ -176,6 +176,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       );
+}
+
+/// The content pane beside the section list, with its own navigator: a
+/// page a section opens (SSH Keys, Diagnostics) opens in the pane, with the
+/// list still beside it, and back closes it there.
+class _Pane extends StatefulWidget {
+  const _Pane({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<_Pane> createState() => _PaneState();
+}
+
+class _PaneState extends State<_Pane> {
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigatorPopHandler<Object?>(
+      onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+      child: Navigator(
+        key: _navigator,
+        onGenerateRoute: (settings) => PageRouteBuilder<void>(
+          settings: settings,
+          pageBuilder: (_, _, _) => widget.child,
+        ),
+      ),
+    );
+  }
 }
 
 /// A setting as search finds it: where it lives and what it says.

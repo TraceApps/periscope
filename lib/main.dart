@@ -41,6 +41,7 @@ import 'src/rust/api/diagnostics.dart' as rust_log;
 import 'src/rust/frb_generated.dart';
 import 'core/platform/hardware_keyboard_state.dart';
 import 'features/hosts/ui/quick_connect.dart';
+import 'core/widgets/adaptive.dart';
 
 /// Routes everything worth keeping into [Diagnostics], which records only
 /// while Diagnostic Logging is on: app logs, uncaught errors, and the Rust
@@ -213,13 +214,15 @@ class PeriscopeApp extends StatelessWidget {
             // Periscope's own title bar on computers, over everything,
             // the lock screen included.
             child: WindowFrame(
-              child: lock == null
-                  ? child!
-                  : LockGate(
-                      lock: lock,
-                      onErase: onErase ?? () async {},
-                      child: child!,
-                    ),
+              child: HingeAwareDialogs(
+                child: lock == null
+                    ? child!
+                    : LockGate(
+                        lock: lock,
+                        onErase: onErase ?? () async {},
+                        child: child!,
+                      ),
+              ),
             ),
           );
         },

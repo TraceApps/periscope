@@ -62,6 +62,9 @@ class _AppShellState extends State<AppShell> {
 
   static const int _hostsIndex = 0;
 
+  /// Holds focus when nothing inside does, so the app's shortcuts hear keys.
+  final FocusNode _focus = FocusNode(debugLabel: 'AppShell');
+
   /// A phone in either orientation, as opposed to a tablet or a window.
   static bool _isPhone(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide < 600;
@@ -74,6 +77,19 @@ class _AppShellState extends State<AppShell> {
     FullScreen.instance.addListener(_rebuild);
     PictureInPicture.instance.addListener(_rebuild);
     IncomingFiles(() => context).start();
+    FocusManager.instance.addListener(_keepFocus);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _keepFocus());
+  }
+
+  /// Takes focus back when it has fallen to the page itself (at startup,
+  /// or once a search field lets go of it): keys go from what has focus up
+  /// through its ancestors, so from there they'd never reach the shortcuts.
+  void _keepFocus() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (!mounted || _focus.hasFocus || !_focus.canRequestFocus) return;
+    if (primary is FocusScopeNode && _focus.ancestors.contains(primary)) {
+      _focus.requestFocus();
+    }
   }
 
   void _rebuild() => setState(() {});
@@ -102,6 +118,8 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     FullScreen.instance.removeListener(_rebuild);
     PictureInPicture.instance.removeListener(_rebuild);
+    FocusManager.instance.removeListener(_keepFocus);
+    _focus.dispose();
     _updates?.removeListener(_rebuild);
     _sidebarSources?.removeListener(_rebuild);
     _sessions?.removeListener(_onSessionsChanged);
@@ -274,7 +292,11 @@ class _AppShellState extends State<AppShell> {
 
     return CallbackShortcuts(
       bindings: _shortcuts(context),
-      child: Focus(autofocus: true, child: _layout(context, body, icon, count)),
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        child: _layout(context, body, icon, count),
+      ),
     );
   }
 
@@ -324,30 +346,30 @@ class _AppShellState extends State<AppShell> {
           // A session on a phone gets the whole screen; its tab strip has the
           // way back.
           final immersed = _index == _sessionsIndex && count > 0;
-          _hasDrawer(!immersed);
+          // The drawer is there in a session too, from ☰ on its tab strip.
+          _hasDrawer(true);
           final motion = MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
               : Tk.medium;
           final settings = AppScope.of(context).settings;
           return Scaffold(
             key: shellScaffoldKey,
-            // The sidebar, as a drawer: from ☰ on a main screen, or a swipe
-            // in from the edge. Not in a session, where the edge is the
-            // remote desktop's.
-            drawer: immersed
-                ? null
-                : Drawer(
-                    width: sidebarWideWidth,
-                    child: Builder(
-                      builder: (drawerContext) => _sidebar(
-                        context,
-                        icon,
-                        expanded: true,
-                        onToggle: () => Navigator.of(drawerContext).pop(),
-                        then: () => Navigator.of(drawerContext).pop(),
-                      ),
-                    ),
-                  ),
+            // The sidebar, as a drawer: from ☰, or a swipe in from the edge,
+            // though not in a session, where the edge is the remote
+            // desktop's and only ☰ opens it.
+            drawerEnableOpenDragGesture: !immersed,
+            drawer: Drawer(
+              width: sidebarWideWidth,
+              child: Builder(
+                builder: (drawerContext) => _sidebar(
+                  context,
+                  icon,
+                  expanded: true,
+                  onToggle: () => Navigator.of(drawerContext).pop(),
+                  then: () => Navigator.of(drawerContext).pop(),
+                ),
+              ),
+            ),
             body: NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
               child: body,

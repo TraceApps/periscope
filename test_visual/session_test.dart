@@ -21,8 +21,7 @@ Future<void> _render(
   Device device = Device.phone,
   ImageProvider? precache,
 }) async {
-  tester.view.physicalSize = device.logical * device.dpr;
-  tester.view.devicePixelRatio = device.dpr;
+  device.apply(tester);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(

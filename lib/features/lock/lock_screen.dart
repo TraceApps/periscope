@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/adaptive.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/periscope_mark.dart';
 import '../../l10n/l10n.dart';
@@ -247,27 +248,42 @@ class _LockScreenState extends State<LockScreen> {
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            // A phone on its side has no room for the pad under the heading.
-            if (box.maxHeight < 560 && box.maxWidth > box.maxHeight) {
+            // A phone on its side has no room for the pad under the heading,
+            // and a foldable's crease would cut through it: heading on one
+            // side, pad on the other.
+            final hinge = verticalHingeX(context);
+            final left =
+                hinge != null && hinge > 200 && box.maxWidth - hinge > 200
+                ? hinge
+                : null;
+            if (left != null ||
+                (box.maxHeight < 560 && box.maxWidth > box.maxHeight)) {
+              final headingSide = Padding(
+                padding: const EdgeInsets.all(Tk.s4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    heading,
+                    const SizedBox(height: Tk.s3),
+                    forgot,
+                  ],
+                ),
+              );
               return Row(
                 children: <Widget>[
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Tk.s4),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          heading,
-                          const SizedBox(height: Tk.s3),
-                          forgot,
-                        ],
-                      ),
-                    ),
-                  ),
+                  if (left != null)
+                    SizedBox(width: left, child: headingSide)
+                  else
+                    Expanded(child: headingSide),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(Tk.s3),
-                      child: Center(child: unlock),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 380),
+                          child: unlock,
+                        ),
+                      ),
                     ),
                   ),
                 ],

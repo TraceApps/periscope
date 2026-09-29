@@ -17,19 +17,23 @@ import '../../session/layout_names.dart';
 import '../model/host_os.dart';
 import 'os_badge.dart';
 import '../../../core/widgets/settings_widgets.dart';
+import '../../../core/widgets/adaptive.dart';
 
 /// Add or edit a host. Returns true when something was saved or deleted.
 /// Edits [existing], or adds a new host, optionally pre-filled from
 /// [template] (a discovered host, say).
 ///
 /// Full screen on a phone, where a dialog would leave the keyboard no room;
-/// a roomy dialog anywhere wider.
+/// a roomy dialog anywhere wider, in two columns on a big screen so it
+/// needs less scrolling.
 Future<bool> showHostEditor(
   BuildContext context, {
   Host? existing,
   Host? template,
 }) async {
-  final compact = MediaQuery.sizeOf(context).width < 600;
+  final width = MediaQuery.sizeOf(context).width;
+  final compact = width < 600;
+  final wide = width >= 1000 && verticalHingeX(context) == null;
   final result = await showDialog<bool>(
     context: context,
     builder: (_) {
@@ -43,7 +47,10 @@ Future<bool> showHostEditor(
         insetPadding: const EdgeInsets.all(Tk.s5),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600, maxHeight: 820),
+          constraints: BoxConstraints(
+            maxWidth: wide ? 940 : 600,
+            maxHeight: 820,
+          ),
           child: editor,
         ),
       );
@@ -377,16 +384,45 @@ class _HostEditorState extends State<_HostEditor> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final title = _isEdit ? l.editorEditTitle : l.editorAddTitle;
+    final padding = EdgeInsets.fromLTRB(
+      widget.fullscreen ? Tk.s4 : Tk.s5,
+      0,
+      widget.fullscreen ? Tk.s4 : Tk.s5,
+      Tk.s6,
+    );
+    final sections = _sections(context);
     final form = Form(
       key: _formKey,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          widget.fullscreen ? Tk.s4 : Tk.s5,
-          0,
-          widget.fullscreen ? Tk.s4 : Tk.s5,
-          Tk.s6,
-        ),
-        children: _sections(context),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final split = sections.indexWhere((w) => w is _ColumnBreak);
+          if (box.maxWidth < 820 || split < 0) {
+            return ListView(padding: padding, children: sections);
+          }
+          // Two columns under the protocol: how to reach the host on the
+          // left, everything else on the right.
+          Widget column(List<Widget> children) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          );
+          return SingleChildScrollView(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ...sections.take(2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: column(sections.sublist(2, split))),
+                    const SizedBox(width: Tk.s6),
+                    Expanded(child: column(sections.sublist(split + 1))),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
 
@@ -670,6 +706,7 @@ class _HostEditorState extends State<_HostEditor> {
           isThreeLine: true,
         ),
 
+      const _ColumnBreak(),
       _Section(title: l.editorSectionNetwork),
       // SSH too, as OpenSSH's ProxyJump: a server behind a bastion.
       _JumpPicker(
@@ -1052,6 +1089,14 @@ class _SystemInfo extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Where the editor's second column starts, when it has two.
+class _ColumnBreak extends StatelessWidget {
+  const _ColumnBreak();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _Section extends StatelessWidget {

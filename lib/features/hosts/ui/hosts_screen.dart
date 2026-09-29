@@ -33,6 +33,7 @@ import 'quick_connect.dart';
 import '../../shortcuts/launcher_shortcuts.dart';
 import '../../backup/backup_settings.dart';
 import '../../import/import_flow.dart';
+import '../../../core/widgets/adaptive.dart';
 
 class HostsScreen extends StatefulWidget {
   const HostsScreen({super.key});
@@ -533,6 +534,40 @@ class _HostsScreenState extends State<HostsScreen> {
 
   /// [child], picked up by a drag on a computer to drop on a group's
   /// heading.
+  /// Hosts two to a row, one each side of a foldable's crease: [widths]
+  /// are the left and right columns, [height] a card's (null: as tall as
+  /// the taller row of text).
+  Widget _splitRows({
+    required int count,
+    required (double, double) widths,
+    required double? height,
+    required double gap,
+    required Widget Function(int index) cell,
+  }) {
+    return SliverList.separated(
+      itemCount: (count / 2).ceil(),
+      separatorBuilder: (_, _) => SizedBox(height: gap),
+      itemBuilder: (context, r) {
+        Widget side(int k, double w) {
+          final j = r * 2 + k;
+          return SizedBox(width: w, child: j < count ? cell(j) : null);
+        }
+
+        final row = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            side(0, widths.$1),
+            const SizedBox(width: Tk.s4),
+            side(1, widths.$2),
+          ],
+        );
+        return height == null
+            ? IntrinsicHeight(child: row)
+            : SizedBox(height: height, child: row);
+      },
+    );
+  }
+
   Widget _draggableHost(
     Host host, {
     required bool enabled,
@@ -810,6 +845,19 @@ class _HostsScreenState extends State<HostsScreen> {
                 final listColumns = dense
                     ? 1
                     : math.max(1, ((inner + Tk.s4) / (520 + Tk.s4)).floor());
+                // A book-style foldable: one column each side of the crease,
+                // the gap between them on it, whatever the rail beside the
+                // page does to the centering. Null elsewhere.
+                final (double, double)? split = () {
+                  final hinge = verticalHingeX(context);
+                  if (hinge == null) return null;
+                  final atHinge =
+                      hinge - (MediaQuery.sizeOf(context).width - width);
+                  final left = atHinge - Tk.s4 / 2 - pad;
+                  final right = width - pad - (atHinge + Tk.s4 / 2);
+                  if (left < 200 || right < 200) return null;
+                  return (left, right);
+                }();
 
                 Widget card(Host host) => _draggableHost(
                   host,
@@ -959,7 +1007,36 @@ class _HostsScreenState extends State<HostsScreen> {
                                       pad,
                                       i == sections.length - 1 ? Tk.s7 : 0,
                                     ),
-                                    sliver: grid
+                                    sliver: split != null
+                                        ? _splitRows(
+                                            count: section.hosts.length,
+                                            widths: split,
+                                            // Tall enough for the wider
+                                            // side's 16:9 preview.
+                                            height: grid
+                                                ? (showPreviews
+                                                          ? split.$2 * 9 / 16 +
+                                                                100
+                                                          : 116) +
+                                                      (hosts.any(
+                                                            (h) =>
+                                                                (h.notes ?? '')
+                                                                    .trim()
+                                                                    .isNotEmpty,
+                                                          )
+                                                          ? 18
+                                                          : 0)
+                                                : null,
+                                            gap: grid
+                                                ? Tk.s4
+                                                : (dense ? Tk.s1 : Tk.s3),
+                                            cell: (j) => Entrance(
+                                              index: section.start + j,
+                                              enabled: _entering,
+                                              child: card(section.hosts[j]),
+                                            ),
+                                          )
+                                        : grid
                                         ? SliverGrid(
                                             gridDelegate:
                                                 SliverGridDelegateWithFixedCrossAxisCount(
@@ -1085,108 +1162,124 @@ class _HostsScreenState extends State<HostsScreen> {
           ),
         );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        TextField(
-          controller: _search,
-          focusNode: _searchFocus,
-          onChanged: (_) => setState(() {}),
-          // Enter on an address connects to it, as a browser's bar would;
-          // on a name, to the first host it finds, as a launcher would.
-          onSubmitted: (v) {
-            if (QuickTarget.parse(v) != null) {
-              _quickConnect(v.trim());
-              return;
-            }
-            // A computer's Enter, not a phone keyboard's Done, which people
-            // press to put the keyboard away.
-            if (v.trim().isEmpty || !_isComputer) return;
-            final first = _filtered(AppScope.of(context).hosts.hosts)
-                .firstOrNull;
-            if (first != null) unawaited(_connect(first));
-          },
-          decoration: InputDecoration(
-            hintText: context.l10n.hostsSearchHint,
-            prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
-            suffixIcon: _search.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: context.l10n.commonClear,
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: () => setState(_search.clear),
-                  ),
+    final search = TextField(
+      controller: _search,
+      focusNode: _searchFocus,
+      onChanged: (_) => setState(() {}),
+      // Enter on an address connects to it, as a browser's bar would;
+      // on a name, to the first host it finds, as a launcher would.
+      onSubmitted: (v) {
+        if (QuickTarget.parse(v) != null) {
+          _quickConnect(v.trim());
+          return;
+        }
+        // A computer's Enter, not a phone keyboard's Done, which people
+        // press to put the keyboard away.
+        if (v.trim().isEmpty || !_isComputer) return;
+        final first = _filtered(AppScope.of(context).hosts.hosts).firstOrNull;
+        if (first != null) unawaited(_connect(first));
+      },
+      decoration: InputDecoration(
+        hintText: context.l10n.hostsSearchHint,
+        prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
+        suffixIcon: _search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: context.l10n.commonClear,
+                icon: const Icon(Icons.close, size: 16),
+                onPressed: () => setState(_search.clear),
+              ),
+      ),
+    );
+    final filters = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          _SortButton(
+            value: AppScope.of(context).settings.hostSort,
+            onChanged: AppScope.of(context).settings.setHostSort,
+            iconOnly: MediaQuery.sizeOf(context).width < 600,
           ),
-        ),
-        const SizedBox(height: Tk.s3),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+          _ViewButton(
+            settings: AppScope.of(context).settings,
+            iconOnly: MediaQuery.sizeOf(context).width < 600,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: Tk.s2),
+            child: FilterChip(
+              label: Text(context.l10n.statusOnline),
+              avatar: const StatusDot(
+                status: Reachability.reachable,
+                size: 8,
+                announce: false,
+              ),
+              selected: _onlineOnly,
+              showCheckmark: false,
+              onSelected: (_) => setState(() => _onlineOnly = !_onlineOnly),
+            ),
+          ),
+          // A phone folds the types into one menu, like Tags, so sort,
+          // Online and the menus fit without scrolling sideways.
+          if (protocols.length > 1 && MediaQuery.sizeOf(context).width < 600)
+            _TypeButton(
+              protocols: Protocol.values.where(protocols.contains).toList(),
+              selected: _protocols,
+              onToggle: (p) => setState(
+                () => _protocols.contains(p)
+                    ? _protocols.remove(p)
+                    : _protocols.add(p),
+              ),
+            )
+          else if (protocols.length > 1)
+            for (final p in Protocol.values.where(protocols.contains))
+              chip(
+                p.label,
+                _protocols.contains(p),
+                () => _protocols.contains(p)
+                    ? _protocols.remove(p)
+                    : _protocols.add(p),
+                icon: protocolIcon(p),
+              ),
+          if (tags.isNotEmpty)
+            _TagsButton(
+              tags: tags,
+              selected: _tags,
+              onToggle: (t) => setState(
+                () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
+              ),
+              onClear: () => setState(_tags.clear),
+            ),
+          if (_filtering)
+            TextButton(
+              onPressed: _clearFilters,
+              child: Text(context.l10n.commonClear),
+            ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A wide window has room for the filters beside the search, which
+        // gives the hosts another row.
+        if (constraints.maxWidth >= 1100) {
+          return Row(
             children: <Widget>[
-              _SortButton(
-                value: AppScope.of(context).settings.hostSort,
-                onChanged: AppScope.of(context).settings.setHostSort,
-                iconOnly: MediaQuery.sizeOf(context).width < 600,
-              ),
-              _ViewButton(
-                settings: AppScope.of(context).settings,
-                iconOnly: MediaQuery.sizeOf(context).width < 600,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: Tk.s2),
-                child: FilterChip(
-                  label: Text(context.l10n.statusOnline),
-                  avatar: const StatusDot(
-                    status: Reachability.reachable,
-                    size: 8,
-                    announce: false,
-                  ),
-                  selected: _onlineOnly,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _onlineOnly = !_onlineOnly),
-                ),
-              ),
-              // A phone folds the types into one menu, like Tags, so sort,
-              // Online and the menus fit without scrolling sideways.
-              if (protocols.length > 1 &&
-                  MediaQuery.sizeOf(context).width < 600)
-                _TypeButton(
-                  protocols: Protocol.values.where(protocols.contains).toList(),
-                  selected: _protocols,
-                  onToggle: (p) => setState(
-                    () => _protocols.contains(p)
-                        ? _protocols.remove(p)
-                        : _protocols.add(p),
-                  ),
-                )
-              else if (protocols.length > 1)
-                for (final p in Protocol.values.where(protocols.contains))
-                  chip(
-                    p.label,
-                    _protocols.contains(p),
-                    () => _protocols.contains(p)
-                        ? _protocols.remove(p)
-                        : _protocols.add(p),
-                    icon: protocolIcon(p),
-                  ),
-              if (tags.isNotEmpty)
-                _TagsButton(
-                  tags: tags,
-                  selected: _tags,
-                  onToggle: (t) => setState(
-                    () => _tags.contains(t) ? _tags.remove(t) : _tags.add(t),
-                  ),
-                  onClear: () => setState(_tags.clear),
-                ),
-              if (_filtering)
-                TextButton(
-                  onPressed: _clearFilters,
-                  child: Text(context.l10n.commonClear),
-                ),
+              SizedBox(width: 440, child: search),
+              const SizedBox(width: Tk.s4),
+              Expanded(child: filters),
             ],
-          ),
-        ),
-      ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            search,
+            const SizedBox(height: Tk.s3),
+            filters,
+          ],
+        );
+      },
     );
   }
 }

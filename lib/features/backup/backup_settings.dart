@@ -192,7 +192,8 @@ class BackupSettings extends StatelessWidget {
     String message,
     Future<T> Function() work,
   ) async {
-    final navigator = Navigator.of(context);
+    // The dialog opens on the root navigator, above Settings' own.
+    final navigator = Navigator.of(context, rootNavigator: true);
     showDialog<void>(
       context: context,
       barrierDismissible: false,

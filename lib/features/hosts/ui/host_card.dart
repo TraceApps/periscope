@@ -97,9 +97,7 @@ class StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
         border: onImage
             ? Border.all(
-                color: light
-                    ? c.border
-                    : Colors.white.withValues(alpha: 0.12),
+                color: light ? c.border : Colors.white.withValues(alpha: 0.12),
               )
             : null,
       ),
