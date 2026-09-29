@@ -23,6 +23,10 @@ impl Peer {
     /// A peer on a fresh UDP port of [ip].
     pub fn new(ip: &str) -> Result<Self> {
         let socket = UdpSocket::bind(format!("{ip}:0"))?;
+        // Room for a keyframe's worth of packets while nobody's reading.
+        let sock = socket2::SockRef::from(&socket);
+        let _ = sock.set_recv_buffer_size(4 << 20);
+        let _ = sock.set_send_buffer_size(4 << 20);
         let mut rtc = Rtc::builder()
             // A frame waits for a missing packet among up to this many
             // behind it. str0m's 30 is smaller than a 1080p keyframe, so

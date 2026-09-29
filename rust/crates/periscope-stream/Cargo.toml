@@ -13,5 +13,6 @@ tracing.workspace = true
 periscope-core = { path = "../periscope-core" }
 periscope-rdp = { path = "../periscope-rdp" }
 periscope-vnc = { path = "../periscope-vnc" }
+socket2 = "0.6"
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
 tokio = { version = "1", features = ["sync"] }

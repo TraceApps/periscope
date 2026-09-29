@@ -14,7 +14,9 @@ pub mod wire;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, SyncSender, TrySendError, channel, sync_channel};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -23,7 +25,7 @@ use periscope_rdp::h264::AnyFramingDecoder;
 use periscope_vnc::VncInput;
 use str0m::change::SdpAnswer;
 use str0m::channel::ChannelId;
-use str0m::media::{Direction, KeyframeRequestKind, MediaKind};
+use str0m::media::{Direction, KeyframeRequestKind, MediaKind, Mid};
 use str0m::{Event, IceConnectionState};
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::mpsc::error::TryRecvError;
@@ -118,28 +120,31 @@ fn session(
     let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
     peer.rtc.sdp_api().accept_answer(pending, answer)?;
 
-    let mut decoder = AnyFramingDecoder::for_stream(hardware_decode)
-        .map_err(|e| anyhow::anyhow!("no H.264 decoder: {e:?}"))?;
+    // Decoding runs on a thread of its own, so this loop keeps the socket
+    // drained: a phone that decodes in 15 ms while packets arrive would
+    // otherwise overflow its receive buffer and lose them.
+    let shared = Arc::new(Shared::default());
+    let (jobs, updates) = spawn_decoder(sink, shared.clone(), hardware_decode)?;
     let mut channel: Option<ChannelId> = None;
     let mut connected = false;
-    let mut screen: Option<(u32, u32)> = None;
-    let mut shown: Option<(u32, u32)> = None;
-    let mut first_frame = true;
     let mut pointer = Pointer::default();
     let started = Instant::now();
     // How far it got, for the message if it stalls.
     let mut reached: Vec<String> = Vec::new();
     // For the once-a-second stats.
-    let (mut frames, mut bytes, mut since) = (0u32, 0u64, Instant::now());
-    let mut decode_time = Duration::ZERO;
+    let (mut bytes, mut since) = (0u64, Instant::now());
     // A lost packet breaks every picture after it until the next keyframe;
     // one is asked for at once, but not more than a few times a second.
     let mut asked_keyframe: Option<Instant> = None;
-    // Pictures that wouldn't decode in a row, gaps and keyframes asked for
-    // in the last second: the numbers told to the agent.
-    let (mut failed_in_a_row, mut gaps, mut asked) = (0u32, 0u32, 0u32);
+    // Gaps, keyframes asked for and pictures skipped in the last second:
+    // the numbers told to the agent.
+    let (mut gaps, mut asked, mut skipped) = (0u32, 0u32, 0u32);
+    // Fell behind: pictures are skipped until a keyframe to start again from.
+    let mut skipping = false;
 
     loop {
+        let mut want_keyframe = shared.want_keyframe.swap(false, Ordering::Relaxed);
+        let mut media_mid = None;
         for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
             if let Event::IceConnectionStateChange(state) = &e {
                 reached.push(format!("{state:?}"));
@@ -157,7 +162,7 @@ fn session(
                     for msg in text.lines().filter_map(wire::parse_agent) {
                         match msg {
                             wire::AgentMessage::ScreenSize { width, height } => {
-                                screen = Some((width, height));
+                                let _ = jobs.send(Job::Screen(width, height));
                             }
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
@@ -166,43 +171,28 @@ fn session(
                     }
                 }
                 Event::MediaData(m) => {
-                    let decode_start = Instant::now();
-                    let decoded = decoder.decode_rgba(&m.data);
-                    decode_time += decode_start.elapsed();
+                    media_mid = Some(m.mid);
+                    bytes += m.data.len() as u64;
                     if !m.contiguous {
                         gaps += 1;
+                        want_keyframe = true;
                     }
-                    failed_in_a_row = if decoded.is_some() { 0 } else { failed_in_a_row + 1 };
-                    // A gap in the stream, or several pictures in a row that
-                    // wouldn't decode (one alone can be the decoder settling).
-                    if (!m.contiguous || failed_in_a_row >= 3)
-                        && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
-                        && let Some(mut writer) = peer.rtc.writer(m.mid)
-                    {
-                        let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
-                        asked_keyframe = Some(Instant::now());
-                        asked += 1;
+                    if skipping && !is_keyframe(&m.data) {
+                        skipped += 1;
+                        continue;
                     }
-                    let Some((rgba, w, h)) = decoded else { continue };
-                    // The agent's size, or the picture's until it says.
-                    let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
-                    if shown != Some((sw, sh)) {
-                        sink.resize(sw as u16, sh as u16);
-                        on_update(if shown.is_none() {
-                            StreamUpdate::Connected { width: sw as u16, height: sh as u16 }
-                        } else {
-                            StreamUpdate::Resized { width: sw as u16, height: sh as u16 }
-                        });
-                        shown = Some((sw, sh));
+                    skipping = false;
+                    match jobs.try_send(Job::Frame(m.data)) {
+                        Ok(()) => {}
+                        // The decoder is behind: skip ahead to a keyframe
+                        // rather than fall further behind.
+                        Err(TrySendError::Full(_)) => {
+                            skipping = true;
+                            skipped += 1;
+                            want_keyframe = true;
+                        }
+                        Err(TrySendError::Disconnected(_)) => bail!("the decoder stopped"),
                     }
-                    blit_cropped(&*sink, &rgba, w, sw, sh);
-                    sink.commit();
-                    if first_frame {
-                        first_frame = false;
-                        on_update(StreamUpdate::FirstFrame);
-                    }
-                    frames += 1;
-                    bytes += m.data.len() as u64;
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                     return Ok(Some("the agent went away".to_owned()));
@@ -210,35 +200,51 @@ fn session(
                 _ => {}
             }
         }
+        if want_keyframe
+            && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(300))
+            && let Some(mid) = media_mid.or(shared.mid())
+            && let Some(mut writer) = peer.rtc.writer(mid)
+        {
+            let _ = writer.request_keyframe(None, KeyframeRequestKind::Pli);
+            asked_keyframe = Some(Instant::now());
+            asked += 1;
+        }
+        if let Some(mid) = media_mid {
+            shared.set_mid(mid);
+        }
+        while let Ok(update) = updates.try_recv() {
+            on_update(update);
+        }
+
         if since.elapsed() >= Duration::from_secs(1) {
             let secs = since.elapsed().as_secs_f32();
-            if let Some((w, h)) = shown {
+            let (frames, decode_time, hardware) = shared.take_stats();
+            if let Some((w, h)) = shared.shown() {
                 let per_frame = decode_time.as_secs_f32() * 1000.0 / frames.max(1) as f32;
-                let hardware = if decoder.on_hardware() { "hardware" } else { "software" };
+                let hardware = if hardware { "hardware" } else { "software" };
+                let kbps = (bytes as f32 * 8.0 / 1000.0 / secs) as u32;
                 if let Some(id) = channel
                     && let Some(mut ch) = peer.rtc.channel(id)
                 {
                     let _ = ch.write(
                         false,
                         format!(
-                            "t {:.0} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {} kbit/s",
+                            "t {:.0} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {kbps} kbit/s",
                             frames as f32 / secs,
-                            (bytes as f32 * 8.0 / 1000.0 / secs) as u32
                         )
                         .as_bytes(),
                     );
                 }
-                (gaps, asked) = (0, 0);
                 on_update(StreamUpdate::Stats {
                     fps: frames as f32 / secs,
-                    kbps: (bytes as f32 * 8.0 / 1000.0 / secs) as u32,
+                    kbps,
                     width: w as u16,
                     height: h as u16,
                     decoder: format!("H.264, {hardware}, {per_frame:.0} ms"),
                 });
             }
-            (frames, bytes, since) = (0, 0, Instant::now());
-            decode_time = Duration::ZERO;
+            (gaps, asked, skipped) = (0, 0, 0);
+            (bytes, since) = (0, Instant::now());
         }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {
             bail!(
@@ -260,7 +266,7 @@ fn session(
         loop {
             match input.try_recv() {
                 Ok(ev) => {
-                    let (Some(id), Some((w, h))) = (channel, shown) else { continue };
+                    let (Some(id), Some((w, h))) = (channel, shared.shown()) else { continue };
                     let Some(mut ch) = peer.rtc.channel(id) else { continue };
                     for msg in pointer.translate(ev, w, h) {
                         let _ = ch.write(false, msg.as_bytes());
@@ -272,6 +278,137 @@ fn session(
             }
         }
     }
+}
+
+/// Work for the decoding thread.
+enum Job {
+    Frame(Arc<[u8]>),
+    /// The agent's screen size: pictures are cropped to it.
+    Screen(u32, u32),
+}
+
+/// What the decoding thread and the network loop share.
+#[derive(Default)]
+struct Shared {
+    /// The size being shown, which pointer positions are fractions of.
+    shown: Mutex<Option<(u32, u32)>>,
+    /// Pictures decoded and time spent since last asked, and whether on
+    /// the hardware decoder.
+    stats: Mutex<(u32, Duration, bool)>,
+    /// The decoder couldn't make pictures of several in a row.
+    want_keyframe: AtomicBool,
+    mid: Mutex<Option<Mid>>,
+}
+
+impl Shared {
+    fn shown(&self) -> Option<(u32, u32)> {
+        *self.shown.lock().unwrap()
+    }
+
+    fn take_stats(&self) -> (u32, Duration, bool) {
+        let mut s = self.stats.lock().unwrap();
+        let out = *s;
+        (s.0, s.1) = (0, Duration::ZERO);
+        out
+    }
+
+    fn mid(&self) -> Option<Mid> {
+        *self.mid.lock().unwrap()
+    }
+
+    fn set_mid(&self, mid: Mid) {
+        *self.mid.lock().unwrap() = Some(mid);
+    }
+}
+
+/// How many pictures may wait for the decoder before it's behind.
+const DECODE_QUEUE: usize = 4;
+
+/// Starts the decoding thread: pictures go in, and it draws them into
+/// [sink] and says what the app needs to hear.
+fn spawn_decoder(
+    sink: Arc<dyn FrameSink>,
+    shared: Arc<Shared>,
+    hardware_decode: bool,
+) -> Result<(SyncSender<Job>, Receiver<StreamUpdate>)> {
+    let (jobs_tx, jobs) = sync_channel::<Job>(DECODE_QUEUE);
+    let (updates, updates_rx) = channel::<StreamUpdate>();
+    std::thread::Builder::new()
+        .name("periscope-decode".into())
+        .spawn(move || {
+            let mut decoder = match AnyFramingDecoder::for_stream(hardware_decode) {
+                Ok(d) => d,
+                Err(e) => {
+                    let _ = updates.send(StreamUpdate::Error(format!("no H.264 decoder: {e:?}")));
+                    return;
+                }
+            };
+            let mut screen: Option<(u32, u32)> = None;
+            let mut first_frame = true;
+            let mut failed_in_a_row = 0u32;
+            // Ends when the network loop drops its sender.
+            while let Ok(job) = jobs.recv() {
+                let data = match job {
+                    Job::Screen(w, h) => {
+                        screen = Some((w, h));
+                        continue;
+                    }
+                    Job::Frame(data) => data,
+                };
+                let start = Instant::now();
+                let decoded = decoder.decode_rgba(&data);
+                {
+                    let mut s = shared.stats.lock().unwrap();
+                    s.1 += start.elapsed();
+                    s.2 = decoder.on_hardware();
+                }
+                // Several in a row that wouldn't decode (one alone can be
+                // the decoder settling): start again from a keyframe.
+                failed_in_a_row = if decoded.is_some() { 0 } else { failed_in_a_row + 1 };
+                if failed_in_a_row >= 3 {
+                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                }
+                let Some((rgba, w, h)) = decoded else { continue };
+                shared.stats.lock().unwrap().0 += 1;
+                // The agent's size, or the picture's until it says.
+                let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
+                let before = shared.shown();
+                if before != Some((sw, sh)) {
+                    sink.resize(sw as u16, sh as u16);
+                    *shared.shown.lock().unwrap() = Some((sw, sh));
+                    let _ = updates.send(if before.is_none() {
+                        StreamUpdate::Connected { width: sw as u16, height: sh as u16 }
+                    } else {
+                        StreamUpdate::Resized { width: sw as u16, height: sh as u16 }
+                    });
+                }
+                blit_cropped(&*sink, &rgba, w, sw, sh);
+                sink.commit();
+                if first_frame {
+                    first_frame = false;
+                    let _ = updates.send(StreamUpdate::FirstFrame);
+                }
+            }
+        })?;
+    Ok((jobs_tx, updates_rx))
+}
+
+/// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the
+/// parameter sets that come before one.
+fn is_keyframe(data: &[u8]) -> bool {
+    let mut i = 0;
+    while i + 3 < data.len() {
+        if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 {
+            let kind = data[i + 3] & 0x1f;
+            if kind == 5 || kind == 7 {
+                return true;
+            }
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    false
 }
 
 /// Copies the top-left [w] × [h] of a decoded picture [pic_w] wide.
@@ -423,6 +560,12 @@ mod tests {
     fn an_offer_goes_without_its_candidates() {
         let sdp = "v=0\r\na=ice-ufrag:x\r\na=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=end-of-candidates\r\na=mid:0\r\n";
         assert_eq!(without_candidates(sdp), "v=0\r\na=ice-ufrag:x\r\na=mid:0\r\n");
+    }
+
+    #[test]
+    fn keyframes_are_found() {
+        assert!(is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x65, 9]));
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2]));
     }
 
     #[test]
