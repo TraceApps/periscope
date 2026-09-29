@@ -55,7 +55,13 @@ fn connects_to_a_running_agent() {
     run_session(
         &config,
         frames.clone(),
-        |u: StreamUpdate| println!("update: {u:?}"),
+        |u: StreamUpdate| match u {
+            StreamUpdate::Cursor(periscope_core::CursorUpdate::Shape(s)) => {
+                println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
+            }
+            StreamUpdate::Stats { .. } => {}
+            u => println!("update: {u:?}"),
+        },
         rx,
         false,
     );

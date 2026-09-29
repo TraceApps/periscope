@@ -35,8 +35,8 @@ pub enum StreamUpdate {
     Connected { width: u16, height: u16 },
     FirstFrame,
     Resized { width: u16, height: u16 },
-    /// The pointer is the viewer's to draw: an ordinary arrow.
-    CursorDefault,
+    /// What the pointer looks like: an ordinary arrow until the agent says.
+    Cursor(periscope_core::CursorUpdate),
     /// Once a second: frames shown, bitrate, and the picture's size.
     Stats { fps: f32, kbps: u32, width: u16, height: u16 },
     Disconnected(Option<String>),
@@ -122,6 +122,11 @@ fn session(
             match e {
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, _) => channel = Some(id),
+                Event::ChannelData(d) if d.binary => {
+                    if let Some(cursor) = wire::parse_cursor(&d.data) {
+                        on_update(StreamUpdate::Cursor(cursor));
+                    }
+                }
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for msg in text.lines().filter_map(wire::parse_agent) {
@@ -147,7 +152,6 @@ fn session(
                     if first_frame {
                         first_frame = false;
                         on_update(StreamUpdate::FirstFrame);
-                        on_update(StreamUpdate::CursorDefault);
                     }
                     frames += 1;
                     bytes += m.data.len() as u64;

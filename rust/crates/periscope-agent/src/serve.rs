@@ -93,6 +93,8 @@ struct Viewer {
     channel: Option<str0m::channel::ChannelId>,
     /// The size last told to the viewer.
     told: Option<(u32, u32)>,
+    /// The pointer image last sent, by its count.
+    cursor_sent: u64,
     connected: bool,
     keyframe: bool,
 }
@@ -128,6 +130,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 mid: None,
                 channel: None,
                 told: None,
+                cursor_sent: 0,
                 connected: false,
                 keyframe: true,
             });
@@ -172,6 +175,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 Event::ChannelOpen(id, _) => {
                     v.channel = Some(id);
                     v.told = None;
+                    v.cursor_sent = 0;
                 }
                 Event::ChannelData(d) => {
                     let (Some(tx), Ok(text)) = (&input, std::str::from_utf8(&d.data)) else {
@@ -193,6 +197,14 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
         let Some(mid) = v.mid.filter(|_| v.connected) else {
             continue;
         };
+        // The pointer's image, whenever it changes.
+        if let Some(id) = v.channel
+            && let Some((count, shape)) = latest.cursor_since(v.cursor_sent)
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
+        {
+            v.cursor_sent = count;
+        }
 
         // The newest frame; with a keyframe owed and a still screen, the
         // last one again, so a new viewer isn't left looking at nothing.

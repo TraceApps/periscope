@@ -21,7 +21,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         StreamUpdate::Connected { width, height } => BridgeEvent::Connected { width, height },
         StreamUpdate::FirstFrame => BridgeEvent::FirstFrame,
         StreamUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },
-        StreamUpdate::CursorDefault => BridgeEvent::CursorDefault,
+        StreamUpdate::Cursor(cursor) => cursor.into(),
         StreamUpdate::Stats {
             fps,
             kbps,

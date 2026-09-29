@@ -9,7 +9,10 @@
 //! (a character by its X11 keysym, for what a phone's keyboard types).
 //!
 //! The pointer isn't in the picture: a viewer draws its own where it
-//! points, with no wait for a frame, as it does for RDP and VNC.
+//! points, with no wait for a frame, as it does for RDP and VNC. Its image
+//! comes from the agent whenever the shape changes, as a binary message:
+//! `C`, then width, height, hotspot x and y (u16, little-endian), then the
+//! RGBA pixels. A width of 0 means no pointer at all.
 //!
 //! Agent to viewer: `s w h` (the screen's size, sent as the channel opens
 //! and whenever it changes; a decoder's pictures can be taller, rounded up
@@ -68,6 +71,44 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
             down: b == "1",
         },
         _ => return None,
+    })
+}
+
+pub use periscope_core::{CursorShape, CursorUpdate};
+
+/// The pointer's image, as the agent sends it; None for no pointer.
+pub fn cursor_message(shape: Option<&CursorShape>) -> Vec<u8> {
+    let mut out = vec![b'C'];
+    let (w, h, hx, hy, px): (u16, u16, u16, u16, &[u8]) = match shape {
+        Some(s) => (s.width, s.height, s.hot_x, s.hot_y, &s.rgba),
+        None => (0, 0, 0, 0, &[]),
+    };
+    for v in [w, h, hx, hy] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out.extend_from_slice(px);
+    out
+}
+
+pub fn parse_cursor(data: &[u8]) -> Option<CursorUpdate> {
+    let (&tag, rest) = data.split_first()?;
+    if tag != b'C' || rest.len() < 8 {
+        return None;
+    }
+    let n = |i: usize| u16::from_le_bytes([rest[i], rest[i + 1]]);
+    let (w, h) = (n(0), n(2));
+    if w == 0 || h == 0 {
+        return Some(CursorUpdate::Hidden);
+    }
+    let rgba = rest[8..].to_vec();
+    (rgba.len() == usize::from(w) * usize::from(h) * 4).then(|| {
+        CursorUpdate::Shape(CursorShape {
+            width: w,
+            height: h,
+            hot_x: n(4).min(w - 1),
+            hot_y: n(6).min(h - 1),
+            rgba,
+        })
     })
 }
 
@@ -254,6 +295,23 @@ mod tests {
             Some(AgentMessage::ScreenSize { width: 1920, height: 1080 })
         );
         assert_eq!(parse_agent("q"), None);
+    }
+
+    #[test]
+    fn cursors_round_trip() {
+        let shape = CursorShape {
+            width: 2,
+            height: 1,
+            hot_x: 1,
+            hot_y: 0,
+            rgba: vec![1, 2, 3, 4, 5, 6, 7, 8],
+        };
+        match parse_cursor(&cursor_message(Some(&shape))) {
+            Some(CursorUpdate::Shape(s)) => assert_eq!((s.width, s.hot_x, s.rgba), (2, 1, shape.rgba)),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(parse_cursor(&cursor_message(None)), Some(CursorUpdate::Hidden)));
+        assert!(parse_cursor(b"Cxx").is_none());
     }
 
     #[test]

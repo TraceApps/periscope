@@ -41,11 +41,14 @@ pub struct Frame {
 }
 
 /// The newest frame, replaced as new ones come: the encoder always takes
-/// the latest and never works through a backlog.
+/// the latest and never works through a backlog. Also the pointer's image,
+/// which comes as metadata beside the frames rather than drawn into them.
 #[derive(Default)]
 pub struct Latest {
     slot: Mutex<Option<Frame>>,
     ready: Condvar,
+    /// The pointer's image and a count that goes up when it changes.
+    cursor: Mutex<(u64, Option<periscope_stream::wire::CursorShape>)>,
 }
 
 impl Latest {
@@ -63,6 +66,63 @@ impl Latest {
         *self.slot.lock().unwrap() = Some(frame);
         self.ready.notify_one();
     }
+
+    /// The pointer's image if it changed since [seen], with its new count.
+    pub fn cursor_since(&self, seen: u64) -> Option<(u64, Option<periscope_stream::wire::CursorShape>)> {
+        let c = self.cursor.lock().unwrap();
+        (c.0 != seen).then(|| (c.0, c.1.clone()))
+    }
+
+    fn set_cursor(&self, shape: Option<periscope_stream::wire::CursorShape>) {
+        let mut c = self.cursor.lock().unwrap();
+        c.0 += 1;
+        c.1 = shape;
+        // The pointer can change on a still screen; wake the encoder loop.
+        self.ready.notify_one();
+    }
+}
+
+/// The largest pointer image asked for, each way.
+const CURSOR_MAX: u32 = 256;
+
+/// A pointer image from PipeWire's cursor metadata, as straight RGBA.
+fn cursor_from_meta(cursor: &spa::buffer::meta::MetaCursor) -> Option<Option<periscope_stream::wire::CursorShape>> {
+    if !cursor.is_valid() {
+        return None;
+    }
+    // A cursor without a bitmap is a move only: the image stands.
+    let bitmap = cursor.bitmap()?;
+    let size = bitmap.size();
+    if size.width == 0 || size.height == 0 {
+        return Some(None);
+    }
+    let pixels = bitmap.bitmap_data()?;
+    let stride = bitmap.stride().unsigned_abs() as usize;
+    let (w, h) = (size.width as usize, size.height as usize);
+    use spa::param::video::VideoFormat as F;
+    // Where R, G, B and A sit in each pixel of this format.
+    let order: [usize; 4] = match bitmap.format() {
+        F::RGBA => [0, 1, 2, 3],
+        F::BGRA => [2, 1, 0, 3],
+        F::ARGB => [1, 2, 3, 0],
+        F::ABGR => [3, 2, 1, 0],
+        _ => return None,
+    };
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let row = pixels.get(y * stride..y * stride + w * 4)?;
+        for px in row.chunks_exact(4) {
+            rgba.extend_from_slice(&[px[order[0]], px[order[1]], px[order[2]], px[order[3]]]);
+        }
+    }
+    let hot = cursor.hotspot();
+    Some(Some(periscope_stream::wire::CursorShape {
+        width: w as u16,
+        height: h as u16,
+        hot_x: hot.x.clamp(0, w as i32 - 1) as u16,
+        hot_y: hot.y.clamp(0, h as i32 - 1) as u16,
+        rgba,
+    }))
 }
 
 /// A running capture; frames arrive in [latest] until it's dropped.
@@ -138,8 +198,9 @@ pub fn start_remote() -> Result<Capture> {
             .select_sources(
                 &session,
                 SelectSourcesOptions::default()
-                    // The viewer draws its own pointer, without waiting for a frame.
-                    .set_cursor_mode(CursorMode::Hidden)
+                    // The pointer comes beside the picture, not in it: the
+                    // viewer draws it where it points, with no wait for a frame.
+                    .set_cursor_mode(CursorMode::Metadata)
                     .set_sources(Some(SourceType::Monitor.into()))
                     .set_multiple(false),
             )
@@ -306,6 +367,34 @@ struct StreamState {
     sink: Arc<Latest>,
 }
 
+/// The Meta param that asks for cursor metadata big enough for a
+/// [CURSOR_MAX]-square pointer.
+fn cursor_meta_param() -> Option<Vec<u8>> {
+    use spa::pod::{Object, Property, PropertyFlags, Value};
+    let size = std::mem::size_of::<spa::sys::spa_meta_cursor>()
+        + std::mem::size_of::<spa::sys::spa_meta_bitmap>()
+        + (CURSOR_MAX * CURSOR_MAX * 4) as usize;
+    let object = Object {
+        type_: spa::sys::SPA_TYPE_OBJECT_ParamMeta,
+        id: spa::sys::SPA_PARAM_Meta,
+        properties: vec![
+            Property {
+                key: spa::sys::SPA_PARAM_META_type,
+                flags: PropertyFlags::empty(),
+                value: Value::Id(spa::utils::Id(spa::sys::SPA_META_Cursor)),
+            },
+            Property {
+                key: spa::sys::SPA_PARAM_META_size,
+                flags: PropertyFlags::empty(),
+                value: Value::Int(size as i32),
+            },
+        ],
+    };
+    spa::pod::serialize::PodSerializer::serialize(std::io::Cursor::new(Vec::new()), &Value::Object(object))
+        .ok()
+        .map(|(c, _)| c.into_inner())
+}
+
 fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
@@ -326,10 +415,15 @@ fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
     };
     let _listener = stream
         .add_local_listener_with_user_data(state)
-        .param_changed(|_, state, id, param| {
+        .param_changed(|stream, state, id, param| {
             let Some(param) = param else { return };
             if id != spa::param::ParamType::Format.as_raw() {
                 return;
+            }
+            // Ask for the pointer as metadata on each buffer.
+            if let Some(meta) = cursor_meta_param() {
+                let mut params = [spa::pod::Pod::from_bytes(&meta).unwrap()];
+                let _ = stream.update_params(&mut params);
             }
             if state.format.parse(param).is_ok() {
                 let size = state.format.size();
@@ -345,6 +439,12 @@ fn run_pipewire(fd: OwnedFd, node: u32, sink: Arc<Latest>) -> Result<()> {
         })
         .process(|stream, state| {
             let Some(mut buffer) = stream.dequeue_buffer() else { return };
+            if let Some(shape) = buffer
+                .find_meta::<spa::buffer::meta::MetaCursor>()
+                .and_then(cursor_from_meta)
+            {
+                state.sink.set_cursor(shape);
+            }
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else { return };
             let chunk = data.chunk();

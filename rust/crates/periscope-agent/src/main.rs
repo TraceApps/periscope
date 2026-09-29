@@ -21,7 +21,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         Some("bench-encode") | None => {
-            for (w, h) in [(1920, 1080), (2560, 1440)] {
+            for (w, h) in [(1920, 1080), (2560, 1440), (3840, 1080)] {
                 bench_encode(w, h, 300)?;
             }
         }
