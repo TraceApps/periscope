@@ -381,7 +381,7 @@ class _HostsScreenState extends State<HostsScreen> {
       Protocol.ssh => SessionKind.terminal,
       // A file server opens its files.
       Protocol.sftp => SessionKind.files,
-      Protocol.rdp || Protocol.vnc => SessionKind.desktop,
+      Protocol.rdp || Protocol.vnc || Protocol.agent => SessionKind.desktop,
     });
   }
 

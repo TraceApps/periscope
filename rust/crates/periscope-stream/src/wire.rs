@@ -1,10 +1,15 @@
-//! Input from a viewer, as short text messages on a WebRTC data channel,
-//! turned into the desktop's own pointer and keyboard events.
+//! What goes over the data channel between a viewer and the agent: short
+//! text messages, one per line.
 //!
-//! Messages: `m x y` (pointer to x, y as fractions of the screen), `b n 1|0`
-//! (button n down or up: 0 left, 1 middle, 2 right, as the browser numbers
-//! them), `w dx dy` (wheel steps), `k Code 1|0` (a key by the browser's
-//! KeyboardEvent.code, down or up).
+//! Viewer to agent: `m x y` (pointer to x, y as fractions of the screen),
+//! `b n 1|0` (button n down or up: 0 left, 1 middle, 2 right, 3 back, 4
+//! forward, as browsers number them), `w dx dy` (wheel steps, down and
+//! right positive), `k Code 1|0` (a key by a browser's KeyboardEvent.code),
+//! `e n 1|0` (a key by Linux's evdev code, for native clients).
+//!
+//! Agent to viewer: `s w h` (the screen's size, sent as the channel opens
+//! and whenever it changes; a decoder's pictures can be taller, rounded up
+//! to a whole number of macroblocks).
 
 /// One thing the viewer did.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -48,8 +53,61 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
             code: evdev_key(a)?,
             down: b == "1",
         },
+        "e" => InputEvent::Key {
+            code: a.parse().ok().filter(|c| (1..0x300).contains(c))?,
+            down: b == "1",
+        },
         _ => return None,
     })
+}
+
+/// Something the agent tells its viewer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentMessage {
+    ScreenSize { width: u32, height: u32 },
+}
+
+pub fn screen_size(width: u32, height: u32) -> String {
+    format!("s {width} {height}")
+}
+
+pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
+    let mut parts = msg.split_ascii_whitespace();
+    match parts.next()? {
+        "s" => Some(AgentMessage::ScreenSize {
+            width: parts.next()?.parse().ok()?,
+            height: parts.next()?.parse().ok()?,
+        }),
+        _ => None,
+    }
+}
+
+/// A key's XT scancode in QEMU's form (extended keys as 0x80 | code, the
+/// form the app's keyboard produces for VNC) as Linux's evdev code.
+pub fn xt_to_evdev(keycode: u32) -> Option<i32> {
+    match keycode {
+        // Set 1 and evdev agree for every key without the 0xE0 prefix.
+        1..=0x58 => Some(keycode as i32),
+        0x9C => Some(96),  // Keypad Enter
+        0x9D => Some(97),  // Right Ctrl
+        0xB5 => Some(98),  // Keypad /
+        0xB7 => Some(99),  // Print Screen
+        0xB8 => Some(100), // Right Alt
+        0xC7 => Some(102), // Home
+        0xC8 => Some(103), // Up
+        0xC9 => Some(104), // Page Up
+        0xCB => Some(105), // Left
+        0xCD => Some(106), // Right
+        0xCF => Some(107), // End
+        0xD0 => Some(108), // Down
+        0xD1 => Some(109), // Page Down
+        0xD2 => Some(110), // Insert
+        0xD3 => Some(111), // Delete
+        0xDB => Some(125), // Left Meta
+        0xDC => Some(126), // Right Meta
+        0xDD => Some(127), // Menu
+        _ => None,
+    }
 }
 
 const BTN_LEFT: i32 = 0x110;
@@ -175,5 +233,25 @@ mod tests {
             Some(InputEvent::Key { code: 30, down: false })
         );
         assert_eq!(parse("x"), None);
+        assert_eq!(parse("e 103 1"), Some(InputEvent::Key { code: 103, down: true }));
+        assert_eq!(parse("e 0 1"), None);
+    }
+
+    #[test]
+    fn agent_messages_parse() {
+        assert_eq!(
+            parse_agent(&screen_size(1920, 1080)),
+            Some(AgentMessage::ScreenSize { width: 1920, height: 1080 })
+        );
+        assert_eq!(parse_agent("q"), None);
+    }
+
+    #[test]
+    fn xt_scancodes_map_to_evdev() {
+        assert_eq!(xt_to_evdev(0x1E), Some(30)); // A
+        assert_eq!(xt_to_evdev(0x58), Some(88)); // F12
+        assert_eq!(xt_to_evdev(0xC8), Some(103)); // Up
+        assert_eq!(xt_to_evdev(0xDB), Some(125)); // Meta
+        assert_eq!(xt_to_evdev(0), None);
     }
 }

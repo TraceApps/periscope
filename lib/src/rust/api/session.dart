@@ -239,7 +239,13 @@ class BridgeMonitor {
 }
 
 /// Which backend to open a session with.
-enum BridgeProtocol { vnc, rdp }
+enum BridgeProtocol {
+  vnc,
+  rdp,
+
+  /// Periscope's own agent.
+  agent,
+}
 
 /// Mirrors `periscope_core::Quality` for the bridge.
 enum BridgeQuality { auto, best, balanced, bandwidth }

@@ -1,0 +1,297 @@
+//! Periscope's own protocol, between the app and the agent on a machine:
+//! the machine's screen as H.264 over WebRTC, and the app's pointer and
+//! keys back on a data channel ([wire]).
+//!
+//! This crate holds what both ends share ([peer], [wire]) and the app's
+//! side of a session ([run_session]). The agent is its own binary.
+//!
+//! For now the app reaches the agent directly, on the same network: it
+//! posts its WebRTC offer to the agent's web port and gets the answer
+//! back. Going through a Periscope server comes later.
+
+pub mod peer;
+pub mod wire;
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use periscope_core::{ConnectionConfig, FrameSink};
+use periscope_rdp::h264::AnyFramingDecoder;
+use periscope_vnc::VncInput;
+use str0m::change::SdpAnswer;
+use str0m::channel::ChannelId;
+use str0m::media::{Direction, MediaKind};
+use str0m::{Event, IceConnectionState};
+use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::error::TryRecvError;
+
+/// What a session reports, as it goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StreamUpdate {
+    Connecting,
+    Connected { width: u16, height: u16 },
+    FirstFrame,
+    Resized { width: u16, height: u16 },
+    Disconnected(Option<String>),
+    Error(String),
+}
+
+/// How long to wait for the agent to answer and the link to come up.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Runs a session until the agent goes away or [input] is closed (the app
+/// ended it). Blocking: give it a thread of its own.
+///
+/// Input arrives in the VNC session's form, since that's what the app's
+/// session screen already produces: a pointer position with a button mask,
+/// and keys with their XT scancode.
+pub fn run_session(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
+    mut on_update: impl FnMut(StreamUpdate),
+    mut input: UnboundedReceiver<VncInput>,
+    hardware_decode: bool,
+) {
+    on_update(StreamUpdate::Connecting);
+    match session(config, sink, &mut on_update, &mut input, hardware_decode) {
+        Ok(reason) => on_update(StreamUpdate::Disconnected(reason)),
+        Err(e) => on_update(StreamUpdate::Error(format!("{e:#}"))),
+    }
+}
+
+fn session(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
+    on_update: &mut impl FnMut(StreamUpdate),
+    input: &mut UnboundedReceiver<VncInput>,
+    hardware_decode: bool,
+) -> Result<Option<String>> {
+    let agent = (config.host.as_str(), config.port)
+        .to_socket_addrs()
+        .with_context(|| format!("couldn't find {}", config.host))?
+        .next()
+        .with_context(|| format!("couldn't find {}", config.host))?;
+
+    // The address this device reaches the agent from.
+    let route = UdpSocket::bind(if agent.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })?;
+    route.connect(agent)?;
+    let local_ip = route.local_addr()?.ip().to_string();
+    drop(route);
+
+    let mut peer = peer::Peer::new(&local_ip)?;
+    let mut api = peer.rtc.sdp_api();
+    api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+    api.add_channel("input".to_owned());
+    let (offer, pending) = api.apply().context("couldn't make an offer")?;
+
+    let answer = post_offer(agent, &offer.to_sdp_string())?;
+    let answer = SdpAnswer::from_sdp_string(&answer).context("the agent's answer wasn't SDP")?;
+    peer.rtc.sdp_api().accept_answer(pending, answer)?;
+
+    let mut decoder = AnyFramingDecoder::for_stream(hardware_decode)
+        .map_err(|e| anyhow::anyhow!("no H.264 decoder: {e:?}"))?;
+    let mut channel: Option<ChannelId> = None;
+    let mut connected = false;
+    let mut screen: Option<(u32, u32)> = None;
+    let mut shown: Option<(u32, u32)> = None;
+    let mut first_frame = true;
+    let mut pointer = Pointer::default();
+    let started = Instant::now();
+
+    loop {
+        for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
+            match e {
+                Event::Connected => connected = true,
+                Event::ChannelOpen(id, _) => channel = Some(id),
+                Event::ChannelData(d) => {
+                    let Ok(text) = std::str::from_utf8(&d.data) else { continue };
+                    for msg in text.lines().filter_map(wire::parse_agent) {
+                        let wire::AgentMessage::ScreenSize { width, height } = msg;
+                        screen = Some((width, height));
+                    }
+                }
+                Event::MediaData(m) => {
+                    let Some((rgba, w, h)) = decoder.decode_rgba(&m.data) else { continue };
+                    // The agent's size, or the picture's until it says.
+                    let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
+                    if shown != Some((sw, sh)) {
+                        sink.resize(sw as u16, sh as u16);
+                        on_update(if shown.is_none() {
+                            StreamUpdate::Connected { width: sw as u16, height: sh as u16 }
+                        } else {
+                            StreamUpdate::Resized { width: sw as u16, height: sh as u16 }
+                        });
+                        shown = Some((sw, sh));
+                    }
+                    blit_cropped(&*sink, &rgba, w, sw, sh);
+                    sink.commit();
+                    if first_frame {
+                        first_frame = false;
+                        on_update(StreamUpdate::FirstFrame);
+                    }
+                }
+                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
+                    return Ok(Some("the agent went away".to_owned()));
+                }
+                _ => {}
+            }
+        }
+        if !connected && started.elapsed() > CONNECT_TIMEOUT {
+            bail!("the agent at {agent} didn't answer");
+        }
+
+        loop {
+            match input.try_recv() {
+                Ok(ev) => {
+                    let (Some(id), Some((w, h))) = (channel, shown) else { continue };
+                    let Some(mut ch) = peer.rtc.channel(id) else { continue };
+                    for msg in pointer.translate(ev, w, h) {
+                        let _ = ch.write(false, msg.as_bytes());
+                    }
+                }
+                Err(TryRecvError::Empty) => break,
+                // The app ended the session.
+                Err(TryRecvError::Disconnected) => return Ok(None),
+            }
+        }
+    }
+}
+
+/// Copies the top-left [w] × [h] of a decoded picture [pic_w] wide.
+fn blit_cropped(sink: &dyn FrameSink, rgba: &[u8], pic_w: u32, w: u32, h: u32) {
+    if pic_w == w {
+        let len = (w * h * 4) as usize;
+        if rgba.len() >= len {
+            sink.blit(0, 0, w as u16, h as u16, &rgba[..len]);
+        }
+        return;
+    }
+    let mut rows = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h as usize {
+        let start = y * pic_w as usize * 4;
+        let Some(row) = rgba.get(start..start + w as usize * 4) else { return };
+        rows.extend_from_slice(row);
+    }
+    sink.blit(0, 0, w as u16, h as u16, &rows);
+}
+
+/// The last pointer state sent, so a VNC-style event (where the buttons
+/// held come as a mask each time) becomes only the changes.
+#[derive(Default)]
+struct Pointer {
+    at: Option<(u16, u16)>,
+    buttons: u16,
+}
+
+impl Pointer {
+    fn translate(&mut self, ev: VncInput, width: u32, height: u32) -> Vec<String> {
+        let mut out = Vec::new();
+        match ev {
+            VncInput::PointerMove { x, y, buttons } => {
+                if self.at != Some((x, y)) {
+                    self.at = Some((x, y));
+                    out.push(format!(
+                        "m {:.5} {:.5}",
+                        f64::from(x) / f64::from(width.max(1)),
+                        f64::from(y) / f64::from(height.max(1))
+                    ));
+                }
+                let changed = buttons ^ self.buttons;
+                // Mask bit, and the browser's number for the button.
+                for (bit, n) in [(0, 0), (1, 1), (2, 2), (7, 3), (8, 4)] {
+                    if changed & (1 << bit) != 0 {
+                        let down = buttons & (1 << bit) != 0;
+                        out.push(format!("b {n} {}", u8::from(down)));
+                    }
+                }
+                // Wheel bits are a press per step: up, down, left, right.
+                let pressed = changed & buttons;
+                for (bit, (dx, dy)) in [(3, (0, -1)), (4, (0, 1)), (5, (-1, 0)), (6, (1, 0))] {
+                    if pressed & (1 << bit) != 0 {
+                        out.push(format!("w {dx} {dy}"));
+                    }
+                }
+                self.buttons = buttons;
+            }
+            VncInput::Key { down, keycode, .. } => {
+                if let Some(code) = wire::xt_to_evdev(keycode) {
+                    out.push(format!("e {code} {}", u8::from(down)));
+                }
+            }
+            // Not in the protocol yet.
+            VncInput::Clipboard(_) | VncInput::Resize { .. } => {}
+        }
+        out
+    }
+}
+
+/// Posts the offer to the agent's web port and returns its answer.
+fn post_offer(agent: SocketAddr, sdp: &str) -> Result<String> {
+    let mut tcp = TcpStream::connect_timeout(&agent, CONNECT_TIMEOUT)
+        .with_context(|| format!("the agent at {agent} didn't answer"))?;
+    tcp.set_read_timeout(Some(CONNECT_TIMEOUT))?;
+    write!(
+        tcp,
+        "POST /offer HTTP/1.1\r\nHost: {agent}\r\nContent-Type: application/sdp\r\n\
+         Content-Length: {}\r\nConnection: close\r\n\r\n{sdp}",
+        sdp.len()
+    )?;
+    let mut response = String::new();
+    tcp.read_to_string(&mut response)?;
+    let (head, body) = response
+        .split_once("\r\n\r\n")
+        .context("the agent's reply was cut off")?;
+    let status = head.split_ascii_whitespace().nth(1).unwrap_or("");
+    if status != "200" {
+        bail!("the agent refused the connection: {}", body.trim());
+    }
+    Ok(body.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_click_becomes_move_down_up() {
+        let mut p = Pointer::default();
+        assert_eq!(
+            p.translate(VncInput::PointerMove { x: 960, y: 540, buttons: 0 }, 1920, 1080),
+            vec!["m 0.50000 0.50000"]
+        );
+        assert_eq!(
+            p.translate(VncInput::PointerMove { x: 960, y: 540, buttons: 1 }, 1920, 1080),
+            vec!["b 0 1"]
+        );
+        assert_eq!(
+            p.translate(VncInput::PointerMove { x: 960, y: 540, buttons: 0 }, 1920, 1080),
+            vec!["b 0 0"]
+        );
+    }
+
+    #[test]
+    fn a_wheel_step_scrolls_once() {
+        let mut p = Pointer::default();
+        p.translate(VncInput::PointerMove { x: 0, y: 0, buttons: 0 }, 100, 100);
+        assert_eq!(
+            p.translate(VncInput::PointerMove { x: 0, y: 0, buttons: 1 << 4 }, 100, 100),
+            vec!["w 0 1"]
+        );
+        // Letting go of a wheel "button" isn't another step.
+        assert!(
+            p.translate(VncInput::PointerMove { x: 0, y: 0, buttons: 0 }, 100, 100).is_empty()
+        );
+    }
+
+    #[test]
+    fn keys_go_by_evdev_code() {
+        let mut p = Pointer::default();
+        assert_eq!(
+            p.translate(VncInput::Key { keysym: 0xff52, down: true, keycode: 0xC8 }, 1, 1),
+            vec!["e 103 1"]
+        );
+    }
+}

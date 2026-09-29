@@ -5,8 +5,6 @@
 mod capture;
 mod decode;
 mod encode;
-mod input;
-mod peer;
 mod serve;
 
 use std::sync::{Arc, Mutex};
@@ -46,6 +44,20 @@ fn main() -> Result<()> {
         Some("serve") => {
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
             serve::run(port, 15_000_000)?;
+        }
+        Some("dump") => {
+            // A few seconds of the test pattern as an H.264 file, for
+            // checking decoders against.
+            let path = args.get(2).map(String::as_str).unwrap_or("agent.h264");
+            let profile = args.get(3).map(String::as_str).unwrap_or("high");
+            let mut enc = encode::Encoder::with_profile(1920, 1080, 60, 15_000_000, profile)?;
+            let mut bgra = vec![0u8; 1920 * 1080 * 4];
+            let mut out = Vec::new();
+            for i in 0..120 {
+                encode::test_pattern(&mut bgra, 1920, 1080, i);
+                out.extend(enc.encode_bgra(&bgra, i as i64)?.packets.concat());
+            }
+            std::fs::write(path, out)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -98,8 +110,8 @@ fn bench_stream(
     frames: usize,
     screen: Option<Arc<capture::Latest>>,
 ) -> Result<()> {
-    let mut agent = peer::Peer::new("127.0.0.1")?;
-    let mut client = peer::Peer::new("127.0.0.1")?;
+    let mut agent = periscope_stream::peer::Peer::new("127.0.0.1")?;
+    let mut client = periscope_stream::peer::Peer::new("127.0.0.1")?;
     let mut api = agent.rtc.sdp_api();
     let mid = api.add_media(MediaKind::Video, Direction::SendOnly, None, None, None);
     let (offer, pending) = api.apply().expect("an offer");

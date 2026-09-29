@@ -5,6 +5,7 @@ members = [
     "crates/periscope-api",
     "crates/periscope-core",
     "crates/periscope-rdp",
+    "crates/periscope-stream",
     "crates/periscope-vnc",
 ]
 

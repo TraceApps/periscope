@@ -16,11 +16,13 @@ use super::session::{BridgeEvent, SessionRequest};
 use super::texture::sink_for;
 use crate::frb_generated::StreamSink;
 
-struct LiveSession {
-    input: UnboundedSender<VncInput>,
+pub(crate) struct LiveSession {
+    pub(crate) input: UnboundedSender<VncInput>,
 }
 
-fn sessions() -> &'static Mutex<HashMap<i64, Arc<LiveSession>>> {
+/// Live sessions by texture. The agent's sessions (see `agent`) are here
+/// too, since they take the same input.
+pub(crate) fn sessions() -> &'static Mutex<HashMap<i64, Arc<LiveSession>>> {
     static SESSIONS: OnceLock<Mutex<HashMap<i64, Arc<LiveSession>>>> = OnceLock::new();
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }

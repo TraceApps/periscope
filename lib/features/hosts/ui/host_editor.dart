@@ -524,6 +524,8 @@ class _HostEditorState extends State<_HostEditor> {
     final mono = monoStyle(context, size: 14, color: c.textPrimary);
     final ssh = _protocol.overSsh;
     final rdp = _protocol == Protocol.rdp;
+    // The agent has no sign-in, display size or relays of its own yet.
+    final agent = _protocol == Protocol.agent;
     final settings = AppScope.of(context).settings;
     String? required(String? v) =>
         (v == null || v.trim().isEmpty) ? l.editorRequired : null;
@@ -586,31 +588,33 @@ class _HostEditorState extends State<_HostEditor> {
           ),
         ],
       ),
-      const SizedBox(height: Tk.s3),
       // VNC signs in with a password alone; only a Mac's own sign-in takes
       // a username, and the field says so.
-      TextFormField(
-        controller: _username,
-        autocorrect: false,
-        textInputAction: TextInputAction.next,
-        decoration: InputDecoration(
-          labelText: _protocol == Protocol.vnc
-              ? l.editorVncUsername
-              : l.editorUsername,
-          helperText: _protocol == Protocol.vnc
-              ? l.editorVncUsernameHelper
-              : null,
+      if (!agent) ...<Widget>[
+        const SizedBox(height: Tk.s3),
+        TextFormField(
+          controller: _username,
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(
+            labelText: _protocol == Protocol.vnc
+                ? l.editorVncUsername
+                : l.editorUsername,
+            helperText: _protocol == Protocol.vnc
+                ? l.editorVncUsernameHelper
+                : null,
+          ),
         ),
-      ),
-      const SizedBox(height: Tk.s3),
-      PasswordField(
-        controller: _password,
-        labelText: l.editorPassword,
-        hintText: _isEdit ? l.editorPasswordUnchanged : null,
-        helperText: _protocol == Protocol.vnc
-            ? l.editorVncPasswordHelper
-            : l.editorPasswordHelper,
-      ),
+        const SizedBox(height: Tk.s3),
+        PasswordField(
+          controller: _password,
+          labelText: l.editorPassword,
+          hintText: _isEdit ? l.editorPasswordUnchanged : null,
+          helperText: _protocol == Protocol.vnc
+              ? l.editorVncPasswordHelper
+              : l.editorPasswordHelper,
+        ),
+      ],
       if (ssh) ...<Widget>[
         const SizedBox(height: Tk.s4),
         _KeyPicker(
@@ -652,7 +656,7 @@ class _HostEditorState extends State<_HostEditor> {
       ],
 
       if (!ssh) _Section(title: l.editorSectionDisplay),
-      if (!ssh) ...<Widget>[
+      if (!ssh && !agent) ...<Widget>[
         DropdownButtonFormField<Resolution?>(
           // Rebuilt when the protocol changes, since RDP has no server size.
           key: ValueKey<bool>(rdp),
@@ -717,13 +721,16 @@ class _HostEditorState extends State<_HostEditor> {
 
       const _ColumnBreak(),
       _Section(title: l.editorSectionNetwork),
-      // SSH too, as OpenSSH's ProxyJump: a server behind a bastion.
-      _JumpPicker(
-        value: _jumpHostId,
-        excludeId: widget.existing?.id,
-        onChanged: (id) => setState(() => _jumpHostId = id),
-      ),
-      const SizedBox(height: Tk.s3),
+      // SSH too, as OpenSSH's ProxyJump: a server behind a bastion. Not the
+      // agent: its stream is UDP, which an SSH tunnel doesn't carry.
+      if (!agent) ...<Widget>[
+        _JumpPicker(
+          value: _jumpHostId,
+          excludeId: widget.existing?.id,
+          onChanged: (id) => setState(() => _jumpHostId = id),
+        ),
+        const SizedBox(height: Tk.s3),
+      ],
       TextFormField(
         controller: _mac,
         style: mono,
@@ -814,7 +821,7 @@ class _HostEditorState extends State<_HostEditor> {
         _SystemInfo(os: os),
       ],
 
-      if (!ssh) ...<Widget>[
+      if (!ssh && !agent) ...<Widget>[
         _Section(title: l.editorSectionOverrides),
         ..._overrides(context, settings, rdp, small),
       ],
@@ -1137,6 +1144,7 @@ class _ProtocolPicker extends StatelessWidget {
       Protocol.sftp => l.editorProtocolSftpBody,
       Protocol.rdp => l.editorProtocolRdpBody,
       Protocol.vnc => l.editorProtocolVncBody,
+      Protocol.agent => l.editorProtocolAgentBody,
     };
     const order = <Protocol>[
       Protocol.ssh,
@@ -1161,17 +1169,22 @@ class _ProtocolPicker extends StatelessWidget {
         ],
       ),
     );
-    // Four across fits a tablet; a phone gets two rows of two.
+    // Four across fits a tablet; a phone gets two rows of two. The agent,
+    // a preview, gets a row of its own under them.
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 520
-          ? row(order)
-          : Column(
-              children: <Widget>[
-                row(order.sublist(0, 2)),
-                const SizedBox(height: Tk.s2),
-                row(order.sublist(2)),
-              ],
-            ),
+      builder: (context, box) => Column(
+        children: <Widget>[
+          if (box.maxWidth >= 520)
+            row(order)
+          else ...<Widget>[
+            row(order.sublist(0, 2)),
+            const SizedBox(height: Tk.s2),
+            row(order.sublist(2)),
+          ],
+          const SizedBox(height: Tk.s2),
+          row(const <Protocol>[Protocol.agent]),
+        ],
+      ),
     );
   }
 }

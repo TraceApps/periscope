@@ -22,6 +22,7 @@ import '../../core/settings/settings_store.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/trust_dialog.dart';
+import '../../src/rust/api/agent.dart' as agent;
 import '../../src/rust/api/rdp.dart' as rdp;
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
@@ -362,7 +363,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   static bool get _isTouchPlatform => Platform.isAndroid || Platform.isIOS;
 
-  bool get _isVnc => widget.host.protocol == Protocol.vnc;
+  /// A VNC-shaped session: VNC itself, or Periscope's agent, which takes the
+  /// same input and is closed the same way.
+  bool get _isVnc => widget.host.protocol == Protocol.vnc || _isAgent;
+
+  bool get _isAgent => widget.host.protocol == Protocol.agent;
 
   HostStore? _hostStore;
 
@@ -913,7 +918,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       // The texture is this screen's now; teardown releases it.
       if (overtaken()) return;
       final request = rust.SessionRequest(
-        protocol: _isVnc ? rust.BridgeProtocol.vnc : rust.BridgeProtocol.rdp,
+        protocol: _isAgent
+            ? rust.BridgeProtocol.agent
+            : _isVnc
+            ? rust.BridgeProtocol.vnc
+            : rust.BridgeProtocol.rdp,
         host: address,
         port: port,
         // VNC signs in with a password alone, bar a Mac's own sign-in, so
@@ -966,12 +975,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
       // For Diagnostics: what was asked for, never the credentials.
       debugPrint(
-        'SESSIONOPEN ${_isVnc ? 'vnc' : 'rdp'} $_endpoint '
+        'SESSIONOPEN ${widget.host.protocol.name} $_endpoint '
         '${request.width}x${request.height} auth=${host.authMode.name}'
         '${rdpExtras?.gateway == null ? '' : ' via gateway'}'
         '${password.isEmpty ? ' no password' : ''}',
       );
-      final stream = _isVnc
+      final stream = _isAgent
+          ? agent.openAgentSession(request: request, textureId: id)
+          : _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
           : rdp.openRdpSession(request: request, textureId: id);
       _events = stream.listen(
@@ -2287,7 +2298,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ),
       (
         l.sessionInfoSecurity,
-        !_isVnc || _vncVerified
+        _isAgent
+            ? l.sessionInfoAgentSecurity
+            : !_isVnc || _vncVerified
             ? l.sessionInfoRdpTls
             : _vncEncrypted
             ? l.sessionInfoVncAnonymousTls

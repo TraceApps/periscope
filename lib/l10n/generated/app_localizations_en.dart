@@ -819,6 +819,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Not encrypted. VNC sends the picture and your keystrokes in the clear; on an untrusted network, connect through an SSH host.';
 
   @override
+  String get sessionInfoAgentSecurity =>
+      'Encrypted (WebRTC); the agent\'s identity isn\'t checked yet';
+
+  @override
   String get sessionInfoVncTunnelled => 'Encrypted by the SSH tunnel';
 
   @override
@@ -1001,6 +1005,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorProtocolVncBody => 'Any shared screen';
+
+  @override
+  String get editorProtocolAgentBody =>
+      'Preview: Periscope\'s own agent, fast enough for video and games. Same network only for now.';
 
   @override
   String get editorSectionConnection => 'Connection';

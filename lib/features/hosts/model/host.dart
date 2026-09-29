@@ -18,7 +18,11 @@ enum Protocol {
   /// seedboxes), and for anyone who thinks of a machine as a file server.
   sftp(label: 'SFTP', defaultPort: 22),
   vnc(label: 'VNC', defaultPort: 5900),
-  rdp(label: 'RDP', defaultPort: 3389);
+  rdp(label: 'RDP', defaultPort: 3389),
+
+  /// Periscope's own agent on the machine: its screen as H.264 over
+  /// WebRTC. A preview: reached directly on the same network for now.
+  agent(label: 'Agent', defaultPort: 8740);
 
   const Protocol({required this.label, required this.defaultPort});
 

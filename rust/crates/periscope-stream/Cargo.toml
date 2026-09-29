@@ -1,0 +1,17 @@
+[package]
+name = "periscope-stream"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Periscope's own protocol: what the agent and the app share, and the app's side of a session"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+tracing.workspace = true
+periscope-core = { path = "../periscope-core" }
+periscope-rdp = { path = "../periscope-rdp" }
+periscope-vnc = { path = "../periscope-vnc" }
+str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
+tokio = { version = "1", features = ["sync"] }

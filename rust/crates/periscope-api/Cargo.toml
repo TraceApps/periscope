@@ -17,6 +17,7 @@ crate-type = ["cdylib", "staticlib", "lib"]
 periscope-core = { path = "../periscope-core" }
 periscope-rdp = { version = "0.1.0", path = "../periscope-rdp" }
 periscope-vnc = { version = "0.1.0", path = "../periscope-vnc" }
+periscope-stream = { path = "../periscope-stream" }
 anyhow.workspace = true
 tracing.workspace = true
 flutter_rust_bridge = "=2.13.0"

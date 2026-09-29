@@ -25,7 +25,7 @@ use ashpd::desktop::remote_desktop::{
 };
 use ashpd::desktop::{CreateSessionOptions, PersistMode};
 
-use crate::input::InputEvent;
+use periscope_stream::wire::InputEvent;
 use pipewire as pw;
 use pw::spa;
 

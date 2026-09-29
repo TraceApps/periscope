@@ -279,6 +279,21 @@ impl AnyFramingDecoder {
         })
     }
 
+    /// For other protocols that carry H.264 (Periscope's own agent): the
+    /// device's hardware decoder on trial where [hardware] allows it, as for
+    /// RDP.
+    pub fn for_stream(hardware: bool) -> DecoderResult<Self> {
+        Self::with_hardware(hardware, Arc::default())
+    }
+
+    /// Decodes one access unit, in either framing, to RGBA: the pixels,
+    /// width and height, or None when it made no picture.
+    pub fn decode_rgba(&mut self, data: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
+        let frame = H264Decoder::decode(self, data).ok()?;
+        let (w, h) = (frame.width(), frame.height());
+        (w > 0 && h > 0).then(|| (frame.into_data(), w, h))
+    }
+
     /// With the device's hardware decoder on trial, when it has one and
     /// [hardware] allows it.
     pub(crate) fn with_hardware(

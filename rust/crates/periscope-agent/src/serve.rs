@@ -18,8 +18,8 @@ use str0m::{Event, IceConnectionState, Input};
 
 use crate::capture::{self, Frame};
 use crate::encode::Encoder;
-use crate::input::{self, InputEvent};
-use crate::peer::Peer;
+use periscope_stream::wire::{self as input, InputEvent};
+use periscope_stream::peer::Peer;
 
 const PAGE: &str = include_str!("viewer.html");
 
@@ -89,6 +89,10 @@ fn answer(ip: &str, sdp: &str) -> Result<(Peer, String)> {
 struct Viewer {
     peer: Peer,
     mid: Option<Mid>,
+    /// The input channel, which also carries the screen's size back.
+    channel: Option<str0m::channel::ChannelId>,
+    /// The size last told to the viewer.
+    told: Option<(u32, u32)>,
     connected: bool,
     keyframe: bool,
 }
@@ -111,6 +115,8 @@ fn stream(
             viewer = Some(Viewer {
                 peer,
                 mid: None,
+                channel: None,
+                told: None,
                 connected: false,
                 keyframe: true,
             });
@@ -147,6 +153,10 @@ fn stream(
                     v.keyframe = true;
                 }
                 Event::KeyframeRequest(_) => v.keyframe = true,
+                Event::ChannelOpen(id, _) => {
+                    v.channel = Some(id);
+                    v.told = None;
+                }
                 Event::ChannelData(d) => {
                     let (Some(tx), Ok(text)) = (&input, std::str::from_utf8(&d.data)) else {
                         continue;
@@ -183,6 +193,14 @@ fn stream(
         {
             encoder = Some((Encoder::new(f.width, f.height, 60, bitrate)?, f.width, f.height));
             v.keyframe = true;
+        }
+        // The viewer is told the real size: decoders round it up.
+        if let Some(id) = v.channel
+            && v.told != Some((f.width, f.height))
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(false, input::screen_size(f.width, f.height).as_bytes()).is_ok()
+        {
+            v.told = Some((f.width, f.height));
         }
         let (enc, _, _) = encoder.as_mut().unwrap();
         let out = enc.encode_bgra_strided(&f.data, f.stride, pts, v.keyframe)?;

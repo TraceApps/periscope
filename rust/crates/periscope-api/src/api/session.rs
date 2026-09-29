@@ -30,6 +30,8 @@ impl From<BridgeAuthMode> for AuthMode {
 pub enum BridgeProtocol {
     Vnc,
     Rdp,
+    /// Periscope's own agent.
+    Agent,
 }
 
 /// What Dart sends to open a session.

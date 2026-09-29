@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/agent.dart';
 import 'api/diagnostics.dart';
 import 'api/rdp.dart';
 import 'api/secrets.dart';

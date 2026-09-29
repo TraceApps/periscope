@@ -3657,6 +3657,7 @@ dependencies = [
  "anyhow",
  "ashpd",
  "ffmpeg-next",
+ "periscope-stream",
  "pipewire",
  "str0m",
  "tiny_http",
@@ -3718,6 +3719,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "periscope-stream"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "periscope-core",
+ "periscope-rdp",
+ "periscope-vnc",
+ "str0m",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "periscope-vnc"
 version = "0.1.0"
 dependencies = [
@@ -3751,6 +3765,7 @@ dependencies = [
  "ndk-context",
  "periscope-core",
  "periscope-rdp",
+ "periscope-stream",
  "periscope-vnc",
  "tokio",
  "tracing",

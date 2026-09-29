@@ -47,6 +47,18 @@ fn check(ret: i32, what: &str) -> Result<i32> {
 
 impl Encoder {
     pub fn new(width: u32, height: u32, fps: i32, bitrate: i64) -> Result<Self> {
+        Self::with_profile(width, height, fps, bitrate, "high")
+    }
+
+    /// As [new], in an H.264 profile FFmpeg names: "high", "main" or
+    /// "constrained_baseline" (for decoders that take nothing else).
+    pub fn with_profile(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+    ) -> Result<Self> {
         unsafe {
             let mut hw_device = ptr::null_mut();
             let node = CString::new("/dev/dri/renderD128")?;
@@ -97,7 +109,7 @@ impl Encoder {
             for (k, v) in [
                 ("async_depth", "1"),
                 ("rc_mode", "CBR"),
-                ("profile", "high"),
+                ("profile", profile),
             ] {
                 let (k, v) = (CString::new(k)?, CString::new(v)?);
                 av_dict_set(&mut opts, k.as_ptr(), v.as_ptr(), 0);

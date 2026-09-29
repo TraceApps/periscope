@@ -958,6 +958,7 @@ IconData protocolIcon(Protocol p) => switch (p) {
   Protocol.sftp => Icons.folder_copy_outlined,
   Protocol.rdp => Icons.desktop_windows_outlined,
   Protocol.vnc => Icons.screen_share_outlined,
+  Protocol.agent => Icons.cast_connected_rounded,
 };
 
 /// The picture on a host card: the desktop as last seen, or a placeholder

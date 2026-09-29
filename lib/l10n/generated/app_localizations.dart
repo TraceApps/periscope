@@ -1504,6 +1504,12 @@ abstract class AppLocalizations {
   /// **'Not encrypted. VNC sends the picture and your keystrokes in the clear; on an untrusted network, connect through an SSH host.'**
   String get sessionInfoVncPlain;
 
+  /// No description provided for @sessionInfoAgentSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted (WebRTC); the agent\'s identity isn\'t checked yet'**
+  String get sessionInfoAgentSecurity;
+
   /// No description provided for @sessionInfoVncTunnelled.
   ///
   /// In en, this message translates to:
@@ -1821,6 +1827,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Any shared screen'**
   String get editorProtocolVncBody;
+
+  /// No description provided for @editorProtocolAgentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: Periscope\'s own agent, fast enough for video and games. Same network only for now.'**
+  String get editorProtocolAgentBody;
 
   /// No description provided for @editorSectionConnection.
   ///
