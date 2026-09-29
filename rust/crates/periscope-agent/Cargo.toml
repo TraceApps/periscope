@@ -36,6 +36,11 @@ getrandom = "0.2"
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 # The tray icon (src/tray.rs), for KDE and the other freedesktop desktops.
 ksni = { version = "0.3", default-features = false, features = ["tokio"] }
+# Periscope Server (src/server.rs): joining with an install link, and the
+# connection kept open to it.
+ureq = { version = "3", features = ["json"] }
+tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }

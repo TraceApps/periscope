@@ -4,6 +4,10 @@
   import Setup from './pages/Setup.svelte';
   import Login from './pages/Login.svelte';
   import Shell from './pages/Shell.svelte';
+  import Join from './pages/Join.svelte';
+
+  // An install link's page needs no sign-in.
+  const joining = location.pathname.match(/^\/join\/([^/]+)\/?$/)?.[1];
 
   let state = $state('loading');
   let user = $state(null);
@@ -22,10 +26,12 @@
     }
   }
 
-  load();
+  if (!joining) load();
 </script>
 
-{#if state === 'setup'}
+{#if joining}
+  <Join token={decodeURIComponent(joining)} />
+{:else if state === 'setup'}
   <Setup onDone={load} />
 {:else if state === 'login'}
   <Login onDone={load} />

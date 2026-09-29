@@ -1,32 +1,171 @@
-<!-- The computers this person can reach. Empty until the first is added. -->
+<!-- The computers this person can reach, live: refreshed every few seconds
+     while the page is in sight. -->
 <script>
+  import { api } from '../lib/api.js';
+  import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
   import Logo from '../lib/Logo.svelte';
+  import OsBadge from '../lib/OsBadge.svelte';
+  import AddDevice from './AddDevice.svelte';
 
   let { user } = $props();
+  let devices = $state(null);
+  let error = $state('');
+  let adding = $state(false);
+  let query = $state('');
+  let show = $state('all');
+
+  async function load() {
+    try {
+      devices = (await api('GET', '/devices')).devices;
+      error = '';
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  $effect(() => {
+    load();
+    const every = setInterval(() => {
+      if (!document.hidden) load();
+    }, 5000);
+    return () => clearInterval(every);
+  });
+
+  const system = (d) => [d.about?.name, d.about?.version].filter(Boolean).join(' ') || 'Unknown system';
+  const detail = (d) => [d.about?.desktop, d.about?.gpu].filter(Boolean).join(' · ');
+  const shown = $derived(
+    (devices ?? []).filter((d) => {
+      const q = query.trim().toLowerCase();
+      const text = `${d.name} ${system(d)} ${d.owner} ${d.group}`.toLowerCase();
+      if (q && !text.includes(q)) return false;
+      if (show === 'online') return d.online;
+      if (show === 'in-use') return d.online && d.viewer;
+      if (show === 'offline') return !d.online;
+      return true;
+    }),
+  );
+  const summary = $derived.by(() => {
+    if (!devices) return '';
+    if (!devices.length) return 'No computers yet.';
+    const online = devices.filter((d) => d.online).length;
+    const inUse = devices.filter((d) => d.online && d.viewer).length;
+    const n = devices.length;
+    return [`${n} computer${n === 1 ? '' : 's'}`, `${online} online`, inUse ? `${inUse} in use` : null]
+      .filter(Boolean)
+      .join(' · ');
+  });
 </script>
 
 <div class="head">
   <div class="title">
     <h1>Devices</h1>
-    <p class="muted">No computers yet.</p>
+    <p class="muted">{summary}</p>
   </div>
-  <button class="button primary" type="button" disabled title="Coming in the next step"><Icon name="plus" size={18} />Add Device</button>
+  <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Device</button>
 </div>
 
-<section class="empty">
-  <Logo size={56} />
-  <h2>No devices yet</h2>
-  <p class="muted">
-    Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
-    works from anywhere.
-  </p>
-</section>
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+{#if devices && devices.length === 0}
+  <section class="empty">
+    <Logo size={56} />
+    <h2>No devices yet</h2>
+    <p class="muted">
+      Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
+      works from anywhere.
+    </p>
+    <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Your First Computer</button>
+  </section>
+{:else if devices}
+  <div class="tools">
+    <label class="search">
+      <span class="visually-hidden">Search devices</span>
+      <Icon name="search" size={18} />
+      <input type="search" placeholder="Search by name, system or person" bind:value={query}>
+    </label>
+    <div class="filters" role="group" aria-label="Show">
+      {#each [['all', 'All'], ['online', 'Online'], ['in-use', 'In Use'], ['offline', 'Offline']] as [key, label] (key)}
+        <button type="button" class:on={show === key} aria-pressed={show === key} onclick={() => (show = key)}>{label}</button>
+      {/each}
+    </div>
+  </div>
+
+  <div class="table" role="table" aria-label="Devices">
+    <div class="row header" role="row">
+      <span role="columnheader">Device</span><span role="columnheader">System</span><span role="columnheader">Group</span>
+      <span role="columnheader">Status</span><span role="columnheader">Last Seen</span><span role="columnheader"><span class="visually-hidden">Actions</span></span>
+    </div>
+    {#each shown as d (d.id)}
+      <div class="row" role="row">
+        <div class="device" role="cell">
+          <OsBadge id={d.about?.id} />
+          <div class="stack"><span class="name">{d.name}</span><span class="sub">{d.owner}</span></div>
+        </div>
+        <div class="stack" role="cell"><span>{system(d)}</span><span class="sub">{detail(d)}</span></div>
+        <span class="sub" role="cell">{d.group}</span>
+        <div class="status" role="cell">
+          {#if d.online && d.viewer}
+            <span class="dot" style="background: var(--accent)"></span><span style="color: var(--accent)">In use</span>
+            <span class="sub">by {d.viewer}</span>
+          {:else if d.online}
+            <span class="dot" style="background: var(--online)"></span><span style="color: var(--online)">Online</span>
+          {:else}
+            <span class="dot" style="background: var(--offline)"></span><span class="sub">Offline</span>
+          {/if}
+        </div>
+        <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
+        <div class="actions" role="cell">
+          <!-- Connecting through the server comes next; until then the app
+               connects on the same network. -->
+          <button class="button small" class:primary={d.online && !d.viewer} type="button" disabled
+            title="Connecting from here is coming soon">Connect</button>
+        </div>
+      </div>
+    {:else}
+      <p class="muted none">Nothing matches.</p>
+    {/each}
+  </div>
+{/if}
+
+{#if adding}
+  <AddDevice {user} onClose={() => { adding = false; load(); }} />
+{/if}
 
 <style>
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; flex-wrap: wrap; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
   .title { display: flex; flex-direction: column; gap: 6px; }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 72px 24px;
     border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
   .empty p { max-width: 460px; }
+  .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
+    border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
+  .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+  .filters { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+  .filters button { height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; color: var(--text-2);
+    font-size: 14px; font-weight: 500; cursor: pointer; }
+  .filters button.on { background: var(--high); color: var(--text); font-weight: 600; }
+  .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 130px; align-items: center; gap: 16px;
+    min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .row:last-child { border-bottom: 0; }
+  .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  .device { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 13px; color: var(--text-2); }
+  .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .actions { display: flex; justify-content: flex-end; }
+  .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
+  .none { padding: 24px 20px; }
+
+  @media (max-width: 900px) {
+    .row.header { display: none; }
+    .row { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 8px 12px; }
+    .row > :nth-child(2), .row > :nth-child(3), .row > :nth-child(5) { display: none; }
+    .status { grid-column: 1; }
+    .actions { grid-row: 1 / span 2; grid-column: 2; }
+  }
 </style>

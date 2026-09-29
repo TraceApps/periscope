@@ -10,10 +10,14 @@
 //! * PERISCOPE_DATA: the data folder (./data);
 //! * PERISCOPE_PORT: the port for the web interface and the API (8080);
 //! * PERISCOPE_PUBLIC_URL: how people reach it (https://remote.example.com),
-//!   which also says whether cookies need HTTPS.
+//!   which also says whether cookies need HTTPS;
+//! * PERISCOPE_AGENTS: the folder with the agent's builds, for install
+//!   links to download (/opt/periscope/agents).
 
+mod agents;
 mod auth;
 mod db;
+mod devices;
 mod web;
 
 use std::collections::HashMap;
@@ -32,6 +36,12 @@ pub struct App {
     pub secure: bool,
     /// Wrong passwords lately, by username: how many and since when.
     pub failures: Mutex<HashMap<String, (u32, Instant)>>,
+    /// How people reach the server, when it's been told.
+    pub public_url: Option<String>,
+    /// Where the agent's builds are, for downloading.
+    pub agents_dir: PathBuf,
+    /// Computers connected now, by device.
+    pub agents: Mutex<HashMap<i64, agents::Live>>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -47,15 +57,26 @@ async fn main() -> Result<()> {
         db: Mutex::new(db::open(&data)?),
         secure: public.as_deref().is_some_and(|u| u.starts_with("https://")),
         failures: Mutex::default(),
+        public_url: public.clone(),
+        agents_dir: PathBuf::from(env("PERISCOPE_AGENTS").unwrap_or_else(|| "/opt/periscope/agents".into())),
+        agents: Mutex::default(),
     });
 
     let api = Router::new()
         .route("/setup", get(auth::setup_needed).post(auth::setup))
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))
-        .route("/me", get(auth::me));
+        .route("/me", get(auth::me))
+        .route("/devices", get(devices::list))
+        .route("/join-links", post(devices::new_link))
+        .route("/join-links/{token}", get(devices::link_status))
+        .route("/join/{token}", get(devices::link_info))
+        .route("/enroll", post(devices::enroll))
+        .route("/agent", get(agents::connect));
     let router = Router::new()
         .nest("/api", api)
+        .route("/join/{token}/install.sh", get(devices::install_script))
+        .route("/downloads/{file}", get(devices::download))
         .fallback(web::serve)
         .with_state(app);
 

@@ -17,7 +17,7 @@ use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
 use crate::joining::{Joining, Step};
-use crate::{about, access, approve, audio, clipboard, settings, tray};
+use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
@@ -69,6 +69,10 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
         .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
         .ok();
     tray::start(status.clone(), settings.url(), approvals.clone());
+    // Joined to a Periscope Server: connected to it, for as long as this runs.
+    if let Some(enrollment) = server::load() {
+        server::start(enrollment, about.clone(), status.clone());
+    }
     eprintln!("settings: {}", settings.url());
     eprintln!(
         "this is {} on {}",

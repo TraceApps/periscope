@@ -1,0 +1,134 @@
+//! Agents connected to the server: each enrolled computer keeps a
+//! WebSocket open to it (`/api/agent`), signed in with the secret it got
+//! when it joined. Through it the agent says what it is and who's watching
+//! it, and the server hands it connections (later).
+//!
+//! Messages are JSON, one per WebSocket message:
+//! * agent → server: `{"type":"hello","about":{…}}` once, then
+//!   `{"type":"status","viewer":"Pixel 11 Pro Fold"}` (or `null`) as it
+//!   changes.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use futures_util::{SinkExt, StreamExt};
+use rusqlite::{OptionalExtension, params};
+use serde_json::Value;
+use tokio::sync::mpsc;
+
+use crate::App;
+use crate::auth::now;
+use crate::devices::secret_hash;
+
+/// A connected agent.
+pub struct Live {
+    /// Which connection this is: a computer that reconnects replaces its
+    /// old one, and the old one's ending mustn't take the new one with it.
+    pub connection: u64,
+    /// Who's watching it, as it last said.
+    pub viewer: Option<String>,
+    /// Messages for it.
+    pub tx: mpsc::UnboundedSender<String>,
+}
+
+static CONNECTIONS: AtomicU64 = AtomicU64::new(1);
+
+/// The device an agent's `Authorization: Bearer <id>.<secret>` names, if
+/// the secret is its own.
+fn device_for(app: &App, headers: &HeaderMap) -> Option<i64> {
+    let auth = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (id, secret) = auth.strip_prefix("Bearer ")?.split_once('.')?;
+    let id: i64 = id.parse().ok()?;
+    let stored: String = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT secret FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+        .optional()
+        .ok()??;
+    // Compared as hashes: equal length, and nothing learned from timing
+    // about the secret itself.
+    (stored == secret_hash(secret)).then_some(id)
+}
+
+pub async fn connect(State(app): State<Arc<App>>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
+    let Some(id) = device_for(&app, &headers) else {
+        return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
+    };
+    ws.on_upgrade(move |socket| session(app, id, socket))
+}
+
+async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
+    let (mut sink, mut stream) = socket.split();
+    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    let connection = CONNECTIONS.fetch_add(1, Ordering::Relaxed);
+    app.agents.lock().unwrap().insert(
+        id,
+        Live {
+            connection,
+            viewer: None,
+            tx,
+        },
+    );
+    eprintln!("device #{id} online");
+    let mut ping = tokio::time::interval(Duration::from_secs(30));
+    loop {
+        tokio::select! {
+            incoming = stream.next() => {
+                let Some(Ok(message)) = incoming else { break };
+                match message {
+                    Message::Text(text) => handle(&app, id, text.as_str()),
+                    Message::Close(_) => break,
+                    _ => {}
+                }
+            }
+            outgoing = rx.recv() => {
+                let Some(text) = outgoing else { break };
+                if sink.send(Message::Text(text.into())).await.is_err() {
+                    break;
+                }
+            }
+            _ = ping.tick() => {
+                if sink.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    {
+        let mut agents = app.agents.lock().unwrap();
+        if agents.get(&id).is_some_and(|a| a.connection == connection) {
+            agents.remove(&id);
+        }
+    }
+    let _ = app
+        .db
+        .lock()
+        .unwrap()
+        .execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![now(), id]);
+    eprintln!("device #{id} offline");
+}
+
+fn handle(app: &App, id: i64, text: &str) {
+    let Ok(message) = serde_json::from_str::<Value>(text) else { return };
+    match message["type"].as_str() {
+        Some("hello") => {
+            let about = message["about"].to_string();
+            let _ = app.db.lock().unwrap().execute(
+                "UPDATE devices SET about = ?1, last_seen = ?2 WHERE id = ?3",
+                params![about, now(), id],
+            );
+        }
+        Some("status") => {
+            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+                live.viewer = message["viewer"].as_str().map(str::to_owned);
+            }
+        }
+        _ => {}
+    }
+}

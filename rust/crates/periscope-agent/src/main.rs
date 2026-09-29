@@ -13,6 +13,7 @@ mod encode;
 mod gpu;
 mod joining;
 mod serve;
+mod server;
 mod settings;
 mod tray;
 mod va;
@@ -20,7 +21,7 @@ mod va;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use str0m::format::Codec;
 use str0m::media::{Direction, MediaKind, MediaTime};
 use str0m::Event;
@@ -28,6 +29,9 @@ use str0m::Event;
 fn main() -> Result<()> {
     ffmpeg_next::init()?;
     str0m::crypto::from_feature_flags().install_process_default();
+    // TLS to a Periscope Server: one crypto provider for the process, as
+    // more than one is linked in.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
         None | Some("help" | "--help" | "-h") => println!(
@@ -35,6 +39,7 @@ fn main() -> Result<()> {
              periscope-agent install           run always, starting with the desktop session\n\
              periscope-agent uninstall         stop, and don't start again\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
+             periscope-agent join LINK         join a Periscope Server with its install link\n\
              periscope-agent devices           the paired devices\n\
              periscope-agent unpair N          unpair one, by its number in that list\n\
              periscope-agent password [--clear]  set (or remove) the password\n\
@@ -45,6 +50,22 @@ fn main() -> Result<()> {
         Some("bench-encode") => {
             for (w, h) in [(1920, 1080), (2560, 1440), (3840, 1080)] {
                 bench_encode(w, h, 300)?;
+            }
+        }
+        // Joining a Periscope Server with an install link.
+        Some("join") => {
+            let link = args.get(2).context("join which? `periscope-agent join https://server/join/ABCDE-12345`")?;
+            let identity = access::identity()?;
+            let e = server::join(link, &identity, &about::about())?;
+            println!("This computer joined {} (as device {}).", e.url, e.device);
+            if std::process::Command::new("systemctl")
+                .args(["--user", "is-active", "--quiet", "periscope-agent"])
+                .status()
+                .is_ok_and(|s| s.success())
+            {
+                let _ = std::process::Command::new("systemctl")
+                    .args(["--user", "restart", "periscope-agent"])
+                    .status();
             }
         }
         // Always on: a user service, started with the desktop session.

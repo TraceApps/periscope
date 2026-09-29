@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
 rusqlite = { version = "0.40", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -18,5 +18,7 @@ argon2 = "0.5"
 # Salts for argon2, from the system.
 rand_core = { version = "0.6", features = ["getrandom"] }
 getrandom = "0.2"
+sha2 = "0.10"
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # The web interface, built into the binary (web/dist, from `npm run build`).
 rust-embed = { version = "8", features = ["mime-guess"] }

@@ -22,6 +22,27 @@ const STEPS: &[&str] = &[
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         expires INTEGER NOT NULL
     );",
+    // 2: computers, and the one-time links that add them.
+    "CREATE TABLE devices (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        grp TEXT NOT NULL,
+        access TEXT NOT NULL CHECK (access IN ('unattended', 'ask')),
+        fingerprint TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        about TEXT NOT NULL DEFAULT '{}',
+        created INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL
+    );
+    CREATE TABLE join_links (
+        token TEXT PRIMARY KEY,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        grp TEXT NOT NULL,
+        access TEXT NOT NULL CHECK (access IN ('unattended', 'ask')),
+        expires INTEGER NOT NULL,
+        device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

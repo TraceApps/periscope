@@ -1,0 +1,151 @@
+//! Periscope Server: joining one with an install link, and staying
+//! connected to it so it knows this computer is on, what it is, and who's
+//! watching (see the server's agents.rs).
+//!
+//! Joining keeps the server's address, this computer's number there and
+//! the secret it signs in with, in `server.json` in the agent's config
+//! folder, readable only by this user.
+
+use std::io::ErrorKind;
+use std::net::TcpStream;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use periscope_stream::identity::Identity;
+use periscope_stream::wire::About;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tungstenite::client::IntoClientRequest as _;
+use tungstenite::stream::MaybeTlsStream;
+use tungstenite::{Message, WebSocket};
+
+use crate::access;
+use crate::settings::Status;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Enrollment {
+    /// The server, as its install link named it: "https://remote.example.com".
+    pub url: String,
+    pub device: i64,
+    pub secret: String,
+}
+
+fn path() -> std::path::PathBuf {
+    access::dir().join("server.json")
+}
+
+pub fn load() -> Option<Enrollment> {
+    serde_json::from_str(&std::fs::read_to_string(path()).ok()?).ok()
+}
+
+fn save(e: &Enrollment) -> Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    std::fs::create_dir_all(access::dir())?;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(path())?;
+    f.write_all(serde_json::to_string_pretty(e)?.as_bytes())?;
+    Ok(())
+}
+
+/// Joins the server an install link belongs to ("https://host/join/TOKEN").
+pub fn join(link: &str, identity: &Identity, about: &About) -> Result<Enrollment> {
+    let (url, token) = link
+        .trim()
+        .trim_end_matches('/')
+        .rsplit_once("/join/")
+        .context("that isn't an install link (it looks like https://server/join/ABCDE-12345)")?;
+    let name = about.host.clone().unwrap_or_else(|| "This computer".to_owned());
+    let response = ureq::post(&format!("{url}/api/enroll"))
+        .config()
+        .http_status_as_error(false)
+        .build()
+        .send_json(json!({
+            "token": token,
+            "fingerprint": identity.fingerprint(),
+            "name": name,
+            "about": about,
+        }))
+        .with_context(|| format!("couldn't reach {url}"))?;
+    let status = response.status();
+    let body: serde_json::Value = response.into_body().read_json().unwrap_or_default();
+    if !status.is_success() {
+        bail!("{}", body["error"].as_str().unwrap_or("the server refused"));
+    }
+    let enrollment = Enrollment {
+        url: url.to_owned(),
+        device: body["device"].as_i64().context("the server's answer has no device")?,
+        secret: body["secret"].as_str().context("the server's answer has no secret")?.to_owned(),
+    };
+    save(&enrollment)?;
+    Ok(enrollment)
+}
+
+/// Stays connected to the server for as long as the agent runs, coming
+/// back after it (or the network) goes away, a little later each time.
+pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>) {
+    let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
+        let mut wait = Duration::from_secs(1);
+        loop {
+            match run(&enrollment, &about, &status) {
+                Ok(()) => wait = Duration::from_secs(1),
+                Err(e) if e.to_string().contains("401") => {
+                    eprintln!(
+                        "{} doesn't know this computer any more (removed there?); not connecting again",
+                        enrollment.url
+                    );
+                    return;
+                }
+                Err(e) => eprintln!("server: {e:#}"),
+            }
+            std::thread::sleep(wait);
+            wait = (wait * 2).min(Duration::from_secs(60));
+        }
+    });
+}
+
+/// One connection, until it drops.
+fn run(e: &Enrollment, about: &About, status: &Mutex<Status>) -> Result<()> {
+    let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
+    let mut request = ws_url.into_client_request()?;
+    request
+        .headers_mut()
+        .insert("Authorization", format!("Bearer {}.{}", e.device, e.secret).parse()?);
+    let (mut ws, _) = tungstenite::connect(request).map_err(|err| match err {
+        tungstenite::Error::Http(r) => anyhow::anyhow!("the server answered {}", r.status().as_u16()),
+        other => anyhow::anyhow!("couldn't connect to {}: {other}", e.url),
+    })?;
+    eprintln!("connected to {}", e.url);
+    read_timeout(&mut ws, Duration::from_secs(1));
+    ws.send(Message::text(json!({ "type": "hello", "about": about }).to_string()))?;
+    let mut told: Option<Option<String>> = None;
+    loop {
+        // Who's watching, whenever that changes.
+        let viewer = status.lock().unwrap().viewer.clone();
+        if told.as_ref() != Some(&viewer) {
+            ws.send(Message::text(json!({ "type": "status", "viewer": viewer }).to_string()))?;
+            told = Some(viewer);
+        }
+        match ws.read() {
+            Ok(Message::Close(_)) => return Ok(()),
+            Ok(_) => {}
+            Err(tungstenite::Error::Io(io))
+                if matches!(io.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+            Err(err) => return Err(err.into()),
+        }
+    }
+}
+
+fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {
+    let tcp = match ws.get_mut() {
+        MaybeTlsStream::Plain(s) => s,
+        MaybeTlsStream::Rustls(s) => s.get_mut(),
+        _ => return,
+    };
+    let _ = tcp.set_read_timeout(Some(t));
+}
