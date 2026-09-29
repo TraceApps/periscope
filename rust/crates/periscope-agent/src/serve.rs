@@ -1,8 +1,9 @@
 //! The screen, streamed to a browser: the agent serves a small page, the
 //! browser offers a WebRTC connection through it, and frames go straight
 //! from the encoder to the browser's own decoder. One viewer at a time; a
-//! new one takes over. For judging the feel on a phone, and the start of
-//! the web client.
+//! new one takes over. The viewer's mouse, touch and keys come back on a
+//! data channel and go to the desktop. For judging the feel on a phone,
+//! and the start of the web client.
 
 use std::net::UdpSocket;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ use str0m::{Event, IceConnectionState, Input};
 
 use crate::capture::{self, Frame};
 use crate::encode::Encoder;
+use crate::input::{self, InputEvent};
 use crate::peer::Peer;
 
 const PAGE: &str = include_str!("viewer.html");
@@ -30,7 +32,7 @@ fn lan_ip() -> Result<String> {
 }
 
 pub fn run(port: u16, bitrate: i64) -> Result<()> {
-    let cap = capture::start()?;
+    let cap = capture::start_remote()?;
     let ip = lan_ip()?;
     let (tx, rx) = channel();
     let http_ip = ip.clone();
@@ -42,7 +44,7 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
             }
         })?;
     println!("Open http://{ip}:{port} in a browser on the same network");
-    stream(cap.latest.clone(), rx, bitrate)
+    stream(cap.latest.clone(), cap.input.clone(), rx, bitrate)
 }
 
 fn http(port: u16, ip: &str, viewers: Sender<Peer>) -> Result<()> {
@@ -91,7 +93,12 @@ struct Viewer {
     keyframe: bool,
 }
 
-fn stream(latest: Arc<capture::Latest>, viewers: Receiver<Peer>, bitrate: i64) -> Result<()> {
+fn stream(
+    latest: Arc<capture::Latest>,
+    input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    viewers: Receiver<Peer>,
+    bitrate: i64,
+) -> Result<()> {
     let start = Instant::now();
     let mut viewer: Option<Viewer> = None;
     let mut encoder: Option<(Encoder, u32, u32)> = None;
@@ -140,6 +147,14 @@ fn stream(latest: Arc<capture::Latest>, viewers: Receiver<Peer>, bitrate: i64) -
                     v.keyframe = true;
                 }
                 Event::KeyframeRequest(_) => v.keyframe = true,
+                Event::ChannelData(d) => {
+                    let (Some(tx), Ok(text)) = (&input, std::str::from_utf8(&d.data)) else {
+                        continue;
+                    };
+                    for ev in text.lines().filter_map(input::parse) {
+                        let _ = tx.send(ev);
+                    }
+                }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
                 _ => {}
             }

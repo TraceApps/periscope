@@ -5,6 +5,7 @@
 mod capture;
 mod decode;
 mod encode;
+mod input;
 mod peer;
 mod serve;
 

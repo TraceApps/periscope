@@ -3,6 +3,10 @@
 //! frame as the screen changes. The answer is kept (a restore token), so
 //! the question isn't asked again.
 //!
+//! With input, it's the Remote Desktop portal instead, which shares the
+//! screen and takes pointer and keyboard events for it, asked about once
+//! the same way.
+//!
 //! Frames are copied out of shared memory for now; taking them as DMA-BUFs
 //! straight into the encoder, with no copy, comes later.
 
@@ -16,7 +20,12 @@ use ashpd::desktop::screencast::{
     CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, SourceType,
     StartCastOptions,
 };
+use ashpd::desktop::remote_desktop::{
+    Axis, DeviceType, KeyState, RemoteDesktop, SelectDevicesOptions, StartOptions,
+};
 use ashpd::desktop::{CreateSessionOptions, PersistMode};
+
+use crate::input::InputEvent;
 use pipewire as pw;
 use pw::spa;
 
@@ -58,16 +67,145 @@ impl Latest {
 /// A running capture; frames arrive in [latest] until it's dropped.
 pub struct Capture {
     pub latest: Arc<Latest>,
+    /// Where a viewer's input goes, when the capture was started with it.
+    pub input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
     // Kept alive: the portal session ends when these go.
     _runtime: tokio::runtime::Runtime,
     _session: Box<dyn std::any::Any>,
 }
 
-fn token_path() -> PathBuf {
+fn token_path(name: &str) -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    base.join("periscope-agent").join("screencast-token")
+    base.join("periscope-agent").join(name)
+}
+
+fn save_token(name: &str, token: &str) -> Result<()> {
+    let path = token_path(name);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(path, token)?;
+    Ok(())
+}
+
+fn spawn_pipewire(fd: OwnedFd, node: u32) -> Result<Arc<Latest>> {
+    let latest = Arc::new(Latest::default());
+    let sink = latest.clone();
+    std::thread::Builder::new()
+        .name("pipewire".into())
+        .spawn(move || {
+            if let Err(e) = run_pipewire(fd, node, sink) {
+                eprintln!("capture stopped: {e:#}");
+            }
+        })?;
+    Ok(latest)
+}
+
+/// The screen with control of it: frames, plus a sender for the viewer's
+/// pointer and keyboard.
+pub fn start_remote() -> Result<Capture> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()?;
+    let (desktop, session, fd, node, size) = runtime.block_on(async {
+        let desktop = RemoteDesktop::new().await.context("no Remote Desktop portal")?;
+        let screencast = Screencast::new().await.context("no ScreenCast portal")?;
+        let session = desktop.create_session(CreateSessionOptions::default()).await?;
+        let token = std::fs::read_to_string(token_path("remote-desktop-token")).ok();
+        desktop
+            .select_devices(
+                &session,
+                SelectDevicesOptions::default()
+                    .set_devices(DeviceType::Keyboard | DeviceType::Pointer)
+                    .set_persist_mode(PersistMode::ExplicitlyRevoked)
+                    .set_restore_token(token.as_deref()),
+            )
+            .await?;
+        screencast
+            .select_sources(
+                &session,
+                SelectSourcesOptions::default()
+                    .set_cursor_mode(CursorMode::Embedded)
+                    .set_sources(Some(SourceType::Monitor.into()))
+                    .set_multiple(false),
+            )
+            .await?;
+        let selected = desktop
+            .start(&session, None, StartOptions::default())
+            .await?
+            .response()
+            .context("remote control wasn't allowed")?;
+        if let Some(token) = selected.restore_token() {
+            save_token("remote-desktop-token", token)?;
+        }
+        let stream = selected
+            .streams()
+            .first()
+            .context("no screen was chosen")?
+            .clone();
+        let fd = screencast
+            .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
+            .await?;
+        anyhow::Ok((desktop, session, fd, stream.pipe_wire_node_id(), stream.size()))
+    })?;
+
+    let latest = spawn_pipewire(fd, node)?;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
+    let (w, h) = size.map(|(w, h)| (w as f64, h as f64)).unwrap_or((1920.0, 1080.0));
+    // Portal calls go one after another, in order, on the runtime; the
+    // session lives as long as this task.
+    runtime.spawn(async move {
+        while let Some(ev) = rx.recv().await {
+            let result = match ev {
+                InputEvent::Move { x, y } => {
+                    desktop
+                        .notify_pointer_motion_absolute(&session, node, x * w, y * h, Default::default())
+                        .await
+                }
+                InputEvent::Button { code, down } => {
+                    desktop
+                        .notify_pointer_button(&session, code, key_state(down), Default::default())
+                        .await
+                }
+                InputEvent::Wheel { dx, dy } => {
+                    let mut r = Ok(());
+                    if dy != 0 {
+                        r = desktop
+                            .notify_pointer_axis_discrete(&session, Axis::Vertical, dy, Default::default())
+                            .await;
+                    }
+                    if dx != 0 && r.is_ok() {
+                        r = desktop
+                            .notify_pointer_axis_discrete(&session, Axis::Horizontal, dx, Default::default())
+                            .await;
+                    }
+                    r
+                }
+                InputEvent::Key { code, down } => {
+                    desktop
+                        .notify_keyboard_keycode(&session, code, key_state(down), Default::default())
+                        .await
+                }
+            };
+            if let Err(e) = result {
+                eprintln!("input refused: {e}");
+            }
+        }
+    });
+
+    Ok(Capture {
+        latest,
+        input: Some(tx),
+        _runtime: runtime,
+        _session: Box::new(()),
+    })
+}
+
+fn key_state(down: bool) -> KeyState {
+    if down { KeyState::Pressed } else { KeyState::Released }
 }
 
 pub fn start() -> Result<Capture> {
@@ -77,7 +215,7 @@ pub fn start() -> Result<Capture> {
     let (session, fd, node) = runtime.block_on(async {
         let proxy = Screencast::new().await.context("no ScreenCast portal")?;
         let session = proxy.create_session(CreateSessionOptions::default()).await?;
-        let token = std::fs::read_to_string(token_path()).ok();
+        let token = std::fs::read_to_string(token_path("screencast-token")).ok();
         proxy
             .select_sources(
                 &session,
@@ -95,11 +233,7 @@ pub fn start() -> Result<Capture> {
             .response()
             .context("screen sharing wasn't allowed")?;
         if let Some(token) = streams.restore_token() {
-            let path = token_path();
-            if let Some(dir) = path.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            std::fs::write(path, token)?;
+            save_token("screencast-token", token)?;
         }
         let stream = streams
             .streams()
@@ -112,18 +246,10 @@ pub fn start() -> Result<Capture> {
         anyhow::Ok((session, fd, stream.pipe_wire_node_id()))
     })?;
 
-    let latest = Arc::new(Latest::default());
-    let sink = latest.clone();
-    std::thread::Builder::new()
-        .name("pipewire".into())
-        .spawn(move || {
-            if let Err(e) = run_pipewire(fd, node, sink) {
-                eprintln!("capture stopped: {e:#}");
-            }
-        })?;
-
+    let latest = spawn_pipewire(fd, node)?;
     Ok(Capture {
         latest,
+        input: None,
         _runtime: runtime,
         _session: Box::new(session),
     })
