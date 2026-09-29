@@ -58,6 +58,13 @@ fn connects_to_a_running_agent() {
     }
     // Monitor 1 after a couple of seconds, then all of them again.
     std::thread::spawn(move || {
+        // MUTE=1 turns the sound off after three seconds.
+        if std::env::var_os("MUTE").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            println!("-> mute");
+            let _ = control_tx.send(periscope_stream::Control::Sound(false));
+            return;
+        }
         if std::env::var_os("MOVE").is_some() {
             drop(control_tx);
             return;

@@ -1739,6 +1739,8 @@
   "sessionInfoVncAnonymousTls": "Encrypted (TLS). The server has no certificate, so its identity isn't checked.",
   "sessionViewOnly": "View Only",
   "sessionTakeControl": "Take Control",
+  "sessionMute": "Mute",
+  "sessionUnmute": "Unmute",
   "sessionViewOnlyOn": "View only: your mouse, keyboard and clipboard stay on this device.",
   "sessionViewOnlyOff": "Your mouse, keyboard and clipboard reach the remote again.",
   "sessionViewOnlyBadge": "View Only (Select to Take Control)",

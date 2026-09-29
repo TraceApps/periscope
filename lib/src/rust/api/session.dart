@@ -26,6 +26,17 @@ Future<String?> validateSessionRequest({required SessionRequest request}) =>
       request: request,
     );
 
+/// Sound on or off for a live session, without reconnecting: Periscope's
+/// agent stops sending it; RDP (whose sound is agreed at connect) drops it
+/// here. An error for a session with no sound to switch.
+void setSessionSound({
+  required PlatformInt64 textureId,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiSessionSetSessionSound(
+  textureId: textureId,
+  enabled: enabled,
+);
+
 /// Which protocol backends are compiled in and usable.
 ///
 /// Lets the UI disable a protocol honestly instead of offering it and failing

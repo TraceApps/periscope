@@ -494,6 +494,55 @@ fn preset_flags(quality: periscope_core::Quality) -> ironrdp_pdu::rdp::client_in
 /// Where remote sound goes. Replaceable so tests can capture it.
 pub type AudioHandler = Box<dyn ironrdp_rdpsnd::client::RdpsndClientHandler>;
 
+/// RDP sound that can be muted mid-session: the server's sound channel is
+/// agreed when it connects, so muting drops what arrives rather than
+/// asking for none.
+pub fn muteable_audio(muted: Arc<std::sync::atomic::AtomicBool>) -> AudioHandler {
+    Box::new(Muteable {
+        inner: ironrdp_rdpsnd_native::cpal::RdpsndBackend::new(),
+        muted,
+    })
+}
+
+#[derive(Debug)]
+struct Muteable {
+    inner: ironrdp_rdpsnd_native::cpal::RdpsndBackend,
+    muted: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ironrdp_rdpsnd::client::RdpsndClientHandler for Muteable {
+    fn get_flags(&self) -> ironrdp_rdpsnd::pdu::AudioFormatFlags {
+        self.inner.get_flags()
+    }
+
+    fn get_formats(&self) -> &[ironrdp_rdpsnd::pdu::AudioFormat] {
+        self.inner.get_formats()
+    }
+
+    fn wave(
+        &mut self,
+        format: &ironrdp_rdpsnd::pdu::AudioFormat,
+        ts: u32,
+        data: std::borrow::Cow<'_, [u8]>,
+    ) {
+        if !self.muted.load(std::sync::atomic::Ordering::Relaxed) {
+            self.inner.wave(format, ts, data);
+        }
+    }
+
+    fn set_volume(&mut self, volume: ironrdp_rdpsnd::pdu::VolumePdu) {
+        self.inner.set_volume(volume);
+    }
+
+    fn set_pitch(&mut self, pitch: ironrdp_rdpsnd::pdu::PitchPdu) {
+        self.inner.set_pitch(pitch);
+    }
+
+    fn close(&mut self) {
+        self.inner.close();
+    }
+}
+
 /// Runs one RDP session to completion on the calling thread.
 ///
 /// `trust` is asked about the server certificate whenever it is not the one

@@ -281,6 +281,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Watching only: nothing goes to the remote. Starts as the host says.
   late bool _viewOnly = widget.host.viewOnly;
+
+  /// Sound as the session was opened with it (the setting, or the host's
+  /// own), and as switched from the menu since, which outlives reconnects.
+  bool _soundAsked = false;
+  bool? _soundChoice;
+  bool get _soundOn => _soundChoice ?? _soundAsked;
+
+  /// Periscope's agent can start or stop its sound at any time; RDP agrees
+  /// on sound when it connects, so it can only be muted, and only when it
+  /// was asked for. VNC has none.
+  bool get _soundSwitchable => _isAgent || (!_isVnc && _soundAsked);
   Timer? _reconnectTimer;
 
   bool _keysVisibleSet = false;
@@ -929,6 +940,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       await _certificates.load();
       // The texture is this screen's now; teardown releases it.
       if (overtaken()) return;
+      _soundAsked =
+          (_isAgent || !_isVnc) &&
+          (host.playAudio ?? scope.settings.playAudio);
       final request = rust.SessionRequest(
         protocol: _isAgent
             ? rust.BridgeProtocol.agent
@@ -951,9 +965,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         // VNC's is for VeNCrypt servers with a certificate.
         certificatePin: _certificates.fingerprintFor(_endpoint),
         // VNC has no sound; RDP and Periscope's agent do.
-        playAudio:
-            (_isAgent || !_isVnc) &&
-            (host.playAudio ?? scope.settings.playAudio),
+        playAudio: _soundAsked,
         scaleFactor: _isVnc ? null : scale,
         quality: switch (host.quality ?? scope.settings.quality) {
           QualityPreset.auto => rust.BridgeQuality.auto,
@@ -1095,6 +1107,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _setStatus(tr.sessionStatusAuthenticating);
       case rust.BridgeEvent_Connected(:final width, :final height):
         _pictureWatch.signedIn(_noPicture);
+        // Switched from the menu before a reconnect: switched still.
+        if (_soundChoice != null) _applySound();
         setState(() {
           _pendingStage = SessionStage.firstPicture;
           _status = tr.sshConnected;
@@ -1855,6 +1869,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// Turns this session's sound on or off, as [_soundOn] says.
+  void _applySound() {
+    final id = _textureId;
+    if (id == null) return;
+    try {
+      rust.setSessionSound(textureId: id, enabled: _soundOn);
+    } catch (_) {
+      // No sound to switch; the menu doesn't offer it then.
+    }
+  }
+
   void _disconnectFromPip() {
     if (mounted) closeSession(context);
   }
@@ -1920,6 +1945,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await _enterPictureInPicture();
       case _SessionAction.viewOnly:
         _setViewOnly(!_viewOnly);
+      case _SessionAction.sound:
+        setState(() => _soundChoice = !_soundOn);
+        _applySound();
       case _SessionAction.ctrlAltDel:
         _sendChord(const <RemoteKey>[
           RemoteKey.control,
@@ -2584,6 +2612,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   Icons.picture_in_picture_alt_outlined,
                   l.sessionPictureInPicture,
                 ),
+              if (_soundSwitchable)
+                item(
+                  _SessionAction.sound,
+                  _soundOn
+                      ? Icons.volume_off_outlined
+                      : Icons.volume_up_outlined,
+                  _soundOn ? l.sessionMute : l.sessionUnmute,
+                ),
               item(
                 _SessionAction.screenshot,
                 Icons.photo_camera_outlined,
@@ -3130,6 +3166,7 @@ class _ArrowPainter extends CustomPainter {
 enum _SessionAction {
   pictureInPicture,
   viewOnly,
+  sound,
   ctrlAltDel,
   typeClipboard,
   screenshot,

@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `set_sound`, `start`, `to_bridge`
 
 /// Shows one of the machine's monitors (from 0), or all of them for a
 /// negative [index]. The agent then sends just that picture.

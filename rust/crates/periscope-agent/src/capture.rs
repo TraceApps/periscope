@@ -520,7 +520,8 @@ pub fn start_remote() -> Result<Capture> {
                 InputEvent::ShowMonitor(_)
                 | InputEvent::ViewerStats(_)
                 | InputEvent::MaxRate(_)
-                | InputEvent::Paused(_) => continue,
+                | InputEvent::Paused(_)
+                | InputEvent::Sound(_) => continue,
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");

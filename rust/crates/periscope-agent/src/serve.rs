@@ -124,6 +124,9 @@ struct Viewer {
     paused: bool,
     /// Where its sound goes, when it wants sound.
     sound: Option<Mid>,
+    /// Muted at the viewer's end: no sound sent. A browser never says, and
+    /// gets sound.
+    sound_on: bool,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -468,6 +471,7 @@ fn stream(
                 max_rate: 60,
                 paused: false,
                 sound: None,
+                sound_on: true,
             });
         }
         let Some(v) = viewer.as_mut() else {
@@ -539,6 +543,8 @@ fn stream(
                                 eprintln!("viewer takes up to {rate} fps");
                             }
                             v.max_rate = rate;
+                        } else if let InputEvent::Sound(on) = ev {
+                            v.sound_on = on;
                         } else if let InputEvent::Paused(paused) = ev {
                             eprintln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
@@ -674,7 +680,7 @@ fn stream(
         // The sound, as it comes; any held up past a moment is dropped
         // rather than played late.
         while let Some(p) = sound.as_ref().and_then(|s| s.try_recv().ok()) {
-            if v.paused || p.captured.elapsed() > Duration::from_millis(100) {
+            if v.paused || !v.sound_on || p.captured.elapsed() > Duration::from_millis(100) {
                 continue;
             }
             let Some(writer) = v.sound.and_then(|m| v.peer.rtc.writer(m)) else { continue };

@@ -6226,6 +6226,18 @@ abstract class AppLocalizations {
   /// **'Take Control'**
   String get sessionTakeControl;
 
+  /// No description provided for @sessionMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get sessionMute;
+
+  /// No description provided for @sessionUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get sessionUnmute;
+
   /// No description provided for @sessionViewOnlyOn.
   ///
   /// In en, this message translates to:

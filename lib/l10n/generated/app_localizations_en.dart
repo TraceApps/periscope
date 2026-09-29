@@ -3694,6 +3694,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionTakeControl => 'Take Control';
 
   @override
+  String get sessionMute => 'Mute';
+
+  @override
+  String get sessionUnmute => 'Unmute';
+
+  @override
   String get sessionViewOnlyOn =>
       'View only: your mouse, keyboard and clipboard stay on this device.';
 

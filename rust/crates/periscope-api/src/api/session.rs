@@ -502,3 +502,12 @@ mod tests {
         assert!(s.rdp_codecs.iter().any(|c| c.contains("progressive")));
     }
 }
+
+/// Sound on or off for a live session, without reconnecting: Periscope's
+/// agent stops sending it; RDP (whose sound is agreed at connect) drops it
+/// here. An error for a session with no sound to switch.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_session_sound(texture_id: i64, enabled: bool) -> Result<(), String> {
+    super::agent::set_sound(texture_id, enabled)
+        .or_else(|_| super::rdp::set_muted(texture_id, !enabled))
+}

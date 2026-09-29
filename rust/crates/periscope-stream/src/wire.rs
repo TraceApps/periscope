@@ -44,6 +44,8 @@ pub enum InputEvent {
     /// The viewer can't be seen (its app is in the background): no frames
     /// until it can again.
     Paused(bool),
+    /// Whether the viewer wants the computer's sound (muted or not).
+    Sound(bool),
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
@@ -62,6 +64,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "p" {
         return Some(InputEvent::Paused(a == "1"));
+    }
+    if kind == "a" {
+        return Some(InputEvent::Sound(a == "1"));
     }
     let b = parts.next()?;
     Some(match kind {
@@ -365,6 +370,7 @@ mod tests {
         assert_eq!(parse("r 0"), None);
         assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
+        assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
 
     #[test]

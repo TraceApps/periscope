@@ -50,6 +50,11 @@ pub fn set_agent_display_rate(texture_id: i64, rate: u32) -> Result<(), String> 
     control(texture_id, Control::DisplayRate(rate))
 }
 
+/// Sound on or off for an agent session, without reconnecting.
+pub(crate) fn set_sound(texture_id: i64, on: bool) -> Result<(), String> {
+    control(texture_id, Control::Sound(on))
+}
+
 /// Pauses the picture while the session can't be seen (the app in the
 /// background, or another tab in front), and starts it again.
 #[flutter_rust_bridge::frb(sync)]

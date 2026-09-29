@@ -7,10 +7,11 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use periscope_rdp::{FileClipEvent, RdpInput, RdpUpdate, ServerPlatform, run_session};
+use periscope_rdp::{FileClipEvent, RdpInput, RdpUpdate, ServerPlatform, run_session_with_audio};
 
 use super::session::{BridgeEvent, BridgeRemoteFile, BridgeTransfer, SessionRequest};
 use super::texture::sink_for;
@@ -19,6 +20,23 @@ use crate::frb_generated::StreamSink;
 fn sessions() -> &'static Mutex<HashMap<i64, Sender<RdpInput>>> {
     static SESSIONS: OnceLock<Mutex<HashMap<i64, Sender<RdpInput>>>> = OnceLock::new();
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Each session's mute switch, for those playing sound.
+fn mutes() -> &'static Mutex<HashMap<i64, Arc<AtomicBool>>> {
+    static MUTES: OnceLock<Mutex<HashMap<i64, Arc<AtomicBool>>>> = OnceLock::new();
+    MUTES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Mutes or unmutes an RDP session's sound; an error when it has none.
+pub(crate) fn set_muted(texture_id: i64, muted: bool) -> Result<(), String> {
+    mutes()
+        .lock()
+        .unwrap()
+        .get(&texture_id)
+        .ok_or_else(|| "this session has no sound".to_owned())?
+        .store(muted, Ordering::Relaxed);
+    Ok(())
 }
 
 /// Sessions paused on a certificate question, waiting for Dart's answer.
@@ -126,13 +144,18 @@ fn start(
 
     let (tx, rx) = channel::<RdpInput>();
     sessions().lock().unwrap().insert(texture_id, tx);
+    let audio = config.play_audio.then(|| {
+        let muted = Arc::new(AtomicBool::new(false));
+        mutes().lock().unwrap().insert(texture_id, muted.clone());
+        periscope_rdp::muteable_audio(muted)
+    });
     let previous = request.certificate_pin.clone();
 
     std::thread::Builder::new()
         .name(format!("periscope-rdp-{texture_id}"))
         .spawn(move || {
             let events = sink.clone();
-            run_session(
+            run_session_with_audio(
                 &config,
                 frame_sink,
                 |update| {
@@ -158,8 +181,10 @@ fn start(
                     trusted
                 },
                 rx,
+                audio,
             );
             sessions().lock().unwrap().remove(&texture_id);
+            mutes().lock().unwrap().remove(&texture_id);
             prompts().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;

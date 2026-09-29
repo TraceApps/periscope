@@ -68,6 +68,8 @@ pub enum Control {
     /// The session can't be seen (the app is in the background), or can
     /// again: the agent stops sending meanwhile.
     Paused(bool),
+    /// Sound on or off (muted), without reconnecting.
+    Sound(bool),
 }
 
 /// Frame rates asked for, stepping down while the decoder falls behind and
@@ -131,10 +133,10 @@ fn session(
     let mut peer = peer::Peer::new(&local_ip)?;
     let mut api = peer.rtc.sdp_api();
     let video = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
-    // Sound only when it's wanted: without it asked for, none is sent.
-    let sound = config
-        .play_audio
-        .then(|| api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None));
+    // Sound is always offered, so it can be turned on mid-session; while it's
+    // off the agent is told, and sends none.
+    let sound = Some(api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None));
+    let mut sound_on = config.play_audio;
     api.add_channel("input".to_owned());
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
@@ -215,6 +217,9 @@ fn session(
                 Event::ChannelOpen(id, _) => {
                     channel = Some(id);
                     told_rate = None;
+                    if let Some(mut ch) = peer.rtc.channel(id) {
+                        let _ = ch.write(false, format!("a {}", u8::from(sound_on)).as_bytes());
+                    }
                     if paused && let Some(mut ch) = peer.rtc.channel(id) {
                         let _ = ch.write(false, b"p 1");
                     }
@@ -243,7 +248,7 @@ fn session(
                 }
                 Event::MediaData(m) if Some(m.mid) == sound => {
                     bytes += m.data.len() as u64;
-                    if paused {
+                    if paused || !sound_on {
                         continue;
                     }
                     // Started with the first sound, once; a device with no
@@ -415,6 +420,13 @@ fn session(
                     format!("p {}", u8::from(p))
                 }
                 Control::Paused(_) => continue,
+                Control::Sound(on) => {
+                    sound_on = on;
+                    if !on {
+                        player = None;
+                    }
+                    format!("a {}", u8::from(on))
+                }
             };
             if let Some(id) = channel
                 && let Some(mut ch) = peer.rtc.channel(id)
