@@ -1644,6 +1644,11 @@
   "fileDropUnsupported": "This server can't take files",
   "settingsSupport": "Support Development",
   "settingsSupportSubtitle": "Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.",
+  "settingsSponsor": "GitHub Sponsors",
+  "@settingsSponsor": {
+    "description": "Settings row that opens the GitHub Sponsors page. GitHub Sponsors is a product name; keep it as is."
+  },
+  "settingsSponsorSubtitle": "Monthly support, for the tools Periscope is built with.",
   "settingsWakeRouters": "Routers",
   "wakeRouterAdd": "Add Router",
   "wakeRouterAddTitle": "Add a Router",

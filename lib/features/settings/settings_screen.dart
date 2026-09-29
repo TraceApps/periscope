@@ -1379,7 +1379,7 @@ class _SectionBody extends StatelessWidget {
             ),
           ),
           SettingsRow(
-            icon: Icons.favorite_rounded,
+            icon: Icons.local_cafe_rounded,
             title: context.l10n.settingsSupport,
             subtitle: context.l10n.settingsSupportSubtitle,
             trailing: Icon(
@@ -1389,6 +1389,20 @@ class _SectionBody extends StatelessWidget {
             ),
             onTap: () => launchUrl(
               Uri.parse('https://ko-fi.com/traceapps'),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+          SettingsRow(
+            icon: Icons.favorite_rounded,
+            title: context.l10n.settingsSponsor,
+            subtitle: context.l10n.settingsSponsorSubtitle,
+            trailing: Icon(
+              Icons.open_in_new_rounded,
+              size: 18,
+              color: PsColors.of(context).textFaint,
+            ),
+            onTap: () => launchUrl(
+              Uri.parse('https://github.com/sponsors/TraceApps'),
               mode: LaunchMode.externalApplication,
             ),
           ),

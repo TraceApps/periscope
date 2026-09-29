@@ -3414,6 +3414,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Periscope is free. The current goal is a Mac, so Periscope can come to macOS and iOS.';
 
   @override
+  String get settingsSponsor => 'GitHub Sponsors';
+
+  @override
+  String get settingsSponsorSubtitle =>
+      'Monthly support, for the tools Periscope is built with.';
+
+  @override
   String get settingsWakeRouters => 'Routers';
 
   @override
