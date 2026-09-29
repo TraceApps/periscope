@@ -238,6 +238,84 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get commonBack;
 
+  /// No description provided for @settingsThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'This Computer'**
+  String get settingsThisComputer;
+
+  /// No description provided for @settingsThisComputerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your other devices connect here'**
+  String get settingsThisComputerSummary;
+
+  /// No description provided for @settingsKeywordsThisComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'remote access agent host share screen allow connect to this computer unattended pair devices password one-time code'**
+  String get settingsKeywordsThisComputer;
+
+  /// No description provided for @remoteAccessAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Remote Access'**
+  String get remoteAccessAllow;
+
+  /// No description provided for @remoteAccessAllowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you log in.'**
+  String get remoteAccessAllowBody;
+
+  /// No description provided for @remoteAccessRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get remoteAccessRunning;
+
+  /// No description provided for @remoteAccessRunningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices can connect. New ones need someone here to allow them.'**
+  String get remoteAccessRunningBody;
+
+  /// No description provided for @remoteAccessStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Running'**
+  String get remoteAccessStopped;
+
+  /// No description provided for @remoteAccessStoppedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It was quit from its tray icon, and starts again when you next log in.'**
+  String get remoteAccessStoppedBody;
+
+  /// No description provided for @remoteAccessManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices and Passwords'**
+  String get remoteAccessManage;
+
+  /// No description provided for @remoteAccessManageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired devices, a password, one-time codes, and asking every time.'**
+  String get remoteAccessManageBody;
+
+  /// No description provided for @remoteAccessMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This build of Periscope doesn\'t include the agent.'**
+  String get remoteAccessMissing;
+
+  /// No description provided for @remoteAccessFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t switch it: {error}'**
+  String remoteAccessFailed(String error);
+
   /// No description provided for @hostsWakeAndConnect.
   ///
   /// In en, this message translates to:

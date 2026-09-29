@@ -7,6 +7,11 @@ license.workspace = true
 description = "Periscope's host agent: captures, encodes and streams a machine's screen"
 publish = false
 
+[features]
+# FFmpeg linked in (tool/build_agent.sh builds a small one), for the
+# standalone agent that runs on any Linux without an FFmpeg of its own.
+portable = ["ffmpeg-next/static"]
+
 [dependencies]
 anyhow.workspace = true
 periscope-stream = { path = "../periscope-stream" }

@@ -121,6 +121,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonBack => 'Back';
 
   @override
+  String get settingsThisComputer => 'This Computer';
+
+  @override
+  String get settingsThisComputerSummary =>
+      'Let your other devices connect here';
+
+  @override
+  String get settingsKeywordsThisComputer =>
+      'remote access agent host share screen allow connect to this computer unattended pair devices password one-time code';
+
+  @override
+  String get remoteAccessAllow => 'Allow Remote Access';
+
+  @override
+  String get remoteAccessAllowBody =>
+      'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you log in.';
+
+  @override
+  String get remoteAccessRunning => 'Running';
+
+  @override
+  String get remoteAccessRunningBody =>
+      'Paired devices can connect. New ones need someone here to allow them.';
+
+  @override
+  String get remoteAccessStopped => 'Not Running';
+
+  @override
+  String get remoteAccessStoppedBody =>
+      'It was quit from its tray icon, and starts again when you next log in.';
+
+  @override
+  String get remoteAccessManage => 'Devices and Passwords';
+
+  @override
+  String get remoteAccessManageBody =>
+      'Paired devices, a password, one-time codes, and asking every time.';
+
+  @override
+  String get remoteAccessMissing =>
+      'This build of Periscope doesn\'t include the agent.';
+
+  @override
+  String remoteAccessFailed(String error) {
+    return 'Couldn\'t switch it: $error';
+  }
+
+  @override
   String get hostsWakeAndConnect => 'Wake and Connect';
 
   @override

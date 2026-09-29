@@ -100,6 +100,16 @@ if grep -qs 'GDK_BACKEND=x11' "$appdir"/apprun-hooks/*gtk*.sh; then
     "$appdir"/apprun-hooks/*gtk*.sh
 fi
 
+# The agent, for Settings > This Computer (tool/build_agent.sh builds it).
+# Added after linuxdeploy on purpose: it's self-contained, and is copied out
+# of the AppImage to run on its own, so nothing here may be rewired for it.
+agent="$root/build/periscope-agent-linux-$ARCH"
+if [[ -x "$agent" ]]; then
+  cp "$agent" "$appdir/usr/bin/periscope-agent"
+else
+  echo "WARNING: no agent at $agent; Settings > This Computer won't work." >&2
+fi
+
 # 5. Package. No update information: Periscope updates itself in the app.
 export ARCH
 out="${OUT:-$root/build/Periscope-$ARCH.AppImage}"

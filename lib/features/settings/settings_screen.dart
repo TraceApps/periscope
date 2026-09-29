@@ -1,3 +1,5 @@
+import 'remote_access_settings.dart';
+
 import 'dart:ui' show DisplayFeature;
 
 import 'package:file_selector/file_selector.dart';
@@ -46,12 +48,20 @@ enum _Section {
   desktop,
   terminal,
   input,
+  thisComputer,
   security,
   backup,
   about;
 
+  /// The sections this device has: This Computer only where the agent runs.
+  static List<_Section> get shown => <_Section>[
+    for (final s in values)
+      if (s != thisComputer || RemoteAccess.supported) s,
+  ];
+
   /// Starts a new group in the list.
-  bool get startsGroup => this == desktop || this == security;
+  bool get startsGroup =>
+      this == desktop || this == thisComputer || this == security;
 
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
@@ -60,6 +70,7 @@ enum _Section {
     desktop => Icons.desktop_windows_outlined,
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
+    thisComputer => Icons.computer_outlined,
     security => Icons.shield_outlined,
     backup => Icons.settings_backup_restore_rounded,
     about => Icons.info_outline,
@@ -72,6 +83,7 @@ enum _Section {
     desktop => l.settingsRemoteDesktop,
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
+    thisComputer => l.settingsThisComputer,
     security => l.settingsSecurity,
     backup => l.settingsBackup,
     about => l.settingsAbout,
@@ -85,6 +97,7 @@ enum _Section {
     desktop => l.settingsKeywordsDesktop,
     input => l.settingsKeywordsInput,
     terminal => l.settingsKeywordsTerminal,
+    thisComputer => l.settingsKeywordsThisComputer,
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
     about => l.settingsKeywordsAbout,
@@ -97,6 +110,7 @@ enum _Section {
     desktop => l.settingsRemoteDesktopSummary,
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
+    thisComputer => l.settingsThisComputerSummary,
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
     about => l.settingsAboutSummary,
@@ -429,7 +443,7 @@ List<_Section> _searchSections(String query, AppLocalizations l) {
   final q = _queryWords(query);
   if (q.isEmpty) return const <_Section>[];
   return <_Section>[
-    for (final s in _Section.values)
+    for (final s in _Section.shown)
       if (_matchesWords(q, '${s.title(l)} ${s.keywords(l)}')) s,
   ];
 }
@@ -529,7 +543,7 @@ class _SectionListState extends State<_SectionList> {
           for (final sec in sections)
             _Result(section: sec, onTap: () => widget.onOpen(sec)),
         ] else
-          for (final s in _Section.values) ...<Widget>[
+          for (final s in _Section.shown) ...<Widget>[
             if (s.startsGroup)
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -692,6 +706,9 @@ class _SectionBody extends StatelessWidget {
                       _Section.desktop => _desktop(context, settings),
                       _Section.input => _input(context, settings),
                       _Section.terminal => _terminal(context, settings),
+                      _Section.thisComputer => const <Widget>[
+                        RemoteAccessSettings(),
+                      ],
                       _Section.security => _security(context),
                       _Section.about => _about(context),
                       _Section.backup => const <Widget>[],
@@ -1383,9 +1400,7 @@ class _SectionBody extends StatelessWidget {
             title: context.l10n.settingsSupport,
             subtitle: context.l10n.settingsSupportSubtitle,
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SupportScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const SupportScreen()),
             ),
           ),
           SettingsLink(

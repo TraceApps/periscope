@@ -1,0 +1,215 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/widgets/settings_widgets.dart';
+import '../../l10n/l10n.dart';
+
+/// Periscope's agent on this computer: letting the user's other devices
+/// connect here. The agent comes inside the app (the AppImage carries it);
+/// switching it on runs its `install`, which copies it out and runs it as a
+/// user service that starts with every desktop session. Who may connect
+/// (pairing, a password, one-time codes) is the agent's own settings page.
+class RemoteAccess {
+  const RemoteAccess._();
+
+  /// Linux for now; Windows when its agent comes.
+  static bool get supported => Platform.isLinux;
+
+  static String get _home => Platform.environment['HOME'] ?? '';
+
+  /// Where the running copy lives once installed.
+  static String get installedPath => '$_home/.local/bin/periscope-agent';
+
+  /// The agent that came with this app: inside the AppImage, or beside the
+  /// app in a build of it.
+  static String? get bundledPath {
+    final appDir = Platform.environment['APPDIR'];
+    final candidates = <String>[
+      if (appDir != null) '$appDir/usr/bin/periscope-agent',
+      '${File(Platform.resolvedExecutable).parent.path}/periscope-agent',
+    ];
+    return candidates.where((p) => File(p).existsSync()).firstOrNull;
+  }
+
+  static Future<String> _systemctl(List<String> args) async {
+    try {
+      final r = await Process.run('systemctl', <String>['--user', ...args]);
+      return '${r.stdout}'.trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<bool> enabled() async =>
+      await _systemctl(<String>['is-enabled', 'periscope-agent']) == 'enabled';
+
+  static Future<bool> running() async =>
+      await _systemctl(<String>['is-active', 'periscope-agent']) == 'active';
+
+  /// Switches it on (or updates it): an error message when that failed.
+  static Future<String?> enable() async {
+    final agent = bundledPath ?? installedPath;
+    if (!File(agent).existsSync()) return 'noAgent';
+    try {
+      final r = await Process.run(agent, <String>['install']);
+      return r.exitCode == 0 ? null : '${r.stderr}'.trim();
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  static Future<String?> disable() async {
+    final agent = File(installedPath).existsSync()
+        ? installedPath
+        : bundledPath;
+    if (agent == null) return null;
+    try {
+      final r = await Process.run(agent, <String>['uninstall']);
+      return r.exitCode == 0 ? null : '${r.stderr}'.trim();
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  /// After the app updates, the agent it carries may be newer than the one
+  /// running: this puts it in place (and restarts it), once, at start.
+  static Future<void> refreshIfOutdated() async {
+    final bundled = bundledPath;
+    if (!supported || bundled == null || !await enabled()) return;
+    final installed = File(installedPath);
+    if (installed.existsSync() && await _same(File(bundled), installed)) {
+      return;
+    }
+    await enable();
+  }
+
+  static Future<bool> _same(File a, File b) async {
+    if (await a.length() != await b.length()) return false;
+    final (x, y) = (await a.readAsBytes(), await b.readAsBytes());
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
+    }
+    return true;
+  }
+
+  static final Uri settingsPage = Uri.parse('http://127.0.0.1:8740/settings');
+}
+
+class RemoteAccessSettings extends StatefulWidget {
+  const RemoteAccessSettings({super.key});
+
+  @override
+  State<RemoteAccessSettings> createState() => _RemoteAccessSettingsState();
+}
+
+class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
+  bool? _enabled;
+  bool _running = false;
+  bool _busy = false;
+  String? _error;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    // It can be quit from its tray icon, or started again at login.
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final (on, running) = (
+      await RemoteAccess.enabled(),
+      await RemoteAccess.running(),
+    );
+    if (mounted && !_busy) {
+      setState(() {
+        _enabled = on;
+        _running = running;
+      });
+    }
+  }
+
+  Future<void> _set(bool on) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = on
+        ? await RemoteAccess.enable()
+        : await RemoteAccess.disable();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final on = _enabled ?? false;
+    final bundled =
+        RemoteAccess.bundledPath != null ||
+        File(RemoteAccess.installedPath).existsSync();
+    return Column(
+      children: <Widget>[
+        SettingsGroup(
+          children: <Widget>[
+            SettingsSwitch(
+              icon: Icons.screen_share_outlined,
+              title: l.remoteAccessAllow,
+              subtitle: l.remoteAccessAllowBody,
+              value: on,
+              onChanged: (v) {
+                if (_enabled != null && !_busy && bundled) unawaited(_set(v));
+              },
+            ),
+            if (on)
+              SettingsRow(
+                icon: _running
+                    ? Icons.check_circle_outline
+                    : Icons.pause_circle_outline,
+                title: _running ? l.remoteAccessRunning : l.remoteAccessStopped,
+                subtitle: _running
+                    ? l.remoteAccessRunningBody
+                    : l.remoteAccessStoppedBody,
+              ),
+            if (on && _running)
+              SettingsLink(
+                icon: Icons.devices_other_outlined,
+                title: l.remoteAccessManage,
+                subtitle: l.remoteAccessManageBody,
+                onTap: () => unawaited(
+                  launchUrl(
+                    RemoteAccess.settingsPage,
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (!bundled || _error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text(
+              !bundled || _error == 'noAgent'
+                  ? l.remoteAccessMissing
+                  : l.remoteAccessFailed(_error!),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+}

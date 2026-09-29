@@ -66,6 +66,12 @@ jobs:
           "$HOME/flutter/bin/flutter" config --enable-linux-desktop
           "$HOME/flutter/bin/flutter" precache --linux
 
+      # The agent, standalone: in a Debian 12 container, so it runs on any
+      # Linux from Debian 12 on. The AppImage carries it (Settings > This
+      # Computer), and the release has it on its own too.
+      - name: Build the agent
+        run: ./tool/build_agent.sh
+
       - name: Build the AppImage
         env:
           ARCH: ${{ matrix.arch }}
@@ -96,10 +102,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: periscope-agent-linux-${{ matrix.arch }}
+          path: build/periscope-agent-linux-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Attach to the release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: build/Periscope-${{ matrix.arch }}.AppImage
+          files: |
+            build/Periscope-${{ matrix.arch }}.AppImage
+            build/periscope-agent-linux-${{ matrix.arch }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true

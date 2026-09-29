@@ -42,6 +42,7 @@ import 'src/rust/frb_generated.dart';
 import 'core/platform/hardware_keyboard_state.dart';
 import 'features/hosts/ui/quick_connect.dart';
 import 'core/widgets/adaptive.dart';
+import 'features/settings/remote_access_settings.dart';
 
 /// Routes everything worth keeping into [Diagnostics], which records only
 /// while Diagnostic Logging is on: app logs, uncaught errors, and the Rust
@@ -148,6 +149,9 @@ Future<void> main(List<String> args) async {
       snippets.load(),
     ]);
   }
+
+  // An update to the app may carry a newer agent than the one running.
+  if (RemoteAccess.supported) unawaited(RemoteAccess.refreshIfOutdated());
 
   runApp(
     AppScope(
