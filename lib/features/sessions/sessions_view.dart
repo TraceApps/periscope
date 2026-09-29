@@ -86,7 +86,10 @@ class SessionsView extends StatelessWidget {
                       key: ValueKey<String>(s.id),
                       child: _SessionSlot(
                         session: s,
-                        selected: s.id == selected,
+                        // On screen only while this view is too: behind the
+                        // host list, a session mustn't take keys or offer
+                        // picture-in-picture (which would shrink the host list).
+                        selected: active && s.id == selected,
                         onClose: () => requestCloseSession(context, s),
                       ),
                     ),
