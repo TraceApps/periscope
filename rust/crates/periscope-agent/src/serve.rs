@@ -7,6 +7,7 @@
 
 use std::net::UdpSocket;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -188,6 +189,98 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
         .collect()
 }
 
+/// A frame for the encoder thread, and whether it's to be a keyframe.
+struct EncodeJob {
+    frame: Arc<Frame>,
+    keyframe: bool,
+}
+
+/// A frame, encoded.
+struct Encoded {
+    data: Vec<u8>,
+    captured: Instant,
+    width: u32,
+    height: u32,
+    keyframe: bool,
+    took: Duration,
+}
+
+/// The frame waiting for the encoder: one at most, the newest.
+#[derive(Default)]
+struct Encoding {
+    slot: Mutex<Option<EncodeJob>>,
+    ready: Condvar,
+}
+
+impl Encoding {
+    fn submit(&self, frame: Arc<Frame>, keyframe: bool) {
+        let mut slot = self.slot.lock().unwrap();
+        // A keyframe asked for stays asked for, even if its frame is replaced.
+        let keyframe = keyframe || slot.as_ref().is_some_and(|j| j.keyframe);
+        *slot = Some(EncodeJob { frame, keyframe });
+        self.ready.notify_one();
+    }
+
+    fn take(&self) -> EncodeJob {
+        let guard = self.slot.lock().unwrap();
+        let mut guard = self.ready.wait_while(guard, |j| j.is_none()).unwrap();
+        guard.take().unwrap()
+    }
+}
+
+/// Starts the encoder thread, which lives as long as the agent.
+fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
+    let encoding = Arc::new(Encoding::default());
+    let jobs = encoding.clone();
+    let (out, encoded) = channel();
+    std::thread::Builder::new()
+        .name("encoder".into())
+        .spawn(move || {
+            let mut encoder: Option<(Encoder, u32, u32)> = None;
+            let mut pts = 0i64;
+            loop {
+                let job = jobs.take();
+                let f = &job.frame;
+                let mut keyframe = job.keyframe;
+                if encoder
+                    .as_ref()
+                    .is_none_or(|(_, w, h)| (*w, *h) != (f.width, f.height))
+                {
+                    match Encoder::new(f.width, f.height, 60, bitrate) {
+                        Ok(e) => encoder = Some((e, f.width, f.height)),
+                        Err(e) => {
+                            eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
+                            continue;
+                        }
+                    }
+                    keyframe = true;
+                }
+                let (enc, _, _) = encoder.as_mut().unwrap();
+                let start = Instant::now();
+                let result = enc.encode_bgra_strided(&f.data, f.stride, pts, keyframe);
+                pts += 1;
+                let out_frame = match result {
+                    Ok(o) => Encoded {
+                        data: o.packets.concat(),
+                        captured: f.captured,
+                        width: f.width,
+                        height: f.height,
+                        keyframe,
+                        took: start.elapsed(),
+                    },
+                    Err(e) => {
+                        eprintln!("encode failed: {e:#}");
+                        continue;
+                    }
+                };
+                if out.send(out_frame).is_err() {
+                    return;
+                }
+            }
+        })?;
+    Ok((encoding, encoded))
+}
+
 /// What the agent did in the last second, for its log.
 struct Tally {
     since: Instant,
@@ -216,10 +309,11 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
     let mut view = View::All;
     let start = Instant::now();
     let mut viewer: Option<Viewer> = None;
-    let mut encoder: Option<(Encoder, u32, u32)> = None;
+    // Encoding runs on a thread of its own, so capturing, encoding and
+    // sending overlap rather than take turns.
+    let (encoding, encoded) = spawn_encoder(bitrate)?;
     // The last frame, for a viewer joining while the screen is still.
-    let mut last: Option<Frame> = None;
-    let mut pts = 0i64;
+    let mut last: Option<Arc<Frame>> = None;
     loop {
         if let Ok(peer) = viewers.try_recv() {
             eprintln!("viewer joining");
@@ -255,7 +349,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             view = View::All;
             *cap.view.lock().unwrap() = view;
             if let Some(f) = source.next(&cap, view, Duration::from_millis(50)) {
-                last = Some(f);
+                last = Some(Arc::new(f));
             }
             continue;
         };
@@ -355,75 +449,77 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
 
         // The newest frame; with a keyframe owed and a still screen, the
         // last one again, so a new viewer isn't left looking at nothing.
-        let frame = match source.next(&cap, view, Duration::from_millis(3)) {
-            Some(f) => Some(f),
-            None if v.keyframe => last.take(),
+        let frame = match source.next(&cap, view, Duration::from_millis(1)) {
+            Some(f) => Some(Arc::new(f)),
+            None if v.keyframe => last.clone(),
             None => None,
         };
-        let Some(f) = frame else { continue };
+        if let Some(f) = frame {
+            // To the encoder thread, replacing any frame still waiting there:
+            // it always works on the newest.
+            encoding.submit(f.clone(), v.keyframe);
+            if v.keyframe {
+                v.last_keyframe = Some(Instant::now());
+            }
+            v.keyframe = false;
+            last = Some(f);
+        }
 
-        if encoder
-            .as_ref()
-            .is_none_or(|(_, w, h)| (*w, *h) != (f.width, f.height))
-        {
-            encoder = Some((Encoder::new(f.width, f.height, 60, bitrate)?, f.width, f.height));
-            v.keyframe = true;
+        // Whatever the encoder has finished, out to the viewer.
+        while let Ok(done) = encoded.try_recv() {
+            tally.frames += 1;
+            tally.encode += done.took;
+            tally.bytes += done.data.len();
+            tally.keyframes += u32::from(done.keyframe);
+            // The viewer is told the real size: decoders round it up.
+            if let Some(id) = v.channel
+                && v.told != Some((done.width, done.height))
+                && let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch
+                    .write(false, input::screen_size(done.width, done.height).as_bytes())
+                    .is_ok()
+            {
+                v.told = Some((done.width, done.height));
+            }
+            if done.data.is_empty() {
+                continue;
+            }
+            let Some(writer) = v.peer.rtc.writer(mid) else { continue };
+            // High profile when the browser offers it, for the sharper picture.
+            let Some(pt) = writer
+                .payload_params()
+                .filter(|p| p.spec().codec == Codec::H264)
+                .max_by_key(|p| p.spec().format.profile_level_id.map(|id| id >> 16))
+                .map(|p| p.pt())
+            else {
+                eprintln!("the browser didn't offer H.264");
+                break;
+            };
+            let rtp = (done.captured - start).as_micros() as u64 * 9 / 100;
+            if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data) {
+                eprintln!("send failed: {e}");
+            }
+            let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
-        // The viewer is told the real size: decoders round it up.
-        if let Some(id) = v.channel
-            && v.told != Some((f.width, f.height))
-            && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(false, input::screen_size(f.width, f.height).as_bytes()).is_ok()
-        {
-            v.told = Some((f.width, f.height));
-        }
-        let (enc, _, _) = encoder.as_mut().unwrap();
-        let encode_start = Instant::now();
-        let out = enc.encode_bgra_strided(&f.data, f.stride, pts, v.keyframe)?;
-        pts += 1;
-        if v.keyframe {
-            v.last_keyframe = Some(Instant::now());
-            tally.keyframes += 1;
-        }
-        v.keyframe = false;
-        tally.frames += 1;
-        tally.encode += encode_start.elapsed();
-        tally.bytes += out.bytes;
-        if tally.since.elapsed() >= Duration::from_secs(1) && std::env::var_os("AGENT_DEBUG").is_some() {
-            let secs = tally.since.elapsed().as_secs_f64();
-            eprintln!(
-                "agent: {:.0} fps {}x{}, encode {:.1} ms, {} keyframes, {:.0} kbit/s",
-                f64::from(tally.frames) / secs,
-                f.width,
-                f.height,
-                tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),
-                tally.keyframes,
-                tally.bytes as f64 * 8.0 / 1e3 / secs,
-            );
+
+        if tally.since.elapsed() >= Duration::from_secs(1) {
+            if std::env::var_os("AGENT_DEBUG").is_some() {
+                let secs = tally.since.elapsed().as_secs_f64();
+                let captured: Vec<String> = cap
+                    .monitors
+                    .iter()
+                    .map(|m| format!("{:.0}", f64::from(m.latest.take_delivered()) / secs))
+                    .collect();
+                eprintln!(
+                    "agent: {:.0} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s",
+                    f64::from(tally.frames) / secs,
+                    captured.join(" + "),
+                    tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),
+                    tally.keyframes,
+                    tally.bytes as f64 * 8.0 / 1e3 / secs,
+                );
+            }
             tally = Tally::default();
         }
-        let data: Vec<u8> = out.packets.concat();
-        let captured = f.captured;
-        last = Some(f);
-        if data.is_empty() {
-            continue;
-        }
-        let Some(writer) = v.peer.rtc.writer(mid) else { continue };
-        // High profile when the browser offers it, for the sharper picture.
-        let Some(pt) = writer
-            .payload_params()
-            .filter(|p| p.spec().codec == Codec::H264)
-            .max_by_key(|p| p.spec().format.profile_level_id.map(|id| id >> 16))
-            .map(|p| p.pt())
-        else {
-            eprintln!("the browser didn't offer H.264");
-            viewer = None;
-            continue;
-        };
-        let rtp = (captured - start).as_micros() as u64 * 9 / 100;
-        if let Err(e) = writer.write(pt, captured, MediaTime::from_90khz(rtp), data) {
-            eprintln!("send failed: {e}");
-        }
-        let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
     }
 }

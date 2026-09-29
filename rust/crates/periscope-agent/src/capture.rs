@@ -46,6 +46,8 @@ pub struct Frame {
 pub struct Latest {
     slot: Mutex<Option<Frame>>,
     ready: Condvar,
+    /// Frames PipeWire delivered since last asked, for the log.
+    delivered: std::sync::atomic::AtomicU32,
 }
 
 /// The pointer's image, which comes as metadata beside the frames (from
@@ -69,7 +71,13 @@ impl Latest {
 
     fn put(&self, frame: Frame) {
         *self.slot.lock().unwrap() = Some(frame);
+        self.delivered.fetch_add(1, Ordering::Relaxed);
         self.ready.notify_one();
+    }
+
+    /// Frames delivered since the last call.
+    pub fn take_delivered(&self) -> u32 {
+        self.delivered.swap(0, Ordering::Relaxed)
     }
 }
 
