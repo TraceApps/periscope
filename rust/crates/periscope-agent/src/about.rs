@@ -62,20 +62,40 @@ fn uname() -> Option<(String, String, String, String)> {
 fn desktop() -> Option<String> {
     let current = std::env::var("XDG_CURRENT_DESKTOP").ok()?;
     let first = current.split(':').next().unwrap_or(&current).to_owned();
-    let version = |cmd: &str| -> Option<String> {
-        let out = run(cmd, &["--version"])?;
-        out.split_whitespace().last().map(str::to_owned)
+    // The running shell says at once over D-Bus; its command takes seconds.
+    let version = |cmd: &str, bus: (&str, &str, &str, &str)| -> Option<String> {
+        dbus_string(bus).or_else(|| {
+            let out = run(cmd, &["--version"])?;
+            out.split_whitespace().last().map(str::to_owned)
+        })
     };
     Some(match first.as_str() {
-        "KDE" => match version("plasmashell") {
+        "KDE" => match version(
+            "plasmashell",
+            ("org.kde.plasmashell", "/MainApplication", "org.qtproject.Qt.QCoreApplication", "applicationVersion"),
+        ) {
             Some(v) => format!("KDE Plasma {v}"),
             None => "KDE Plasma".to_owned(),
         },
-        "GNOME" => match version("gnome-shell") {
+        "GNOME" => match version(
+            "gnome-shell",
+            ("org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell", "ShellVersion"),
+        ) {
             Some(v) => format!("GNOME {v}"),
             None => "GNOME".to_owned(),
         },
         other => other.to_owned(),
+    })
+}
+
+/// A string property on the session bus: (service, path, interface, name).
+fn dbus_string((service, path, interface, name): (&str, &str, &str, &str)) -> Option<String> {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+    runtime.block_on(async {
+        let conn = zbus::Connection::session().await.ok()?;
+        let proxy = zbus::Proxy::new(&conn, service, path, interface).await.ok()?;
+        let get = proxy.get_property::<String>(name);
+        tokio::time::timeout(Duration::from_millis(500), get).await.ok()?.ok()
     })
 }
 
@@ -94,6 +114,7 @@ fn run(cmd: &str, args: &[&str]) -> Option<String> {
         }
         if std::time::Instant::now() > deadline {
             let _ = child.kill();
+            let _ = child.wait();
             return None;
         }
         std::thread::sleep(Duration::from_millis(20));

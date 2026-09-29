@@ -1,0 +1,185 @@
+//! The agent's settings, as a page in the browser on this computer only:
+//! who's connected, the paired devices, and the ways in (see
+//! crate::access). Opened from the tray icon.
+//!
+//! Only this computer gets it: the request must come from the loopback
+//! address and name it as its host (so another site in the browser can't
+//! reach it through a name of its own), and every change carries a token
+//! that only the page has (so another page can't make one).
+
+use std::io::Read as _;
+use std::sync::{Arc, Mutex};
+
+use periscope_stream::wire::About;
+use serde_json::json;
+
+use crate::access::{Access, ONE_TIME_FOR, now};
+
+const PAGE: &str = include_str!("settings.html");
+
+/// What the page shows beside what's kept: who's connected now.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Status {
+    /// The device watching, by name.
+    pub viewer: Option<String>,
+    /// Whether the screen is taken (the desktop shows it's being shared).
+    pub screen: bool,
+}
+
+pub struct Settings {
+    token: String,
+    port: u16,
+    pub status: Arc<Mutex<Status>>,
+    about: About,
+    fingerprint: String,
+}
+
+type Response = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
+
+impl Settings {
+    pub fn new(port: u16, about: About, fingerprint: String) -> Self {
+        let mut bytes = [0u8; 24];
+        getrandom::getrandom(&mut bytes).expect("the system has no randomness");
+        Self {
+            token: bytes.iter().map(|b| format!("{b:02x}")).collect(),
+            port,
+            status: Arc::default(),
+            about,
+            fingerprint,
+        }
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://127.0.0.1:{}/settings", self.port)
+    }
+
+    /// The page's answer to [req], or None when it isn't the page's.
+    pub fn handle(&self, req: &mut tiny_http::Request) -> Option<Response> {
+        let url = req.url().to_owned();
+        if url != "/settings" && !url.starts_with("/api/") {
+            return None;
+        }
+        if !self.local(req) {
+            return Some(text(403, "Only on this computer."));
+        }
+        if url == "/settings" {
+            let page = PAGE.replace("{{TOKEN}}", &self.token);
+            return Some(
+                tiny_http::Response::from_data(page.into_bytes())
+                    .with_header(header("Content-Type", "text/html; charset=utf-8"))
+                    .with_header(header("Cache-Control", "no-store")),
+            );
+        }
+        let token_ok = req
+            .headers()
+            .iter()
+            .any(|h| h.field.equiv("X-Periscope-Token") && h.value.as_str() == self.token);
+        if !token_ok {
+            return Some(text(403, "Open the settings from the agent's tray icon."));
+        }
+        let mut body = String::new();
+        let _ = req.as_reader().take(4096).read_to_string(&mut body);
+        let mut access = Access::load();
+        let changed = match (req.method(), url.as_str()) {
+            (tiny_http::Method::Get, "/api/state") => false,
+            (tiny_http::Method::Post, "/api/ask-every-time") => {
+                access.ask_every_time = body.trim() == "on";
+                true
+            }
+            (tiny_http::Method::Post, "/api/password") => {
+                if body.chars().count() < 8 {
+                    return Some(text(400, "A password needs at least 8 characters."));
+                }
+                if access.set_password(Some(&body)).is_err() {
+                    return Some(text(500, "The password couldn't be kept."));
+                }
+                true
+            }
+            (tiny_http::Method::Delete, "/api/password") => {
+                let _ = access.set_password(None);
+                true
+            }
+            (tiny_http::Method::Post, "/api/code") => {
+                access.new_one_time();
+                true
+            }
+            (tiny_http::Method::Delete, "/api/code") => {
+                access.one_time = None;
+                true
+            }
+            (tiny_http::Method::Post, "/api/unpair") => {
+                let before = access.devices.len();
+                access.devices.retain(|d| d.fingerprint != body.trim());
+                before != access.devices.len()
+            }
+            _ => return Some(text(404, "Not found")),
+        };
+        if changed && access.save().is_err() {
+            return Some(text(500, "The settings couldn't be kept."));
+        }
+        Some(self.state(&access))
+    }
+
+    /// Whether [req] comes from this computer, by an address of its own.
+    fn local(&self, req: &tiny_http::Request) -> bool {
+        let from_here = req.remote_addr().is_some_and(|a| a.ip().is_loopback());
+        let host = req
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv("Host"))
+            .map(|h| h.value.as_str().to_owned())
+            .unwrap_or_default();
+        let named_here = [
+            format!("127.0.0.1:{}", self.port),
+            format!("localhost:{}", self.port),
+            format!("[::1]:{}", self.port),
+        ]
+        .contains(&host);
+        from_here && named_here
+    }
+
+    fn state(&self, access: &Access) -> Response {
+        let status = self.status.lock().unwrap().clone();
+        let t = now();
+        let devices: Vec<_> = access
+            .devices
+            .iter()
+            .map(|d| {
+                json!({
+                    "fingerprint": d.fingerprint,
+                    "name": d.name,
+                    "paired": t.saturating_sub(d.paired),
+                    "lastSeen": t.saturating_sub(d.last_seen),
+                })
+            })
+            .collect();
+        let code = access.one_time_code().map(|c| {
+            let until = access.one_time.as_ref().map_or(0, |(_, u)| *u);
+            json!({ "code": c, "left": until.saturating_sub(t), "for": ONE_TIME_FOR.as_secs() })
+        });
+        let body = json!({
+            "viewer": status.viewer,
+            "screen": status.screen,
+            "devices": devices,
+            "askEveryTime": access.ask_every_time,
+            "password": access.password.is_some(),
+            "code": code,
+            "about": self.about,
+            "fingerprint": self.fingerprint,
+            "version": env!("CARGO_PKG_VERSION"),
+        });
+        tiny_http::Response::from_data(body.to_string().into_bytes())
+            .with_header(header("Content-Type", "application/json"))
+            .with_header(header("Cache-Control", "no-store"))
+    }
+}
+
+fn header(name: &str, value: &str) -> tiny_http::Header {
+    tiny_http::Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("a valid header")
+}
+
+fn text(status: u16, message: &str) -> Response {
+    tiny_http::Response::from_data(message.as_bytes().to_vec())
+        .with_status_code(status)
+        .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+}

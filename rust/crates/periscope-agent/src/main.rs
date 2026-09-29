@@ -13,6 +13,8 @@ mod encode;
 mod gpu;
 mod joining;
 mod serve;
+mod settings;
+mod tray;
 mod va;
 
 use std::sync::{Arc, Mutex};
@@ -28,11 +30,26 @@ fn main() -> Result<()> {
     str0m::crypto::from_feature_flags().install_process_default();
     let args: Vec<String> = std::env::args().collect();
     match args.get(1).map(String::as_str) {
-        Some("bench-encode") | None => {
+        None | Some("help" | "--help" | "-h") => println!(
+            "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
+             periscope-agent install           run always, starting with the desktop session\n\
+             periscope-agent uninstall         stop, and don't start again\n\
+             periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
+             periscope-agent devices           the paired devices\n\
+             periscope-agent unpair N          unpair one, by its number in that list\n\
+             periscope-agent password [--clear]  set (or remove) the password\n\
+             periscope-agent code              a one-time code, for one connection\n\
+             periscope-agent ask-every-time on|off\n\n\
+             Settings, with all of these: the tray icon, or http://127.0.0.1:8740/settings"
+        ),
+        Some("bench-encode") => {
             for (w, h) in [(1920, 1080), (2560, 1440), (3840, 1080)] {
                 bench_encode(w, h, 300)?;
             }
         }
+        // Always on: a user service, started with the desktop session.
+        Some("install") => install()?,
+        Some("uninstall") => uninstall()?,
         // Who may connect: see access.rs.
         Some("password") => {
             let mut access = access::Access::load();
@@ -356,4 +373,74 @@ fn read_secret(prompt: &str) -> Result<String> {
     }
     read?;
     Ok(line.trim_end_matches(['\r', '\n']).to_owned())
+}
+
+const UNIT: &str = "periscope-agent.service";
+
+fn home() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+fn systemctl(args: &[&str]) -> Result<()> {
+    let status = std::process::Command::new("systemctl").arg("--user").args(args).status()?;
+    anyhow::ensure!(status.success(), "systemctl --user {} failed", args.join(" "));
+    Ok(())
+}
+
+/// Copies this program to ~/.local/bin and runs it as a user service that
+/// starts with the desktop session and comes back if it stops by mistake.
+/// Run again after an update: it replaces the copy and restarts.
+fn install() -> Result<()> {
+    let bin_dir = home().join(".local/bin");
+    let bin = bin_dir.join("periscope-agent");
+    std::fs::create_dir_all(&bin_dir)?;
+    let me = std::env::current_exe()?;
+    if me.canonicalize().ok() != bin.canonicalize().ok() {
+        // Beside it first, then in place: a running copy can be replaced
+        // that way, where writing over it can't.
+        let tmp = bin.with_extension("new");
+        std::fs::copy(&me, &tmp)?;
+        std::fs::rename(&tmp, &bin)?;
+    }
+    let unit_dir = home().join(".config/systemd/user");
+    std::fs::create_dir_all(&unit_dir)?;
+    std::fs::write(
+        unit_dir.join(UNIT),
+        "[Unit]\n\
+         Description=Periscope Agent (remote access to this computer)\n\
+         PartOf=graphical-session.target\n\
+         After=graphical-session.target\n\
+         \n\
+         [Service]\n\
+         ExecStart=%h/.local/bin/periscope-agent serve\n\
+         # AGENT_DEBUG=1 here logs each second's numbers to the journal.\n\
+         EnvironmentFile=-%h/.config/periscope-agent/environment\n\
+         Restart=on-failure\n\
+         RestartSec=3\n\
+         \n\
+         [Install]\n\
+         WantedBy=graphical-session.target\n",
+    )?;
+    systemctl(&["daemon-reload"])?;
+    systemctl(&["enable", UNIT])?;
+    systemctl(&["restart", UNIT])?;
+    println!(
+        "Periscope Agent runs now, and starts with every desktop session.\n\
+         Settings: its tray icon, or http://127.0.0.1:8740/settings\n\
+         Log: journalctl --user -u periscope-agent"
+    );
+    Ok(())
+}
+
+fn uninstall() -> Result<()> {
+    let _ = systemctl(&["disable", "--now", UNIT]);
+    let _ = std::fs::remove_file(home().join(".config/systemd/user").join(UNIT));
+    let _ = systemctl(&["daemon-reload"]);
+    let _ = std::fs::remove_file(home().join(".local/bin/periscope-agent"));
+    println!(
+        "Periscope Agent is off and won't start again. Its paired devices and \
+         settings stay in {}, for next time.",
+        access::dir().display()
+    );
+    Ok(())
 }

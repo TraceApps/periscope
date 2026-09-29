@@ -55,6 +55,8 @@ pub struct Joining {
     since: Instant,
     /// Turned away: gone once it has had a moment to hear so.
     leaving: Option<Instant>,
+    /// What the device calls itself, once it says.
+    name: Option<String>,
 }
 
 pub enum Step {
@@ -74,6 +76,7 @@ impl Joining {
             tries: 0,
             since: Instant::now(),
             leaving: None,
+            name: None,
         }
     }
 
@@ -117,6 +120,15 @@ impl Joining {
         });
         self.say(&Hello::Enter);
         None
+    }
+
+    /// Who it is: its paired name, or the one it gave.
+    pub fn who(&self) -> String {
+        Access::load()
+            .device(&self.fingerprint)
+            .map(|d| d.name.clone())
+            .or_else(|| self.name.clone())
+            .unwrap_or_else(|| "A device".to_owned())
     }
 
     fn turn_away(&mut self, why: &str) {
@@ -216,6 +228,11 @@ impl Joining {
     fn answer(&mut self, ev: InputEvent, approvals: Option<&Approvals>) -> Option<Step> {
         if self.leaving.is_some() {
             return None;
+        }
+        if let InputEvent::Pair(name) | InputEvent::Once(name) | InputEvent::Password { name, .. } = &ev
+            && !name.is_empty()
+        {
+            self.name = Some(name.clone());
         }
         match ev {
             InputEvent::Pair(name) => self.start_pairing(name, approvals),

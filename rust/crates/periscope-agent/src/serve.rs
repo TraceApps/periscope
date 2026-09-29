@@ -17,7 +17,7 @@ use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
 use crate::joining::{Joining, Step};
-use crate::{about, access, approve, audio, clipboard};
+use crate::{about, access, approve, audio, clipboard, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
 use periscope_stream::wire::{self as input, InputEvent};
@@ -42,13 +42,17 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     // This computer's own certificate, kept, so paired devices know it.
     let identity = access::identity()?;
     eprintln!("this computer is {}", identity.fingerprint());
+    let about = about::about();
+    let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint()));
+    let status = settings.status.clone();
     let (tx, rx) = channel();
     let http_ip = ip.clone();
     let http_identity = identity.clone();
+    let http_settings = settings.clone();
     std::thread::Builder::new()
         .name("http".into())
         .spawn(move || {
-            if let Err(e) = http(port, &http_ip, tx, &http_identity) {
+            if let Err(e) = http(port, &http_ip, tx, &http_identity, &http_settings) {
                 eprintln!("web server stopped: {e:#}");
             }
         })?;
@@ -64,19 +68,31 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let approvals = approve::Approvals::start()
         .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
         .ok();
-    let about = about::about();
+    tray::start(status.clone(), settings.url(), approvals.clone());
+    eprintln!("settings: {}", settings.url());
     eprintln!(
         "this is {} on {}",
         about.name.as_deref().unwrap_or("?"),
         about.gpu.as_deref().unwrap_or("no graphics card found")
     );
-    stream(pattern, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about)
+    stream(pattern, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about, status)
 }
 
-fn http(port: u16, ip: &str, viewers: Sender<Arrival>, identity: &Identity) -> Result<()> {
+fn http(
+    port: u16,
+    ip: &str,
+    viewers: Sender<Arrival>,
+    identity: &Identity,
+    settings: &settings::Settings,
+) -> Result<()> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
     for mut req in server.incoming_requests() {
+        // The settings page, for this computer only.
+        if let Some(response) = settings.handle(&mut req) {
+            let _ = req.respond(response);
+            continue;
+        }
         let response = match (req.method(), req.url()) {
             (tiny_http::Method::Get, "/") => tiny_http::Response::from_string(PAGE)
                 .with_header(
@@ -495,6 +511,7 @@ fn stream(
     me: String,
     approvals: Option<approve::Approvals>,
     about: input::About,
+    status: Arc<Mutex<settings::Status>>,
 ) -> Result<()> {
     // A viewer being let in, beside the one watching (see crate::joining).
     let mut joining: Option<Joining> = None;
@@ -550,7 +567,12 @@ fn stream(
                     if viewer.is_some() {
                         eprintln!("the viewer before gives way");
                     }
-                    viewer = joining.take().map(|j| j.viewer);
+                    let j = joining.take();
+                    *status.lock().unwrap() = settings::Status {
+                        viewer: j.as_ref().map(Joining::who),
+                        screen: true,
+                    };
+                    viewer = j.map(|j| j.viewer);
                 }
             }
         }
@@ -566,8 +588,10 @@ fn stream(
                 Some(cap) => {
                     *cap.view.lock().unwrap() = view;
                     source.next(cap, view, wait, false);
+                    status.lock().unwrap().viewer = None;
                     if idle_since.get_or_insert_with(Instant::now).elapsed() > LET_GO_AFTER {
                         eprintln!("letting the screen go: nobody's watching");
+                        status.lock().unwrap().screen = false;
                         slot = None;
                         input = None;
                         source = Source::default();

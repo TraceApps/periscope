@@ -21,6 +21,7 @@ struct Question {
 }
 
 /// Where questions go; each is answered on its own receiver.
+#[derive(Clone)]
 pub struct Approvals {
     questions: tokio::sync::mpsc::UnboundedSender<Question>,
 }
