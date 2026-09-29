@@ -7,11 +7,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use periscope_core::{AuthMode, ConnectionConfig, Credentials, Effects, FrameSink, Quality};
 use periscope_stream::{StreamUpdate, run_session};
 
-struct Count(AtomicUsize);
+struct Count(AtomicUsize, std::sync::Mutex<(u16, u16, Vec<u8>)>);
 
 impl FrameSink for Count {
     fn resize(&self, _: u16, _: u16) {}
-    fn blit(&self, _: u16, _: u16, _: u16, _: u16, _: &[u8]) {}
+    fn blit(&self, _: u16, _: u16, w: u16, h: u16, data: &[u8]) {
+        // The last whole picture, for DUMP.
+        *self.1.lock().unwrap() = (w, h, data.to_vec());
+    }
     fn copy_rect(&self, _: u16, _: u16, _: u16, _: u16, _: u16, _: u16) {}
     fn commit(&self) {
         self.0.fetch_add(1, Ordering::Relaxed);
@@ -45,7 +48,7 @@ fn connects_to_a_running_agent() {
         effects: Effects::default(),
         monitors: Vec::new(),
     };
-    let frames = Arc::new(Count(AtomicUsize::new(0)));
+    let frames = Arc::new(Count(AtomicUsize::new(0), Default::default()));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
     // Monitor 1 after a couple of seconds, then all of them again.
@@ -77,4 +80,13 @@ fn connects_to_a_running_agent() {
         false,
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));
+    // DUMP=path.ppm keeps the last picture, to look at.
+    if let Ok(path) = std::env::var("DUMP") {
+        let (w, h, rgba) = &*frames.1.lock().unwrap();
+        let mut ppm = format!("P6 {w} {h} 255\n").into_bytes();
+        for px in rgba.chunks_exact(4) {
+            ppm.extend_from_slice(&px[..3]);
+        }
+        std::fs::write(path, ppm).unwrap();
+    }
 }

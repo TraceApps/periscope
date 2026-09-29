@@ -5,7 +5,9 @@
 mod capture;
 mod decode;
 mod encode;
+mod gpu;
 mod serve;
+mod va;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -165,7 +167,12 @@ fn bench_stream(
                 if f.width != width || f.height != height {
                     continue;
                 }
-                let out = enc.encode_bgra_strided(&f.data, f.stride, frame as i64, keyframe)?;
+                let out = match &f.gpu {
+                    Some(placed) => {
+                        enc.encode_placed(placed, (f.width, f.height), frame as i64, keyframe)?
+                    }
+                    None => enc.encode_bgra_strided(&f.data, f.stride, frame as i64, keyframe)?,
+                };
                 (f.captured, out)
             } else {
                 encode::test_pattern(&mut bgra, width, height, frame);

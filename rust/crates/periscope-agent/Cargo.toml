@@ -13,7 +13,10 @@ periscope-stream = { path = "../periscope-stream" }
 ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
 ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast", "remote_desktop"] }
-pipewire = "0.10"
+pipewire = { version = "0.10", features = ["v0_3_65"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }
+
+[build-dependencies]
+bindgen = "0.72"

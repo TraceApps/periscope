@@ -1,0 +1,344 @@
+//! The GPU path: a screen's frames stay in GPU memory from the compositor
+//! to the encoder. The compositor hands over each frame as a DMA-BUF, which
+//! is imported as a VAAPI surface; the GPU's video processor converts it to
+//! the encoder's NV12 (and scales it, or places it beside other monitors);
+//! the encoder takes that surface as it is. Nothing is copied through the
+//! CPU, which is what lets KDE deliver 60 frames a second (its copy into
+//! shared memory tops out near 50) and takes the colour conversion off the
+//! processor.
+
+use std::ffi::CString;
+use std::ptr;
+use std::sync::{Arc, OnceLock};
+
+use anyhow::{Result, bail};
+use ffmpeg_next::ffi::*;
+
+use crate::va;
+
+/// The GPU, shared by capture and the encoder: surfaces are only valid on
+/// the display they were made on.
+pub struct Gpu {
+    /// FFmpeg's VAAPI device, for the encoder and surface pools.
+    pub device: *mut AVBufferRef,
+    display: va::VADisplay,
+    /// The video processor's configuration.
+    vpp_config: va::VAConfigID,
+}
+
+// libva displays are thread-safe; contexts are made per thread (see Vpp).
+unsafe impl Send for Gpu {}
+unsafe impl Sync for Gpu {}
+
+static GPU: OnceLock<Option<Gpu>> = OnceLock::new();
+
+/// The GPU, opened on first use; None where it can't do this path.
+pub fn gpu() -> Option<&'static Gpu> {
+    GPU.get_or_init(|| match Gpu::open() {
+        Ok(g) => Some(g),
+        Err(e) => {
+            eprintln!("no GPU path: {e:#}");
+            None
+        }
+    })
+    .as_ref()
+}
+
+fn va_check(status: va::VAStatus, what: &str) -> Result<()> {
+    if status as u32 != va::VA_STATUS_SUCCESS {
+        let msg = unsafe { std::ffi::CStr::from_ptr(va::vaErrorStr(status)) };
+        bail!("{what}: {}", msg.to_string_lossy());
+    }
+    Ok(())
+}
+
+impl Gpu {
+    fn open() -> Result<Self> {
+        unsafe {
+            let mut device = ptr::null_mut();
+            let node = CString::new("/dev/dri/renderD128")?;
+            if av_hwdevice_ctx_create(
+                &mut device,
+                AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
+                node.as_ptr(),
+                ptr::null_mut(),
+                0,
+            ) < 0
+            {
+                bail!("no VAAPI device");
+            }
+            let hw = (*device).data as *mut AVHWDeviceContext;
+            let va_ctx = (*hw).hwctx as *mut AVVAAPIDeviceContext;
+            let display = (*va_ctx).display as va::VADisplay;
+            let mut vpp_config = 0;
+            va_check(
+                va::vaCreateConfig(
+                    display,
+                    va::VAProfile_VAProfileNone,
+                    va::VAEntrypoint_VAEntrypointVideoProc,
+                    ptr::null_mut(),
+                    0,
+                    &mut vpp_config,
+                ),
+                "no video processor",
+            )?;
+            Ok(Self {
+                device,
+                display,
+                vpp_config,
+            })
+        }
+    }
+
+    /// Imports a compositor's BGRx frame (a DMA-BUF) as a surface. The
+    /// caller destroys it with [release].
+    pub fn import_bgrx(
+        &self,
+        fd: i32,
+        width: u32,
+        height: u32,
+        stride: u32,
+        offset: u32,
+        modifier: u64,
+    ) -> Result<va::VASurfaceID> {
+        unsafe {
+            let mut desc = va::VADRMPRIMESurfaceDescriptor {
+                fourcc: va::VA_FOURCC_BGRX,
+                width,
+                height,
+                num_objects: 1,
+                num_layers: 1,
+                ..Default::default()
+            };
+            desc.objects[0].fd = fd;
+            desc.objects[0].size = offset + stride * height;
+            desc.objects[0].drm_format_modifier = modifier;
+            // DRM_FORMAT_XRGB8888, which is BGRx in memory.
+            desc.layers[0].drm_format = u32::from_le_bytes(*b"XR24");
+            desc.layers[0].num_planes = 1;
+            desc.layers[0].object_index[0] = 0;
+            desc.layers[0].offset[0] = offset;
+            desc.layers[0].pitch[0] = stride;
+
+            let mut attribs = [va::VASurfaceAttrib::default(), va::VASurfaceAttrib::default()];
+            attribs[0].type_ = va::VASurfaceAttribType_VASurfaceAttribMemoryType;
+            attribs[0].flags = va::VA_SURFACE_ATTRIB_SETTABLE;
+            attribs[0].value.type_ = va::VAGenericValueType_VAGenericValueTypeInteger;
+            attribs[0].value.value.i = va::VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2 as i32;
+            attribs[1].type_ = va::VASurfaceAttribType_VASurfaceAttribExternalBufferDescriptor;
+            attribs[1].flags = va::VA_SURFACE_ATTRIB_SETTABLE;
+            attribs[1].value.type_ = va::VAGenericValueType_VAGenericValueTypePointer;
+            attribs[1].value.value.p = &mut desc as *mut _ as *mut std::ffi::c_void;
+
+            let mut surface = 0;
+            va_check(
+                va::vaCreateSurfaces(
+                    self.display,
+                    va::VA_RT_FORMAT_RGB32,
+                    width,
+                    height,
+                    &mut surface,
+                    1,
+                    attribs.as_mut_ptr(),
+                    2,
+                ),
+                "couldn't import the screen's buffer",
+            )?;
+            Ok(surface)
+        }
+    }
+
+    pub fn release(&self, surface: va::VASurfaceID) {
+        let mut s = surface;
+        unsafe {
+            va::vaDestroySurfaces(self.display, &mut s, 1);
+        }
+    }
+
+    /// Waits for the GPU to finish with [surface].
+    pub fn sync(&self, surface: va::VASurfaceID) -> Result<()> {
+        unsafe { va_check(va::vaSyncSurface(self.display, surface), "GPU sync") }
+    }
+}
+
+/// A place on a surface, in its pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+}
+
+/// The video processor, for one thread: converts, scales and places.
+pub struct Vpp {
+    gpu: &'static Gpu,
+    ctx: va::VAContextID,
+}
+
+impl Vpp {
+    pub fn new(gpu: &'static Gpu) -> Result<Self> {
+        let mut ctx = 0;
+        unsafe {
+            va_check(
+                va::vaCreateContext(
+                    gpu.display,
+                    gpu.vpp_config,
+                    3840,
+                    2160,
+                    va::VA_PROGRESSIVE as i32,
+                    ptr::null_mut(),
+                    0,
+                    &mut ctx,
+                ),
+                "no video processor context",
+            )?;
+        }
+        Ok(Self { gpu, ctx })
+    }
+
+    /// Draws [src] (all of it, [src_size]) into [dst] at [to], converting
+    /// and scaling as needed.
+    pub fn blit(
+        &self,
+        src: va::VASurfaceID,
+        src_size: (u32, u32),
+        dst: va::VASurfaceID,
+        to: Rect,
+    ) -> Result<()> {
+        let from = va::VARectangle {
+            x: 0,
+            y: 0,
+            width: src_size.0 as u16,
+            height: src_size.1 as u16,
+        };
+        let out = va::VARectangle {
+            x: to.x as i16,
+            y: to.y as i16,
+            width: to.w as u16,
+            height: to.h as u16,
+        };
+        let param = va::VAProcPipelineParameterBuffer {
+            surface: src,
+            surface_region: &from,
+            output_region: &out,
+            output_background_color: 0xff00_0000,
+            ..Default::default()
+        };
+        let display = self.gpu.display;
+        unsafe {
+            let mut buffer = 0;
+            va_check(
+                va::vaCreateBuffer(
+                    display,
+                    self.ctx,
+                    va::VABufferType_VAProcPipelineParameterBufferType,
+                    std::mem::size_of::<va::VAProcPipelineParameterBuffer>() as u32,
+                    1,
+                    &param as *const _ as *mut std::ffi::c_void,
+                    &mut buffer,
+                ),
+                "video processor buffer",
+            )?;
+            let result = va_check(va::vaBeginPicture(display, self.ctx, dst), "begin")
+                .and_then(|()| {
+                    va_check(va::vaRenderPicture(display, self.ctx, &mut buffer, 1), "render")
+                })
+                .and_then(|()| va_check(va::vaEndPicture(display, self.ctx), "end"));
+            va::vaDestroyBuffer(display, buffer);
+            result
+        }
+    }
+}
+
+impl Drop for Vpp {
+    fn drop(&mut self) {
+        unsafe {
+            va::vaDestroyContext(self.gpu.display, self.ctx);
+        }
+    }
+}
+
+/// A pool of NV12 surfaces of one size, from FFmpeg, so the encoder can
+/// take them as its own.
+pub struct Pool {
+    frames: *mut AVBufferRef,
+    pub width: u32,
+    pub height: u32,
+}
+
+unsafe impl Send for Pool {}
+
+impl Pool {
+    pub fn new(gpu: &Gpu, width: u32, height: u32) -> Result<Self> {
+        unsafe {
+            let frames = av_hwframe_ctx_alloc(gpu.device);
+            let ctx = (*frames).data as *mut AVHWFramesContext;
+            (*ctx).format = AVPixelFormat::AV_PIX_FMT_VAAPI;
+            (*ctx).sw_format = AVPixelFormat::AV_PIX_FMT_NV12;
+            (*ctx).width = width as i32;
+            (*ctx).height = height as i32;
+            // Grown as needed: frames are held by the latest slot, a view's
+            // monitors and the encoder at once.
+            (*ctx).initial_pool_size = 0;
+            if av_hwframe_ctx_init(frames) < 0 {
+                let mut f = frames;
+                av_buffer_unref(&mut f);
+                bail!("no surface pool for {width}x{height}");
+            }
+            Ok(Self {
+                frames,
+                width,
+                height,
+            })
+        }
+    }
+
+    pub fn get(&self) -> Result<GpuFrame> {
+        unsafe {
+            let frame = av_frame_alloc();
+            if av_hwframe_get_buffer(self.frames, frame, 0) < 0 {
+                let mut f = frame;
+                av_frame_free(&mut f);
+                bail!("out of surfaces");
+            }
+            Ok(GpuFrame(frame))
+        }
+    }
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        unsafe {
+            av_buffer_unref(&mut self.frames);
+        }
+    }
+}
+
+/// An NV12 surface from a [Pool]; back to the pool when dropped.
+pub struct GpuFrame(*mut AVFrame);
+
+unsafe impl Send for GpuFrame {}
+unsafe impl Sync for GpuFrame {}
+
+impl GpuFrame {
+    pub fn surface(&self) -> va::VASurfaceID {
+        unsafe { (*self.0).data[3] as usize as va::VASurfaceID }
+    }
+}
+
+impl Drop for GpuFrame {
+    fn drop(&mut self) {
+        unsafe {
+            av_frame_free(&mut self.0);
+        }
+    }
+}
+
+/// A monitor's frame placed in the picture being sent.
+#[derive(Clone)]
+pub struct Placed {
+    pub frame: Arc<GpuFrame>,
+    pub size: (u32, u32),
+    pub at: (u32, u32),
+}

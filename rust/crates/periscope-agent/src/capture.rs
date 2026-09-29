@@ -30,14 +30,93 @@ use periscope_stream::wire::InputEvent;
 use pipewire as pw;
 use pw::spa;
 
-/// One captured frame: BGRx, [stride] bytes a row.
+/// One captured frame: BGRx, [stride] bytes a row, or on the GPU.
 pub struct Frame {
+    /// The pixels, when they came through shared memory; empty for [gpu].
     pub data: Vec<u8>,
     pub width: u32,
     pub height: u32,
     pub stride: i32,
     /// When PipeWire handed it over.
     pub captured: Instant,
+    /// The picture as GPU surfaces (already NV12), each placed within
+    /// [width] × [height]: one for a monitor, several for every monitor at
+    /// once. None when the frame came through shared memory.
+    pub gpu: Option<Vec<crate::gpu::Placed>>,
+}
+
+/// A capture's GPU side, on the PipeWire thread: the video processor, the
+/// surfaces frames are converted into, and the compositor's buffers as
+/// imported (it reuses a few, so each is imported once).
+struct GpuCapture {
+    gpu: &'static crate::gpu::Gpu,
+    vpp: crate::gpu::Vpp,
+    pool: Option<crate::gpu::Pool>,
+    imports: std::collections::HashMap<(i64, u32, u32), crate::va::VASurfaceID>,
+}
+
+impl GpuCapture {
+    fn new(gpu: &'static crate::gpu::Gpu) -> Result<Self> {
+        Ok(Self {
+            gpu,
+            vpp: crate::gpu::Vpp::new(gpu)?,
+            pool: None,
+            imports: Default::default(),
+        })
+    }
+
+    /// Converts the compositor's buffer to an NV12 surface of our own, and
+    /// waits for the GPU, so the buffer can go back at once.
+    fn frame(
+        &mut self,
+        fd: i64,
+        size: (u32, u32),
+        stride: u32,
+        offset: u32,
+        modifier: u64,
+    ) -> Result<crate::gpu::GpuFrame> {
+        let key = (fd, offset, stride);
+        let src = match self.imports.get(&key) {
+            Some(s) => *s,
+            None => {
+                let s = self
+                    .gpu
+                    .import_bgrx(fd as i32, size.0, size.1, stride, offset, modifier)?;
+                self.imports.insert(key, s);
+                s
+            }
+        };
+        if self.pool.as_ref().is_none_or(|p| (p.width, p.height) != size) {
+            self.pool = Some(crate::gpu::Pool::new(self.gpu, size.0, size.1)?);
+        }
+        let dst = self.pool.as_ref().unwrap().get()?;
+        self.vpp.blit(
+            src,
+            size,
+            dst.surface(),
+            crate::gpu::Rect {
+                x: 0,
+                y: 0,
+                w: size.0,
+                h: size.1,
+            },
+        )?;
+        self.gpu.sync(dst.surface())?;
+        Ok(dst)
+    }
+
+    /// The compositor's buffers changed: forget the imports.
+    fn forget(&mut self) {
+        for (_, s) in self.imports.drain() {
+            self.gpu.release(s);
+        }
+    }
+}
+
+impl Drop for GpuCapture {
+    fn drop(&mut self) {
+        self.forget();
+    }
 }
 
 /// A monitor's newest frame, replaced as new ones come: the encoder always
@@ -73,6 +152,11 @@ impl Latest {
         *self.slot.lock().unwrap() = Some(frame);
         self.delivered.fetch_add(1, Ordering::Relaxed);
         self.ready.notify_one();
+    }
+
+    /// A frame that came as a GPU buffer, counted but not yet used.
+    fn count_only(&self) {
+        self.delivered.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Frames delivered since the last call.
@@ -492,6 +576,7 @@ struct StreamState {
     format: spa::param::video::VideoInfoRaw,
     sink: Arc<Latest>,
     cursor: Arc<CursorSlot>,
+    gpu: Option<GpuCapture>,
 }
 
 /// The Meta param that asks for cursor metadata big enough for a
@@ -514,6 +599,83 @@ fn cursor_meta_param() -> Option<Vec<u8>> {
                 key: spa::sys::SPA_PARAM_META_size,
                 flags: PropertyFlags::empty(),
                 value: Value::Int(size as i32),
+            },
+        ],
+    };
+    spa::pod::serialize::PodSerializer::serialize(std::io::Cursor::new(Vec::new()), &Value::Object(object))
+        .ok()
+        .map(|(c, _)| c.into_inner())
+}
+
+/// Buffers of GPU memory (DMA-BUFs), for a format with a modifier.
+fn dmabuf_buffers_param() -> Option<Vec<u8>> {
+    use spa::pod::{Object, Property, PropertyFlags, Value};
+    let object = Object {
+        type_: spa::sys::SPA_TYPE_OBJECT_ParamBuffers,
+        id: spa::sys::SPA_PARAM_Buffers,
+        properties: vec![Property {
+            key: spa::sys::SPA_PARAM_BUFFERS_dataType,
+            flags: PropertyFlags::empty(),
+            value: Value::Int(1 << spa::sys::SPA_DATA_DmaBuf),
+        }],
+    };
+    spa::pod::serialize::PodSerializer::serialize(std::io::Cursor::new(Vec::new()), &Value::Object(object))
+        .ok()
+        .map(|(c, _)| c.into_inner())
+}
+
+/// The format asking for GPU buffers in the plain (linear) layout, which
+/// VAAPI can take straight in: BGRx with a modifier.
+fn dmabuf_format_param() -> Option<Vec<u8>> {
+    use spa::pod::{ChoiceValue, Object, Property, PropertyFlags, Value};
+    use spa::utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Id, Rectangle};
+    let object = Object {
+        type_: spa::sys::SPA_TYPE_OBJECT_Format,
+        id: spa::sys::SPA_PARAM_EnumFormat,
+        properties: vec![
+            Property {
+                key: spa::sys::SPA_FORMAT_mediaType,
+                flags: PropertyFlags::empty(),
+                value: Value::Id(Id(spa::sys::SPA_MEDIA_TYPE_video)),
+            },
+            Property {
+                key: spa::sys::SPA_FORMAT_mediaSubtype,
+                flags: PropertyFlags::empty(),
+                value: Value::Id(Id(spa::sys::SPA_MEDIA_SUBTYPE_raw)),
+            },
+            Property {
+                key: spa::sys::SPA_FORMAT_VIDEO_format,
+                flags: PropertyFlags::empty(),
+                value: Value::Id(Id(spa::sys::SPA_VIDEO_FORMAT_BGRx)),
+            },
+            Property {
+                key: spa::sys::SPA_FORMAT_VIDEO_modifier,
+                flags: PropertyFlags::MANDATORY,
+                value: Value::Long(0),
+            },
+            Property {
+                key: spa::sys::SPA_FORMAT_VIDEO_size,
+                flags: PropertyFlags::empty(),
+                value: Value::Choice(ChoiceValue::Rectangle(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Range {
+                        default: Rectangle { width: 1920, height: 1080 },
+                        min: Rectangle { width: 1, height: 1 },
+                        max: Rectangle { width: 8192, height: 8192 },
+                    },
+                ))),
+            },
+            Property {
+                key: spa::sys::SPA_FORMAT_VIDEO_framerate,
+                flags: PropertyFlags::empty(),
+                value: Value::Choice(ChoiceValue::Fraction(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Range {
+                        default: Fraction { num: 60, denom: 1 },
+                        min: Fraction { num: 0, denom: 1 },
+                        max: Fraction { num: 240, denom: 1 },
+                    },
+                ))),
             },
         ],
     };
@@ -561,6 +723,7 @@ fn connect_stream<'c>(
         format: Default::default(),
         sink,
         cursor,
+        gpu: None,
     };
     let listener = stream
         .add_local_listener_with_user_data(state)
@@ -569,12 +732,31 @@ fn connect_stream<'c>(
             if id != spa::param::ParamType::Format.as_raw() {
                 return;
             }
-            // Ask for the pointer as metadata on each buffer.
-            if let Some(meta) = cursor_meta_param() {
-                let mut params = [spa::pod::Pod::from_bytes(&meta).unwrap()];
-                let _ = stream.update_params(&mut params);
+            let parsed = state.format.parse(param).is_ok();
+            // New buffers may come with the new format.
+            if let Some(g) = state.gpu.as_mut() {
+                g.forget();
             }
-            if state.format.parse(param).is_ok() {
+            let dmabuf = parsed
+                && state
+                    .format
+                    .flags()
+                    .contains(spa::param::video::VideoFlags::MODIFIER);
+            // Ask for the pointer as metadata on each buffer, and for GPU
+            // buffers when the format came with a modifier.
+            let meta = cursor_meta_param();
+            let buffers = dmabuf.then(dmabuf_buffers_param).flatten();
+            let pods: Vec<&spa::pod::Pod> = [meta.as_deref(), buffers.as_deref()]
+                .into_iter()
+                .flatten()
+                .filter_map(spa::pod::Pod::from_bytes)
+                .collect();
+            let mut params = pods;
+            let _ = stream.update_params(&mut params);
+            if dmabuf {
+                eprintln!("GPU buffers, modifier {:#x}", state.format.modifier());
+            }
+            if parsed {
                 let size = state.format.size();
                 eprintln!(
                     "capturing {}x{} {:?} at up to {}/{} fps",
@@ -596,6 +778,43 @@ fn connect_stream<'c>(
             }
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else { return };
+            if data.type_() == spa::buffer::DataType::DmaBuf {
+                let Some(gpu) = crate::gpu::gpu() else {
+                    state.sink.count_only();
+                    return;
+                };
+                if state.gpu.is_none() {
+                    match GpuCapture::new(gpu) {
+                        Ok(g) => state.gpu = Some(g),
+                        Err(e) => {
+                            eprintln!("no GPU capture: {e:#}");
+                            return;
+                        }
+                    }
+                }
+                let size = state.format.size();
+                let (w, h) = (size.width, size.height);
+                let chunk = data.chunk();
+                let (offset, stride) = (chunk.offset(), chunk.stride().unsigned_abs());
+                let fd = data.fd() as i64;
+                let modifier = state.format.modifier();
+                match state.gpu.as_mut().unwrap().frame(fd, (w, h), stride, offset, modifier) {
+                    Ok(frame) => state.sink.put(Frame {
+                        data: Vec::new(),
+                        width: w,
+                        height: h,
+                        stride: 0,
+                        captured: Instant::now(),
+                        gpu: Some(vec![crate::gpu::Placed {
+                            frame: Arc::new(frame),
+                            size: (w, h),
+                            at: (0, 0),
+                        }]),
+                    }),
+                    Err(e) => eprintln!("GPU frame failed: {e:#}"),
+                }
+                return;
+            }
             let chunk = data.chunk();
             let (offset, size, stride) = (
                 chunk.offset() as usize,
@@ -613,6 +832,7 @@ fn connect_stream<'c>(
                 height: size_info.height,
                 stride,
                 captured: Instant::now(),
+                gpu: None,
             });
         })
         .register()?;
@@ -674,7 +894,17 @@ fn connect_stream<'c>(
     .map_err(|e| anyhow::anyhow!("{e:?}"))?
     .0
     .into_inner();
-    let mut params = [spa::pod::Pod::from_bytes(&bytes).context("format")?];
+    // GPU buffers first, where this machine's GPU can take them (see
+    // crate::gpu), shared memory after. AGENT_NO_DMABUF=1 forces memory.
+    let gpu = (std::env::var_os("AGENT_NO_DMABUF").is_none() && crate::gpu::gpu().is_some())
+        .then(dmabuf_format_param)
+        .flatten();
+    let mut params: Vec<&spa::pod::Pod> = gpu
+        .as_deref()
+        .and_then(spa::pod::Pod::from_bytes)
+        .into_iter()
+        .collect();
+    params.push(spa::pod::Pod::from_bytes(&bytes).context("format")?);
     stream.connect(
         spa::utils::Direction::Input,
         Some(node),

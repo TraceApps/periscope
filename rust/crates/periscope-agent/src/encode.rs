@@ -32,6 +32,8 @@ pub struct Encoder {
     width: u32,
     /// What it encodes to: the input, or smaller to fit [MAX_OUTPUT].
     out: (u32, u32),
+    /// The video processor, for frames already on the GPU.
+    vpp: Option<crate::gpu::Vpp>,
 }
 
 /// The largest picture sent, each way. Every monitor at once (3840×1080
@@ -79,18 +81,25 @@ impl Encoder {
     ) -> Result<Self> {
         let (ow, oh) = fit(width, height, MAX_OUTPUT);
         unsafe {
-            let mut hw_device = ptr::null_mut();
-            let node = CString::new("/dev/dri/renderD128")?;
-            check(
-                av_hwdevice_ctx_create(
-                    &mut hw_device,
-                    AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
-                    node.as_ptr(),
-                    ptr::null_mut(),
-                    0,
-                ),
-                "open VAAPI device",
-            )?;
+            // The shared GPU where there is one, so surfaces from capture
+            // are valid here too.
+            let mut hw_device = match crate::gpu::gpu() {
+                Some(g) => av_buffer_ref(g.device),
+                None => ptr::null_mut(),
+            };
+            if hw_device.is_null() {
+                let node = CString::new("/dev/dri/renderD128")?;
+                check(
+                    av_hwdevice_ctx_create(
+                        &mut hw_device,
+                        AVHWDeviceType::AV_HWDEVICE_TYPE_VAAPI,
+                        node.as_ptr(),
+                        ptr::null_mut(),
+                        0,
+                    ),
+                    "open VAAPI device",
+                )?;
+            }
 
             let name = CString::new("h264_vaapi")?;
             let codec = avcodec_find_encoder_by_name(name.as_ptr());
@@ -196,6 +205,7 @@ impl Encoder {
                 pkt: av_packet_alloc(),
                 width,
                 out: (ow, oh),
+                vpp: None,
             })
         }
     }
@@ -233,7 +243,7 @@ impl Encoder {
                 "convert the frame",
             )?;
             (*src).data[0] = ptr::null_mut();
-            let mut hw = av_frame_alloc();
+            let hw = av_frame_alloc();
             check(
                 av_hwframe_get_buffer(self.hw_frames, hw, 0),
                 "take a GPU frame",
@@ -243,6 +253,70 @@ impl Encoder {
                 "upload the frame",
             )?;
             let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+            self.encode_hw(hw, pts, keyframe, convert_ms)
+        }
+    }
+
+    /// Encodes frames already on the GPU (see [crate::gpu]): each placed
+    /// surface is scaled into its place in one of the encoder's own, with
+    /// the rest black, and that is encoded. The CPU touches no pixels.
+    pub fn encode_placed(
+        &mut self,
+        placed: &[crate::gpu::Placed],
+        canvas: (u32, u32),
+        pts: i64,
+        keyframe: bool,
+    ) -> Result<EncodeStats> {
+        let Some(gpu) = crate::gpu::gpu() else {
+            bail!("no GPU for GPU frames");
+        };
+        if self.vpp.is_none() {
+            self.vpp = Some(crate::gpu::Vpp::new(gpu)?);
+        }
+        let vpp = self.vpp.as_ref().unwrap();
+        unsafe {
+            let t0 = Instant::now();
+            let hw = av_frame_alloc();
+            if av_hwframe_get_buffer(self.hw_frames, hw, 0) < 0 {
+                let mut f = hw;
+                av_frame_free(&mut f);
+                bail!("out of encoder surfaces");
+            }
+            let target = (*hw).data[3] as usize as crate::va::VASurfaceID;
+            let (ow, oh) = self.out;
+            let (sx, sy) = (
+                f64::from(ow) / f64::from(canvas.0.max(1)),
+                f64::from(oh) / f64::from(canvas.1.max(1)),
+            );
+            let scale = |v: u32, by: f64| ((f64::from(v) * by).round() as u32) & !1;
+            for p in placed {
+                let to = crate::gpu::Rect {
+                    x: scale(p.at.0, sx),
+                    y: scale(p.at.1, sy),
+                    w: scale(p.size.0, sx).max(2),
+                    h: scale(p.size.1, sy).max(2),
+                };
+                if let Err(e) = vpp.blit(p.frame.surface(), p.size, target, to) {
+                    let mut f = hw;
+                    av_frame_free(&mut f);
+                    return Err(e);
+                }
+            }
+            gpu.sync(target)?;
+            let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+            self.encode_hw(hw, pts, keyframe, convert_ms)
+        }
+    }
+
+    /// Sends a GPU frame (freed here) to the encoder and takes what's ready.
+    unsafe fn encode_hw(
+        &mut self,
+        mut hw: *mut AVFrame,
+        pts: i64,
+        keyframe: bool,
+        convert_ms: f64,
+    ) -> Result<EncodeStats> {
+        unsafe {
             (*hw).pts = pts;
             if keyframe {
                 (*hw).pict_type = AVPictureType::AV_PICTURE_TYPE_I;

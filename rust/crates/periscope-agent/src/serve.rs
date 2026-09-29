@@ -144,9 +144,34 @@ impl Source {
         fresh
     }
 
-    /// Every monitor's last frame in one picture.
+    /// Every monitor's last frame in one picture: on the GPU, each surface
+    /// placed where its monitor sits; otherwise its pixels copied there.
     fn compose(&self, monitors: &[capture::Monitor]) -> Option<Frame> {
         let (left, top, right, bottom) = capture::bounds(monitors)?;
+        let frames: Vec<&Frame> = self.lasts.iter().flatten().collect();
+        if !frames.is_empty() && frames.iter().all(|f| f.gpu.is_some()) {
+            let mut placed = Vec::new();
+            let mut captured: Option<Instant> = None;
+            for (m, f) in monitors.iter().zip(&self.lasts) {
+                let Some(f) = f else { continue };
+                for p in f.gpu.as_deref().unwrap_or_default() {
+                    placed.push(crate::gpu::Placed {
+                        frame: p.frame.clone(),
+                        size: p.size,
+                        at: ((m.x - left) as u32 + p.at.0, (m.y - top) as u32 + p.at.1),
+                    });
+                }
+                captured = Some(captured.map_or(f.captured, |c| c.max(f.captured)));
+            }
+            return Some(Frame {
+                data: Vec::new(),
+                width: (right - left) as u32,
+                height: (bottom - top) as u32,
+                stride: 0,
+                captured: captured?,
+                gpu: Some(placed),
+            });
+        }
         let (w, h) = ((right - left) as usize, (bottom - top) as usize);
         let mut data = vec![0u8; w * h * 4];
         let mut captured = None;
@@ -169,6 +194,7 @@ impl Source {
             height: h as u32,
             stride: (w * 4) as i32,
             captured: captured?,
+            gpu: None,
         })
     }
 }
@@ -257,7 +283,10 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                 }
                 let (enc, _, _) = encoder.as_mut().unwrap();
                 let start = Instant::now();
-                let result = enc.encode_bgra_strided(&f.data, f.stride, pts, keyframe);
+                let result = match &f.gpu {
+                    Some(placed) => enc.encode_placed(placed, (f.width, f.height), pts, keyframe),
+                    None => enc.encode_bgra_strided(&f.data, f.stride, pts, keyframe),
+                };
                 pts += 1;
                 let out_frame = match result {
                     Ok(o) => Encoded {
