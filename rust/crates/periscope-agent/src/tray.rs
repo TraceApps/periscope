@@ -28,7 +28,11 @@ impl ksni::Tray for Tray {
     }
 
     fn icon_name(&self) -> String {
-        "preferences-desktop-remote-desktop".into()
+        if self.status.viewer.is_some() {
+            "periscope-agent-active".into()
+        } else {
+            "periscope-agent".into()
+        }
     }
 
     fn status(&self) -> ksni::Status {
@@ -119,8 +123,32 @@ fn open(url: &str) {
         .spawn();
 }
 
+/// The tray's icons, drawn in the panel's own colour (Plasma recolours the
+/// ColorScheme-Text class), and with a green dot while someone's watching.
+const ICONS: [(&str, &str); 2] = [
+    ("periscope-agent", include_str!("../icons/periscope-agent.svg")),
+    ("periscope-agent-active", include_str!("../icons/periscope-agent-active.svg")),
+];
+
+/// Puts the icons where every desktop looks for an app's own: the user's
+/// hicolor theme.
+fn install_icons() {
+    let dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join(".local/share/icons/hicolor/scalable/apps");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    for (name, svg) in ICONS {
+        let path = dir.join(format!("{name}.svg"));
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(svg) {
+            let _ = std::fs::write(path, svg);
+        }
+    }
+}
+
 /// Starts the tray icon, following [status] as it changes.
 pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approvals>) {
+    install_icons();
     let _ = std::thread::Builder::new().name("tray".into()).spawn(move || {
         let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
             Ok(r) => r,
