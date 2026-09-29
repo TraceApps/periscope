@@ -589,11 +589,16 @@ fn stream(
                     *cap.view.lock().unwrap() = view;
                     source.next(cap, view, wait, false);
                     status.lock().unwrap().viewer = None;
-                    if idle_since.get_or_insert_with(Instant::now).elapsed() > LET_GO_AFTER {
+                    // AGENT_LET_GO=seconds, for testing.
+                    let after = std::env::var("AGENT_LET_GO")
+                        .ok()
+                        .and_then(|s| s.parse().ok())
+                        .map_or(LET_GO_AFTER, Duration::from_secs);
+                    if idle_since.get_or_insert_with(Instant::now).elapsed() > after {
                         eprintln!("letting the screen go: nobody's watching");
                         status.lock().unwrap().screen = false;
-                        slot = None;
                         input = None;
+                        slot = None;
                         source = Source::default();
                     }
                 }

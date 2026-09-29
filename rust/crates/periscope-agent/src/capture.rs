@@ -275,9 +275,33 @@ pub struct Capture {
     /// False once the desktop has ended the session. KDE keeps one remote
     /// session at a time, so another (krdp, say) taking over ends this one.
     alive: Arc<AtomicBool>,
-    // Kept alive: the portal session ends when these go.
-    _runtime: tokio::runtime::Runtime,
+    /// Stops the PipeWire streams, and ends the desktop's remote session
+    /// (which KDE keeps only one of): see the Drop below.
+    quit: Option<pw::channel::Sender<()>>,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    task: Option<tokio::task::JoinHandle<()>>,
+    // Kept alive: the portal session ends when these go. None for the
+    // remote session, which runs on the agent's one portal runtime.
+    _runtime: Option<tokio::runtime::Runtime>,
     _session: Box<dyn std::any::Any>,
+}
+
+/// Letting the screen go really lets it go: the streams stop and the
+/// desktop hears the session is over, rather than keeping it open for a
+/// program that's done with it, which left KDE unable to start another.
+impl Drop for Capture {
+    fn drop(&mut self) {
+        if let Some(quit) = self.quit.take() {
+            let _ = quit.send(());
+        }
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+        if let Some(task) = self.task.take() {
+            let _ = portal_runtime()
+                .block_on(async { tokio::time::timeout(Duration::from_secs(2), task).await });
+        }
+    }
 }
 
 impl Capture {
@@ -307,7 +331,7 @@ fn save_token(name: &str, token: &str) -> Result<()> {
 fn spawn_pipewire(
     fd: OwnedFd,
     streams: Vec<(u32, (i32, i32), (u32, u32))>,
-) -> Result<(Arc<Vec<Monitor>>, Arc<CursorSlot>)> {
+) -> Result<(Arc<Vec<Monitor>>, Arc<CursorSlot>, pw::channel::Sender<()>)> {
     let monitors: Vec<Monitor> = streams
         .into_iter()
         .map(|(node, (x, y), (width, height))| Monitor {
@@ -323,14 +347,15 @@ fn spawn_pipewire(
     let sinks: Vec<(u32, Arc<Latest>)> =
         monitors.iter().map(|m| (m.node, m.latest.clone())).collect();
     let cursor_sink = cursor.clone();
+    let (quit, quit_rx) = pw::channel::channel::<()>();
     std::thread::Builder::new()
         .name("pipewire".into())
         .spawn(move || {
-            if let Err(e) = run_pipewire(fd, sinks, cursor_sink) {
+            if let Err(e) = run_pipewire(fd, sinks, cursor_sink, quit_rx) {
                 eprintln!("capture stopped: {e:#}");
             }
         })?;
-    Ok((Arc::new(monitors), cursor))
+    Ok((Arc::new(monitors), cursor, quit))
 }
 
 /// A stream's place and size, as the portal reports them.
@@ -389,12 +414,27 @@ pub fn bounds(monitors: &[Monitor]) -> Option<(i32, i32, i32, i32)> {
 
 /// The screen with control of it: frames, plus a sender for the viewer's
 /// pointer and keyboard.
+/// The one runtime for the desktop's portals, for as long as the agent
+/// runs. The portal library keeps a single connection to the desktop,
+/// which lives on the runtime it was first made on: a runtime per capture,
+/// dropped when the screen was let go, took that connection with it, and
+/// every request after went unanswered.
+fn portal_runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .thread_name("portal")
+            .enable_all()
+            .build()
+            .expect("a runtime for the desktop's portals")
+    })
+}
+
 pub fn start_remote() -> Result<Capture> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
-        .enable_all()
-        .build()?;
-    let (desktop, session, fd, streams) = runtime.block_on(async {
+    let runtime = portal_runtime();
+    // A minute, for someone at the computer to answer if the desktop asks.
+    let asked = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(60), async {
         let desktop = RemoteDesktop::new().await.context("no Remote Desktop portal")?;
         let screencast = Screencast::new().await.context("no ScreenCast portal")?;
         let session = desktop.create_session(CreateSessionOptions::default()).await?;
@@ -440,21 +480,25 @@ pub fn start_remote() -> Result<Capture> {
             .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
             .await?;
         anyhow::Ok((desktop, session, fd, streams))
-    })?;
+    }).await });
+    let (desktop, session, fd, streams) = asked.map_err(|_| {
+        anyhow::anyhow!("the desktop didn't answer (is it asking at the computer?)")
+    })??;
 
     for (i, (node, (x, y), (w, h))) in streams.iter().enumerate() {
         eprintln!("monitor {}: {w}x{h} at {x},{y} (node {node})", i + 1);
     }
-    let (monitors, cursor) = spawn_pipewire(fd, streams)?;
+    let (monitors, cursor, quit) = spawn_pipewire(fd, streams)?;
     let view = Arc::new(Mutex::new(View::All));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
+    let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (task_monitors, task_view) = (monitors.clone(), view.clone());
     let alive = Arc::new(AtomicBool::new(true));
     let alive_task = alive.clone();
     // Portal calls go one after another, in order, on the runtime; the
     // session lives as long as this task, which also hears when the desktop
     // ends it.
-    runtime.spawn(async move {
+    let task = runtime.spawn(async move {
         use futures_util::StreamExt;
         let mut closed = match session.receive_closed().await {
             Ok(stream) => Some(Box::pin(stream)),
@@ -466,6 +510,7 @@ pub fn start_remote() -> Result<Capture> {
                     Some(ev) => ev,
                     None => break,
                 },
+                _ = &mut stopped => break,
                 _ = async {
                     match closed.as_mut() {
                         Some(c) => { c.next().await; }
@@ -537,6 +582,10 @@ pub fn start_remote() -> Result<Capture> {
                 }
             }
         }
+        // Done with it: the desktop is told, unless it ended it itself.
+        if alive_task.swap(false, Ordering::Relaxed) {
+            let _ = session.close().await;
+        }
     });
 
     Ok(Capture {
@@ -545,7 +594,10 @@ pub fn start_remote() -> Result<Capture> {
         view,
         input: Some(tx),
         alive,
-        _runtime: runtime,
+        quit: Some(quit),
+        stop: Some(stop),
+        task: Some(task),
+        _runtime: None,
         _session: Box::new(()),
     })
 }
@@ -592,14 +644,17 @@ pub fn start() -> Result<Capture> {
         anyhow::Ok((session, fd, placement(&stream)))
     })?;
 
-    let (monitors, cursor) = spawn_pipewire(fd, vec![stream])?;
+    let (monitors, cursor, quit) = spawn_pipewire(fd, vec![stream])?;
     Ok(Capture {
         monitors,
         cursor,
         view: Arc::new(Mutex::new(View::All)),
         input: None,
         alive: Arc::new(AtomicBool::new(true)),
-        _runtime: runtime,
+        quit: Some(quit),
+        stop: None,
+        task: None,
+        _runtime: Some(runtime),
         _session: Box::new(session),
     })
 }
@@ -719,9 +774,20 @@ fn dmabuf_format_param() -> Option<Vec<u8>> {
         .map(|(c, _)| c.into_inner())
 }
 
-fn run_pipewire(fd: OwnedFd, sinks: Vec<(u32, Arc<Latest>)>, cursor: Arc<CursorSlot>) -> Result<()> {
+fn run_pipewire(
+    fd: OwnedFd,
+    sinks: Vec<(u32, Arc<Latest>)>,
+    cursor: Arc<CursorSlot>,
+    quit: pw::channel::Receiver<()>,
+) -> Result<()> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
+    // Told to stop (the capture was let go): the loop ends, and the streams
+    // with it.
+    let _quit = quit.attach(mainloop.loop_(), {
+        let mainloop = mainloop.clone();
+        move |()| mainloop.quit()
+    });
     let context = pw::context::ContextRc::new(&mainloop, None)?;
     let core = context.connect_fd_rc(fd, None)?;
     // Kept for as long as the loop runs: dropping them stops the streams.
@@ -1033,7 +1099,10 @@ pub fn pattern(fps: u32) -> Result<Capture> {
         view: Arc::new(Mutex::new(View::All)),
         input: None,
         alive: Arc::new(AtomicBool::new(true)),
-        _runtime: tokio::runtime::Builder::new_current_thread().build()?,
+        quit: None,
+        stop: None,
+        task: None,
+        _runtime: Some(tokio::runtime::Builder::new_current_thread().build()?),
         _session: Box::new(()),
     })
 }
