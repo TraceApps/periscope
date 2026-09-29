@@ -383,15 +383,24 @@ fn spawn_decoder(
     std::thread::Builder::new()
         .name("periscope-decode".into())
         .spawn(move || {
+            // The agent's size, once it says.
+            #[allow(unused_mut)]
+            let mut screen: Option<(u32, u32)> = None;
             #[cfg(target_os = "android")]
             if hardware_decode && let Some(surface) = sink.video_surface() {
                 match periscope_rdp::h264_surface::SurfaceDecoder::new(surface.0) {
                     Ok(decoder) => {
                         sink.video_surface_in_use(true);
                         shared.direct.store(true, Ordering::Relaxed);
-                        decode_to_surface(decoder, &jobs, &shared, &updates, generation);
+                        let gave_up = decode_to_surface(
+                            decoder, surface, &jobs, &shared, &updates, generation,
+                        );
                         sink.video_surface_in_use(false);
-                        return;
+                        let Some(known) = gave_up else { return };
+                        tracing::warn!("the decoder can't draw to the screen; decoding through memory instead");
+                        screen = known;
+                        // Memory's decoder starts from a keyframe.
+                        shared.want_keyframe.store(true, Ordering::Relaxed);
                     }
                     Err(e) => tracing::warn!("{e}; decoding through memory instead"),
                 }
@@ -404,7 +413,6 @@ fn spawn_decoder(
                     return;
                 }
             };
-            let mut screen: Option<(u32, u32)> = None;
             let mut first_frame = true;
             let mut failed_in_a_row = 0u32;
             // Ends when the network loop drops its sender.
@@ -472,24 +480,35 @@ fn report_size(shared: &Shared, updates: &Sender<StreamUpdate>, (w, h): (u32, u3
     });
 }
 
+/// How many decoders in a row may fail outright before the surface is
+/// given up on, and how long one must have worked to reset the count.
+#[cfg(target_os = "android")]
+const SURFACE_DECODER_TRIES: u32 = 3;
+#[cfg(target_os = "android")]
+const SURFACE_DECODER_PROVEN: Duration = Duration::from_secs(10);
+
 /// The decoding thread's work when the phone's decoder draws straight into
 /// the screen's surface: nothing to copy or convert, only sizes and counts
-/// to keep.
+/// to keep. A decoder that fails outright (Android takes decoders back from
+/// apps in the background) is replaced; None when the jobs end, or the
+/// agent's size so far when the surface is given up on.
 #[cfg(target_os = "android")]
 fn decode_to_surface(
     mut decoder: periscope_rdp::h264_surface::SurfaceDecoder,
+    surface: periscope_core::VideoSurface,
     jobs: &Receiver<Job>,
     shared: &Shared,
     updates: &Sender<StreamUpdate>,
     generation: u64,
-) {
+) -> Option<Option<(u32, u32)>> {
     let mut screen: Option<(u32, u32)> = None;
+    let (mut failures, mut since) = (0u32, Instant::now());
     let mut first_frame = true;
     let mut failed_in_a_row = 0u32;
     let mut pts = 0i64;
     while let Ok(job) = jobs.recv() {
         if shared.generation.load(Ordering::Relaxed) != generation {
-            return;
+            return None;
         }
         let data = match job {
             Job::Screen(w, h) => {
@@ -503,9 +522,30 @@ fn decode_to_surface(
         pts += 1;
         let shown = decoder.decode(&data, pts);
         if shared.generation.load(Ordering::Relaxed) != generation {
-            return;
+            return None;
         }
         shared.done.fetch_add(1, Ordering::Relaxed);
+        if decoder.is_broken() {
+            if since.elapsed() > SURFACE_DECODER_PROVEN {
+                failures = 0;
+            }
+            failures += 1;
+            // The old one lets go of the surface before the new one takes it.
+            drop(decoder);
+            match periscope_rdp::h264_surface::SurfaceDecoder::new(surface.0) {
+                Ok(fresh) if failures < SURFACE_DECODER_TRIES => {
+                    tracing::warn!("the decoder failed; starting another");
+                    decoder = fresh;
+                    since = Instant::now();
+                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                }
+                Ok(_) => return Some(screen),
+                Err(e) => {
+                    tracing::warn!("{e}");
+                    return Some(screen);
+                }
+            }
+        }
         {
             let mut s = shared.stats.lock().unwrap();
             s.1 += start.elapsed();
@@ -523,6 +563,7 @@ fn decode_to_surface(
             let _ = updates.send(StreamUpdate::FirstFrame);
         }
     }
+    None
 }
 
 /// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the

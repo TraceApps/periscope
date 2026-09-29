@@ -28,6 +28,9 @@ pub struct SurfaceDecoder {
     /// The pictures' visible size, once the decoder says.
     size: Option<(u32, u32)>,
     fresh: bool,
+    /// The decoder failed outright (Android can take a decoder back, say
+    /// from an app in the background): it's to be replaced.
+    broken: bool,
 }
 
 // SAFETY: a MediaCodec may be used from any thread, one at a time; only the
@@ -59,12 +62,21 @@ impl SurfaceDecoder {
             _window: window,
             size: None,
             fresh: true,
+            broken: false,
         })
+    }
+
+    /// Whether the decoder has failed for good; see [Self::broken].
+    pub fn is_broken(&self) -> bool {
+        self.broken
     }
 
     /// Decodes one access unit and shows its picture, returning the
     /// picture's size; None when no picture came of it in time.
     pub fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<(u32, u32)> {
+        if self.broken {
+            return None;
+        }
         let wait = if self.fresh {
             FIRST_PICTURE_WAIT
         } else {
@@ -82,20 +94,26 @@ impl SurfaceDecoder {
                         return None;
                     }
                     space[..annex_b.len()].write_copy_of_slice(annex_b);
-                    self.codec
-                        .queue_input_buffer(buf, 0, annex_b.len(), pts.max(0) as u64, 0)
-                        .ok()?;
+                    if let Err(e) =
+                        self.codec
+                            .queue_input_buffer(buf, 0, annex_b.len(), pts.max(0) as u64, 0)
+                    {
+                        tracing::warn!("H.264: decoder input failed: {e:?}");
+                        self.broken = true;
+                        return None;
+                    }
                     break;
                 }
                 Ok(DequeuedInputBufferResult::TryAgainLater) => {
                     // Output waiting to be shown frees input buffers.
                     self.show_one(Duration::ZERO, pts);
-                    if Instant::now() > deadline {
+                    if self.broken || Instant::now() > deadline {
                         return None;
                     }
                 }
                 Err(e) => {
                     tracing::warn!("H.264: decoder input failed: {e:?}");
+                    self.broken = true;
                     return None;
                 }
             }
@@ -137,6 +155,7 @@ impl SurfaceDecoder {
             Ok(_) => Shown::Other,
             Err(e) => {
                 tracing::warn!("H.264: decoder output failed: {e:?}");
+                self.broken = true;
                 Shown::Failed
             }
         }
