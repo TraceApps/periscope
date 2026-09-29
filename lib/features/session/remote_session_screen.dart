@@ -337,6 +337,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   }
 
   late final AppLifecycleListener _lifecycle;
+
+  /// What Periscope's agent was last told, for the texture it was told
+  /// for: the screen's refresh rate, and whether the session is out of
+  /// sight.
+  (int, int, bool)? _agentTold;
   Timer? _clipPoll;
 
   final RemoteCursor _remoteCursor = RemoteCursor();
@@ -400,6 +405,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       onStateChange: (state) {
         _updateClipboardPolling();
         _updateKeyCapture();
+        _updateAgentStream();
         if (state != AppLifecycleState.resumed) _releaseHeldKeys();
       },
     );
@@ -1818,6 +1824,34 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     );
   }
 
+  /// Periscope's agent sends as many frames a second as this screen shows
+  /// (120 on a 120 Hz phone, when the computer's monitor makes that many),
+  /// and none while the session can't be seen: the app in the background
+  /// or the session behind another tab. Picture-in-picture is still seen.
+  void _updateAgentStream() {
+    final id = _textureId;
+    if (!_isAgent || id == null || _events == null || !mounted) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final hidden =
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        !isSessionVisible(context);
+    final rate = View.of(context).display.refreshRate.round();
+    final told = _agentTold;
+    try {
+      if (told == null || told.$1 != id || told.$2 != rate) {
+        if (rate > 0) agent.setAgentDisplayRate(textureId: id, rate: rate);
+      }
+      if (told == null || told.$1 != id || told.$3 != hidden) {
+        agent.setAgentPaused(textureId: id, paused: hidden);
+      }
+      _agentTold = (id, rate, hidden);
+    } catch (_) {
+      // Not started yet, or already over: the next build tries again.
+    }
+  }
+
   void _disconnectFromPip() {
     if (mounted) closeSession(context);
   }
@@ -2605,6 +2639,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateKeyCapture();
       _updatePipOffer();
+      _updateAgentStream();
     });
     final c = PsColors.of(context);
     final l = context.l10n;

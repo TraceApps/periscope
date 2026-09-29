@@ -129,6 +129,9 @@ pub struct Latest {
     delivered: std::sync::atomic::AtomicU32,
     /// Buffers that only moved the pointer, since last asked.
     cursor_only: std::sync::atomic::AtomicU32,
+    /// The most frames a second the desktop will send (its monitor's
+    /// refresh rate); 0 until it says.
+    rate: std::sync::atomic::AtomicU32,
 }
 
 /// The pointer's image, which comes as metadata beside the frames (from
@@ -176,6 +179,11 @@ impl Latest {
     /// Pointer-only buffers since the last call.
     pub fn take_cursor_only(&self) -> u32 {
         self.cursor_only.swap(0, Ordering::Relaxed)
+    }
+
+    /// The monitor's frame rate, as the desktop agreed it; 0 if unknown.
+    pub fn rate(&self) -> u32 {
+        self.rate.load(Ordering::Relaxed)
     }
 }
 
@@ -509,7 +517,10 @@ pub fn start_remote() -> Result<Capture> {
                         .await
                 }
                 // The streaming loop's to handle, not the desktop's.
-                InputEvent::ShowMonitor(_) | InputEvent::ViewerStats(_) => continue,
+                InputEvent::ShowMonitor(_)
+                | InputEvent::ViewerStats(_)
+                | InputEvent::MaxRate(_)
+                | InputEvent::Paused(_) => continue,
             };
             if let Err(e) = result {
                 eprintln!("input refused: {e}");
@@ -685,10 +696,12 @@ fn dmabuf_format_param() -> Option<Vec<u8>> {
                 flags: PropertyFlags::empty(),
                 value: Value::Choice(ChoiceValue::Fraction(Choice(
                     ChoiceFlags::empty(),
+                    // As many as the monitor makes: the desktop's own
+                    // limit is its refresh rate.
                     ChoiceEnum::Range {
-                        default: Fraction { num: 60, denom: 1 },
+                        default: Fraction { num: 360, denom: 1 },
                         min: Fraction { num: 0, denom: 1 },
-                        max: Fraction { num: 240, denom: 1 },
+                        max: Fraction { num: 360, denom: 1 },
                     },
                 ))),
             },
@@ -773,6 +786,9 @@ fn connect_stream<'c>(
                 eprintln!("GPU buffers, modifier {:#x}", state.format.modifier());
             }
             if parsed {
+                let max = state.format.max_framerate();
+                let rate = if max.denom > 0 { max.num.div_ceil(max.denom) } else { 0 };
+                state.sink.rate.store(rate, Ordering::Relaxed);
                 let size = state.format.size();
                 eprintln!(
                     "capturing {}x{} {:?} at up to {}/{} fps",
@@ -909,9 +925,9 @@ fn connect_stream<'c>(
             Choice,
             Range,
             Fraction,
-            spa::utils::Fraction { num: 60, denom: 1 },
+            spa::utils::Fraction { num: 360, denom: 1 },
             spa::utils::Fraction { num: 0, denom: 1 },
-            spa::utils::Fraction { num: 240, denom: 1 }
+            spa::utils::Fraction { num: 360, denom: 1 }
         ),
     );
     let bytes: Vec<u8> = spa::pod::serialize::PodSerializer::serialize(
@@ -939,4 +955,78 @@ fn connect_stream<'c>(
         &mut params,
     )?;
     Ok((stream, listener))
+}
+
+/// A moving test picture at [fps] frames a second, in place of the screen:
+/// for trying frame rates the monitors here can't make (AGENT_PATTERN=120).
+/// One 1920x1080 "monitor"; input goes nowhere.
+pub fn pattern(fps: u32) -> Result<Capture> {
+    let (width, height) = (1920u32, 1080u32);
+    let latest = Arc::new(Latest::default());
+    latest.rate.store(fps, Ordering::Relaxed);
+    let monitors = Arc::new(vec![Monitor {
+        node: 0,
+        x: 0,
+        y: 0,
+        width,
+        height,
+        latest: latest.clone(),
+    }]);
+    std::thread::Builder::new()
+        .name("pattern".into())
+        .spawn(move || {
+            let (w, h) = (width as usize, height as usize);
+            // A still gradient, with a bar sweeping across it and a row of
+            // blocks counting frames in binary, so a skipped or repeated
+            // frame shows.
+            let mut base = vec![0u8; w * h * 4];
+            for y in 0..h {
+                for x in 0..w {
+                    let i = (y * w + x) * 4;
+                    base[i] = (x * 255 / w) as u8;
+                    base[i + 1] = (y * 255 / h) as u8;
+                    base[i + 2] = 0x60;
+                    base[i + 3] = 0xff;
+                }
+            }
+            let gap = Duration::from_secs_f64(1.0 / f64::from(fps.max(1)));
+            let mut next = Instant::now();
+            for n in 0u64.. {
+                let mut data = base.clone();
+                let bar = (n as usize * 16) % w;
+                for y in 0..h {
+                    let row = (y * w + bar) * 4;
+                    data[row..row + 16 * 4].fill(0xff);
+                }
+                for bit in 0..16 {
+                    let on = n >> bit & 1 == 1;
+                    for y in 40..80 {
+                        let at = (y * w + 40 + bit * 60) * 4;
+                        data[at..at + 50 * 4].fill(if on { 0xff } else { 0x20 });
+                    }
+                }
+                latest.put(Frame {
+                    data,
+                    width,
+                    height,
+                    stride: (w * 4) as i32,
+                    captured: Instant::now(),
+                    gpu: None,
+                });
+                next += gap;
+                match next.checked_duration_since(Instant::now()) {
+                    Some(wait) => std::thread::sleep(wait),
+                    None => next = Instant::now(),
+                }
+            }
+        })?;
+    Ok(Capture {
+        monitors,
+        cursor: Arc::default(),
+        view: Arc::new(Mutex::new(View::All)),
+        input: None,
+        alive: Arc::new(AtomicBool::new(true)),
+        _runtime: tokio::runtime::Builder::new_current_thread().build()?,
+        _session: Box::new(()),
+    })
 }

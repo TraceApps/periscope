@@ -38,6 +38,12 @@ pub enum InputEvent {
     ShowMonitor(Option<u16>),
     /// How it's going at the viewer's end, for the agent's log.
     ViewerStats(String),
+    /// The most frames a second the viewer wants: its screen's refresh
+    /// rate, or less when it can't decode that many.
+    MaxRate(u32),
+    /// The viewer can't be seen (its app is in the background): no frames
+    /// until it can again.
+    Paused(bool),
 }
 
 pub fn parse(msg: &str) -> Option<InputEvent> {
@@ -50,6 +56,12 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     if kind == "o" {
         let n: i32 = a.parse().ok()?;
         return Some(InputEvent::ShowMonitor(u16::try_from(n).ok()));
+    }
+    if kind == "r" {
+        return Some(InputEvent::MaxRate(a.parse().ok().filter(|r| (1..=1000).contains(r))?));
+    }
+    if kind == "p" {
+        return Some(InputEvent::Paused(a == "1"));
     }
     let b = parts.next()?;
     Some(match kind {
@@ -332,6 +344,10 @@ mod tests {
         assert_eq!(parse("x"), None);
         assert_eq!(parse("e 103 1"), Some(InputEvent::Key { code: 103, down: true }));
         assert_eq!(parse("e 0 1"), None);
+        assert_eq!(parse("r 120"), Some(InputEvent::MaxRate(120)));
+        assert_eq!(parse("r 0"), None);
+        assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
+        assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
     }
 
     #[test]

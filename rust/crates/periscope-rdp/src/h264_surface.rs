@@ -5,9 +5,18 @@
 //! hands it on, which at 1080p60 is most of a phone's time. Here the picture
 //! stays in the decoder's memory and the display takes it from there: no
 //! copy and no conversion.
+//!
+//! Pictures go in on the caller's thread and come out on one of the
+//! decoder's own, so the next is already going in while the last is being
+//! decoded: the decoder is never idle waiting for the caller, which is what
+//! lets a phone keep up with 120 frames a second.
 
+use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use ndk::media::media_codec::{
@@ -16,156 +25,210 @@ use ndk::media::media_codec::{
 use ndk::media::media_format::MediaFormat;
 use ndk::native_window::NativeWindow;
 
-/// How long a picture may take, and the first one (which also waits for the
-/// decoder to set itself up); as in [crate::h264_android].
-const PICTURE_WAIT: Duration = Duration::from_millis(60);
-const FIRST_PICTURE_WAIT: Duration = Duration::from_millis(600);
+/// How long a picture may wait for room in the decoder, and the first one
+/// (which also waits for the decoder to set itself up).
+const INPUT_WAIT: Duration = Duration::from_millis(100);
+const FIRST_INPUT_WAIT: Duration = Duration::from_millis(600);
 
-pub struct SurfaceDecoder {
+/// A picture handed in and not yet out for this long never will be.
+const LOST_AFTER: Duration = Duration::from_secs(2);
+
+/// A picture on the screen: its size, and how long it took from going in.
+#[derive(Debug, Clone, Copy)]
+pub struct Shown {
+    pub width: u32,
+    pub height: u32,
+    pub latency: Duration,
+}
+
+/// What the caller's thread and the output thread share.
+struct Inner {
     codec: MediaCodec,
     // Kept for as long as the decoder draws into it.
     _window: NativeWindow,
-    /// The pictures' visible size, once the decoder says.
-    size: Option<(u32, u32)>,
-    fresh: bool,
-    /// The decoder failed outright (Android can take a decoder back, say
-    /// from an app in the background): it's to be replaced.
-    broken: bool,
+    stop: AtomicBool,
+    /// Failed outright (Android can take a decoder back, say from an app in
+    /// the background): to be replaced.
+    broken: AtomicBool,
+    /// Pictures handed in and not yet out: when each went in, by its time.
+    pending: Mutex<VecDeque<(u64, Instant)>>,
 }
 
-// SAFETY: a MediaCodec may be used from any thread, one at a time; only the
-// decoding thread that owns this touches it.
-unsafe impl Send for SurfaceDecoder {}
+// SAFETY: a MediaCodec takes input on one thread and gives output on
+// another, which is how it's meant to be driven; nothing else is shared.
+unsafe impl Send for Inner {}
+unsafe impl Sync for Inner {}
+
+pub struct SurfaceDecoder {
+    inner: Arc<Inner>,
+    output: Option<JoinHandle<()>>,
+    fresh: bool,
+}
 
 impl SurfaceDecoder {
-    /// A decoder drawing into [window], an `ANativeWindow`.
-    pub fn new(window: NonNull<c_void>) -> Result<Self, String> {
+    /// A decoder drawing into [window], an `ANativeWindow`, telling
+    /// [on_shown] of each picture it puts there (on a thread of its own).
+    pub fn new(
+        window: NonNull<c_void>,
+        on_shown: impl FnMut(Shown) + Send + 'static,
+    ) -> Result<Self, String> {
         // SAFETY: the caller's window is live; this takes a reference of its own.
         let window = unsafe { NativeWindow::clone_from_ptr(window.cast()) };
-        let codec = MediaCodec::from_decoder_type("video/avc")
-            .ok_or_else(|| "no H.264 decoder".to_owned())?;
-        let mut format = MediaFormat::new();
-        format.set_str("mime", "video/avc");
-        format.set_i32("width", 1920);
-        format.set_i32("height", 1080);
-        format.set_i32("low-latency", 1);
-        format.set_i32("vendor.qti-ext-dec-low-latency.enable", 1);
-        format.set_i32("priority", 0);
-        codec
-            .configure(&format, Some(&window), MediaCodecDirection::Decoder)
-            .map_err(|e| format!("the decoder wouldn't draw to the screen: {e:?}"))?;
+        let configure = |fast: bool| -> Result<MediaCodec, String> {
+            let codec = MediaCodec::from_decoder_type("video/avc")
+                .ok_or_else(|| "no H.264 decoder".to_owned())?;
+            let mut format = MediaFormat::new();
+            format.set_str("mime", "video/avc");
+            format.set_i32("width", 1920);
+            format.set_i32("height", 1080);
+            format.set_i32("low-latency", 1);
+            format.set_i32("vendor.qti-ext-dec-low-latency.enable", 1);
+            format.set_i32("priority", 0);
+            // Clocked for high frame rates, which some decoders refuse.
+            if fast {
+                format.set_i32("operating-rate", 240);
+            }
+            codec
+                .configure(&format, Some(&window), MediaCodecDirection::Decoder)
+                .map_err(|e| format!("the decoder wouldn't draw to the screen: {e:?}"))?;
+            Ok(codec)
+        };
+        let codec = configure(true).or_else(|_| configure(false))?;
         codec
             .start()
             .map_err(|e| format!("the decoder wouldn't start: {e:?}"))?;
-        Ok(Self {
+        let inner = Arc::new(Inner {
             codec,
             _window: window,
-            size: None,
+            stop: AtomicBool::new(false),
+            broken: AtomicBool::new(false),
+            pending: Mutex::new(VecDeque::new()),
+        });
+        let out = inner.clone();
+        let output = std::thread::Builder::new()
+            .name("periscope-show".into())
+            .spawn(move || show(&out, on_shown))
+            .map_err(|e| format!("no thread for the decoder: {e}"))?;
+        Ok(Self {
+            inner,
+            output: Some(output),
             fresh: true,
-            broken: false,
         })
     }
 
-    /// Whether the decoder has failed for good; see [Self::broken].
+    /// Whether the decoder has failed for good.
     pub fn is_broken(&self) -> bool {
-        self.broken
+        self.inner.broken.load(Ordering::Relaxed)
     }
 
-    /// Decodes one access unit and shows its picture, returning the
-    /// picture's size; None when no picture came of it in time.
-    pub fn decode(&mut self, annex_b: &[u8], pts: i64) -> Option<(u32, u32)> {
-        if self.broken {
-            return None;
+    /// Hands one access unit in, waiting for room if the decoder is full;
+    /// false if it wouldn't take it.
+    pub fn queue(&mut self, annex_b: &[u8], pts: u64) -> bool {
+        if self.is_broken() {
+            return false;
         }
-        let wait = if self.fresh {
-            FIRST_PICTURE_WAIT
-        } else {
-            PICTURE_WAIT
-        };
+        let wait = if self.fresh { FIRST_INPUT_WAIT } else { INPUT_WAIT };
         let deadline = Instant::now() + wait;
-
-        // In.
+        let codec = &self.inner.codec;
         loop {
-            match self.codec.dequeue_input_buffer(Duration::from_millis(5)) {
+            match codec.dequeue_input_buffer(Duration::from_millis(5)) {
                 Ok(DequeuedInputBufferResult::Buffer(mut buf)) => {
                     let space = buf.buffer_mut();
                     if space.len() < annex_b.len() {
                         tracing::warn!("H.264: access unit larger than the decoder's buffer");
-                        return None;
+                        return false;
                     }
                     space[..annex_b.len()].write_copy_of_slice(annex_b);
-                    if let Err(e) =
-                        self.codec
-                            .queue_input_buffer(buf, 0, annex_b.len(), pts.max(0) as u64, 0)
-                    {
+                    self.inner
+                        .pending
+                        .lock()
+                        .unwrap()
+                        .push_back((pts, Instant::now()));
+                    if let Err(e) = codec.queue_input_buffer(buf, 0, annex_b.len(), pts, 0) {
                         tracing::warn!("H.264: decoder input failed: {e:?}");
-                        self.broken = true;
-                        return None;
+                        self.inner.broken.store(true, Ordering::Relaxed);
+                        return false;
                     }
-                    break;
+                    self.fresh = false;
+                    return true;
                 }
+                // Full: the output thread makes room as pictures come out.
                 Ok(DequeuedInputBufferResult::TryAgainLater) => {
-                    // Output waiting to be shown frees input buffers.
-                    self.show_one(Duration::ZERO, pts);
-                    if self.broken || Instant::now() > deadline {
-                        return None;
+                    if self.is_broken() || Instant::now() > deadline {
+                        return false;
                     }
                 }
                 Err(e) => {
                     tracing::warn!("H.264: decoder input failed: {e:?}");
-                    self.broken = true;
-                    return None;
+                    self.inner.broken.store(true, Ordering::Relaxed);
+                    return false;
                 }
             }
         }
-
-        // Out: pictures are shown as they come, up to this unit's own.
-        while Instant::now() < deadline {
-            let left = deadline.saturating_duration_since(Instant::now());
-            match self.show_one(left.min(Duration::from_millis(10)), pts) {
-                Shown::Own => {
-                    self.fresh = false;
-                    return self.size;
-                }
-                Shown::Failed => return None,
-                Shown::Other => {}
-            }
-        }
-        None
     }
 
-    fn show_one(&mut self, wait: Duration, pts: i64) -> Shown {
-        match self.codec.dequeue_output_buffer(wait) {
-            Ok(DequeuedOutputBufferInfoResult::Buffer(out)) => {
-                let info = out.info();
-                let own = info.presentation_time_us() == pts;
-                let picture = info.size() > 0;
-                if self.size.is_none() {
-                    self.size = visible_size(&self.codec.output_format());
-                }
-                // Every picture goes to the screen, older ones too: the
-                // display keeps the newest.
-                let _ = self.codec.release_output_buffer(out, picture);
-                if own && picture { Shown::Own } else { Shown::Other }
-            }
-            Ok(DequeuedOutputBufferInfoResult::OutputFormatChanged) => {
-                self.size = visible_size(&self.codec.output_format());
-                Shown::Other
-            }
-            Ok(_) => Shown::Other,
-            Err(e) => {
-                tracing::warn!("H.264: decoder output failed: {e:?}");
-                self.broken = true;
-                Shown::Failed
-            }
+    /// How long the oldest picture still in the decoder has been there
+    /// (forgetting any past a couple of seconds). Long means the decoder
+    /// has stopped making pictures: a lost packet left it waiting for a
+    /// keyframe.
+    pub fn longest_wait(&self) -> Duration {
+        let mut pending = self.inner.pending.lock().unwrap();
+        while pending.front().is_some_and(|(_, at)| at.elapsed() > LOST_AFTER) {
+            pending.pop_front();
         }
+        pending.front().map(|(_, at)| at.elapsed()).unwrap_or_default()
     }
 }
 
-enum Shown {
-    Own,
-    Other,
-    Failed,
+/// The output thread: each picture to the screen as it comes out.
+fn show(inner: &Inner, mut on_shown: impl FnMut(Shown)) {
+    let mut size: Option<(u32, u32)> = None;
+    while !inner.stop.load(Ordering::Relaxed) {
+        match inner.codec.dequeue_output_buffer(Duration::from_millis(10)) {
+            Ok(DequeuedOutputBufferInfoResult::Buffer(out)) => {
+                let info = out.info();
+                let pts = info.presentation_time_us().max(0) as u64;
+                let picture = info.size() > 0;
+                // When it went in; any older still waiting were dropped.
+                let went_in = {
+                    let mut pending = inner.pending.lock().unwrap();
+                    let mut at = None;
+                    while let Some(&(p, t)) = pending.front() {
+                        if p > pts {
+                            break;
+                        }
+                        pending.pop_front();
+                        if p == pts {
+                            at = Some(t);
+                        }
+                    }
+                    at
+                };
+                if size.is_none() {
+                    size = visible_size(&inner.codec.output_format());
+                }
+                let _ = inner.codec.release_output_buffer(out, picture);
+                if picture && let Some((width, height)) = size {
+                    on_shown(Shown {
+                        width,
+                        height,
+                        latency: went_in.map(|t| t.elapsed()).unwrap_or_default(),
+                    });
+                }
+            }
+            Ok(DequeuedOutputBufferInfoResult::OutputFormatChanged) => {
+                size = visible_size(&inner.codec.output_format());
+            }
+            Ok(_) => {}
+            Err(e) => {
+                if !inner.stop.load(Ordering::Relaxed) {
+                    tracing::warn!("H.264: decoder output failed: {e:?}");
+                    inner.broken.store(true, Ordering::Relaxed);
+                }
+                return;
+            }
+        }
+    }
 }
 
 /// The visible part of the decoder's pictures (they're a little taller, in
@@ -185,6 +248,10 @@ fn visible_size(f: &MediaFormat) -> Option<(u32, u32)> {
 
 impl Drop for SurfaceDecoder {
     fn drop(&mut self) {
-        let _ = self.codec.stop();
+        self.inner.stop.store(true, Ordering::Relaxed);
+        if let Some(output) = self.output.take() {
+            let _ = output.join();
+        }
+        let _ = self.inner.codec.stop();
     }
 }

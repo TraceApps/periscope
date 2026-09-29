@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `controls`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `start`, `to_bridge`
 
 /// Shows one of the machine's monitors (from 0), or all of them for a
 /// negative [index]. The agent then sends just that picture.
@@ -17,6 +17,25 @@ void showAgentMonitor({required PlatformInt64 textureId, required int index}) =>
     RustLib.instance.api.crateApiAgentShowAgentMonitor(
       textureId: textureId,
       index: index,
+    );
+
+/// The refresh rate of the screen the session is on: the agent sends up to
+/// that many frames a second (fewer when this device can't decode them, or
+/// the remote monitor makes fewer).
+void setAgentDisplayRate({
+  required PlatformInt64 textureId,
+  required int rate,
+}) => RustLib.instance.api.crateApiAgentSetAgentDisplayRate(
+  textureId: textureId,
+  rate: rate,
+);
+
+/// Pauses the picture while the session can't be seen (the app in the
+/// background, or another tab in front), and starts it again.
+void setAgentPaused({required PlatformInt64 textureId, required bool paused}) =>
+    RustLib.instance.api.crateApiAgentSetAgentPaused(
+      textureId: textureId,
+      paused: paused,
     );
 
 /// Opens a session with a machine's Periscope agent, rendering into

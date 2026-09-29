@@ -51,6 +51,10 @@ fn connects_to_a_running_agent() {
     let frames = Arc::new(Count(AtomicUsize::new(0), Default::default()));
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     let (control_tx, control_rx) = tokio::sync::mpsc::unbounded_channel();
+    // RATE=120 says the screen here refreshes that often.
+    if let Some(rate) = std::env::var("RATE").ok().and_then(|r| r.parse().ok()) {
+        let _ = control_tx.send(periscope_stream::Control::DisplayRate(rate));
+    }
     // Monitor 1 after a couple of seconds, then all of them again.
     std::thread::spawn(move || {
         if std::env::var_os("MOVE").is_some() {

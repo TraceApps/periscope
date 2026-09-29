@@ -32,7 +32,12 @@ fn lan_ip() -> Result<String> {
 }
 
 pub fn run(port: u16, bitrate: i64) -> Result<()> {
-    let cap = capture::start_remote()?;
+    // AGENT_PATTERN=120 streams a test picture at that many frames a second
+    // instead of the screen.
+    let cap = match std::env::var("AGENT_PATTERN").ok().and_then(|f| f.parse().ok()) {
+        Some(fps) => capture::pattern(fps)?,
+        None => capture::start_remote()?,
+    };
     let ip = lan_ip()?;
     let (tx, rx) = channel();
     let http_ip = ip.clone();
@@ -104,54 +109,84 @@ struct Viewer {
     keyframe_owed: bool,
     connected: bool,
     keyframe: bool,
+    /// The most frames a second it wants (see [InputEvent::MaxRate]); 60
+    /// until it says, which a browser never does.
+    max_rate: u32,
+    /// Its app is in the background: nothing is sent.
+    paused: bool,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
-/// or every monitor's, placed as they sit on the desktop.
+/// or every monitor's, placed as they sit on the desktop. Each monitor's
+/// newest picture is kept, so what's shown can be sent again whole (for a
+/// new viewer, or another monitor chosen) while the screen is still, when
+/// the desktop sends nothing new.
 #[derive(Default)]
 struct Source {
-    /// Each monitor's last frame, for putting them together.
-    lasts: Vec<Option<Frame>>,
+    /// Each monitor's newest frame.
+    lasts: Vec<Option<Arc<Frame>>>,
 }
 
 impl Source {
-    fn next(&mut self, cap: &capture::Capture, view: View, wait: Duration) -> Option<Frame> {
+    /// A new picture of [view], waiting up to [wait] for one; or with
+    /// [again], the current picture even if it isn't new.
+    fn next(
+        &mut self,
+        cap: &capture::Capture,
+        view: View,
+        wait: Duration,
+        again: bool,
+    ) -> Option<Arc<Frame>> {
         let monitors = &cap.monitors;
-        match view {
-            View::One(i) => monitors.get(i)?.latest.take(wait),
-            View::All if monitors.len() == 1 => monitors[0].latest.take(wait),
-            View::All => {
-                self.lasts.resize_with(monitors.len(), || None);
-                let mut fresh = self.poll(monitors);
-                if !fresh {
-                    if let Some(f) = monitors[0].latest.take(wait) {
-                        self.lasts[0] = Some(f);
-                        fresh = true;
-                    }
-                    fresh |= self.poll(monitors);
-                }
-                fresh.then(|| self.compose(monitors)).flatten()
+        self.lasts.resize_with(monitors.len(), || None);
+        let mut fresh = self.poll(monitors);
+        let shown = |fresh: &[bool]| match view {
+            View::One(i) => fresh.get(i).copied().unwrap_or(false),
+            View::All => fresh.iter().any(|f| *f),
+        };
+        if !shown(&fresh) && !again {
+            let first = match view {
+                View::One(i) => i.min(monitors.len().saturating_sub(1)),
+                View::All => 0,
+            };
+            if let Some(f) = monitors.get(first)?.latest.take(wait) {
+                self.lasts[first] = Some(Arc::new(f));
+                fresh[first] = true;
             }
+            for (i, f) in self.poll(monitors).into_iter().enumerate() {
+                fresh[i] |= f;
+            }
+        }
+        if !shown(&fresh) && !again {
+            return None;
+        }
+        match view {
+            View::One(i) => self.lasts.get(i)?.clone(),
+            View::All if monitors.len() == 1 => self.lasts[0].clone(),
+            View::All => self.compose(monitors).map(Arc::new),
         }
     }
 
-    /// Takes any new frames without waiting; true if there were some.
-    fn poll(&mut self, monitors: &[capture::Monitor]) -> bool {
-        let mut fresh = false;
-        for (i, m) in monitors.iter().enumerate() {
-            if let Some(f) = m.latest.take(Duration::ZERO) {
-                self.lasts[i] = Some(f);
-                fresh = true;
-            }
-        }
-        fresh
+    /// Takes any new frames without waiting: which monitors had one.
+    fn poll(&mut self, monitors: &[capture::Monitor]) -> Vec<bool> {
+        monitors
+            .iter()
+            .enumerate()
+            .map(|(i, m)| match m.latest.take(Duration::ZERO) {
+                Some(f) => {
+                    self.lasts[i] = Some(Arc::new(f));
+                    true
+                }
+                None => false,
+            })
+            .collect()
     }
 
     /// Every monitor's last frame in one picture: on the GPU, each surface
     /// placed where its monitor sits; otherwise its pixels copied there.
     fn compose(&self, monitors: &[capture::Monitor]) -> Option<Frame> {
         let (left, top, right, bottom) = capture::bounds(monitors)?;
-        let frames: Vec<&Frame> = self.lasts.iter().flatten().collect();
+        let frames: Vec<&Arc<Frame>> = self.lasts.iter().flatten().collect();
         if !frames.is_empty() && frames.iter().all(|f| f.gpu.is_some()) {
             let mut placed = Vec::new();
             let mut captured: Option<Instant> = None;
@@ -218,14 +253,30 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
         .collect()
 }
 
-/// The least time between frames sent: a little under a 60 Hz screen's, so
-/// its frames go straight through.
-const MIN_FRAME_GAP: Duration = Duration::from_millis(15);
+/// Frames a second to send: as many as the viewer takes, and no more than
+/// the monitors shown make (a monitor at 60 Hz makes 60, one at 144 makes
+/// 144). The gap kept between frames is a little under a frame's time at
+/// that rate, so every frame of a monitor at it goes straight through while
+/// several monitors together can't add up to more.
+fn target_rate(viewer: u32, monitors: &[capture::Monitor], view: View) -> u32 {
+    let shown = match view {
+        View::One(i) => monitors.get(i).map(|m| m.latest.rate()).unwrap_or(0),
+        View::All => monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(0),
+    };
+    // Unknown (the desktop hasn't said): the viewer's word goes.
+    let source = if shown == 0 { viewer } else { shown };
+    viewer.min(source).clamp(1, MAX_RATE)
+}
 
-/// A frame for the encoder thread, and whether it's to be a keyframe.
+/// The most frames a second ever sent.
+const MAX_RATE: u32 = 240;
+
+/// A frame for the encoder thread, whether it's to be a keyframe, and the
+/// frame rate it's part of (which the encoder's bitrate follows).
 struct EncodeJob {
     frame: Arc<Frame>,
     keyframe: bool,
+    rate: u32,
 }
 
 /// A frame, encoded.
@@ -246,11 +297,15 @@ struct Encoding {
 }
 
 impl Encoding {
-    fn submit(&self, frame: Arc<Frame>, keyframe: bool) {
+    fn submit(&self, frame: Arc<Frame>, keyframe: bool, rate: u32) {
         let mut slot = self.slot.lock().unwrap();
         // A keyframe asked for stays asked for, even if its frame is replaced.
         let keyframe = keyframe || slot.as_ref().is_some_and(|j| j.keyframe);
-        *slot = Some(EncodeJob { frame, keyframe });
+        *slot = Some(EncodeJob {
+            frame,
+            keyframe,
+            rate,
+        });
         self.ready.notify_one();
     }
 
@@ -261,6 +316,9 @@ impl Encoding {
     }
 }
 
+/// The highest bitrate a high frame rate raises it to.
+const MAX_BITRATE: i64 = 50_000_000;
+
 /// Starts the encoder thread, which lives as long as the agent.
 fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
     let encoding = Arc::new(Encoding::default());
@@ -269,18 +327,24 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
     std::thread::Builder::new()
         .name("encoder".into())
         .spawn(move || {
-            let mut encoder: Option<(Encoder, u32, u32)> = None;
+            let mut encoder: Option<(Encoder, u32, u32, u32)> = None;
             let mut pts = 0i64;
             loop {
                 let job = jobs.take();
                 let f = &job.frame;
                 let mut keyframe = job.keyframe;
-                if encoder
-                    .as_ref()
-                    .is_none_or(|(_, w, h)| (*w, *h) != (f.width, f.height))
-                {
-                    match Encoder::new(f.width, f.height, 60, bitrate) {
-                        Ok(e) => encoder = Some((e, f.width, f.height)),
+                // A new rate needs an encoder of its own, but a small change
+                // (the viewer settling) isn't worth a keyframe.
+                let rate = job.rate;
+                if encoder.as_ref().is_none_or(|(_, w, h, r)| {
+                    (*w, *h) != (f.width, f.height) || rate.abs_diff(*r) * 5 > *r
+                }) {
+                    // The same bits a frame as at 60, up to a limit: twice
+                    // the frames, twice the bitrate.
+                    let scaled = (bitrate * i64::from(rate) / 60).clamp(bitrate / 2, MAX_BITRATE);
+                    eprintln!("encoding {}x{} at {rate} fps, {} kbit/s", f.width, f.height, scaled / 1000);
+                    match Encoder::new(f.width, f.height, rate as i32, scaled) {
+                        Ok(e) => encoder = Some((e, f.width, f.height, rate)),
                         Err(e) => {
                             eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
                             continue;
@@ -288,7 +352,7 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     }
                     keyframe = true;
                 }
-                let (enc, _, _) = encoder.as_mut().unwrap();
+                let (enc, _, _, _) = encoder.as_mut().unwrap();
                 let start = Instant::now();
                 let result = match &f.gpu {
                     Some(placed) => enc.encode_placed(placed, (f.width, f.height), pts, keyframe),
@@ -321,6 +385,8 @@ fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
 struct Tally {
     since: Instant,
     frames: u32,
+    /// The frame rate aimed at.
+    rate: u32,
     /// Pointer and key events from the viewer, handed to the desktop.
     input: u32,
     keyframes: u32,
@@ -333,6 +399,7 @@ impl Default for Tally {
         Self {
             since: Instant::now(),
             frames: 0,
+            rate: 0,
             input: 0,
             keyframes: 0,
             bytes: 0,
@@ -351,8 +418,6 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
     // Encoding runs on a thread of its own, so capturing, encoding and
     // sending overlap rather than take turns.
     let (encoding, encoded) = spawn_encoder(bitrate)?;
-    // The last frame, for a viewer joining while the screen is still.
-    let mut last: Option<Arc<Frame>> = None;
     let mut last_sent: Option<Instant> = None;
     loop {
         if let Ok(peer) = viewers.try_recv() {
@@ -366,7 +431,6 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                         cap = c;
                         input = cap.input.clone();
                         source = Source::default();
-                        last = None;
                     }
                     Err(e) => eprintln!("couldn't reconnect: {e:#}"),
                 }
@@ -382,6 +446,8 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 keyframe_owed: false,
                 connected: false,
                 keyframe: true,
+                max_rate: 60,
+                paused: false,
             });
         }
         let Some(v) = viewer.as_mut() else {
@@ -389,9 +455,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
             // starts on every monitor.
             view = View::All;
             *cap.view.lock().unwrap() = view;
-            if let Some(f) = source.next(&cap, view, Duration::from_millis(50)) {
-                last = Some(Arc::new(f));
-            }
+            source.next(&cap, view, Duration::from_millis(50), false);
             continue;
         };
 
@@ -438,6 +502,16 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                     for ev in text.lines().filter_map(input::parse) {
                         if let InputEvent::ViewerStats(stats) = &ev {
                             eprintln!("viewer says: {stats}");
+                        } else if let InputEvent::MaxRate(rate) = ev {
+                            if rate != v.max_rate {
+                                eprintln!("viewer takes up to {rate} fps");
+                            }
+                            v.max_rate = rate;
+                        } else if let InputEvent::Paused(paused) = ev {
+                            eprintln!("viewer {}", if paused { "paused" } else { "back" });
+                            v.paused = paused;
+                            // Back: a whole picture to start from.
+                            v.keyframe |= !paused;
                         } else if let InputEvent::ShowMonitor(n) = ev {
                             view = match n {
                                 Some(i) if usize::from(i) < cap.monitors.len() => {
@@ -448,8 +522,7 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                             *cap.view.lock().unwrap() = view;
                             // A different picture: a keyframe of it, now.
                             v.keyframe = true;
-                            last = None;
-                            source = Source::default();
+
                         } else if let Some(tx) = &input {
                             tally.input += 1;
                             if tx.send(ev).is_err() {
@@ -501,23 +574,23 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
         // would otherwise send one for each monitor's frame, twice the rate
         // with two, more than a phone can decode. Frames waiting meanwhile
         // are replaced by newer ones.
-        let paced = last_sent.is_none_or(|t: Instant| t.elapsed() >= MIN_FRAME_GAP);
-        let frame = match paced.then(|| source.next(&cap, view, Duration::from_millis(1))).flatten() {
-            Some(f) => Some(Arc::new(f)),
-            None if v.keyframe && paced => last.clone(),
-            None => None,
-        };
+        let rate = target_rate(v.max_rate, &cap.monitors, view);
+        tally.rate = rate;
+        let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
+        let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
+        let frame = paced
+            .then(|| source.next(&cap, view, Duration::from_millis(1), v.keyframe))
+            .flatten();
         if let Some(f) = frame {
             last_sent = Some(Instant::now());
             // To the encoder thread, replacing any frame still waiting there:
             // it always works on the newest.
-            encoding.submit(f.clone(), v.keyframe);
+            encoding.submit(f.clone(), v.keyframe, rate);
             if v.keyframe {
                 v.last_keyframe = Some(Instant::now());
                 v.keyframe_owed = false;
             }
             v.keyframe = false;
-            last = Some(f);
         }
 
         // Whatever the encoder has finished, out to the viewer.
@@ -579,8 +652,9 @@ fn stream(mut cap: capture::Capture, viewers: Receiver<Peer>, bitrate: i64) -> R
                 };
                 let pointer = format!(", {} input{pointer}", tally.input);
                 eprintln!(
-                    "agent: {:.0} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
+                    "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
                     f64::from(tally.frames) / secs,
+                    tally.rate,
                     captured.join(" + "),
                     tally.encode.as_secs_f64() * 1e3 / f64::from(tally.frames.max(1)),
                     tally.keyframes,

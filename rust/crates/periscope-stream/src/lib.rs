@@ -59,6 +59,26 @@ pub enum StreamUpdate {
 pub enum Control {
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
+    /// The refresh rate of the screen the session is on: the most frames a
+    /// second worth having.
+    DisplayRate(u32),
+    /// The session can't be seen (the app is in the background), or can
+    /// again: the agent stops sending meanwhile.
+    Paused(bool),
+}
+
+/// Frame rates asked for, stepping down while the decoder falls behind and
+/// back up while it keeps up.
+const RATE_STEPS: [u32; 9] = [30, 45, 60, 72, 90, 120, 144, 165, 240];
+
+/// The rate a step below [rate].
+fn step_below(rate: u32) -> u32 {
+    RATE_STEPS.iter().rev().copied().find(|r| *r < rate).unwrap_or(RATE_STEPS[0])
+}
+
+/// The rate a step above [rate], or none when that's the top.
+fn step_above(rate: u32) -> Option<u32> {
+    RATE_STEPS.iter().copied().find(|r| *r > rate)
 }
 
 /// How long to wait for the agent to answer and the link to come up.
@@ -148,6 +168,15 @@ fn session(
     let (mut gaps, mut asked, mut skipped) = (0u32, 0u32, 0u32);
     // Fell behind: pictures are skipped until a keyframe to start again from.
     let mut skipping = false;
+    // The most frames a second to ask for: the screen's refresh rate (60
+    // until the app says), and the most this decoder has kept up with,
+    // found by stepping down when it falls behind two seconds running and
+    // back up after ten good ones.
+    let mut display_rate = 60u32;
+    let mut decode_cap: Option<u32> = None;
+    let (mut struggling, mut steady) = (0u32, 0u32);
+    let mut told_rate: Option<u32> = None;
+    let mut paused = false;
 
     loop {
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
@@ -160,7 +189,13 @@ fn session(
             }
             match e {
                 Event::Connected => connected = true,
-                Event::ChannelOpen(id, _) => channel = Some(id),
+                Event::ChannelOpen(id, _) => {
+                    channel = Some(id);
+                    told_rate = None;
+                    if paused && let Some(mut ch) = peer.rtc.channel(id) {
+                        let _ = ch.write(false, b"p 1");
+                    }
+                }
                 Event::ChannelData(d) if d.binary => {
                     if let Some(cursor) = wire::parse_cursor(&d.data) {
                         on_update(StreamUpdate::Cursor(cursor));
@@ -187,6 +222,10 @@ fn session(
                     if !m.contiguous {
                         gaps += 1;
                         owe_keyframe = true;
+                    }
+                    // Anything still coming as the agent hears of a pause.
+                    if paused {
+                        continue;
                     }
                     if skipping && !is_keyframe(&m.data) {
                         skipped += 1;
@@ -266,8 +305,9 @@ fn session(
                     let _ = ch.write(
                         false,
                         format!(
-                            "t {:.0} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {kbps} kbit/s",
+                            "t {:.0} of {} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {kbps} kbit/s",
                             frames as f32 / secs,
+                            told_rate.unwrap_or(0),
                         )
                         .as_bytes(),
                     );
@@ -279,6 +319,22 @@ fn session(
                     height: h as u16,
                     decoder: format!("H.264, {hardware}, {per_frame:.0} ms"),
                 });
+            }
+            // Falling behind two seconds running asks for a step fewer
+            // frames; ten seconds keeping up, a step more, up to the screen's.
+            if skipped > 0 && !paused {
+                (struggling, steady) = (struggling + 1, 0);
+            } else {
+                (struggling, steady) = (0, steady + 1);
+            }
+            if struggling >= 2 {
+                decode_cap = Some(step_below(told_rate.unwrap_or(display_rate)));
+                struggling = 0;
+            } else if steady >= 10
+                && let Some(cap) = decode_cap
+            {
+                decode_cap = step_above(cap).filter(|r| *r < display_rate);
+                steady = 0;
             }
             (gaps, asked, skipped) = (0, 0, 0);
             (bytes, since) = (0, Instant::now());
@@ -292,13 +348,37 @@ fn session(
             );
         }
 
-        while let Ok(Control::ShowMonitor(n)) = control.try_recv() {
+        while let Ok(c) = control.try_recv() {
+            let say = match c {
+                Control::ShowMonitor(n) => format!("o {}", n.map_or(-1, i32::from)),
+                Control::DisplayRate(rate) => {
+                    display_rate = rate.clamp(1, 1000);
+                    continue;
+                }
+                Control::Paused(p) if p != paused => {
+                    paused = p;
+                    // Back: start again from the keyframe the agent sends.
+                    if !p {
+                        skipping = true;
+                        owe_keyframe = true;
+                    }
+                    format!("p {}", u8::from(p))
+                }
+                Control::Paused(_) => continue,
+            };
             if let Some(id) = channel
                 && let Some(mut ch) = peer.rtc.channel(id)
             {
-                let n = n.map_or(-1, i32::from);
-                let _ = ch.write(false, format!("o {n}").as_bytes());
+                let _ = ch.write(false, say.as_bytes());
             }
+        }
+        let want = decode_cap.map_or(display_rate, |cap| cap.min(display_rate));
+        if told_rate != Some(want)
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+            && ch.write(false, format!("r {want}").as_bytes()).is_ok()
+        {
+            told_rate = Some(want);
         }
         loop {
             match input.try_recv() {
@@ -388,22 +468,15 @@ fn spawn_decoder(
             let mut screen: Option<(u32, u32)> = None;
             #[cfg(target_os = "android")]
             if hardware_decode && let Some(surface) = sink.video_surface() {
-                match periscope_rdp::h264_surface::SurfaceDecoder::new(surface.0) {
-                    Ok(decoder) => {
-                        sink.video_surface_in_use(true);
-                        shared.direct.store(true, Ordering::Relaxed);
-                        let gave_up = decode_to_surface(
-                            decoder, surface, &jobs, &shared, &updates, generation,
-                        );
-                        sink.video_surface_in_use(false);
-                        let Some(known) = gave_up else { return };
-                        tracing::warn!("the decoder can't draw to the screen; decoding through memory instead");
-                        screen = known;
-                        // Memory's decoder starts from a keyframe.
-                        shared.want_keyframe.store(true, Ordering::Relaxed);
-                    }
-                    Err(e) => tracing::warn!("{e}; decoding through memory instead"),
-                }
+                sink.video_surface_in_use(true);
+                shared.direct.store(true, Ordering::Relaxed);
+                let gave_up = decode_to_surface(surface, &jobs, &shared, &updates, generation);
+                sink.video_surface_in_use(false);
+                let Some(known) = gave_up else { return };
+                tracing::warn!("the decoder can't draw to the screen; decoding through memory instead");
+                screen = known;
+                // Memory's decoder starts from a keyframe.
+                shared.want_keyframe.store(true, Ordering::Relaxed);
             }
             shared.direct.store(false, Ordering::Relaxed);
             let mut decoder = match AnyFramingDecoder::for_stream(hardware_decode) {
@@ -449,7 +522,7 @@ fn spawn_decoder(
                 let Some((rgba, w, h)) = decoded else { continue };
                 shared.stats.lock().unwrap().0 += 1;
                 // The agent's size, or the picture's until it says.
-                let (sw, sh) = screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h)));
+                let (sw, sh) = visible(screen, w, h);
                 if shared.shown() != Some((sw, sh)) {
                     sink.resize(sw as u16, sh as u16);
                 }
@@ -463,6 +536,17 @@ fn spawn_decoder(
             }
         })?;
     Ok((jobs_tx, updates_rx))
+}
+
+/// The part of a decoded [w] x [h] picture to show: the agent's [screen]
+/// size where the picture is that, rounded up to whole macroblocks as
+/// decoders do; otherwise the picture's own (one of another size still
+/// coming out as the agent says it has changed).
+fn visible(screen: Option<(u32, u32)>, w: u32, h: u32) -> (u32, u32) {
+    match screen {
+        Some((sw, sh)) if (sw..sw + 16).contains(&w) && (sh..sh + 16).contains(&h) => (sw, sh),
+        _ => (w, h),
+    }
 }
 
 /// Tells the app when the picture's size is first known, or changes.
@@ -489,38 +573,65 @@ const SURFACE_DECODER_PROVEN: Duration = Duration::from_secs(10);
 
 /// The decoding thread's work when the phone's decoder draws straight into
 /// the screen's surface: nothing to copy or convert, only sizes and counts
-/// to keep. A decoder that fails outright (Android takes decoders back from
-/// apps in the background) is replaced; None when the jobs end, or the
-/// agent's size so far when the surface is given up on.
+/// to keep, which the decoder's own thread does as pictures come out. A
+/// decoder that fails outright (Android takes decoders back from apps in the
+/// background) is replaced; None when the jobs end, or the agent's size so
+/// far when the surface is given up on.
 #[cfg(target_os = "android")]
 fn decode_to_surface(
-    mut decoder: periscope_rdp::h264_surface::SurfaceDecoder,
     surface: periscope_core::VideoSurface,
     jobs: &Receiver<Job>,
-    shared: &Shared,
+    shared: &Arc<Shared>,
     updates: &Sender<StreamUpdate>,
     generation: u64,
 ) -> Option<Option<(u32, u32)>> {
-    let mut screen: Option<(u32, u32)> = None;
+    use periscope_rdp::h264_surface::{Shown, SurfaceDecoder};
+    let screen: Arc<Mutex<Option<(u32, u32)>>> = Arc::default();
+    let first_frame = Arc::new(AtomicBool::new(true));
+    let start = || {
+        let (shared, updates) = (shared.clone(), updates.clone());
+        let (screen, first_frame) = (screen.clone(), first_frame.clone());
+        SurfaceDecoder::new(surface.0, move |shown: Shown| {
+            if shared.generation.load(Ordering::Relaxed) != generation {
+                return;
+            }
+            {
+                let mut s = shared.stats.lock().unwrap();
+                s.0 += 1;
+                s.1 += shown.latency;
+                s.2 = true;
+            }
+            let (w, h) = (shown.width, shown.height);
+            let size = visible(*screen.lock().unwrap(), w, h);
+            report_size(&shared, &updates, size);
+            if first_frame.swap(false, Ordering::Relaxed) {
+                let _ = updates.send(StreamUpdate::FirstFrame);
+            }
+        })
+    };
+    let mut decoder = match start() {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::warn!("{e}");
+            return Some(None);
+        }
+    };
     let (mut failures, mut since) = (0u32, Instant::now());
-    let mut first_frame = true;
-    let mut failed_in_a_row = 0u32;
-    let mut pts = 0i64;
+    let mut pts = 0u64;
     while let Ok(job) = jobs.recv() {
         if shared.generation.load(Ordering::Relaxed) != generation {
             return None;
         }
         let data = match job {
             Job::Screen(w, h) => {
-                screen = Some((w, h));
+                *screen.lock().unwrap() = Some((w, h));
                 shared.done.fetch_add(1, Ordering::Relaxed);
                 continue;
             }
             Job::Frame(data) => data,
         };
-        let start = Instant::now();
         pts += 1;
-        let shown = decoder.decode(&data, pts);
+        decoder.queue(&data, pts);
         if shared.generation.load(Ordering::Relaxed) != generation {
             return None;
         }
@@ -532,35 +643,25 @@ fn decode_to_surface(
             failures += 1;
             // The old one lets go of the surface before the new one takes it.
             drop(decoder);
-            match periscope_rdp::h264_surface::SurfaceDecoder::new(surface.0) {
-                Ok(fresh) if failures < SURFACE_DECODER_TRIES => {
+            let known = *screen.lock().unwrap();
+            if failures >= SURFACE_DECODER_TRIES {
+                return Some(known);
+            }
+            match start() {
+                Ok(fresh) => {
                     tracing::warn!("the decoder failed; starting another");
                     decoder = fresh;
                     since = Instant::now();
                     shared.want_keyframe.store(true, Ordering::Relaxed);
                 }
-                Ok(_) => return Some(screen),
                 Err(e) => {
                     tracing::warn!("{e}");
-                    return Some(screen);
+                    return Some(known);
                 }
             }
-        }
-        {
-            let mut s = shared.stats.lock().unwrap();
-            s.1 += start.elapsed();
-            s.2 = true;
-        }
-        failed_in_a_row = if shown.is_some() { 0 } else { failed_in_a_row + 1 };
-        if failed_in_a_row >= 3 {
+        } else if decoder.longest_wait() > Duration::from_millis(300) {
+            // Pictures going in and none coming out: it needs a keyframe.
             shared.want_keyframe.store(true, Ordering::Relaxed);
-        }
-        let Some((w, h)) = shown else { continue };
-        shared.stats.lock().unwrap().0 += 1;
-        report_size(shared, updates, screen.map_or((w, h), |(sw, sh)| (sw.min(w), sh.min(h))));
-        if first_frame {
-            first_frame = false;
-            let _ = updates.send(StreamUpdate::FirstFrame);
         }
     }
     None
@@ -697,6 +798,21 @@ fn post_offer(agent: SocketAddr, sdp: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_picture_shows_as_the_agent_s_screen_only_when_it_is_that() {
+        assert_eq!(visible(Some((1920, 1080)), 1920, 1088), (1920, 1080));
+        assert_eq!(visible(Some((1920, 1080)), 2560, 720), (2560, 720));
+        assert_eq!(visible(None, 1920, 1088), (1920, 1088));
+    }
+
+    #[test]
+    fn rates_step_down_and_up() {
+        assert_eq!(step_below(120), 90);
+        assert_eq!(step_below(30), 30);
+        assert_eq!(step_above(90), Some(120));
+        assert_eq!(step_above(240), None);
+    }
 
     #[test]
     fn a_click_becomes_move_down_up() {

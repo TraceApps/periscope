@@ -29,13 +29,32 @@ fn controls() -> &'static Mutex<HashMap<i64, UnboundedSender<Control>>> {
 /// negative [index]. The agent then sends just that picture.
 #[flutter_rust_bridge::frb(sync)]
 pub fn show_agent_monitor(texture_id: i64, index: i32) -> Result<(), String> {
+    control(texture_id, Control::ShowMonitor(u16::try_from(index).ok()))
+}
+
+fn control(texture_id: i64, c: Control) -> Result<(), String> {
     controls()
         .lock()
         .unwrap()
         .get(&texture_id)
         .ok_or_else(|| "no live session".to_owned())?
-        .send(Control::ShowMonitor(u16::try_from(index).ok()))
+        .send(c)
         .map_err(|_| "session has ended".to_owned())
+}
+
+/// The refresh rate of the screen the session is on: the agent sends up to
+/// that many frames a second (fewer when this device can't decode them, or
+/// the remote monitor makes fewer).
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_agent_display_rate(texture_id: i64, rate: u32) -> Result<(), String> {
+    control(texture_id, Control::DisplayRate(rate))
+}
+
+/// Pauses the picture while the session can't be seen (the app in the
+/// background, or another tab in front), and starts it again.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_agent_paused(texture_id: i64, paused: bool) -> Result<(), String> {
+    control(texture_id, Control::Paused(paused))
 }
 
 fn to_bridge(update: StreamUpdate) -> BridgeEvent {
