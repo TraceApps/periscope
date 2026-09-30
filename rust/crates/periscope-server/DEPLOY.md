@@ -8,8 +8,8 @@ port forwarded on the router for the relay.
 
 | What | How it's reached |
 |---|---|
-| Web interface, app sign-in, agents' connections | HTTPS, through the tunnel to port 8080 |
-| Relay (connections that can't go direct) | UDP 8080, forwarded on the router to this machine |
+| Web interface, app sign-in, agents' connections | HTTPS, through the tunnel to port 28740 |
+| Relay (connections that can't go direct) | UDP 28740, forwarded on the router to this machine |
 
 A Cloudflare Tunnel carries HTTPS and WebSockets but not UDP, which is why the
 relay needs the port forward. Connections that can go direct (on the same
@@ -33,12 +33,13 @@ Put `compose.yml` in a folder on the server, and beside it a `.env`:
 
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
-PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:8080
+PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
 ```
 
 - `PERISCOPE_PUBLIC_URL` is the tunnel's public hostname.
 - `PERISCOPE_RELAY_ADDRESS` is your home's address from outside and the
-  forwarded UDP port. A hostname that follows your IP is best: ASUS routers
+  forwarded UDP port, or `off` until you forward one (then connections from
+  outside work only where the two ends can reach each other directly). A hostname that follows your IP is best: ASUS routers
   have one free (WAN → DDNS, `yourname.asuscomm.com`). It's looked up at
   each connection, so a changed IP is picked up by itself.
 
@@ -48,9 +49,9 @@ copies the image straight across over SSH and does this step too.)
 ## 3. The tunnel and the router
 
 - **Cloudflare Tunnel**: add a public hostname (`periscope.example.com`)
-  whose service is `http://<this machine>:8080`. WebSockets are on by
+  whose service is `http://<this machine>:28740`. WebSockets are on by
   default; nothing else to set.
-- **Router**: forward **UDP** port 8080 to this machine (ASUS: WAN →
+- **Router**: forward **UDP** port 28740 to this machine (ASUS: WAN →
   Virtual Server / Port Forwarding, protocol UDP).
 
 ## 4. Start it and set it up

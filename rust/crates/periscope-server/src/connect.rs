@@ -68,6 +68,10 @@ fn host_of(url: &str) -> &str {
 /// or else the address people reach the server by, on the relay's port.
 async fn relay_addr(app: &App, headers: &HeaderMap) -> Option<SocketAddr> {
     let relay = app.relay.as_ref()?;
+    // Off: no UDP forwarded yet (a Cloudflare Tunnel carries none).
+    if relay_off(app) {
+        return None;
+    }
     let configured = app.relay_address.clone();
     let (host, port) = match &configured {
         Some(a) => match a.rsplit_once(':') {
@@ -78,6 +82,11 @@ async fn relay_addr(app: &App, headers: &HeaderMap) -> Option<SocketAddr> {
     };
     let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port)).await.ok()?.collect();
     addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied()
+}
+
+/// Whether PERISCOPE_RELAY_ADDRESS says the relay is off.
+pub fn relay_off(app: &App) -> bool {
+    app.relay_address.as_deref().is_some_and(|a| a.eq_ignore_ascii_case("off"))
 }
 
 /// A viewer's offer, for device [id]; the agent's answer back.

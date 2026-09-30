@@ -43,7 +43,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
-        "relay": app.relay.as_ref().map(|r| json!({
+        "relay": app.relay.as_ref().filter(|_| !crate::connect::relay_off(&app)).map(|r| json!({
             "port": r.port,
             "address": app.relay_address,
             "only": app.relay_only,

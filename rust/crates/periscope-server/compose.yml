@@ -12,15 +12,16 @@ services:
     ports:
       # The web interface, the app's API and the agents' connections: point
       # your Cloudflare Tunnel (or reverse proxy) here.
-      - "8080:8080"
+      - "28740:28740"
       # The relay, for connections that can't go direct. UDP, which a
       # Cloudflare Tunnel doesn't carry: forward it on your router.
-      - "8080:8080/udp"
+      - "28740:28740/udp"
     environment:
       # How people reach the server: https://periscope.example.com
       PERISCOPE_PUBLIC_URL: ${PERISCOPE_PUBLIC_URL}
       # How the relay is reached from outside: your home's address and the
-      # UDP port forwarded to this machine, e.g. yourname.asuscomm.com:8080
+      # UDP port forwarded to this machine, e.g. yourname.asuscomm.com:28740;
+      # or off, until a port is forwarded
       PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
     volumes:
       - periscope-data:/data

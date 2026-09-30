@@ -8,7 +8,7 @@
 //!   `{"type":"status","viewer":"Pixel 11 Pro Fold"}` (or `null`) as it
 //!   changes;
 //! * server → agent: `{"type":"connect","id":N,"offer":"…","by":"Jay",
-//!   "ask":false,"relay":"203.0.113.1:8080","token":"…"}`, someone
+//!   "ask":false,"relay":"203.0.113.1:28740","token":"…"}`, someone
 //!   connecting (connect.rs), which the agent answers with
 //!   `{"type":"answer","id":N,"sdp":"…"}` or
 //!   `{"type":"refused","id":N,"error":"…"}`.

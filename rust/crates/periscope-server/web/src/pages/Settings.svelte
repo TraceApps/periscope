@@ -87,7 +87,7 @@
             </span>
             {#if info.relay.only}<span class="warn">Every connection is relayed, for testing (PERISCOPE_RELAY_ONLY).</span>{/if}
           {:else}
-            <span class="warn">Off: the relay couldn't start. Connections only work where the two ends can reach each other.</span>
+            <span class="warn">Off. Connections only work where the two ends can reach each other directly. To turn it on, forward a UDP port to this server and set PERISCOPE_RELAY_ADDRESS.</span>
           {/if}
         </dd>
       </dl>

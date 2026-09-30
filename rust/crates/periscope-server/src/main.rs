@@ -8,7 +8,8 @@
 //!
 //! Settings, from the environment:
 //! * PERISCOPE_DATA: the data folder (./data);
-//! * PERISCOPE_PORT: the port for the web interface and the API (8080);
+//! * PERISCOPE_PORT: the port for the web interface and the API, and on UDP
+//!   the relay (28740: the agent's is 8740);
 //! * PERISCOPE_PUBLIC_URL: how people reach it (https://remote.example.com),
 //!   which also says whether cookies need HTTPS;
 //! * PERISCOPE_AGENTS: the folder with the agent's builds, for install
@@ -17,7 +18,8 @@
 //!   the two ends can't reach each other (the same number as the port);
 //! * PERISCOPE_RELAY_ADDRESS: where the relay is reached from outside,
 //!   "relay.example.com" or with its port, when it isn't where the web
-//!   interface is (behind a proxy or a tunnel that doesn't pass UDP);
+//!   interface is (behind a proxy or a tunnel that doesn't pass UDP); or
+//!   "off", with no UDP port forwarded to it;
 //! * PERISCOPE_RELAY_ONLY=1: for testing, every connection is relayed.
 
 mod activity;
@@ -78,7 +80,7 @@ fn env(name: &str) -> Option<String> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));
-    let port: u16 = env("PERISCOPE_PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);
+    let port: u16 = env("PERISCOPE_PORT").and_then(|p| p.parse().ok()).unwrap_or(28740);
     let public = env("PERISCOPE_PUBLIC_URL");
     let relay_port: u16 = env("PERISCOPE_RELAY_PORT").and_then(|p| p.parse().ok()).unwrap_or(port);
     let relay = relay::Relay::start(relay_port)
