@@ -35,6 +35,31 @@ impl ksni::Tray for Tray {
         }
     }
 
+    // Also as pixels, for panels that don't find the named icon (or were
+    // started before it was put in place): teal, which reads on dark and
+    // light panels alike, as the named one does after Plasma recolours it.
+    fn icon_pixmap(&self) -> Vec<ksni::Icon> {
+        let active = self.status.viewer.is_some();
+        PIXMAPS
+            .iter()
+            .filter(|(is_active, ..)| *is_active == active)
+            .map(|(_, size, data)| ksni::Icon {
+                width: *size,
+                height: *size,
+                data: data.to_vec(),
+            })
+            .collect()
+    }
+
+    // Where the named icons are (install_icons), for panels that look only
+    // in the places they're told.
+    fn icon_theme_path(&self) -> String {
+        std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join(".local/share/icons")
+            .display()
+            .to_string()
+    }
+
     fn status(&self) -> ksni::Status {
         if self.status.viewer.is_some() {
             ksni::Status::Active
@@ -128,6 +153,17 @@ fn open(url: &str) {
 const ICONS: [(&str, &str); 2] = [
     ("periscope-agent", include_str!("../icons/periscope-agent.svg")),
     ("periscope-agent-active", include_str!("../icons/periscope-agent-active.svg")),
+];
+
+/// The icons as pixels (ARGB, from icons/*.svg in teal, see icons/pixmaps):
+/// whether it's the someone's-connected one, its size, its pixels.
+const PIXMAPS: [(bool, i32, &[u8]); 6] = [
+    (false, 22, include_bytes!("../icons/pixmaps/periscope-agent-22.argb")),
+    (false, 44, include_bytes!("../icons/pixmaps/periscope-agent-44.argb")),
+    (false, 64, include_bytes!("../icons/pixmaps/periscope-agent-64.argb")),
+    (true, 22, include_bytes!("../icons/pixmaps/periscope-agent-active-22.argb")),
+    (true, 44, include_bytes!("../icons/pixmaps/periscope-agent-active-44.argb")),
+    (true, 64, include_bytes!("../icons/pixmaps/periscope-agent-active-64.argb")),
 ];
 
 /// Puts the icons where every desktop looks for an app's own: the user's
