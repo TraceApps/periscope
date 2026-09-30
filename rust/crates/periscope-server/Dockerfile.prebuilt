@@ -1,0 +1,19 @@
+# Periscope Server's image from what tool/build_server_image.sh built
+# beforehand (the server and the agent, in a Debian 12 container with its
+# compile cache kept, so only what changed is compiled again): this only
+# packs them, in seconds. To build everything from source here instead,
+# see Dockerfile.
+FROM debian:12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && mkdir /data
+ARG ARCH=x86_64
+COPY build/periscope-server-linux-${ARCH} /usr/local/bin/periscope-server
+# The agent, for install and help links to download.
+COPY build/server-agents/ /opt/periscope/agents/
+# Runs as its own user (PUID/PGID, 1000), after giving it the data folder:
+# see entrypoint.sh.
+COPY rust/crates/periscope-server/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENV PERISCOPE_DATA=/data PERISCOPE_PORT=28740
+VOLUME /data
+EXPOSE 28740 28740/udp
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

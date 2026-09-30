@@ -1,8 +1,10 @@
-# Periscope Server, as one small image. Build from the repository's root:
+# Periscope Server, as one small image, built from source. From the
+# repository's root, with the agent built first for the image to hand out
+# (tool/build_agent.sh, copied to build/server-agents):
 #
-#   tool/build_server_image.sh
+#   docker build -f rust/crates/periscope-server/Dockerfile .
 #
-# which builds the agent first, for the image to hand out (build/server-agents).
+# tool/build_server_image.sh is the quicker way (Dockerfile.prebuilt).
 #
 # Run it with a volume for its data:
 #

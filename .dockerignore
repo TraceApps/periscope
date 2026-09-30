@@ -6,7 +6,9 @@
 !rust/crates
 # Patched crates the workspace names, needed to read it at all.
 !third_party
-# The agent builds the image hands out (tool/build_server_image.sh).
+# The agent builds the image hands out, and the server built beforehand
+# (tool/build_server_image.sh, Dockerfile.prebuilt).
 !build/server-agents
+!build/periscope-server-linux-*
 rust/crates/periscope-server/web/node_modules
 rust/crates/periscope-server/web/dist

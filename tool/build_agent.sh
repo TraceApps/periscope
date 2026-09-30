@@ -8,6 +8,9 @@
 #
 #   tool/build_agent.sh        -> build/periscope-agent-linux-<arch>
 #
+# WITH_SERVER=1 builds Periscope Server beside it (for its image, see
+# tool/build_server_image.sh) -> build/periscope-server-linux-<arch>.
+#
 # In a Debian 12 container, so a build here matches one in CI. The Rust
 # build and downloads are kept in Docker volumes between runs.
 set -euo pipefail
@@ -16,34 +19,31 @@ cd "$(dirname "$0")/.."
 FFMPEG=8.1
 
 if [ -z "${IN_CONTAINER:-}" ]; then
+  # The build tools, installed once (tool/linux-builder.Dockerfile); Docker
+  # keeps the image, so this is instant after the first time.
+  docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
   exec docker run --rm \
-    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \
+    -v periscope-agent-rustup:/root/.rustup \
     -v periscope-agent-target:/target \
     -v periscope-agent-ffmpeg:/opt/ffmpeg \
-    debian:12 tool/build_agent.sh
+    periscope-linux-builder tool/build_agent.sh
 fi
 
-export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends \
-  build-essential clang libclang-dev pkg-config nasm cmake curl ca-certificates xz-utils \
-  libva-dev libdrm-dev libpipewire-0.3-dev libasound2-dev >/dev/null
-
-# pipewire-rs names the Opus media subtype, which PipeWire's headers have
-# from 0.3.68 and Debian 12's 0.3.65 doesn't. The agent never uses it; it's
-# added where newer headers have it (after "ape", before the video types'
-# fixed start, so no other value moves), for the build only.
-fmt=/usr/include/spa-0.2/spa/param/format.h
-grep -q SPA_MEDIA_SUBTYPE_opus "$fmt" ||
-  sed -i '/SPA_MEDIA_SUBTYPE_ape,/a\	SPA_MEDIA_SUBTYPE_opus,' "$fmt"
-
-if ! command -v cargo >/dev/null && [ ! -x /root/.cargo/bin/cargo ]; then
+if [ ! -x /root/.cargo/bin/cargo ]; then
   curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null
 fi
 export PATH="/root/.cargo/bin:$PATH"
-rustup update stable >/dev/null 2>&1 || true
+# The toolchain is kept (in its own volume), and brought up to date once a
+# week, not downloaded on every build.
+if ! rustup toolchain list 2>/dev/null | grep -q '^stable'; then
+  rustup default stable >/dev/null
+elif [ -z "$(find /root/.rustup/.updated -mtime -7 2>/dev/null)" ]; then
+  rustup update stable >/dev/null 2>&1 || true
+fi
+touch /root/.rustup/.updated
 
 # FFmpeg, just the parts the agent uses: VAAPI's H.264 encoder, the H.264
 # decoder (benchmarks), scaling, and raw H.264 files (the dump command).
@@ -80,3 +80,15 @@ chown "$HOST_UID:$HOST_GID" build "$out"
 echo "What it needs from the system:"
 ldd "$out" | awk '{print "  " $1}'
 ls -la "$out"
+
+# The server, from the same cache: only what changed is compiled again. Its
+# web interface is built in beside it (web/dist, built first on the host).
+if [ -n "${WITH_SERVER:-}" ]; then
+  echo "Building the server"
+  (cd rust && cargo build --release -p periscope-server)
+  server="build/periscope-server-linux-$arch"
+  cp /target/release/periscope-server "$server"
+  strip "$server"
+  chown "$HOST_UID:$HOST_GID" "$server"
+  ls -la "$server"
+fi
