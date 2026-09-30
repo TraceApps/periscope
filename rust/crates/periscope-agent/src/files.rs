@@ -18,6 +18,13 @@
 //!   short leaves nothing half-written behind;
 //! * {"op":"cancel","id"} stops a read or a write.
 //!
+//! And a picture copied, either way, as a write is sent: {"op":"clipboard",
+//! "id","type":"image/png","size"}, the picture in binary messages, then
+//! {"op":"end","id"} from the viewer (who's answered {"ready"} and then
+//! {"done"}), or {"id","done":true} from the agent, whose ids for these
+//! start at [PUSHED] so they never meet the viewer's. Pictures copied here
+//! go only to a viewer that asked for them, with {"op":"clipboard-images"}.
+//!
 //! Anything that fails is answered {"error"}. Files are read and written as
 //! the agent's user, as someone at the keyboard would.
 
@@ -31,11 +38,16 @@ use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
+
+use crate::clipboard::{Clip, MOST_IMAGE};
 use serde_json::{Value, json};
 
 /// The most file bytes in one message: under the 64 KB every WebRTC end
 /// takes.
 pub const CHUNK: usize = 60 * 1024;
+
+/// The first id of what the agent sends unasked.
+const PUSHED: u32 = 0x8000_0000;
 
 /// What goes out to the viewer.
 pub enum Out {
@@ -46,6 +58,9 @@ pub enum Out {
 /// A viewer's file requests, worked through on threads of their own.
 pub struct Files {
     requests: Sender<In>,
+    pushed: u32,
+    /// The viewer takes pictures copied here.
+    images: Arc<AtomicBool>,
     /// Answers and file data, for the viewer: a few at a time, so a file
     /// is read no faster than the network takes it.
     pub out: Receiver<Out>,
@@ -54,6 +69,8 @@ pub struct Files {
 enum In {
     Text(String),
     Binary(Vec<u8>),
+    /// A picture copied here, for the viewer.
+    Image(u32, Vec<u8>),
 }
 
 #[derive(Deserialize)]
@@ -65,6 +82,8 @@ struct Request {
     from: Option<String>,
     to: Option<String>,
     size: Option<u64>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
 }
 
 /// A file being written: where it goes, and the part written so far.
@@ -78,14 +97,29 @@ struct Writing {
 }
 
 impl Files {
-    pub fn start() -> Self {
+    /// With [clip], pictures copied at the viewer go on this computer's
+    /// clipboard.
+    pub fn start(clip: Option<Sender<Clip>>) -> Self {
         let (requests, rx) = channel();
         let (out, out_rx) = sync_channel(32);
+        let images = Arc::new(AtomicBool::new(false));
+        let wants = images.clone();
         std::thread::Builder::new()
             .name("files".into())
-            .spawn(move || work(rx, out))
+            .spawn(move || work(rx, out, clip, &wants))
             .expect("a thread for files");
-        Self { requests, out: out_rx }
+        Self { requests, pushed: PUSHED, images, out: out_rx }
+    }
+
+    /// Whether the viewer takes pictures copied here.
+    pub fn wants_images(&self) -> bool {
+        self.images.load(Ordering::Relaxed)
+    }
+
+    /// A picture copied on this computer, for the viewer's clipboard.
+    pub fn push_image(&mut self, png: Vec<u8>) {
+        self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
+        let _ = self.requests.send(In::Image(self.pushed, png));
     }
 
     pub fn text(&self, msg: &str) {
@@ -105,8 +139,10 @@ impl Files {
     }
 }
 
-fn work(requests: Receiver<In>, out: SyncSender<Out>) {
+fn work(requests: Receiver<In>, out: SyncSender<Out>, clip: Option<Sender<Clip>>, images: &AtomicBool) {
     let mut writing: HashMap<u32, Writing> = HashMap::new();
+    // Pictures copied at the viewer, as they come.
+    let mut clipping: HashMap<u32, Vec<u8>> = HashMap::new();
     let mut reading: HashMap<u32, Arc<AtomicBool>> = HashMap::new();
     let answer = |id: u32, mut v: Value| {
         v["id"] = json!(id);
@@ -114,11 +150,32 @@ fn work(requests: Receiver<In>, out: SyncSender<Out>) {
     };
     while let Ok(msg) = requests.recv() {
         match msg {
+            In::Image(id, png) => {
+                let sent = answer(id, json!({ "op": "clipboard", "type": "image/png", "size": png.len() }))
+                    && png.chunks(CHUNK).all(|part| {
+                        let mut msg = Vec::with_capacity(4 + part.len());
+                        msg.extend_from_slice(&id.to_be_bytes());
+                        msg.extend_from_slice(part);
+                        out.send(Out::Binary(msg)).is_ok()
+                    })
+                    && answer(id, json!({ "done": true }));
+                if !sent {
+                    break;
+                }
+            }
             In::Binary(data) => {
                 if data.len() < 4 {
                     continue;
                 }
                 let id = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
+                if let Some(picture) = clipping.get_mut(&id) {
+                    picture.extend_from_slice(&data[4..]);
+                    if picture.len() > MOST_IMAGE {
+                        clipping.remove(&id);
+                        answer(id, json!({ "error": "The picture is too big" }));
+                    }
+                    continue;
+                }
                 let Some(w) = writing.get_mut(&id) else { continue };
                 let result = w.file.write_all(&data[4..]);
                 w.written += (data.len() - 4) as u64;
@@ -167,10 +224,28 @@ fn work(requests: Receiver<In>, out: SyncSender<Out>) {
                         writing.insert(id, w);
                         json!({ "ready": true })
                     }),
-                    "end" => match writing.remove(&id) {
-                        Some(w) => finish(w).map(|()| json!({ "done": true })),
-                        None => Err("nothing is being written".into()),
+                    "clipboard" if r.kind.as_deref() == Some("image/png") => match &clip {
+                        Some(_) if r.size.is_none_or(|s| s <= MOST_IMAGE as u64) => {
+                            clipping.insert(id, Vec::new());
+                            Ok(json!({ "ready": true }))
+                        }
+                        Some(_) => Err("The picture is too big".into()),
+                        None => Err("This computer's clipboard can't be reached".into()),
                     },
+                    "end" => match (clipping.remove(&id), writing.remove(&id)) {
+                        (Some(png), _) => {
+                            if let Some(c) = &clip {
+                                let _ = c.send(Clip::Image(png));
+                            }
+                            Ok(json!({ "done": true }))
+                        }
+                        (None, Some(w)) => finish(w).map(|()| json!({ "done": true })),
+                        (None, None) => Err("nothing is being written".into()),
+                    },
+                    "clipboard-images" => {
+                        images.store(true, Ordering::Relaxed);
+                        continue;
+                    }
                     "cancel" => {
                         if let Some(stop) = reading.remove(&id) {
                             stop.store(true, Ordering::Relaxed);
@@ -179,6 +254,7 @@ fn work(requests: Receiver<In>, out: SyncSender<Out>) {
                             drop(w.file);
                             let _ = std::fs::remove_file(&w.part);
                         }
+                        clipping.remove(&id);
                         continue;
                     }
                     _ => continue,
@@ -383,7 +459,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("periscope-files-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let files = Files::start();
+        let (clip, clipped) = channel();
+        let mut files = Files::start(Some(clip));
         let path = dir.join("hello.bin");
         let data: Vec<u8> = (0..150_000u32).map(|i| (i % 251) as u8).collect();
 
@@ -438,5 +515,40 @@ mod tests {
         assert!(!dir.exists());
         files.text(r#"{"op":"list","id":13,"path":"relative/path"}"#);
         assert!(answer(&files)["error"].is_string());
+
+        // A picture copied at the viewer, onto this computer's clipboard.
+        let png: Vec<u8> = (0..100_000u32).map(|i| (i % 7) as u8).collect();
+        files.text(&json!({"op":"clipboard","id":14,"type":"image/png","size":png.len()}).to_string());
+        assert_eq!(answer(&files), json!({"id":14,"ready":true}));
+        for part in png.chunks(CHUNK) {
+            let mut msg = 14u32.to_be_bytes().to_vec();
+            msg.extend_from_slice(part);
+            files.binary(&msg);
+        }
+        files.text(r#"{"op":"end","id":14}"#);
+        assert_eq!(answer(&files), json!({"id":14,"done":true}));
+        assert_eq!(clipped.recv_timeout(Duration::from_secs(1)).unwrap(), Clip::Image(png.clone()));
+
+        // And one copied here, to a viewer that takes them.
+        assert!(!files.wants_images());
+        files.text(r#"{"op":"clipboard-images"}"#);
+        files.text(r#"{"op":"home","id":15}"#);
+        answer(&files);
+        assert!(files.wants_images());
+        files.push_image(png.clone());
+        let first = answer(&files);
+        assert_eq!(first["op"], "clipboard");
+        assert!(first["id"].as_u64().unwrap() > u64::from(PUSHED));
+        let mut back = Vec::new();
+        loop {
+            match wait(&files) {
+                Out::Binary(b) => back.extend_from_slice(&b[4..]),
+                Out::Text(t) => {
+                    assert_eq!(serde_json::from_str::<Value>(&t).unwrap()["done"], true);
+                    break;
+                }
+            }
+        }
+        assert_eq!(back, png);
     }
 }

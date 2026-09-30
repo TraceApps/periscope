@@ -21,6 +21,7 @@ use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::adapt::{self, Adapt};
 use crate::encode::{Encoder, MAX_OUTPUT};
+use crate::clipboard::Clip;
 use crate::files::{self, Files};
 use periscope_stream::wire::{self as input, InputEvent};
 use periscope_stream::identity::{Identity, sdp_fingerprint};
@@ -862,7 +863,7 @@ fn stream(
                 }
                 Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
                 Event::ChannelData(d) if Some(d.id) == v.files_channel => {
-                    let work = v.files.get_or_insert_with(Files::start);
+                    let work = v.files.get_or_insert_with(|| Files::start(clipboard.as_ref().map(|c| c.setter())));
                     if d.binary {
                         work.binary(&d.data);
                     } else if let Ok(text) = std::str::from_utf8(&d.data) {
@@ -880,7 +881,7 @@ fn stream(
                     if let Some(text) = input::parse_clipboard(&d.data)
                         && let Some(c) = &clipboard
                     {
-                        c.set(text);
+                        c.set(Clip::Text(text));
                     }
                 }
                 Event::ChannelData(d) => {
@@ -1052,12 +1053,22 @@ fn stream(
             let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
 
-        // Copied on this computer: to the viewer.
-        while let Some(text) = clipboard.as_ref().and_then(|c| c.changes.try_recv().ok()) {
-            if let Some(id) = v.channel
-                && let Some(mut ch) = v.peer.rtc.channel(id)
-            {
-                let _ = ch.write(true, &input::clipboard_message(&text));
+        // Copied on this computer: to the viewer. A picture goes with the
+        // files, which a viewer from before doesn't take.
+        while let Some(clip) = clipboard.as_ref().and_then(|c| c.changes.try_recv().ok()) {
+            match clip {
+                Clip::Text(text) => {
+                    if let Some(id) = v.channel
+                        && let Some(mut ch) = v.peer.rtc.channel(id)
+                    {
+                        let _ = ch.write(true, &input::clipboard_message(&text));
+                    }
+                }
+                Clip::Image(png) => {
+                    if let Some(work) = v.files.as_mut().filter(|f| f.wants_images()) {
+                        work.push_image(png);
+                    }
+                }
             }
         }
 

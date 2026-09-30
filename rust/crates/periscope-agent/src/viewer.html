@@ -808,7 +808,7 @@ function wireTouch(send) {
   };
 }
 
-function wireInput(send, backlog) {
+function wireInput(send, backlog, files) {
   // The pointer's newest place, sent once a frame: a mouse reports it up
   // to a thousand times a second, which queued in order would lag behind.
   // Held while the channel is backed up; a click sends it first.
@@ -872,12 +872,50 @@ function wireInput(send, backlog) {
   // fields (its sign-in) or its toolbar.
   const ours = e => e.target instanceof Element && e.target !== softkb &&
     !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu');
+  // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
+  // through for the browser's paste, which brings this device's clipboard;
+  // that goes to the computer's, and then V goes down there. Its release
+  // waits for its press.
+  let pasting = null;
+  const pressV = () => {
+    if (!pasting || pasting.sent) return;
+    clearTimeout(pasting.timer);
+    pasting.sent = true;
+    send('k KeyV 1');
+    if (pasting.up) { send('k KeyV 0'); pasting = null; }
+  };
+  document.addEventListener('paste', e => {
+    if (!pasting || ours(e)) return;
+    e.preventDefault();
+    clearTimeout(pasting.timer);
+    const picture = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type === 'image/png');
+    const text = e.clipboardData?.getData('text/plain');
+    if (picture && files.ready) {
+      // On the computer's clipboard before V, or nothing new is pasted;
+      // a moment at most.
+      pasting.timer = setTimeout(pressV, 3000);
+      files.clipboardImage(picture.getAsFile()).catch(() => {}).finally(pressV);
+    } else {
+      if (text) clip.text(text);
+      pressV();
+    }
+  });
   const key = down => e => {
     if (!e.code || ours(e)) return;
     // Typed into the soft keyboard's field: characters go as they're
     // typed there (softkb's input); other keys (arrows, Escape) as keys.
     if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229)) return;
     unmute();
+    if (e.code === 'KeyV' && down && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      if (!pasting) pasting = { sent: false, up: false, timer: setTimeout(pressV, 300) };
+      return;
+    }
+    if (e.code === 'KeyV' && !down && pasting) {
+      e.preventDefault();
+      pasting.up = true;
+      if (pasting.sent) { send('k KeyV 0'); pasting = null; }
+      return;
+    }
     e.preventDefault();
     send(`k ${e.code} ${down ? 1 : 0}`);
   };
@@ -1179,6 +1217,52 @@ function wireMore(send, pc, files) {
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }
 
+// The clipboard, in step with the computer's: what's copied there comes
+// here, where the browser lets the page write (a secure page, in front);
+// what's copied here goes there when Ctrl+V pastes it there, or whenever
+// the page comes to the front once the browser has let it read.
+const clip = {
+  // The text last seen either way, so it isn't sent back.
+  last: null,
+  // Copied there while this page couldn't write: written when it can.
+  owed: null,
+  send: () => {},
+  async put(item) {
+    if (!navigator.clipboard) return;
+    try {
+      if (item.text !== undefined) await navigator.clipboard.writeText(item.text);
+      else await navigator.clipboard.write([new ClipboardItem({ [item.blob.type]: item.blob })]);
+      clip.owed = null;
+    } catch { clip.owed = item; }
+  },
+  fromComputer(item) {
+    if (item.text !== undefined) clip.last = item.text;
+    clip.put(item);
+  },
+  // To the computer's clipboard ('X', then the text).
+  text(text) {
+    if (!text) return;
+    clip.last = text;
+    const bytes = new TextEncoder().encode(text);
+    if (bytes.length > 200000) return;
+    const msg = new Uint8Array(bytes.length + 1);
+    msg[0] = 88;
+    msg.set(bytes, 1);
+    clip.send(msg);
+  },
+  async sync() {
+    if (clip.owed) { clip.put(clip.owed); return; }
+    try {
+      const allowed = await navigator.permissions?.query({ name: 'clipboard-read' });
+      if (allowed?.state !== 'granted') return;
+      const text = await navigator.clipboard.readText();
+      if (text && text !== clip.last) clip.text(text);
+    } catch {}
+  },
+};
+addEventListener('focus', () => clip.sync());
+addEventListener('pointerdown', () => { if (clip.owed) clip.put(clip.owed); }, true);
+
 // Files on the computer, as the app's Files screen: its folders browsed,
 // files sent to it (picked, or dropped on the picture) and fetched from it,
 // over a channel of their own so they never hold up the pointer and keys.
@@ -1233,6 +1317,15 @@ class FileLink {
     }
     let m;
     try { m = JSON.parse(data); } catch { return; }
+    // A picture copied on the computer, as it comes.
+    if (m.op === 'clipboard' && m.type === 'image/png') {
+      const parts = [];
+      this.reads.set(m.id, {
+        size: () => {}, chunk: b => parts.push(b), fail: () => {},
+        done: () => clip.fromComputer({ blob: new Blob(parts, { type: 'image/png' }) }),
+      });
+      return;
+    }
     const r = this.reads.get(m.id);
     if (r) {
       if (m.error) { this.reads.delete(m.id); r.fail(m.error); }
@@ -1257,6 +1350,23 @@ class FileLink {
   cancel(id) {
     this.reads.delete(id);
     if (this.dc.readyState === 'open') this.dc.send(JSON.stringify({ op: 'cancel', id }));
+  }
+  // A picture copied here, onto the computer's clipboard.
+  async clipboardImage(blob) {
+    const id = this.next++;
+    await this.ask('clipboard', { type: 'image/png', size: blob.size }, id);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    for (let at = 0; at < bytes.length; at += CHUNK) {
+      const part = bytes.subarray(at, at + CHUNK);
+      const msg = new Uint8Array(4 + part.length);
+      new DataView(msg.buffer).setUint32(0, id);
+      msg.set(part, 4);
+      while (this.dc.bufferedAmount > 4 << 20) {
+        await new Promise(r => this.dc.addEventListener('bufferedamountlow', r, { once: true }));
+      }
+      this.dc.send(msg);
+    }
+    await this.ask('end', {}, id);
   }
   async write(path, file, progress, stopped) {
     const id = this.next++;
@@ -1307,7 +1417,11 @@ function wireFiles(pc) {
   const attach = () => {
     if (link) return;
     link = new FileLink(pc.createDataChannel('files', { ordered: true }));
-    link.dc.addEventListener('open', () => { places().catch(() => {}); });
+    link.dc.addEventListener('open', () => {
+      // Pictures copied on the computer come here too.
+      link.dc.send(JSON.stringify({ op: 'clipboard-images' }));
+      places().catch(() => {});
+    });
   };
   async function open(to) {
     path = to;
@@ -1597,7 +1711,8 @@ function wireFiles(pc) {
       .map(i => i.getAsFile()).filter(Boolean);
     send(files);
   });
-  return { show, pick: () => pick.click(), attach, get ready() { return !!link; } };
+  return { show, pick: () => pick.click(), attach, get ready() { return !!link; },
+    clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')) };
 }
 
 // Session Info, as the app's: the computer, the picture, and the way the
@@ -1687,8 +1802,11 @@ async function connect() {
   let hello = () => {};
   dc.onmessage = e => {
     if (typeof e.data !== 'string') {
+      const kind = new Uint8Array(e.data, 0, 1)[0];
       // The pointer's image ('C').
-      if (new Uint8Array(e.data, 0, 1)[0] === 67) setCursor(e.data);
+      if (kind === 67) setCursor(e.data);
+      // Copied on the computer ('X', then the text).
+      else if (kind === 88) clip.fromComputer({ text: new TextDecoder().decode(new Uint8Array(e.data, 1)) });
       return;
     }
     for (const line of e.data.split('\n')) {
@@ -1703,7 +1821,8 @@ async function connect() {
     }
   };
   // View Only holds the pointer and keys back.
-  wireInput(m => { if (!viewOnly) send(m); }, () => dc.bufferedAmount);
+  wireInput(m => { if (!viewOnly) send(m); }, () => dc.bufferedAmount, files);
+  clip.send = m => { if (!viewOnly) send(m); };
   wireMore(send, pc, files);
   // This screen's size in its own pixels (as zoomed): more isn't worth
   // sending. Again when the window moves to another screen.

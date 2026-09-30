@@ -1,4 +1,5 @@
-//! The computer's clipboard, text only, kept in step with the viewer's.
+//! The computer's clipboard, text and pictures, kept in step with the
+//! viewer's.
 //!
 //! On Linux this is Wayland's data-control protocol (ext-data-control-v1),
 //! which KDE Plasma and the wlroots desktops (Sway, Hyprland) offer for
@@ -26,6 +27,27 @@ use wayland_protocols::ext::data_control::v1::client::{
 /// The most text passed either way: a data channel message's worth.
 pub const MOST: usize = 200_000;
 
+/// The biggest picture passed either way (a 4K screenshot is a few MB).
+pub const MOST_IMAGE: usize = 32 << 20;
+
+/// What's copied: text, or a picture as PNG.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Clip {
+    Text(String),
+    Image(Vec<u8>),
+}
+
+impl Clip {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Clip::Text(t) => t.as_bytes(),
+            Clip::Image(png) => png,
+        }
+    }
+}
+
+const PNG: &str = "image/png";
+
 /// Text types, best first: what's offered when setting the clipboard, and
 /// what's looked for in what others copy.
 const TEXT: [&str; 5] = [
@@ -39,13 +61,18 @@ const TEXT: [&str; 5] = [
 /// The clipboard: set it with [Clipboard::set], and hear of every copy made
 /// on the computer from [Clipboard::changes].
 pub struct Clipboard {
-    set: Sender<String>,
-    pub changes: Receiver<String>,
+    set: Sender<Clip>,
+    pub changes: Receiver<Clip>,
 }
 
 impl Clipboard {
-    pub fn set(&self, text: String) {
-        let _ = self.set.send(text);
+    pub fn set(&self, clip: Clip) {
+        let _ = self.set.send(clip);
+    }
+
+    /// For setting it from another thread.
+    pub fn setter(&self) -> Sender<Clip> {
+        self.set.clone()
     }
 }
 
@@ -80,10 +107,10 @@ pub fn start() -> Result<Clipboard> {
 }
 
 struct State {
-    changes: Sender<String>,
-    /// The text last set from the viewer: the copy it makes on the computer
+    changes: Sender<Clip>,
+    /// What was last set from the viewer: the copy it makes on the computer
     /// isn't news to send back.
-    mine: Arc<Mutex<Option<String>>>,
+    mine: Arc<Mutex<Option<Clip>>>,
     /// What this has put on the clipboard, until something else replaces it.
     source: Option<ExtDataControlSourceV1>,
     /// The clipboard's current contents, as offered.
@@ -97,19 +124,24 @@ fn run(
     mut state: State,
     manager: ExtDataControlManagerV1,
     device: ExtDataControlDeviceV1,
-    set: Receiver<String>,
+    set: Receiver<Clip>,
 ) -> Result<()> {
     let qh = queue.handle();
     loop {
         loop {
             match set.try_recv() {
-                Ok(text) => {
-                    let source = manager.create_data_source(&qh, Arc::new(text.clone()));
-                    for mime in TEXT {
-                        source.offer(mime.to_owned());
+                Ok(clip) => {
+                    let source = manager.create_data_source(&qh, Arc::new(clip.clone()));
+                    match &clip {
+                        Clip::Text(_) => {
+                            for mime in TEXT {
+                                source.offer(mime.to_owned());
+                            }
+                        }
+                        Clip::Image(_) => source.offer(PNG.to_owned()),
                     }
                     device.set_selection(Some(&source));
-                    *state.mine.lock().unwrap() = Some(text);
+                    *state.mine.lock().unwrap() = Some(clip);
                     if let Some(old) = state.source.replace(source) {
                         old.destroy();
                     }
@@ -140,17 +172,20 @@ fn run(
 }
 
 impl State {
-    /// Something new is on the clipboard: its text, read on a thread of its
-    /// own (the program that copied it writes it when it gets to it), goes
-    /// to the viewer.
+    /// Something new is on the clipboard: its text, or its picture when
+    /// there's no text, read on a thread of its own (the program that
+    /// copied it writes it when it gets to it), goes to the viewer.
     fn read(&mut self, offer: &ExtDataControlOfferV1) {
         let mimes = offer
             .data::<Mutex<Vec<String>>>()
             .map(|m| m.lock().unwrap().clone())
             .unwrap_or_default();
-        let Some(mime) = TEXT.iter().find(|t| mimes.iter().any(|m| m == *t)) else {
+        let text = TEXT.iter().find(|t| mimes.iter().any(|m| m == *t));
+        let Some(mime) = text.or_else(|| mimes.iter().any(|m| m == PNG).then_some(&PNG)) else {
             return;
         };
+        let image = *mime == PNG;
+        let most = if image { MOST_IMAGE } else { MOST };
         let Ok((mut reader, writer)) = std::io::pipe() else { return };
         offer.receive((*mime).to_owned(), std::os::fd::AsFd::as_fd(&writer));
         drop(writer);
@@ -159,16 +194,21 @@ impl State {
             .name("clipboard-read".into())
             .spawn(move || {
                 let mut bytes = Vec::new();
-                if (&mut reader).take(MOST as u64 + 1).read_to_end(&mut bytes).is_err()
-                    || bytes.len() > MOST
+                if (&mut reader).take(most as u64 + 1).read_to_end(&mut bytes).is_err()
+                    || bytes.len() > most
+                    || bytes.is_empty()
                 {
                     return;
                 }
-                let text = String::from_utf8_lossy(&bytes).into_owned();
-                if text.is_empty() || mine.lock().unwrap().as_deref() == Some(text.as_str()) {
+                let clip = if image {
+                    Clip::Image(bytes)
+                } else {
+                    Clip::Text(String::from_utf8_lossy(&bytes).into_owned())
+                };
+                if mine.lock().unwrap().as_ref() == Some(&clip) {
                     return;
                 }
-                let _ = changes.send(text);
+                let _ = changes.send(clip);
             });
     }
 }
@@ -256,25 +296,25 @@ impl Dispatch<ExtDataControlOfferV1, Mutex<Vec<String>>> for State {
     }
 }
 
-impl Dispatch<ExtDataControlSourceV1, Arc<String>> for State {
+impl Dispatch<ExtDataControlSourceV1, Arc<Clip>> for State {
     fn event(
         state: &mut Self,
         source: &ExtDataControlSourceV1,
         event: ext_data_control_source_v1::Event,
-        text: &Arc<String>,
+        clip: &Arc<Clip>,
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
         match event {
-            // A program pasting: the text, written on a thread of its own so
-            // a slow reader holds nothing up.
+            // A program pasting: what was copied, written on a thread of
+            // its own so a slow reader holds nothing up.
             ext_data_control_source_v1::Event::Send { fd, .. } => {
-                let text = text.clone();
+                let clip = clip.clone();
                 let _ = std::thread::Builder::new()
                     .name("clipboard-write".into())
                     .spawn(move || {
                         let mut file = std::fs::File::from(fd);
-                        let _ = file.write_all(text.as_bytes());
+                        let _ = file.write_all(clip.bytes());
                     });
             }
             // Something else was copied since.
