@@ -39,6 +39,7 @@ class FilesScreen extends StatefulWidget {
     this.pathRequest = 0,
     this.agentSession,
     this.uploads = const <XFile>[],
+    this.chooseFolder = false,
     super.key,
   });
 
@@ -51,6 +52,10 @@ class FilesScreen extends StatefulWidget {
   /// Files to send as soon as it's open: to [initialPath], or to the
   /// computer's Downloads (an agent session's Send Files, or a drop).
   final List<XFile> uploads;
+
+  /// [uploads] wait for a folder to be picked (Send Here), starting at
+  /// Downloads (Settings, Choose Where to Send).
+  final bool chooseFolder;
 
   /// The folder to show first, instead of the home folder; see
   /// [OpenSession.path].
@@ -107,6 +112,9 @@ class _FilesScreenState extends State<FilesScreen> {
   String? _localError;
 
   final List<_Transfer> _transfers = <_Transfer>[];
+
+  /// Files waiting for a folder to be picked for them (Send Here).
+  List<XFile> _waiting = const <XFile>[];
 
   bool get _phone => Platform.isAndroid || Platform.isIOS;
 
@@ -188,7 +196,11 @@ class _FilesScreenState extends State<FilesScreen> {
       _browser = browser;
       await _open(start);
       if (widget.uploads.isNotEmpty && _error == null) {
-        await _sendAll(widget.uploads);
+        if (widget.chooseFolder) {
+          setState(() => _waiting = widget.uploads);
+        } else {
+          await _sendAll(widget.uploads);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -341,7 +353,12 @@ class _FilesScreenState extends State<FilesScreen> {
         },
       );
       await sink.close();
-      final where = await saveDownload(temp, safeFileName(entry.name));
+      if (!mounted) return;
+      final where = await keepDownload(
+        temp,
+        safeFileName(entry.name),
+        choose: AppScope.of(context).settings.chooseSaveFolder,
+      );
       transfer.finished = true;
       if (where != null) _toast(tr.filesSaved(where));
     } catch (e) {
@@ -745,6 +762,20 @@ class _FilesScreenState extends State<FilesScreen> {
                         )
                       : _remotePane(remoteAtRoot),
                 ),
+                if (_waiting.isNotEmpty)
+                  _PickBar(
+                    text: _waiting.length == 1
+                        ? context.l10n.filesChooseFolderFor(_waiting.first.name)
+                        : context.l10n.filesChooseFolderForMany(
+                            _waiting.length,
+                          ),
+                    onCancel: () => setState(() => _waiting = const <XFile>[]),
+                    onSend: () {
+                      final files = _waiting;
+                      setState(() => _waiting = const <XFile>[]);
+                      unawaited(_sendAll(files));
+                    },
+                  ),
                 if (_transfers.isNotEmpty)
                   _TransferPanel(
                     transfers: _transfers,
@@ -1151,6 +1182,52 @@ class _Pane extends StatelessWidget {
       'pdf' => Icons.picture_as_pdf_outlined,
       _ => Icons.insert_drive_file_outlined,
     };
+  }
+}
+
+/// Files waiting for a folder: the one open now, with Send Here.
+class _PickBar extends StatelessWidget {
+  const _PickBar({
+    required this.text,
+    required this.onCancel,
+    required this.onSend,
+  });
+
+  final String text;
+  final VoidCallback onCancel;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s2, Tk.s2, Tk.s2),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis),
+              ),
+              TextButton(
+                onPressed: onCancel,
+                child: Text(context.l10n.commonCancel),
+              ),
+              const SizedBox(width: Tk.s1),
+              FilledButton(
+                onPressed: onSend,
+                child: Text(context.l10n.filesSendHere),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

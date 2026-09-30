@@ -19,6 +19,15 @@ pub const CHUNK: usize = 60 * 1024;
 /// How long an answer may take.
 const ANSWER_WITHIN: Duration = Duration::from_secs(30);
 
+/// Something copied on the computer, as its agent says: a file or folder.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Copied {
+    pub path: String,
+    pub name: String,
+    pub dir: bool,
+    pub size: Option<u64>,
+}
+
 /// A file being fetched, as it comes.
 enum Piece {
     Data(Vec<u8>),
@@ -66,21 +75,43 @@ impl FilesLink {
         self.out_rx.lock().unwrap().try_recv().ok()
     }
 
-    /// A message from the agent.
-    pub fn incoming(&self, binary: bool, data: &[u8]) {
+    /// Files copied on the computer are to be said (see [incoming]).
+    pub fn watch_copied(&self) {
+        let _ = self.out.try_send((false, br#"{"op":"clipboard-files"}"#.to_vec()));
+    }
+
+    /// A message from the agent; files copied on the computer, when that's
+    /// what it says.
+    pub fn incoming(&self, binary: bool, data: &[u8]) -> Option<Vec<Copied>> {
         let mut w = self.waiting.lock().unwrap();
         if binary {
             if data.len() < 4 {
-                return;
+                return None;
             }
             let id = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
             if let Some(r) = w.reads.get(&id) {
                 let _ = r.send(Piece::Data(data[4..].to_vec()));
             }
-            return;
+            return None;
         }
-        let Ok(v) = serde_json::from_slice::<Value>(data) else { return };
-        let Some(id) = v["id"].as_u64().and_then(|i| u32::try_from(i).ok()) else { return };
+        let v = serde_json::from_slice::<Value>(data).ok()?;
+        if v["op"] == "copied" {
+            return Some(
+                v["files"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|f| {
+                        Some(Copied {
+                            path: f["path"].as_str()?.to_owned(),
+                            name: f["name"].as_str()?.to_owned(),
+                            dir: f["dir"].as_bool().unwrap_or(false),
+                            size: f["size"].as_u64(),
+                        })
+                    })
+                    .collect(),
+            );
+        }
+        let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
         if let Some(r) = w.reads.get(&id) {
             if let Some(e) = v["error"].as_str() {
                 let _ = r.send(Piece::Failed(e.to_owned()));
@@ -92,13 +123,14 @@ impl FilesLink {
                 // The size, first.
                 let _ = tx.send(v);
             }
-            return;
+            return None;
         }
         if let Some(tx) = w.answers.remove(&id) {
             let _ = tx.send(v);
         } else if let Some(e) = v["error"].as_str() {
             w.failed_writes.insert(id, e.to_owned());
         }
+        None
     }
 
     /// The session is over: whoever waits is told.

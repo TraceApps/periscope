@@ -10,7 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'session.freezed.dart';
 
 // These functions are ignored because they are not marked as `pub`: `to_config`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 Future<BackendSupport> backendSupport() =>
     RustLib.instance.api.crateApiSessionBackendSupport();
@@ -36,6 +36,35 @@ void setSessionSound({
   textureId: textureId,
   enabled: enabled,
 );
+
+/// A file or folder copied on an agent's computer.
+class AgentCopiedFile {
+  final String path;
+  final String name;
+  final bool directory;
+  final PlatformInt64? size;
+
+  const AgentCopiedFile({
+    required this.path,
+    required this.name,
+    required this.directory,
+    this.size,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^ name.hashCode ^ directory.hashCode ^ size.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AgentCopiedFile &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          name == other.name &&
+          directory == other.directory &&
+          size == other.size;
+}
 
 /// Which protocol backends are compiled in and usable.
 ///
@@ -256,6 +285,12 @@ sealed class BridgeEvent with _$BridgeEvent {
     int? side,
     required String path,
   }) = BridgeEvent_AgentQuality;
+
+  /// Files and folders copied on the agent's computer, to paste or save
+  /// here: each one's full path there.
+  const factory BridgeEvent.agentFilesCopied({
+    required List<AgentCopiedFile> files,
+  }) = BridgeEvent_AgentFilesCopied;
 
   /// What the agent's computer is. `os_id` picks the logo (an os-release
   /// ID such as "arch", or "windows", "macos").

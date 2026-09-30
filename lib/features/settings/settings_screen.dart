@@ -1087,6 +1087,20 @@ class _SectionBody extends StatelessWidget {
             },
           ),
         SettingsSwitch(
+          icon: Icons.drive_folder_upload_outlined,
+          title: context.l10n.settingsChooseSendFolder,
+          subtitle: context.l10n.settingsChooseSendFolderBody,
+          value: s.chooseSendFolder,
+          onChanged: s.setChooseSendFolder,
+        ),
+        SettingsSwitch(
+          icon: Icons.download_outlined,
+          title: context.l10n.settingsChooseSaveFolder,
+          subtitle: context.l10n.settingsChooseSaveFolderBody,
+          value: s.chooseSaveFolder,
+          onChanged: s.setChooseSaveFolder,
+        ),
+        SettingsSwitch(
           icon: Icons.mic_none_rounded,
           title: context.l10n.settingsMicrophone,
           subtitle: context.l10n.settingsMicrophoneBody,

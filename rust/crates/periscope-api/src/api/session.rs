@@ -343,6 +343,9 @@ pub enum BridgeEvent {
         side: Option<u32>,
         path: String,
     },
+    /// Files and folders copied on the agent's computer, to paste or save
+    /// here: each one's full path there.
+    AgentFilesCopied { files: Vec<AgentCopiedFile> },
     /// What the agent's computer is. `os_id` picks the logo (an os-release
     /// ID such as "arch", or "windows", "macos").
     AgentAbout {
@@ -558,4 +561,13 @@ mod tests {
 pub fn set_session_sound(texture_id: i64, enabled: bool) -> Result<(), String> {
     super::agent::set_sound(texture_id, enabled)
         .or_else(|_| super::rdp::set_muted(texture_id, !enabled))
+}
+
+/// A file or folder copied on an agent's computer.
+#[derive(Debug, Clone)]
+pub struct AgentCopiedFile {
+    pub path: String,
+    pub name: String,
+    pub directory: bool,
+    pub size: Option<i64>,
 }

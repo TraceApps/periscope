@@ -42,6 +42,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AgentCopiedFile dco_decode_agent_copied_file(dynamic raw);
+
+  @protected
   AgentFileRead dco_decode_agent_file_read(dynamic raw);
 
   @protected
@@ -112,6 +115,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AgentCopiedFile> dco_decode_list_agent_copied_file(dynamic raw);
 
   @protected
   List<BridgeClientMonitor> dco_decode_list_bridge_client_monitor(dynamic raw);
@@ -188,6 +194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  AgentCopiedFile sse_decode_agent_copied_file(SseDeserializer deserializer);
 
   @protected
   AgentFileRead sse_decode_agent_file_read(SseDeserializer deserializer);
@@ -268,6 +277,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AgentCopiedFile> sse_decode_list_agent_copied_file(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<BridgeClientMonitor> sse_decode_list_bridge_client_monitor(
@@ -357,6 +371,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_copied_file(
+    AgentCopiedFile self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_agent_file_read(AgentFileRead self, SseSerializer serializer);
@@ -459,6 +479,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_agent_copied_file(
+    List<AgentCopiedFile> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_bridge_client_monitor(

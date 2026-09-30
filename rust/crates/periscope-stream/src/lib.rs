@@ -62,6 +62,8 @@ pub enum StreamUpdate {
     About(wire::About),
     /// How the connection is doing, and what the picture gives up for it.
     Quality(wire::Quality),
+    /// Files copied on the computer.
+    FilesCopied(Vec<files::Copied>),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
     /// someone at the computer decides, "wrong" after a wrong password or
     /// code, "ok" once in. [code] is the pairing code this device shows,
@@ -371,8 +373,8 @@ fn session(
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, label) if label == "files" => files_channel = Some(id),
                 Event::ChannelData(d) if Some(d.id) == files_channel => {
-                    if let Some(link) = &me.files {
-                        link.incoming(d.binary, &d.data);
+                    if let Some(list) = me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
+                        on_update(StreamUpdate::FilesCopied(list));
                     }
                 }
                 Event::ChannelOpen(id, _) => {
@@ -436,6 +438,10 @@ fn session(
                                             ..Default::default()
                                         },
                                     ));
+                                    // Told of files copied there, to paste or save here.
+                                    if let Some(link) = &me.files {
+                                        link.watch_copied();
+                                    }
                                 }
                                 on_update(StreamUpdate::About(about));
                             }

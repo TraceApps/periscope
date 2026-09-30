@@ -1497,6 +1497,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String filesChooseFolderFor(String name) {
+    return 'Choose a folder for $name';
+  }
+
+  @override
+  String filesChooseFolderForMany(int count) {
+    return 'Choose a folder for $count files';
+  }
+
+  @override
+  String get filesSendHere => 'Send Here';
+
+  @override
   String get filesFailed => 'Failed';
 
   @override
@@ -2634,6 +2647,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.';
 
   @override
+  String get settingsChooseSendFolder => 'Choose Where to Send';
+
+  @override
+  String get settingsChooseSendFolderBody =>
+      'Send Files asks which folder on the computer they go to. Off, they go to its Downloads folder.';
+
+  @override
+  String get settingsChooseSaveFolder => 'Choose Where to Save';
+
+  @override
+  String get settingsChooseSaveFolderBody =>
+      'Saving files from a computer asks where they go. Off, they go to Downloads.';
+
+  @override
   String get settingsSharedFolderPath => 'Folder to Share';
 
   @override
@@ -3314,7 +3341,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKeywordsDesktop =>
-      'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on';
+      'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files send save downloads destination drag drop microphone full screen immersive screen on';
 
   @override
   String get settingsKeywordsInput =>
@@ -3502,6 +3529,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileDropToDownloads => 'They go to its Downloads folder';
+
+  @override
+  String fileClipTooBig(String host) {
+    return 'Those files are too big to copy to $host. Drag them onto it, or use Send Files.';
+  }
+
+  @override
+  String fileClipSendingTo(int count, String host) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sending $count files to $host…',
+      one: 'Sending 1 file to $host…',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get fileDropUnsupported => 'This server can\'t take files';

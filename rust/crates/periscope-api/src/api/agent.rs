@@ -237,6 +237,17 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         },
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
+        StreamUpdate::FilesCopied(list) => BridgeEvent::AgentFilesCopied {
+            files: list
+                .into_iter()
+                .map(|c| super::session::AgentCopiedFile {
+                    path: c.path,
+                    name: c.name,
+                    directory: c.dir,
+                    size: c.size.map(|s| s as i64),
+                })
+                .collect(),
+        },
         StreamUpdate::Quality(q) => BridgeEvent::AgentQuality {
             level: q.level,
             rtt_ms: q.rtt,

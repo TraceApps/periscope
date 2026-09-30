@@ -303,6 +303,18 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setShareClipboard(bool v) =>
       _set('shareClipboard', v, shareClipboard);
 
+  /// Files sent to a computer with Periscope Agent (Send Files) go to its
+  /// Downloads folder, or to a folder picked there each time.
+  bool get chooseSendFolder => _get('chooseSendFolder', false);
+  Future<void> setChooseSendFolder(bool v) =>
+      _set('chooseSendFolder', v, chooseSendFolder);
+
+  /// Files saved from a remote computer go to Downloads (the transfer folder
+  /// on a computer), or where the user picks each time.
+  bool get chooseSaveFolder => _get('chooseSaveFolder', false);
+  Future<void> setChooseSaveFolder(bool v) =>
+      _set('chooseSaveFolder', v, chooseSaveFolder);
+
   /// Remote sound plays here. RDP only; VNC has no audio.
   bool get playAudio => _get('playAudio', true);
   Future<void> setPlayAudio(bool v) => _set('playAudio', v, playAudio);

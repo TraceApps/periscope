@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
 
 import '../../src/rust/api/agent.dart' as agent;
 import 'sftp_browser.dart';
@@ -16,12 +19,11 @@ class AgentFiles implements RemoteFiles {
 
   Future<Map<String, dynamic>> _ask(Map<String, Object?> request) async =>
       jsonDecode(
-            await agent.agentFilesAsk(
-              textureId: textureId,
-              request: jsonEncode(request),
-            ),
-          )
-          as Map<String, dynamic>;
+        await agent.agentFilesAsk(
+          textureId: textureId,
+          request: jsonEncode(request),
+        ),
+      ) as Map<String, dynamic>;
 
   @override
   Future<String> home() async => (await _ask({'op': 'home'}))['path'] as String;
@@ -34,8 +36,8 @@ class AgentFiles implements RemoteFiles {
   Future<List<RemoteEntry>> list(String path) async {
     final answer = await _ask({'op': 'list', 'path': path});
     final entries = <RemoteEntry>[
-      for (final e in (answer['entries'] as List<dynamic>)
-          .cast<Map<String, dynamic>>())
+      for (final e
+          in (answer['entries'] as List<dynamic>).cast<Map<String, dynamic>>())
         RemoteEntry(
           name: e['name'] as String,
           path: SftpBrowser.join(path, e['name'] as String),
@@ -108,6 +110,115 @@ class AgentFiles implements RemoteFiles {
       got += chunk.length;
       onProgress?.call(got);
     }
+  }
+
+  /// A folder of its own on the computer, for files sent there to paste.
+  Future<String> temp() async => (await _ask({'op': 'temp'}))['path'] as String;
+
+  /// Puts [paths] (on the computer) on its clipboard, as a file manager's
+  /// copy: ready to paste there.
+  Future<void> paste(List<String> paths) =>
+      _ask({'op': 'paste', 'paths': paths});
+
+  /// [local] files and folders (here) sent to a folder of their own on the
+  /// computer, folders whole, for [paste]: where they are there.
+  /// [onProgress] hears the bytes sent of all of them.
+  Future<List<String>> sendForPaste(
+    List<String> local, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final files = <(File, String)>[];
+    final dirs = <String>[];
+    for (final path in local) {
+      final name = p.basename(path);
+      switch (FileSystemEntity.typeSync(path, followLinks: false)) {
+        case FileSystemEntityType.directory:
+          dirs.add(name);
+          await for (final e in Directory(
+            path,
+          ).list(recursive: true, followLinks: false)) {
+            final rel = p.posix.joinAll(<String>[
+              name,
+              ...p.split(p.relative(e.path, from: path)),
+            ]);
+            if (e is File) {
+              files.add((e, rel));
+            } else if (e is Directory) {
+              dirs.add(rel);
+            }
+          }
+        case FileSystemEntityType.file:
+          files.add((File(path), name));
+        default:
+          break;
+      }
+    }
+    final total = files.fold<int>(0, (n, f) => n + f.$1.lengthSync());
+    final there = await temp();
+    for (final d in dirs) {
+      try {
+        await mkdir(SftpBrowser.join(there, d));
+      } catch (_) {
+        // Made already, as a file's folder.
+      }
+    }
+    var done = 0;
+    for (final (file, rel) in files) {
+      final before = done;
+      await upload(
+        file.openRead().map((c) => c is Uint8List ? c : Uint8List.fromList(c)),
+        SftpBrowser.join(there, rel),
+        size: file.lengthSync(),
+        onProgress: (n) => onProgress?.call(before + n, total),
+      );
+      done = before + file.lengthSync();
+    }
+    return <String>[
+      for (final path in local) SftpBrowser.join(there, p.basename(path)),
+    ];
+  }
+
+  /// Files and folders on the computer ([paths] there) fetched into [dir]
+  /// here, folders whole: what's here now.
+  Future<List<String>> fetchInto(
+    List<String> paths,
+    String dir, {
+    void Function(int done)? onProgress,
+  }) async {
+    var done = 0;
+    final out = <String>[];
+    Future<void> fetch(String there, String here) async {
+      final entries = await list(p.posix.dirname(there));
+      final entry = entries.where((e) => e.path == there).firstOrNull;
+      if (entry != null && entry.isDirectory) {
+        await Directory(here).create(recursive: true);
+        for (final child in await list(there)) {
+          await fetch(child.path, p.join(here, child.name));
+        }
+        return;
+      }
+      final sink = File(here).openWrite();
+      try {
+        final before = done;
+        await download(
+          there,
+          sink,
+          onProgress: (n) {
+            done = before + n;
+            onProgress?.call(done);
+          },
+        );
+      } finally {
+        await sink.close();
+      }
+    }
+
+    for (final there in paths) {
+      final here = p.join(dir, p.posix.basename(there));
+      await fetch(there, here);
+      out.add(here);
+    }
+    return out;
   }
 
   @override

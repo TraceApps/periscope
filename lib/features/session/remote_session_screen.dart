@@ -54,6 +54,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../server/periscope_server.dart';
 import '../../l10n/l10n.dart';
+import '../files/agent_files.dart';
 import '../files/downloads.dart';
 import '../files/files_host.dart';
 import '../files/files_screen.dart';
@@ -352,8 +353,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     send: (text) => _input?.clipboard(text),
     // Files copied here (in Dolphin, in Explorer) paste on the remote, where
     // the server takes files over the clipboard: RDP, and Windows servers.
-    readFiles: ClipboardFiles.supported && !_isVnc
-        ? () async => _filesSupported ? ClipboardFiles.read() : const <String>[]
+    readFiles: ClipboardFiles.supported && (!_isVnc || _isAgent)
+        ? () async => (_isAgent ? _agentFiles : _filesSupported)
+              ? ClipboardFiles.read()
+              : const <String>[]
         : null,
     sendFiles: _offerClipboardFiles,
     fromRemote: (path) => _copyFolders.any((f) => path.startsWith('$f/')),
@@ -364,6 +367,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _offerClipboardFiles(List<String> paths) {
     final id = _textureId;
     if (id == null || paths.isEmpty) return;
+    if (_isAgent) {
+      unawaited(_agentCopy(id, paths));
+      return;
+    }
     debugPrint('FILES offering ${paths.length} copied here');
     rdp.offerRdpFiles(textureId: id, paths: paths);
   }
@@ -1493,6 +1500,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.showSystem();
       case rust.BridgeEvent_CursorHidden():
         _remoteCursor.hide();
+      case rust.BridgeEvent_AgentFilesCopied(:final files):
+        unawaited(_agentCopiedThere(files));
       case final rust.BridgeEvent_AgentQuality q:
         final was = _quality;
         setState(() => _quality = q);
@@ -2320,14 +2329,206 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The computer's files over this agent session, in a screen over it
   /// (the picture pauses meanwhile); [uploads] sent to its Downloads.
   void _agentFilesScreen(int id, {List<XFile> uploads = const <XFile>[]}) {
+    final choose = AppScope.of(context).settings.chooseSendFolder;
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              FilesScreen(host: _host, agentSession: id, uploads: uploads),
+          builder: (_) => FilesScreen(
+            host: _host,
+            agentSession: id,
+            uploads: uploads,
+            chooseFolder: choose && uploads.isNotEmpty,
+          ),
         ),
       ),
     );
+  }
+
+  /// The most copied files move without being asked: past it, copying
+  /// says to drag them in or use Send Files instead.
+  static const int _copyMost = 200 * 1024 * 1024;
+
+  int _sizeOf(List<String> paths) {
+    var total = 0;
+    for (final path in paths) {
+      final type = FileSystemEntity.typeSync(path, followLinks: false);
+      if (type == FileSystemEntityType.file) {
+        total += File(path).lengthSync();
+      } else if (type == FileSystemEntityType.directory) {
+        for (final e in Directory(
+          path,
+        ).listSync(recursive: true, followLinks: false)) {
+          if (e is File) total += e.lengthSync();
+          if (total > _copyMost) return total;
+        }
+      }
+      if (total > _copyMost) return total;
+    }
+    return total;
+  }
+
+  /// Files copied here (in Dolphin, in Explorer) go onto the agent's
+  /// computer's clipboard, as a copy there would: pasted with its own Paste,
+  /// wherever.
+  Future<void> _agentCopy(int id, List<String> paths) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    if (_sizeOf(paths) > _copyMost) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.fileClipTooBig(_host.label))),
+      );
+      return;
+    }
+    try {
+      final files = AgentFiles(id);
+      await files.paste(await files.sendForPaste(paths));
+      debugPrint('FILES ${paths.length} copied here, ready to paste there');
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+    }
+  }
+
+  /// Files dropped on the agent's picture: sent, then pasted where they
+  /// were dropped, as a drop into that folder (or the desktop) would.
+  Future<void> _agentDrop(int id, List<String> paths, Offset at) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final input = _input;
+    if (input == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l.fileClipSendingTo(paths.length, _host.label)),
+        duration: const Duration(minutes: 5),
+      ),
+    );
+    try {
+      final files = AgentFiles(id);
+      await files.paste(await files.sendForPaste(paths));
+      if (!mounted) return;
+      input
+        ..moveTo(_viewport.toRemote(at))
+        ..click(_maskFor(kPrimaryMouseButton));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted) return;
+      final v = RemoteKey.forShortcutChar('v');
+      if (v != null) _sendChord(const <RemoteKey>[RemoteKey.control], v);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.fileClipSent(paths.length))));
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+    }
+  }
+
+  /// Files copied on the agent's computer. On a computer here, with the
+  /// clipboard shared, they come over and go on this clipboard, ready to
+  /// paste in a file manager, as a copy between two folders would; too big
+  /// for that, or on a phone, a card offers to save them.
+  List<rust.AgentCopiedFile> _agentCopied = const <rust.AgentCopiedFile>[];
+  Future<void> _agentCopiedThere(List<rust.AgentCopiedFile> files) async {
+    final id = _textureId;
+    if (id == null || files.isEmpty || !mounted) return;
+    final small =
+        files.every((f) => !f.directory) &&
+        files.fold<int>(0, (n, f) => n + (f.size ?? 0)) <= _copyMost;
+    if (ClipboardFiles.supported && _sharingClipboard && small) {
+      try {
+        final staging = await Directory(
+          '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+          'agent-copied-${DateTime.now().millisecondsSinceEpoch}',
+        ).create(recursive: true);
+        _fileStaging.add(staging);
+        final here = await AgentFiles(id)
+            .fetchInto(<String>[for (final f in files) f.path], staging.path);
+        // Not sent back: these came from there.
+        _copyFolders.add(staging.path);
+        if (await ClipboardFiles.put(here)) {
+          debugPrint('FILES ${here.length} copied there, ready to paste here');
+          return;
+        }
+      } catch (e) {
+        debugPrint('FILES copied there, not fetched: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _agentCopied = files;
+      _remoteFiles = <rust.BridgeRemoteFile>[
+        for (final f in files)
+          rust.BridgeRemoteFile(
+            path: f.name,
+            size: f.size == null ? null : BigInt.from(f.size!),
+            directory: f.directory,
+          ),
+      ];
+      _remoteFilesDismissed = false;
+    });
+  }
+
+  /// Saves what the agent's computer copied: to Downloads, or where the
+  /// user picks (Settings, Choose Where to Save).
+  Future<void> _saveAgentCopied() async {
+    final id = _textureId;
+    final files = _agentCopied;
+    if (id == null || files.isEmpty) return;
+    setState(() => _remoteFilesDismissed = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final choose = AppScope.of(context).settings.chooseSaveFolder;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l.fileClipSaving(1, files.length)),
+        duration: const Duration(minutes: 5),
+      ),
+    );
+    try {
+      final agent = AgentFiles(id);
+      // A computer choosing: one folder, everything in it as it was.
+      if (choose && !Platform.isAndroid && !Platform.isIOS) {
+        final dir = await leavingBriefly(getDirectoryPath);
+        if (dir == null) {
+          messenger.hideCurrentSnackBar();
+          return;
+        }
+        await agent.fetchInto(<String>[for (final f in files) f.path], dir);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(l.filesSaved(dir))));
+        return;
+      }
+      // Otherwise staged, then each file kept (in its folder, in Downloads).
+      final staging = await Directory(
+        '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+        'agent-save-${DateTime.now().millisecondsSinceEpoch}',
+      ).create(recursive: true);
+      _fileStaging.add(staging);
+      await agent.fetchInto(<String>[
+        for (final f in files) f.path,
+      ], staging.path);
+      String? where;
+      for (final e in staging.listSync(recursive: true, followLinks: false)) {
+        if (e is! File) continue;
+        final rel = e.path.substring(staging.path.length + 1);
+        final parts = rel.split(Platform.pathSeparator);
+        final name = parts.removeLast();
+        where = await keepDownload(
+          e,
+          name,
+          choose: choose,
+          folder: parts.isEmpty ? null : parts.join('/'),
+        );
+      }
+      messenger.hideCurrentSnackBar();
+      if (where != null) {
+        messenger.showSnackBar(SnackBar(content: Text(l.filesSaved(where))));
+      }
+    } catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.fileClipFailed('$e'))));
+    }
   }
 
   /// Puts files from this device on the remote's clipboard, then offers to
@@ -2409,14 +2610,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     ];
     if (id == null || paths.isEmpty || !_canDropFiles) return;
     if (_isAgent) {
-      // Files, not folders: a folder has nothing to read as one.
-      _agentFilesScreen(
-        id,
-        uploads: <XFile>[
-          for (final path in paths)
-            if (File(path).existsSync()) XFile(path),
-        ],
-      );
+      unawaited(_agentDrop(id, paths, details.localPosition));
       return;
     }
     debugPrint('FILES offering ${paths.length} dropped');
@@ -3151,7 +3345,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                           hostLabel: _host.label,
                           remoteFiles: _remoteFiles,
                           transfer: _transfer,
-                          onSave: () => unawaited(_saveRemoteFiles()),
+                          onSave: () => unawaited(
+                            _isAgent ? _saveAgentCopied() : _saveRemoteFiles(),
+                          ),
                           onDismiss: () =>
                               setState(() => _remoteFilesDismissed = true),
                           onCancel: () {

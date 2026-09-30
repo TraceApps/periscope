@@ -2162,6 +2162,22 @@ impl SseDecode for String {
     }
 }
 
+impl SseDecode for crate::api::session::AgentCopiedFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_directory = <bool>::sse_decode(deserializer);
+        let mut var_size = <Option<i64>>::sse_decode(deserializer);
+        return crate::api::session::AgentCopiedFile {
+            path: var_path,
+            name: var_name,
+            directory: var_directory,
+            size: var_size,
+        };
+    }
+}
+
 impl SseDecode for crate::api::agent::AgentFileRead {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2423,6 +2439,11 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 };
             }
             28 => {
+                let mut var_files =
+                    <Vec<crate::api::session::AgentCopiedFile>>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::AgentFilesCopied { files: var_files };
+            }
+            29 => {
                 let mut var_osId = <Option<String>>::sse_decode(deserializer);
                 let mut var_osName = <Option<String>>::sse_decode(deserializer);
                 let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
@@ -2580,6 +2601,20 @@ impl SseDecode for Vec<String> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::session::AgentCopiedFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::session::AgentCopiedFile>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -2956,6 +2991,29 @@ fn pde_ffi_dispatcher_sync_impl(
 // Section: rust2dart
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::session::AgentCopiedFile {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.directory.into_into_dart().into_dart(),
+            self.size.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::session::AgentCopiedFile
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::session::AgentCopiedFile>
+    for crate::api::session::AgentCopiedFile
+{
+    fn into_into_dart(self) -> crate::api::session::AgentCopiedFile {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::agent::AgentFileRead {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3204,6 +3262,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 path.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
+                [28.into_dart(), files.into_into_dart().into_dart()].into_dart()
+            }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
                 os_name,
@@ -3217,7 +3278,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => [
-                28.into_dart(),
+                29.into_dart(),
                 os_id.into_into_dart().into_dart(),
                 os_name.into_into_dart().into_dart(),
                 os_version.into_into_dart().into_dart(),
@@ -3490,6 +3551,16 @@ impl SseEncode for String {
     }
 }
 
+impl SseEncode for crate::api::session::AgentCopiedFile {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <bool>::sse_encode(self.directory, serializer);
+        <Option<i64>>::sse_encode(self.size, serializer);
+    }
+}
+
 impl SseEncode for crate::api::agent::AgentFileRead {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3718,6 +3789,10 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<u32>>::sse_encode(side, serializer);
                 <String>::sse_encode(path, serializer);
             }
+            crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
+                <i32>::sse_encode(28, serializer);
+                <Vec<crate::api::session::AgentCopiedFile>>::sse_encode(files, serializer);
+            }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
                 os_name,
@@ -3731,7 +3806,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => {
-                <i32>::sse_encode(28, serializer);
+                <i32>::sse_encode(29, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
                 <Option<String>>::sse_encode(os_name, serializer);
                 <Option<String>>::sse_encode(os_version, serializer);
@@ -3861,6 +3936,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::session::AgentCopiedFile> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::session::AgentCopiedFile>::sse_encode(item, serializer);
         }
     }
 }

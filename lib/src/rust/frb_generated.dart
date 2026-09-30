@@ -2359,6 +2359,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  AgentCopiedFile dco_decode_agent_copied_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return AgentCopiedFile(
+      path: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      directory: dco_decode_bool(arr[2]),
+      size: dco_decode_opt_box_autoadd_i_64(arr[3]),
+    );
+  }
+
+  @protected
   AgentFileRead dco_decode_agent_file_read(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2566,6 +2580,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: dco_decode_String(raw[9]),
         );
       case 28:
+        return BridgeEvent_AgentFilesCopied(
+          files: dco_decode_list_agent_copied_file(raw[1]),
+        );
+      case 29:
         return BridgeEvent_AgentAbout(
           osId: dco_decode_opt_String(raw[1]),
           osName: dco_decode_opt_String(raw[2]),
@@ -2676,6 +2694,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<AgentCopiedFile> dco_decode_list_agent_copied_file(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_agent_copied_file).toList();
   }
 
   @protected
@@ -2876,6 +2900,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
     return utf8.decoder.convert(inner);
+  }
+
+  @protected
+  AgentCopiedFile sse_decode_agent_copied_file(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_path = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_directory = sse_decode_bool(deserializer);
+    var var_size = sse_decode_opt_box_autoadd_i_64(deserializer);
+    return AgentCopiedFile(
+      path: var_path,
+      name: var_name,
+      directory: var_directory,
+      size: var_size,
+    );
   }
 
   @protected
@@ -3126,6 +3165,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: var_path,
         );
       case 28:
+        var var_files = sse_decode_list_agent_copied_file(deserializer);
+        return BridgeEvent_AgentFilesCopied(files: var_files);
+      case 29:
         var var_osId = sse_decode_opt_String(deserializer);
         var var_osName = sse_decode_opt_String(deserializer);
         var var_osVersion = sse_decode_opt_String(deserializer);
@@ -3260,6 +3302,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <String>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<AgentCopiedFile> sse_decode_list_agent_copied_file(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <AgentCopiedFile>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_agent_copied_file(deserializer));
     }
     return ans_;
   }
@@ -3571,6 +3627,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_agent_copied_file(
+    AgentCopiedFile self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.path, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_bool(self.directory, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.size, serializer);
+  }
+
+  @protected
   void sse_encode_agent_file_read(
     AgentFileRead self,
     SseSerializer serializer,
@@ -3821,6 +3889,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_32(fullFps, serializer);
         sse_encode_opt_box_autoadd_u_32(side, serializer);
         sse_encode_String(path, serializer);
+      case BridgeEvent_AgentFilesCopied(files: final files):
+        sse_encode_i_32(28, serializer);
+        sse_encode_list_agent_copied_file(files, serializer);
       case BridgeEvent_AgentAbout(
         osId: final osId,
         osName: final osName,
@@ -3834,7 +3905,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         encoder: final encoder,
         files: final files,
       ):
-        sse_encode_i_32(28, serializer);
+        sse_encode_i_32(29, serializer);
         sse_encode_opt_String(osId, serializer);
         sse_encode_opt_String(osName, serializer);
         sse_encode_opt_String(osVersion, serializer);
@@ -3937,6 +4008,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_agent_copied_file(
+    List<AgentCopiedFile> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_agent_copied_file(item, serializer);
     }
   }
 

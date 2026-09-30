@@ -2668,6 +2668,24 @@ abstract class AppLocalizations {
   /// **'Upload failed: {error}'**
   String filesUploadFailed(String error);
 
+  /// No description provided for @filesChooseFolderFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder for {name}'**
+  String filesChooseFolderFor(String name);
+
+  /// No description provided for @filesChooseFolderForMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder for {count} files'**
+  String filesChooseFolderForMany(int count);
+
+  /// No description provided for @filesSendHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Here'**
+  String get filesSendHere;
+
   /// No description provided for @filesFailed.
   ///
   /// In en, this message translates to:
@@ -4492,6 +4510,30 @@ abstract class AppLocalizations {
   /// **'Remote desktops see Periscope\'s transfer folder as a drive, for moving files either way.'**
   String get settingsShareFolderBody;
 
+  /// No description provided for @settingsChooseSendFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Where to Send'**
+  String get settingsChooseSendFolder;
+
+  /// No description provided for @settingsChooseSendFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Files asks which folder on the computer they go to. Off, they go to its Downloads folder.'**
+  String get settingsChooseSendFolderBody;
+
+  /// No description provided for @settingsChooseSaveFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Where to Save'**
+  String get settingsChooseSaveFolder;
+
+  /// No description provided for @settingsChooseSaveFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving files from a computer asks where they go. Off, they go to Downloads.'**
+  String get settingsChooseSaveFolderBody;
+
   /// No description provided for @settingsSharedFolderPath.
   ///
   /// In en, this message translates to:
@@ -5587,7 +5629,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKeywordsDesktop.
   ///
   /// In en, this message translates to:
-  /// **'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files microphone full screen immersive screen on'**
+  /// **'rdp vnc scale fit fill resolution quality bandwidth codec fps latency performance stats sound audio clipboard copy paste folder drive files send save downloads destination drag drop microphone full screen immersive screen on'**
   String get settingsKeywordsDesktop;
 
   /// No description provided for @settingsKeywordsInput.
@@ -5895,6 +5937,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They go to its Downloads folder'**
   String get fileDropToDownloads;
+
+  /// No description provided for @fileClipTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'Those files are too big to copy to {host}. Drag them onto it, or use Send Files.'**
+  String fileClipTooBig(String host);
+
+  /// No description provided for @fileClipSendingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sending 1 file to {host}…} other{Sending {count} files to {host}…}}'**
+  String fileClipSendingTo(int count, String host);
 
   /// No description provided for @fileDropUnsupported.
   ///
