@@ -299,6 +299,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     required bool shown,
   }) = BridgeEvent_AgentPointer;
 
+  /// The virtual display asked for is made, and is this screen (after the
+  /// monitors); or it's gone, or couldn't be made (None).
+  const factory BridgeEvent.agentVirtualDisplay({int? screen}) =
+      BridgeEvent_AgentVirtualDisplay;
+
   /// A picture copied on the agent's computer, as PNG, for this clipboard.
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
       BridgeEvent_AgentClipboardImage;
@@ -328,6 +333,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Game controllers held here can play on it.
     required bool gamepads,
+
+    /// A virtual display can be made there for this screen.
+    required bool virtualDisplay,
   }) = BridgeEvent_AgentAbout;
 }
 

@@ -350,6 +350,9 @@ pub enum BridgeEvent {
     /// Where the agent's computer has its pointer, as fractions across and
     /// down the picture, while it's on a monitor shown (`shown`).
     AgentPointer { x: f64, y: f64, shown: bool },
+    /// The virtual display asked for is made, and is this screen (after the
+    /// monitors); or it's gone, or couldn't be made (None).
+    AgentVirtualDisplay { screen: Option<u16> },
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save
@@ -372,6 +375,8 @@ pub enum BridgeEvent {
         files: bool,
         /// Game controllers held here can play on it.
         gamepads: bool,
+        /// A virtual display can be made there for this screen.
+        virtual_display: bool,
     },
 }
 

@@ -1474,6 +1474,30 @@ abstract class AppLocalizations {
   /// **'All Monitors'**
   String get sessionAllMonitors;
 
+  /// No description provided for @sessionVirtualDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual Display'**
+  String get sessionVirtualDisplay;
+
+  /// No description provided for @sessionVirtualDisplayMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making a virtual display…'**
+  String get sessionVirtualDisplayMaking;
+
+  /// No description provided for @sessionVirtualDisplayAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual display added, sized to this screen. It goes when you disconnect.'**
+  String get sessionVirtualDisplayAdded;
+
+  /// No description provided for @sessionVirtualDisplayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The computer couldn\'t make a virtual display.'**
+  String get sessionVirtualDisplayFailed;
+
   /// No description provided for @sessionActualSize.
   ///
   /// In en, this message translates to:

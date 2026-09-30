@@ -1,0 +1,368 @@
+//! A display that isn't there: a monitor KDE makes for as long as the
+//! viewer wants it, at the viewer's size and refresh rate, so a phone or a
+//! laptop gets a desktop shaped like its own screen (and a game its whole
+//! screen) rather than a squeezed copy of the computer's monitors.
+//!
+//! It's KWin's own screencast protocol (zkde_screencast_unstable_v1), as
+//! KDE's remote desktop (krdp) uses: the portal's virtual screen is always
+//! 1920x1080. KWin lets only programs it's been told of use it, and those
+//! are the ones whose app menu entry names it (X-KDE-Wayland-Interfaces,
+//! see [crate::launcher]), matched by the program's path. The pointer on it
+//! goes through KWin's input protocol (org_kde_kwin_fake_input), where the
+//! desktop's portal can't reach a screen it didn't share. A refresh rate
+//! over 60 is a mode added to it with kscreen-doctor, as display settings
+//! would.
+//!
+//! It goes when it's dropped, and KWin moves its windows to the monitors.
+
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use wayland_client::protocol::{wl_output, wl_registry};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy as _, QueueHandle};
+use wayland_protocols::xdg::xdg_output::zv1::client::{zxdg_output_manager_v1, zxdg_output_v1};
+use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
+use wayland_protocols_plasma::screencast::v1::client::{
+    zkde_screencast_stream_unstable_v1 as stream, zkde_screencast_unstable_v1::ZkdeScreencastUnstableV1,
+};
+
+use crate::capture::{CursorSlot, Latest, Monitor};
+
+/// What KWin calls it: its outputs are named "Virtual-" and this.
+const NAME: &str = "Periscope";
+
+/// The pointer's image beside the picture, as the monitors' is.
+const POINTER_METADATA: u32 = 4;
+
+/// Whether a virtual display can be made here: a KDE desktop that lets
+/// this program use its screencast and input protocols.
+pub fn available() -> bool {
+    let Ok(conn) = Connection::connect_to_env() else { return false };
+    let mut queue = conn.new_event_queue();
+    let mut state = State::default();
+    conn.display().get_registry(&queue.handle(), ());
+    queue.roundtrip(&mut state).is_ok() && state.screencast.is_some() && state.fake_input.is_some()
+}
+
+/// The size to make it for a screen [width] x [height] pixels at [scale]
+/// (its device pixel ratio): the screen's own pixels, shown at the scale
+/// its own apps are, but never a desktop smaller than 1280x720, where apps
+/// wouldn't fit. Scales go in quarters, as display settings offer them,
+/// and sizes are even, as video encoders take them. Returns the logical
+/// size and the scale.
+pub fn size_for(width: u32, height: u32, scale: f64) -> (u32, u32, f64) {
+    let (w, h) = (f64::from(width.max(640)), f64::from(height.max(480)));
+    let (long, short) = (w.max(h), w.min(h));
+    let fits = scale.min(long / 1280.0).min(short / 720.0);
+    let scale = ((fits * 4.0).floor() / 4.0).max(1.0);
+    let even = |v: f64| ((v / 2.0).round() * 2.0) as u32;
+    (even(w / scale), even(h / scale), scale)
+}
+
+/// A virtual display, while it's kept.
+pub struct VirtualDisplay {
+    /// It as a monitor: its PipeWire node, where it sits on the desktop and
+    /// its size there (logical pixels), and its frames.
+    pub monitor: Monitor,
+    /// The size asked for (the viewer's pixels) and the rate.
+    pub asked: (u32, u32, u32),
+    commands: Sender<Command>,
+    quit: Option<pipewire::channel::Sender<()>>,
+}
+
+enum Command {
+    /// The pointer to here on the desktop (logical pixels).
+    Pointer(f64, f64),
+}
+
+impl VirtualDisplay {
+    /// Makes one for a screen [width] x [height] pixels at [scale], shown
+    /// [rate] times a second; its pointer goes to [cursor].
+    pub fn new(screen_width: u32, screen_height: u32, scale: f64, rate: u32, cursor: Arc<CursorSlot>) -> Result<Self> {
+        let (w, h, scale) = size_for(screen_width, screen_height, scale);
+        let (made_tx, made_rx) = channel::<Result<(u32, Named)>>();
+        let (commands, commands_rx) = channel();
+        std::thread::Builder::new()
+            .name("virtual display".into())
+            .spawn(move || {
+                if let Err(e) = run(w, h, scale, &made_tx, commands_rx) {
+                    let _ = made_tx.send(Err(e));
+                }
+            })?;
+        let (node, placed) = made_rx
+            .recv_timeout(Duration::from_secs(5))
+            .context("the desktop didn't make the virtual display")??;
+        let latest = Arc::new(Latest::default());
+        // Where and how big the desktop made it (its own size for it, should
+        // it not take the scale).
+        let (x, y) = (placed.x, placed.y);
+        let (width, height) = if placed.width > 0 && placed.height > 0 {
+            (placed.width as u32, placed.height as u32)
+        } else {
+            (w, h)
+        };
+        let monitor = Monitor { node, x, y, width, height, latest: latest.clone() };
+        if rate > 61 {
+            set_rate(w, h, scale, rate);
+        }
+        let (quit, quit_rx) = pipewire::channel::channel::<()>();
+        std::thread::Builder::new().name("pipewire virtual".into()).spawn(move || {
+            if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx) {
+                eprintln!("virtual display capture stopped: {e:#}");
+            }
+        })?;
+        eprintln!(
+            "virtual display: {}x{} ({w}x{h} at {scale}x, {}x{} on the desktop), up to {rate} Hz, at {x},{y}, node {node}",
+            (f64::from(w) * scale).round(),
+            (f64::from(h) * scale).round(),
+            monitor.width,
+            monitor.height,
+        );
+        let asked = (screen_width, screen_height, rate);
+        Ok(Self { monitor, asked, commands, quit: Some(quit) })
+    }
+
+    /// The pointer to [x], [y] across and down it (fractions).
+    pub fn point(&self, x: f64, y: f64) {
+        let m = &self.monitor;
+        let px = f64::from(m.x) + (x * f64::from(m.width)).clamp(0.0, f64::from(m.width) - 1.0);
+        let py = f64::from(m.y) + (y * f64::from(m.height)).clamp(0.0, f64::from(m.height) - 1.0);
+        let _ = self.commands.send(Command::Pointer(px, py));
+    }
+}
+
+impl Drop for VirtualDisplay {
+    fn drop(&mut self) {
+        if let Some(quit) = self.quit.take() {
+            let _ = quit.send(());
+        }
+        // The commands sender goes with it, which ends the display's thread,
+        // and KWin takes the display away.
+        eprintln!("virtual display removed");
+    }
+}
+
+/// Makes the display and keeps it until [commands] ends: its node and place
+/// go to [made].
+fn run(
+    w: u32,
+    h: u32,
+    scale: f64,
+    made: &Sender<Result<(u32, Named)>>,
+    commands: Receiver<Command>,
+) -> Result<()> {
+    let conn = Connection::connect_to_env().context("no Wayland desktop")?;
+    let mut queue = conn.new_event_queue();
+    let qh = queue.handle();
+    let mut state = State::default();
+    conn.display().get_registry(&qh, ());
+    queue.roundtrip(&mut state)?;
+    let (Some(screencast), Some(fake_input)) = (state.screencast.clone(), state.fake_input.clone()) else {
+        bail!("the desktop doesn't let Periscope Agent make displays (KDE Plasma 6 only)");
+    };
+    let stream = if screencast.version() >= 4 {
+        screencast.stream_virtual_output_with_description(
+            NAME.into(),
+            "Periscope".into(),
+            w as i32,
+            h as i32,
+            scale,
+            POINTER_METADATA,
+            &qh,
+            (),
+        )
+    } else {
+        screencast.stream_virtual_output(NAME.into(), w as i32, h as i32, scale, POINTER_METADATA, &qh, ())
+    };
+    while state.node.is_none() && state.failed.is_none() {
+        queue.blocking_dispatch(&mut state)?;
+    }
+    if let Some(why) = state.failed.take() {
+        bail!("the desktop wouldn't make the display: {why}");
+    }
+    let node = state.node.context("no display")?;
+    let placed = place(&conn, &mut queue, &mut state)?;
+    fake_input.authenticate("Periscope Agent".into(), "Pointer on its virtual display".into());
+    conn.flush()?;
+    let _ = made.send(Ok((node, placed)));
+    loop {
+        match commands.recv_timeout(Duration::from_millis(200)) {
+            Ok(Command::Pointer(px, py)) => {
+                // Only the newest place matters.
+                let (mut px, mut py) = (px, py);
+                while let Ok(Command::Pointer(nx, ny)) = commands.try_recv() {
+                    (px, py) = (nx, ny);
+                }
+                fake_input.pointer_motion_absolute(px, py);
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        queue.dispatch_pending(&mut state)?;
+        conn.flush()?;
+        if state.closed {
+            eprintln!("the desktop closed the virtual display");
+            break;
+        }
+    }
+    stream.close();
+    conn.flush()?;
+    Ok(())
+}
+
+/// Where KWin put the display on the desktop, and its size there.
+fn place(conn: &Connection, queue: &mut EventQueue<State>, state: &mut State) -> Result<Named> {
+    let qh = queue.handle();
+    // A fresh look at the outputs, the new one among them.
+    state.outputs.clear();
+    state.named.clear();
+    conn.display().get_registry(&qh, ());
+    queue.roundtrip(state)?;
+    let manager = state.xdg_output.clone().context("no output positions")?;
+    for (i, output) in state.outputs.iter().enumerate() {
+        manager.get_xdg_output(output, &qh, i);
+    }
+    queue.roundtrip(state)?;
+    let want = format!("Virtual-{NAME}");
+    let i = state
+        .named
+        .iter()
+        .position(|n| n.name == want)
+        .context("the virtual display isn't among the desktop's outputs")?;
+    Ok(state.named.swap_remove(i))
+}
+
+/// A refresh rate over 60, as a mode of its own (KWin makes it at 60 Hz).
+fn set_rate(w: u32, h: u32, scale: f64, rate: u32) {
+    // Modes are in the display's own pixels.
+    let (pw, ph) = ((f64::from(w) * scale).round() as u32, (f64::from(h) * scale).round() as u32);
+    let output = format!("output.Virtual-{NAME}");
+    for args in [format!("{output}.addCustomMode.{pw}.{ph}.{}.full", rate * 1000), format!("{output}.mode.{pw}x{ph}@{rate}")] {
+        match std::process::Command::new("kscreen-doctor").arg(&args).output() {
+            Ok(o) if o.status.success() => {}
+            Ok(o) => {
+                eprintln!("virtual display stays at 60 Hz: {}", String::from_utf8_lossy(&o.stderr).trim());
+                return;
+            }
+            Err(e) => {
+                eprintln!("virtual display stays at 60 Hz: no kscreen-doctor ({e})");
+                return;
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct State {
+    screencast: Option<ZkdeScreencastUnstableV1>,
+    fake_input: Option<OrgKdeKwinFakeInput>,
+    xdg_output: Option<zxdg_output_manager_v1::ZxdgOutputManagerV1>,
+    outputs: Vec<wl_output::WlOutput>,
+    named: Vec<Named>,
+    node: Option<u32>,
+    failed: Option<String>,
+    closed: bool,
+}
+
+#[derive(Default)]
+struct Named {
+    name: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+impl Dispatch<wl_registry::WlRegistry, ()> for State {
+    fn event(
+        state: &mut Self,
+        registry: &wl_registry::WlRegistry,
+        event: wl_registry::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
+        let wl_registry::Event::Global { name, interface, version } = event else { return };
+        match interface.as_str() {
+            "zkde_screencast_unstable_v1" if state.screencast.is_none() => {
+                state.screencast = Some(registry.bind(name, version.min(4), qh, ()));
+            }
+            "org_kde_kwin_fake_input" if state.fake_input.is_none() => {
+                state.fake_input = Some(registry.bind(name, version.min(4), qh, ()));
+            }
+            "zxdg_output_manager_v1" if state.xdg_output.is_none() => {
+                state.xdg_output = Some(registry.bind(name, version.min(3), qh, ()));
+            }
+            "wl_output" => state.outputs.push(registry.bind(name, version.min(4), qh, ())),
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<zxdg_output_v1::ZxdgOutputV1, usize> for State {
+    fn event(
+        state: &mut Self,
+        _: &zxdg_output_v1::ZxdgOutputV1,
+        event: zxdg_output_v1::Event,
+        i: &usize,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        while state.named.len() <= *i {
+            state.named.push(Named::default());
+        }
+        match event {
+            zxdg_output_v1::Event::Name { name } => state.named[*i].name = name,
+            zxdg_output_v1::Event::LogicalPosition { x, y } => (state.named[*i].x, state.named[*i].y) = (x, y),
+            zxdg_output_v1::Event::LogicalSize { width, height } => {
+                (state.named[*i].width, state.named[*i].height) = (width, height);
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<stream::ZkdeScreencastStreamUnstableV1, ()> for State {
+    fn event(
+        state: &mut Self,
+        _: &stream::ZkdeScreencastStreamUnstableV1,
+        event: stream::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            stream::Event::Created { node } => state.node = Some(node),
+            stream::Event::Failed { error } => state.failed = Some(error),
+            stream::Event::Closed => state.closed = true,
+            _ => {}
+        }
+    }
+}
+
+wayland_client::delegate_noop!(State: ignore ZkdeScreencastUnstableV1);
+wayland_client::delegate_noop!(State: ignore OrgKdeKwinFakeInput);
+wayland_client::delegate_noop!(State: ignore zxdg_output_manager_v1::ZxdgOutputManagerV1);
+wayland_client::delegate_noop!(State: ignore wl_output::WlOutput);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_display_is_sized_for_the_screen_its_shown_on() {
+        // A desktop monitor: its own pixels, unscaled.
+        assert_eq!(size_for(1920, 1080, 1.0), (1920, 1080, 1.0));
+        // A phone (2.625x): as big as its apps would be would leave a
+        // desktop of 914x411; the scale comes down until it's 1280x720.
+        assert_eq!(size_for(2400, 1080, 2.625), (1600, 720, 1.5));
+        // Held upright, the same.
+        assert_eq!(size_for(1080, 2400, 2.625), (720, 1600, 1.5));
+        // A high-resolution laptop, at its own scale.
+        assert_eq!(size_for(2560, 1600, 2.0), (1280, 800, 2.0));
+        // A screen size a browser worked out from its scale: even anyway.
+        assert_eq!(size_for(2402, 1082, 2.625), (1602, 722, 1.5));
+    }
+}

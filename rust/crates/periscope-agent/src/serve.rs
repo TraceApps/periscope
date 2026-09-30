@@ -238,6 +238,7 @@ impl Viewer {
             told: None,
             cursor_sent: 0,
             place_sent: None,
+            virtual_say: None,
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -326,6 +327,9 @@ pub(crate) struct Viewer {
     /// of the viewer's H.264 formats.
     pub(crate) sent_size: Option<(u32, u32)>,
     pub(crate) other_format: bool,
+    /// What to tell it of its virtual display: "v" and the screen it is,
+    /// or "v" alone, none.
+    pub(crate) virtual_say: Option<String>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -349,23 +353,25 @@ impl Source {
         wait: Duration,
         again: bool,
     ) -> Option<Arc<Frame>> {
-        let monitors = &cap.monitors;
-        self.lasts.resize_with(monitors.len(), || None);
-        let mut fresh = self.poll(monitors);
+        // The monitors, then a virtual display, which All leaves out.
+        let screens = cap.screens();
+        let count = cap.monitors.len();
+        self.lasts.resize_with(screens.len(), || None);
+        let mut fresh = self.poll(&screens);
         let shown = |fresh: &[bool]| match view {
             View::One(i) => fresh.get(i).copied().unwrap_or(false),
-            View::All => fresh.iter().any(|f| *f),
+            View::All => fresh[..count.min(fresh.len())].iter().any(|f| *f),
         };
         if !shown(&fresh) && !again {
             let first = match view {
-                View::One(i) => i.min(monitors.len().saturating_sub(1)),
+                View::One(i) => i.min(screens.len().saturating_sub(1)),
                 View::All => 0,
             };
-            if let Some(f) = monitors.get(first)?.latest.take(wait) {
+            if let Some(f) = screens.get(first)?.latest.take(wait) {
                 self.lasts[first] = Some(Arc::new(f));
                 fresh[first] = true;
             }
-            for (i, f) in self.poll(monitors).into_iter().enumerate() {
+            for (i, f) in self.poll(&screens).into_iter().enumerate() {
                 fresh[i] |= f;
             }
         }
@@ -374,8 +380,8 @@ impl Source {
         }
         match view {
             View::One(i) => self.lasts.get(i)?.clone(),
-            View::All if monitors.len() == 1 => self.lasts[0].clone(),
-            View::All => self.compose(monitors).map(Arc::new),
+            View::All if count == 1 => self.lasts[0].clone(),
+            View::All => self.compose(&cap.monitors).map(Arc::new),
         }
     }
 
@@ -470,10 +476,10 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
 /// 144). The gap kept between frames is a little under a frame's time at
 /// that rate, so every frame of a monitor at it goes straight through while
 /// several monitors together can't add up to more.
-fn target_rate(viewer: u32, monitors: &[capture::Monitor], view: View) -> u32 {
+fn target_rate(viewer: u32, cap: &capture::Capture, view: View) -> u32 {
     let shown = match view {
-        View::One(i) => monitors.get(i).map(|m| m.latest.rate()).unwrap_or(0),
-        View::All => monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(0),
+        View::One(i) => cap.screens().get(i).map(|m| m.latest.rate()).unwrap_or(0),
+        View::All => cap.monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(0),
     };
     // Unknown (the desktop hasn't said): the viewer's word goes.
     let source = if shown == 0 { viewer } else { shown };
@@ -796,7 +802,7 @@ fn stream(
                         crate::joining::seen_now(&v.fingerprint);
                         if let (Some(n), Some(cap)) = (v.show.take(), slot.as_ref()) {
                             view = match n {
-                                Some(i) if usize::from(i) < cap.monitors.len() => View::One(usize::from(i)),
+                                Some(i) if usize::from(i) < cap.screens().len() => View::One(usize::from(i)),
                                 _ => View::All,
                             };
                             *cap.view.lock().unwrap() = view;
@@ -939,6 +945,39 @@ fn stream(
                             v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
                         } else if let InputEvent::GamepadGone(pad) = ev {
                             v.pads.unplug(pad);
+                        } else if let InputEvent::VirtualDisplay(asked) = ev {
+                            // Shown after the monitors, alone.
+                            let at = cap.monitors.len();
+                            let mut display = cap.virtual_display.lock().unwrap();
+                            if let Some((width, height, scale)) = asked {
+                                let rate = v.max_rate.max(60);
+                                if display.as_ref().is_none_or(|d| d.asked != (width, height, rate)) {
+                                    // The old one first: KWin names them alike.
+                                    *display = None;
+                                    match crate::virtual_display::VirtualDisplay::new(
+                                        width,
+                                        height,
+                                        scale,
+                                        rate,
+                                        cap.cursor.clone(),
+                                    ) {
+                                        Ok(d) => *display = Some(d),
+                                        Err(e) => eprintln!("no virtual display: {e:#}"),
+                                    }
+                                }
+                                if display.is_some() {
+                                    view = View::One(at);
+                                }
+                            } else {
+                                *display = None;
+                            }
+                            if view == View::One(at) && display.is_none() {
+                                view = View::All;
+                            }
+                            v.virtual_say = Some(if display.is_some() { format!("v {at}") } else { "v".to_owned() });
+                            drop(display);
+                            *cap.view.lock().unwrap() = view;
+                            v.keyframe = true;
                         } else if let InputEvent::Paused(paused) = ev {
                             eprintln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
@@ -946,7 +985,7 @@ fn stream(
                             v.keyframe |= !paused;
                         } else if let InputEvent::ShowMonitor(n) = ev {
                             view = match n {
-                                Some(i) if usize::from(i) < cap.monitors.len() => {
+                                Some(i) if usize::from(i) < cap.screens().len() => {
                                     View::One(usize::from(i))
                                 }
                                 _ => View::All,
@@ -993,6 +1032,13 @@ fn stream(
         {
             v.about_sent = true;
         }
+        // Its virtual display, made or gone.
+        if let Some(say) = v.virtual_say.take()
+            && let Some(id) = v.channel
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+        {
+            let _ = ch.write(false, say.as_bytes());
+        }
         // The pointer's image, whenever it changes.
         if let Some(id) = v.channel
             && let Some((count, shape)) = cap.cursor.cursor_since(v.cursor_sent)
@@ -1009,7 +1055,8 @@ fn stream(
                 cap.cursor.place_since(v.place_sent.filter(|(_, was)| *was == view).map_or(u64::MAX, |(n, _)| n))
             && let Some(mut ch) = v.peer.rtc.channel(id)
         {
-            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&cap.monitors, view, node, x, y)) {
+            let screens = cap.screens();
+            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&screens, cap.monitors.len(), view, node, x, y)) {
                 Some((x, y)) => format!("p {x:.4} {y:.4}"),
                 None => "p".to_owned(),
             };
@@ -1047,7 +1094,7 @@ fn stream(
         // would otherwise send one for each monitor's frame, twice the rate
         // with two, more than a phone can decode. Frames waiting meanwhile
         // are replaced by newer ones.
-        v.aim = target_rate(v.max_rate, &cap.monitors, view);
+        v.aim = target_rate(v.max_rate, cap, view);
         let q = quality(v, v.aim, bitrate);
         let rate = q.rate;
         tally.rate = rate;

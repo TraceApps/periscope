@@ -264,6 +264,7 @@ fn cursor_from_meta(cursor: &spa::buffer::meta::MetaCursor) -> Option<Option<per
 
 /// One monitor being captured: where it sits on the desktop (logical
 /// pixels, as the portal gives them), and its frames.
+#[derive(Clone)]
 pub struct Monitor {
     pub node: u32,
     pub x: i32,
@@ -290,6 +291,9 @@ pub struct Capture {
     pub view: Arc<Mutex<View>>,
     /// Where a viewer's input goes, when the capture was started with it.
     pub input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>>,
+    /// A display made for the viewer (see virtual_display.rs), shown after
+    /// the monitors (View::One of the monitors' count) and never among them.
+    pub virtual_display: Arc<Mutex<Option<crate::virtual_display::VirtualDisplay>>>,
     /// False once the desktop has ended the session. KDE keeps one remote
     /// session at a time, so another (krdp, say) taking over ends this one.
     alive: Arc<AtomicBool>,
@@ -323,6 +327,15 @@ impl Drop for Capture {
 }
 
 impl Capture {
+    /// What can be shown alone: the monitors, then the virtual display.
+    pub fn screens(&self) -> Vec<Monitor> {
+        let mut all = self.monitors.to_vec();
+        if let Some(v) = self.virtual_display.lock().unwrap().as_ref() {
+            all.push(v.monitor.clone());
+        }
+        all
+    }
+
     pub fn alive(&self) -> bool {
         self.alive.load(Ordering::Relaxed)
     }
@@ -369,7 +382,7 @@ fn spawn_pipewire(
     std::thread::Builder::new()
         .name("pipewire".into())
         .spawn(move || {
-            if let Err(e) = run_pipewire(fd, sinks, cursor_sink, quit_rx) {
+            if let Err(e) = run_pipewire(Some(fd), sinks, cursor_sink, quit_rx) {
                 eprintln!("capture stopped: {e:#}");
             }
         })?;
@@ -426,12 +439,32 @@ fn locate(monitors: &[Monitor], view: View, x: f64, y: f64) -> Option<(u32, f64,
     }
 }
 
-/// The pointer's place on its monitor ([node], fractions across and down)
-/// as fractions of what the viewer sees; None when it's on a monitor not
-/// shown. [locate] the other way.
-pub fn place_in_view(monitors: &[Monitor], view: View, node: u32, x: f64, y: f64) -> Option<(f64, f64)> {
+/// The pointer to [x], [y] (fractions) on the virtual display, when that's
+/// what's shown (after the [monitors] monitors): whether it was.
+fn point_virtual(
+    display: &Mutex<Option<crate::virtual_display::VirtualDisplay>>,
+    monitors: usize,
+    view: View,
+    x: f64,
+    y: f64,
+) -> bool {
+    if view != View::One(monitors) {
+        return false;
+    }
+    if let Some(d) = display.lock().unwrap().as_ref() {
+        d.point(x, y);
+    }
+    true
+}
+
+/// The pointer's place on its screen ([node], fractions across and down)
+/// as fractions of what the viewer sees; None when it's on a screen not
+/// shown. [screens] are the monitors and then the virtual display, which
+/// isn't among All. [locate] the other way.
+pub fn place_in_view(screens: &[Monitor], monitors: usize, view: View, node: u32, x: f64, y: f64) -> Option<(f64, f64)> {
+    let monitors = &screens[..monitors.min(screens.len())];
     match view {
-        View::One(i) => (monitors.get(i)?.node == node).then_some((x, y)),
+        View::One(i) => (screens.get(i)?.node == node).then_some((x, y)),
         View::All => {
             let (left, top, right, bottom) = bounds(monitors)?;
             let m = monitors.iter().find(|m| m.node == node)?;
@@ -535,6 +568,8 @@ pub fn start_remote() -> Result<Capture> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (task_monitors, task_view) = (monitors.clone(), view.clone());
+    let virtual_display = Arc::new(Mutex::new(None));
+    let task_virtual = virtual_display.clone();
     let alive = Arc::new(AtomicBool::new(true));
     let alive_task = alive.clone();
     // Portal calls go one after another, in order, on the runtime; the
@@ -567,6 +602,9 @@ pub fn start_remote() -> Result<Capture> {
             let result = match ev {
                 InputEvent::Move { x, y } => {
                     let view = *task_view.lock().unwrap();
+                    if point_virtual(&task_virtual, task_monitors.len(), view, x, y) {
+                        continue;
+                    }
                     let Some((node, px, py)) = locate(&task_monitors, view, x, y) else {
                         continue;
                     };
@@ -613,6 +651,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::Paused(_)
                 | InputEvent::Sound(_)
                 | InputEvent::DisplaySize { .. }
+                | InputEvent::VirtualDisplay(_)
                 | InputEvent::Gamepad { .. }
                 | InputEvent::GamepadGone(_)
                 | InputEvent::Pair(_)
@@ -641,6 +680,7 @@ pub fn start_remote() -> Result<Capture> {
         cursor,
         view,
         input: Some(tx),
+        virtual_display,
         alive,
         quit: Some(quit),
         stop: Some(stop),
@@ -698,6 +738,7 @@ pub fn start() -> Result<Capture> {
         cursor,
         view: Arc::new(Mutex::new(View::All)),
         input: None,
+        virtual_display: Arc::default(),
         alive: Arc::new(AtomicBool::new(true)),
         quit: Some(quit),
         stop: None,
@@ -822,8 +863,10 @@ fn dmabuf_format_param() -> Option<Vec<u8>> {
         .map(|(c, _)| c.into_inner())
 }
 
-fn run_pipewire(
-    fd: OwnedFd,
+/// Frames from [sinks]' nodes, through the portal's PipeWire connection
+/// ([fd]) or the desktop's own (None: a virtual display's).
+pub(crate) fn run_pipewire(
+    fd: Option<OwnedFd>,
     sinks: Vec<(u32, Arc<Latest>)>,
     cursor: Arc<CursorSlot>,
     quit: pw::channel::Receiver<()>,
@@ -837,7 +880,10 @@ fn run_pipewire(
         move |()| mainloop.quit()
     });
     let context = pw::context::ContextRc::new(&mainloop, None)?;
-    let core = context.connect_fd_rc(fd, None)?;
+    let core = match fd {
+        Some(fd) => context.connect_fd_rc(fd, None)?,
+        None => context.connect_rc(None)?,
+    };
     // Kept for as long as the loop runs: dropping them stops the streams.
     let mut kept = Vec::new();
     for (node, sink) in sinks {
@@ -1187,6 +1233,8 @@ pub fn pattern(fps: u32) -> Result<Capture> {
     let view = Arc::new(Mutex::new(View::All));
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
     let (pointer_monitors, pointer_cursor, pointer_view) = (monitors.clone(), cursor.clone(), view.clone());
+    let virtual_display = Arc::new(Mutex::new(None));
+    let pointer_virtual = virtual_display.clone();
     std::thread::Builder::new()
         .name("pattern pointer".into())
         .spawn(move || {
@@ -1196,6 +1244,11 @@ pub fn pattern(fps: u32) -> Result<Capture> {
                 match ev {
                     InputEvent::Move { x, y } => {
                         let view = *pointer_view.lock().unwrap();
+                        // A real virtual display (a desktop that makes them)
+                        // takes its own pointer.
+                        if point_virtual(&pointer_virtual, pointer_monitors.len(), view, x, y) {
+                            continue;
+                        }
                         let Some((node, mx, my)) = locate(&pointer_monitors, view, x, y) else { continue };
                         let Some(m) = pointer_monitors.iter().find(|m| m.node == node) else { continue };
                         (px, py) = (f64::from(m.x) + mx, f64::from(m.y) + my);
@@ -1226,6 +1279,7 @@ pub fn pattern(fps: u32) -> Result<Capture> {
         cursor,
         view,
         input: Some(tx),
+        virtual_display,
         alive: Arc::new(AtomicBool::new(true)),
         quit: None,
         stop: None,
@@ -1248,13 +1302,18 @@ mod tests {
         // Two side by side, the right one lower and smaller.
         let monitors = [monitor(40, 0, 0, 1920, 1080), monitor(41, 1920, 200, 1280, 720)];
         // A quarter across and halfway down the right one, among both.
-        let (x, y) = place_in_view(&monitors, View::All, 41, 0.25, 0.5).unwrap();
+        let (x, y) = place_in_view(&monitors, 2, View::All, 41, 0.25, 0.5).unwrap();
         assert!((x - 2240.0 / 3200.0).abs() < 1e-9 && (y - 560.0 / 1080.0).abs() < 1e-9);
         // Pointing there reaches the same spot.
         let (node, px, py) = locate(&monitors, View::All, x, y).unwrap();
         assert_eq!((node, px.round(), py.round()), (41, 320.0, 360.0));
         // Shown alone, its own fractions; on a monitor not shown, nowhere.
-        assert_eq!(place_in_view(&monitors, View::One(1), 41, 0.25, 0.5), Some((0.25, 0.5)));
-        assert_eq!(place_in_view(&monitors, View::One(0), 41, 0.25, 0.5), None);
+        assert_eq!(place_in_view(&monitors, 2, View::One(1), 41, 0.25, 0.5), Some((0.25, 0.5)));
+        assert_eq!(place_in_view(&monitors, 2, View::One(0), 41, 0.25, 0.5), None);
+        // A virtual display, after the monitors: shown alone, but never
+        // among All.
+        let screens = [monitors[0].clone(), monitors[1].clone(), monitor(90, 3200, 0, 1600, 720)];
+        assert_eq!(place_in_view(&screens, 2, View::One(2), 90, 0.5, 0.5), Some((0.5, 0.5)));
+        assert_eq!(place_in_view(&screens, 2, View::All, 90, 0.5, 0.5), None);
     }
 }

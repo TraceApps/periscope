@@ -96,6 +96,21 @@ void agentMoveBy({
   dy: dy,
 );
 
+/// Asks the agent for a virtual display the size of this screen, [width] x
+/// [height] of its pixels at [scale] (its device pixel ratio), shown alone;
+/// a [width] of 0 is done with it.
+void agentVirtualDisplay({
+  required PlatformInt64 textureId,
+  required int width,
+  required int height,
+  required double scale,
+}) => RustLib.instance.api.crateApiAgentAgentVirtualDisplay(
+  textureId: textureId,
+  width: width,
+  height: height,
+  scale: scale,
+);
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.

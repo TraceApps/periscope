@@ -811,6 +811,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionAllMonitors => 'All Monitors';
 
   @override
+  String get sessionVirtualDisplay => 'Virtual Display';
+
+  @override
+  String get sessionVirtualDisplayMaking => 'Making a virtual display…';
+
+  @override
+  String get sessionVirtualDisplayAdded =>
+      'Virtual display added, sized to this screen. It goes when you disconnect.';
+
+  @override
+  String get sessionVirtualDisplayFailed =>
+      'The computer couldn\'t make a virtual display.';
+
+  @override
   String get sessionActualSize => 'Actual Size';
 
   @override

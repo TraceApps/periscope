@@ -22,6 +22,7 @@ mod tray;
 mod uninstall;
 mod update;
 mod va;
+mod virtual_display;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -503,12 +504,20 @@ pub fn launcher() -> Result<()> {
          Icon=periscope-agent\n\
          Terminal=false\n\
          Categories=Network;RemoteAccess;\n\
-         Keywords=remote;desktop;periscope;agent;\n",
+         Keywords=remote;desktop;periscope;agent;\n\
+         X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_kwin_fake_input\n",
         home().join(".local/bin/periscope-agent").display()
     );
     let path = apps.join("periscope-agent.desktop");
     if std::fs::read_to_string(&path).ok().as_deref() != Some(entry.as_str()) {
         std::fs::write(path, entry)?;
+        // KDE reads which of its protocols a program may use (for virtual
+        // displays, see virtual_display.rs) from the app menu, as it's
+        // indexed: indexed again now, rather than whenever it notices.
+        let _ = std::process::Command::new("kbuildsycoca6")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
     Ok(())
 }

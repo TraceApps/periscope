@@ -60,6 +60,10 @@ pub enum InputEvent {
     /// The viewer's screen, in its own pixels: more than it can show isn't
     /// worth sending.
     DisplaySize { width: u32, height: u32 },
+    /// A virtual display for the viewer's screen, this many of its pixels
+    /// at its scale (device pixel ratio), shown alone; or None, it's done
+    /// with ("V 0").
+    VirtualDisplay(Option<(u32, u32, f64)>),
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -166,6 +170,15 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "a" {
         return Some(InputEvent::Sound(a == "1"));
+    }
+    if kind == "V" {
+        if a == "0" {
+            return Some(InputEvent::VirtualDisplay(None));
+        }
+        let width = a.parse().ok().filter(|v| (320..=16384).contains(v))?;
+        let height = parts.next()?.parse().ok().filter(|v| (240..=16384).contains(v))?;
+        let scale = parts.next()?.parse::<f64>().ok().filter(|s| s.is_finite())?.clamp(1.0, 4.0);
+        return Some(InputEvent::VirtualDisplay(Some((width, height, scale))));
     }
     if kind == "G" {
         return Some(InputEvent::GamepadGone(a.parse().ok().filter(|n| *n < 16)?));
@@ -304,6 +317,9 @@ pub enum AgentMessage {
     /// Where the computer's pointer is, as fractions across and down the
     /// picture; None when it's on a monitor not shown.
     Pointer(Option<(f32, f32)>),
+    /// The viewer's virtual display is made, and is this screen (after the
+    /// monitors); or it's gone ("v" alone).
+    VirtualDisplay(Option<u16>),
 }
 
 pub fn ended_message(why: &str) -> String {
@@ -369,6 +385,8 @@ pub struct About {
     pub files: bool,
     /// Game controllers held at the viewer can be plugged in here.
     pub gamepads: bool,
+    /// A virtual display can be made here for the viewer's screen ("V").
+    pub virtual_display: bool,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -393,6 +411,10 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
         "e" => Some(AgentMessage::Ended(parts.next()?.to_owned())),
+        "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
+            Some(n) => Some(n.parse().ok()?),
+            None => None,
+        })),
         "p" => Some(AgentMessage::Pointer(match (parts.next(), parts.next()) {
             (Some(x), Some(y)) => Some((
                 x.parse::<f32>().ok().filter(|v| v.is_finite())?,
@@ -604,6 +626,9 @@ mod tests {
         );
         assert_eq!(parse("g 0 1 0 0"), None);
         assert_eq!(parse("G 1"), Some(InputEvent::GamepadGone(1)));
+        assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
+        assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
+        assert_eq!(parse("V 2400"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
 
@@ -675,6 +700,8 @@ mod tests {
         assert_eq!(parse_agent("q"), None);
         assert_eq!(parse_agent("p 0.25 0.5"), Some(AgentMessage::Pointer(Some((0.25, 0.5)))));
         assert_eq!(parse_agent("p"), Some(AgentMessage::Pointer(None)));
+        assert_eq!(parse_agent("v 2"), Some(AgentMessage::VirtualDisplay(Some(2))));
+        assert_eq!(parse_agent("v"), Some(AgentMessage::VirtualDisplay(None)));
         assert_eq!(parse_agent("p x 1"), None);
         let monitors = vec![
             MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },

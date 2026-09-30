@@ -67,8 +67,8 @@ SSH host and go.
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** gaming-grade streaming (a virtual display, a game
-  mode, higher frame rates) and fleets of computers with single sign-on.
+- **Coming later:** a game mode, HEVC, and fleets of computers with single
+  sign-on.
 
 ## Principles
 
@@ -192,7 +192,8 @@ the agent and server are newer, working daily, and changing fast.
 | Mouse capture for games | Working in the browser and on Android; Linux and Windows app next |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows | Next |
-| Gaming: virtual display, game mode, higher rates, HEVC | In progress |
+| Virtual display at the viewer's size and refresh rate (KDE Plasma 6) | Working |
+| Gaming: game mode, HEVC | In progress |
 | Single sign-on, recording, fleets | Planned |
 
 ## Install

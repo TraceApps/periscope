@@ -48,6 +48,9 @@ pub enum StreamUpdate {
     /// Where the computer's pointer is, as fractions of the picture (None:
     /// on a monitor not shown), for drawing it while the mouse is captured.
     Pointer(Option<(f32, f32)>),
+    /// The virtual display is made, and which screen it is (after the
+    /// monitors); or it's gone, or couldn't be made (None).
+    VirtualDisplay(Option<u16>),
     /// Once a second: frames shown, bitrate, the picture's size, and how
     /// it's being decoded ("H.264, hardware, 4 ms").
     Stats {
@@ -108,6 +111,9 @@ pub enum Control {
     GamepadGone(u8),
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
+    /// A virtual display for this screen (its pixels and scale), shown
+    /// alone after the monitors; or None, done with it.
+    VirtualDisplay(Option<(u32, u32, f64)>),
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
@@ -208,6 +214,7 @@ pub fn run_session(
         paused: false,
         sound_on: config.play_audio,
         monitor: None,
+        virtual_display: None,
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -291,6 +298,8 @@ struct Asked {
     paused: bool,
     sound_on: bool,
     monitor: Option<Option<u16>>,
+    /// A virtual display asked for: the screen's pixels and scale.
+    virtual_display: Option<(u32, u32, f64)>,
 }
 
 fn session(
@@ -452,6 +461,10 @@ fn session(
     let mut told_rate: Option<u32> = None;
     let mut paused = carried.paused;
     let mut monitor = carried.monitor;
+    // Asked again on a connection made again: the agent keeps the same one
+    // for a minute.
+    let mut virtual_display = carried.virtual_display;
+    let mut told_virtual = false;
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -460,7 +473,7 @@ fn session(
     let mut last_snapshot = Instant::now();
 
     loop {
-        *carried = Asked { display_rate, display_size, paused, sound_on, monitor };
+        *carried = Asked { display_rate, display_size, paused, sound_on, monitor, virtual_display };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
         }
@@ -549,6 +562,7 @@ fn session(
                                 on_update(StreamUpdate::Monitors(list));
                             }
                             wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
+                            wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -805,6 +819,11 @@ fn session(
                     monitor = Some(n);
                     format!("o {}", n.map_or(-1, i32::from))
                 }
+                Control::VirtualDisplay(asked) => {
+                    virtual_display = asked;
+                    told_virtual = true;
+                    virtual_message(asked)
+                }
                 Control::DisplayRate(rate) => {
                     display_rate = rate.clamp(1, 1000);
                     continue;
@@ -869,6 +888,14 @@ fn session(
             && ch.write(false, format!("r {want}").as_bytes()).is_ok()
         {
             told_rate = Some(want);
+        }
+        if !told_virtual
+            && let Some(asked) = virtual_display
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+            && ch.write(false, virtual_message(Some(asked)).as_bytes()).is_ok()
+        {
+            told_virtual = true;
         }
         if let Some((w, h)) = display_size.filter(|s| told_size != Some(*s))
             && let Some(id) = channel
@@ -1236,6 +1263,15 @@ fn is_keyframe(data: &[u8]) -> bool {
         }
     }
     false
+}
+
+/// Asks the agent for a virtual display ("V w h scale"), or says it's done
+/// with it ("V 0").
+fn virtual_message(asked: Option<(u32, u32, f64)>) -> String {
+    match asked {
+        Some((w, h, scale)) => format!("V {w} {h} {scale}"),
+        None => "V 0".to_owned(),
+    }
 }
 
 /// Copies the top-left [w] × [h] of a decoded picture [pic_w] wide.

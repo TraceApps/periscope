@@ -43,6 +43,7 @@ pub fn about() -> About {
         }),
         files: true,
         gamepads: crate::gamepad::available(),
+        virtual_display: crate::virtual_display::available(),
     }
 }
 

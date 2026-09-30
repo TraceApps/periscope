@@ -93,6 +93,16 @@ fn connects_to_a_running_agent() {
             drop(control_tx);
             return;
         }
+        // VIRTUAL=1: a virtual display for a phone's screen, then done with it.
+        if std::env::var_os("VIRTUAL").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            println!("-> virtual display for 2400x1080 at 2.625x");
+            let _ = control_tx.send(periscope_stream::Control::VirtualDisplay(Some((2400, 1080, 2.625))));
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            println!("-> done with it");
+            let _ = control_tx.send(periscope_stream::Control::VirtualDisplay(None));
+            return;
+        }
         // NUDGE=1: the captured mouse's moves, 100 pixels right in five.
         if std::env::var_os("NUDGE").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -145,6 +155,7 @@ fn connects_to_a_running_agent() {
             }
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
             StreamUpdate::Pointer(at) => println!("pointer: {at:?}"),
+            StreamUpdate::VirtualDisplay(at) => println!("virtual display: {at:?}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
                 let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);

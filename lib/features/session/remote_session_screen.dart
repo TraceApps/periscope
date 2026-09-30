@@ -307,6 +307,107 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The agent's computer takes game controllers held here.
   bool _agentGamepads = false;
 
+  /// The agent's computer can make a virtual display for this screen: one
+  /// its size and refresh rate, shown alone after the monitors. It stays
+  /// while connected (windows moved onto it stay there), and goes after.
+  bool _agentVirtualDisplay = false;
+
+  /// Which screen the virtual display is, once made.
+  int? _virtualScreen;
+  bool _virtualWanted = false;
+
+  /// The screen size it was asked for, in pixels: turning a phone asks
+  /// again.
+  Size? _virtualAsked;
+  Timer? _virtualResize;
+
+  /// This screen, in its pixels, and its scale.
+  (Size, double) _screenForVirtual() {
+    final view = View.of(context);
+    final display = view.display;
+    final size = display.size.isEmpty ? view.physicalSize : display.size;
+    // A display's size stays as it's mounted; the window's says which way
+    // a phone is held.
+    final upright = view.physicalSize.height > view.physicalSize.width;
+    final turned = (size.height > size.width) != upright;
+    return (
+      turned ? Size(size.height, size.width) : size,
+      display.devicePixelRatio,
+    );
+  }
+
+  void _askVirtual() {
+    final id = _textureId;
+    if (id == null) return;
+    final (size, scale) = _screenForVirtual();
+    _virtualAsked = size;
+    try {
+      agent.agentVirtualDisplay(
+        textureId: id,
+        width: size.width.round(),
+        height: size.height.round(),
+        scale: scale,
+      );
+    } catch (_) {
+      // The session's over.
+    }
+  }
+
+  void _pickVirtual() {
+    final at = _virtualScreen;
+    if (at != null) {
+      _showMonitor(at);
+      return;
+    }
+    _virtualWanted = true;
+    _askVirtual();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(context.l10n.sessionVirtualDisplayMaking)),
+      );
+  }
+
+  /// The agent's answer: the virtual display made (and which screen it is),
+  /// or gone.
+  void _virtualSaid(int? screen) {
+    final l = context.l10n;
+    final first = _virtualScreen == null;
+    String? say;
+    setState(() {
+      if (screen != null) {
+        _virtualScreen = screen;
+        _monitorShown = screen;
+        _viewport.setZoom(1);
+        if (first) say = l.sessionVirtualDisplayAdded;
+      } else {
+        if (_virtualWanted && _virtualScreen == null) {
+          say = l.sessionVirtualDisplayFailed;
+        }
+        if (_monitorShown != null && _monitorShown == _virtualScreen) {
+          _monitorShown = null;
+        }
+        _virtualScreen = null;
+        _virtualWanted = false;
+      }
+    });
+    final text = say;
+    if (text == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Turned or resized: the display follows, while it's what's shown.
+  void _followScreenForVirtual() {
+    if (!_virtualWanted || _monitorShown != _virtualScreen) return;
+    _virtualResize?.cancel();
+    _virtualResize = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      if (_screenForVirtual().$1 != _virtualAsked) _askVirtual();
+    });
+  }
+
   /// Android's controllers, read by the app's own side while an agent
   /// session is in front (MainActivity); Linux's and Windows' are read in
   /// the bridge.
@@ -345,6 +446,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The mouse captured for games (Android's pointer capture): it moves the
   /// computer's pointer by how far it goes, as a mouse plugged in there
   /// would, and can't leave the session.
+  /// The Monitors menu's item for the virtual display.
+  static const int _virtualItem = -2;
+
   static const MethodChannel _mouseChannel = MethodChannel(
     'app.periscope/mouse',
   );
@@ -720,6 +824,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _updateGamepads(false);
+    _virtualResize?.cancel();
     if (_mouseCaptured) {
       unawaited(_mouseChannel.invokeMethod<bool>('capture', false));
     }
@@ -1466,6 +1571,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final encoder,
         :final files,
         :final gamepads,
+        :final virtualDisplay,
       ):
         final shown = desktop == null
             ? null
@@ -1479,6 +1585,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentEncoder = encoder;
           _agentFiles = files;
           _agentGamepads = gamepads;
+          _agentVirtualDisplay = virtualDisplay;
         });
         // Not for a server's computer, whose address (the server's) other
         // saved hosts may share.
@@ -1696,6 +1803,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_AgentPointer(:final x, :final y, :final shown):
         _agentPointer = shown ? Offset(x, y) : null;
         if (_mouseCaptured) _drawAgentPointer();
+      case rust.BridgeEvent_AgentVirtualDisplay(:final screen):
+        _virtualSaid(screen);
       case rust.BridgeEvent_AgentReconnecting():
         setState(() => _resuming = true);
       case final rust.BridgeEvent_AgentQuality q:
@@ -1735,7 +1844,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 m.height.toDouble(),
               ),
           ];
-          if (_monitorShown != null && _monitorShown! >= _monitors.length) {
+          if (_monitorShown != null &&
+              _monitorShown! >= _monitors.length &&
+              _monitorShown != _virtualScreen) {
             _monitorShown = null;
             _viewport.setZoom(1);
           }
@@ -3235,15 +3346,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           ),
           onPressed: _toggleTouchMode,
         ),
-      if (_monitors.length > 1)
+      if (_monitors.length > 1 || (_agentVirtualDisplay && !_viewOnly))
         PopupMenuButton<int>(
           tooltip: l.sessionMonitors,
           icon: Icon(
             _monitorShown == null
                 ? Icons.view_quilt_outlined
+                : _monitorShown == _virtualScreen
+                ? Icons.fit_screen_outlined
                 : Icons.monitor_outlined,
           ),
-          onSelected: (i) => _showMonitor(i < 0 ? null : i),
+          onSelected: (i) => i == _virtualItem
+              ? _pickVirtual()
+              : _showMonitor(i < 0 ? null : i),
           itemBuilder: (_) => <PopupMenuEntry<int>>[
             CheckedPopupMenuItem<int>(
               value: -1,
@@ -3260,6 +3375,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                     '${_monitors[i].width.round()} × ${_monitors[i].height.round()}',
                   ),
                 ),
+              ),
+            if (_agentVirtualDisplay && !_viewOnly)
+              CheckedPopupMenuItem<int>(
+                value: _virtualItem,
+                checked:
+                    _virtualScreen != null && _monitorShown == _virtualScreen,
+                child: Text(l.sessionVirtualDisplay),
               ),
           ],
         ),
@@ -3720,6 +3842,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             !_userZoomed) {
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _applyDefaultScaling(),
+          );
+        }
+        if (_areaPortrait != null && portrait != _areaPortrait) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _followScreenForVirtual(),
           );
         }
         _areaPortrait = portrait;

@@ -24,7 +24,8 @@ pipewire = { version = "0.10", features = ["v0_3_65"] }
 opus2 = { version = "0.4", features = ["bundled"] }
 # The clipboard, through Wayland's data-control protocol (src/clipboard.rs).
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 libc = "0.2"
 # Who may connect (src/access.rs): paired devices, a hashed password.
 argon2 = "0.5"

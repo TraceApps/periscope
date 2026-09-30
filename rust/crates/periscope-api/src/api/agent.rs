@@ -96,6 +96,15 @@ pub fn agent_move_by(texture_id: i64, dx: f64, dy: f64) -> Result<(), String> {
     control(texture_id, Control::MoveBy(dx.clamp(-10_000.0, 10_000.0) as f32, dy.clamp(-10_000.0, 10_000.0) as f32))
 }
 
+/// Asks the agent for a virtual display the size of this screen, [width] x
+/// [height] of its pixels at [scale] (its device pixel ratio), shown alone;
+/// a [width] of 0 is done with it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_virtual_display(texture_id: i64, width: u32, height: u32, scale: f64) -> Result<(), String> {
+    let asked = (width > 0).then_some((width, height, if scale.is_finite() { scale.clamp(1.0, 4.0) } else { 1.0 }));
+    control(texture_id, Control::VirtualDisplay(asked))
+}
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.
@@ -245,6 +254,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             width,
             height,
         },
+        StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
         StreamUpdate::Pointer(at) => {
             let (x, y) = at.unwrap_or_default();
             BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }
@@ -318,6 +328,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             encoder: a.encoder,
             files: a.files,
             gamepads: a.gamepads,
+            virtual_display: a.virtual_display,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

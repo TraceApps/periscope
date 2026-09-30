@@ -13,6 +13,7 @@
 - **Quality that follows the network:** bitrate, frame rate and then size come down on a slow connection and go back up after.
 - **Sessions survive changing networks:** switching between Wi-Fi and mobile data reconnects by itself, keeping the last picture and the monitor you were on.
 - **Game controllers in agent sessions:** controllers held at your phone, computer or browser play as Xbox controllers on the computer. The browser and the Android app can also capture the mouse for games (Capture Mouse), with the computer's pointer drawn where it is.
+- **Virtual Display** (Monitors menu, KDE Plasma 6): the computer adds a display the size and refresh rate of your screen and shows it alone, so a phone gets a desktop that fills it. It follows your phone when it turns, and goes when you disconnect.
 - **Files Folder** in Settings, on computers and phones: where every file you save goes. **Choose Where to Send** and **Choose Where to Save** ask for a folder each time instead, and **Send Files Here by Default** picks one per computer.
 
 ### Changed

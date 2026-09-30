@@ -29,6 +29,10 @@ Linux for now; Windows is next.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,
   Sway and Hyprland have it. GNOME doesn't yet, so there the clipboard
   isn't shared (**Type Clipboard Text** in the session menu still works).
+- **A virtual display** (a display the size of the viewer's screen) needs
+  KDE Plasma 6. The agent's app menu entry lets it use KDE's display and
+  pointer protocols for it, as KDE's own remote desktop does; refresh rates
+  over 60 Hz use `kscreen-doctor`, which comes with Plasma.
 - **Game controllers** need write access to `/dev/uinput`, which Steam
   and KDE Connect's device rules give the signed-in user. Without it,
   everything else works and controllers are left out.
@@ -115,7 +119,8 @@ In a session:
   to full quality.
 - **Monitors:** show one monitor or all of them, from the Monitors button.
   The agent sends only as many pixels as your screen can show, and more
-  when you zoom in.
+  when you zoom in. On KDE Plasma 6, **Virtual Display** adds a display the
+  size of your screen and shows it alone (see [In a Browser](browser.md#virtual-display)).
 - **Files:** **Browse Files** opens the computer's folders over the same
   connection (no SSH needed): download, upload, new folder, rename, delete.
   **Send Files** puts files in the computer's Downloads folder, or in the

@@ -30,7 +30,8 @@ app's, with the same icons:
 - **Touch Mode** (on touch screens): **Trackpad**, where your finger moves
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.
-- **Monitors:** all of them, or one at a time.
+- **Monitors:** all of them, one at a time, or a **Virtual Display** (see
+  below).
 - **Full Screen.**
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
   computer.
@@ -51,6 +52,17 @@ On a touch screen it behaves like the app:
 
 A hardware keyboard sends every key to the computer, shortcuts included,
 except while you're typing in the page's own fields.
+
+## Virtual display
+
+On KDE Plasma 6, **Monitors > Virtual Display** has the computer add a
+display the size and shape of your screen, at its refresh rate, and shows
+it alone: a phone gets a wide desktop that fills it, rather than a monitor
+squeezed to fit. Windows can be moved onto it (or opened there, with the
+pointer on it); a game run on it fills your screen. Turn your phone and
+the display follows. It stays while you're connected, even when you look at
+another monitor, and goes when you disconnect; its windows move back to the
+computer's monitors.
 
 ## Games
 
