@@ -255,6 +255,8 @@ impl Viewer {
             files_held: None,
             leftover: Vec::new(),
             told_quality: None,
+            sent_size: None,
+            other_format: false,
         }
     }
 }
@@ -310,6 +312,10 @@ pub(crate) struct Viewer {
     pub(crate) leftover: Vec<Event>,
     /// How the connection is doing, as last told, and when.
     pub(crate) told_quality: Option<(input::Quality, Instant)>,
+    /// The size of the picture last sent, and whether it went on the second
+    /// of the viewer's H.264 formats.
+    pub(crate) sent_size: Option<(u32, u32)>,
+    pub(crate) other_format: bool,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -1064,14 +1070,27 @@ fn stream(
             if done.data.is_empty() {
                 continue;
             }
+            // A new size: on the other of two H.264 formats, when there are
+            // two (below).
+            let size = (done.width, done.height);
+            if v.sent_size.is_some_and(|was| was != size) {
+                v.other_format = !v.other_format;
+            }
+            v.sent_size = Some(size);
             let Some(writer) = v.peer.rtc.writer(mid) else { continue };
-            // High profile when the browser offers it, for the sharper picture.
-            let Some(pt) = writer
+            // H.264 as the viewer offered it, in packets of any size (mode 1),
+            // High profile first for the sharper picture. With two formats,
+            // each new size goes on the other, so the browser decodes it with
+            // a decoder of its own, fresh: some phones' stop when the picture
+            // gets smaller (one monitor after all of them), and a fresh one
+            // shows it at once.
+            let mut formats: Vec<_> = writer
                 .payload_params()
-                .filter(|p| p.spec().codec == Codec::H264)
-                .max_by_key(|p| p.spec().format.profile_level_id.map(|id| id >> 16))
-                .map(|p| p.pt())
-            else {
+                .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
+                .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
+                .collect();
+            formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
+            let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
                 eprintln!("the browser didn't offer H.264");
                 break;
             };
