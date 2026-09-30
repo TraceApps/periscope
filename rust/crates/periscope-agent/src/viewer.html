@@ -929,9 +929,14 @@ function sha256(data) {
 
 // The code the computer shows beside its question, worked out the same way
 // here (periscope_stream::identity::pairing_code): they match when nothing
-// sits between.
-async function pairingCode(agent, viewer) {
-  const d = sha256(new TextEncoder().encode(`periscope-pair|${agent}|${viewer}`));
+// sits between. New for each connection: [session] is its offer's and
+// answer's ICE ufrags (identity::session_of).
+function ufrag(sdp) {
+  const m = /a=ice-ufrag:(\S+)/.exec(sdp);
+  return m ? m[1] : '';
+}
+async function pairingCode(agent, viewer, session) {
+  const d = sha256(new TextEncoder().encode(`periscope-pair|${agent}|${viewer}|${session}`));
   const n = new DataView(d.buffer).getUint32(0) % 1000000;
   return `${String(Math.floor(n / 1000)).padStart(3, '0')} ${String(n % 1000).padStart(3, '0')}`;
 }
@@ -1202,7 +1207,8 @@ async function connect() {
   }
   const answer = await res.text();
   await pc.setRemoteDescription({ type: 'answer', sdp: answer });
-  const code = await pairingCode(fingerprint(answer), fingerprint(pc.localDescription.sdp));
+  const offerSdp = pc.localDescription.sdp;
+  const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
   hello = signIn(dc, code, browserName());
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed') say('Connection failed');

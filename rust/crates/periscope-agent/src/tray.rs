@@ -37,7 +37,7 @@ impl ksni::Tray for Tray {
 
     // Also as pixels, for panels that don't find the named icon (or were
     // started before it was put in place): teal, which reads on dark and
-    // light panels alike, as the named one does after Plasma recolours it.
+    // light panels alike, as the named one does after Plasma recolors it.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let active = self.status.viewer.is_some();
         PIXMAPS
@@ -148,8 +148,10 @@ fn open(url: &str) {
         .spawn();
 }
 
-/// The tray's icons, drawn in the panel's own colour (Plasma recolours the
-/// ColorScheme-Text class), and with a green dot while someone's watching.
+/// The tray's icons, drawn in the panel's own color where Plasma recolors
+/// the ColorScheme-Text class, and teal where it doesn't (a dark default
+/// was invisible on a dark panel), with a green dot while someone's
+/// watching.
 const ICONS: [(&str, &str); 2] = [
     ("periscope-agent", include_str!("../icons/periscope-agent.svg")),
     ("periscope-agent-active", include_str!("../icons/periscope-agent-active.svg")),

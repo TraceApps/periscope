@@ -164,6 +164,8 @@ struct Arrival {
     peer: Peer,
     fingerprint: String,
     vouched: Option<Vouched>,
+    /// This connection, for its code (identity::session_of).
+    session: String,
 }
 
 /// Where viewers come in, from this computer's own page or through the
@@ -188,6 +190,7 @@ impl Door {
         stun: &[String],
     ) -> Result<String> {
         let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
+        let offer_sdp = offer;
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
         let mut peer = Peer::new(&self.ip, Some(&self.identity))?;
         if let Some((addr, token)) = relay {
@@ -199,7 +202,8 @@ impl Door {
                 None => eprintln!("no public address learned"),
             }
         }
-        let answer = peer.rtc.sdp_api().accept_offer(offer)?;
+        let answer = peer.rtc.sdp_api().accept_offer(offer)?.to_sdp_string();
+        let session = periscope_stream::identity::session_of(offer_sdp, &answer);
         self.viewers
             .lock()
             .unwrap()
@@ -207,9 +211,10 @@ impl Door {
                 peer,
                 fingerprint,
                 vouched,
+                session,
             })
             .context("the agent is stopping")?;
-        Ok(answer.to_sdp_string())
+        Ok(answer)
     }
 }
 
@@ -609,7 +614,13 @@ fn stream(
     loop {
         if let Ok(arrival) = viewers.try_recv() {
             eprintln!("viewer joining");
-            joining = Some(Joining::new(arrival.peer, arrival.fingerprint, me.clone(), arrival.vouched));
+            joining = Some(Joining::new(
+                arrival.peer,
+                arrival.fingerprint,
+                me.clone(),
+                arrival.vouched,
+                arrival.session,
+            ));
         }
         if let Some(j) = joining.as_mut() {
             // Only a moment when someone's watching; the stream goes on.

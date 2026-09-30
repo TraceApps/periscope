@@ -71,6 +71,8 @@ pub struct Joining {
     /// What the device calls itself, once it says.
     name: Option<String>,
     vouched: Option<Vouched>,
+    /// This connection, for its code (identity::session_of).
+    session: String,
 }
 
 pub enum Step {
@@ -80,7 +82,7 @@ pub enum Step {
 }
 
 impl Joining {
-    pub fn new(peer: Peer, fingerprint: String, agent: String, vouched: Option<Vouched>) -> Self {
+    pub fn new(peer: Peer, fingerprint: String, agent: String, vouched: Option<Vouched>, session: String) -> Self {
         Self {
             viewer: Viewer::new(peer),
             fingerprint,
@@ -92,6 +94,7 @@ impl Joining {
             leaving: None,
             name: None,
             vouched,
+            session,
         }
     }
 
@@ -156,7 +159,7 @@ impl Joining {
     }
 
     fn code(&self) -> String {
-        pairing_code(&self.agent, &self.fingerprint)
+        pairing_code(&self.agent, &self.fingerprint, &self.session)
     }
 
     /// Keeps the link going for [wait] and deals with what it says.

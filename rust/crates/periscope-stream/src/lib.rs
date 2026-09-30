@@ -271,7 +271,7 @@ fn session(
         }
     }
     let known = config.certificate_pin.is_some();
-    let code = identity::pairing_code(&theirs, &mine);
+    let code = identity::pairing_code(&theirs, &mine, &identity::session_of(&offer, &answer));
     let auth = |state: &str, methods: &[String]| StreamUpdate::Auth {
         state: state.to_owned(),
         methods: methods.to_vec(),

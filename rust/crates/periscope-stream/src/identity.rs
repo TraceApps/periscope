@@ -77,11 +77,24 @@ pub fn sdp_fingerprint(sdp: &str) -> Option<String> {
     })
 }
 
-/// The code both ends show while pairing: six digits from the agent's and
-/// the viewer's fingerprints together. Someone in between would have put
-/// their own certificate in place of one of them, and the codes differ.
-pub fn pairing_code(agent: &str, viewer: &str) -> String {
-    let digest = Sha256::digest(format!("periscope-pair|{agent}|{viewer}").as_bytes());
+/// This connection, as both ends know it: the ICE ufrags of the offer and
+/// the answer, random for each connection.
+pub fn session_of(offer: &str, answer: &str) -> String {
+    let ufrag = |sdp: &str| {
+        sdp.lines()
+            .find_map(|l| l.trim().strip_prefix("a=ice-ufrag:").map(str::to_owned))
+            .unwrap_or_default()
+    };
+    format!("{}|{}", ufrag(offer), ufrag(answer))
+}
+
+/// The code both ends show while one is let in: six digits from the
+/// agent's and the viewer's fingerprints together, and this connection's
+/// [session] (see [session_of]), so it's new each time and a glance at it
+/// means something. Someone in between would have put their own
+/// certificate in place of one of them, and the codes differ.
+pub fn pairing_code(agent: &str, viewer: &str, session: &str) -> String {
+    let digest = Sha256::digest(format!("periscope-pair|{agent}|{viewer}|{session}").as_bytes());
     let n = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
     format!("{:03} {:03}", n / 1000, n % 1000)
 }
@@ -108,9 +121,12 @@ mod tests {
 
     #[test]
     fn pairing_codes_agree_only_on_the_same_pair() {
-        let code = pairing_code("AA", "BB");
-        assert_eq!(code, pairing_code("AA", "BB"));
-        assert_ne!(code, pairing_code("AA", "CC"));
+        let code = pairing_code("AA", "BB", "x|y");
+        assert_eq!(code, pairing_code("AA", "BB", "x|y"));
+        assert_ne!(code, pairing_code("AA", "CC", "x|y"));
+        // Another connection between the same two: another code.
+        assert_ne!(code, pairing_code("AA", "BB", "x|z"));
+        assert_eq!(session_of("a=ice-ufrag:off\r\n", "v=0\r\na=ice-ufrag:ans\r\n"), "off|ans");
         assert_eq!(code.len(), 7);
     }
 }
