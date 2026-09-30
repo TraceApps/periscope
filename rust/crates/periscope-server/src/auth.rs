@@ -169,8 +169,10 @@ impl FromRequestParts<Arc<App>> for User {
 
 /// Whether the server still needs its first account.
 pub async fn setup_needed(State(app): State<Arc<App>>) -> ApiResult<Json<serde_json::Value>> {
-    let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
-    Ok(Json(json!({ "needed": users == 0 })))
+    let db = app.db.lock().unwrap();
+    let users: i64 = db.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+    // The server's name, for the sign-in page (and the app).
+    Ok(Json(json!({ "needed": users == 0, "name": crate::settings::name(&db) })))
 }
 
 #[derive(Deserialize)]

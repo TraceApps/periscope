@@ -1,0 +1,88 @@
+//! The server's own settings (admins): its name, and how it's set up,
+//! which the environment decides and this only shows.
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::App;
+use crate::activity::{self, Actor, ClientIp};
+use crate::auth::{ApiError, ApiResult, User};
+use crate::devices::base_url;
+
+/// What the server is called, where people see it: signing in, invites,
+/// install pages, and the app's list. None until an admin names it.
+pub fn name(db: &Connection) -> Option<String> {
+    db.query_row("SELECT value FROM settings WHERE key = 'name'", [], |r| r.get(0))
+        .optional()
+        .ok()
+        .flatten()
+}
+
+pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let (name, people, devices) = {
+        let db = app.db.lock().unwrap();
+        let count = |table: &str| -> rusqlite::Result<i64> {
+            db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+        };
+        (name(&db), count("users")?, count("devices")?)
+    };
+    let data_size = std::fs::read_dir(&app.data_dir)
+        .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum::<u64>())
+        .unwrap_or(0);
+    Ok(Json(json!({
+        "name": name,
+        "version": env!("CARGO_PKG_VERSION"),
+        "address": base_url(&app, &headers),
+        "public_url": app.public_url,
+        "relay": app.relay.as_ref().map(|r| json!({
+            "port": r.port,
+            "address": app.relay_address,
+            "only": app.relay_only,
+        })),
+        "data": { "folder": app.data_dir.display().to_string(), "size": data_size },
+        "agents_folder": app.agents_dir.display().to_string(),
+        "people": people,
+        "devices": devices,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct Change {
+    name: String,
+}
+
+pub async fn set(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Json(c): Json<Change>,
+) -> ApiResult<Json<Value>> {
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let name = c.name.trim();
+    if name.chars().count() > 60 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name up to 60 characters."));
+    }
+    let db = app.db.lock().unwrap();
+    if name.is_empty() {
+        db.execute("DELETE FROM settings WHERE key = 'name'", [])?;
+    } else {
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES ('name', ?1)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![name],
+        )?;
+    }
+    activity::record(&db, Actor::User(&user), "server_renamed", None, json!({ "to": name }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}

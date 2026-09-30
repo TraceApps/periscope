@@ -84,6 +84,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   static const String hostPrefix = 'server:';
 
   String? _token;
+
+  /// The name an admin gave the server, if any.
+  String? _name;
   List<ServerDevice> _devices = const <ServerDevice>[];
   String? _error;
   bool _loaded = false;
@@ -105,8 +108,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   String? get error => _error;
   bool get loaded => _loaded;
 
-  /// The server's name for the list: its host, "remote.example.com".
-  String get title => Uri.tryParse(url ?? '')?.host ?? '';
+  /// The server's name for the list: the one an admin gave it ("Home
+  /// Lab"), or its host ("remote.example.com").
+  String get title => _name ?? Uri.tryParse(url ?? '')?.host ?? '';
 
   Future<void> load() async {
     _token = await vault.secret(_tokenSecret);
@@ -215,6 +219,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     final base = settings.serverUrl;
     final auth = _auth;
     _token = null;
+    _name = null;
     _devices = const <ServerDevice>[];
     _error = null;
     _loaded = false;
@@ -248,6 +253,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       } else if (r.statusCode != 200) {
         _error = _why(r);
       } else {
+        unawaited(_fetchName(base));
         final list = (jsonDecode(r.body) as Map)['devices'] as List;
         _devices = <ServerDevice>[
           for (final d in list)
@@ -262,6 +268,25 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
     _loaded = true;
     notifyListeners();
+  }
+
+  /// The server's name, from the check its sign-in page makes (nobody
+  /// needs to be signed in for it).
+  Future<void> _fetchName(String base) async {
+    try {
+      final r = await _client
+          .get(Uri.parse('$base/api/setup'))
+          .timeout(const Duration(seconds: 10));
+      final body = jsonDecode(r.body);
+      final name = body is Map ? body['name'] : null;
+      final next = name is String && name.trim().isNotEmpty ? name : null;
+      if (next != _name) {
+        _name = next;
+        notifyListeners();
+      }
+    } on Object {
+      // Kept as it was: the host stands in.
+    }
   }
 
   /// Takes a session's [offer] for computer [device] to the server, and

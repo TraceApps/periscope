@@ -1,6 +1,7 @@
 <!-- Which screen: first-run setup, signing in, or the app itself. -->
 <script>
   import { api } from './lib/api.js';
+  import { server } from './lib/server.svelte.js';
   import Setup from './pages/Setup.svelte';
   import Login from './pages/Login.svelte';
   import Shell from './pages/Shell.svelte';
@@ -17,7 +18,8 @@
 
   async function load() {
     try {
-      const { needed } = await api('GET', '/setup');
+      const { needed, name } = await api('GET', '/setup');
+      server.name = name;
       if (needed) {
         state = 'setup';
         return;
@@ -30,6 +32,8 @@
   }
 
   if (!joining && !invited) load();
+  // Link pages show the server's name too.
+  else api('GET', '/setup').then((r) => (server.name = r.name)).catch(() => {});
 </script>
 
 {#if joining}

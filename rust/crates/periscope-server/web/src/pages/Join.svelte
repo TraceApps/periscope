@@ -6,6 +6,7 @@
   import Icon from '../lib/Icon.svelte';
   import { until } from '../lib/time.js';
   import Logo from '../lib/Logo.svelte';
+  import { server } from '../lib/server.svelte.js';
 
   let { token } = $props();
   let info = $state(null);
@@ -27,7 +28,10 @@
 </script>
 
 <main>
-  <div class="brand"><Logo size={36} /><span>Periscope</span></div>
+  <div class="brand">
+    <Logo size={36} /><span>Periscope</span>
+    {#if server.name}<span class="server">{server.name}</span>{/if}
+  </div>
   <section class="card">
     {#if error === 'missing'}
       <h1>This Link Doesn't Work</h1>
@@ -97,7 +101,8 @@
 
 <style>
   main { min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 56px 16px; }
-  .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; flex-wrap: wrap; justify-content: center; }
+  .server { padding-left: 12px; border-left: 1px solid var(--border-strong); font-weight: 500; color: var(--text-2); }
   .card { width: min(580px, 100%); display: flex; flex-direction: column; gap: 18px; padding: 32px;
     border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
   .step { display: flex; gap: 12px; align-items: flex-start; }

@@ -1,0 +1,123 @@
+<!-- The server's settings (admins): its name, and how it's set up, which
+     its environment decides and this shows. -->
+<script>
+  import { api } from '../lib/api.js';
+  import { server } from '../lib/server.svelte.js';
+
+  let info = $state(null);
+  let name = $state('');
+  let saved = $state('');
+  let error = $state('');
+  let busy = $state(false);
+
+  $effect(() => {
+    api('GET', '/settings')
+      .then((s) => {
+        info = s;
+        name = s.name ?? '';
+      })
+      .catch((e) => (error = e.message));
+  });
+
+  async function save(e) {
+    e.preventDefault();
+    busy = true;
+    error = '';
+    saved = '';
+    try {
+      await api('PUT', '/settings', { name });
+      info.name = name.trim() || null;
+      server.name = info.name;
+      saved = 'Saved.';
+    } catch (err) {
+      error = err.message;
+    }
+    busy = false;
+  }
+
+  const mb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`);
+  const relayHost = $derived.by(() => {
+    if (!info?.relay) return '';
+    if (info.relay.address) return info.relay.address;
+    try {
+      return `${new URL(info.address).hostname}, UDP port ${info.relay.port}`;
+    } catch {
+      return `UDP port ${info.relay.port}`;
+    }
+  });
+</script>
+
+<div class="head">
+  <h1>Settings</h1>
+  <p class="muted">This server's name, and how it's set up.</p>
+</div>
+
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+{#if info}
+  <div class="cards">
+    <form class="card" onsubmit={save}>
+      <h2>Name</h2>
+      <p class="muted">Shown when people sign in, on invites and install pages, and in the Periscope app.</p>
+      <div class="field">
+        <label for="server-name">Server Name</label>
+        <input id="server-name" bind:value={name} placeholder="Home" maxlength="60" autocomplete="off">
+        <span class="hint">Leave it empty to show its address instead.</span>
+      </div>
+      <div class="end">
+        {#if saved}<span class="saved" role="status">{saved}</span>{/if}
+        <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>Save Name</button>
+      </div>
+    </form>
+
+    <section class="card" aria-labelledby="connections">
+      <h2 id="connections">Connections</h2>
+      <dl>
+        <dt>Address</dt>
+        <dd>
+          <span class="mono">{info.public_url ?? info.address}</span>
+          <span class="hint">{info.public_url ? 'Set by PERISCOPE_PUBLIC_URL.' : 'The one this page came from. Set PERISCOPE_PUBLIC_URL to fix it.'}</span>
+        </dd>
+        <dt>Relay</dt>
+        <dd>
+          {#if info.relay}
+            <span class="mono">{relayHost}</span>
+            <span class="hint">
+              For computers and viewers that can't reach each other directly. UDP port {info.relay.port} has to be open to it.
+            </span>
+            {#if info.relay.only}<span class="warn">Every connection is relayed, for testing (PERISCOPE_RELAY_ONLY).</span>{/if}
+          {:else}
+            <span class="warn">Off: the relay couldn't start. Connections only work where the two ends can reach each other.</span>
+          {/if}
+        </dd>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="about">
+      <h2 id="about">About</h2>
+      <dl>
+        <dt>Version</dt><dd>{info.version}</dd>
+        <dt>People</dt><dd>{info.people}</dd>
+        <dt>Computers</dt><dd>{info.devices}</dd>
+        <dt>Data</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
+        <dt>Agent Builds</dt><dd><span class="mono">{info.agents_folder}</span></dd>
+      </dl>
+    </section>
+  </div>
+{/if}
+
+<style>
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 20px; align-items: start; max-width: 1100px; }
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface); }
+  .card h2 { font-size: 17px; }
+  .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+  .saved { font-size: 14px; color: var(--online); }
+  .hint { font-size: 13px; color: var(--text-3); }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 14px 16px; margin: 0; font-size: 14px; }
+  dt { color: var(--text-2); font-weight: 500; }
+  dd { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
+  .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+  .warn { font-size: 13px; color: var(--asleep); }
+</style>

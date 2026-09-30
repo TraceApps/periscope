@@ -16,7 +16,7 @@
     {
       key: 'people',
       label: 'People',
-      kinds: ['setup', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 
@@ -113,6 +113,8 @@
         };
       case 'install_link_made':
         return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
+      case 'server_renamed':
+        return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
       case 'setup':
         return { icon: 'settings', text: `${who} set up this server` };
       case 'invite_made':

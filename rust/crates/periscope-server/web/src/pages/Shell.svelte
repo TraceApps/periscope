@@ -9,6 +9,8 @@
   import Account from './Account.svelte';
   import Activity from './Activity.svelte';
   import Deploy from './Deploy.svelte';
+  import Settings from './Settings.svelte';
+  import { server } from '../lib/server.svelte.js';
   import Soon from './Soon.svelte';
 
   let { user, onSignedOut, onRenamed } = $props();
@@ -40,7 +42,7 @@
   });
 
   $effect(() => {
-    document.title = `${current.label} · Periscope`;
+    document.title = `${current.label} · ${server.name ?? 'Periscope'}`;
   });
 
   async function signOut() {
@@ -51,7 +53,10 @@
 
 <div class="shell">
   <nav aria-label="Main">
-    <div class="brand"><Logo /><span>Periscope</span></div>
+    <div class="brand">
+      <Logo />
+      <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
+    </div>
     <div class="items">
       {#each shown as p (p.path)}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
@@ -82,6 +87,8 @@
       <Activity />
     {:else if current.path === '/deploy'}
       <Deploy />
+    {:else if current.path === '/settings'}
+      <Settings />
     {:else if current === account}
       <Account {user} {onRenamed} />
     {:else}
@@ -95,6 +102,8 @@
   nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
     display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .server { font-size: 12.5px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .items { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
   .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--radius);
     color: var(--text-2); text-decoration: none; font-weight: 500; }

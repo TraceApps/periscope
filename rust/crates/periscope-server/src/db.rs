@@ -89,6 +89,8 @@ const STEPS: &[&str] = &[
         uses INTEGER NOT NULL DEFAULT 0,
         revoked INTEGER
     );",
+    // 6: the server's own settings (settings.rs).
+    "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

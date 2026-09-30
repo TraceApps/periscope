@@ -42,6 +42,12 @@ class _Server {
         }
         expect(body['app'], isTrue);
         return http.Response('{"ok":true,"token":"t0k3n"}', 200, headers: json);
+      case ('GET', '/api/setup'):
+        return http.Response(
+          '{"needed":false,"name":"Home Lab"}',
+          200,
+          headers: json,
+        );
       case ('GET', '/api/me'):
         return http.Response(
           '{"id":1,"name":"Jay","username":"jay","role":"admin"}',
@@ -145,7 +151,9 @@ void main() {
     expect(server.signedIn, isTrue);
     expect(settings.serverAccountName, 'Jay');
     expect(await Vault().secret('server.token'), 't0k3n');
-    expect(server.title, 'srv');
+    // Its name, once it's said.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(server.title, 'Home Lab');
 
     final hosts = server.hosts;
     expect(hosts.map((h) => h.label), <String>['Desk', 'Laptop']);
@@ -226,7 +234,7 @@ void main() {
 
     expect(find.text('Sign In to a Server'), findsNothing);
     expect(find.text('Jay'), findsOneWidget);
-    expect(find.text('jay on srv'), findsOneWidget);
+    expect(find.text('jay on Home Lab'), findsOneWidget);
     expect(find.text('2 computers, 1 online'), findsOneWidget);
     expect(find.text('Sign Out'), findsOneWidget);
   });

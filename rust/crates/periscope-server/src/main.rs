@@ -29,6 +29,7 @@ mod deploy;
 mod devices;
 mod people;
 mod relay;
+mod settings;
 mod web;
 
 use std::collections::HashMap;
@@ -51,6 +52,8 @@ pub struct App {
     pub public_url: Option<String>,
     /// Where the agent's builds are, for downloading.
     pub agents_dir: PathBuf,
+    /// Where the server keeps its data.
+    pub data_dir: PathBuf,
     /// Computers connected now, by device.
     pub agents: Mutex<HashMap<i64, agents::Live>>,
     /// Connections waiting for the agent's answer, by session.
@@ -81,6 +84,7 @@ async fn main() -> Result<()> {
         secure: public.as_deref().is_some_and(|u| u.starts_with("https://")),
         failures: Mutex::default(),
         public_url: public.clone(),
+        data_dir: data.clone(),
         agents_dir: PathBuf::from(env("PERISCOPE_AGENTS").unwrap_or_else(|| "/opt/periscope/agents".into())),
         agents: Mutex::default(),
         waiting: Mutex::default(),
@@ -112,6 +116,7 @@ async fn main() -> Result<()> {
         .route("/deploy/keys", post(deploy::new_key))
         .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))
         .route("/deploy/update", post(deploy::update))
+        .route("/settings", get(settings::get).put(settings::set))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
