@@ -114,6 +114,9 @@ pub enum Control {
     /// A virtual display for this screen (its pixels and scale), shown
     /// alone after the monitors; or None, done with it.
     VirtualDisplay(Option<(u32, u32, f64)>),
+    /// Disconnecting on purpose, just before the session's closed: the
+    /// agent needn't keep anything for it to come back to.
+    Leave,
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
@@ -819,6 +822,7 @@ fn session(
                     monitor = Some(n);
                     format!("o {}", n.map_or(-1, i32::from))
                 }
+                Control::Leave => "L 1".to_owned(),
                 Control::VirtualDisplay(asked) => {
                     virtual_display = asked;
                     told_virtual = true;
@@ -923,8 +927,12 @@ fn session(
                     }
                 }
                 Err(TryRecvError::Empty) => break,
-                // The app ended the session.
-                Err(TryRecvError::Disconnected) => return Ok(None),
+                // The app ended the session: what's still to send (a
+                // goodbye) goes first.
+                Err(TryRecvError::Disconnected) => {
+                    let _ = peer.run_until(Instant::now() + Duration::from_millis(100));
+                    return Ok(None);
+                }
             }
         }
     }

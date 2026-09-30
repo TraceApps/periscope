@@ -1,6 +1,7 @@
-//! The computer as a server's admin sees it on its page: the processor, the
-//! memory, the disks and how full they are, when it started, who's signed
-//! in, and its addresses on its networks. Sent when the agent connects to
+//! The computer as a server's admin sees it on its page: its maker and
+//! model, the processor, the memory, the disks and how full they are, a
+//! laptop's battery, when it started, who's signed in, and its networks
+//! (wired or Wi-Fi, their addresses and MAC addresses). Sent when the agent connects to
 //! its server, and every so often after (the disks fill, the addresses
 //! change).
 //!
@@ -27,6 +28,8 @@ pub fn machine() -> Value {
         .ok()
         .and_then(|s| s.lines().find_map(|l| l.strip_prefix("btime ")?.trim().parse::<i64>().ok()));
     json!({
+        "model": model(),
+        "battery": battery(),
         "cpu": cpu,
         "cores": std::thread::available_parallelism().ok().map(|n| n.get()),
         "memory": kb("MemTotal"),
@@ -35,6 +38,46 @@ pub fn machine() -> Value {
         "boot": boot,
         "user": std::env::var("USER").ok(),
         "addresses": addresses(),
+    })
+}
+
+/// Who made it and what it is, as its firmware says: "LENOVO ThinkPad X1
+/// Carbon", or for a desktop built from parts, its board's maker and name.
+fn model() -> Option<String> {
+    let read = |f: &str| {
+        std::fs::read_to_string(format!("/sys/class/dmi/id/{f}"))
+            .ok()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty() && !PLACEHOLDERS.iter().any(|p| s.eq_ignore_ascii_case(p)))
+    };
+    const PLACEHOLDERS: [&str; 5] =
+        ["To Be Filled By O.E.M.", "System Product Name", "Default string", "System manufacturer", "Not Specified"];
+    let (vendor, product) = (read("sys_vendor"), read("product_name"));
+    let (board_vendor, board) = (read("board_vendor"), read("board_name"));
+    // A board's code as the product ("MS-7A40"), which its name says too.
+    let (vendor, product) = match (product, &board) {
+        (Some(p), Some(b)) if b.contains(&p) => (board_vendor.or(vendor), Some(b.clone())),
+        (None, Some(b)) => (board_vendor.or(vendor), Some(b.clone())),
+        (p, _) => (vendor, p),
+    };
+    match (vendor, product) {
+        (Some(v), Some(p)) if p.starts_with(&v) => Some(p),
+        (Some(v), Some(p)) => Some(format!("{v} {p}")),
+        (v, p) => v.or(p),
+    }
+}
+
+/// A laptop's battery: how full, and whether it's charging. Not a mouse's
+/// or a keyboard's, which report theirs too.
+fn battery() -> Option<Value> {
+    let dir = std::fs::read_dir("/sys/class/power_supply").ok()?;
+    dir.flatten().find_map(|e| {
+        let read = |f: &str| std::fs::read_to_string(e.path().join(f)).ok().map(|s| s.trim().to_owned());
+        if read("type").as_deref() != Some("Battery") || read("scope").as_deref() == Some("Device") {
+            return None;
+        }
+        let level: u64 = read("capacity")?.parse().ok()?;
+        Some(json!({ "level": level, "charging": read("status").as_deref() == Some("Charging") }))
     })
 }
 
@@ -103,7 +146,21 @@ fn addresses() -> Vec<Value> {
         if address.is_loopback() || link_local {
             continue;
         }
-        out.push(json!({ "network": name, "address": address.to_string() }));
+        // Its kind, and its hardware address (for waking it over the
+        // network; a VPN's has none).
+        let sys = std::path::Path::new("/sys/class/net").join(&name);
+        let kind = if sys.join("wireless").exists() {
+            "wifi"
+        } else if std::fs::read_to_string(sys.join("type")).is_ok_and(|t| t.trim() == "1") {
+            "wired"
+        } else {
+            "vpn"
+        };
+        let mac = std::fs::read_to_string(sys.join("address"))
+            .ok()
+            .map(|m| m.trim().to_owned())
+            .filter(|m| !m.is_empty() && m != "00:00:00:00:00:00");
+        out.push(json!({ "network": name, "address": address.to_string(), "kind": kind, "mac": mac }));
     }
     // SAFETY: the list getifaddrs made.
     unsafe { libc::freeifaddrs(list) };
@@ -117,6 +174,7 @@ mod tests {
     #[test]
     fn this_computer_is_described() {
         let m = machine();
+        eprintln!("{m:#}");
         assert!(m["cores"].as_u64().is_some_and(|n| n > 0));
         assert!(m["memory"].as_u64().is_some_and(|n| n > 0));
         assert!(m["boot"].as_i64().is_some_and(|t| t > 1_000_000_000));

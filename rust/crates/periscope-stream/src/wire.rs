@@ -64,6 +64,9 @@ pub enum InputEvent {
     /// at its scale (device pixel ratio), shown alone; or None, it's done
     /// with ("V 0").
     VirtualDisplay(Option<(u32, u32, f64)>),
+    /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
+    /// was kept for it to come back to (its virtual display) can go now.
+    Leaving,
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -170,6 +173,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "a" {
         return Some(InputEvent::Sound(a == "1"));
+    }
+    if kind == "L" {
+        return Some(InputEvent::Leaving);
     }
     if kind == "V" {
         if a == "0" {
@@ -628,6 +634,7 @@ mod tests {
         assert_eq!(parse("G 1"), Some(InputEvent::GamepadGone(1)));
         assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
         assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
+        assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
         assert_eq!(parse("V 2400"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }

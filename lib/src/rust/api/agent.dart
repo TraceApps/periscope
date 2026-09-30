@@ -111,6 +111,11 @@ void agentVirtualDisplay({
   scale: scale,
 );
 
+/// Disconnecting on purpose, just before the session's closed (see
+/// [Control::Leave]).
+void agentLeave({required PlatformInt64 textureId}) =>
+    RustLib.instance.api.crateApiAgentAgentLeave(textureId: textureId);
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.

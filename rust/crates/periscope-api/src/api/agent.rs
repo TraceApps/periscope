@@ -105,6 +105,13 @@ pub fn agent_virtual_display(texture_id: i64, width: u32, height: u32, scale: f6
     control(texture_id, Control::VirtualDisplay(asked))
 }
 
+/// Disconnecting on purpose, just before the session's closed (see
+/// [Control::Leave]).
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_leave(texture_id: i64) -> Result<(), String> {
+    control(texture_id, Control::Leave)
+}
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.

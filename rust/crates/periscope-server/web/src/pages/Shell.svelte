@@ -80,13 +80,15 @@
 
 <div class="shell">
   <nav aria-label="Main" class:slim={!wide}>
+    <!-- As the app's: its mark and name with the button that closes it at
+         the end; slim, just the button. -->
     <div class="brand">
+      <Logo />
+      <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
       <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? 'Collapse Sidebar' : 'Expand Sidebar'}
         title="{wide ? 'Collapse Sidebar' : 'Expand Sidebar'} (Ctrl+B)" onclick={toggle}>
         <Icon name={wide ? 'menu-open' : 'menu'} />
       </button>
-      <Logo />
-      <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
     </div>
     <div class="items">
       {#each shown as p (p.path)}
@@ -140,17 +142,23 @@
     display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; box-sizing: border-box;
     overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 2px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
     white-space: nowrap; }
   .brand-text { display: flex; flex-direction: column; min-width: 0; }
-  .toggle { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; border: 0; background: transparent; color: var(--text-2);
+  .toggle { width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border-radius: 10px; border: 0; background: transparent; color: var(--text-2);
     cursor: pointer; display: flex; align-items: center; justify-content: center; }
   .toggle:hover { background: var(--raised); color: var(--text); }
   .label { overflow: hidden; white-space: nowrap; }
-  /* Slim: just the icons (not on a phone, where it's a bar). */
+  /* Slim: just the icons (not on a phone, where it's a bar). As the app's,
+     what's inside is laid out at the width the sidebar is heading for and
+     revealed or covered as its edge moves, so nothing reflows on the way. */
   @media (min-width: 761px) {
+    .brand, .items, .me { box-sizing: border-box; width: 216px; flex-shrink: 0; }
+    nav.slim .brand, nav.slim .items, nav.slim .me { width: 44px; }
     nav.slim { width: 76px; }
+    nav.slim .brand { justify-content: center; padding-left: 0; }
     nav.slim .brand > :global(:not(.toggle)) { display: none; }
+    nav.slim .toggle { margin-left: 0; }
     nav.slim .items a { gap: 0; }
     nav.slim .label { width: 0; }
     nav.slim .me { flex-direction: column; padding: 8px 0; gap: 8px; background: none; border-color: transparent; }

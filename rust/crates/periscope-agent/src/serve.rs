@@ -953,6 +953,16 @@ fn stream(
                             v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
                         } else if let InputEvent::GamepadGone(pad) = ev {
                             v.pads.unplug(pad);
+                        } else if let InputEvent::Leaving = ev {
+                            // Gone on purpose: its virtual display isn't kept
+                            // for it to come back to.
+                            if cap.virtual_display.lock().unwrap().take().is_some() {
+                                eprintln!("the viewer disconnected");
+                            }
+                            if view == View::One(cap.monitors.len()) {
+                                view = View::All;
+                                *cap.view.lock().unwrap() = view;
+                            }
                         } else if let InputEvent::VirtualDisplay(asked) = ev {
                             // Shown after the monitors, alone.
                             let at = cap.monitors.len();

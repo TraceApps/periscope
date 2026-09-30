@@ -1424,10 +1424,14 @@ function wireMore(send, pcNow, files) {
     '-',
     { label: 'Disconnect', icon: 'logout', act: () => {
       leaving = true;
-      pcNow()?.close();
+      // On purpose: the computer needn't keep anything for this tab.
+      send('L 1');
+      setTimeout(() => pcNow()?.close(), 100);
       document.getElementById('ended').hidden = false;
     } },
   ]));
+  // The tab closed: gone on purpose, too.
+  addEventListener('pagehide', e => { if (!e.persisted) send('L 1'); });
   document.getElementById('again').addEventListener('click', () => reconnect({ asked: true }));
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }

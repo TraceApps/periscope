@@ -9,17 +9,21 @@
 //! are the ones whose app menu entry names it (X-KDE-Wayland-Interfaces,
 //! see [crate::launcher]), matched by the program's path. The pointer on it
 //! goes through KWin's input protocol (org_kde_kwin_fake_input), where the
-//! desktop's portal can't reach a screen it didn't share. A refresh rate
-//! over 60 is a mode added to it with kscreen-doctor, as display settings
-//! would.
+//! desktop's portal can't reach a screen it didn't share.
+//!
+//! It's made at the screen's own pixels, as a monitor is, long side across,
+//! and then set up with kscreen-doctor, as display settings would: its
+//! scale (KWin makes it at 1x), a mode for a refresh rate over 60, and
+//! turned to stand upright for a phone held that way. KWin remembers each
+//! of those from the last time, so all three are set every time.
 //!
 //! While it's what the viewer is looking at, it's the primary display, as
 //! game streaming hosts make theirs: games, Steam and new windows open on
 //! the primary display, not beside whatever launched them. The monitor that
 //! was primary is again when the viewer looks elsewhere or leaves.
 //!
-//! A phone turned asks for the other shape: the display takes it as a new
-//! mode, in place, so its windows stay on it.
+//! A phone turned asks for the other shape: the display turns, as a monitor
+//! turned on its side would, and its windows stay on it.
 //!
 //! It goes when it's dropped, and KWin moves its windows to the monitors.
 
@@ -54,19 +58,32 @@ pub fn available() -> bool {
     queue.roundtrip(&mut state).is_ok() && state.screencast.is_some() && state.fake_input.is_some()
 }
 
-/// The size to make it for a screen [width] x [height] pixels at [scale]
-/// (its device pixel ratio): the screen's own pixels, shown at the scale
-/// its own apps are, but never a desktop smaller than 1280x720, where apps
-/// wouldn't fit. Scales go in quarters, as display settings offer them,
-/// and sizes are even, as video encoders take them. Returns the logical
-/// size and the scale.
-pub fn size_for(width: u32, height: u32, scale: f64) -> (u32, u32, f64) {
-    let (w, h) = (f64::from(width.max(640)), f64::from(height.max(480)));
+/// A display for a screen: its mode (the screen's own pixels, long side
+/// across), its scale, and whether it stands upright (a phone held so).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Shape {
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+    pub upright: bool,
+}
+
+/// The display for a screen [width] x [height] pixels at [scale] (its
+/// device pixel ratio): its own pixels, shown at the scale its own apps
+/// are, but never a desktop smaller than 1280x720, where apps wouldn't fit.
+/// Scales go in quarters, as display settings offer them. Widths are a
+/// multiple of 8 and heights even, as the desktop's modes and video
+/// encoders take them.
+pub fn shape_for(width: u32, height: u32, scale: f64) -> Shape {
+    let (w, h) = (width.max(640), height.max(480));
     let (long, short) = (w.max(h), w.min(h));
-    let fits = scale.min(long / 1280.0).min(short / 720.0);
-    let scale = ((fits * 4.0).floor() / 4.0).max(1.0);
-    let even = |v: f64| ((v / 2.0).round() * 2.0) as u32;
-    (even(w / scale), even(h / scale), scale)
+    let fits = scale.min(f64::from(long) / 1280.0).min(f64::from(short) / 720.0);
+    Shape {
+        width: long / 8 * 8,
+        height: short / 2 * 2,
+        scale: ((fits * 4.0).floor() / 4.0).max(1.0),
+        upright: h > w,
+    }
 }
 
 /// A virtual display, while it's kept.
@@ -76,8 +93,10 @@ pub struct VirtualDisplay {
     pub monitor: Monitor,
     /// The size asked for (the viewer's pixels) and the rate.
     pub asked: (u32, u32, u32),
-    /// Its scale: a new shape at the same scale is a new mode of it.
-    scale: f64,
+    /// Its mode, scale and way up: a screen turned is the same display
+    /// turned.
+    shape: Shape,
+    rate: u32,
     /// Whether it's been made the primary display (None: not yet said;
     /// the desktop may have remembered it as that from before).
     primary: Option<bool>,
@@ -96,13 +115,14 @@ impl VirtualDisplay {
     /// Makes one for a screen [width] x [height] pixels at [scale], shown
     /// [rate] times a second; its pointer goes to [cursor].
     pub fn new(screen_width: u32, screen_height: u32, scale: f64, rate: u32, cursor: Arc<CursorSlot>) -> Result<Self> {
-        let (w, h, scale) = size_for(screen_width, screen_height, scale);
+        let shape = shape_for(screen_width, screen_height, scale);
         let (made_tx, made_rx) = channel::<Result<(u32, Named)>>();
         let (commands, commands_rx) = channel();
+        let (w, h) = (shape.width, shape.height);
         std::thread::Builder::new()
             .name("virtual display".into())
             .spawn(move || {
-                if let Err(e) = run(w, h, scale, &made_tx, commands_rx) {
+                if let Err(e) = run(w, h, &made_tx, commands_rx) {
                     let _ = made_tx.send(Err(e));
                 }
             })?;
@@ -110,71 +130,87 @@ impl VirtualDisplay {
             .recv_timeout(Duration::from_secs(5))
             .context("the desktop didn't make the virtual display")??;
         let latest = Arc::new(Latest::default());
-        // Where and how big the desktop made it (its own size for it, should
-        // it not take the scale).
-        let (x, y) = (placed.x, placed.y);
-        let (width, height) = if placed.width > 0 && placed.height > 0 {
-            (placed.width as u32, placed.height as u32)
-        } else {
-            (w, h)
+        let monitor = Monitor { node, x: placed.x, y: placed.y, width: w, height: h, latest: latest.clone() };
+        let mut display = Self {
+            monitor,
+            asked: (screen_width, screen_height, rate),
+            shape,
+            rate,
+            primary: None,
+            commands,
+            quit: None,
         };
-        let mut monitor = Monitor { node, x, y, width, height, latest: latest.clone() };
-        // The desktop brings back the mode it last had (a phone held the
-        // other way, last time): the one asked for, whatever it was.
-        if (width, height) != (w, h) || rate > 61 {
-            if set_mode(w, h, scale, rate) {
-                let (tx, rx) = channel();
-                let _ = commands.send(Command::Place(tx));
-                if let Ok(Ok(placed)) = rx.recv_timeout(Duration::from_secs(2))
-                    && placed.width > 0
-                    && placed.height > 0
-                {
-                    (monitor.x, monitor.y) = (placed.x, placed.y);
-                    (monitor.width, monitor.height) = (placed.width as u32, placed.height as u32);
-                }
-            } else {
-                eprintln!("virtual display stays as the desktop made it");
-            }
-        }
-        let (x, y) = (monitor.x, monitor.y);
+        // Set up as asked (the desktop brings back what it had last time),
+        // and where that leaves it on the desktop.
+        display.set_up();
         let (quit, quit_rx) = pipewire::channel::channel::<()>();
         std::thread::Builder::new().name("pipewire virtual".into()).spawn(move || {
             if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx) {
                 eprintln!("virtual display capture stopped: {e:#}");
             }
         })?;
+        display.quit = Some(quit);
+        let m = &display.monitor;
         eprintln!(
-            "virtual display: {}x{} ({w}x{h} at {scale}x, {}x{} on the desktop), up to {rate} Hz, at {x},{y}, node {node}",
-            (f64::from(w) * scale).round(),
-            (f64::from(h) * scale).round(),
-            monitor.width,
-            monitor.height,
+            "virtual display: {w}x{h} at {}x{}, up to {rate} Hz, {}x{} on the desktop at {},{}, node {node}",
+            shape.scale,
+            if shape.upright { ", upright" } else { "" },
+            m.width,
+            m.height,
+            m.x,
+            m.y,
         );
-        let asked = (screen_width, screen_height, rate);
-        Ok(Self { monitor, asked, scale, primary: None, commands, quit: Some(quit) })
+        Ok(display)
+    }
+
+    /// Its mode, scale and way up, as [shape] and [rate] say, and where
+    /// that leaves it on the desktop.
+    fn set_up(&mut self) {
+        let Shape { width, height, scale, upright } = self.shape;
+        let output = format!("output.Virtual-{NAME}");
+        // A rate over 60 is a mode of its own (KWin makes it at 60 Hz).
+        if self.rate > 61 && !doctor(&[format!("{output}.addCustomMode.{width}.{height}.{}.full", self.rate * 1000)]) {
+            eprintln!("virtual display stays at 60 Hz");
+        }
+        let mut settings = vec![
+            format!("{output}.scale.{scale}"),
+            format!("{output}.rotation.{}", if upright { "left" } else { "none" }),
+        ];
+        match mode_id(width, height, self.rate) {
+            Some(id) => settings.insert(0, format!("{output}.mode.{id}")),
+            None => eprintln!("virtual display: no {width}x{height} mode to pick"),
+        }
+        doctor(&settings);
+        let (tx, rx) = channel();
+        let _ = self.commands.send(Command::Place(tx));
+        if let Ok(Ok(placed)) = rx.recv_timeout(Duration::from_secs(2))
+            && placed.width > 0
+            && placed.height > 0
+        {
+            let m = &mut self.monitor;
+            (m.x, m.y, m.width, m.height) = (placed.x, placed.y, placed.width as u32, placed.height as u32);
+        }
     }
 
     /// Another shape or rate for it, for a screen [width] x [height] at
-    /// [scale]: a new mode of the same display, so its windows stay. False
-    /// when that can't be (another scale): it's made again instead.
+    /// [scale]: the same display turned (a phone turned), or with another
+    /// rate, so its windows stay. False when it's another display's shape
+    /// altogether: it's made again instead.
     pub fn reshape(&mut self, width: u32, height: u32, scale: f64, rate: u32) -> bool {
-        let (w, h, scale) = size_for(width, height, scale);
-        if (scale - self.scale).abs() > f64::EPSILON || !set_mode(w, h, scale, rate) {
+        let shape = shape_for(width, height, scale);
+        if (shape.width, shape.height) != (self.shape.width, self.shape.height)
+            || (shape.scale - self.shape.scale).abs() > f64::EPSILON
+        {
             return false;
         }
-        let (tx, rx) = channel();
-        let _ = self.commands.send(Command::Place(tx));
-        match rx.recv_timeout(Duration::from_secs(2)) {
-            Ok(Ok(placed)) if placed.width > 0 && placed.height > 0 => {
-                let m = &mut self.monitor;
-                (m.x, m.y, m.width, m.height) = (placed.x, placed.y, placed.width as u32, placed.height as u32);
-            }
-            _ => return false,
-        }
+        (self.shape, self.rate) = (shape, rate);
+        self.set_up();
         self.asked = (width, height, rate);
         eprintln!(
-            "virtual display now {}x{} on the desktop, up to {rate} Hz",
-            self.monitor.width, self.monitor.height
+            "virtual display now {}x{} on the desktop{}, up to {rate} Hz",
+            self.monitor.width,
+            self.monitor.height,
+            if shape.upright { ", upright" } else { "" },
         );
         true
     }
@@ -191,12 +227,12 @@ impl VirtualDisplay {
         let order = display_order();
         let first = order.first().map(String::as_str);
         if shown {
-            if first != Some(ours.as_str()) && doctor(&format!("output.{ours}.priority.1")) {
+            if first != Some(ours.as_str()) && doctor(&[format!("output.{ours}.priority.1")]) {
                 eprintln!("virtual display is the primary display");
             }
         } else if first == Some(ours.as_str())
             && let Some(next) = order.iter().find(|name| **name != ours)
-            && doctor(&format!("output.{next}.priority.1"))
+            && doctor(&[format!("output.{next}.priority.1")])
         {
             eprintln!("{next} is the primary display again");
         }
@@ -230,7 +266,6 @@ impl Drop for VirtualDisplay {
 fn run(
     w: u32,
     h: u32,
-    scale: f64,
     made: &Sender<Result<(u32, Named)>>,
     commands: Receiver<Command>,
 ) -> Result<()> {
@@ -249,13 +284,14 @@ fn run(
             "Periscope".into(),
             w as i32,
             h as i32,
-            scale,
+            // KWin makes it at 1x whatever this says: its scale is set after.
+            1.0,
             POINTER_METADATA,
             &qh,
             (),
         )
     } else {
-        screencast.stream_virtual_output(NAME.into(), w as i32, h as i32, scale, POINTER_METADATA, &qh, ())
+        screencast.stream_virtual_output(NAME.into(), w as i32, h as i32, 1.0, POINTER_METADATA, &qh, ())
     };
     while state.node.is_none() && state.failed.is_none() {
         queue.blocking_dispatch(&mut state)?;
@@ -321,28 +357,42 @@ fn place(conn: &Connection, queue: &mut EventQueue<State>, state: &mut State) ->
     Ok(state.named.swap_remove(i))
 }
 
-/// The display to [w] x [h] (logical) at [rate], as a mode added to it, as
-/// display settings would: whether it took.
-fn set_mode(w: u32, h: u32, scale: f64, rate: u32) -> bool {
-    // Modes are in the display's own pixels.
-    let (pw, ph) = ((f64::from(w) * scale).round() as u32, (f64::from(h) * scale).round() as u32);
-    let output = format!("output.Virtual-{NAME}");
-    doctor(&format!("{output}.addCustomMode.{pw}.{ph}.{}.full", rate * 1000)) && doctor(&format!("{output}.mode.{pw}x{ph}@{rate}"))
-}
-
-/// One kscreen-doctor setting: whether it took.
-fn doctor(setting: &str) -> bool {
-    match std::process::Command::new("kscreen-doctor").arg(setting).output() {
-        Ok(o) if o.status.success() => true,
+/// kscreen-doctor's settings, together: whether it ran. It says what it
+/// couldn't do but succeeds anyway, so what it said is logged, and what
+/// the display became is read back after (see [VirtualDisplay::set_up]).
+fn doctor(settings: &[String]) -> bool {
+    match std::process::Command::new("kscreen-doctor").args(settings).output() {
         Ok(o) => {
-            eprintln!("kscreen-doctor {setting}: {}", String::from_utf8_lossy(&o.stderr).trim());
-            false
+            let said = String::from_utf8_lossy(&o.stderr);
+            let said = said.trim();
+            if !said.is_empty() {
+                eprintln!("kscreen-doctor {}: {said}", settings.join(" "));
+            }
+            o.status.success()
         }
         Err(e) => {
             eprintln!("no kscreen-doctor ({e})");
             false
         }
     }
+}
+
+/// The display's mode [width] x [height] nearest [rate], by its id: names
+/// are rounded ("2400x1080@120" is 119.93 Hz), ids aren't.
+fn mode_id(width: u32, height: u32, rate: u32) -> Option<String> {
+    let o = std::process::Command::new("kscreen-doctor").arg("-j").output().ok()?;
+    let config: serde_json::Value = serde_json::from_slice(&o.stdout).ok()?;
+    let ours = format!("Virtual-{NAME}");
+    let output = config["outputs"].as_array()?.iter().find(|o| o["name"] == ours.as_str())?;
+    output["modes"]
+        .as_array()?
+        .iter()
+        .filter(|m| m["size"]["width"].as_u64() == Some(u64::from(width)) && m["size"]["height"].as_u64() == Some(u64::from(height)))
+        .min_by(|a, b| {
+            let off = |m: &serde_json::Value| (m["refreshRate"].as_f64().unwrap_or(0.0) - f64::from(rate)).abs();
+            off(a).total_cmp(&off(b))
+        })
+        .and_then(|m| m["id"].as_str().map(str::to_owned))
 }
 
 /// The displays in use, primary first.
@@ -458,17 +508,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_display_is_sized_for_the_screen_its_shown_on() {
+    fn a_display_is_shaped_for_the_screen_its_shown_on() {
+        let shape = |w, h, s| {
+            let Shape { width, height, scale, upright } = shape_for(w, h, s);
+            (width, height, scale, upright)
+        };
         // A desktop monitor: its own pixels, unscaled.
-        assert_eq!(size_for(1920, 1080, 1.0), (1920, 1080, 1.0));
-        // A phone (2.625x): as big as its apps would be would leave a
-        // desktop of 914x411; the scale comes down until it's 1280x720.
-        assert_eq!(size_for(2400, 1080, 2.625), (1600, 720, 1.5));
-        // Held upright, the same.
-        assert_eq!(size_for(1080, 2400, 2.625), (720, 1600, 1.5));
+        assert_eq!(shape(1920, 1080, 1.0), (1920, 1080, 1.0, false));
+        // A phone (2.625x): its own pixels, at a scale that leaves a desktop
+        // of at least 1280x720 (1600x720 here).
+        assert_eq!(shape(2400, 1080, 2.625), (2400, 1080, 1.5, false));
+        // Held upright: the same display, turned.
+        assert_eq!(shape(1080, 2400, 2.625), (2400, 1080, 1.5, true));
         // A high-resolution laptop, at its own scale.
-        assert_eq!(size_for(2560, 1600, 2.0), (1280, 800, 2.0));
-        // A screen size a browser worked out from its scale: even anyway.
-        assert_eq!(size_for(2402, 1082, 2.625), (1602, 722, 1.5));
+        assert_eq!(shape(2560, 1600, 2.0), (2560, 1600, 2.0, false));
+        // A size a browser worked out from its scale: a width the desktop's
+        // modes take (a multiple of 8), an even height.
+        assert_eq!(shape(2343, 1083, 2.625), (2336, 1082, 1.5, false));
     }
 }

@@ -113,9 +113,11 @@ with their recovery codes): the shield button beside them in **People**.
   connection in, after checking a code.
 
 Each computer shows as online or offline, who's using it, and its system.
-Its name opens **its page**: the system, desktop and who's signed in; the
-processor, graphics, memory and disks (and how full they are); its
-addresses; its agent's version and what it can do; who can reach it and
+Its name opens **its page**: the system, desktop, who's signed in, how
+long it's been on and a laptop's battery; its maker and model, processor,
+graphics, memory and disks (and how full they are); its networks, wired or
+Wi-Fi, with their addresses and MAC addresses; its agent's version and
+what it can do; who can reach it and
 whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
 to another group or change how it's reached from there. From its row:

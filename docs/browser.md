@@ -62,10 +62,16 @@ squeezed to fit, and a game plays at your screen's own resolution.
 
 While you're looking at it, it's the computer's **primary display**, so
 games, Steam and new windows open on it; the monitor that was primary is
-again when you look at another monitor or disconnect. Turn your phone and
-the display turns with it, its windows staying put. It stays while you're
-connected and goes when you disconnect; its windows move back to the
-computer's monitors.
+again when you look at another monitor or disconnect. It's made at your
+screen's full resolution, at the scale your own apps use (never smaller
+than a 1280x720 desktop). Turn your phone and the display turns with it,
+its windows staying put.
+
+It stays while you're connected, even when you look at another monitor,
+and goes as soon as you disconnect (Disconnect, or closing the tab); its
+windows move back to the computer's monitors. If the connection drops
+instead (Wi-Fi to mobile data), it's kept for a minute, so you come back to
+it as you left it.
 
 It's for games, for a computer with no monitor attached, and for working on
 a screen the person at the computer isn't looking at. For everyday use, the

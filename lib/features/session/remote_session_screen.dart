@@ -823,6 +823,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    // Closed on purpose: the agent needn't keep anything (a virtual
+    // display) for this session to come back to.
+    final leaving = _textureId;
+    if (_isAgent && leaving != null) {
+      try {
+        agent.agentLeave(textureId: leaving);
+      } catch (_) {
+        // Already over.
+      }
+    }
     _updateGamepads(false);
     _virtualResize?.cancel();
     if (_mouseCaptured) {

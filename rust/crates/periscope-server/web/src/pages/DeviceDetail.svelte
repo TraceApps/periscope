@@ -80,6 +80,17 @@
   }
 
   const m = $derived(d?.machine ?? {});
+  // Its networks, each with its addresses (IPv4 and IPv6) and MAC address.
+  const networks = $derived.by(() => {
+    const out = [];
+    for (const a of m.addresses ?? []) {
+      let n = out.find((x) => x.name === a.network);
+      if (!n) out.push((n = { name: a.network, kind: a.kind, mac: a.mac, addresses: [] }));
+      n.addresses.push(a.address);
+    }
+    return out;
+  });
+  const kinds = { wired: 'Wired', wifi: 'Wi-Fi', vpn: 'VPN' };
   const bytes = (n) => {
     if (n == null) return '';
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -171,12 +182,14 @@
         {#if d.about?.host}<dt>Computer Name</dt><dd>{d.about.host}</dd>{/if}
         {#if m.user}<dt>Signed In</dt><dd>{m.user}</dd>{/if}
         {#if m.boot && d.online}<dt>Up For</dt><dd>{uptime(m.boot)}</dd>{/if}
+        {#if m.battery}<dt>Battery</dt><dd>{m.battery.level}%{m.battery.charging ? ', charging' : ''}</dd>{/if}
       </dl>
     </section>
 
     <section class="card">
       <h2>Hardware</h2>
       <dl>
+        {#if m.model}<dt>Model</dt><dd>{m.model}</dd>{/if}
         {#if m.cpu}<dt>Processor</dt><dd>{m.cpu}{m.cores ? `, ${m.cores} threads` : ''}</dd>{/if}
         {#if d.about?.gpu}<dt>Graphics</dt><dd>{d.about.gpu}</dd>{/if}
         {#if d.about?.arch}<dt>Architecture</dt><dd>{d.about.arch}</dd>{/if}
@@ -203,8 +216,12 @@
       <h2>Network</h2>
       <dl>
         {#if d.address}<dt>Connects From</dt><dd class="mono">{d.address}</dd>{/if}
-        {#each m.addresses ?? [] as a (a.network + a.address)}
-          <dt>{a.network}</dt><dd class="mono">{a.address}</dd>
+        {#each networks as n (n.name)}
+          <dt>{n.name}<span class="kind">{kinds[n.kind] ?? ''}</span></dt>
+          <dd class="net">
+            {#each n.addresses as a (a)}<span class="mono">{a}</span>{/each}
+            {#if n.mac}<span class="mac">MAC <span class="mono">{n.mac}</span></span>{/if}
+          </dd>
         {/each}
         <dt>Last Seen</dt><dd>{d.online ? 'Now' : when(d.last_seen)}</dd>
       </dl>
@@ -344,6 +361,9 @@
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
   dd > .bar, dd > .choice, dd > .muted, dd > .inline { flex-basis: 100%; }
   .mono { font-family: var(--mono); font-size: 13px; }
+  .kind { display: block; font-size: 12px; color: var(--text-3); }
+  dd.net { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .mac { font-size: 12.5px; color: var(--text-3); }
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
