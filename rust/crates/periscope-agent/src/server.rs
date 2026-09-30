@@ -1,6 +1,7 @@
 //! Periscope Server: joining one with an install link, and staying
 //! connected to it so it knows this computer is on, what it is, and who's
-//! watching (see the server's agents.rs).
+//! watching (see the server's agents.rs); and through that, taking the
+//! connections the server hands over, from anywhere.
 //!
 //! Joining keeps the server's address, this computer's number there and
 //! the secret it signs in with, in `server.json` in the agent's config
@@ -21,6 +22,8 @@ use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
 use crate::access;
+use crate::joining::Vouched;
+use crate::serve::Door;
 use crate::settings::Status;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,11 +91,11 @@ pub fn join(link: &str, identity: &Identity, about: &About) -> Result<Enrollment
 
 /// Stays connected to the server for as long as the agent runs, coming
 /// back after it (or the network) goes away, a little later each time.
-pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>) {
+pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, door: Arc<Door>) {
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut wait = Duration::from_secs(1);
         loop {
-            match run(&enrollment, &about, &status) {
+            match run(&enrollment, &about, &status, &door) {
                 Ok(()) => wait = Duration::from_secs(1),
                 Err(e) if e.to_string().contains("401") => {
                     eprintln!(
@@ -110,7 +113,7 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>) {
 }
 
 /// One connection, until it drops.
-fn run(e: &Enrollment, about: &About, status: &Mutex<Status>) -> Result<()> {
+fn run(e: &Enrollment, about: &About, status: &Mutex<Status>, door: &Door) -> Result<()> {
     let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
     let mut request = ws_url.into_client_request()?;
     request
@@ -133,11 +136,43 @@ fn run(e: &Enrollment, about: &About, status: &Mutex<Status>) -> Result<()> {
         }
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
+            Ok(Message::Text(text)) => {
+                if let Some(reply) = handle(&text, door) {
+                    ws.send(Message::text(reply.to_string()))?;
+                }
+            }
             Ok(_) => {}
             Err(tungstenite::Error::Io(io))
                 if matches!(io.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
             Err(err) => return Err(err.into()),
         }
+    }
+}
+
+/// What the server asks, and the answer to send back.
+fn handle(text: &str, door: &Door) -> Option<serde_json::Value> {
+    let m: serde_json::Value = serde_json::from_str(text).ok()?;
+    match m["type"].as_str()? {
+        // Someone signed in to the server, connecting: their offer, who
+        // they are, whether to ask at the computer, and the relay.
+        "connect" => {
+            let id = m["id"].clone();
+            let by = m["by"].as_str().unwrap_or("Someone").to_owned();
+            let relay = m["relay"]
+                .as_str()
+                .and_then(|a| a.parse().ok())
+                .zip(m["token"].as_str());
+            let vouched = Vouched {
+                by: by.clone(),
+                ask: m["ask"].as_bool().unwrap_or(true),
+            };
+            eprintln!("{by} connecting through the server");
+            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay) {
+                Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
+                Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
+            })
+        }
+        _ => None,
     }
 }
 

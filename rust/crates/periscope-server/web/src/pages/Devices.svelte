@@ -116,10 +116,12 @@
         </div>
         <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
         <div class="actions" role="cell">
-          <!-- Connecting through the server comes next; until then the app
-               connects on the same network. -->
-          <button class="button small" class:primary={d.online && !d.viewer} type="button" disabled
-            title="Connecting from here is coming soon">Connect</button>
+          {#if d.online}
+            <!-- In a tab of its own, so the devices stay here. -->
+            <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
+          {:else}
+            <button class="button small" type="button" disabled>Connect</button>
+          {/if}
         </div>
       </div>
     {:else}

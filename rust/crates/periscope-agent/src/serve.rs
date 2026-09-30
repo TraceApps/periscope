@@ -16,7 +16,7 @@ use str0m::format::Codec;
 use str0m::media::{Frequency, MediaKind, MediaTime, Mid};
 use str0m::{Event, IceConnectionState, Input};
 
-use crate::joining::{Joining, Step};
+use crate::joining::{Joining, Step, Vouched};
 use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::encode::Encoder;
@@ -46,13 +46,18 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint()));
     let status = settings.status.clone();
     let (tx, rx) = channel();
-    let http_ip = ip.clone();
-    let http_identity = identity.clone();
+    let door = Door {
+        ip: ip.clone(),
+        identity: identity.clone(),
+        viewers: Mutex::new(tx),
+    };
+    let door = Arc::new(door);
+    let http_door = door.clone();
     let http_settings = settings.clone();
     std::thread::Builder::new()
         .name("http".into())
         .spawn(move || {
-            if let Err(e) = http(port, &http_ip, tx, &http_identity, &http_settings) {
+            if let Err(e) = http(port, &http_door, &http_settings) {
                 eprintln!("web server stopped: {e:#}");
             }
         })?;
@@ -71,7 +76,7 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     tray::start(status.clone(), settings.url(), approvals.clone());
     // Joined to a Periscope Server: connected to it, for as long as this runs.
     if let Some(enrollment) = server::load() {
-        server::start(enrollment, about.clone(), status.clone());
+        server::start(enrollment, about.clone(), status.clone(), door.clone());
     }
     eprintln!("settings: {}", settings.url());
     eprintln!(
@@ -82,13 +87,7 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     stream(pattern, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about, status)
 }
 
-fn http(
-    port: u16,
-    ip: &str,
-    viewers: Sender<Arrival>,
-    identity: &Identity,
-    settings: &settings::Settings,
-) -> Result<()> {
+fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
     let server = tiny_http::Server::http(("0.0.0.0", port))
         .map_err(|e| anyhow::anyhow!("can't listen on port {port}: {e}"))?;
     for mut req in server.incoming_requests() {
@@ -107,11 +106,8 @@ fn http(
             (tiny_http::Method::Post, "/offer") => {
                 let mut sdp = String::new();
                 req.as_reader().read_to_string(&mut sdp)?;
-                match answer(ip, &sdp, identity) {
-                    Ok((arrival, answer)) => {
-                        let _ = viewers.send(arrival);
-                        tiny_http::Response::from_string(answer)
-                    }
+                match door.open(&sdp, None, None) {
+                    Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
                         eprintln!("viewer refused: {e:#}");
                         tiny_http::Response::from_string(format!("{e:#}")).with_status_code(400)
@@ -125,18 +121,50 @@ fn http(
     Ok(())
 }
 
-/// A new viewer: its end of the link, and its certificate's fingerprint.
+/// A new viewer: its end of the link, its certificate's fingerprint, and
+/// the server's word for it, when the server sent it.
 struct Arrival {
     peer: Peer,
     fingerprint: String,
+    vouched: Option<Vouched>,
 }
 
-fn answer(ip: &str, sdp: &str, identity: &Identity) -> Result<(Arrival, String)> {
-    let fingerprint = sdp_fingerprint(sdp).context("the offer has no fingerprint")?;
-    let offer = SdpOffer::from_sdp_string(sdp).context("not an SDP offer")?;
-    let mut peer = Peer::new(ip, Some(identity))?;
-    let answer = peer.rtc.sdp_api().accept_offer(offer)?;
-    Ok((Arrival { peer, fingerprint }, answer.to_sdp_string()))
+/// Where viewers come in, from this computer's own page or through the
+/// Periscope Server: an offer answered, and the viewer handed to the
+/// stream to be let in (or not).
+pub struct Door {
+    ip: String,
+    identity: Identity,
+    viewers: Mutex<Sender<Arrival>>,
+}
+
+impl Door {
+    /// Answers a viewer's [offer]; through the server's relay at [relay]
+    /// (its address and the session's token) when there is one.
+    pub fn open(
+        &self,
+        offer: &str,
+        vouched: Option<Vouched>,
+        relay: Option<(std::net::SocketAddr, &str)>,
+    ) -> Result<String> {
+        let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
+        let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
+        let mut peer = Peer::new(&self.ip, Some(&self.identity))?;
+        if let Some((addr, token)) = relay {
+            peer.relay_through(addr, token)?;
+        }
+        let answer = peer.rtc.sdp_api().accept_offer(offer)?;
+        self.viewers
+            .lock()
+            .unwrap()
+            .send(Arrival {
+                peer,
+                fingerprint,
+                vouched,
+            })
+            .context("the agent is stopping")?;
+        Ok(answer.to_sdp_string())
+    }
 }
 
 impl Viewer {
@@ -535,7 +563,7 @@ fn stream(
     loop {
         if let Ok(arrival) = viewers.try_recv() {
             eprintln!("viewer joining");
-            joining = Some(Joining::new(arrival.peer, arrival.fingerprint, me.clone()));
+            joining = Some(Joining::new(arrival.peer, arrival.fingerprint, me.clone(), arrival.vouched));
         }
         if let Some(j) = joining.as_mut() {
             // Only a moment when someone's watching; the stream goes on.

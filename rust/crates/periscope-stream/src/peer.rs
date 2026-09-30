@@ -3,7 +3,7 @@
 //! the agent send a frame the moment it's encoded.
 
 use std::io::ErrorKind;
-use std::net::UdpSocket;
+use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -17,7 +17,23 @@ pub struct Peer {
     /// Datagrams sent and received, for saying where a connection stalled.
     pub sent: u64,
     pub received: u64,
+    relay: Option<Relay>,
 }
+
+/// A Periscope Server relaying for this end (see [Peer::relay_through]).
+struct Relay {
+    addr: SocketAddr,
+    hello: Vec<u8>,
+    next: Instant,
+}
+
+/// How a relay hello starts: no WebRTC packet starts with 0xFF, so the
+/// relay tells them apart (the server's relay.rs).
+pub const RELAY_HELLO: &[u8] = b"\xffPSR";
+
+/// How often the relay hears from this end, keeping its way through the
+/// home router open.
+const RELAY_EVERY: Duration = Duration::from_secs(10);
 
 impl Peer {
     /// A peer on a fresh UDP port of [ip], known by [identity] (a new one
@@ -51,7 +67,24 @@ impl Peer {
             buf: vec![0; 2000],
             sent: 0,
             received: 0,
+            relay: None,
         })
+    }
+
+    /// Reached through a Periscope Server's relay at [addr] as well: it
+    /// learns this end's address (as the internet sees it) from a hello
+    /// carrying the session's [token], sent now and every few seconds
+    /// after, and passes the other end's packets on to it.
+    pub fn relay_through(&mut self, addr: SocketAddr, token: &str) -> Result<()> {
+        let mut hello = RELAY_HELLO.to_vec();
+        hello.extend_from_slice(token.as_bytes());
+        self.socket.send_to(&hello, addr)?;
+        self.relay = Some(Relay {
+            addr,
+            hello,
+            next: Instant::now() + RELAY_EVERY,
+        });
+        Ok(())
     }
 
     /// Sends what's due, then waits for the network until [deadline] (or
@@ -76,6 +109,12 @@ impl Peer {
                 }
             };
             let now = Instant::now();
+            if let Some(r) = self.relay.as_mut()
+                && now >= r.next
+            {
+                r.next = now + RELAY_EVERY;
+                let _ = self.socket.send_to(&r.hello, r.addr);
+            }
             if now >= deadline {
                 if !drained {
                     drained = true;
@@ -97,13 +136,18 @@ impl Peer {
                 Ok((n, source)) => {
                     self.received += 1;
                     self.buf.truncate(n);
+                    // Anything that isn't WebRTC (a stray datagram) is
+                    // dropped, not the end of the connection.
+                    let Ok(contents) = self.buf.as_slice().try_into() else {
+                        continue;
+                    };
                     Input::Receive(
                         Instant::now(),
                         Receive {
                             proto: Protocol::Udp,
                             source,
                             destination: self.socket.local_addr()?,
-                            contents: self.buf.as_slice().try_into()?,
+                            contents,
                         },
                     )
                 }
@@ -129,13 +173,16 @@ impl Peer {
                     self.received += 1;
                     self.buf.truncate(n);
                     let destination = self.socket.local_addr()?;
+                    let Ok(contents) = self.buf.as_slice().try_into() else {
+                        continue;
+                    };
                     let input = Input::Receive(
                         Instant::now(),
                         Receive {
                             proto: Protocol::Udp,
                             source,
                             destination,
-                            contents: self.buf.as_slice().try_into()?,
+                            contents,
                         },
                     );
                     if let Err(e) = self.rtc.handle_input(input) {

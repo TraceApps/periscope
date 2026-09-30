@@ -12,12 +12,20 @@
 //! * PERISCOPE_PUBLIC_URL: how people reach it (https://remote.example.com),
 //!   which also says whether cookies need HTTPS;
 //! * PERISCOPE_AGENTS: the folder with the agent's builds, for install
-//!   links to download (/opt/periscope/agents).
+//!   links to download (/opt/periscope/agents);
+//! * PERISCOPE_RELAY_PORT: the UDP port connections are relayed on, when
+//!   the two ends can't reach each other (the same number as the port);
+//! * PERISCOPE_RELAY_ADDRESS: where the relay is reached from outside,
+//!   "relay.example.com" or with its port, when it isn't where the web
+//!   interface is (behind a proxy or a tunnel that doesn't pass UDP);
+//! * PERISCOPE_RELAY_ONLY=1: for testing, every connection is relayed.
 
 mod agents;
 mod auth;
+mod connect;
 mod db;
 mod devices;
+mod relay;
 mod web;
 
 use std::collections::HashMap;
@@ -42,6 +50,11 @@ pub struct App {
     pub agents_dir: PathBuf,
     /// Computers connected now, by device.
     pub agents: Mutex<HashMap<i64, agents::Live>>,
+    /// Connections waiting for the agent's answer, by session.
+    pub waiting: Mutex<HashMap<u64, tokio::sync::oneshot::Sender<Result<String, String>>>>,
+    pub relay: Option<Arc<relay::Relay>>,
+    pub relay_address: Option<String>,
+    pub relay_only: bool,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -53,6 +66,11 @@ async fn main() -> Result<()> {
     let data = PathBuf::from(env("PERISCOPE_DATA").unwrap_or_else(|| "data".into()));
     let port: u16 = env("PERISCOPE_PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);
     let public = env("PERISCOPE_PUBLIC_URL");
+    let relay_port: u16 = env("PERISCOPE_RELAY_PORT").and_then(|p| p.parse().ok()).unwrap_or(port);
+    let relay = relay::Relay::start(relay_port)
+        .await
+        .inspect_err(|e| eprintln!("no relay: {e:#}"))
+        .ok();
     let app = Arc::new(App {
         db: Mutex::new(db::open(&data)?),
         secure: public.as_deref().is_some_and(|u| u.starts_with("https://")),
@@ -60,6 +78,10 @@ async fn main() -> Result<()> {
         public_url: public.clone(),
         agents_dir: PathBuf::from(env("PERISCOPE_AGENTS").unwrap_or_else(|| "/opt/periscope/agents".into())),
         agents: Mutex::default(),
+        waiting: Mutex::default(),
+        relay: relay.clone(),
+        relay_address: env("PERISCOPE_RELAY_ADDRESS"),
+        relay_only: env("PERISCOPE_RELAY_ONLY").is_some(),
     });
 
     let api = Router::new()
@@ -68,6 +90,7 @@ async fn main() -> Result<()> {
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .route("/devices", get(devices::list))
+        .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
         .route("/join/{token}", get(devices::link_info))
@@ -77,6 +100,7 @@ async fn main() -> Result<()> {
         .nest("/api", api)
         .route("/join/{token}/install.sh", get(devices::install_script))
         .route("/downloads/{file}", get(devices::download))
+        .route("/connect/{id}", get(connect::page))
         .fallback(web::serve)
         .with_state(app);
 
@@ -84,9 +108,10 @@ async fn main() -> Result<()> {
         .await
         .with_context(|| format!("can't listen on port {port}"))?;
     println!(
-        "Periscope Server on port {port}{}, keeping its data in {}",
+        "Periscope Server on port {port}{}, keeping its data in {}{}",
         public.map(|u| format!(" ({u})")).unwrap_or_default(),
-        data.display()
+        data.display(),
+        relay.map(|r| format!(", relaying on UDP port {}", r.port)).unwrap_or_default()
     );
     axum::serve(listener, router)
         .with_graceful_shutdown(async {

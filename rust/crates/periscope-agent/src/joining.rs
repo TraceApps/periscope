@@ -4,7 +4,8 @@
 //! computer over, or knock someone off it, by connecting.
 //!
 //! How it gets in is [crate::access]'s: paired, allowed at the computer, a
-//! password or a one-time code.
+//! password or a one-time code; or, for a connection the Periscope Server
+//! this computer joined hands over, the server's word (see [Vouched]).
 
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -29,6 +30,8 @@ const WAIT: Duration = Duration::from_secs(180);
 /// What someone at the computer is being asked about.
 enum Asked {
     Once(String),
+    /// Someone the server sent.
+    Server(String),
 }
 
 /// Pairing under way: the code shown at the computer, until when it
@@ -38,6 +41,16 @@ struct Pairing {
     name: String,
     until: Instant,
     key: Option<Vec<u8>>,
+}
+
+/// A connection the Periscope Server handed over: someone signed in there
+/// who may reach this computer. With [ask] (the server's setting for it,
+/// or this computer's own Ask Every Time), someone at the computer still
+/// lets them in.
+pub struct Vouched {
+    /// Who, as the server knows them: "Jay (Chrome on Linux)".
+    pub by: String,
+    pub ask: bool,
 }
 
 /// How long a pairing code works.
@@ -57,6 +70,7 @@ pub struct Joining {
     leaving: Option<Instant>,
     /// What the device calls itself, once it says.
     name: Option<String>,
+    vouched: Option<Vouched>,
 }
 
 pub enum Step {
@@ -66,7 +80,7 @@ pub enum Step {
 }
 
 impl Joining {
-    pub fn new(peer: Peer, fingerprint: String, agent: String) -> Self {
+    pub fn new(peer: Peer, fingerprint: String, agent: String, vouched: Option<Vouched>) -> Self {
         Self {
             viewer: Viewer::new(peer),
             fingerprint,
@@ -77,6 +91,7 @@ impl Joining {
             since: Instant::now(),
             leaving: None,
             name: None,
+            vouched,
         }
     }
 
@@ -124,6 +139,9 @@ impl Joining {
 
     /// Who it is: its paired name, or the one it gave.
     pub fn who(&self) -> String {
+        if let Some(v) = &self.vouched {
+            return v.by.clone();
+        }
         Access::load()
             .device(&self.fingerprint)
             .map(|d| d.name.clone())
@@ -164,6 +182,16 @@ impl Joining {
                 Event::ChannelOpen(id, _) => {
                     self.viewer.channel = Some(id);
                     let mut access = Access::load();
+                    if let Some(v) = &self.vouched {
+                        if v.ask || access.ask_every_time {
+                            let by = v.by.clone();
+                            self.ask_at_computer(Asked::Server(by), approvals);
+                            continue;
+                        }
+                        eprintln!("viewer let in: {} (through the server)", v.by);
+                        self.say(&Hello::Ok);
+                        return Step::In;
+                    }
                     if access.device(&self.fingerprint).is_some() && !access.ask_every_time {
                         access.seen(&self.fingerprint);
                         let _ = access.save();
@@ -207,7 +235,7 @@ impl Joining {
         if let Some((rx, _)) = &self.asked {
             match rx.try_recv() {
                 Ok(true) => {
-                    let (_, Asked::Once(name)) = self.asked.take().unwrap();
+                    let (_, Asked::Once(name) | Asked::Server(name)) = self.asked.take().unwrap();
                     eprintln!("viewer let in this once: {name}");
                     self.say(&Hello::Ok);
                     return Step::In;
@@ -339,6 +367,10 @@ impl Joining {
                     "{name} wants to control this computer, this once. \
                      Allow it only if it shows {code}."
                 ),
+            ),
+            Asked::Server(name) => (
+                format!("Allow {name} to Connect?"),
+                format!("{name} wants to control this computer, through your Periscope Server."),
             ),
         };
         self.asked = Some((approvals.ask(title, body), asked));

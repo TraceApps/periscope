@@ -1,0 +1,182 @@
+//! Connecting to a computer from anywhere: the viewer (a browser, or the
+//! app) sends its WebRTC offer here; the server hands it to the computer's
+//! agent over the agent's own connection (agents.rs), with who's asking
+//! and the relay to use, and hands the agent's answer back, with the relay
+//! added as a last resort (relay.rs).
+//!
+//! The server vouches for whoever it sends: the agent lets them in as the
+//! device's access says (right away, or asking at the computer).
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{Html, IntoResponse, Redirect, Response};
+use rusqlite::{OptionalExtension, params};
+use serde_json::json;
+use tokio::sync::oneshot;
+
+use crate::App;
+use crate::auth::{ApiError, ApiResult, User};
+use crate::devices::base_url;
+use crate::relay;
+
+/// The viewer the agent serves on its own network, served here too, told
+/// to connect through the server.
+const VIEWER: &str = include_str!("../../periscope-agent/src/viewer.html");
+
+/// How long the agent has to answer.
+const ANSWER_WITHIN: Duration = Duration::from_secs(20);
+
+static SESSIONS: AtomicU64 = AtomicU64::new(1);
+
+/// The device [id], if [user] may reach it: its name and access.
+fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String)> {
+    app.db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT name, access FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
+            params![id, user.admin(), user.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
+}
+
+/// The host part of a URL: "https://remote.example.com:8443/x" is
+/// "remote.example.com", "http://[::1]:8080" is "::1".
+fn host_of(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split('/').next().unwrap_or(rest);
+    if let Some(v6) = authority.strip_prefix('[') {
+        return v6.split(']').next().unwrap_or(v6);
+    }
+    match authority.rsplit_once(':') {
+        Some((host, port)) if port.chars().all(|c| c.is_ascii_digit()) => host,
+        _ => authority,
+    }
+}
+
+/// Where viewers and agents reach the relay: PERISCOPE_RELAY_ADDRESS
+/// ("relay.example.com" or with its port, when it's forwarded to another),
+/// or else the address people reach the server by, on the relay's port.
+async fn relay_addr(app: &App, headers: &HeaderMap) -> Option<SocketAddr> {
+    let relay = app.relay.as_ref()?;
+    let configured = app.relay_address.clone();
+    let (host, port) = match &configured {
+        Some(a) => match a.rsplit_once(':') {
+            Some((h, p)) if !h.contains(':') && p.parse::<u16>().is_ok() => (h.to_owned(), p.parse().unwrap()),
+            _ => (a.trim_matches(['[', ']']).to_owned(), relay.port),
+        },
+        None => (host_of(&base_url(app, headers)).to_owned(), relay.port),
+    };
+    let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port)).await.ok()?.collect();
+    addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied()
+}
+
+/// A viewer's offer, for device [id]; the agent's answer back.
+pub async fn connect(
+    State(app): State<Arc<App>>,
+    user: User,
+    Path(id): Path<i64>,
+    headers: HeaderMap,
+    offer: String,
+) -> ApiResult<Response> {
+    let (name, access) = reachable(&app, &user, id)?;
+    let agent = app
+        .agents
+        .lock()
+        .unwrap()
+        .get(&id)
+        .map(|a| a.tx.clone())
+        .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
+    let viewer_ufrag = relay::ice_ufrag(&offer)
+        .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a WebRTC offer."))?;
+    // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
+    let by = match headers
+        .get("x-periscope-viewer")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().chars().filter(|c| !c.is_control()).take(60).collect::<String>())
+        .filter(|v| !v.is_empty())
+    {
+        Some(from) => format!("{} ({from})", user.name),
+        None => user.name.clone(),
+    };
+    let addr = relay_addr(&app, &headers).await;
+    let token = addr.map(|_| app.relay.as_ref().unwrap().open(&viewer_ufrag));
+
+    let session = SESSIONS.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = oneshot::channel();
+    app.waiting.lock().unwrap().insert(session, tx);
+    let message = json!({
+        "type": "connect",
+        "id": session,
+        "offer": offer,
+        "by": by,
+        "ask": access == "ask",
+        "relay": addr.map(|a| a.to_string()),
+        "token": token,
+    });
+    let _ = agent.send(message.to_string());
+    let answer = tokio::time::timeout(ANSWER_WITHIN, rx).await;
+    app.waiting.lock().unwrap().remove(&session);
+    let failed = |status, message: String| {
+        if let (Some(r), Some(t)) = (&app.relay, &token) {
+            r.close(t);
+        }
+        Err(ApiError::new(status, message))
+    };
+    let sdp = match answer {
+        Ok(Ok(Ok(sdp))) => sdp,
+        Ok(Ok(Err(refused))) => return failed(StatusCode::BAD_GATEWAY, format!("{name} refused: {refused}")),
+        Ok(Err(_)) => return failed(StatusCode::BAD_GATEWAY, format!("{name} went offline.")),
+        Err(_) => return failed(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer.")),
+    };
+    eprintln!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
+    let sdp = match (addr, &token) {
+        (Some(addr), Some(token)) => {
+            if let Some(ufrag) = relay::ice_ufrag(&sdp) {
+                app.relay.as_ref().unwrap().answered(token, &ufrag);
+            }
+            relay::with_relay(&sdp, addr, app.relay_only)
+        }
+        _ => sdp,
+    };
+    Ok(([(header::CONTENT_TYPE, "application/sdp")], sdp).into_response())
+}
+
+/// The viewer page for device [id], signed in; the sign-in page otherwise.
+pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Path(id): Path<i64>) -> Response {
+    let Ok(user) = user else {
+        return Redirect::to("/").into_response();
+    };
+    let Ok((name, _)) = reachable(&app, &user, id) else {
+        return Redirect::to("/devices").into_response();
+    };
+    // Safe inside a <script>: JSON, with "</" kept from closing it.
+    let config = json!({ "offer": format!("/api/devices/{id}/connect"), "name": name })
+        .to_string()
+        .replace("</", "<\\/");
+    let page = VIEWER.replacen(
+        "<head>",
+        &format!("<head>\n<script>window.PERISCOPE = {config};</script>"),
+        1,
+    );
+    ([(header::CACHE_CONTROL, "no-store")], Html(page)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::host_of;
+
+    #[test]
+    fn hosts() {
+        assert_eq!(host_of("https://remote.example.com"), "remote.example.com");
+        assert_eq!(host_of("http://198.51.100.159:8090"), "198.51.100.159");
+        assert_eq!(host_of("http://[::1]:8080/x"), "::1");
+    }
+}

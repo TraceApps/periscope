@@ -44,6 +44,13 @@
 <button id="full">Full Screen</button>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <script>
+// Served by a Periscope Server, the page is told where to connect (through
+// the server) and the computer's name; served by the agent, it connects
+// right here.
+const CONFIG = window.PERISCOPE || {};
+const OFFER = CONFIG.offer || '/offer';
+const COMPUTER = CONFIG.name || location.hostname;
+if (CONFIG.name) document.title = CONFIG.name;
 const video = document.getElementById('video');
 const stats = document.getElementById('stats');
 const full = document.getElementById('full');
@@ -246,7 +253,7 @@ function signIn(dc, code, name) {
     if (methods.includes('once')) offer.push(['once', 'Just This Once', 'Someone at the computer allows this connection.']);
     if (methods.includes('password')) offer.push(['password', 'Password', 'The password set on the computer.']);
     if (methods.includes('code')) offer.push(['code', 'One-Time Code', 'A code shown on the computer, good for one connection.']);
-    card.innerHTML = html`<h2>Connect to ${location.hostname}</h2>` +
+    card.innerHTML = html`<h2>Connect to ${COMPUTER}</h2>` +
       (offer.length ? '' : '<p>Pair this computer from the Periscope app first, or set a password on it.</p>') +
       offer.map(([k, t, b]) => html`<button class="choice" data-k="${k}"><b>${t}</b><span>${b}</span></button>`).join('') +
       (methods.includes('pair') ? '<p>To pair for good, use the Periscope app, or a password with Remember This Browser.</p>' : '');
@@ -345,8 +352,19 @@ async function connect() {
     pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
     setTimeout(done, 1500);
   });
-  const res = await fetch('/offer', { method: 'POST', body: pc.localDescription.sdp });
-  if (!res.ok) throw new Error(await res.text());
+  const res = await fetch(OFFER, {
+    method: 'POST',
+    body: pc.localDescription.sdp,
+    headers: { 'X-Periscope-Viewer': browserName() },
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    // The server says why as JSON; the agent, as text.
+    const text = await res.text();
+    let why = text;
+    try { why = JSON.parse(text).error || text; } catch {}
+    throw new Error(why);
+  }
   const answer = await res.text();
   await pc.setRemoteDescription({ type: 'answer', sdp: answer });
   const code = await pairingCode(fingerprint(answer), fingerprint(pc.localDescription.sdp));

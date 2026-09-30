@@ -4,7 +4,9 @@
 #
 # Run it with a volume for its data:
 #
-#   docker run -d -p 8080:8080 -v periscope:/data periscope-server
+#   docker run -d -p 8080:8080 -p 8080:8080/udp -v periscope:/data periscope-server
+#
+# (8080/udp is the relay, for connections that can't go direct.)
 
 FROM node:22-bookworm-slim AS web
 WORKDIR /web
@@ -29,5 +31,5 @@ COPY --from=server /periscope-server /usr/local/bin/periscope-server
 USER periscope
 ENV PERISCOPE_DATA=/data PERISCOPE_PORT=8080
 VOLUME /data
-EXPOSE 8080
+EXPOSE 8080 8080/udp
 CMD ["periscope-server"]

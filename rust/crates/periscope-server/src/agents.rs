@@ -6,7 +6,12 @@
 //! Messages are JSON, one per WebSocket message:
 //! * agent → server: `{"type":"hello","about":{…}}` once, then
 //!   `{"type":"status","viewer":"Pixel 11 Pro Fold"}` (or `null`) as it
-//!   changes.
+//!   changes;
+//! * server → agent: `{"type":"connect","id":N,"offer":"…","by":"Jay",
+//!   "ask":false,"relay":"203.0.113.1:8080","token":"…"}`, someone
+//!   connecting (connect.rs), which the agent answers with
+//!   `{"type":"answer","id":N,"sdp":"…"}` or
+//!   `{"type":"refused","id":N,"error":"…"}`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -123,6 +128,15 @@ fn handle(app: &App, id: i64, text: &str) {
                 "UPDATE devices SET about = ?1, last_seen = ?2 WHERE id = ?3",
                 params![about, now(), id],
             );
+        }
+        Some(kind @ ("answer" | "refused")) => {
+            let Some(id) = message["id"].as_u64() else { return };
+            let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
+            let _ = waiting.send(if kind == "answer" {
+                message["sdp"].as_str().map(str::to_owned).ok_or_else(|| "no answer".to_owned())
+            } else {
+                Err(message["error"].as_str().unwrap_or("no reason given").to_owned())
+            });
         }
         Some("status") => {
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
