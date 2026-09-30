@@ -102,7 +102,14 @@ const STEPS: &[&str] = &[
 
 pub fn open(dir: &Path) -> Result<Connection> {
     std::fs::create_dir_all(dir).with_context(|| format!("can't make {}", dir.display()))?;
-    let conn = Connection::open(dir.join("periscope.db"))?;
+    let path = dir.join("periscope.db");
+    let conn = Connection::open(&path).with_context(|| {
+        format!(
+            "can't open {} (the server's user must be able to write to {})",
+            path.display(),
+            dir.display()
+        )
+    })?;
     conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (i, step) in STEPS.iter().enumerate().skip(version as usize) {

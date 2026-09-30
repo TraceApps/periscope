@@ -32,8 +32,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=server /periscope-server /usr/local/bin/periscope-server
 # The agent, for install and help links to download.
 COPY build/server-agents/ /opt/periscope/agents/
-USER periscope
+# Runs as its own user (PUID/PGID, 1000), after giving it the data folder:
+# see entrypoint.sh.
+COPY rust/crates/periscope-server/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV PERISCOPE_DATA=/data PERISCOPE_PORT=28740
 VOLUME /data
 EXPOSE 28740 28740/udp
-CMD ["periscope-server"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

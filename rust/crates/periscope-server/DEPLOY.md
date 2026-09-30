@@ -86,6 +86,15 @@ docker compose pull && docker compose up -d
 Then **Deploy → Update All** on the web page brings every computer's agent
 to the new image's build.
 
+## The data folder's owner
+
+The server runs as a regular user, never root: user and group 1000 unless
+`PUID` and `PGID` say otherwise (match them to your other containers so
+everything in one folder has the same owner). On start it gives its data
+folder to that user, so a folder on the host works as well as a volume,
+even one Docker made owned by root. Starting it with compose's `user:`
+instead works too; then the folder must already be that user's.
+
 ## Where things are
 
 - Everything the server keeps is one SQLite file in the `periscope-data`
