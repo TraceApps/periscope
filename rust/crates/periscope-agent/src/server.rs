@@ -32,6 +32,9 @@ pub struct Enrollment {
     pub url: String,
     pub device: i64,
     pub secret: String,
+    /// Who made the link: for a help session, who's helping.
+    #[serde(default, skip_serializing)]
+    pub helper: Option<String>,
 }
 
 fn path() -> std::path::PathBuf {
@@ -56,8 +59,17 @@ fn save(e: &Enrollment) -> Result<()> {
     Ok(())
 }
 
-/// Joins the server an install link belongs to ("https://host/join/TOKEN").
+/// Joins the server an install link belongs to ("https://host/join/TOKEN"),
+/// for good: kept, so the agent connects to it from now on.
 pub fn join(link: &str, identity: &Identity, about: &About) -> Result<Enrollment> {
+    let enrollment = enroll(link, identity, about)?;
+    save(&enrollment)?;
+    Ok(enrollment)
+}
+
+/// Joins with a link, keeping nothing (a help session's, which is over
+/// when this program is).
+pub fn enroll(link: &str, identity: &Identity, about: &About) -> Result<Enrollment> {
     let (url, token) = link
         .trim()
         .trim_end_matches('/')
@@ -84,19 +96,26 @@ pub fn join(link: &str, identity: &Identity, about: &About) -> Result<Enrollment
         url: url.to_owned(),
         device: body["device"].as_i64().context("the server's answer has no device")?,
         secret: body["secret"].as_str().context("the server's answer has no secret")?.to_owned(),
+        helper: body["owner"].as_str().map(str::to_owned),
     };
-    save(&enrollment)?;
     Ok(enrollment)
 }
 
 /// Stays connected to the server for as long as the agent runs, coming
 /// back after it (or the network) goes away, a little later each time.
-pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, door: Arc<Door>) {
+///
+/// A help session's ([help]) always has whoever connects asked about at
+/// the computer, and ends the program when the server ends the session.
+pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, door: Arc<Door>, help: bool) {
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut wait = Duration::from_secs(1);
         loop {
-            match run(&enrollment, &about, &status, &door) {
+            match run(&enrollment, &about, &status, &door, help) {
                 Ok(()) => wait = Duration::from_secs(1),
+                Err(e) if help && e.to_string().contains("401") => {
+                    println!("The help session is over. You can close this window.");
+                    std::process::exit(0);
+                }
                 Err(e) if e.to_string().contains("401") => {
                     eprintln!(
                         "{} doesn't know this computer any more (removed there?); not connecting again",
@@ -113,7 +132,7 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
 }
 
 /// One connection, until it drops.
-fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door) -> Result<()> {
+fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, help: bool) -> Result<()> {
     let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
     let mut request = ws_url.into_client_request()?;
     request
@@ -138,7 +157,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door) 
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
-                if let Some(reply) = handle(&text, door, e, status) {
+                if let Some(reply) = handle(&text, door, e, status, help) {
                     ws.send(Message::text(reply.to_string()))?;
                 }
             }
@@ -151,7 +170,13 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door) 
 }
 
 /// What the server asks, and the answer to send back.
-fn handle(text: &str, door: &Door, e: &Enrollment, status: &Arc<Mutex<Status>>) -> Option<serde_json::Value> {
+fn handle(
+    text: &str,
+    door: &Door,
+    e: &Enrollment,
+    status: &Arc<Mutex<Status>>,
+    help: bool,
+) -> Option<serde_json::Value> {
     let m: serde_json::Value = serde_json::from_str(text).ok()?;
     match m["type"].as_str()? {
         // Someone signed in to the server, connecting: their offer, who
@@ -165,7 +190,8 @@ fn handle(text: &str, door: &Door, e: &Enrollment, status: &Arc<Mutex<Status>>) 
                 .zip(m["token"].as_str());
             let vouched = Vouched {
                 by: by.clone(),
-                ask: m["ask"].as_bool().unwrap_or(true),
+                // Someone being helped always says who comes in.
+                ask: help || m["ask"].as_bool().unwrap_or(true),
             };
             eprintln!("{by} connecting through the server");
             Some(match door.open(m["offer"].as_str()?, Some(vouched), relay) {
@@ -174,7 +200,8 @@ fn handle(text: &str, door: &Door, e: &Enrollment, status: &Arc<Mutex<Status>>) 
             })
         }
         // A newer build on the server: its path there, and its checksum.
-        "update" => {
+        // Not for a help session's agent, which is gone soon anyway.
+        "update" if !help => {
             let path = m["path"].as_str()?;
             let url = format!("{}{path}", e.url);
             crate::update::start(url, m["sha256"].as_str()?.to_owned(), status.clone());

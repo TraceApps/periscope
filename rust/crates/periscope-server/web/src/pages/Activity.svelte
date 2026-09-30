@@ -6,7 +6,11 @@
 
   const FILTERS = [
     { key: 'all', label: 'All', kinds: [] },
-    { key: 'connections', label: 'Connections', kinds: ['connect', 'connect_failed', 'session_start', 'session_end'] },
+    {
+      key: 'connections',
+      label: 'Connections',
+      kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'help_link_made', 'help_started', 'help_ended'],
+    },
     { key: 'sign-ins', label: 'Sign-Ins', kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset'] },
     {
       key: 'computers',
@@ -115,6 +119,12 @@
         return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
       case 'server_renamed':
         return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
+      case 'help_link_made':
+        return { icon: 'people', text: `${who} made a help link` };
+      case 'help_started':
+        return { icon: 'people', text: `${pc} is ready for ${who} to help${d.system ? ` (${d.system})` : ''}` };
+      case 'help_ended':
+        return { icon: 'people', text: `The help session with ${pc} ended, after ${duration(d.seconds ?? 0)}` };
       case 'setup':
         return { icon: 'settings', text: `${who} set up this server` };
       case 'invite_made':

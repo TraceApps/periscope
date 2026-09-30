@@ -34,15 +34,36 @@ fn lan_ip() -> Result<String> {
     Ok(probe.local_addr()?.ip().to_string())
 }
 
-pub fn run(port: u16, bitrate: i64) -> Result<()> {
+/// How the agent runs: its own service (with its page on the network, the
+/// tray, and its Periscope Server if it joined one), or a help session.
+pub enum Mode {
+    Service { port: u16 },
+    /// Someone being helped: connected to the helper's server only, with a
+    /// throwaway identity, nothing on the network, and gone when closed.
+    Help {
+        enrollment: server::Enrollment,
+        identity: Identity,
+        helper: String,
+    },
+}
+
+pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     // AGENT_PATTERN=120 streams a test picture at that many frames a second
     // instead of the screen.
     let pattern: Option<u32> = std::env::var("AGENT_PATTERN").ok().and_then(|f| f.parse().ok());
     let ip = lan_ip()?;
-    // This computer's own certificate, kept, so paired devices know it.
-    let identity = access::identity()?;
+    // This computer's own certificate, kept, so paired devices know it; a
+    // help session's is its own, and forgotten.
+    let identity = match &mode {
+        Mode::Service { .. } => access::identity()?,
+        Mode::Help { identity, .. } => identity.clone(),
+    };
     eprintln!("this computer is {}", identity.fingerprint());
     let about = about::about();
+    let port = match &mode {
+        Mode::Service { port } => *port,
+        Mode::Help { .. } => 0,
+    };
     let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint()));
     let status = settings.status.clone();
     let (tx, rx) = channel();
@@ -52,16 +73,18 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
         viewers: Mutex::new(tx),
     };
     let door = Arc::new(door);
-    let http_door = door.clone();
-    let http_settings = settings.clone();
-    std::thread::Builder::new()
-        .name("http".into())
-        .spawn(move || {
-            if let Err(e) = http(port, &http_door, &http_settings) {
-                eprintln!("web server stopped: {e:#}");
-            }
-        })?;
-    println!("Open http://{ip}:{port} in a browser on the same network");
+    if let Mode::Service { port } = mode {
+        let http_door = door.clone();
+        let http_settings = settings.clone();
+        std::thread::Builder::new()
+            .name("http".into())
+            .spawn(move || {
+                if let Err(e) = http(port, &http_door, &http_settings) {
+                    eprintln!("web server stopped: {e:#}");
+                }
+            })?;
+        println!("Open http://{ip}:{port} in a browser on the same network");
+    }
     // Without sound (no PipeWire session, say) the picture still goes.
     let sound = audio::start()
         .inspect_err(|e| eprintln!("no sound: {e:#}"))
@@ -73,12 +96,26 @@ pub fn run(port: u16, bitrate: i64) -> Result<()> {
     let approvals = approve::Approvals::start()
         .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
         .ok();
-    tray::start(status.clone(), settings.url(), approvals.clone());
-    // Joined to a Periscope Server: connected to it, for as long as this runs.
-    if let Some(enrollment) = server::load() {
-        server::start(enrollment, about.clone(), status.clone(), door.clone());
+    match mode {
+        Mode::Service { .. } => {
+            tray::start(status.clone(), settings.url(), approvals.clone());
+            // Joined to a Periscope Server: connected to it, for as long as this runs.
+            if let Some(enrollment) = server::load() {
+                server::start(enrollment, about.clone(), status.clone(), door.clone(), false);
+            }
+            eprintln!("settings: {}", settings.url());
+        }
+        Mode::Help { enrollment, helper, .. } => {
+            if approvals.is_none() {
+                anyhow::bail!("this desktop can't show a question, so nobody could be let in");
+            }
+            server::start(enrollment, about.clone(), status.clone(), door.clone(), true);
+            println!(
+                "Ready. {helper} can connect now: your computer asks you first, and they see \
+                 nothing until you allow it.\nClose this window, or press Ctrl+C, to stop."
+            );
+        }
     }
-    eprintln!("settings: {}", settings.url());
     eprintln!(
         "this is {} on {}",
         about.name.as_deref().unwrap_or("?"),

@@ -21,8 +21,13 @@ use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now, token};
 
-/// How long an install link works.
+/// How long an install link works, and a help link.
 const LINK_HOURS: i64 = 24;
+const HELP_HOURS: i64 = 1;
+
+/// How long a help session's computer stays listed once its agent is gone
+/// (a moment's network trouble shouldn't end it).
+const HELP_GRACE: i64 = 120;
 
 /// A link's token: ten letters and digits in two fives, easy to read out,
 /// with none that look alike (Crockford's base 32).
@@ -66,8 +71,13 @@ fn access_ok(access: &str) -> ApiResult<()> {
 
 #[derive(Deserialize)]
 pub struct NewLink {
+    #[serde(default)]
     group: String,
+    #[serde(default)]
     access: String,
+    /// A help link: someone being helped, for one session (help.rs's page).
+    #[serde(default)]
+    help: bool,
 }
 
 /// A new install link, for the person asking.
@@ -78,23 +88,31 @@ pub async fn new_link(
     ip: ClientIp,
     Json(l): Json<NewLink>,
 ) -> ApiResult<Json<Value>> {
-    access_ok(&l.access)?;
-    let group = if l.group.trim().is_empty() { "Home" } else { l.group.trim() };
+    // Someone being helped is always asked before anyone sees their screen.
+    let (group, access, hours) = if l.help {
+        ("Help", "ask", HELP_HOURS)
+    } else {
+        access_ok(&l.access)?;
+        (if l.group.trim().is_empty() { "Home" } else { l.group.trim() }, l.access.as_str(), LINK_HOURS)
+    };
     let token = link_token();
-    let expires = now() + LINK_HOURS * 3600;
+    let expires = now() + hours * 3600;
     {
         let db = app.db.lock().unwrap();
         db.execute(
-            "INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![token, user.id, group, l.access, expires],
+            "INSERT INTO join_links (token, owner_id, grp, access, expires, help) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![token, user.id, group, access, expires, l.help],
         )?;
-        activity::record(&db, Actor::User(&user), "install_link_made", None, json!({ "group": group }), &ip);
+        let kind = if l.help { "help_link_made" } else { "install_link_made" };
+        activity::record(&db, Actor::User(&user), kind, None, json!({ "group": group }), &ip);
     }
     let base = base_url(&app, &headers);
+    let page = if l.help { "help" } else { "join" };
+    let script = if l.help { "run.sh" } else { "install.sh" };
     Ok(Json(json!({
         "token": token,
-        "url": format!("{base}/join/{token}"),
-        "command": format!("curl -fsSL {base}/join/{token}/install.sh | sh"),
+        "url": format!("{base}/{page}/{token}"),
+        "command": format!("curl -fsSL {base}/{page}/{token}/{script} | sh"),
         "expires": expires,
     })))
 }
@@ -117,35 +135,38 @@ pub async fn link_status(
     let Some((_, device)) = found.filter(|(owner, _)| *owner == user.id || user.admin()) else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such link."));
     };
-    let device: Option<String> = match device {
+    let name: Option<String> = match device {
         Some(id) => db
             .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
             .optional()?,
         None => None,
     };
-    Ok(Json(json!({ "joined": device })))
+    let online = device.is_some_and(|id| app.agents.lock().unwrap().contains_key(&id));
+    Ok(Json(json!({ "joined": name, "device": device, "online": online })))
 }
 
 /// What the install page shows about its link (anyone with the link).
 pub async fn link_info(State(app): State<Arc<App>>, Path(token): Path<String>) -> ApiResult<Json<Value>> {
-    let found: Option<(String, i64, Option<i64>)> = app
+    let found: Option<(String, i64, Option<i64>, bool)> = app
         .db
         .lock()
         .unwrap()
         .query_row(
-            "SELECT u.name, l.expires, l.device_id FROM join_links l JOIN users u ON u.id = l.owner_id
+            "SELECT u.name, l.expires, l.device_id, l.help FROM join_links l JOIN users u ON u.id = l.owner_id
              WHERE l.token = ?1",
-            params![token],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            params![token.trim().to_uppercase()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;
-    if let Some((inviter, expires, device)) = found {
+    if let Some((inviter, expires, device, help)) = found {
         return Ok(Json(json!({
             "inviter": inviter,
             "expires": expires,
             "usable": device.is_none() && expires > now(),
-            "used": device.is_some(),
+            // Its computer added, or added and gone since (expires 0).
+            "used": device.is_some() || expires == 0,
             "many": false,
+            "help": help,
         })));
     }
     // A deploy key: for any number of computers, or up to its limit.
@@ -192,16 +213,17 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     }
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
-    let link: Option<(i64, String, String, i64, Option<i64>)> = tx
+    let link: Option<(i64, String, String, i64, Option<i64>, bool)> = tx
         .query_row(
-            "SELECT owner_id, grp, access, expires, device_id FROM join_links WHERE token = ?1",
+            "SELECT owner_id, grp, access, expires, device_id, help FROM join_links WHERE token = ?1",
             params![e.token.trim().to_uppercase()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
         )
         .optional()?;
+    let help = link.as_ref().is_some_and(|l| l.5);
     // Or a deploy key (deploy.rs), by its name.
     let (owner, group, access, key) = match link {
-        Some((owner, group, access, expires, used)) => {
+        Some((owner, group, access, expires, used, _)) => {
             if used.is_some() {
                 return Err(ApiError::new(StatusCode::GONE, "This link has added a computer already. Make a new one."));
             }
@@ -257,9 +279,9 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
         }
         None => {
             tx.execute(
-                "INSERT INTO devices (name, owner_id, grp, access, fingerprint, secret, about, created, last_seen)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
-                params![name, owner, group, access, e.fingerprint, secret_hash(&secret), e.about.to_string(), t],
+                "INSERT INTO devices (name, owner_id, grp, access, fingerprint, secret, about, created, last_seen, temporary)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)",
+                params![name, owner, group, access, e.fingerprint, secret_hash(&secret), e.about.to_string(), t, help],
             )?;
             tx.last_insert_rowid()
         }
@@ -280,14 +302,21 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     activity::record(
         &tx,
         Actor::Named(owner, &owner_name),
-        if again.is_some() { "device_rejoined" } else { "device_added" },
+        if help {
+            "help_started"
+        } else if again.is_some() {
+            "device_rejoined"
+        } else {
+            "device_added"
+        },
         Some((id, &name)),
         json!({ "system": e.about.get("name"), "group": group, "key": key }),
         &ip,
     );
     tx.commit()?;
     eprintln!("device {}: {name} (#{id})", if again.is_some() { "joined again" } else { "joined" });
-    Ok(Json(json!({ "device": id, "secret": secret })))
+    // Who made the link: for a help session, who's helping.
+    Ok(Json(json!({ "device": id, "secret": secret, "owner": owner_name })))
 }
 
 /// A computer as the Devices page lists it.
@@ -308,6 +337,8 @@ struct Listed {
     manage: bool,
     /// How many people it's shared with.
     shared_with: i64,
+    /// A help session's, gone when it ends.
+    temporary: bool,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -324,7 +355,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id)
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} ORDER BY d.name COLLATE NOCASE"
     ))?;
     let agents = app.agents.lock().unwrap();
@@ -344,6 +375,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
                 mine: r.get::<_, i64>(8)? == user.id,
                 manage: user.admin() || r.get::<_, i64>(8)? == user.id,
                 shared_with: r.get(9)?,
+                temporary: r.get(10)?,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
@@ -354,7 +386,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
 }
 
 /// Removes a computer: it's gone from the list, and its agent, signed out,
-/// stops connecting (a 401 tells it so). Its install link goes with it,
+/// stops connecting (a 401 tells it so). Its install link stays used up,
 /// rather than working again.
 pub async fn remove(
     State(app): State<Arc<App>>,
@@ -368,7 +400,9 @@ pub async fn remove(
         let name: Option<String> = tx
             .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
             .optional()?;
-        tx.execute("DELETE FROM join_links WHERE device_id = ?1", params![id])?;
+        // Its link, used up for good (expires 0) rather than free again
+        // once the computer is gone.
+        tx.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id])?;
         let removed = tx.execute(
             "DELETE FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
             params![id, user.admin(), user.id],
@@ -483,6 +517,94 @@ chmod +x "$dir/periscope-agent"
 "#
     );
     ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
+}
+
+/// Being helped, from a help link: the agent, fetched into a folder of its
+/// own that goes when it does, run for this session only. Nothing is
+/// installed, and nothing kept.
+pub async fn help_script(State(app): State<Arc<App>>, headers: HeaderMap, Path(token): Path<String>) -> Response {
+    let base = base_url(&app, &headers);
+    let helper: String = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT u.name FROM join_links l JOIN users u ON u.id = l.owner_id WHERE l.token = ?1 AND l.help",
+            params![token.trim().to_uppercase()],
+            |r| r.get(0),
+        )
+        .unwrap_or_else(|_| "Your helper".to_owned());
+    // Kept to letters, digits and spaces: it goes in a shell comment and echo.
+    let helper: String = helper.chars().filter(|c| c.is_alphanumeric() || *c == ' ').collect();
+    let script = format!(
+        r#"#!/bin/sh
+# Periscope: let {helper} help with this computer, for now only.
+set -eu
+if [ "$(id -u)" = 0 ]; then
+  echo "Run this as yourself, not as root: it shares your desktop." >&2
+  exit 1
+fi
+arch=$(uname -m)
+case "$arch" in
+  x86_64|aarch64) ;;
+  *) echo "Periscope runs on x86_64 and aarch64 Linux; this computer is $arch." >&2; exit 1 ;;
+esac
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+echo "Getting Periscope, for {helper} to help..."
+curl -fsSL "{base}/downloads/periscope-agent-linux-$arch" -o "$dir/periscope-agent"
+chmod +x "$dir/periscope-agent"
+if ! "$dir/periscope-agent" get-help "{base}/join/{token}" 2>"$dir/log"; then
+  echo "Periscope stopped:" >&2
+  tail -n 3 "$dir/log" >&2
+  exit 1
+fi
+"#
+    );
+    ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
+}
+
+/// Help sessions whose agent has gone (closed, or not come back after a
+/// moment's trouble) end: their computer leaves the list.
+pub fn start_help_sweep(app: Arc<App>) {
+    tokio::spawn(async move {
+        let mut every = tokio::time::interval(std::time::Duration::from_secs(30));
+        loop {
+            every.tick().await;
+            let live: Vec<i64> = app.agents.lock().unwrap().keys().copied().collect();
+            let db = app.db.lock().unwrap();
+            let ended: Vec<(i64, String, i64, String, i64)> = match db
+                .prepare(
+                    "SELECT d.id, d.name, d.owner_id, u.name, d.created FROM devices d
+                     JOIN users u ON u.id = d.owner_id WHERE d.temporary AND d.last_seen < ?1",
+                )
+                .and_then(|mut s| {
+                    s.query_map(params![now() - HELP_GRACE], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                    })?
+                    .collect::<Result<Vec<_>, _>>()
+                }) {
+                Ok(rows) => rows,
+                Err(e) => {
+                    eprintln!("help sweep: {e}");
+                    continue;
+                }
+            };
+            for (id, name, owner, owner_name, created) in ended.into_iter().filter(|d| !live.contains(&d.0)) {
+                let _ = db.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id]);
+                let _ = db.execute("DELETE FROM devices WHERE id = ?1", params![id]);
+                activity::record(
+                    &db,
+                    Actor::Named(owner, &owner_name),
+                    "help_ended",
+                    Some((id, &name)),
+                    json!({ "seconds": now() - created }),
+                    &ClientIp::default(),
+                );
+                eprintln!("help session over: {name} (#{id})");
+            }
+        }
+    });
 }
 
 /// The agent's builds, from the folder they're kept in (PERISCOPE_AGENTS).

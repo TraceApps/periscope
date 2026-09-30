@@ -41,6 +41,7 @@ fn main() -> Result<()> {
              periscope-agent uninstall         stop, and don't start again\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
              periscope-agent join LINK         join a Periscope Server with its install link\n\
+             periscope-agent get-help LINK     be helped, from a help link (nothing installed)\n\
              periscope-agent devices           the paired devices\n\
              periscope-agent unpair N          unpair one, by its number in that list\n\
              periscope-agent password [--clear]  set (or remove) the password\n\
@@ -59,7 +60,12 @@ fn main() -> Result<()> {
             let identity = access::identity()?;
             let e = server::join(link, &identity, &about::about())?;
             println!("This computer joined {} (as device {}).", e.url, e.device);
-            if std::process::Command::new("systemctl")
+            // The running service picks it up, if this was its setup (and
+            // not another config folder's, a test's say).
+            let service_dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+                .join(".config/periscope-agent");
+            if access::dir() == service_dir
+                && std::process::Command::new("systemctl")
                 .args(["--user", "is-active", "--quiet", "periscope-agent"])
                 .status()
                 .is_ok_and(|s| s.success())
@@ -155,7 +161,23 @@ fn main() -> Result<()> {
         }
         Some("serve") => {
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
-            serve::run(port, 15_000_000)?;
+            serve::run(serve::Mode::Service { port }, 15_000_000)?;
+        }
+        // Being helped, from a help link: nothing installed or kept.
+        Some("get-help") => {
+            let link = args.get(2).context("get-help needs the help link")?;
+            let identity = periscope_stream::identity::Identity::generate()?;
+            let about = about::about();
+            let joined = server::enroll(link, &identity, &about)?;
+            let helper = joined.helper.clone().unwrap_or_else(|| "Your helper".to_owned());
+            serve::run(
+                serve::Mode::Help {
+                    enrollment: joined,
+                    identity,
+                    helper,
+                },
+                15_000_000,
+            )?;
         }
         Some("dump") => {
             // A few seconds of the test pattern as an H.264 file, for

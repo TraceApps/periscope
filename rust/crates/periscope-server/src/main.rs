@@ -128,9 +128,11 @@ async fn main() -> Result<()> {
         .route("/join/{token}/install.sh", get(devices::install_script))
         .route("/downloads/{file}", get(devices::download))
         .route("/connect/{id}", get(connect::page))
+        .route("/help/{token}/run.sh", get(devices::help_script))
         .fallback(web::serve)
         .with_state(app.clone());
-    activity::start_pruning(app);
+    activity::start_pruning(app.clone());
+    devices::start_help_sweep(app);
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await

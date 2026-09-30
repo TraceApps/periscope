@@ -7,12 +7,14 @@
   import Logo from '../lib/Logo.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import AddDevice from './AddDevice.svelte';
+  import HelpSomeone from './HelpSomeone.svelte';
   import Modal from '../lib/Modal.svelte';
 
   let { user } = $props();
   let devices = $state(null);
   let error = $state('');
   let adding = $state(false);
+  let helping = $state(false);
   let query = $state('');
   // Sharing a computer: it, everyone who could have it, and who does.
   let sharing = $state(null);
@@ -113,7 +115,10 @@
     <h1>Devices</h1>
     <p class="muted">{summary}</p>
   </div>
-  <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Device</button>
+  <div class="head-actions">
+    <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />Help Someone</button>
+    <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Device</button>
+  </div>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -154,7 +159,7 @@
           <div class="stack">
             <span class="name">{d.name}</span>
             <span class="sub">
-              {#if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
+              {#if d.temporary}<span class="help-tag">Help session</span> for {d.owner}{:else if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
           </div>
         </div>
@@ -178,7 +183,10 @@
           {:else}
             <button class="button small" type="button" disabled>Connect</button>
           {/if}
-          {#if d.manage}
+          {#if d.manage && d.temporary}
+            <button class="icon danger" type="button" aria-label="End help session with {d.name}" title="End help session"
+              onclick={() => (removing = d)}><Icon name="close" size={18} /></button>
+          {:else if d.manage}
             <button class="icon" type="button" aria-label="Share {d.name}" title="Share"
               onclick={() => openShare(d)}><Icon name="share" size={18} /></button>
             <button class="icon danger" type="button" aria-label="Remove {d.name}" title="Remove"
@@ -194,13 +202,18 @@
 
 <dialog bind:this={confirm} onclose={() => (removing = null)} aria-labelledby="remove-title">
   {#if removing}
-    <h2 id="remove-title">Remove {removing.name}?</h2>
-    <p class="muted">
-      It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.
-    </p>
+    {#if removing.temporary}
+      <h2 id="remove-title">End the Help Session with {removing.name}?</h2>
+      <p class="muted">You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.</p>
+    {:else}
+      <h2 id="remove-title">Remove {removing.name}?</h2>
+      <p class="muted">
+        It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.
+      </p>
+    {/if}
     <div class="confirm">
       <button class="button" type="button" onclick={() => confirm.close()}>Cancel</button>
-      <button class="button danger" type="button" onclick={remove}>Remove</button>
+      <button class="button danger" type="button" onclick={remove}>{removing.temporary ? 'End Session' : 'Remove'}</button>
     </div>
   {/if}
 </dialog>
@@ -231,6 +244,10 @@
   </Modal>
 {/if}
 
+{#if helping}
+  <HelpSomeone onClose={() => { helping = false; load(); }} />
+{/if}
+
 {#if adding}
   <AddDevice {user} onClose={() => { adding = false; load(); }} />
 {/if}
@@ -238,6 +255,8 @@
 <style>
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
   .title { display: flex; flex-direction: column; gap: 6px; }
+  .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .help-tag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 72px 24px;
     border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
   .empty p { max-width: 460px; }

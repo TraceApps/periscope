@@ -7,11 +7,14 @@
   import Shell from './pages/Shell.svelte';
   import Join from './pages/Join.svelte';
   import Invite from './pages/Invite.svelte';
+  import Help from './pages/Help.svelte';
 
   // An install link's page needs no sign-in.
   const joining = location.pathname.match(/^\/join\/([^/]+)\/?$/)?.[1];
   // So does an invite, or a password reset.
   const invited = location.pathname.match(/^\/(?:invite|reset)\/([^/]+)\/?$/)?.[1];
+  // And a help link, for someone being helped.
+  const helped = location.pathname.match(/^\/help\/([^/]+)\/?$/)?.[1];
 
   let state = $state('loading');
   let user = $state(null);
@@ -31,7 +34,7 @@
     }
   }
 
-  if (!joining && !invited) load();
+  if (!joining && !invited && !helped) load();
   // Link pages show the server's name too.
   else api('GET', '/setup').then((r) => (server.name = r.name)).catch(() => {});
 </script>
@@ -40,6 +43,8 @@
   <Join token={decodeURIComponent(joining)} />
 {:else if invited}
   <Invite token={decodeURIComponent(invited)} />
+{:else if helped}
+  <Help token={decodeURIComponent(helped)} />
 {:else if state === 'setup'}
   <Setup onDone={load} />
 {:else if state === 'login'}

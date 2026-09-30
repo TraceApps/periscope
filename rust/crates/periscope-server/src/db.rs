@@ -91,6 +91,10 @@ const STEPS: &[&str] = &[
     );",
     // 6: the server's own settings (settings.rs).
     "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    // 7: help sessions: a help link adds a temporary computer, gone once
+    // its agent is.
+    "ALTER TABLE join_links ADD COLUMN help INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE devices ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {
