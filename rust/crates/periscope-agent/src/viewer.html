@@ -107,7 +107,8 @@
   <h2 id="infoTitle">Session Info</h2><dl id="infoList"></dl>
   <div class="actions"><button type="button" class="primary" id="infoClose">Close</button></div>
 </div></div>
-<div id="ended" hidden><div class="card"><h2>Disconnected</h2><p>The session is over.</p>
+<div id="ended" hidden><div class="card" role="alertdialog" aria-labelledby="endedTitle">
+  <h2 id="endedTitle">Disconnected</h2><p id="endedText">The session is over.</p>
   <div class="actions"><button type="button" class="primary" id="again">Connect Again</button></div></div></div>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <script>
@@ -1094,6 +1095,7 @@ function wireMore(send, pc) {
     { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pc) },
     '-',
     { label: 'Disconnect', icon: 'logout', act: () => {
+      leaving = true;
       pc.close();
       document.getElementById('ended').hidden = false;
     } },
@@ -1132,6 +1134,48 @@ async function sessionInfo(pc) {
   }
   document.getElementById('info').hidden = false;
   document.getElementById('infoClose').focus();
+}
+
+// Connecting again after a drop: a short countdown (Reconnect Now skips it),
+// a few tries, then Connect Again for the person to choose.
+let leaving = false;
+function retries(n) {
+  try {
+    if (n === undefined) return Number(sessionStorage.getItem('periscope-retries') || 0);
+    sessionStorage.setItem('periscope-retries', String(n));
+  } catch {}
+  return 0;
+}
+let reconnecting = null;
+function reconnectSoon(wait = 3) {
+  if (leaving || reconnecting) return;
+  const tried = retries();
+  const ended = document.getElementById('ended');
+  const title = document.getElementById('endedTitle');
+  const text = document.getElementById('endedText');
+  const again = document.getElementById('again');
+  ended.hidden = false;
+  if (tried >= 3) {
+    title.textContent = 'Disconnected';
+    text.textContent = 'The connection dropped and didn\u2019t come back.';
+    again.textContent = 'Connect Again';
+    retries(0);
+    return;
+  }
+  title.textContent = 'Connection Lost';
+  again.textContent = 'Reconnect Now';
+  let left = wait;
+  const tick = () => {
+    if (left <= 0) {
+      retries(tried + 1);
+      location.reload();
+      return;
+    }
+    text.textContent = `Reconnecting in ${left}\u2026`;
+    left--;
+    reconnecting = setTimeout(tick, 1000);
+  };
+  tick();
 }
 
 async function connect() {
@@ -1210,10 +1254,27 @@ async function connect() {
   const offerSdp = pc.localDescription.sdp;
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
   hello = signIn(dc, code, browserName());
+  // Dropped (another network, a moment without one): connected again by
+  // itself, and the computer, knowing this browser, lets it back in.
+  let lostFor = null;
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed') say('Connection failed');
-    if (pc.connectionState === 'disconnected') say('Connection lost');
+    const state = pc.connectionState;
+    if (state === 'connected') {
+      clearTimeout(lostFor);
+      // Stable a while: its retries start over.
+      setTimeout(() => { if (pc.connectionState === 'connected') retries(0); }, 30000);
+    } else if (state === 'disconnected') {
+      // Often back by itself in a moment; if not, again from the start.
+      clearTimeout(lostFor);
+      lostFor = setTimeout(() => { if (pc.connectionState !== 'connected') reconnectSoon(); }, 3000);
+    } else if (state === 'failed') {
+      reconnectSoon();
+    }
   };
+  // The phone moved to another network: this connection's way out is gone.
+  const moved = () => { if (pc.connectionState !== 'closed') reconnectSoon(0); };
+  navigator.connection?.addEventListener?.('change', () => { if (pc.connectionState !== 'connected') moved(); });
+  addEventListener('online', moved);
   video.addEventListener('playing', () => say(''), { once: true });
   let prev = null;
   setInterval(async () => {

@@ -39,6 +39,7 @@ fn main() -> Result<()> {
             "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
              periscope-agent install           run always, starting with the desktop session\n\
              periscope-agent uninstall         stop, and don't start again\n\
+             periscope-agent start             on again, after quitting it\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
              periscope-agent join LINK         join a Periscope Server with its install link\n\
              periscope-agent get-help LINK     be helped, from a help link (nothing installed)\n\
@@ -77,6 +78,8 @@ fn main() -> Result<()> {
         }
         // Always on: a user service, started with the desktop session.
         Some("install") => install()?,
+        // From the app menu's Periscope Agent: on again, if it was turned off.
+        Some("start") => start()?,
         Some("uninstall") => uninstall()?,
         // Who may connect: see access.rs.
         Some("password") => {
@@ -468,6 +471,7 @@ fn install() -> Result<()> {
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", UNIT])?;
     systemctl(&["restart", UNIT])?;
+    launcher()?;
     println!(
         "Periscope Agent runs now, and starts with every desktop session.\n\
          Settings: its tray icon, or http://127.0.0.1:8740/settings\n\
@@ -476,11 +480,68 @@ fn install() -> Result<()> {
     Ok(())
 }
 
+/// Periscope Agent in the app menu, for turning it on again after it's quit
+/// (see [start]). Written on install, and put back by the service whenever
+/// it starts, so a computer that got the agent as an update has it too.
+pub fn launcher() -> Result<()> {
+    crate::tray::install_icons();
+    let apps = home().join(".local/share/applications");
+    std::fs::create_dir_all(&apps)?;
+    let entry = format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=Periscope Agent\n\
+         GenericName=Remote Access\n\
+         Comment=Let this computer be reached with Periscope\n\
+         Exec={} start\n\
+         Icon=periscope-agent\n\
+         Terminal=false\n\
+         Categories=Network;RemoteAccess;\n\
+         Keywords=remote;desktop;periscope;agent;\n",
+        home().join(".local/bin/periscope-agent").display()
+    );
+    let path = apps.join("periscope-agent.desktop");
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(entry.as_str()) {
+        std::fs::write(path, entry)?;
+    }
+    Ok(())
+}
+
+/// Whether it's installed as the user's service ([install]).
+pub fn installed() -> bool {
+    home().join(".config/systemd/user").join(UNIT).exists()
+}
+
+/// On again (the app menu's Periscope Agent): the service started if it's
+/// off, and said so at the computer either way.
+fn start() -> Result<()> {
+    let active = std::process::Command::new("systemctl")
+        .args(["--user", "is-active", "--quiet", UNIT])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !active {
+        systemctl(&["start", UNIT])?;
+    }
+    if let Ok(a) = approve::Approvals::start() {
+        a.tell(
+            "Periscope Agent Is On".into(),
+            if active {
+                "It was on already: this computer can be reached. Its tray icon has its settings.".into()
+            } else {
+                "This computer can be reached again. Its tray icon has its settings.".into()
+            },
+        );
+        std::thread::sleep(Duration::from_millis(400));
+    }
+    Ok(())
+}
+
 fn uninstall() -> Result<()> {
     let _ = systemctl(&["disable", "--now", UNIT]);
     let _ = std::fs::remove_file(home().join(".config/systemd/user").join(UNIT));
     let _ = systemctl(&["daemon-reload"]);
     let _ = std::fs::remove_file(home().join(".local/bin/periscope-agent"));
+    let _ = std::fs::remove_file(home().join(".local/share/applications/periscope-agent.desktop"));
     println!(
         "Periscope Agent is off and won't start again. Its paired devices and \
          settings stay in {}, for next time.",

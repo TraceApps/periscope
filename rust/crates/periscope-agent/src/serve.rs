@@ -99,6 +99,11 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     match mode {
         Mode::Service { .. } => {
             tray::start(status.clone(), settings.url(), approvals.clone());
+            // Installed: its app menu entry is there (an update doesn't
+            // run the installer).
+            if crate::installed() && let Err(e) = crate::launcher() {
+                eprintln!("no app menu entry: {e:#}");
+            }
             // Joined to a Periscope Server: connected to it, for as long as this runs.
             if let Some(enrollment) = server::load() {
                 server::start(enrollment, about.clone(), status.clone(), door.clone(), false);
@@ -222,6 +227,7 @@ impl Viewer {
     pub(crate) fn new(peer: Peer) -> Self {
         Self {
             peer,
+            fingerprint: String::new(),
             mid: None,
             channel: None,
             told: None,
@@ -243,6 +249,9 @@ impl Viewer {
 
 pub(crate) struct Viewer {
     pub(crate) peer: Peer,
+    /// Its certificate's fingerprint: who it is, for letting it back in
+    /// (joining::seen_now).
+    pub(crate) fingerprint: String,
     pub(crate) mid: Option<Mid>,
     /// The input channel, which also carries the screen's size back.
     pub(crate) channel: Option<str0m::channel::ChannelId>,
@@ -611,7 +620,15 @@ fn stream(
     // sending overlap rather than take turns.
     let (encoding, encoded) = spawn_encoder(bitrate)?;
     let mut last_sent: Option<Instant> = None;
+    // When the watching viewer was last noted as here (joining::seen_now).
+    let mut noted = Instant::now();
     loop {
+        if let Some(v) = viewer.as_ref()
+            && noted.elapsed() > Duration::from_secs(1)
+        {
+            crate::joining::seen_now(&v.fingerprint);
+            noted = Instant::now();
+        }
         if let Ok(arrival) = viewers.try_recv() {
             eprintln!("viewer joining");
             joining = Some(Joining::new(
@@ -662,6 +679,9 @@ fn stream(
                         screen: true,
                     };
                     viewer = j.map(|j| j.viewer);
+                    if let Some(v) = viewer.as_ref() {
+                        crate::joining::seen_now(&v.fingerprint);
+                    }
                 }
             }
         }

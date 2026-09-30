@@ -122,7 +122,19 @@ impl ksni::Tray for Tray {
             StandardItem {
                 label: "Quit".into(),
                 icon_name: "application-exit".into(),
-                activate: Box::new(|_: &mut Self| std::process::exit(0)),
+                activate: Box::new(|t: &mut Self| {
+                    // Said, so nobody wonders why it can't be reached.
+                    if let Some(a) = &t.approvals {
+                        a.tell(
+                            "Periscope Agent Is Off".into(),
+                            "Nobody can connect to this computer until it's on again. Start Periscope Agent from \
+                             your app menu, or it starts when you next log in."
+                                .into(),
+                        );
+                        std::thread::sleep(Duration::from_millis(400));
+                    }
+                    std::process::exit(0)
+                }),
                 ..Default::default()
             }
             .into(),
@@ -170,7 +182,7 @@ const PIXMAPS: [(bool, i32, &[u8]); 6] = [
 
 /// Puts the icons where every desktop looks for an app's own: the user's
 /// hicolor theme.
-fn install_icons() {
+pub fn install_icons() {
     let dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
         .join(".local/share/icons/hicolor/scalable/apps");
     if std::fs::create_dir_all(&dir).is_err() {

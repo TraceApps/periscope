@@ -194,10 +194,7 @@ fn session(
         .with_context(|| format!("couldn't find {}", config.host))?;
 
     // The address this device reaches the agent from.
-    let route = UdpSocket::bind(if agent.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })?;
-    route.connect(agent)?;
-    let local_ip = route.local_addr()?.ip().to_string();
-    drop(route);
+    let local_ip = route_ip(agent)?.to_string();
 
     let mut peer = peer::Peer::new(&local_ip, me.identity.as_ref())?;
     // From anywhere: this device's public address too, so the two can
@@ -522,6 +519,13 @@ fn session(
         }
 
         if since.elapsed() >= Duration::from_secs(1) {
+            // This device moved to another network (Wi-Fi to mobile data,
+            // say): this connection's address is gone, or no longer the way
+            // out. Ended now, for the app to connect again at once, rather
+            // than left frozen until the link times out.
+            if route_ip(agent).is_ok_and(|ip| ip.to_string() != local_ip) {
+                return Ok(Some("the network changed".to_owned()));
+            }
             let secs = since.elapsed().as_secs_f32();
             let (frames, decode_time, hardware) = shared.take_stats();
             if let Some((w, h)) = shared.shown() {
@@ -1091,6 +1095,14 @@ impl Pointer {
         }
         out
     }
+}
+
+/// The address this device would reach [to] from, on its network now.
+fn route_ip(to: SocketAddr) -> Result<std::net::IpAddr> {
+    let route = UdpSocket::bind(if to.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" })?;
+    // Nothing is sent: connecting a UDP socket only picks the route.
+    route.connect(to)?;
+    Ok(route.local_addr()?.ip())
 }
 
 /// An SDP with its local ICE candidates taken out: this device's addresses

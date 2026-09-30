@@ -21,6 +21,30 @@ use crate::access::Access;
 use crate::approve::Approvals;
 use crate::serve::Viewer;
 
+/// A device let in may come back this soon after its session ends and be
+/// let straight in again: a phone that moved from Wi-Fi to mobile data
+/// reconnects, and isn't asked about (or made to sign in) all over again.
+/// Known by its certificate, which nobody else can present.
+const BACK_WITHIN: Duration = Duration::from_secs(120);
+
+/// Devices let in lately, by fingerprint: when they were last watching.
+fn recent() -> &'static std::sync::Mutex<std::collections::HashMap<String, Instant>> {
+    static RECENT: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Instant>>> =
+        std::sync::OnceLock::new();
+    RECENT.get_or_init(Default::default)
+}
+
+/// [fingerprint] is watching now (the stream says so while it is).
+pub fn seen_now(fingerprint: &str) {
+    let mut map = recent().lock().unwrap();
+    map.retain(|_, at| at.elapsed() < BACK_WITHIN);
+    map.insert(fingerprint.to_owned(), Instant::now());
+}
+
+fn back_again(fingerprint: &str) -> bool {
+    recent().lock().unwrap().get(fingerprint).is_some_and(|at| at.elapsed() < BACK_WITHIN)
+}
+
 /// Wrong passwords or codes a viewer may try before it's turned away.
 const TRIES: u32 = 5;
 
@@ -84,7 +108,11 @@ pub enum Step {
 impl Joining {
     pub fn new(peer: Peer, fingerprint: String, agent: String, vouched: Option<Vouched>, session: String) -> Self {
         Self {
-            viewer: Viewer::new(peer),
+            viewer: {
+                let mut v = Viewer::new(peer);
+                v.fingerprint = fingerprint.clone();
+                v
+            },
             fingerprint,
             agent,
             asked: None,
@@ -184,6 +212,13 @@ impl Joining {
                 Event::Connected => self.viewer.connected = true,
                 Event::ChannelOpen(id, _) => {
                     self.viewer.channel = Some(id);
+                    // Back within moments of its session dropping (another
+                    // network, say): in again, as it was.
+                    if back_again(&self.fingerprint) {
+                        eprintln!("viewer back: {}", self.who());
+                        self.say(&Hello::Ok);
+                        return Step::In;
+                    }
                     let mut access = Access::load();
                     if let Some(v) = &self.vouched {
                         if v.ask || access.ask_every_time {
