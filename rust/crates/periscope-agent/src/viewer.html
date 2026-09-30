@@ -855,6 +855,27 @@ softkb.addEventListener('input', () => {
   softkb.setSelectionRange(SENTINEL.length, SENTINEL.length);
 });
 function keyboardShown() { return document.activeElement === softkb; }
+// Android hides the keyboard (the back gesture, its own button) without
+// taking focus off what it types into, and the picture keeps every touch
+// for itself, so each tap after would bring the keyboard back. Its going is
+// seen as the page's visible height coming back, and the input let go, as
+// the keyboard button would.
+let fullHeight = window.visualViewport?.height ?? innerHeight;
+let keyboardUp = false;
+window.visualViewport?.addEventListener('resize', () => {
+  const h = visualViewport.height;
+  if (!keyboardShown()) {
+    fullHeight = h;
+    keyboardUp = false;
+    return;
+  }
+  if (h < fullHeight * 0.85) keyboardUp = true;
+  else if (keyboardUp && h >= fullHeight * 0.95) {
+    keyboardUp = false;
+    softkb.blur();
+    updateTouchButtons();
+  }
+});
 function toggleKeyboard() {
   if (keyboardShown()) softkb.blur();
   else {
