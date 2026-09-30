@@ -1213,7 +1213,7 @@ function signIn(dc, code, name) {
 // Disconnect.
 let viewOnly = false;
 let about = {};
-function wireMore(send, pc, files) {
+function wireMore(send, pcNow, files) {
   const moreBtn = document.getElementById('moreBtn');
   const keys = (codes, down) => codes.forEach(c => send(`k ${c} ${down ? 1 : 0}`));
   // Text as keys, each character its X keysym (Latin-1 as itself, the rest
@@ -1266,15 +1266,15 @@ function wireMore(send, pc, files) {
     '-',
     { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: 'insights_outlined',
       act: () => showStats(stats.hidden) },
-    { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pc) },
+    { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pcNow()) },
     '-',
     { label: 'Disconnect', icon: 'logout', act: () => {
       leaving = true;
-      pc.close();
+      pcNow()?.close();
       document.getElementById('ended').hidden = false;
     } },
   ]));
-  document.getElementById('again').addEventListener('click', () => location.reload());
+  document.getElementById('again').addEventListener('click', () => reconnect({ asked: true }));
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }
 
@@ -1456,9 +1456,10 @@ class FileLink {
   }
 }
 
-function wireFiles(pc) {
+function wireFiles() {
   // Opened once the agent says it takes files (one from before doesn't,
-  // and would take a second channel for its input one).
+  // and would take a second channel for its input one); again on each new
+  // connection.
   let link = null;
   const panel = document.getElementById('files');
   const list = document.getElementById('fileList');
@@ -1475,9 +1476,10 @@ function wireFiles(pc) {
   const transfers = [];
 
   const places = async () => home || (home = await link.ask('home'));
-  const attach = () => {
-    if (link) return;
+  const attach = pc => {
+    if (link?.pc === pc) return;
     link = new FileLink(pc.createDataChannel('files', { ordered: true }));
+    link.pc = pc;
     link.dc.addEventListener('open', () => {
       // Pictures copied on the computer come here too.
       link.dc.send(JSON.stringify({ op: 'clipboard-images' }));
@@ -1795,7 +1797,7 @@ async function sessionInfo(pc) {
     const remote = report.get(pair.remoteCandidateId);
     const relayed = remote && remote.foundation === 'psrelay';
     rows.push(['Connection', PATHS[quality?.path] || (relayed ? 'Through the server’s relay' : 'Direct')]);
-    if (pair.currentRoundTripTime != null) rows.push(['Round Trip', `${Math.round(pair.currentRoundTripTime * 1000)} ms`]);
+    if (pair.currentRoundTripTime != null) rows.push(['Round Trip', ms(Math.round(pair.currentRoundTripTime * 1000))]);
   }
   const list = document.getElementById('infoList');
   list.replaceChildren();
@@ -1808,58 +1810,42 @@ async function sessionInfo(pc) {
   document.getElementById('infoClose').focus();
 }
 
-// Connecting again after a drop: a short countdown (Reconnect Now skips it),
-// a few tries, then Connect Again for the person to choose.
+// The connection now. When the network changes (Wi-Fi to mobile data, say)
+// a new one is made beside it and takes over once its picture comes, the
+// page and all it holds (sound, zoom, the monitor shown) staying as they
+// are; the computer, knowing this browser, lets it straight back in.
+let conn = null;
 let leaving = false;
-function retries(n) {
-  try {
-    if (n === undefined) return Number(sessionStorage.getItem('periscope-retries') || 0);
-    sessionStorage.setItem('periscope-retries', String(n));
-  } catch {}
-  return 0;
+const send = m => { if (conn && conn.dc.readyState === 'open') conn.dc.send(m); };
+const files = wireFiles();
+// View Only holds the pointer and keys back.
+wireInput(m => { if (!viewOnly) send(m); }, () => conn?.dc.bufferedAmount ?? 0, files);
+clip.send = m => { if (!viewOnly) send(m); };
+wireMore(send, () => conn?.pc, files);
+// This screen's size in its own pixels (as zoomed): more isn't worth
+// sending. Again when the window moves to another screen.
+function sayScreen(c = conn) {
+  if (!c || c.dc.readyState !== 'open') return;
+  const k = (window.devicePixelRatio || 1) * zoomStep;
+  const m = `z ${Math.round(screen.width * k)} ${Math.round(screen.height * k)}`;
+  if (m !== c.screenSaid) { c.screenSaid = m; c.dc.send(m); }
 }
-let reconnecting = null;
-function reconnectSoon(wait = 3) {
-  if (leaving || reconnecting) return;
-  const tried = retries();
-  const ended = document.getElementById('ended');
-  const title = document.getElementById('endedTitle');
-  const text = document.getElementById('endedText');
-  const again = document.getElementById('again');
-  ended.hidden = false;
-  if (tried >= 3) {
-    title.textContent = 'Disconnected';
-    text.textContent = 'The connection dropped and didn\u2019t come back.';
-    again.textContent = 'Connect Again';
-    retries(0);
-    return;
-  }
-  title.textContent = 'Connection Lost';
-  again.textContent = 'Reconnect Now';
-  let left = wait;
-  const tick = () => {
-    if (left <= 0) {
-      retries(tried + 1);
-      location.reload();
-      return;
-    }
-    text.textContent = `Reconnecting in ${left}\u2026`;
-    left--;
-    reconnecting = setTimeout(tick, 1000);
-  };
-  tick();
-}
+addEventListener('resize', () => sayScreen());
+onZoomStep = () => sayScreen();
+// Nothing sent while the tab can't be seen.
+document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 1 : 0}`));
 
-async function connect() {
+// One connection: made, offered through the server (or to the agent), and
+// signed in. [ready] is called once the agent lets it in.
+async function open(ready) {
   // Through a server, its public address services, to connect straight
   // across the internet where the routers allow it.
   const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
   // Mouse, touch and keys go back on this, in order.
   const dc = pc.createDataChannel('input', { ordered: true });
-  const files = wireFiles(pc);
   dc.binaryType = 'arraybuffer';
-  const send = m => { if (dc.readyState === 'open') dc.send(m); };
-  // Answers from the agent: the sign-in, for now; the rest is for the app.
+  const c = { pc, dc, media: new MediaStream(), screenSaid: '' };
+  const own = m => { if (dc.readyState === 'open') dc.send(m); };
   let hello = () => {};
   dc.onmessage = e => {
     if (typeof e.data !== 'string') {
@@ -1871,56 +1857,43 @@ async function connect() {
       return;
     }
     for (const line of e.data.split('\n')) {
-      if (line.startsWith('h ')) hello(line);
+      if (line.startsWith('h ')) {
+        hello(line);
+        if (line.startsWith('h ok')) ready(c);
+      }
       // The monitors: "M x y w h;x y w h".
       else if (line.startsWith('M ')) setScreens(line.slice(2).split(';').filter(Boolean), send);
-      // What the computer is, for Session Info.
       else if (line.startsWith('q ')) { try { setQuality(JSON.parse(line.slice(2))); } catch {} }
+      // What the computer is, for Session Info.
       else if (line.startsWith('i ')) {
         try { about = JSON.parse(line.slice(2)); } catch {}
-        if (about.files) files.attach();
+        if (about.files) files.attach(pc);
       }
     }
   };
-  // View Only holds the pointer and keys back.
-  wireInput(m => { if (!viewOnly) send(m); }, () => dc.bufferedAmount, files);
-  clip.send = m => { if (!viewOnly) send(m); };
-  wireMore(send, pc, files);
-  // This screen's size in its own pixels (as zoomed): more isn't worth
-  // sending. Again when the window moves to another screen.
-  let screenSaid = '';
-  const sayScreen = () => {
-    const k = (window.devicePixelRatio || 1) * zoomStep;
-    const m = `z ${Math.round(screen.width * k)} ${Math.round(screen.height * k)}`;
-    if (m !== screenSaid && dc.readyState === 'open') { screenSaid = m; send(m); }
-  };
-  addEventListener('resize', sayScreen);
-  onZoomStep = sayScreen;
   dc.onopen = async () => {
-    sayScreen();
-    send(`r ${await refreshRate()}`);
-    if (document.hidden) send('p 1');
+    sayScreen(c);
+    own(`r ${await refreshRate()}`);
+    if (document.hidden) own('p 1');
+    // The monitor chosen before, on a connection made again.
+    if (shownScreen >= 0) own(`o ${shownScreen}`);
   };
-  // Nothing sent while the tab can't be seen.
-  document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 1 : 0}`));
   // The computer's sound, beside the picture.
   pc.addTransceiver('audio', { direction: 'recvonly' });
   const tr = pc.addTransceiver('video', { direction: 'recvonly' });
   // H.264 first, since that's what the agent sends.
   const caps = RTCRtpReceiver.getCapabilities('video');
   if (caps && tr.setCodecPreferences) {
-    const h264 = caps.codecs.filter(c => c.mimeType === 'video/H264');
-    const rest = caps.codecs.filter(c => c.mimeType !== 'video/H264');
+    const h264 = caps.codecs.filter(x => x.mimeType === 'video/H264');
+    const rest = caps.codecs.filter(x => x.mimeType !== 'video/H264');
     tr.setCodecPreferences([...h264, ...rest]);
   }
   // Show each frame as soon as it's decoded, with no buffer to smooth it.
   if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = 0;
   if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = 0;
-
-  const media = new MediaStream();
   pc.ontrack = e => {
-    media.addTrack(e.track);
-    video.srcObject = media;
+    c.media.addTrack(e.track);
+    if (conn === c) video.srcObject = c.media;
   };
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(done => {
@@ -1935,41 +1908,144 @@ async function connect() {
     credentials: 'same-origin',
   });
   if (!res.ok) {
+    pc.close();
     // The server says why as JSON; the agent, as text.
     const text = await res.text();
     let why = text;
     try { why = JSON.parse(text).error || text; } catch {}
-    throw new Error(why);
+    const err = new Error(why);
+    // Refused (signed out, gone), not a network that isn't there yet.
+    err.final = res.status >= 400 && res.status < 500;
+    throw err;
   }
   const answer = await res.text();
   await pc.setRemoteDescription({ type: 'answer', sdp: answer });
   const offerSdp = pc.localDescription.sdp;
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
   hello = signIn(dc, code, browserName());
-  // Dropped (another network, a moment without one): connected again by
-  // itself, and the computer, knowing this browser, lets it back in.
+  watch(c);
+  return c;
+}
+
+// A connection that stops: a new one at once, the picture staying up.
+function watch(c) {
   let lostFor = null;
-  pc.onconnectionstatechange = () => {
-    const state = pc.connectionState;
-    if (state === 'connected') {
+  c.pc.onconnectionstatechange = () => {
+    if (conn !== c) return;
+    const state = c.pc.connectionState;
+    if (state === 'connected') clearTimeout(lostFor);
+    // Often back by itself in a moment (a blip); if not, a new one.
+    else if (state === 'disconnected') {
       clearTimeout(lostFor);
-      // Stable a while: its retries start over.
-      setTimeout(() => { if (pc.connectionState === 'connected') retries(0); }, 30000);
-    } else if (state === 'disconnected') {
-      // Often back by itself in a moment; if not, again from the start.
-      clearTimeout(lostFor);
-      lostFor = setTimeout(() => { if (pc.connectionState !== 'connected') reconnectSoon(); }, 3000);
-    } else if (state === 'failed') {
-      reconnectSoon();
-    }
+      lostFor = setTimeout(() => { if (conn === c && c.pc.connectionState !== 'connected') reconnect(); }, 2000);
+    } else if (state === 'failed') reconnect();
   };
-  // The phone moved to another network: this connection's way out is gone.
-  const moved = () => { if (pc.connectionState !== 'closed') reconnectSoon(0); };
-  navigator.connection?.addEventListener?.('change', () => { if (pc.connectionState !== 'connected') moved(); });
-  addEventListener('online', moved);
-  video.addEventListener('playing', () => say(''), { once: true });
+}
+
+// The phone moved to another network (or came back to one): a new
+// connection beside the old, which may still be working, before it stops.
+let networkType = navigator.connection?.type;
+navigator.connection?.addEventListener?.('change', () => {
+  const type = navigator.connection.type;
+  if (type === networkType) return;
+  networkType = type;
+  if (conn) reconnect({ quiet: conn.pc.connectionState === 'connected' });
+});
+addEventListener('online', () => { if (conn) reconnect({ quiet: conn.pc.connectionState === 'connected' }); });
+
+// Connecting again: tried at once, then after a little longer each time,
+// waiting for a network when there's none, for a minute and a half; the
+// old connection keeps showing what it last had meanwhile. Only then is
+// the person asked to (Connect Again).
+let reconnecting = false;
+async function reconnect({ quiet = false, asked = false } = {}) {
+  if (leaving || reconnecting) return;
+  reconnecting = true;
+  const ended = document.getElementById('ended');
+  ended.hidden = true;
+  if (!quiet) say('Reconnecting…');
+  const until = Date.now() + 90000;
+  let wait = 0;
+  for (let attempt = 0; Date.now() < until || asked; attempt++) {
+    asked = false;
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    if (!navigator.onLine) {
+      await new Promise(r => { addEventListener('online', r, { once: true }); setTimeout(r, 5000); });
+      continue;
+    }
+    try {
+      const next = await Promise.race([
+        new Promise((resolve, reject) => { open(resolve).catch(reject); }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 15000)),
+      ]);
+      await takeOver(next);
+      reconnecting = false;
+      return;
+    } catch (e) {
+      if (e.final) { say(''); showEnded(e.message); reconnecting = false; return; }
+      // A quiet try beside a working connection that didn't work: the old
+      // one carries on, and a drop later tries again.
+      if (quiet && conn?.pc.connectionState === 'connected') { reconnecting = false; return; }
+      quiet = false;
+      say('Reconnecting…');
+      wait = Math.min(8000, attempt === 0 ? 500 : wait * 2 || 1000);
+    }
+  }
+  say('');
+  showEnded('The connection dropped and didn’t come back.');
+  reconnecting = false;
+}
+
+// The new connection takes over once it's showing something: its picture
+// in place of the old, which then closes.
+async function takeOver(next) {
+  const started = Date.now();
+  while (Date.now() - started < 4000) {
+    let decoded = 0;
+    (await next.pc.getStats()).forEach(s => {
+      if (s.type === 'inbound-rtp' && s.kind === 'video') decoded = s.framesDecoded || 0;
+    });
+    if (decoded > 0) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const old = conn;
+  conn = next;
+  video.srcObject = next.media;
+  video.play().catch(() => {});
+  old?.pc.close();
+  say('');
+}
+
+function showEnded(why) {
+  document.getElementById('endedTitle').textContent = 'Disconnected';
+  document.getElementById('endedText').textContent = why;
+  document.getElementById('again').textContent = 'Connect Again';
+  document.getElementById('ended').hidden = false;
+}
+
+// Pictures arriving but none shown (a phone's decoder can stop after the
+// picture changes size): a fresh connection, and a fresh decoder with it.
+let stalled = 0;
+let lastDecoded = null;
+setInterval(async () => {
+  const c = conn;
+  if (!c || reconnecting || document.hidden || c.pc.connectionState !== 'connected') return;
+  let now = null;
+  (await c.pc.getStats()).forEach(s => {
+    if (s.type === 'inbound-rtp' && s.kind === 'video') now = { decoded: s.framesDecoded || 0, bytes: s.bytesReceived || 0 };
+  });
+  const was = lastDecoded;
+  lastDecoded = now;
+  if (!now || !was || conn !== c) return;
+  stalled = now.decoded === was.decoded && now.bytes - was.bytes > 60000 ? stalled + 1 : 0;
+  if (stalled >= 3) { stalled = 0; reconnect({ quiet: true }); }
+}, 1000);
+
+// The numbers, once a second, for Performance.
   let prev = null;
   setInterval(async () => {
+    const pc = conn?.pc;
+    if (!pc) return;
     const report = await pc.getStats();
     report.forEach(s => {
       if (s.type !== 'inbound-rtp' || s.kind !== 'video') return;
@@ -1992,6 +2068,13 @@ async function connect() {
           : '');
     });
   }, 1000);
+
+async function connect() {
+  conn = await new Promise((resolve, reject) => {
+    open(c => { if (!conn) resolve(c); }).catch(reject);
+  });
+  video.srcObject = conn.media;
+  video.addEventListener('playing', () => say(''), { once: true });
 }
 
 connect().catch(e => say('Couldn\'t connect: ' + e.message));

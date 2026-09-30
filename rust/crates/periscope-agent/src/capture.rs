@@ -374,7 +374,12 @@ fn locate(monitors: &[Monitor], view: View, x: f64, y: f64) -> Option<(u32, f64,
     match view {
         View::One(i) => {
             let m = monitors.get(i)?;
-            Some((m.node, x * f64::from(m.width), y * f64::from(m.height)))
+            // On it, never a pixel past its edge, which the desktop refuses.
+            Some((
+                m.node,
+                (x * f64::from(m.width)).clamp(0.0, f64::from(m.width) - 1.0),
+                (y * f64::from(m.height)).clamp(0.0, f64::from(m.height) - 1.0),
+            ))
         }
         View::All => {
             let (left, top, right, bottom) = bounds(monitors)?;
