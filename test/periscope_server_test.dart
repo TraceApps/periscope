@@ -26,6 +26,7 @@ import 'package:periscope/l10n/l10n.dart';
 class _Server {
   final List<http.Request> requests = <http.Request>[];
   bool signedOut = false;
+  bool helpedUp = false;
 
   late final MockClient client = MockClient((r) async {
     requests.add(r);
@@ -98,6 +99,21 @@ class _Server {
         return http.Response('v=0 answer', 200);
       case ('POST', '/api/devices/2/connect'):
         return http.Response('{"error":"Laptop is offline."}', 409);
+      case ('POST', '/api/join-links'):
+        expect(jsonDecode(r.body), <String, Object>{'help': true});
+        return http.Response(
+          '{"token":"HELP1-TOKEN","url":"http://srv:8090/help/HELP1-TOKEN","command":"x","expires":0}',
+          200,
+          headers: json,
+        );
+      case ('GET', '/api/join-links/HELP1-TOKEN'):
+        return http.Response(
+          helpedUp
+              ? '{"joined":"Desk","device":1,"online":true}'
+              : '{"joined":null,"device":null,"online":false}',
+          200,
+          headers: json,
+        );
       case ('POST', '/api/logout'):
         return http.Response('{"ok":true}', 200);
     }
@@ -168,6 +184,13 @@ void main() {
     expect(server.deviceFor(desk)?.fingerprint, 'AB:CD');
 
     expect(await server.connect(1, 'v=0 offer', 'Pixel'), 'v=0 answer');
+
+    // Helping someone: a link, then their computer once it's up.
+    final link = await server.makeHelpLink();
+    expect(link.url, 'http://srv:8090/help/HELP1-TOKEN');
+    expect(await server.helped(link), isNull);
+    fake.helpedUp = true;
+    expect((await server.helped(link))?.id, 'server:1');
     await expectLater(
       server.connect(2, 'v=0 offer', 'Pixel'),
       throwsA(

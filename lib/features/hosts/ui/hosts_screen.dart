@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../server/help_someone.dart';
 import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
@@ -1033,6 +1034,15 @@ class _HostsScreenState extends State<HostsScreen> {
                                         icon: section.fromServer
                                             ? Icons.dns_outlined
                                             : null,
+                                        onHelp:
+                                            section.fromServer && server != null
+                                            ? () => unawaited(
+                                                showHelpSomeone(
+                                                  context,
+                                                  server,
+                                                ),
+                                              )
+                                            : null,
                                         onDrop: draggable && !section.fromServer
                                             ? (host) => _dropInGroup(
                                                 host,
@@ -1928,6 +1938,7 @@ class _GroupHeader extends StatelessWidget {
     this.onUngroup,
     this.onDrop,
     this.icon,
+    this.onHelp,
   });
 
   final String name;
@@ -1935,6 +1946,9 @@ class _GroupHeader extends StatelessWidget {
 
   /// Before the name: the Periscope Server's section has its own.
   final IconData? icon;
+
+  /// The Periscope Server's section: helping someone from it.
+  final VoidCallback? onHelp;
 
   /// A host dropped here moves into this group; null where hosts don't
   /// drag (a phone).
@@ -2035,6 +2049,17 @@ class _GroupHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: Tk.s3),
                 Expanded(child: Divider(color: c.border, height: 1)),
+                if (onHelp != null)
+                  IconButton(
+                    tooltip: l.serverHelpSomeone,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.support_agent_rounded,
+                      size: 18,
+                      color: c.textSecondary,
+                    ),
+                    onPressed: onHelp,
+                  ),
                 if (onRename != null)
                   PopupMenuButton<VoidCallback>(
                     tooltip: l.commonMore,

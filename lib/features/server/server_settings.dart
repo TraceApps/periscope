@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
+import 'help_someone.dart';
 import 'periscope_server.dart';
 
 /// Settings > Periscope Server: signing in to one, and who's signed in.
@@ -105,6 +106,12 @@ class _SignedIn extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: () => unawaited(server.refresh()),
           ),
+        ),
+        SettingsLink(
+          icon: Icons.support_agent_rounded,
+          title: l.serverHelpSomeone,
+          subtitle: l.serverHelpSomeoneBody,
+          onTap: () => unawaited(showHelpSomeone(context, server)),
         ),
         SettingsLink(
           icon: Icons.admin_panel_settings_outlined,

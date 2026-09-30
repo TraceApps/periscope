@@ -4026,4 +4026,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String serverOffline(String name) {
     return '$name is offline.';
   }
+
+  @override
+  String get serverHelpSession => 'Help session';
+
+  @override
+  String get serverHelpSomeone => 'Help Someone';
+
+  @override
+  String get serverHelpSomeoneBody =>
+      'A link for someone who isn\'t on your server';
+
+  @override
+  String get helpTitle => 'Help Someone';
+
+  @override
+  String get helpIntro =>
+      'For someone who isn\'t on your server, like a friend or a relative. They run one command from a link you send, allow you in when their computer asks, and it\'s over when they close it. Nothing is installed.';
+
+  @override
+  String get helpMakeLink => 'Make Help Link';
+
+  @override
+  String get helpSendBody =>
+      'Send them this link. It works once, within the hour.';
+
+  @override
+  String get helpWaiting => 'Waiting for them to run it…';
+
+  @override
+  String get helpShare => 'Share';
+
+  @override
+  String get helpCopy => 'Copy';
+
+  @override
+  String get helpCopied => 'Help link copied';
+
+  @override
+  String get helpClose => 'Close';
+
+  @override
+  String get helpLater => 'Later';
+
+  @override
+  String helpReadyTitle(String name) {
+    return '$name Is Ready';
+  }
+
+  @override
+  String helpReadyBody(String name) {
+    return '$name is waiting for you. When you connect, their computer asks them to allow you. It\'s in your list until they close it.';
+  }
+
+  @override
+  String get helpShareSubject => 'Help with your computer';
+
+  @override
+  String helpShareText(String url) {
+    return 'Open this on the computer you need help with, and follow the steps: $url';
+  }
 }

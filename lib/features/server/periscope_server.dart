@@ -22,6 +22,7 @@ class ServerDevice {
     required this.online,
     required this.about,
     this.viewer,
+    this.temporary = false,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -33,6 +34,7 @@ class ServerDevice {
     online: j['online'] == true,
     viewer: j['viewer'] as String?,
     about: (j['about'] as Map?)?.cast<String, Object?>() ?? const {},
+    temporary: j['temporary'] == true,
   );
 
   final int id;
@@ -49,6 +51,18 @@ class ServerDevice {
 
   /// What it said it is (the agent's About): system, desktop, graphics.
   final Map<String, Object?> about;
+
+  /// A help session's computer, gone when they close it.
+  final bool temporary;
+}
+
+/// A help link: for someone to run, to be helped (see
+/// [PeriscopeServer.makeHelpLink]).
+@immutable
+class HelpLink {
+  const HelpLink({required this.token, required this.url});
+  final String token;
+  final String url;
 }
 
 /// Something the server said no to, in words for a person.
@@ -310,6 +324,45 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     return r.body;
   }
 
+  /// A help link, for someone who isn't on the server: they run the one
+  /// command it shows, and their computer is listed until they close it.
+  Future<HelpLink> makeHelpLink() async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.post(
+        Uri.parse('$base/api/join-links'),
+        headers: <String, String>{..._auth, 'Content-Type': 'application/json'},
+        body: jsonEncode(<String, Object>{'help': true}),
+      ),
+    );
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    final body = jsonDecode(r.body) as Map;
+    return HelpLink(token: body['token'] as String, url: body['url'] as String);
+  }
+
+  /// The computer a help link brought, once it's up: its host, for
+  /// connecting; null while they haven't run it yet.
+  Future<Host?> helped(HelpLink link) async {
+    final base = url;
+    if (base == null) return null;
+    final r = await _send(
+      () => _client.get(
+        Uri.parse('$base/api/join-links/${link.token}'),
+        headers: _auth,
+      ),
+    );
+    if (r.statusCode != 200) return null;
+    final body = jsonDecode(r.body) as Map;
+    if (body['online'] != true || body['device'] is! num) return null;
+    await refresh();
+    final id = '$hostPrefix${(body['device'] as num).toInt()}';
+    for (final h in hosts) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+
   /// The server's computer a host stands for, if it is one.
   ServerDevice? deviceFor(Host host) {
     final id = int.tryParse(host.id.substring(hostPrefix.length));
@@ -348,7 +401,13 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
                   source: OsSource.agent,
                   checked: DateTime.now(),
                 ),
-          notes: d.viewer == null ? null : tr.serverInUseBy(d.viewer!),
+          notes: switch ((d.temporary, d.viewer)) {
+            (true, null) => tr.serverHelpSession,
+            (true, final v?) =>
+              '${tr.serverHelpSession} · ${tr.serverInUseBy(v)}',
+            (false, final v?) => tr.serverInUseBy(v),
+            (false, null) => null,
+          },
         ),
     ];
   }

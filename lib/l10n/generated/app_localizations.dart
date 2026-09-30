@@ -6777,6 +6777,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is offline.'**
   String serverOffline(String name);
+
+  /// No description provided for @serverHelpSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Help session'**
+  String get serverHelpSession;
+
+  /// No description provided for @serverHelpSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Help Someone'**
+  String get serverHelpSomeone;
+
+  /// No description provided for @serverHelpSomeoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A link for someone who isn\'t on your server'**
+  String get serverHelpSomeoneBody;
+
+  /// No description provided for @helpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help Someone'**
+  String get helpTitle;
+
+  /// No description provided for @helpIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'For someone who isn\'t on your server, like a friend or a relative. They run one command from a link you send, allow you in when their computer asks, and it\'s over when they close it. Nothing is installed.'**
+  String get helpIntro;
+
+  /// No description provided for @helpMakeLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Help Link'**
+  String get helpMakeLink;
+
+  /// No description provided for @helpSendBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Send them this link. It works once, within the hour.'**
+  String get helpSendBody;
+
+  /// No description provided for @helpWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for them to run it…'**
+  String get helpWaiting;
+
+  /// No description provided for @helpShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get helpShare;
+
+  /// No description provided for @helpCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get helpCopy;
+
+  /// No description provided for @helpCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Help link copied'**
+  String get helpCopied;
+
+  /// No description provided for @helpClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get helpClose;
+
+  /// No description provided for @helpLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get helpLater;
+
+  /// No description provided for @helpReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} Is Ready'**
+  String helpReadyTitle(String name);
+
+  /// No description provided for @helpReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is waiting for you. When you connect, their computer asks them to allow you. It\'s in your list until they close it.'**
+  String helpReadyBody(String name);
+
+  /// No description provided for @helpShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Help with your computer'**
+  String get helpShareSubject;
+
+  /// No description provided for @helpShareText.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this on the computer you need help with, and follow the steps: {url}'**
+  String helpShareText(String url);
 }
 
 class _AppLocalizationsDelegate
