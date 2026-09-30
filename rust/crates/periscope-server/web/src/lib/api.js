@@ -11,6 +11,7 @@ export async function api(method, path, body) {
   if (!res.ok) {
     const error = new Error(data.error || `The server answered ${res.status}.`);
     error.status = res.status;
+    error.data = data;
     throw error;
   }
   return data;

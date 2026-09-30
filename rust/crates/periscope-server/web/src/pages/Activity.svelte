@@ -11,7 +11,8 @@
       label: 'Connections',
       kinds: ['connect', 'connect_failed', 'session_start', 'session_end', 'help_link_made', 'help_started', 'help_ended'],
     },
-    { key: 'sign-ins', label: 'Sign-Ins', kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset'] },
+    { key: 'sign-ins', label: 'Sign-Ins', kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset',
+      'two_step_on', 'two_step_off', 'two_step_reset', 'recovery_codes'] },
     {
       key: 'computers',
       label: 'Computers',
@@ -84,9 +85,21 @@
       case 'session_end':
         return { icon: 'activity', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
       case 'sign_in':
-        return { icon: 'user', text: `${who} signed in${d.app ? ' from the app' : ''}` };
+        return {
+          icon: 'user',
+          warn: !!d.recovery_code,
+          text: `${who} signed in${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}`,
+        };
       case 'sign_in_failed':
-        return { icon: 'key', warn: true, text: `Wrong password for “${d.username}”` };
+        return { icon: 'key', warn: true, text: d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”` };
+      case 'two_step_on':
+        return { icon: 'key', text: `${who} turned on two-step verification` };
+      case 'two_step_off':
+        return { icon: 'key', warn: true, text: `${who} turned off two-step verification` };
+      case 'two_step_reset':
+        return { icon: 'key', warn: true, text: `${who} turned off two-step verification for ${d.for}` };
+      case 'recovery_codes':
+        return { icon: 'key', text: `${who} made new recovery codes` };
       case 'sign_out':
         return { icon: 'logout', text: `${who} signed out` };
       case 'password_changed':

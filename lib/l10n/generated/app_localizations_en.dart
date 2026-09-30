@@ -4013,6 +4013,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverSignInTitle => 'Sign In to a Server';
 
   @override
+  String get serverTwoStepTitle => 'Two-Step Verification';
+
+  @override
+  String get serverTwoStepBody =>
+      'Enter the 6-digit code from your authenticator app.';
+
+  @override
+  String get serverTwoStepRecoveryBody =>
+      'Enter one of the recovery codes you kept when you turned this on. Each works once.';
+
+  @override
+  String get serverTwoStepCode => 'Code';
+
+  @override
+  String get serverRecoveryCode => 'Recovery Code';
+
+  @override
+  String get serverUseRecoveryCode => 'Use a Recovery Code';
+
+  @override
+  String get serverUseAuthenticator => 'Use the Authenticator App';
+
+  @override
+  String get serverVerify => 'Verify';
+
+  @override
   String get serverSignInBody =>
       'Your Periscope Server\'s address, and your account there.';
 

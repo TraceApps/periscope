@@ -38,6 +38,7 @@ mod guard;
 mod people;
 mod relay;
 mod settings;
+mod two_step;
 mod web;
 
 use std::collections::HashMap;
@@ -78,6 +79,8 @@ pub struct App {
     /// Until there's an admin, the code that makes one: in the server's
     /// log, so only whoever runs the server can (auth::setup).
     pub setup_code: Mutex<Option<String>>,
+    /// Two-step verification being set up (two_step.rs).
+    pub two_step: two_step::Pending,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -114,6 +117,7 @@ async fn main() -> Result<()> {
         builds: deploy::Builds::default(),
         limits: guard::Limits::default(),
         setup_code: Mutex::default(),
+        two_step: two_step::Pending::default(),
     });
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
     if users == 0 {
@@ -139,6 +143,11 @@ async fn main() -> Result<()> {
         .route("/invite/{token}", get(people::link_info).post(people::accept))
         .route("/me/name", axum::routing::put(people::rename_me))
         .route("/me/password", axum::routing::put(people::change_password))
+        .route("/me/two-step", post(two_step::start))
+        .route("/me/two-step/confirm", post(two_step::confirm))
+        .route("/me/two-step/off", post(two_step::turn_off))
+        .route("/me/two-step/recovery-codes", post(two_step::recovery_codes))
+        .route("/people/{id}/two-step", axum::routing::delete(two_step::reset))
         .route("/activity", get(activity::list))
         .route("/deploy", get(deploy::overview))
         .route("/deploy/keys", post(deploy::new_key))

@@ -67,8 +67,12 @@ class HelpLink {
 
 /// Something the server said no to, in words for a person.
 class ServerException implements Exception {
-  const ServerException(this.message);
+  const ServerException(this.message, {this.twoStep = false});
   final String message;
+
+  /// The password was right, and the account has two-step verification
+  /// on: sign in again with the code from its authenticator app.
+  final bool twoStep;
 
   @override
   String toString() => message;
@@ -161,6 +165,15 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     return tr.serverAnswered(r.statusCode);
   }
 
+  bool _asksTwoStep(http.Response r) {
+    try {
+      final body = jsonDecode(r.body);
+      return body is Map && body['two_step'] == true;
+    } on FormatException {
+      return false;
+    }
+  }
+
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
       return await request().timeout(const Duration(seconds: 20));
@@ -171,9 +184,15 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Signs in to the server at [address]; throws [ServerException] with
-  /// why not.
-  Future<void> signIn(String address, String user, String password) async {
+  /// Signs in to the server at [address], with the authenticator app's
+  /// [code] (or a recovery code) when the account has two-step
+  /// verification on; throws [ServerException] with why not.
+  Future<void> signIn(
+    String address,
+    String user,
+    String password, {
+    String? code,
+  }) async {
     final base = normalize(address);
     final uri = Uri.tryParse('$base/api/login');
     if (uri == null || uri.host.isEmpty) {
@@ -187,10 +206,14 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
           'username': user.trim(),
           'password': password,
           'app': true,
+          if (code != null) 'code': code.trim(),
         }),
       ),
     );
     if (r.statusCode == 404) throw ServerException(tr.serverNotPeriscope);
+    if (r.statusCode == 401 && _asksTwoStep(r)) {
+      throw ServerException(_why(r), twoStep: true);
+    }
     if (r.statusCode != 200) throw ServerException(_why(r));
     final Object? body;
     try {

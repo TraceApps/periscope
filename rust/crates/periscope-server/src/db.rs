@@ -98,6 +98,14 @@ const STEPS: &[&str] = &[
     // 8: sessions kept as their tokens' hashes (auth.rs), so a copy of the
     // database signs nobody in; the ones kept as they were end.
     "DELETE FROM sessions;",
+    // 9: two-step verification (two_step.rs): the authenticator's secret,
+    // the last code's step (none used twice), and recovery codes, hashed.
+    "ALTER TABLE users ADD COLUMN totp_secret TEXT;
+    ALTER TABLE users ADD COLUMN totp_step INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE recovery_codes (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        code TEXT NOT NULL
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

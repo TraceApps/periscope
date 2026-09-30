@@ -158,14 +158,21 @@ class _SignInDialogState extends State<_SignInDialog> {
     text: widget.server.settings.serverUsername ?? '',
   );
   final TextEditingController _password = TextEditingController();
+  final TextEditingController _code = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  /// The password was right and the account has two-step verification on:
+  /// its code is asked for, from the authenticator app or a recovery code.
+  bool _asking = false;
+  bool _recovery = false;
 
   @override
   void initState() {
     super.initState();
     // Sign In waits for all three.
     _password.addListener(() => setState(() {}));
+    _code.addListener(() => setState(() {}));
   }
 
   @override
@@ -173,13 +180,15 @@ class _SignInDialogState extends State<_SignInDialog> {
     _address.dispose();
     _user.dispose();
     _password.dispose();
+    _code.dispose();
     super.dispose();
   }
 
   bool get _ready =>
       _address.text.trim().isNotEmpty &&
       _user.text.trim().isNotEmpty &&
-      _password.text.isNotEmpty;
+      _password.text.isNotEmpty &&
+      (!_asking || _code.text.trim().isNotEmpty);
 
   Future<void> _submit() async {
     if (!_ready || _busy) return;
@@ -188,23 +197,72 @@ class _SignInDialogState extends State<_SignInDialog> {
       _error = null;
     });
     try {
-      await widget.server.signIn(_address.text, _user.text, _password.text);
+      await widget.server.signIn(
+        _address.text,
+        _user.text,
+        _password.text,
+        code: _asking ? _code.text : null,
+      );
       if (mounted) Navigator.of(context).pop(true);
     } on ServerException catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = e.message;
+          // Asked for the first time: no error yet, just the question.
+          _error = e.twoStep && !_asking ? null : e.message;
+          if (e.twoStep) {
+            _asking = true;
+            _code.clear();
+          }
         });
       }
     }
   }
 
+  List<Widget> _codeStep(AppLocalizations l) => <Widget>[
+    Text(_recovery ? l.serverTwoStepRecoveryBody : l.serverTwoStepBody),
+    const SizedBox(height: Tk.s4),
+    TextField(
+      key: ValueKey<bool>(_recovery),
+      controller: _code,
+      autofocus: true,
+      autocorrect: false,
+      enabled: !_busy,
+      keyboardType: _recovery ? TextInputType.text : TextInputType.number,
+      textCapitalization: _recovery
+          ? TextCapitalization.characters
+          : TextCapitalization.none,
+      autofillHints: _recovery
+          ? null
+          : const <String>[AutofillHints.oneTimeCode],
+      decoration: InputDecoration(
+        labelText: _recovery ? l.serverRecoveryCode : l.serverTwoStepCode,
+        hintText: _recovery ? 'XXXXX-XXXXX' : '123456',
+      ),
+      onSubmitted: (_) => unawaited(_submit()),
+    ),
+    Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                _recovery = !_recovery;
+                _code.clear();
+                _error = null;
+              }),
+        child: Text(
+          _recovery ? l.serverUseAuthenticator : l.serverUseRecoveryCode,
+        ),
+      ),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AlertDialog(
-      title: Text(l.serverSignInTitle),
+      title: Text(_asking ? l.serverTwoStepTitle : l.serverSignInTitle),
       content: SizedBox(
         width: 400,
         child: AutofillGroup(
@@ -212,36 +270,40 @@ class _SignInDialogState extends State<_SignInDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text(l.serverSignInBody),
-              const SizedBox(height: Tk.s4),
-              TextField(
-                controller: _address,
-                autofocus: _address.text.isEmpty,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                enabled: !_busy,
-                decoration: InputDecoration(
-                  labelText: l.serverAddress,
-                  hintText: 'remote.example.com',
+              if (_asking)
+                ..._codeStep(l)
+              else ...<Widget>[
+                Text(l.serverSignInBody),
+                const SizedBox(height: Tk.s4),
+                TextField(
+                  controller: _address,
+                  autofocus: _address.text.isEmpty,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  enabled: !_busy,
+                  decoration: InputDecoration(
+                    labelText: l.serverAddress,
+                    hintText: 'remote.example.com',
+                  ),
+                  onChanged: (_) => setState(() {}),
                 ),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: Tk.s3),
-              TextField(
-                controller: _user,
-                autofocus: _address.text.isNotEmpty && _user.text.isEmpty,
-                autocorrect: false,
-                enabled: !_busy,
-                autofillHints: const <String>[AutofillHints.username],
-                decoration: InputDecoration(labelText: l.serverUsername),
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: Tk.s3),
-              PasswordField(
-                controller: _password,
-                autofocus: _address.text.isNotEmpty && _user.text.isNotEmpty,
-                onSubmitted: (_) => unawaited(_submit()),
-              ),
+                const SizedBox(height: Tk.s3),
+                TextField(
+                  controller: _user,
+                  autofocus: _address.text.isNotEmpty && _user.text.isEmpty,
+                  autocorrect: false,
+                  enabled: !_busy,
+                  autofillHints: const <String>[AutofillHints.username],
+                  decoration: InputDecoration(labelText: l.serverUsername),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: Tk.s3),
+                PasswordField(
+                  controller: _password,
+                  autofocus: _address.text.isNotEmpty && _user.text.isNotEmpty,
+                  onSubmitted: (_) => unawaited(_submit()),
+                ),
+              ],
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
                 Text(
@@ -255,8 +317,16 @@ class _SignInDialogState extends State<_SignInDialog> {
       ),
       actions: <Widget>[
         TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(l.commonCancel),
+          onPressed: _busy
+              ? null
+              : _asking
+              ? () => setState(() {
+                  _asking = false;
+                  _recovery = false;
+                  _error = null;
+                })
+              : () => Navigator.of(context).pop(false),
+          child: Text(_asking ? l.commonBack : l.commonCancel),
         ),
         FilledButton(
           onPressed: _ready && !_busy ? () => unawaited(_submit()) : null,
@@ -265,7 +335,7 @@ class _SignInDialogState extends State<_SignInDialog> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(l.serverSignIn),
+              : Text(_asking ? l.serverVerify : l.serverSignIn),
         ),
       ],
     );

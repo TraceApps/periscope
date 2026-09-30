@@ -15,6 +15,8 @@
   let role = $state('member');
   let made = $state(null);
   let resetFor = $state(null);
+  // Two-step verification being turned off for someone locked out.
+  let unlocking = $state(null);
   let resetLink = $state(null);
   let removing = $state(null);
   let busy = $state(false);
@@ -82,6 +84,12 @@
     resetLink = await api('POST', `/people/${p.id}/reset`);
   });
 
+  const turnOffTwoStep = (p, close) => act(async () => {
+    await api('DELETE', `/people/${p.id}/two-step`);
+    close();
+    await load();
+  });
+
   const remove = (p, close) => act(async () => {
     await api('DELETE', `/people/${p.id}`);
     close();
@@ -129,7 +137,7 @@
         <div class="person" role="cell">
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <div class="stack">
-            <span class="name">{p.name}{#if p.you}<span class="you">You</span>{/if}</span>
+            <span class="name">{p.name}{#if p.you}<span class="you">You</span>{/if}{#if p.two_step}<span class="you" title="Two-step verification is on">2-Step</span>{/if}</span>
             <span class="sub">{p.username}</span>
           </div>
         </div>
@@ -147,6 +155,11 @@
         <div class="actions" role="cell">
           <button class="icon" type="button" title="Reset password" aria-label="Reset password for {p.name}"
             disabled={busy} onclick={() => makeReset(p)}><Icon name="key" size={18} /></button>
+          {#if p.two_step && !p.you}
+            <button class="icon" type="button" title="Turn off two-step verification"
+              aria-label="Turn off two-step verification for {p.name}" disabled={busy}
+              onclick={() => (unlocking = p)}><Icon name="shield-off" size={18} /></button>
+          {/if}
           {#if !p.you}
             <button class="icon danger" type="button" title="Remove" aria-label="Remove {p.name}"
               onclick={() => (removing = p)}><Icon name="trash" size={18} /></button>
@@ -206,6 +219,21 @@
   </Modal>
 {/if}
 
+{#if unlocking}
+  <Modal title="Turn Off Two-Step Verification for {unlocking.name}?" onClose={() => (unlocking = null)}>
+    {#snippet children()}
+      <p class="muted">
+        For someone who can't sign in: their phone lost, say, with their recovery codes. Their password alone signs
+        them in again until they turn it back on.
+      </p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => turnOffTwoStep(unlocking, close)}>Turn Off</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if removing}
   <Modal title="Remove {removing.name}?" onClose={() => (removing = null)}>
     {#snippet children()}
@@ -233,7 +261,7 @@
   .invite { display: grid; grid-template-columns: 220px 1fr auto; gap: 16px; align-items: end; }
   .inline-copy :global(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 2.4fr 1.2fr 1fr 1fr 110px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 2.4fr 1.2fr 1fr 1fr 150px; align-items: center; gap: 16px;
     min-height: 72px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }

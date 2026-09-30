@@ -6754,6 +6754,54 @@ abstract class AppLocalizations {
   /// **'Sign In to a Server'**
   String get serverSignInTitle;
 
+  /// No description provided for @serverTwoStepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-Step Verification'**
+  String get serverTwoStepTitle;
+
+  /// No description provided for @serverTwoStepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code from your authenticator app.'**
+  String get serverTwoStepBody;
+
+  /// No description provided for @serverTwoStepRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one of the recovery codes you kept when you turned this on. Each works once.'**
+  String get serverTwoStepRecoveryBody;
+
+  /// No description provided for @serverTwoStepCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get serverTwoStepCode;
+
+  /// No description provided for @serverRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery Code'**
+  String get serverRecoveryCode;
+
+  /// No description provided for @serverUseRecoveryCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Recovery Code'**
+  String get serverUseRecoveryCode;
+
+  /// No description provided for @serverUseAuthenticator.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the Authenticator App'**
+  String get serverUseAuthenticator;
+
+  /// No description provided for @serverVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get serverVerify;
+
   /// No description provided for @serverSignInBody.
   ///
   /// In en, this message translates to:

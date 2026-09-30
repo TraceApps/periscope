@@ -4097,11 +4097,14 @@ dependencies = [
  "axum",
  "futures-util",
  "getrandom 0.2.17",
+ "hmac 0.12.1",
+ "qrcode",
  "rand_core 0.6.4",
  "rusqlite",
  "rust-embed",
  "serde",
  "serde_json",
+ "sha1 0.10.7",
  "sha2 0.10.9",
  "socket2",
  "tokio",
@@ -4529,6 +4532,12 @@ checksum = "b9b82aa3fef8a980075775b8c46f874823b5b4a15de327d2dbb3b6fd818480ba"
 dependencies = [
  "bytemuck",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
 
 [[package]]
 name = "quick-xml"

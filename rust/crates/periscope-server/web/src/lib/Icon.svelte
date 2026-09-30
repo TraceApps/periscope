@@ -21,6 +21,8 @@
     <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
   {:else if name === 'logout'}
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5M5 12h11" />
+  {:else if name === 'shield-off'}
+    <path d="M12 3l7 3v5.5c0 4.2-2.9 8-7 9.5-4.1-1.5-7-5.3-7-9.5V6l7-3z" /><path d="M4 4l16 16" />
   {:else if name === 'close'}
     <path d="M6 6l12 12M18 6L6 18" />
   {:else if name === 'check'}

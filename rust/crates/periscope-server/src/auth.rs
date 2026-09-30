@@ -19,7 +19,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
@@ -63,6 +63,8 @@ pub struct User {
     pub name: String,
     pub username: String,
     pub role: String,
+    /// Two-step verification is on for them.
+    pub two_step: bool,
 }
 
 impl User {
@@ -156,7 +158,7 @@ impl FromRequestParts<Arc<App>> for User {
         let db = app.db.lock().unwrap();
         let user = db
             .query_row(
-                "SELECT u.id, u.name, u.username, u.role FROM sessions s
+                "SELECT u.id, u.name, u.username, u.role, u.totp_secret IS NOT NULL FROM sessions s
                  JOIN users u ON u.id = s.user_id WHERE s.token = ?1 AND s.expires > ?2",
                 params![token, now()],
                 |r| {
@@ -165,6 +167,7 @@ impl FromRequestParts<Arc<App>> for User {
                         name: r.get(1)?,
                         username: r.get(2)?,
                         role: r.get(3)?,
+                        two_step: r.get(4)?,
                     })
                 },
             )
@@ -305,6 +308,10 @@ pub struct Login {
     /// token, which it sends as `Authorization: Bearer`, not as a cookie.
     #[serde(default)]
     app: bool,
+    /// With two-step verification on: the authenticator's code, or a
+    /// recovery code. Asked for once the password is right.
+    #[serde(default)]
+    code: Option<String>,
 }
 
 pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Login>) -> ApiResult<Response> {
@@ -341,14 +348,31 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             false
         }
     };
-    let Some((id, _, name)) = found.filter(|_| ok) else {
+    // The password's right: the second step, when it's on.
+    let second = match &found {
+        Some((id, _, _)) if ok => Some(crate::two_step::sign_in(&app.db.lock().unwrap(), *id, l.code.as_deref())?),
+        _ => None,
+    };
+    if matches!(second, Some(crate::two_step::Second::Needed)) {
+        return Ok((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({ "error": "Enter the code from your authenticator app.", "two_step": true })),
+        )
+            .into_response());
+    }
+    let wrong_code = matches!(second, Some(crate::two_step::Second::Wrong));
+    let recovery = matches!(second, Some(crate::two_step::Second::Passed { recovery: true }));
+    let Some((id, _, name)) = found.filter(|_| ok && !wrong_code) else {
         app.limits.failed(&ip, Guess::SignIn);
         activity::record(
             &app.db.lock().unwrap(),
             Actor::Nobody,
             "sign_in_failed",
             None,
-            json!({ "username": l.username.trim().chars().take(60).collect::<String>() }),
+            json!({
+                "username": l.username.trim().chars().take(60).collect::<String>(),
+                "code": wrong_code,
+            }),
             &ip,
         );
         let mut failures = app.failures.lock().unwrap();
@@ -357,6 +381,13 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             *entry = (0, Instant::now());
         }
         entry.0 += 1;
+        if wrong_code {
+            return Ok((
+                StatusCode::UNAUTHORIZED,
+                Json(json!({ "error": "That code isn't right. Try the newest one.", "two_step": true })),
+            )
+                .into_response());
+        }
         return Err(ApiError::new(
             StatusCode::UNAUTHORIZED,
             "That username and password don't match.",
@@ -369,7 +400,7 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
         Actor::Named(id, &name),
         "sign_in",
         None,
-        json!({ "app": l.app }),
+        if recovery { json!({ "app": l.app, "recovery_code": true }) } else { json!({ "app": l.app }) },
         &ip,
     );
     if l.app {
@@ -397,8 +428,12 @@ pub async fn logout(
     Ok(([(header::SET_COOKIE, session_cookie(&app, "", 0))], Json(json!({ "ok": true }))).into_response())
 }
 
-pub async fn me(user: User) -> Json<User> {
-    Json(user)
+pub async fn me(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let mut v = serde_json::to_value(&user)?;
+    if user.two_step {
+        v["recovery_codes_left"] = json!(crate::two_step::codes_left(&app.db.lock().unwrap(), user.id));
+    }
+    Ok(Json(v))
 }
 
 #[cfg(test)]

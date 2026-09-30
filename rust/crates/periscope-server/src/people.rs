@@ -67,6 +67,8 @@ struct Person {
     /// Computers they own.
     computers: i64,
     you: bool,
+    /// Two-step verification is on for them.
+    two_step: bool,
 }
 
 /// Everyone, and the invites still waiting (admins).
@@ -77,7 +79,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
     let people = db
         .prepare(
             "SELECT u.id, u.name, u.username, u.role, u.created, u.last_active,
-                (SELECT COUNT(*) FROM devices d WHERE d.owner_id = u.id)
+                (SELECT COUNT(*) FROM devices d WHERE d.owner_id = u.id), u.totp_secret IS NOT NULL
              FROM users u ORDER BY u.name COLLATE NOCASE",
         )?
         .query_map([], |r| {
@@ -91,6 +93,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
                 last_active: r.get(5)?,
                 computers: r.get(6)?,
                 you: id == user.id,
+                two_step: r.get(7)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

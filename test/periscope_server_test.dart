@@ -28,6 +28,9 @@ class _Server {
   bool signedOut = false;
   bool helpedUp = false;
 
+  /// The account has two-step verification on: this code, as well.
+  String? twoStep;
+
   late final MockClient client = MockClient((r) async {
     requests.add(r);
     final json = <String, String>{'content-type': 'application/json'};
@@ -42,6 +45,18 @@ class _Server {
           );
         }
         expect(body['app'], isTrue);
+        if (twoStep != null && body['code'] != twoStep) {
+          return http.Response(
+            jsonEncode(<String, Object>{
+              'error': body['code'] == null
+                  ? 'Enter the code from your authenticator app.'
+                  : "That code isn't right. Try the newest one.",
+              'two_step': true,
+            }),
+            401,
+            headers: json,
+          );
+        }
         return http.Response('{"ok":true,"token":"t0k3n"}', 200, headers: json);
       case ('GET', '/api/setup'):
         return http.Response(
@@ -212,6 +227,45 @@ void main() {
     expect(server.signedIn, isFalse);
     expect(settings.serverUrl, isNull);
     expect(await Vault().secret('server.token'), isNull);
+  });
+
+  test('asks for the two-step code once the password is right', () async {
+    final (server, fake, _) = await make();
+    fake.twoStep = '123456';
+    await expectLater(
+      server.signIn('http://srv:8090', 'jay', 'correct horse battery'),
+      throwsA(isA<ServerException>().having((e) => e.twoStep, 'twoStep', true)),
+    );
+    // A wrong password says nothing of it.
+    await expectLater(
+      server.signIn('http://srv:8090', 'jay', 'wrong'),
+      throwsA(
+        isA<ServerException>().having((e) => e.twoStep, 'twoStep', false),
+      ),
+    );
+    await expectLater(
+      server.signIn(
+        'http://srv:8090',
+        'jay',
+        'correct horse battery',
+        code: '000000',
+      ),
+      throwsA(
+        isA<ServerException>().having(
+          (e) => e.message,
+          'message',
+          "That code isn't right. Try the newest one.",
+        ),
+      ),
+    );
+    expect(server.signedIn, isFalse);
+    await server.signIn(
+      'http://srv:8090',
+      'jay',
+      'correct horse battery',
+      code: ' 123456 ',
+    );
+    expect(server.signedIn, isTrue);
   });
 
   testWidgets('Settings signs in and shows the account', (tester) async {
