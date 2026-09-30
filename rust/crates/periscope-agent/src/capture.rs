@@ -1037,14 +1037,44 @@ pub fn pattern(fps: u32) -> Result<Capture> {
     let (width, height) = (1920u32, 1080u32);
     let latest = Arc::new(Latest::default());
     latest.rate.store(fps, Ordering::Relaxed);
-    let monitors = Arc::new(vec![Monitor {
+    let mut list = vec![Monitor {
         node: 0,
         x: 0,
         y: 0,
         width,
         height,
         latest: latest.clone(),
-    }]);
+    }];
+    // AGENT_PATTERN_MONITORS=2: a second monitor to its right that is still,
+    // as an idle real one: one picture when the stream starts, then none.
+    if std::env::var("AGENT_PATTERN_MONITORS").is_ok_and(|n| n == "2") {
+        let still = Arc::new(Latest::default());
+        let (w, h) = (1280u32, 720u32);
+        let mut data = vec![0u8; (w * h * 4) as usize];
+        for (i, px) in data.chunks_exact_mut(4).enumerate() {
+            let (x, y) = (i as u32 % w, i as u32 / w);
+            // Blue, with a white frame, so it's plain when it's missing.
+            let edge = x < 12 || y < 12 || x >= w - 12 || y >= h - 12;
+            px.copy_from_slice(if edge { &[0xff, 0xff, 0xff, 0xff] } else { &[0xc0, 0x60, 0x20, 0xff] });
+        }
+        still.put(Frame {
+            data,
+            width: w,
+            height: h,
+            stride: (w * 4) as i32,
+            captured: Instant::now(),
+            gpu: None,
+        });
+        list.push(Monitor {
+            node: 1,
+            x: width as i32,
+            y: 0,
+            width: w,
+            height: h,
+            latest: still,
+        });
+    }
+    let monitors = Arc::new(list);
     std::thread::Builder::new()
         .name("pattern".into())
         .spawn(move || {
