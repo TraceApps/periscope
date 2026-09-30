@@ -24,22 +24,33 @@ pub fn name(db: &Connection) -> Option<String> {
         .flatten()
 }
 
+/// Whether new passwords must be hard to guess (Security, below), or only
+/// at least 10 characters.
+pub fn strong_passwords(db: &Connection) -> bool {
+    db.query_row("SELECT value FROM settings WHERE key = 'password_policy'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .is_some_and(|v| v == "strong")
+}
+
 pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
     }
-    let (name, people, devices) = {
+    let (name, strong, people, devices) = {
         let db = app.db.lock().unwrap();
         let count = |table: &str| -> rusqlite::Result<i64> {
             db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
         };
-        (name(&db), count("users")?, count("devices")?)
+        (name(&db), strong_passwords(&db), count("users")?, count("devices")?)
     };
     let data_size = std::fs::read_dir(&app.data_dir)
         .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum::<u64>())
         .unwrap_or(0);
     Ok(Json(json!({
         "name": name,
+        "password_policy": if strong { "strong" } else { "standard" },
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -57,7 +68,8 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
 
 #[derive(Deserialize)]
 pub struct Change {
-    name: String,
+    name: Option<String>,
+    password_policy: Option<String>,
 }
 
 pub async fn set(
@@ -69,20 +81,33 @@ pub async fn set(
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
     }
-    let name = c.name.trim();
-    if name.chars().count() > 60 {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name up to 60 characters."));
-    }
     let db = app.db.lock().unwrap();
-    if name.is_empty() {
-        db.execute("DELETE FROM settings WHERE key = 'name'", [])?;
-    } else {
-        db.execute(
-            "INSERT INTO settings (key, value) VALUES ('name', ?1)
-             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-            params![name],
-        )?;
+    if let Some(name) = &c.name {
+        let name = name.trim();
+        if name.chars().count() > 60 {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name up to 60 characters."));
+        }
+        if name.is_empty() {
+            db.execute("DELETE FROM settings WHERE key = 'name'", [])?;
+        } else {
+            db.execute(
+                "INSERT INTO settings (key, value) VALUES ('name', ?1)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                params![name],
+            )?;
+        }
+        activity::record(&db, Actor::User(&user), "server_renamed", None, json!({ "to": name }), &ip);
     }
-    activity::record(&db, Actor::User(&user), "server_renamed", None, json!({ "to": name }), &ip);
+    if let Some(policy) = &c.password_policy {
+        if policy != "standard" && policy != "strong" {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "The policy is standard or strong."));
+        }
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES ('password_policy', ?1)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![policy],
+        )?;
+        activity::record(&db, Actor::User(&user), "password_policy", None, json!({ "policy": policy }), &ip);
+    }
     Ok(Json(json!({ "ok": true })))
 }

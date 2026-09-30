@@ -184,8 +184,13 @@ impl FromRequestParts<Arc<App>> for User {
 pub async fn setup_needed(State(app): State<Arc<App>>) -> ApiResult<Json<serde_json::Value>> {
     let db = app.db.lock().unwrap();
     let users: i64 = db.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
-    // The server's name, for the sign-in page (and the app).
-    Ok(Json(json!({ "needed": users == 0, "name": crate::settings::name(&db) })))
+    // The server's name, for the sign-in page (and the app), and how strong
+    // a new password must be, for the pages that set one.
+    Ok(Json(json!({
+        "needed": users == 0,
+        "name": crate::settings::name(&db),
+        "strong_passwords": crate::settings::strong_passwords(&db),
+    })))
 }
 
 #[derive(Deserialize)]
@@ -198,7 +203,11 @@ pub struct Setup {
     code: String,
 }
 
-pub(crate) fn check_new(name: &str, username: &str, password: &str) -> ApiResult<()> {
+/// The strength a Strong policy asks for: zxcvbn's 3, "safely unguessable"
+/// (the web page's meter says Strong), as NoteTrace has it.
+pub(crate) const STRONG_SCORE: u8 = 3;
+
+pub(crate) fn check_new(name: &str, username: &str, password: &str, strong: bool) -> ApiResult<()> {
     if name.trim().is_empty() || username.trim().is_empty() {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name and a username, please."));
     }
@@ -212,15 +221,40 @@ pub(crate) fn check_new(name: &str, username: &str, password: &str) -> ApiResult
             "A username is one word, up to 40 characters.",
         ));
     }
-    check_password(password)
+    check_password(password, &[name.trim(), username], strong)
 }
 
-pub(crate) fn check_password(password: &str) -> ApiResult<()> {
+/// At least 10 characters; with a Strong policy (settings.rs), hard to guess
+/// too, and nothing like the person's own name or username ([mine]).
+pub(crate) fn check_password(password: &str, mine: &[&str], strong: bool) -> ApiResult<()> {
     if password.chars().count() < 10 {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             "A password needs at least 10 characters.",
         ));
+    }
+    if strong {
+        // Each word of a name counts on its own ("Jodie Rivera" is
+        // "jodie" and "rivera"), as zxcvbn matches whole words.
+        let words: Vec<String> = mine
+            .iter()
+            .flat_map(|m| m.split(|c: char| !c.is_alphanumeric()))
+            .filter(|w| w.chars().count() >= 3)
+            .map(str::to_lowercase)
+            .collect();
+        let words: Vec<&str> = words.iter().map(String::as_str).collect();
+        let entropy = zxcvbn::zxcvbn(password, &words);
+        if u8::from(entropy.score()) < STRONG_SCORE {
+            let why = entropy
+                .feedback()
+                .and_then(|f| f.warning())
+                .map(|w| format!(" {}.", w.to_string().trim_end_matches('.')))
+                .unwrap_or_default();
+            return Err(ApiError::new(
+                StatusCode::BAD_REQUEST,
+                format!("That password is too easy to guess.{why} Try a longer one, or a few unrelated words."),
+            ));
+        }
     }
     Ok(())
 }
@@ -239,7 +273,8 @@ pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setu
             ));
         }
     }
-    check_new(&s.name, &s.username, &s.password)?;
+    // No policy yet: the admin chooses one once there's an admin.
+    check_new(&s.name, &s.username, &s.password, false)?;
     let password = hash(&s.password)?;
     let id = {
         let db = app.db.lock().unwrap();
@@ -369,6 +404,19 @@ pub async fn me(user: User) -> Json<User> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_strong_policy_turns_away_guessable_passwords() {
+        // Long enough, but a pattern and a word.
+        assert!(check_password("password12345", &[], true).is_err());
+        // Built from the person's own name: each of its words counts.
+        assert!(check_password("riverajodie", &["Jodie Rivera", "jrivera"], true).is_err());
+        // Unrelated words, long.
+        assert!(check_password("velvet-harbor-cactus-lamp", &[], true).is_ok());
+        // Standard: length only.
+        assert!(check_password("password12345", &[], false).is_ok());
+        assert!(check_password("short", &[], false).is_err());
+    }
 
     #[test]
     fn a_password_is_kept_hashed_and_checked() {

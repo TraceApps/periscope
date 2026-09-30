@@ -2,6 +2,8 @@
 <script>
   import { api } from '../lib/api.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import StrengthMeter from '../lib/StrengthMeter.svelte';
+  import { server } from '../lib/server.svelte.js';
 
   let { user, onRenamed } = $props();
 
@@ -16,6 +18,7 @@
   let passwordSaved = $state('');
   let passwordError = $state('');
   let busy = $state(false);
+  let strongEnough = $state(true);
 
   async function saveName(e) {
     e.preventDefault();
@@ -84,7 +87,8 @@
     <div class="field">
       <label for="new">New Password</label>
       <PasswordInput id="new" bind:value={password} autocomplete="new-password" minlength="10" required />
-      <span class="hint">At least 10 characters.</span>
+      <span class="hint">At least 10 characters{server.strongPasswords ? ', and hard to guess' : ''}.</span>
+      <StrengthMeter {password} mine={[user.name, user.username]} strong={server.strongPasswords} bind:ok={strongEnough} />
     </div>
     <div class="field">
       <label for="new-again">New Password Again</label>
@@ -93,7 +97,7 @@
     {#if passwordError}<p class="error" role="alert">{passwordError}</p>{/if}
     <div class="end">
       {#if passwordSaved}<span class="saved" role="status">{passwordSaved}</span>{/if}
-      <button class="button primary" disabled={busy}>Change Password</button>
+      <button class="button primary" disabled={busy || !strongEnough}>Change Password</button>
     </div>
   </form>
 </div>

@@ -34,6 +34,11 @@
     load();
   });
 
+  // The last admin can't step down (the server refuses too): someone else
+  // becomes one first.
+  const admins = $derived((people ?? []).filter((p) => p.role === 'admin').length);
+  const locked = (p) => p.role === 'admin' && admins <= 1;
+
   const summary = $derived.by(() => {
     if (!people) return '';
     const n = people.length;
@@ -129,11 +134,13 @@
           </div>
         </div>
         <div role="cell">
-          <select aria-label="Role for {p.name}" value={p.role} disabled={busy}
+          <select aria-label="Role for {p.name}" value={p.role} disabled={busy || locked(p)}
+            title={locked(p) ? 'The only admin. Make someone else an admin first.' : undefined}
             onchange={(e) => setRole(p, e.currentTarget)}>
             <option value="admin">Admin</option>
             <option value="member">Member</option>
           </select>
+          {#if locked(p)}<span class="only">Only admin</span>{/if}
         </div>
         <span class="sub" role="cell">{p.computers}</span>
         <span class="sub" role="cell">{p.last_active ? ago(p.last_active) : 'Never'}</span>
@@ -237,6 +244,8 @@
   .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .you { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
   .sub { font-size: 13px; color: var(--text-2); }
+  .only { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
+  select:disabled { opacity: 0.7; cursor: not-allowed; }
   select { height: 38px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--raised); }
   .actions { display: flex; justify-content: flex-end; gap: 4px; }
   .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }

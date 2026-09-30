@@ -21,8 +21,9 @@
 
   async function load() {
     try {
-      const { needed, name } = await api('GET', '/setup');
+      const { needed, name, strong_passwords } = await api('GET', '/setup');
       server.name = name;
+      server.strongPasswords = strong_passwords;
       if (needed) {
         state = 'setup';
         return;
@@ -36,7 +37,13 @@
 
   if (!joining && !invited && !helped) load();
   // Link pages show the server's name too.
-  else api('GET', '/setup').then((r) => (server.name = r.name)).catch(() => {});
+  else
+    api('GET', '/setup')
+      .then((r) => {
+        server.name = r.name;
+        server.strongPasswords = r.strong_passwords;
+      })
+      .catch(() => {});
 </script>
 
 {#if joining}

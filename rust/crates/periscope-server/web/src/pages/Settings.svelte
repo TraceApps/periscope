@@ -9,12 +9,15 @@
   let saved = $state('');
   let error = $state('');
   let busy = $state(false);
+  let policy = $state('standard');
+  let policySaved = $state('');
 
   $effect(() => {
     api('GET', '/settings')
       .then((s) => {
         info = s;
         name = s.name ?? '';
+        policy = s.password_policy;
       })
       .catch((e) => (error = e.message));
   });
@@ -33,6 +36,20 @@
       error = err.message;
     }
     busy = false;
+  }
+
+  async function savePolicy(value) {
+    policySaved = '';
+    error = '';
+    try {
+      await api('PUT', '/settings', { password_policy: value });
+      info.password_policy = value;
+      server.strongPasswords = value === 'strong';
+      policySaved = 'Saved.';
+    } catch (err) {
+      error = err.message;
+      policy = info.password_policy;
+    }
   }
 
   const mb = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`);
@@ -69,6 +86,22 @@
         <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>Save Name</button>
       </div>
     </form>
+
+    <section class="card" aria-labelledby="security">
+      <h2 id="security">Security</h2>
+      <fieldset>
+        <legend>Password Policy</legend>
+        <label class="choice" class:on={policy === 'standard'}>
+          <input type="radio" bind:group={policy} value="standard" onchange={() => savePolicy('standard')}>
+          <span><strong>Standard</strong><span class="muted">At least 10 characters.</span></span>
+        </label>
+        <label class="choice" class:on={policy === 'strong'}>
+          <input type="radio" bind:group={policy} value="strong" onchange={() => savePolicy('strong')}>
+          <span><strong>Strong</strong><span class="muted">At least 10 characters, and hard to guess: the strength meter has to say Strong. For new passwords; the ones people have keep working.</span></span>
+        </label>
+      </fieldset>
+      {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
+    </section>
 
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>
@@ -120,4 +153,12 @@
   dd { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
   .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
   .warn { font-size: 13px; color: var(--asleep); }
+  fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
+  legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+  .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
+    background: var(--raised); cursor: pointer; }
+  .choice input { position: absolute; opacity: 0; pointer-events: none; }
+  .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+  .choice.on { border-color: var(--accent); background: var(--accent-muted); }
+  .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

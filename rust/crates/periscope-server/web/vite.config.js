@@ -6,6 +6,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 // on port 28740.
 export default defineConfig({
   plugins: [svelte()],
-  build: { outDir: 'dist', emptyOutDir: true },
+  // The password checker's dictionaries are one big chunk, loaded only
+  // when someone types a password (lib/password-strength.js).
+  build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1600 },
   server: { proxy: { '/api': 'http://localhost:28740' } },
 });

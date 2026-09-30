@@ -4,6 +4,8 @@
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import StrengthMeter from '../lib/StrengthMeter.svelte';
+  import { server } from '../lib/server.svelte.js';
   import AuthCard from './AuthCard.svelte';
 
   let { token } = $props();
@@ -15,6 +17,8 @@
   let again = $state('');
   let error = $state('');
   let busy = $state(false);
+  // Strong enough for this server's policy (StrengthMeter).
+  let strongEnough = $state(true);
 
   $effect(() => {
     api('GET', `/invite/${encodeURIComponent(token)}`)
@@ -73,14 +77,15 @@
       <div class="field">
         <label for="password">{reset ? 'New Password' : 'Password'}</label>
         <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
-        <span class="hint">At least 10 characters.</span>
+        <span class="hint">At least 10 characters{server.strongPasswords ? ', and hard to guess' : ''}.</span>
+        <StrengthMeter {password} mine={[name, username, info.person]} strong={server.strongPasswords} bind:ok={strongEnough} />
       </div>
       <div class="field">
         <label for="again">Password Again</label>
         <PasswordInput id="again" bind:value={again} autocomplete="new-password" required />
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <button class="button primary" disabled={busy}>{reset ? 'Set Password' : 'Create Account'}</button>
+      <button class="button primary" disabled={busy || !strongEnough}>{reset ? 'Set Password' : 'Create Account'}</button>
       <p class="hint">This link works once, {until(info.expires)}.</p>
     </form>
   </AuthCard>

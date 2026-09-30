@@ -20,7 +20,7 @@
     {
       key: 'people',
       label: 'People',
-      kinds: ['setup', 'server_renamed', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 
@@ -117,6 +117,8 @@
         };
       case 'install_link_made':
         return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
+      case 'password_policy':
+        return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
       case 'server_renamed':
         return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
       case 'help_link_made':

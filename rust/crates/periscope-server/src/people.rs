@@ -272,8 +272,9 @@ pub async fn accept(
         if expires <= now() {
             return Err(ApiError::new(StatusCode::GONE, "This link has run out. Ask for a new one."));
         }
+        let strong = crate::settings::strong_passwords(&tx);
         let id = if kind == "invite" {
-            check_new(&a.name, &a.username, &a.password)?;
+            check_new(&a.name, &a.username, &a.password, strong)?;
             if username_taken(&tx, &a.username)? {
                 return Err(ApiError::new(StatusCode::CONFLICT, "That username is taken. Try another."));
             }
@@ -283,8 +284,13 @@ pub async fn accept(
             )?;
             tx.last_insert_rowid()
         } else {
-            check_password(&a.password)?;
             let id = person.ok_or_else(|| ApiError::new(StatusCode::GONE, "That person is gone."))?;
+            let (name, username): (String, String) = tx.query_row(
+                "SELECT name, username FROM users WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            check_password(&a.password, &[&name, &username], strong)?;
             tx.execute("UPDATE users SET password = ?1 WHERE id = ?2", params![hash(&a.password)?, id])?;
             // Signed out everywhere: whoever had the old password is out.
             tx.execute("DELETE FROM sessions WHERE user_id = ?1", params![id])?;
@@ -426,8 +432,12 @@ pub async fn change_password(
     ip: ClientIp,
     Json(p): Json<NewPassword>,
 ) -> ApiResult<Json<Value>> {
-    check_password(&p.password)?;
     let db = app.db.lock().unwrap();
+    check_password(
+        &p.password,
+        &[&user.name, &user.username],
+        crate::settings::strong_passwords(&db),
+    )?;
     let stored: String = db.query_row("SELECT password FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     if !matches(&p.current, &stored) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Your current password isn't right."));

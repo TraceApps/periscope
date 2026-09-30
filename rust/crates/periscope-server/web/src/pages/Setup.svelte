@@ -2,6 +2,7 @@
 <script>
   import { api } from '../lib/api.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import StrengthMeter from '../lib/StrengthMeter.svelte';
   import AuthCard from './AuthCard.svelte';
 
   let { onDone } = $props();
@@ -50,6 +51,7 @@
     <div class="field">
       <label for="password">Password</label>
       <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
+      <StrengthMeter {password} mine={[name, username]} />
       <span class="hint">At least 10 characters.</span>
     </div>
     <div class="field">

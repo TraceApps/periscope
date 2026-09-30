@@ -24,3 +24,4 @@ socket2 = "0.6"
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 # The web interface, built into the binary (web/dist, from `npm run build`).
 rust-embed = { version = "8", features = ["mime-guess"] }
+zxcvbn = "3.1.1"
