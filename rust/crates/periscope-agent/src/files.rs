@@ -25,6 +25,13 @@
 //! start at [PUSHED] so they never meet the viewer's. Pictures copied here
 //! go only to a viewer that asked for them, with {"op":"clipboard-images"}.
 //!
+//! Files copied, either way: a viewer that asked ({"op":"clipboard-files"},
+//! no answer) is told of files copied here, {"op":"copied","id","files":
+//! [{"path","name","dir","size"}]}, and fetches what it wants with reads.
+//! Files from the viewer go to a folder of their own first ({"op":"temp"}:
+//! {"path"}, written to as any other), then onto this computer's clipboard
+//! as a file manager's copy: {"op":"paste","paths":[...]}: {"ok":true}.
+//!
 //! Anything that fails is answered {"error"}. Files are read and written as
 //! the agent's user, as someone at the keyboard would.
 
@@ -59,8 +66,9 @@ pub enum Out {
 pub struct Files {
     requests: Sender<In>,
     pushed: u32,
-    /// The viewer takes pictures copied here.
+    /// The viewer takes pictures copied here, and hears of files copied.
     images: Arc<AtomicBool>,
+    copied: Arc<AtomicBool>,
     /// Answers and file data, for the viewer: a few at a time, so a file
     /// is read no faster than the network takes it.
     pub out: Receiver<Out>,
@@ -71,6 +79,8 @@ enum In {
     Binary(Vec<u8>),
     /// A picture copied here, for the viewer.
     Image(u32, Vec<u8>),
+    /// Files copied here, for the viewer to hear of.
+    Copied(u32, Vec<String>),
 }
 
 #[derive(Deserialize)]
@@ -84,6 +94,7 @@ struct Request {
     size: Option<u64>,
     #[serde(rename = "type")]
     kind: Option<String>,
+    paths: Option<Vec<String>>,
 }
 
 /// A file being written: where it goes, and the part written so far.
@@ -103,12 +114,24 @@ impl Files {
         let (requests, rx) = channel();
         let (out, out_rx) = sync_channel(32);
         let images = Arc::new(AtomicBool::new(false));
-        let wants = images.clone();
+        let copied = Arc::new(AtomicBool::new(false));
+        let wants = (images.clone(), copied.clone());
         std::thread::Builder::new()
             .name("files".into())
-            .spawn(move || work(rx, out, clip, &wants))
+            .spawn(move || work(rx, out, clip, &wants.0, &wants.1))
             .expect("a thread for files");
-        Self { requests, pushed: PUSHED, images, out: out_rx }
+        Self { requests, pushed: PUSHED, images, copied, out: out_rx }
+    }
+
+    /// Whether the viewer hears of files copied here.
+    pub fn wants_copied(&self) -> bool {
+        self.copied.load(Ordering::Relaxed)
+    }
+
+    /// Files copied on this computer, for the viewer to hear of.
+    pub fn push_copied(&mut self, paths: Vec<String>) {
+        self.pushed = self.pushed.wrapping_add(1).max(PUSHED);
+        let _ = self.requests.send(In::Copied(self.pushed, paths));
     }
 
     /// Whether the viewer takes pictures copied here.
@@ -139,7 +162,13 @@ impl Files {
     }
 }
 
-fn work(requests: Receiver<In>, out: SyncSender<Out>, clip: Option<Sender<Clip>>, images: &AtomicBool) {
+fn work(
+    requests: Receiver<In>,
+    out: SyncSender<Out>,
+    clip: Option<Sender<Clip>>,
+    images: &AtomicBool,
+    copied: &AtomicBool,
+) {
     let mut writing: HashMap<u32, Writing> = HashMap::new();
     // Pictures copied at the viewer, as they come.
     let mut clipping: HashMap<u32, Vec<u8>> = HashMap::new();
@@ -160,6 +189,23 @@ fn work(requests: Receiver<In>, out: SyncSender<Out>, clip: Option<Sender<Clip>>
                     })
                     && answer(id, json!({ "done": true }));
                 if !sent {
+                    break;
+                }
+            }
+            In::Copied(id, paths) => {
+                let files: Vec<Value> = paths
+                    .iter()
+                    .filter_map(|p| {
+                        let meta = std::fs::metadata(p).ok()?;
+                        Some(json!({
+                            "path": p,
+                            "name": Path::new(p).file_name()?.to_string_lossy(),
+                            "dir": meta.is_dir(),
+                            "size": if meta.is_dir() { None } else { Some(meta.len()) },
+                        }))
+                    })
+                    .collect();
+                if !files.is_empty() && !answer(id, json!({ "op": "copied", "files": files })) {
                     break;
                 }
             }
@@ -246,6 +292,21 @@ fn work(requests: Receiver<In>, out: SyncSender<Out>, clip: Option<Sender<Clip>>
                         images.store(true, Ordering::Relaxed);
                         continue;
                     }
+                    "clipboard-files" => {
+                        copied.store(true, Ordering::Relaxed);
+                        continue;
+                    }
+                    "temp" => temp_folder().map(|p| json!({ "path": p.display().to_string() })),
+                    "paste" => match (&clip, r.paths.as_deref()) {
+                        (Some(c), Some(paths))
+                            if !paths.is_empty() && paths.iter().all(|p| Path::new(p).is_absolute() && Path::new(p).exists()) =>
+                        {
+                            let _ = c.send(Clip::Files(paths.to_vec()));
+                            Ok(json!({ "ok": true }))
+                        }
+                        (None, _) => Err("This computer's clipboard can't be reached".into()),
+                        _ => Err("Those files aren't there".into()),
+                    },
                     "cancel" => {
                         if let Some(stop) = reading.remove(&id) {
                             stop.store(true, Ordering::Relaxed);
@@ -403,9 +464,39 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool) {
     let _ = out.send(Out::Text(json!({ "id": id, "done": true }).to_string()));
 }
 
+/// A new folder for files sent to paste, in the agent's cache; ones from
+/// more than a day ago go (they're pasted long since).
+fn temp_folder() -> Result<PathBuf, String> {
+    let base = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".cache"))
+        .join("periscope-agent/sent");
+    if let Ok(old) = std::fs::read_dir(&base) {
+        for e in old.flatten() {
+            let stale = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_some_and(|age| age.as_secs() > 86_400);
+            if stale {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    let mut id = [0u8; 6];
+    let _ = getrandom::getrandom(&mut id);
+    let name: String = id.iter().map(|b| format!("{b:02x}")).collect();
+    let dir = base.join(name);
+    std::fs::create_dir_all(&dir).map_err(|e| said(&e))?;
+    Ok(dir)
+}
+
 fn start_writing(path: &str, size: Option<u64>) -> Result<Writing, String> {
     let to = PathBuf::from(path);
     let dir = to.parent().ok_or("a full path is needed")?;
+    // A folder sent whole: its folders made as they come.
+    std::fs::create_dir_all(dir).map_err(|e| said(&e))?;
     let name = to.file_name().ok_or("a file name is needed")?.to_string_lossy();
     if to.is_dir() {
         return Err("A folder by that name is already there".into());
@@ -550,5 +641,34 @@ mod tests {
             }
         }
         assert_eq!(back, png);
+
+        // Files sent to paste: a folder of their own, written to (folders
+        // made as they come), then onto the clipboard.
+        files.text(r#"{"op":"temp","id":16}"#);
+        let temp = answer(&files)["path"].as_str().unwrap().to_owned();
+        let inner = format!("{temp}/Folder/inside.txt");
+        files.text(&json!({"op":"write","id":17,"path":inner,"size":2}).to_string());
+        answer(&files);
+        files.binary(&[0, 0, 0, 17, b'h', b'i']);
+        files.text(r#"{"op":"end","id":17}"#);
+        assert_eq!(answer(&files)["done"], true);
+        files.text(&json!({"op":"paste","id":18,"paths":[format!("{temp}/Folder")]}).to_string());
+        assert_eq!(answer(&files)["ok"], true);
+        assert_eq!(clipped.recv_timeout(Duration::from_secs(1)).unwrap(), Clip::Files(vec![format!("{temp}/Folder")]));
+        files.text(r#"{"op":"paste","id":19,"paths":["/no/such/file"]}"#);
+        assert!(answer(&files)["error"].is_string());
+
+        // Files copied here, told to a viewer that asked.
+        assert!(!files.wants_copied());
+        files.text(r#"{"op":"clipboard-files"}"#);
+        files.text(r#"{"op":"home","id":20}"#);
+        answer(&files);
+        files.push_copied(vec![inner.clone(), format!("{temp}/Folder")]);
+        let told = answer(&files);
+        assert_eq!(told["op"], "copied");
+        assert_eq!(told["files"][0]["name"], "inside.txt");
+        assert_eq!(told["files"][0]["size"], 2);
+        assert_eq!(told["files"][1]["dir"], true);
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }

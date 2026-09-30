@@ -138,6 +138,21 @@
   .transfer.done progress::-webkit-progress-value { background: #57ab5a; }
   .transfer .amount { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: #6e7781; }
   #rowMenu { top: auto; }
+  /* Sending, with a folder to choose first. */
+  #pickBar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid #2d3745;
+    background: #1c2430; }
+  #pickBar[hidden] { display: none; }
+  #pickBar span { flex: 1; min-width: 0; }
+  .textbtn { padding: 7px 12px; border: 0; border-radius: 8px; background: transparent; color: #45d6c6;
+    font: inherit; font-weight: 600; cursor: pointer; }
+  .textbtn.solid { background: #45d6c6; color: #0d1117; }
+  /* Files copied on the computer: saved here if wanted. */
+  #copied { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+    max-width: calc(100vw - 32px); padding: 6px 6px 6px 14px; border-radius: 12px; background: rgba(21, 27, 36, 0.96);
+    border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; }
+  #copied[hidden] { display: none; }
+  #copied > svg { width: 20px; height: 20px; fill: #45d6c6; flex-shrink: 0; }
+  #copiedText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rowMenu .danger { color: #f47067; }
   /* Files dragged over the picture: where they'll go. */
   #drop { position: fixed; inset: 12px; display: grid; place-items: center; text-align: center; border: 2px solid #45d6c6;
@@ -183,13 +198,21 @@
     <button id="filesUpload" class="icon" type="button" title="Upload Files" aria-label="Upload Files"></button>
     <button id="filesNewFolder" class="icon" type="button" title="New Folder" aria-label="New Folder"></button>
     <button id="filesRefresh" class="icon" type="button" title="Refresh" aria-label="Refresh"></button>
+    <button id="filesOptions" class="icon" type="button" title="Options" aria-label="Options" aria-haspopup="menu"
+      aria-expanded="false"></button>
     <button id="filesClose" class="icon" type="button" title="Close" aria-label="Close"></button></header>
   <nav id="crumbs" aria-label="Folder"></nav>
   <div id="fileList"></div>
+  <div id="pickBar" hidden><span id="pickText"></span><button type="button" class="textbtn" id="pickCancel">Cancel</button>
+    <button type="button" class="textbtn solid" id="pickHere">Send Here</button></div>
   <div id="transfers" hidden><div class="head"><span>Transfers</span><button id="transfersClear" type="button" hidden>Clear</button></div>
     <div id="transferRows"></div></div>
 </div>
 <div id="rowMenu" class="menu" role="menu" aria-label="Actions" hidden></div>
+<div id="filesOptionsMenu" class="menu" role="menu" aria-label="File Options" hidden></div>
+<div id="copied" role="status" hidden><span id="copiedIcon"></span><span id="copiedText"></span>
+  <button type="button" class="textbtn" id="copiedSave">Save</button>
+  <button type="button" class="icon" id="copiedClose" title="Dismiss" aria-label="Dismiss"></button></div>
 <div id="drop" hidden><div><span id="dropIcon"></span><b id="dropTitle"></b><span id="dropWhere"></span></div></div>
 <div id="fileAsk" hidden><form class="card" id="fileAskCard" role="dialog" aria-labelledby="fileAskTitle"></form></div>
 <input type="file" id="filePick" multiple hidden>
@@ -224,7 +247,7 @@ function svg(name) {
 // The toolbar opens from its tab, and closes a moment after the pointer
 // leaves it (or with Escape), so it never sits over the remote screen.
 let closing;
-const menus = () => [document.getElementById('monitorsMenu'), document.getElementById('moreMenu')];
+const menus = () => ['monitorsMenu', 'moreMenu', 'filesOptionsMenu'].map(id => document.getElementById(id));
 function openBar() {
   clearTimeout(closing);
   bar.hidden = false;
@@ -932,7 +955,7 @@ function wireInput(send, backlog, files) {
   // Keys go to the computer, except those typed into this page's own
   // fields (its sign-in) or its toolbar.
   const ours = e => e.target instanceof Element && e.target !== softkb &&
-    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu');
+    !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu, #filesOptionsMenu, #copied');
   // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
   // through for the browser's paste, which brings this device's clipboard;
   // that goes to the computer's, and then V goes down there. Its release
@@ -949,9 +972,15 @@ function wireInput(send, backlog, files) {
     if (!pasting || ours(e)) return;
     e.preventDefault();
     clearTimeout(pasting.timer);
+    const pasted = [...(e.clipboardData?.files || [])];
+    // Files copied in a file manager (a copied picture alone is a picture).
+    const copiedFiles = pasted.length > 1 || pasted.some(f => f.type !== 'image/png' || f.name !== 'image.png');
     const picture = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type === 'image/png');
     const text = e.clipboardData?.getData('text/plain');
-    if (picture && files.ready) {
+    if (copiedFiles && pasted.length && files.ready) {
+      pasting.timer = setTimeout(pressV, 600000);
+      files.pasteFiles(pasted).catch(() => {}).finally(pressV);
+    } else if (picture && files.ready) {
       // On the computer's clipboard before V, or nothing new is pasted;
       // a moment at most.
       pasting.timer = setTimeout(pressV, 3000);
@@ -1378,6 +1407,8 @@ class FileLink {
     }
     let m;
     try { m = JSON.parse(data); } catch { return; }
+    // Files copied on the computer: said, for saving here if wanted.
+    if (m.op === 'copied') { this.oncopied?.(m.files || []); return; }
     // A picture copied on the computer, as it comes.
     if (m.op === 'clipboard' && m.type === 'image/png') {
       const parts = [];
@@ -1407,6 +1438,12 @@ class FileLink {
     this.reads.set(id, handlers);
     this.dc.send(JSON.stringify({ op: 'read', id, path }));
     return id;
+  }
+  // A file's contents, a part at a time, to [chunk]; settled once all came.
+  readAll(path, chunk) {
+    return new Promise((ok, fail) => {
+      this.read(path, { size: () => {}, chunk, done: ok, fail: why => fail(new Error(why)) });
+    });
   }
   cancel(id) {
     this.reads.delete(id);
@@ -1470,7 +1507,30 @@ function wireFiles() {
   const clear = document.getElementById('transfersClear');
   document.getElementById('filesTitle').textContent = `Files on ${COMPUTER}`;
   for (const [id, icon] of [['filesUpload', 'upload_outlined'], ['filesNewFolder', 'create_new_folder_outlined'],
-    ['filesRefresh', 'refresh'], ['filesClose', 'close']]) document.getElementById(id).innerHTML = svg(icon);
+    ['filesRefresh', 'refresh'], ['filesOptions', 'more_vert'], ['filesClose', 'close'], ['copiedIcon', 'download'],
+    ['copiedClose', 'close']]) document.getElementById(id).innerHTML = svg(icon);
+
+  // Where files go: straight to Downloads, or a folder chosen each time;
+  // sending (on the computer) and saving (here) each. Kept in this browser.
+  const choice = (key, value) => {
+    try {
+      if (value) localStorage.setItem(key, value);
+      return localStorage.getItem(key) || 'downloads';
+    } catch { return 'downloads'; }
+  };
+  const optionsBtn = document.getElementById('filesOptions');
+  optionsBtn.addEventListener('click', () => openMenu(document.getElementById('filesOptionsMenu'), optionsBtn, [
+    { label: 'Send to Downloads', icon: 'upload_outlined', checked: choice('periscope-send-to') === 'downloads',
+      act: () => choice('periscope-send-to', 'downloads') },
+    { label: 'Choose Where to Send', icon: 'folder_open_outlined', checked: choice('periscope-send-to') === 'ask',
+      act: () => choice('periscope-send-to', 'ask') },
+    '-',
+    { label: 'Save to Downloads', icon: 'download', checked: choice('periscope-save-to') === 'downloads',
+      act: () => choice('periscope-save-to', 'downloads') },
+    { label: 'Choose Where to Save', icon: 'folder_open_outlined', checked: choice('periscope-save-to') === 'ask',
+      act: () => choice('periscope-save-to', 'ask') },
+  ]));
+  const asksWhere = () => choice('periscope-save-to') === 'ask';
   document.getElementById('dropIcon').innerHTML = svg('file_upload_rounded');
   let path = null, home = null;
   const transfers = [];
@@ -1480,9 +1540,12 @@ function wireFiles() {
     if (link?.pc === pc) return;
     link = new FileLink(pc.createDataChannel('files', { ordered: true }));
     link.pc = pc;
+    link.oncopied = showCopied;
     link.dc.addEventListener('open', () => {
-      // Pictures copied on the computer come here too.
+      // Pictures copied on the computer come here too, and files copied
+      // there are said.
       link.dc.send(JSON.stringify({ op: 'clipboard-images' }));
+      link.dc.send(JSON.stringify({ op: 'clipboard-files' }));
       places().catch(() => {});
     });
   };
@@ -1677,7 +1740,7 @@ function wireFiles() {
   // gathered and saved at the end.
   async function download(full, name) {
     let file = null;
-    if (window.showSaveFilePicker) {
+    if (asksWhere() && window.showSaveFilePicker) {
       try { file = await (await showSaveFilePicker({ suggestedName: name })).createWritable(); }
       catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -1728,13 +1791,161 @@ function wireFiles() {
     try { await open(to || path || (await places()).path); }
     catch (e) { list.textContent = e.message; }
   }
-  // Sent without the panel open: to Downloads, shown arriving there.
+  // Sent without the panel open: to Downloads, shown arriving there; or,
+  // chosen each time, to the folder picked in the panel (Send Here).
+  const pickBar = document.getElementById('pickBar');
+  let picking = null;
   async function send(files) {
     if (!files.length) return;
-    const dir = !panel.hidden && path ? path : (await places()).downloads;
-    if (panel.hidden || path !== dir) await show(dir);
-    upload(files, dir);
+    if (!panel.hidden && path && !picking) { upload(files, path); return; }
+    const downloads = (await places()).downloads;
+    if (choice('periscope-send-to') === 'ask') {
+      picking = files;
+      document.getElementById('pickText').textContent = files.length === 1
+        ? `Choose a folder for ${files[0].name}` : `Choose a folder for ${files.length} files`;
+      pickBar.hidden = false;
+      await show(path || downloads);
+      return;
+    }
+    if (panel.hidden || path !== downloads) await show(downloads);
+    upload(files, downloads);
   }
+  document.getElementById('pickHere').addEventListener('click', () => {
+    const files = picking;
+    picking = null;
+    pickBar.hidden = true;
+    if (files && path) upload(files, path);
+  });
+  document.getElementById('pickCancel').addEventListener('click', () => { picking = null; pickBar.hidden = true; });
+
+  // A word while files go: how far along, then done.
+  const going = text => {
+    const n = document.getElementById('notice');
+    clearTimeout(noticeTimer);
+    n.textContent = text;
+    n.hidden = false;
+    n.classList.remove('gone');
+  };
+
+  // Files pasted on the computer, as a copy in a file manager is: sent to
+  // a folder of their own there, put on its clipboard, then pasted: where
+  // they were dropped (a click there first, as the person would), or where
+  // its focus is (Ctrl+V pressed here). [items] are {file, rel} (rel keeps
+  // a dropped folder's shape) and folders ({dir}).
+  async function pasteThere(items, at, press = true) {
+    if (!link || !items.length) return;
+    const total = items.reduce((n, i) => n + (i.file?.size || 0), 0);
+    const count = items.filter(i => i.file).length;
+    let done = 0;
+    try {
+      const { path: temp } = await link.ask('temp');
+      for (const i of items) {
+        if (i.dir) { await link.ask('mkdir', { path: joinPath(temp, i.dir) }).catch(() => {}); continue; }
+        const before = done;
+        await link.write(joinPath(temp, i.rel), i.file, n => {
+          done = before + n;
+          going(`Sending to ${COMPUTER}: ${total ? Math.floor(done / total * 100) : 100}%`);
+        }, () => false);
+        done = before + i.file.size;
+      }
+      const tops = [...new Set(items.map(i => (i.rel || i.dir).split('/')[0]))];
+      await link.ask('paste', { paths: tops.map(t => joinPath(temp, t)) });
+      // Pointer and keys, as the person's own (this code's send is for files).
+      const input = m => { if (!viewOnly && conn?.dc.readyState === 'open') conn.dc.send(m); };
+      if (at) {
+        input(`m ${at}`);
+        input('b 0 1');
+        input('b 0 0');
+        await new Promise(r => setTimeout(r, 150));
+      }
+      if (press) {
+        for (const k of ['k ControlLeft 1', 'k KeyV 1', 'k KeyV 0', 'k ControlLeft 0']) input(k);
+      }
+      notice(count === 1 ? `Sent ${items.find(i => i.file).file.name}` : `Sent ${count} files`);
+    } catch (e) {
+      notice(`Couldn’t send: ${e.message}`);
+      throw e;
+    }
+  }
+  // A dropped folder's files, walked: read while the drop still lets them be.
+  async function walk(entries) {
+    const out = [];
+    const visit = async (entry, prefix) => {
+      if (entry.isFile) {
+        out.push({ file: await new Promise((ok, fail) => entry.file(ok, fail)), rel: prefix + entry.name });
+      } else if (entry.isDirectory) {
+        out.push({ dir: prefix + entry.name });
+        const reader = entry.createReader();
+        for (;;) {
+          const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail));
+          if (!batch.length) break;
+          for (const e of batch) await visit(e, `${prefix}${entry.name}/`);
+        }
+      }
+    };
+    for (const e of entries) await visit(e, '');
+    return out;
+  }
+
+  // Files copied on the computer: a card to save them here.
+  const copiedCard = document.getElementById('copied');
+  let copied = [];
+  function showCopied(files) {
+    copied = files;
+    const dirs = files.filter(f => f.dir).length;
+    const what = files.length === 1 ? files[0].name
+      : dirs === files.length ? `${files.length} folders` : dirs ? `${files.length} items` : `${files.length} files`;
+    document.getElementById('copiedText').textContent = `${what} copied on ${COMPUTER}`;
+    copiedCard.hidden = false;
+  }
+  document.getElementById('copiedClose').addEventListener('click', () => { copiedCard.hidden = true; });
+  document.getElementById('copiedSave').addEventListener('click', async () => {
+    copiedCard.hidden = true;
+    const files = copied;
+    // Everything in them, folders walked.
+    const all = [];
+    const collect = async (f, rel) => {
+      if (!f.dir) { all.push({ path: f.path, rel }); return; }
+      const { entries } = await link.ask('list', { path: f.path });
+      for (const e of entries) await collect({ path: joinPath(f.path, e.name), dir: e.dir }, `${rel}/${e.name}`);
+    };
+    try {
+      for (const f of files) await collect(f, f.name);
+      // A folder chosen here, where the browser can write to one: the
+      // files in their folders. Otherwise each saved as a download.
+      let root = null;
+      if (asksWhere() && window.showDirectoryPicker) {
+        try { root = await showDirectoryPicker({ mode: 'readwrite' }); }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      let n = 0;
+      for (const f of all) {
+        n++;
+        going(`Saving ${n} of ${all.length}…`);
+        if (root) {
+          const parts = f.rel.split('/');
+          let dir = root;
+          for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
+          const out = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+          let writing = Promise.resolve();
+          await link.readAll(f.path, b => { writing = writing.then(() => out.write(b)); });
+          await writing;
+          await out.close();
+        } else {
+          const parts = [];
+          await link.readAll(f.path, b => parts.push(b));
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob(parts));
+          a.download = f.rel.split('/').pop();
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        }
+      }
+      notice(all.length === 1 ? `Saved ${all[0].rel.split('/').pop()}` : `Saved ${all.length} files`);
+    } catch (e) {
+      notice(`Couldn’t save: ${e.message}`);
+    }
+  });
   pick.addEventListener('change', () => { send([...pick.files]); pick.value = ''; });
   document.getElementById('filesUpload').addEventListener('click', () => pick.click());
   document.getElementById('filesNewFolder').addEventListener('click', newFolder);
@@ -1746,7 +1957,7 @@ function wireFiles() {
   });
 
   // Files dragged over the page: dropped, they go to the folder open in
-  // the panel, or to Downloads.
+  // the panel, or are pasted where they're dropped on the computer.
   const drop = document.getElementById('drop');
   let over = 0;
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -1754,8 +1965,9 @@ function wireFiles() {
     if (!hasFiles(e) || viewOnly || !link) return;
     over++;
     document.getElementById('dropTitle').textContent = `Drop to send to ${COMPUTER}`;
-    const into = !panel.hidden && path ? path : (home?.downloads || 'Downloads');
-    document.getElementById('dropWhere').textContent = `Into ${into.split('/').filter(Boolean).pop() || '/'}`;
+    document.getElementById('dropWhere').textContent = !panel.hidden && path
+      ? `Into ${path.split('/').filter(Boolean).pop() || '/'}`
+      : 'They’re pasted where you drop them, in the folder or on the desktop';
     drop.hidden = false;
   });
   addEventListener('dragleave', e => { if (hasFiles(e) && --over <= 0) { over = 0; drop.hidden = true; } });
@@ -1768,14 +1980,23 @@ function wireFiles() {
     over = 0;
     drop.hidden = true;
     if (viewOnly || !link) return;
-    // Only files: a folder dropped has nothing to read.
-    const files = [...e.dataTransfer.items]
-      .filter(i => i.kind === 'file' && (!i.webkitGetAsEntry || i.webkitGetAsEntry()?.isFile !== false))
-      .map(i => i.getAsFile()).filter(Boolean);
-    send(files);
+    const items = [...e.dataTransfer.items].filter(i => i.kind === 'file');
+    // Into the panel's folder: files. On the picture: pasted where they
+    // were dropped, folders and all.
+    if (!panel.hidden && path) {
+      send(items.filter(i => !i.webkitGetAsEntry || i.webkitGetAsEntry()?.isFile !== false)
+        .map(i => i.getAsFile()).filter(Boolean));
+      return;
+    }
+    const at = e.target === video || e.target === document.getElementById('pointer') ? spot(e) : null;
+    const entries = items.map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+    const plain = entries.length ? null : items.map(i => i.getAsFile()).filter(Boolean).map(f => ({ file: f, rel: f.name }));
+    (plain ? Promise.resolve(plain) : walk(entries)).then(list => pasteThere(list, at)).catch(() => {});
   });
   return { show, pick: () => pick.click(), attach, get ready() { return !!link; },
-    clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')) };
+    clipboardImage: blob => link ? link.clipboardImage(blob) : Promise.reject(new Error('no files')),
+    // Copied here and pasted there with Ctrl+V: the keys are the caller's.
+    pasteFiles: list => pasteThere(list.map(f => ({ file: f, rel: f.name })), null, false) };
 }
 
 // Session Info, as the app's: the computer, the picture, and the way the

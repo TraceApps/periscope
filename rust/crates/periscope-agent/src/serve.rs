@@ -1117,6 +1117,11 @@ fn stream(
                         work.push_image(png);
                     }
                 }
+                Clip::Files(paths) => {
+                    if let Some(work) = v.files.as_mut().filter(|f| f.wants_copied()) {
+                        work.push_copied(paths);
+                    }
+                }
             }
         }
 
