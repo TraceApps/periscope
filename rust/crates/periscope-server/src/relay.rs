@@ -135,9 +135,15 @@ pub struct Relay {
 
 impl Relay {
     pub async fn start(port: u16) -> Result<Arc<Self>> {
-        let socket = UdpSocket::bind(("0.0.0.0", port))
-            .await
+        let socket = std::net::UdpSocket::bind(("0.0.0.0", port))
             .with_context(|| format!("can't relay on UDP port {port}"))?;
+        // Room for a keyframe's burst from either end, as the ends have:
+        // the system's default (200 KB or so) overflows at 1080p.
+        let sock = socket2::SockRef::from(&socket);
+        let _ = sock.set_recv_buffer_size(4 << 20);
+        let _ = sock.set_send_buffer_size(4 << 20);
+        socket.set_nonblocking(true)?;
+        let socket = UdpSocket::from_std(socket)?;
         let relay = Arc::new(Self {
             table: Mutex::default(),
             port,
