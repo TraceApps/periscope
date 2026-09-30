@@ -18,6 +18,7 @@ mod serve;
 mod server;
 mod settings;
 mod tray;
+mod uninstall;
 mod update;
 mod va;
 
@@ -40,7 +41,7 @@ fn main() -> Result<()> {
         None | Some("help" | "--help" | "-h") => println!(
             "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
              periscope-agent install           run always, starting with the desktop session\n\
-             periscope-agent uninstall         stop, and don't start again\n\
+             periscope-agent uninstall         take it off this computer (--forget: its settings too)\n\
              periscope-agent start             on again, after quitting it\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
              periscope-agent join LINK         join a Periscope Server with its install link\n\
@@ -82,7 +83,9 @@ fn main() -> Result<()> {
         Some("install") => install()?,
         // From the app menu's Periscope Agent: on again, if it was turned off.
         Some("start") => start()?,
-        Some("uninstall") => uninstall()?,
+        Some("uninstall") => {
+            uninstall::uninstall(args.iter().any(|a| a == "--forget"), uninstall::By::Here);
+        }
         // Who may connect: see access.rs.
         Some("password") => {
             let mut access = access::Access::load();
@@ -538,16 +541,3 @@ fn start() -> Result<()> {
     Ok(())
 }
 
-fn uninstall() -> Result<()> {
-    let _ = systemctl(&["disable", "--now", UNIT]);
-    let _ = std::fs::remove_file(home().join(".config/systemd/user").join(UNIT));
-    let _ = systemctl(&["daemon-reload"]);
-    let _ = std::fs::remove_file(home().join(".local/bin/periscope-agent"));
-    let _ = std::fs::remove_file(home().join(".local/share/applications/periscope-agent.desktop"));
-    println!(
-        "Periscope Agent is off and won't start again. Its paired devices and \
-         settings stay in {}, for next time.",
-        access::dir().display()
-    );
-    Ok(())
-}

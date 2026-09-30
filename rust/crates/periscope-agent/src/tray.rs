@@ -118,6 +118,13 @@ impl ksni::Tray for Tray {
                 ..Default::default()
             }
             .into(),
+            StandardItem {
+                label: "Uninstall…".into(),
+                icon_name: "edit-delete".into(),
+                activate: Box::new(|t: &mut Self| open(&format!("{}#uninstall", t.url))),
+                ..Default::default()
+            }
+            .into(),
             MenuItem::Separator,
             StandardItem {
                 label: "Quit".into(),
@@ -193,6 +200,15 @@ pub fn install_icons() {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(svg) {
             let _ = std::fs::write(path, svg);
         }
+    }
+}
+
+/// The icons [install_icons] put down, gone (uninstalling).
+pub fn remove_icons() {
+    let dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+        .join(".local/share/icons/hicolor/scalable/apps");
+    for (name, _) in ICONS {
+        let _ = std::fs::remove_file(dir.join(format!("{name}.svg")));
     }
 }
 

@@ -59,6 +59,10 @@
   dt { color: var(--muted); }
   dd { margin: 0; overflow-wrap: anywhere; }
   .fp { font-family: ui-monospace, monospace; font-size: 13px; }
+  button.solid-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0; }
+  label.check input { margin-top: 4px; }
+  section:target { border-color: var(--danger); }
 </style>
 </head>
 <body>
@@ -118,6 +122,25 @@
     <h2>This Computer</h2>
     <dl id="about"></dl>
   </section>
+
+  <section id="uninstall">
+    <h2>Uninstall</h2>
+    <div id="uninstallStart" class="row" style="flex-wrap: wrap">
+      <div class="what"><span id="uninstallWhat">Takes Periscope Agent off this computer: nobody can connect to it
+        with Periscope any more.</span></div>
+      <div class="buttons"><button id="uninstallBtn" class="danger">Uninstall…</button></div>
+    </div>
+    <div id="uninstallConfirm" hidden>
+      <p style="margin: 0"><b>Uninstall Periscope Agent?</b></p>
+      <label class="check"><input type="checkbox" id="forget">
+        <span>Also forget paired devices, the password and the other settings.
+          <span class="muted">Left unticked, they're here again if it's installed again.</span></span></label>
+      <div class="error" id="uninstallError"></div>
+      <div class="buttons"><button id="uninstallCancel">Cancel</button>
+        <button id="uninstallNow" class="solid-danger">Uninstall</button></div>
+    </div>
+    <p id="uninstalled" hidden style="margin: 0">Periscope Agent is uninstalled. You can close this page.</p>
+  </section>
 </main>
 <script>
 const TOKEN = '{{TOKEN}}';
@@ -159,6 +182,8 @@ let codeUntil = 0;
 
 function show(s) {
   const a = s.about || {};
+  $('uninstallWhat').textContent = 'Takes Periscope Agent off this computer: nobody can connect to it with Periscope any more.'
+    + (s.server ? ` It also leaves ${s.server}, which drops it from its list.` : '');
   $('computer').textContent = [a.host, a.name].filter(Boolean).join(' · ');
   $('dot').classList.toggle('on', !!s.viewer);
   $('now').textContent = s.viewer
@@ -247,8 +272,26 @@ $('makeCode').onclick = async () => show(await api('POST', '/api/code'));
 $('cancelCode').onclick = async () => show(await api('DELETE', '/api/code'));
 
 refresh();
-setInterval(refresh, 3000);
+const polling = setInterval(refresh, 3000);
 setInterval(tick, 1000);
+
+// Uninstall: asked once more, then gone (and so is this page's agent).
+$('uninstallBtn').onclick = () => { $('uninstallStart').hidden = true; $('uninstallConfirm').hidden = false; };
+$('uninstallCancel').onclick = () => { $('uninstallConfirm').hidden = true; $('uninstallStart').hidden = false; };
+$('uninstallNow').onclick = async () => {
+  $('uninstallError').textContent = '';
+  $('uninstallNow').disabled = true;
+  try {
+    await api('POST', '/api/uninstall', $('forget').checked ? 'forget' : 'keep');
+    clearInterval(polling);
+    $('uninstallConfirm').hidden = true;
+    $('uninstalled').hidden = false;
+    $('now').textContent = 'Periscope Agent is uninstalled.';
+  } catch (e) {
+    $('uninstallError').textContent = e.message;
+    $('uninstallNow').disabled = false;
+  }
+};
 </script>
 </body>
 </html>

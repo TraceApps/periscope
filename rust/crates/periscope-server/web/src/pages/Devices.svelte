@@ -51,16 +51,21 @@
   // The computer being removed, while that's asked about.
   let removing = $state(null);
   let confirm;
+  // Its agent uninstalled too: what's usually meant by removing a computer.
+  let alsoUninstall = $state(true);
 
   $effect(() => {
-    if (removing) confirm.showModal();
+    if (removing) {
+      alsoUninstall = true;
+      confirm.showModal();
+    }
   });
 
   async function remove() {
     const d = removing;
     confirm.close();
     try {
-      await api('DELETE', `/devices/${d.id}`);
+      await api('DELETE', `/devices/${d.id}${!d.temporary && alsoUninstall ? '?uninstall=true' : ''}`);
       devices = devices.filter((x) => x.id !== d.id);
     } catch (e) {
       error = e.message;
@@ -210,6 +215,13 @@
       <p class="muted">
         It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.
       </p>
+      <label class="uninstall">
+        <input type="checkbox" bind:checked={alsoUninstall}>
+        <span>Also uninstall Periscope Agent from it
+          <span class="sub">{removing.online
+            ? 'It stops, and nobody can connect to it with Periscope any more.'
+            : "It's offline: it uninstalls itself when it's next on."}</span></span>
+      </label>
     {/if}
     <div class="confirm">
       <button class="button" type="button" onclick={() => confirm.close()}>Cancel</button>
@@ -308,4 +320,7 @@
     .status { grid-column: 1; }
     .actions { grid-row: 1 / span 2; grid-column: 2; }
   }
+  .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 8px; cursor: pointer; }
+  .uninstall input { margin-top: 4px; }
+  .uninstall .sub { display: block; font-size: 13px; color: var(--text-3); }
 </style>

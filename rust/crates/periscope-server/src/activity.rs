@@ -107,7 +107,9 @@ pub fn start_pruning(app: Arc<App>) {
                 .db
                 .lock()
                 .unwrap()
-                .execute("DELETE FROM events WHERE at < ?1", params![cutoff])
+                .execute_batch(&format!(
+                    "DELETE FROM events WHERE at < {cutoff}; DELETE FROM uninstalls WHERE created < {cutoff};"
+                ))
             {
                 eprintln!("activity not pruned: {e}");
             }

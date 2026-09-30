@@ -63,11 +63,62 @@ fn device_for(app: &App, headers: &HeaderMap) -> Option<i64> {
     (stored == secret_hash(secret)).then_some(id)
 }
 
+/// Whether the computer signing in with [headers] was removed with its
+/// agent to be uninstalled.
+fn to_uninstall(app: &App, headers: &HeaderMap) -> bool {
+    let Some((id, secret)) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|a| a.strip_prefix("Bearer "))
+        .and_then(|a| a.split_once('.'))
+    else {
+        return false;
+    };
+    app.db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM uninstalls WHERE device_id = ?1 AND secret = ?2",
+            params![id, secret_hash(secret)],
+            |r| r.get::<_, i64>(0),
+        )
+        .is_ok_and(|n| n > 0)
+}
+
 pub async fn connect(State(app): State<Arc<App>>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
     let Some(id) = device_for(&app, &headers) else {
+        if to_uninstall(&app, &headers) {
+            return (StatusCode::GONE, "This computer was removed here, and its agent is to uninstall.").into_response();
+        }
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     };
     ws.on_upgrade(move |socket| session(app, id, socket))
+}
+
+/// The computer's agent uninstalled at the computer: it leaves the list.
+pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::activity::ClientIp) -> Response {
+    let Some(id) = device_for(&app, &headers) else {
+        return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
+    };
+    {
+        let db = app.db.lock().unwrap();
+        let name: String = db
+            .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+            .unwrap_or_default();
+        let _ = db.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id]);
+        let _ = db.execute("DELETE FROM devices WHERE id = ?1", params![id]);
+        crate::activity::record(
+            &db,
+            crate::activity::Actor::Nobody,
+            "device_left",
+            Some((id, &name)),
+            serde_json::json!({}),
+            &ip,
+        );
+    }
+    app.agents.lock().unwrap().remove(&id);
+    eprintln!("device #{id} uninstalled its agent and left");
+    (StatusCode::OK, "Gone.").into_response()
 }
 
 async fn session(app: Arc<App>, id: i64, socket: WebSocket) {

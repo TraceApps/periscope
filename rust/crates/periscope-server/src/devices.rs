@@ -414,18 +414,29 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
 /// Removes a computer: it's gone from the list, and its agent, signed out,
 /// stops connecting (a 401 tells it so). Its install link stays used up,
 /// rather than working again.
+#[derive(Deserialize)]
+pub struct Removal {
+    /// Uninstall its agent too: now if it's online, else when it next is.
+    #[serde(default)]
+    uninstall: bool,
+}
+
 pub async fn remove(
     State(app): State<Arc<App>>,
     user: User,
     ip: ClientIp,
     Path(id): Path<i64>,
+    axum::extract::Query(how): axum::extract::Query<Removal>,
 ) -> ApiResult<Json<Value>> {
     {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
-        let name: Option<String> = tx
-            .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+        let found: Option<(String, String)> = tx
+            .query_row("SELECT name, secret FROM devices WHERE id = ?1", params![id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .optional()?;
+        let name = found.as_ref().map(|(n, _)| n.clone());
         // Its link, used up for good (expires 0) rather than free again
         // once the computer is gone.
         tx.execute("UPDATE join_links SET expires = 0 WHERE device_id = ?1", params![id])?;
@@ -436,15 +447,30 @@ pub async fn remove(
         if removed == 0 {
             return Err(ApiError::new(StatusCode::NOT_FOUND, "No such computer."));
         }
+        if how.uninstall
+            && let Some((_, secret)) = &found
+        {
+            // Told now if it's online (below); kept for when it next comes
+            // either way, in case it's gone before it hears.
+            tx.execute(
+                "INSERT INTO uninstalls (device_id, secret, created) VALUES (?1, ?2, ?3)",
+                params![id, secret, crate::auth::now()],
+            )?;
+        }
         activity::record(
             &tx,
             Actor::User(&user),
             "device_removed",
             Some((id, name.as_deref().unwrap_or(""))),
-            json!({}),
+            if how.uninstall { json!({ "uninstall": true }) } else { json!({}) },
             &ip,
         );
         tx.commit()?;
+    }
+    if how.uninstall
+        && let Some(live) = app.agents.lock().unwrap().get(&id)
+    {
+        let _ = live.tx.send(json!({ "type": "uninstall" }).to_string());
     }
     // Its connection ends with the sender it's read from.
     app.agents.lock().unwrap().remove(&id);

@@ -107,6 +107,19 @@ impl Settings {
                 access.one_time = None;
                 true
             }
+            // Answered first, then done: uninstalling ends this program.
+            (tiny_http::Method::Post, "/api/uninstall") => {
+                let forget = body.trim() == "forget";
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(800));
+                    crate::uninstall::uninstall(forget, crate::uninstall::By::Here);
+                    std::process::exit(0);
+                });
+                return Some(
+                    tiny_http::Response::from_data(b"{\"ok\":true}".to_vec())
+                        .with_header(header("Content-Type", "application/json")),
+                );
+            }
             (tiny_http::Method::Post, "/api/unpair") => {
                 let before = access.devices.len();
                 access.devices.retain(|d| d.fingerprint != body.trim());
@@ -167,6 +180,7 @@ impl Settings {
             "about": self.about,
             "fingerprint": self.fingerprint,
             "version": env!("CARGO_PKG_VERSION"),
+            "server": crate::server::load().map(|e| e.url),
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())
             .with_header(header("Content-Type", "application/json"))

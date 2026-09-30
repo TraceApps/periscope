@@ -106,6 +106,13 @@ const STEPS: &[&str] = &[
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         code TEXT NOT NULL
     );",
+    // 10: computers removed while offline, to uninstall when their agent
+    // next comes (agents.rs): the device id and its secret's hash.
+    "CREATE TABLE uninstalls (
+        device_id INTEGER NOT NULL,
+        secret TEXT NOT NULL,
+        created INTEGER NOT NULL
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

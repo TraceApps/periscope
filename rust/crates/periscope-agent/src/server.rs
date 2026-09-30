@@ -37,7 +37,7 @@ pub struct Enrollment {
     pub helper: Option<String>,
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     access::dir().join("server.json")
 }
 
@@ -114,6 +114,12 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
                 Ok(()) => wait = Duration::from_secs(1),
                 Err(e) if help && e.to_string().contains("401") => {
                     println!("The help session is over. You can close this window.");
+                    std::process::exit(0);
+                }
+                // Removed there, and to be uninstalled when it next came.
+                Err(e) if !help && e.to_string().contains("410") => {
+                    eprintln!("{} removed this computer, and asks it to uninstall", enrollment.url);
+                    crate::uninstall::uninstall(true, crate::uninstall::By::Server);
                     std::process::exit(0);
                 }
                 Err(e) if e.to_string().contains("401") => {
@@ -203,6 +209,12 @@ fn handle(
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             })
+        }
+        // Removed there by an admin, uninstalling it too.
+        "uninstall" if !help => {
+            eprintln!("{} asks this computer to uninstall", e.url);
+            crate::uninstall::uninstall(true, crate::uninstall::By::Server);
+            std::process::exit(0);
         }
         // A newer build on the server: its path there, and its checksum.
         // Not for a help session's agent, which is gone soon anyway.

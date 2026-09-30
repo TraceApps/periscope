@@ -16,7 +16,7 @@
     {
       key: 'computers',
       label: 'Computers',
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_shared', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
     },
     {
       key: 'people',
@@ -108,6 +108,8 @@
         return { icon: 'key', text: `${who} set a new password with a reset link` };
       case 'reset_link_made':
         return { icon: 'key', text: `${who} made a password reset link for ${d.person}` };
+      case 'device_left':
+        return { icon: 'devices', text: `${pc} uninstalled Periscope Agent, and left` };
       case 'device_added':
         return {
           icon: 'plus',
@@ -122,7 +124,7 @@
       case 'device_rejoined':
         return { icon: 'plus', text: `${pc} joined again, for ${who}` };
       case 'device_removed':
-        return { icon: 'trash', text: `${who} removed ${pc}` };
+        return { icon: 'trash', text: `${who} removed ${pc}${d.uninstall ? ', uninstalling its agent' : ''}` };
       case 'device_shared':
         return {
           icon: 'share',

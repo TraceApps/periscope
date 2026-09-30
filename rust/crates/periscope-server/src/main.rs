@@ -159,7 +159,7 @@ async fn main() -> Result<()> {
         .route("/join-links/{token}", get(devices::link_status))
         .route("/join/{token}", get(devices::link_info))
         .route("/enroll", post(devices::enroll))
-        .route("/agent", get(agents::connect));
+        .route("/agent", get(agents::connect).delete(agents::leave));
     let router = Router::new()
         .nest("/api", api)
         .route("/join/{token}/install.sh", get(devices::install_script))
