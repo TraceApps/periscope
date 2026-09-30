@@ -16,6 +16,8 @@ const WAIT: Duration = Duration::from_secs(60);
 struct Question {
     title: String,
     body: String,
+    /// A code to check, shown first and in bold where the desktop can.
+    code: Option<String>,
     /// None for a notice with nothing to answer.
     answer: Option<Sender<bool>>,
 }
@@ -58,7 +60,8 @@ impl Approvals {
                                 }
                                 return;
                             };
-                            let yes = ask(&conn, &q.title, &q.body).await.unwrap_or_else(|e| {
+                            let body = with_code(&conn, &q.body, q.code.as_deref()).await;
+                            let yes = ask(&conn, &q.title, &body).await.unwrap_or_else(|e| {
                                 eprintln!("couldn't ask at the computer: {e:#}");
                                 false
                             });
@@ -70,12 +73,14 @@ impl Approvals {
         Ok(Self { questions })
     }
 
-    /// Asks; the answer arrives on the receiver (false for no answer).
-    pub fn ask(&self, title: String, body: String) -> Receiver<bool> {
+    /// Asks, with a [code] to check against the other end's: the answer
+    /// arrives on the receiver (false for no answer).
+    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<bool> {
         let (answer, rx) = channel();
         let _ = self.questions.send(Question {
             title,
             body,
+            code,
             answer: Some(answer),
         });
         rx
@@ -86,8 +91,35 @@ impl Approvals {
         let _ = self.questions.send(Question {
             title,
             body,
+            code: None,
             answer: None,
         });
+    }
+}
+
+/// [body] with [code] on a line of its own before it: in bold where the
+/// desktop's notifications take markup (KDE's do), plain where not.
+async fn with_code(conn: &zbus::Connection, body: &str, code: Option<&str>) -> String {
+    let Some(code) = code else { return body.to_owned() };
+    let markup = async {
+        let proxy = zbus::Proxy::new(
+            conn,
+            "org.freedesktop.Notifications",
+            "/org/freedesktop/Notifications",
+            "org.freedesktop.Notifications",
+        )
+        .await
+        .ok()?;
+        let caps: Vec<String> = proxy.call("GetCapabilities", &()).await.ok()?;
+        Some(caps.iter().any(|c| c == "body-markup"))
+    }
+    .await
+    .unwrap_or(false);
+    if markup {
+        let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        format!("<b>Code {}</b>\n{}", escape(code), escape(body))
+    } else {
+        format!("Code {code}\n{body}")
     }
 }
 

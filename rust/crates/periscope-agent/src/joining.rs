@@ -363,20 +363,17 @@ impl Joining {
         let (title, body) = match &asked {
             Asked::Once(name) => (
                 format!("Allow \u{201c}{name}\u{201d} to Connect?"),
-                format!(
-                    "{name} wants to control this computer, this once. \
-                     Allow it only if it shows {code}."
-                ),
+                format!("{name} wants to control this computer, this once. Allow it only if it shows this code."),
             ),
             Asked::Server(name) => (
                 format!("Allow {name} to Connect?"),
                 format!(
                     "{name} wants to see and control this computer. \
-                     Allow it only if you expect them, and they see {code}."
+                     Allow it only if you expect them, and they see this code."
                 ),
             ),
         };
-        self.asked = Some((approvals.ask(title, body), asked));
+        self.asked = Some((approvals.ask(title, body, Some(code)), asked));
         self.say(&Hello::Wait);
         None
     }

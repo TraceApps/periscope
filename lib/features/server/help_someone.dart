@@ -102,8 +102,9 @@ class _HelpSomeoneState extends State<_HelpSomeone> {
   void _connect() {
     final host = _ready;
     if (host == null) return;
-    AppScope.of(context).sessions.open(host, SessionKind.desktop);
+    final sessions = AppScope.of(context).sessions;
     Navigator.of(context).pop();
+    sessions.open(host, SessionKind.desktop);
   }
 
   @override

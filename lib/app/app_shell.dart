@@ -233,6 +233,12 @@ class _AppShellState extends State<AppShell> {
     if (sessions.openedGeneration != _seenGeneration) {
       _seenGeneration = sessions.openedGeneration;
       setState(() => _index = _sessionsIndex);
+      // And whatever is over the shell (a Settings page, on a phone) gives
+      // way, so Connect always lands in the session. After the frame: a
+      // dialog that opened it closes itself first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      });
     } else if (sessions.sessions.isEmpty && _index == _sessionsIndex) {
       setState(() => _index = _hostsIndex);
     } else {
