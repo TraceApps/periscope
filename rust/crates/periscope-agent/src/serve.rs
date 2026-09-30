@@ -63,6 +63,15 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         Mode::Help { identity, .. } => identity.clone(),
     };
     eprintln!("this computer is {}", identity.fingerprint());
+    // Installed: its app menu entry is there (an update doesn't run the
+    // installer), before it says what it can do: the entry is what lets it
+    // make virtual displays.
+    if matches!(mode, Mode::Service { .. })
+        && crate::installed()
+        && let Err(e) = crate::launcher()
+    {
+        eprintln!("no app menu entry: {e:#}");
+    }
     let about = about::about();
     let port = match &mode {
         Mode::Service { port } => *port,
@@ -103,11 +112,6 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     match mode {
         Mode::Service { .. } => {
             tray::start(status.clone(), settings.url(), approvals.clone());
-            // Installed: its app menu entry is there (an update doesn't
-            // run the installer).
-            if crate::installed() && let Err(e) = crate::launcher() {
-                eprintln!("no app menu entry: {e:#}");
-            }
             // Joined to a Periscope Server: connected to it, for as long as this runs.
             if let Some(enrollment) = server::load() {
                 server::start(enrollment, about.clone(), status.clone(), door.clone(), false);
@@ -712,7 +716,7 @@ fn stream(
     clipboard: Option<clipboard::Clipboard>,
     me: String,
     approvals: Option<approve::Approvals>,
-    about: input::About,
+    mut about: input::About,
     status: Arc<Mutex<settings::Status>>,
 ) -> Result<()> {
     // A viewer being let in, beside the one watching (see crate::joining).
@@ -1024,13 +1028,17 @@ fn stream(
         {
             v.monitors_sent = true;
         }
-        // What this computer is, once.
+        // What this computer is, once. Whether it can make a virtual display
+        // is asked afresh: the desktop may have caught up with the app menu
+        // entry that allows it since this started.
         if let Some(id) = v.channel
             && !v.about_sent
             && let Some(mut ch) = v.peer.rtc.channel(id)
-            && ch.write(false, input::about_message(&about).as_bytes()).is_ok()
         {
-            v.about_sent = true;
+            about.virtual_display = crate::virtual_display::available();
+            if ch.write(false, input::about_message(&about).as_bytes()).is_ok() {
+                v.about_sent = true;
+            }
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()
