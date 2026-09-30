@@ -6,7 +6,14 @@
   import Icon from '../lib/Icon.svelte';
   import { until } from '../lib/time.js';
 
-  let { onClose } = $props();
+  let { user, onClose } = $props();
+
+  // Many computers are a deploy key's job, on the Deploy page (admins).
+  function toDeploy() {
+    dialog.close();
+    history.pushState(null, '', '/deploy');
+    dispatchEvent(new PopStateEvent('popstate'));
+  }
 
   let where = $state('this');
   let group = $state('Home');
@@ -84,9 +91,19 @@
       <div class="tabs" role="radiogroup" aria-label="Which computer">
         <label class:on={where === 'this'}><input type="radio" bind:group={where} value="this">This Computer</label>
         <label class:on={where === 'other'}><input type="radio" bind:group={where} value="other">Another Computer</label>
-        <label class="later" title="Coming later"><input type="radio" disabled><span>Many Computers</span><span class="soon">Later</span></label>
+        {#if user?.role === 'admin'}
+          <label class:on={where === 'many'}><input type="radio" bind:group={where} value="many">Many Computers</label>
+        {:else}
+          <label class="later" title="An admin adds many at once"><input type="radio" disabled><span>Many Computers</span><span class="soon">Admins</span></label>
+        {/if}
       </div>
 
+      {#if where === 'many'}
+        <p class="muted">
+          A deploy key adds any number of computers with one install command, for a script or everyone's laptops. Make one on
+          the Deploy page, where you can also limit how many computers and for how long.
+        </p>
+      {:else}
       <div class="field">
         <label for="group">Group</label>
         <input id="group" bind:value={group} maxlength="60" autocomplete="off">
@@ -105,10 +122,15 @@
         </label>
       </fieldset>
 
+      {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <footer>
         <button class="button" type="button" onclick={() => dialog.close()}>Cancel</button>
-        <button class="button primary" type="submit" disabled={busy}><Icon name="link" size={18} />Make Install Link</button>
+        {#if where === 'many'}
+          <button class="button primary" type="button" onclick={toDeploy}>Open Deploy</button>
+        {:else}
+          <button class="button primary" type="submit" disabled={busy}><Icon name="link" size={18} />Make Install Link</button>
+        {/if}
       </footer>
     </form>
   {/if}

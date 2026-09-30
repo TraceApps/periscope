@@ -8,7 +8,11 @@
     { key: 'all', label: 'All', kinds: [] },
     { key: 'connections', label: 'Connections', kinds: ['connect', 'connect_failed', 'session_start', 'session_end'] },
     { key: 'sign-ins', label: 'Sign-Ins', kinds: ['sign_in', 'sign_in_failed', 'sign_out', 'password_changed', 'password_reset'] },
-    { key: 'computers', label: 'Computers', kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_shared', 'install_link_made'] },
+    {
+      key: 'computers',
+      label: 'Computers',
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_shared', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+    },
     {
       key: 'people',
       label: 'People',
@@ -88,7 +92,16 @@
       case 'reset_link_made':
         return { icon: 'key', text: `${who} made a password reset link for ${d.person}` };
       case 'device_added':
-        return { icon: 'plus', text: `${pc} joined, for ${who}${d.group ? `, in ${d.group}` : ''}` };
+        return {
+          icon: 'plus',
+          text: `${pc} joined, for ${who}${d.group ? `, in ${d.group}` : ''}${d.key ? `, with the deploy key “${d.key}”` : ''}`,
+        };
+      case 'deploy_key_made':
+        return { icon: 'deploy', text: `${who} made the deploy key “${d.name}”${d.group ? ` for ${d.group}` : ''}` };
+      case 'deploy_key_revoked':
+        return { icon: 'deploy', text: `${who} turned off the deploy key “${d.name}”` };
+      case 'agent_update':
+        return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
       case 'device_rejoined':
         return { icon: 'plus', text: `${pc} joined again, for ${who}` };
       case 'device_removed':

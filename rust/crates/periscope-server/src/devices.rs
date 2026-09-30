@@ -27,11 +27,17 @@ const LINK_HOURS: i64 = 24;
 /// A link's token: ten letters and digits in two fives, easy to read out,
 /// with none that look alike (Crockford's base 32).
 fn link_token() -> String {
+    readable_token(2)
+}
+
+/// [groups] fives of letters and digits, none alike: a deploy key is four
+/// (100 bits), since it works many times and for long.
+pub fn readable_token(groups: usize) -> String {
     const ALPHABET: &[u8] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-    let mut bytes = [0u8; 10];
+    let mut bytes = vec![0u8; groups * 5];
     getrandom::getrandom(&mut bytes).expect("the system has no randomness");
-    let chars: String = bytes.iter().map(|b| ALPHABET[(b & 31) as usize] as char).collect();
-    format!("{}-{}", &chars[..5], &chars[5..])
+    let chars: Vec<char> = bytes.iter().map(|b| ALPHABET[(b & 31) as usize] as char).collect();
+    chars.chunks(5).map(|c| c.iter().collect::<String>()).collect::<Vec<_>>().join("-")
 }
 
 pub fn secret_hash(secret: &str) -> String {
@@ -133,14 +139,37 @@ pub async fn link_info(State(app): State<Arc<App>>, Path(token): Path<String>) -
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    let Some((inviter, expires, device)) = found else {
+    if let Some((inviter, expires, device)) = found {
+        return Ok(Json(json!({
+            "inviter": inviter,
+            "expires": expires,
+            "usable": device.is_none() && expires > now(),
+            "used": device.is_some(),
+            "many": false,
+        })));
+    }
+    // A deploy key: for any number of computers, or up to its limit.
+    let key: Option<(String, Option<i64>, Option<i64>, i64, Option<i64>)> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT u.name, k.expires, k.max_uses, k.uses, k.revoked FROM deploy_keys k
+             JOIN users u ON u.id = k.owner_id WHERE k.token = ?1",
+            params![token.trim().to_uppercase()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()?;
+    let Some((inviter, expires, max_uses, uses, revoked)) = key else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
     };
     Ok(Json(json!({
         "inviter": inviter,
         "expires": expires,
-        "usable": device.is_none() && expires > now(),
-        "used": device.is_some(),
+        "usable": revoked.is_none() && expires.is_none_or(|t| t > now()) && max_uses.is_none_or(|m| uses < m),
+        "used": false,
+        "many": true,
+        "left": max_uses.map(|m| (m - uses).max(0)),
     })))
 }
 
@@ -170,15 +199,41 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )
         .optional()?;
-    let Some((owner, group, access, expires, used)) = link else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
+    // Or a deploy key (deploy.rs), by its name.
+    let (owner, group, access, key) = match link {
+        Some((owner, group, access, expires, used)) => {
+            if used.is_some() {
+                return Err(ApiError::new(StatusCode::GONE, "This link has added a computer already. Make a new one."));
+            }
+            if expires <= now() {
+                return Err(ApiError::new(StatusCode::GONE, "This link has run out. Make a new one."));
+            }
+            (owner, group, access, None)
+        }
+        None => {
+            let key: Option<(i64, String, String, String, Option<i64>, Option<i64>, i64, Option<i64>)> = tx
+                .query_row(
+                    "SELECT owner_id, grp, access, name, expires, max_uses, uses, revoked FROM deploy_keys
+                     WHERE token = ?1",
+                    params![e.token.trim().to_uppercase()],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
+                )
+                .optional()?;
+            let Some((owner, group, access, key_name, expires, max_uses, uses, revoked)) = key else {
+                return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
+            };
+            if revoked.is_some() {
+                return Err(ApiError::new(StatusCode::GONE, "This deploy key has been turned off."));
+            }
+            if expires.is_some_and(|t| t <= now()) {
+                return Err(ApiError::new(StatusCode::GONE, "This deploy key has run out."));
+            }
+            if max_uses.is_some_and(|m| uses >= m) {
+                return Err(ApiError::new(StatusCode::GONE, "This deploy key has added all the computers it may."));
+            }
+            (owner, group, access, Some(key_name))
+        }
     };
-    if used.is_some() {
-        return Err(ApiError::new(StatusCode::GONE, "This link has added a computer already. Make a new one."));
-    }
-    if expires <= now() {
-        return Err(ApiError::new(StatusCode::GONE, "This link has run out. Make a new one."));
-    }
     let t = now();
     // A computer joining again (reinstalled, say) is the same computer: its
     // entry is updated rather than a second one added, and the secret it
@@ -209,10 +264,17 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
             tx.last_insert_rowid()
         }
     };
-    tx.execute(
-        "UPDATE join_links SET device_id = ?1 WHERE token = ?2",
-        params![id, e.token.trim().to_uppercase()],
-    )?;
+    if key.is_some() {
+        tx.execute(
+            "UPDATE deploy_keys SET uses = uses + 1 WHERE token = ?1",
+            params![e.token.trim().to_uppercase()],
+        )?;
+    } else {
+        tx.execute(
+            "UPDATE join_links SET device_id = ?1 WHERE token = ?2",
+            params![id, e.token.trim().to_uppercase()],
+        )?;
+    }
     // In the log as the one who made the link: it's theirs, joined.
     let owner_name: String = tx.query_row("SELECT name FROM users WHERE id = ?1", params![owner], |r| r.get(0))?;
     activity::record(
@@ -220,7 +282,7 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
         Actor::Named(owner, &owner_name),
         if again.is_some() { "device_rejoined" } else { "device_added" },
         Some((id, &name)),
-        json!({ "system": e.about.get("name"), "group": group }),
+        json!({ "system": e.about.get("name"), "group": group, "key": key }),
         &ip,
     );
     tx.commit()?;
@@ -425,10 +487,7 @@ chmod +x "$dir/periscope-agent"
 
 /// The agent's builds, from the folder they're kept in (PERISCOPE_AGENTS).
 pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> Response {
-    let allowed = matches!(
-        file.as_str(),
-        "periscope-agent-linux-x86_64" | "periscope-agent-linux-aarch64"
-    );
+    let allowed = crate::deploy::ARCHES.iter().any(|a| crate::deploy::build_file(a) == file);
     let path = app.agents_dir.join(&file);
     match std::fs::read(&path).ok().filter(|_| allowed) {
         Some(bytes) => (
@@ -454,5 +513,9 @@ mod tests {
         assert_eq!(&t[5..6], "-");
         assert!(t.chars().all(|c| c == '-' || c.is_ascii_digit() || c.is_ascii_uppercase()));
         assert!(!t.contains(['I', 'L', 'O', 'U']));
+        // A deploy key's: four fives.
+        let k = readable_token(4);
+        assert_eq!(k.len(), 23);
+        assert_eq!(k.matches('-').count(), 3);
     }
 }

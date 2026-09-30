@@ -74,6 +74,21 @@ const STEPS: &[&str] = &[
         ip TEXT
     );
     CREATE INDEX events_at ON events(at);",
+    // 5: which build each agent runs, and deploy keys (deploy.rs): links
+    // that add any number of computers.
+    "ALTER TABLE devices ADD COLUMN agent TEXT NOT NULL DEFAULT '{}';
+    CREATE TABLE deploy_keys (
+        token TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        grp TEXT NOT NULL,
+        access TEXT NOT NULL CHECK (access IN ('unattended', 'ask')),
+        created INTEGER NOT NULL,
+        expires INTEGER,
+        max_uses INTEGER,
+        uses INTEGER NOT NULL DEFAULT 0,
+        revoked INTEGER
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

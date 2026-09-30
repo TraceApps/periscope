@@ -8,6 +8,7 @@
   import People from './People.svelte';
   import Account from './Account.svelte';
   import Activity from './Activity.svelte';
+  import Deploy from './Deploy.svelte';
   import Soon from './Soon.svelte';
 
   let { user, onSignedOut, onRenamed } = $props();
@@ -79,6 +80,8 @@
       <People />
     {:else if current.path === '/activity'}
       <Activity />
+    {:else if current.path === '/deploy'}
+      <Deploy />
     {:else if current === account}
       <Account {user} {onRenamed} />
     {:else}

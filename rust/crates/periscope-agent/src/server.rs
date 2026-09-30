@@ -113,7 +113,7 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
 }
 
 /// One connection, until it drops.
-fn run(e: &Enrollment, about: &About, status: &Mutex<Status>, door: &Door) -> Result<()> {
+fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door) -> Result<()> {
     let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
     let mut request = ws_url.into_client_request()?;
     request
@@ -125,7 +125,8 @@ fn run(e: &Enrollment, about: &About, status: &Mutex<Status>, door: &Door) -> Re
     })?;
     eprintln!("connected to {}", e.url);
     read_timeout(&mut ws, Duration::from_secs(1));
-    ws.send(Message::text(json!({ "type": "hello", "about": about }).to_string()))?;
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build() });
+    ws.send(Message::text(json!({ "type": "hello", "about": about, "agent": agent }).to_string()))?;
     let mut told: Option<Option<String>> = None;
     loop {
         // Who's watching, whenever that changes.
@@ -137,7 +138,7 @@ fn run(e: &Enrollment, about: &About, status: &Mutex<Status>, door: &Door) -> Re
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
-                if let Some(reply) = handle(&text, door) {
+                if let Some(reply) = handle(&text, door, e, status) {
                     ws.send(Message::text(reply.to_string()))?;
                 }
             }
@@ -150,7 +151,7 @@ fn run(e: &Enrollment, about: &About, status: &Mutex<Status>, door: &Door) -> Re
 }
 
 /// What the server asks, and the answer to send back.
-fn handle(text: &str, door: &Door) -> Option<serde_json::Value> {
+fn handle(text: &str, door: &Door, e: &Enrollment, status: &Arc<Mutex<Status>>) -> Option<serde_json::Value> {
     let m: serde_json::Value = serde_json::from_str(text).ok()?;
     match m["type"].as_str()? {
         // Someone signed in to the server, connecting: their offer, who
@@ -171,6 +172,13 @@ fn handle(text: &str, door: &Door) -> Option<serde_json::Value> {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             })
+        }
+        // A newer build on the server: its path there, and its checksum.
+        "update" => {
+            let path = m["path"].as_str()?;
+            let url = format!("{}{path}", e.url);
+            crate::update::start(url, m["sha256"].as_str()?.to_owned(), status.clone());
+            None
         }
         _ => None,
     }

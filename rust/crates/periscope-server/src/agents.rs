@@ -133,9 +133,11 @@ fn handle(app: &App, id: i64, text: &str) {
     match message["type"].as_str() {
         Some("hello") => {
             let about = message["about"].to_string();
+            // Which build it runs (agents before this didn't say).
+            let agent = message.get("agent").map_or_else(|| "{}".to_owned(), Value::to_string);
             let _ = app.db.lock().unwrap().execute(
-                "UPDATE devices SET about = ?1, last_seen = ?2 WHERE id = ?3",
-                params![about, now(), id],
+                "UPDATE devices SET about = ?1, agent = ?2, last_seen = ?3 WHERE id = ?4",
+                params![about, agent, now(), id],
             );
         }
         Some(kind @ ("answer" | "refused")) => {

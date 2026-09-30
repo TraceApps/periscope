@@ -16,6 +16,7 @@ mod serve;
 mod server;
 mod settings;
 mod tray;
+mod update;
 mod va;
 
 use std::sync::{Arc, Mutex};

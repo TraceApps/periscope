@@ -23,7 +23,7 @@
   const ua = navigator.userAgent;
   const linux = /Linux|X11|CrOS/.test(ua) && !/Android/.test(ua);
   const arm = /aarch64|arm64/i.test(ua);
-  const expires = $derived(info ? until(info.expires) : '');
+  const expires = $derived(info?.expires ? until(info.expires) : '');
 </script>
 
 <main>
@@ -41,7 +41,10 @@
       <p class="muted">This link has added a computer already, and each one works once. Ask {info.inviter} for a new one.</p>
     {:else if !info.usable}
       <h1>This Link Has Run Out</h1>
-      <p class="muted">Install links work for a day. Ask {info.inviter} for a new one.</p>
+      <p class="muted">
+        {info.many ? 'This deploy key is off, or has added all the computers it may.' : 'Install links work for a day.'}
+        Ask {info.inviter} for a new one.
+      </p>
     {:else}
       <h1>Add This Computer</h1>
       <p class="muted">{info.inviter} invited this computer to their Periscope. Once it's in, they can reach it from anywhere.</p>
@@ -81,7 +84,13 @@
         </div>
       </details>
 
-      <p class="hint">This link works once, {expires}.</p>
+      <p class="hint">
+        {#if info.many}
+          This link adds computers{info.left != null ? `, ${info.left} more` : ''}{info.expires ? `, ${expires}` : ''}.
+        {:else}
+          This link works once, {expires}.
+        {/if}
+      </p>
     {/if}
   </section>
 </main>

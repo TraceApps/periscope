@@ -25,6 +25,7 @@ mod agents;
 mod auth;
 mod connect;
 mod db;
+mod deploy;
 mod devices;
 mod people;
 mod relay;
@@ -57,6 +58,8 @@ pub struct App {
     pub relay: Option<Arc<relay::Relay>>,
     pub relay_address: Option<String>,
     pub relay_only: bool,
+    /// The agent builds' checksums (deploy.rs).
+    pub builds: deploy::Builds,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -84,6 +87,7 @@ async fn main() -> Result<()> {
         relay: relay.clone(),
         relay_address: env("PERISCOPE_RELAY_ADDRESS"),
         relay_only: env("PERISCOPE_RELAY_ONLY").is_some(),
+        builds: deploy::Builds::default(),
     });
 
     let api = Router::new()
@@ -104,6 +108,10 @@ async fn main() -> Result<()> {
         .route("/me/name", axum::routing::put(people::rename_me))
         .route("/me/password", axum::routing::put(people::change_password))
         .route("/activity", get(activity::list))
+        .route("/deploy", get(deploy::overview))
+        .route("/deploy/keys", post(deploy::new_key))
+        .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))
+        .route("/deploy/update", post(deploy::update))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
