@@ -22,6 +22,18 @@
   let chosen = $state([]);
   let shareBusy = $state(false);
   let shareError = $state('');
+  // Agents told to update, by computer: they restart once nobody's using them.
+  let updating = $state({});
+
+  async function update(d) {
+    updating = { ...updating, [d.id]: true };
+    try {
+      await api('POST', '/deploy/update', { devices: [d.id] });
+    } catch (e) {
+      error = e.message;
+      updating = { ...updating, [d.id]: false };
+    }
+  }
 
   async function openShare(d) {
     shareError = '';
@@ -166,9 +178,24 @@
             <span class="sub">
               {#if d.temporary}<span class="help-tag">Help session</span> for {d.owner}{:else if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
+            {#if d.agent === 'behind'}
+              <!-- Its agent is older than the server's: an admin updates it here
+                   (it restarts once nobody's using it); anyone sees it. -->
+              {#if updating[d.id]}
+                <span class="agent-tag">Updating{d.viewer ? ' after the session' : ''}…</span>
+              {:else if user.role === 'admin' && d.online}
+                <button class="agent-tag" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}"
+                  onclick={() => update(d)}><Icon name="deploy" size={14} />Update Agent</button>
+              {:else}
+                <span class="agent-tag" title={d.online ? 'An admin can update it' : 'It can be updated when it\'s online'}>Agent out of date</span>
+              {/if}
+            {/if}
           </div>
         </div>
-        <div class="stack" role="cell"><span>{system(d)}</span><span class="sub">{detail(d)}</span></div>
+        <div class="stack" role="cell">
+          <span>{system(d)}</span>
+          <span class="sub">{detail(d)}</span>
+        </div>
         <span class="sub" role="cell">{d.group}</span>
         <div class="status" role="cell">
           {#if d.online && d.viewer}
@@ -268,6 +295,11 @@
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
   .title { display: flex; flex-direction: column; gap: 6px; }
   .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .agent-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font: inherit;
+    font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; border: 0; background: color-mix(in srgb, var(--asleep) 14%, transparent);
+    color: var(--asleep); }
+  button.agent-tag { cursor: pointer; }
+  button.agent-tag:hover { filter: brightness(1.15); }
   .help-tag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 72px 24px;
     border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }

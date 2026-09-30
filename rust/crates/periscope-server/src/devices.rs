@@ -365,6 +365,12 @@ struct Listed {
     shared_with: i64,
     /// A help session's, gone when it ends.
     temporary: bool,
+    /// Its agent against the server's build (see deploy.rs): "current",
+    /// "behind", "unknown" or "no-build"; none for a help session's, which
+    /// runs once and goes.
+    agent: Option<&'static str>,
+    /// The agent's version, as it says.
+    agent_version: Option<String>,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -378,10 +384,13 @@ pub const REACHABLE: &str = "(?1 OR d.owner_id = ?2 OR EXISTS
 /// The computers this person may see: an admin all of them, a member
 /// their own and the ones shared with them.
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    // The server's builds, to tell whose agent is behind.
+    let builds: std::collections::HashMap<&str, Option<crate::deploy::Build>> =
+        crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(&app, a))).collect();
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} ORDER BY d.name COLLATE NOCASE"
     ))?;
     let agents = app.agents.lock().unwrap();
@@ -389,19 +398,26 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
         .query_map(params![user.admin(), user.id], |r| {
             let id: i64 = r.get(0)?;
             let live = agents.get(&id);
+            let about: Value = serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null);
+            let agent: Value = serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or(Value::Null);
+            let temporary: bool = r.get(10)?;
+            let build = builds.get(about["arch"].as_str().unwrap_or("")).and_then(Option::as_ref);
+            let running = agent["build"].as_str().filter(|b| !b.is_empty());
             Ok(Listed {
                 id,
                 name: r.get(1)?,
                 owner: r.get(2)?,
                 group: r.get(3)?,
                 access: r.get(4)?,
-                about: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null),
+                about,
                 fingerprint: r.get(7)?,
                 owner_id: r.get(8)?,
                 mine: r.get::<_, i64>(8)? == user.id,
                 manage: user.admin() || r.get::<_, i64>(8)? == user.id,
                 shared_with: r.get(9)?,
-                temporary: r.get(10)?,
+                temporary,
+                agent: (!temporary).then(|| crate::deploy::agent_state(build, running)),
+                agent_version: agent["version"].as_str().map(str::to_owned),
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },

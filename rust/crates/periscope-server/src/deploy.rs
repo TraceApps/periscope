@@ -79,7 +79,7 @@ fn admin_only(user: &User) -> ApiResult<()> {
 }
 
 /// Where each computer's agent stands against the server's build.
-fn agent_state(build: Option<&Build>, running: Option<&str>) -> &'static str {
+pub(crate) fn agent_state(build: Option<&Build>, running: Option<&str>) -> &'static str {
     match (build, running) {
         (_, None) => "unknown",
         (None, Some(_)) => "no-build",

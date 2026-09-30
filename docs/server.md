@@ -134,7 +134,9 @@ the list.
 **Deploy** shows each computer's agent version. After you update the
 server's image, **Update All** sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
-itself.
+itself. In **Devices**, a computer whose agent is older than the server's
+says so under its name; admins can update just that one from there
+(**Update Agent**).
 
 ## Activity
 

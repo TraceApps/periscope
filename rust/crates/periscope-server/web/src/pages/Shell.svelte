@@ -1,5 +1,7 @@
-<!-- Signed in: the sidebar, and the page it has chosen. On a phone the
-     sidebar becomes a bar along the top. -->
+<!-- Signed in: the sidebar, and the page it has chosen. The sidebar is
+     slim (just the icons) or opened out with their names, from its top
+     button or Ctrl+B, as the app's is, and stays as it was left. On a phone
+     the sidebar becomes a bar along the top. -->
 <script>
   import { api } from '../lib/api.js';
   import Logo from '../lib/Logo.svelte';
@@ -25,6 +27,24 @@
   const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
 
   let path = $state(location.pathname);
+
+  // Opened out, or slim: this browser's choice, kept.
+  let wide = $state(true);
+  try { wide = localStorage.getItem('periscope-sidebar') !== 'slim'; } catch {}
+  function toggle() {
+    wide = !wide;
+    try { localStorage.setItem('periscope-sidebar', wide ? 'wide' : 'slim'); } catch {}
+  }
+  $effect(() => {
+    const key = (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggle();
+      }
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
   // Your account is off the menu, under your name.
   const account = { path: '/account', label: 'Account' };
   const current = $derived(path === '/account' ? account : (shown.find((p) => p.path === path) ?? shown[0]));
@@ -52,22 +72,26 @@
 </script>
 
 <div class="shell">
-  <nav aria-label="Main">
+  <nav aria-label="Main" class:slim={!wide}>
     <div class="brand">
+      <button class="toggle" type="button" aria-expanded={wide} aria-label={wide ? 'Collapse Sidebar' : 'Expand Sidebar'}
+        title="{wide ? 'Collapse Sidebar' : 'Expand Sidebar'} (Ctrl+B)" onclick={toggle}>
+        <Icon name={wide ? 'menu-open' : 'menu'} />
+      </button>
       <Logo />
       <div class="brand-text"><span>Periscope</span>{#if server.name}<span class="server">{server.name}</span>{/if}</div>
     </div>
     <div class="items">
       {#each shown as p (p.path)}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
-          onclick={(e) => go(e, p.path)}>
-          <Icon name={p.icon} />{p.label}
+          title={wide ? undefined : p.label} onclick={(e) => go(e, p.path)}>
+          <Icon name={p.icon} /><span class="label">{p.label}</span>
         </a>
       {/each}
     </div>
     <div class="me" class:current={current === account}>
       <a class="mine" href="/account" aria-label="Your account, {user.name}" aria-current={current === account ? 'page' : undefined}
-        onclick={(e) => go(e, '/account')}>
+        title={wide ? undefined : `${user.name} · Account`} onclick={(e) => go(e, '/account')}>
         <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
         <div class="who">
           <span class="name">{user.name}</span>
@@ -99,10 +123,29 @@
 
 <style>
   .shell { display: flex; min-height: 100%; }
+  /* Its width eases between slim and opened out; names are clipped rather
+     than wrapped, so they show as it widens. */
   nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+    overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
+  @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 2px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
+    white-space: nowrap; }
   .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .toggle { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; border: 0; background: transparent; color: var(--text-2);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .toggle:hover { background: var(--raised); color: var(--text); }
+  .label { overflow: hidden; white-space: nowrap; }
+  /* Slim: just the icons (not on a phone, where it's a bar). */
+  @media (min-width: 761px) {
+    nav.slim { width: 76px; }
+    nav.slim .brand > :global(:not(.toggle)) { display: none; }
+    nav.slim .items a { gap: 0; }
+    nav.slim .label { width: 0; }
+    nav.slim .me { flex-direction: column; padding: 8px 0; gap: 8px; background: none; border-color: transparent; }
+    nav.slim .me.current .avatar { outline: 2px solid var(--accent); }
+    nav.slim .who { display: none; }
+  }
   .server { font-size: 12.5px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .items { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
   .items a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: var(--radius);
@@ -131,6 +174,7 @@
     nav { width: auto; height: auto; position: sticky; top: 0; z-index: 2; flex-direction: row; align-items: center;
       justify-content: space-between; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
     .brand { padding: 0; }
+    .toggle { display: none; }
     .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
       padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
     .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;
