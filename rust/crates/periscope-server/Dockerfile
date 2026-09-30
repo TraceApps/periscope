@@ -1,6 +1,8 @@
 # Periscope Server, as one small image. Build from the repository's root:
 #
-#   docker build -f rust/crates/periscope-server/Dockerfile -t periscope-server .
+#   tool/build_server_image.sh
+#
+# which builds the agent first, for the image to hand out (build/server-agents).
 #
 # Run it with a volume for its data:
 #
@@ -28,6 +30,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     rm -rf /var/lib/apt/lists/* && \
     useradd --system --uid 1000 --home /data periscope && mkdir /data && chown periscope /data
 COPY --from=server /periscope-server /usr/local/bin/periscope-server
+# The agent, for install and help links to download.
+COPY build/server-agents/ /opt/periscope/agents/
 USER periscope
 ENV PERISCOPE_DATA=/data PERISCOPE_PORT=8080
 VOLUME /data

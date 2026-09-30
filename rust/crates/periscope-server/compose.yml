@@ -1,0 +1,29 @@
+# Periscope Server, for Docker Compose. Beside it, a .env with your two
+# addresses (see DEPLOY.md), then:
+#
+#   docker compose up -d
+#   docker logs periscope      # the setup code, the first time
+
+services:
+  periscope:
+    image: ghcr.io/thebigjoe1/periscope-server:dev
+    container_name: periscope
+    restart: unless-stopped
+    ports:
+      # The web interface, the app's API and the agents' connections: point
+      # your Cloudflare Tunnel (or reverse proxy) here.
+      - "8080:8080"
+      # The relay, for connections that can't go direct. UDP, which a
+      # Cloudflare Tunnel doesn't carry: forward it on your router.
+      - "8080:8080/udp"
+    environment:
+      # How people reach the server: https://periscope.example.com
+      PERISCOPE_PUBLIC_URL: ${PERISCOPE_PUBLIC_URL}
+      # How the relay is reached from outside: your home's address and the
+      # UDP port forwarded to this machine, e.g. yourname.asuscomm.com:8080
+      PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
+    volumes:
+      - periscope-data:/data
+
+volumes:
+  periscope-data:

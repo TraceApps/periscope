@@ -1,0 +1,88 @@
+# Running Periscope Server
+
+One container on a machine that's always on (a mini PC is plenty), reached
+through a Cloudflare Tunnel (or any reverse proxy with HTTPS), with one UDP
+port forwarded on the router for the relay.
+
+## What goes where
+
+| What | How it's reached |
+|---|---|
+| Web interface, app sign-in, agents' connections | HTTPS, through the tunnel to port 8080 |
+| Relay (connections that can't go direct) | UDP 8080, forwarded on the router to this machine |
+
+A Cloudflare Tunnel carries HTTPS and WebSockets but not UDP, which is why the
+relay needs the port forward. Connections that can go direct (on the same
+network, and most across the internet later on) don't touch the relay at all.
+
+## 1. Let the machine pull the image
+
+The image is a private package on GitHub's registry. On the server, sign in
+once with a GitHub token that can read packages (Settings → Developer
+settings → Personal access tokens → Tokens (classic), scope `read:packages`):
+
+```sh
+docker login ghcr.io -u thebigjoe1
+```
+
+## 2. The compose file and your addresses
+
+Copy `compose.yml` to a folder on the server, and beside it a `.env`:
+
+```sh
+PERISCOPE_PUBLIC_URL=https://periscope.example.com
+PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:8080
+```
+
+- `PERISCOPE_PUBLIC_URL` is the tunnel's public hostname.
+- `PERISCOPE_RELAY_ADDRESS` is your home's address from outside. A hostname
+  that follows your IP is best: ASUS routers have one free (WAN → DDNS,
+  `yourname.asuscomm.com`). It's looked up at each connection, so a changed
+  IP is picked up by itself.
+
+## 3. The tunnel and the router
+
+- **Cloudflare Tunnel**: add a public hostname (`periscope.example.com`)
+  whose service is `http://<this machine>:8080`. WebSockets are on by
+  default; nothing else to set.
+- **Router**: forward **UDP** port 8080 to this machine (ASUS: WAN →
+  Virtual Server / Port Forwarding, protocol UDP).
+
+## 4. Start it and set it up
+
+```sh
+docker compose up -d
+docker logs periscope
+```
+
+The log says `First run: ... set it up with the code XXXXX-XXXXX-XXXXX`.
+Open `https://periscope.example.com`, enter the code, and make your admin
+account. The code only works until an admin exists, so nobody who finds the
+server first can take it.
+
+Then, in **Settings** on the web page, the Connections card should show
+your public address and the relay address as set.
+
+## 5. Your computers and the app
+
+- **Add Device** on the web page gives a one-line install command for each
+  computer (Linux for now). It runs the agent with the desktop from then on.
+- In the Periscope app: **Settings → Periscope Server → Sign In** with
+  `https://periscope.example.com`. The server's computers appear in your
+  host list.
+
+## Updating
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+Then **Deploy → Update All** on the web page brings every computer's agent
+to the new image's build.
+
+## Where things are
+
+- Everything the server keeps is one SQLite file in the `periscope-data`
+  volume (`/data/periscope.db`). Back that volume up.
+- `docker logs periscope` has who joined, connected and left; the web page's
+  **Activity** has the same for admins, for 90 days.

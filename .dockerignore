@@ -1,9 +1,12 @@
-# The server image needs rust/ only (and builds web/ itself).
+# The server image needs rust/ only (and builds web/ itself), and the
+# agent builds it hands out.
 *
 !rust/Cargo.toml
 !rust/Cargo.lock
 !rust/crates
 # Patched crates the workspace names, needed to read it at all.
 !third_party
+# The agent builds the image hands out (tool/build_server_image.sh).
+!build/server-agents
 rust/crates/periscope-server/web/node_modules
 rust/crates/periscope-server/web/dist
