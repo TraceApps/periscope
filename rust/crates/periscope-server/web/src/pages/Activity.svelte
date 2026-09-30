@@ -3,6 +3,7 @@
 <script>
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
+  import { describe } from '../lib/events.js';
 
   const FILTERS = [
     { key: 'all', label: 'All', kinds: [] },
@@ -16,7 +17,7 @@
     {
       key: 'computers',
       label: 'Computers',
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
     },
     {
       key: 'people',
@@ -60,109 +61,6 @@
     typing = setTimeout(() => load(), q ? 250 : 0);
     return () => clearTimeout(typing);
   });
-
-  const duration = (s) => {
-    if (s < 60) return `${s} s`;
-    if (s < 3600) return `${Math.round(s / 60)} min`;
-    const h = Math.floor(s / 3600);
-    const m = Math.round((s % 3600) / 60);
-    return m ? `${h} h ${m} min` : `${h} h`;
-  };
-  const role = (r) => (r === 'admin' ? 'an admin' : 'a member');
-
-  /** What an entry says, its icon, and whether it's a warning. */
-  function describe(e) {
-    const who = e.actor ?? 'Someone';
-    const d = e.detail ?? {};
-    const pc = e.device ?? 'a computer';
-    switch (e.kind) {
-      case 'connect':
-        return { icon: 'devices', text: `${d.from ?? who} connected to ${pc}${d.relay ? ', through the server' : ''}` };
-      case 'connect_failed':
-        return { icon: 'devices', warn: true, text: `${d.from ?? who} couldn't connect to ${pc}: ${d.reason}` };
-      case 'session_start':
-        return { icon: 'activity', text: `${pc} in use by ${d.viewer}` };
-      case 'session_end':
-        return { icon: 'activity', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
-      case 'sign_in':
-        return {
-          icon: 'user',
-          warn: !!d.recovery_code,
-          text: `${who} signed in${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}`,
-        };
-      case 'sign_in_failed':
-        return { icon: 'key', warn: true, text: d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”` };
-      case 'two_step_on':
-        return { icon: 'key', text: `${who} turned on two-step verification` };
-      case 'two_step_off':
-        return { icon: 'key', warn: true, text: `${who} turned off two-step verification` };
-      case 'two_step_reset':
-        return { icon: 'key', warn: true, text: `${who} turned off two-step verification for ${d.for}` };
-      case 'recovery_codes':
-        return { icon: 'key', text: `${who} made new recovery codes` };
-      case 'sign_out':
-        return { icon: 'logout', text: `${who} signed out` };
-      case 'password_changed':
-        return { icon: 'key', text: `${who} changed their password` };
-      case 'password_reset':
-        return { icon: 'key', text: `${who} set a new password with a reset link` };
-      case 'reset_link_made':
-        return { icon: 'key', text: `${who} made a password reset link for ${d.person}` };
-      case 'device_left':
-        return { icon: 'devices', text: `${pc} uninstalled Periscope Agent, and left` };
-      case 'device_added':
-        return {
-          icon: 'plus',
-          text: `${pc} joined, for ${who}${d.group ? `, in ${d.group}` : ''}${d.key ? `, with the deploy key “${d.key}”` : ''}`,
-        };
-      case 'deploy_key_made':
-        return { icon: 'deploy', text: `${who} made the deploy key “${d.name}”${d.group ? ` for ${d.group}` : ''}` };
-      case 'deploy_key_revoked':
-        return { icon: 'deploy', text: `${who} turned off the deploy key “${d.name}”` };
-      case 'agent_update':
-        return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
-      case 'device_rejoined':
-        return { icon: 'plus', text: `${pc} joined again, for ${who}` };
-      case 'device_removed':
-        return { icon: 'trash', text: `${who} removed ${pc}${d.uninstall ? ', uninstalling its agent' : ''}` };
-      case 'device_shared':
-        return {
-          icon: 'share',
-          text: d.with?.length ? `${who} shared ${pc} with ${d.with.join(', ')}` : `${who} stopped sharing ${pc}`,
-        };
-      case 'install_link_made':
-        return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
-      case 'password_policy':
-        return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
-      case 'server_renamed':
-        return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
-      case 'help_link_made':
-        return { icon: 'people', text: `${who} made a help link` };
-      case 'help_started':
-        return { icon: 'people', text: `${pc} is ready for ${who} to help${d.system ? ` (${d.system})` : ''}` };
-      case 'help_ended':
-        return { icon: 'people', text: `The help session with ${pc} ended, after ${duration(d.seconds ?? 0)}` };
-      case 'setup':
-        return { icon: 'settings', text: `${who} set up this server` };
-      case 'invite_made':
-        return { icon: 'people', text: `${who} made an invite for ${role(d.role)}` };
-      case 'invite_canceled':
-        return { icon: 'people', text: `${who} canceled an invite` };
-      case 'person_joined':
-        return { icon: 'people', text: `${who} joined, as ${role(d.role)}` };
-      case 'person_removed':
-        return {
-          icon: 'trash',
-          text: `${who} removed ${d.person}${d.moved ? `; their ${d.moved === 1 ? 'computer is' : `${d.moved} computers are`} ${who}'s now` : ''}`,
-        };
-      case 'role_changed':
-        return { icon: 'people', text: `${who} made ${d.person} ${role(d.role)}` };
-      case 'renamed':
-        return { icon: 'user', text: `${who} is ${d.to} now` };
-      default:
-        return { icon: 'activity', text: `${who}: ${e.kind}` };
-    }
-  }
 
   const day = (t) => {
     const date = new Date(t * 1000);

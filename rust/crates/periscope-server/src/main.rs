@@ -132,7 +132,7 @@ async fn main() -> Result<()> {
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .route("/devices", get(devices::list))
-        .route("/devices/{id}", axum::routing::delete(devices::remove))
+        .route("/devices/{id}", get(devices::detail).patch(devices::change).delete(devices::remove))
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
         .route("/people", get(people::list))
         .route("/people/directory", get(people::directory))

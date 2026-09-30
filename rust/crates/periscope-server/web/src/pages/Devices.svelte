@@ -8,20 +8,18 @@
   import OsBadge from '../lib/OsBadge.svelte';
   import AddDevice from './AddDevice.svelte';
   import HelpSomeone from './HelpSomeone.svelte';
-  import Modal from '../lib/Modal.svelte';
+  import ShareDialog from '../lib/ShareDialog.svelte';
+  import RemoveDialog from '../lib/RemoveDialog.svelte';
 
-  let { user } = $props();
+  let { user, onOpen } = $props();
   let devices = $state(null);
   let error = $state('');
   let adding = $state(false);
   let helping = $state(false);
   let query = $state('');
-  // Sharing a computer: it, everyone who could have it, and who does.
+  // The computer being shared, or removed, while that's open.
   let sharing = $state(null);
-  let everyone = $state([]);
-  let chosen = $state([]);
-  let shareBusy = $state(false);
-  let shareError = $state('');
+  let removing = $state(null);
   // Agents told to update, by computer: they restart once nobody's using them.
   let updating = $state({});
 
@@ -35,54 +33,6 @@
     }
   }
 
-  async function openShare(d) {
-    shareError = '';
-    try {
-      const [dir, current] = await Promise.all([api('GET', '/people/directory'), api('GET', `/devices/${d.id}/shares`)]);
-      // Its owner has it anyway.
-      everyone = dir.people.filter((p) => p.id !== d.owner_id);
-      chosen = current.people;
-      sharing = d;
-    } catch (e) {
-      error = e.message;
-    }
-  }
-
-  async function saveShare(close) {
-    shareBusy = true;
-    try {
-      await api('PUT', `/devices/${sharing.id}/shares`, { people: chosen });
-      close();
-      load();
-    } catch (e) {
-      shareError = e.message;
-    }
-    shareBusy = false;
-  }
-
-  // The computer being removed, while that's asked about.
-  let removing = $state(null);
-  let confirm;
-  // Its agent uninstalled too: what's usually meant by removing a computer.
-  let alsoUninstall = $state(true);
-
-  $effect(() => {
-    if (removing) {
-      alsoUninstall = true;
-      confirm.showModal();
-    }
-  });
-
-  async function remove() {
-    const d = removing;
-    confirm.close();
-    try {
-      await api('DELETE', `/devices/${d.id}${!d.temporary && alsoUninstall ? '?uninstall=true' : ''}`);
-      devices = devices.filter((x) => x.id !== d.id);
-    } catch (e) {
-      error = e.message;
-    }
-  }
   let show = $state('all');
 
   async function load() {
@@ -174,7 +124,7 @@
         <div class="device" role="cell">
           <OsBadge id={d.about?.id} />
           <div class="stack">
-            <span class="name">{d.name}</span>
+            <a class="name" href="/devices/{d.id}" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>{d.name}</a>
             <span class="sub">
               {#if d.temporary}<span class="help-tag">Help session</span> for {d.owner}{:else if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
@@ -220,7 +170,7 @@
               onclick={() => (removing = d)}><Icon name="close" size={18} /></button>
           {:else if d.manage}
             <button class="icon" type="button" aria-label="Share {d.name}" title="Share"
-              onclick={() => openShare(d)}><Icon name="share" size={18} /></button>
+              onclick={() => (sharing = d)}><Icon name="share" size={18} /></button>
             <button class="icon danger" type="button" aria-label="Remove {d.name}" title="Remove"
               onclick={() => (removing = d)}><Icon name="trash" size={18} /></button>
           {/if}
@@ -232,55 +182,12 @@
   </div>
 {/if}
 
-<dialog bind:this={confirm} onclose={() => (removing = null)} aria-labelledby="remove-title">
-  {#if removing}
-    {#if removing.temporary}
-      <h2 id="remove-title">End the Help Session with {removing.name}?</h2>
-      <p class="muted">You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.</p>
-    {:else}
-      <h2 id="remove-title">Remove {removing.name}?</h2>
-      <p class="muted">
-        It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.
-      </p>
-      <label class="uninstall">
-        <input type="checkbox" bind:checked={alsoUninstall}>
-        <span>Also uninstall Periscope Agent from it
-          <span class="sub">{removing.online
-            ? 'It stops, and nobody can connect to it with Periscope any more.'
-            : "It's offline: it uninstalls itself when it's next on."}</span></span>
-      </label>
-    {/if}
-    <div class="confirm">
-      <button class="button" type="button" onclick={() => confirm.close()}>Cancel</button>
-      <button class="button danger" type="button" onclick={remove}>{removing.temporary ? 'End Session' : 'Remove'}</button>
-    </div>
-  {/if}
-</dialog>
-
 {#if sharing}
-  <Modal title="Share {sharing.name}" onClose={() => (sharing = null)}>
-    {#snippet children()}
-      <p class="muted">They see it in their devices and can connect to it{sharing.access === 'ask' ? ', once someone at it says yes' : ''}. They can't share it on or remove it.</p>
-      {#if everyone.length}
-        <div class="people" role="group" aria-label="People">
-          {#each everyone as p (p.id)}
-            <label class="person-pick">
-              <input type="checkbox" value={p.id} bind:group={chosen}>
-              <span class="avatar-sm" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
-              <span class="stack"><span>{p.name}</span><span class="sub">{p.username}</span></span>
-            </label>
-          {/each}
-        </div>
-      {:else}
-        <p class="muted">There's nobody else here yet.{#if user.role === 'admin'} Invite people from People first.{/if}</p>
-      {/if}
-      {#if shareError}<p class="error" role="alert">{shareError}</p>{/if}
-    {/snippet}
-    {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" disabled={shareBusy || !everyone.length} onclick={() => saveShare(close)}>Save</button>
-    {/snippet}
-  </Modal>
+  <ShareDialog device={sharing} {user} onClose={(saved) => { sharing = null; if (saved) load(); }} />
+{/if}
+
+{#if removing}
+  <RemoveDialog device={removing} onClose={(gone) => { if (gone) devices = devices.filter((x) => x.id !== removing.id); removing = null; }} />
 {/if}
 
 {#if helping}
@@ -319,7 +226,8 @@
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
   .device { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
+  .name:hover { color: var(--accent); }
   .sub { font-size: 13px; color: var(--text-2); }
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
   .dot { width: 8px; height: 8px; border-radius: 50%; }
@@ -328,20 +236,7 @@
     color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .icon.danger:hover { color: var(--danger); }
-  .people { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
-  .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); cursor: pointer;
-    font-size: 14px; }
-  .person-pick:hover { background: var(--surface); }
-  .person-pick input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .avatar-sm { width: 32px; height: 32px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
-    justify-content: center; font-weight: 600; font-size: 13px; color: var(--accent); flex-shrink: 0; }
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border-strong); border-radius: 16px;
-    background: var(--raised); color: var(--text); }
-  dialog::backdrop { background: rgb(3 5 8 / 0.7); }
-  dialog p { margin-top: 10px; }
-  .confirm { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: #2a0708; }
   .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
   .none { padding: 24px 20px; }
 
@@ -352,7 +247,4 @@
     .status { grid-column: 1; }
     .actions { grid-row: 1 / span 2; grid-column: 2; }
   }
-  .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 8px; cursor: pointer; }
-  .uninstall input { margin-top: 4px; }
-  .uninstall .sub { display: block; font-size: 13px; color: var(--text-3); }
 </style>

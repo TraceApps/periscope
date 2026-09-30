@@ -19,6 +19,10 @@
     <path d="M4 6h16M4 12h16M4 18h16" />
   {:else if name === 'menu-open'}
     <path d="M4 6h11M4 12h8M4 18h11" /><path d="M20 8l-4 4 4 4" />
+  {:else if name === 'back'}
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  {:else if name === 'edit'}
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
   {:else if name === 'plus'}
     <path d="M12 5v14M5 12h14" />
   {:else if name === 'search'}

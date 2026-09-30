@@ -15,6 +15,7 @@ mod files;
 mod gamepad;
 mod gpu;
 mod joining;
+mod machine;
 mod serve;
 mod server;
 mod settings;

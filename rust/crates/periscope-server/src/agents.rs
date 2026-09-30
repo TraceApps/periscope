@@ -4,9 +4,10 @@
 //! it, and the server hands it connections (later).
 //!
 //! Messages are JSON, one per WebSocket message:
-//! * agent → server: `{"type":"hello","about":{…}}` once, then
-//!   `{"type":"status","viewer":"Pixel 11 Pro Fold"}` (or `null`) as it
-//!   changes;
+//! * agent → server: `{"type":"hello","about":{…},"agent":{…},
+//!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 11 Pro
+//!   Fold"}` (or `null`) as it changes, and `{"type":"machine",…}` every
+//!   so often (its hardware, disks and addresses, for its page);
 //! * server → agent: `{"type":"connect","id":N,"offer":"…","by":"Jay",
 //!   "ask":false,"relay":"203.0.113.1:28740","token":"…"}`, someone
 //!   connecting (connect.rs), which the agent answers with
@@ -85,13 +86,20 @@ fn to_uninstall(app: &App, headers: &HeaderMap) -> bool {
         .is_ok_and(|n| n > 0)
 }
 
-pub async fn connect(State(app): State<Arc<App>>, headers: HeaderMap, ws: WebSocketUpgrade) -> Response {
+pub async fn connect(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    ip: ClientIp,
+    ws: WebSocketUpgrade,
+) -> Response {
     let Some(id) = device_for(&app, &headers) else {
         if to_uninstall(&app, &headers) {
             return (StatusCode::GONE, "This computer was removed here, and its agent is to uninstall.").into_response();
         }
         return (StatusCode::UNAUTHORIZED, "This computer isn't enrolled here.").into_response();
     };
+    // Where it connects from, for its page.
+    let _ = app.db.lock().unwrap().execute("UPDATE devices SET address = ?1 WHERE id = ?2", params![ip.0, id]);
     ws.on_upgrade(move |socket| session(app, id, socket))
 }
 
@@ -186,10 +194,15 @@ fn handle(app: &App, id: i64, text: &str) {
             let about = message["about"].to_string();
             // Which build it runs (agents before this didn't say).
             let agent = message.get("agent").map_or_else(|| "{}".to_owned(), Value::to_string);
+            let machine = message.get("machine").map_or_else(|| "{}".to_owned(), Value::to_string);
             let _ = app.db.lock().unwrap().execute(
-                "UPDATE devices SET about = ?1, agent = ?2, last_seen = ?3 WHERE id = ?4",
-                params![about, agent, now(), id],
+                "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
+                params![about, agent, machine, now(), id],
             );
+        }
+        Some("machine") => {
+            let machine = message["machine"].to_string();
+            let _ = app.db.lock().unwrap().execute("UPDATE devices SET machine = ?1 WHERE id = ?2", params![machine, id]);
         }
         Some(kind @ ("answer" | "refused")) => {
             let Some(id) = message["id"].as_u64() else { return };

@@ -384,6 +384,11 @@ pub const REACHABLE: &str = "(?1 OR d.owner_id = ?2 OR EXISTS
 /// The computers this person may see: an admin all of them, a member
 /// their own and the ones shared with them.
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    Ok(Json(json!({ "devices": listed(&app, &user, None)? })))
+}
+
+/// The computers [user] may see, or just computer [only].
+fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     // The server's builds, to tell whose agent is behind.
     let builds: std::collections::HashMap<&str, Option<crate::deploy::Build>> =
         crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(&app, a))).collect();
@@ -391,11 +396,12 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
             (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent
-         FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} ORDER BY d.name COLLATE NOCASE"
+         FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
+         ORDER BY d.name COLLATE NOCASE"
     ))?;
     let agents = app.agents.lock().unwrap();
     let devices = stmt
-        .query_map(params![user.admin(), user.id], |r| {
+        .query_map(params![user.admin(), user.id, only], |r| {
             let id: i64 = r.get(0)?;
             let live = agents.get(&id);
             let about: Value = serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null);
@@ -424,7 +430,114 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Json(json!({ "devices": devices })))
+    Ok(devices)
+}
+
+/// A computer's page: what the list says, and its hardware, disks and
+/// addresses (as its agent last said), where it connects from, its notes,
+/// who it's shared with, and, for whoever manages it, what's happened
+/// with it lately (connections, updates, sharing).
+pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let device = listed(&app, &user, Some(id))?
+        .pop()
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))?;
+    let db = app.db.lock().unwrap();
+    let (machine, address, notes): (String, Option<String>, String) = db.query_row(
+        "SELECT machine, address, notes FROM devices WHERE id = ?1",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let shared_with = db
+        .prepare(
+            "SELECT u.name FROM device_shares s JOIN users u ON u.id = s.user_id
+             WHERE s.device_id = ?1 ORDER BY u.name COLLATE NOCASE",
+        )?
+        .query_map(params![id], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let history = if device.manage {
+        db.prepare(
+            "SELECT at, actor_name, kind, detail FROM events WHERE device_id = ?1
+             AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update',
+                          'device_shared', 'device_added', 'device_rejoined', 'device_changed')
+             ORDER BY at DESC LIMIT 40",
+        )?
+        .query_map(params![id], |r| {
+            Ok(json!({
+                "at": r.get::<_, i64>(0)?,
+                "who": r.get::<_, Option<String>>(1)?,
+                "kind": r.get::<_, String>(2)?,
+                "detail": serde_json::from_str::<Value>(&r.get::<_, String>(3)?).unwrap_or(Value::Null),
+            }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?
+    } else {
+        Vec::new()
+    };
+    let mut out = serde_json::to_value(&device).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    out["machine"] = serde_json::from_str(&machine).unwrap_or(Value::Null);
+    out["address"] = json!(address);
+    out["notes"] = json!(notes);
+    out["shared_names"] = json!(shared_with);
+    out["history"] = json!(history);
+    Ok(Json(out))
+}
+
+/// Changes to a computer from its page: its name, group, notes, and
+/// whether someone at it is asked first.
+#[derive(Deserialize)]
+pub struct Change {
+    name: Option<String>,
+    group: Option<String>,
+    notes: Option<String>,
+    access: Option<String>,
+}
+
+pub async fn change(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+    Json(c): Json<Change>,
+) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    manageable(&db, &user, id)?;
+    let tx = db.unchecked_transaction()?;
+    let mut changed = serde_json::Map::new();
+    if let Some(name) = c.name.as_deref().map(str::trim) {
+        if name.is_empty() || name.chars().count() > 64 {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name is 1 to 64 characters."));
+        }
+        tx.execute("UPDATE devices SET name = ?1 WHERE id = ?2", params![name, id])?;
+        changed.insert("name".into(), json!(name));
+    }
+    if let Some(group) = c.group.as_deref().map(str::trim) {
+        if group.is_empty() || group.chars().count() > 40 {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "A group is 1 to 40 characters."));
+        }
+        tx.execute("UPDATE devices SET grp = ?1 WHERE id = ?2", params![group, id])?;
+        changed.insert("group".into(), json!(group));
+    }
+    if let Some(access) = c.access.as_deref() {
+        if !matches!(access, "unattended" | "ask") {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "Access is unattended or ask."));
+        }
+        tx.execute("UPDATE devices SET access = ?1 WHERE id = ?2", params![access, id])?;
+        changed.insert("access".into(), json!(access));
+    }
+    if let Some(notes) = c.notes.as_deref() {
+        if notes.chars().count() > 4000 {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "Notes are up to 4,000 characters."));
+        }
+        tx.execute("UPDATE devices SET notes = ?1 WHERE id = ?2", params![notes, id])?;
+        // What the notes say stays on the page, not in the log.
+        changed.insert("notes".into(), json!(true));
+    }
+    let name: String = tx.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
+    if !changed.is_empty() {
+        activity::record(&tx, Actor::User(&user), "device_changed", Some((id, &name)), Value::Object(changed), &ip);
+    }
+    tx.commit()?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 /// Removes a computer: it's gone from the list, and its agent, signed out,

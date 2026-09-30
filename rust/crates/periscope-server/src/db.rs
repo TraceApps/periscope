@@ -113,6 +113,12 @@ const STEPS: &[&str] = &[
         secret TEXT NOT NULL,
         created INTEGER NOT NULL
     );",
+    // 11: a computer's page (devices.rs): its hardware, disks and addresses
+    // as its agent says them, the address it connects to the server from,
+    // and notes about it.
+    "ALTER TABLE devices ADD COLUMN machine TEXT NOT NULL DEFAULT '{}';
+    ALTER TABLE devices ADD COLUMN address TEXT;
+    ALTER TABLE devices ADD COLUMN notes TEXT NOT NULL DEFAULT '';",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

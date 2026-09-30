@@ -7,6 +7,7 @@
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
   import Devices from './Devices.svelte';
+  import DeviceDetail from './DeviceDetail.svelte';
   import People from './People.svelte';
   import Account from './Account.svelte';
   import Activity from './Activity.svelte';
@@ -47,10 +48,15 @@
   });
   // Your account is off the menu, under your name.
   const account = { path: '/account', label: 'Account' };
-  const current = $derived(path === '/account' ? account : (shown.find((p) => p.path === path) ?? shown[0]));
+  // A computer's own page is under Devices.
+  const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
+  const current = $derived(
+    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : path)) ?? shown[0]),
+  );
 
   function go(e, to) {
-    e.preventDefault();
+    e?.preventDefault();
+    scrollTo(0, 0);
     history.pushState(null, '', to);
     path = to;
   }
@@ -62,7 +68,8 @@
   });
 
   $effect(() => {
-    document.title = `${current.label} · ${server.name ?? 'Periscope'}`;
+    // A computer's page names itself.
+    if (!deviceId) document.title = `${current.label} · ${server.name ?? 'Periscope'}`;
   });
 
   async function signOut() {
@@ -103,8 +110,12 @@
   </nav>
 
   <main>
-    {#if current.path === '/devices'}
-      <Devices {user} />
+    {#if current.path === '/devices' && deviceId}
+      {#key deviceId}
+        <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')} />
+      {/key}
+    {:else if current.path === '/devices'}
+      <Devices {user} onOpen={(id) => go(null, `/devices/${id}`)} />
     {:else if current.path === '/people'}
       <People />
     {:else if current.path === '/activity'}

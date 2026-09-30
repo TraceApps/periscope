@@ -14,6 +14,9 @@
 - **Sessions survive changing networks:** switching between Wi-Fi and mobile data reconnects by itself, keeping the last picture and the monitor you were on.
 - **Game controllers in agent sessions:** controllers held at your phone, computer or browser play as Xbox controllers on the computer. The browser and the Android app can also capture the mouse for games (Capture Mouse), with the computer's pointer drawn where it is.
 - **Virtual Display** (Monitors menu, KDE Plasma 6): the computer adds a display the size and refresh rate of your screen and shows it alone, so a phone gets a desktop that fills it. It follows your phone when it turns, and goes when you disconnect.
+- **A page for each computer** on the server: its system, hardware, disks, addresses and agent, who can reach it and how, notes, and its history. Rename it, change its group or whether someone at it is asked first.
+- **Out-of-date agents** show in Devices, with Update Agent for admins to update just that computer.
+- **A collapsible sidebar** on the server's web page (Ctrl+B), as in the app.
 - **Files Folder** in Settings, on computers and phones: where every file you save goes. **Choose Where to Send** and **Choose Where to Save** ask for a folder each time instead, and **Send Files Here by Default** picks one per computer.
 
 ### Changed
