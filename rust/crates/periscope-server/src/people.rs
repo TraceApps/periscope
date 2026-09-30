@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::App;
+use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{
     ApiError, ApiResult, SESSION_DAYS, User, check_new, check_password, cookie_token, hash, matches, now,
     session_cookie, start_session, token,
@@ -134,16 +135,21 @@ pub async fn invite(
     State(app): State<Arc<App>>,
     user: User,
     headers: HeaderMap,
+    ip: ClientIp,
     Json(i): Json<NewInvite>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     role_ok(&i.role)?;
     let token = token(16);
     let expires = now() + INVITE_DAYS * 86_400;
-    app.db.lock().unwrap().execute(
-        "INSERT INTO invites (token, kind, role, created_by, created, expires) VALUES (?1, 'invite', ?2, ?3, ?4, ?5)",
-        params![token, i.role, user.id, now(), expires],
-    )?;
+    {
+        let db = app.db.lock().unwrap();
+        db.execute(
+            "INSERT INTO invites (token, kind, role, created_by, created, expires) VALUES (?1, 'invite', ?2, ?3, ?4, ?5)",
+            params![token, i.role, user.id, now(), expires],
+        )?;
+        activity::record(&db, Actor::User(&user), "invite_made", None, json!({ "role": i.role }), &ip);
+    }
     Ok(Json(json!({
         "token": token,
         "url": format!("{}/invite/{token}", base_url(&app, &headers)),
@@ -152,12 +158,21 @@ pub async fn invite(
     })))
 }
 
-pub async fn cancel_invite(State(app): State<Arc<App>>, user: User, Path(t): Path<String>) -> ApiResult<Json<Value>> {
+pub async fn cancel_invite(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(t): Path<String>,
+) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
-    app.db.lock().unwrap().execute(
+    let db = app.db.lock().unwrap();
+    let canceled = db.execute(
         "DELETE FROM invites WHERE token = ?1 AND kind = 'invite' AND used IS NULL",
         params![t],
     )?;
+    if canceled > 0 {
+        activity::record(&db, Actor::User(&user), "invite_canceled", None, json!({}), &ip);
+    }
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -166,14 +181,18 @@ pub async fn reset_link(
     State(app): State<Arc<App>>,
     user: User,
     headers: HeaderMap,
+    ip: ClientIp,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     let db = app.db.lock().unwrap();
-    let exists: bool = db.query_row("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1)", params![id], |r| r.get(0))?;
-    if !exists {
+    let person: Option<String> = db
+        .query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))
+        .optional()?;
+    let Some(person) = person else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
-    }
+    };
+    activity::record(&db, Actor::User(&user), "reset_link_made", None, json!({ "person": person }), &ip);
     // One link at a time: an older one stops working.
     db.execute("DELETE FROM invites WHERE kind = 'reset' AND user_id = ?1", params![id])?;
     let token = token(16);
@@ -224,7 +243,12 @@ pub struct Accept {
 
 /// An invite taken up (a new account) or a reset link used (a new
 /// password); signed in either way.
-pub async fn accept(State(app): State<Arc<App>>, Path(t): Path<String>, Json(a): Json<Accept>) -> ApiResult<Response> {
+pub async fn accept(
+    State(app): State<Arc<App>>,
+    ip: ClientIp,
+    Path(t): Path<String>,
+    Json(a): Json<Accept>,
+) -> ApiResult<Response> {
     let id = {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
@@ -263,6 +287,13 @@ pub async fn accept(State(app): State<Arc<App>>, Path(t): Path<String>, Json(a):
             id
         };
         tx.execute("UPDATE invites SET used = ?1 WHERE token = ?2", params![now(), t])?;
+        let name: String = tx.query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))?;
+        let (what, detail) = if kind == "invite" {
+            ("person_joined", json!({ "role": role_now(&tx, id)? }))
+        } else {
+            ("password_reset", json!({}))
+        };
+        activity::record(&tx, Actor::Named(id, &name), what, None, detail, &ip);
         tx.commit()?;
         eprintln!("{} (#{id})", if kind == "invite" { "person joined" } else { "password reset" });
         id
@@ -281,34 +312,54 @@ pub struct Change {
 pub async fn update(
     State(app): State<Arc<App>>,
     user: User,
+    ip: ClientIp,
     Path(id): Path<i64>,
     Json(c): Json<Change>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     role_ok(&c.role)?;
     let db = app.db.lock().unwrap();
-    let current: Option<String> = db
-        .query_row("SELECT role FROM users WHERE id = ?1", params![id], |r| r.get(0))
+    let current: Option<(String, String)> = db
+        .query_row("SELECT role, name FROM users WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
-    let Some(current) = current else {
+    let Some((current, person)) = current else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
     };
     if current == "admin" && c.role != "admin" && admins(&db)? <= 1 {
         return Err(ApiError::new(StatusCode::CONFLICT, "There has to be an admin. Make someone else one first."));
     }
-    db.execute("UPDATE users SET role = ?1 WHERE id = ?2", params![c.role, id])?;
+    if current != c.role {
+        db.execute("UPDATE users SET role = ?1 WHERE id = ?2", params![c.role, id])?;
+        activity::record(
+            &db,
+            Actor::User(&user),
+            "role_changed",
+            None,
+            json!({ "person": person, "role": c.role }),
+            &ip,
+        );
+    }
     Ok(Json(json!({ "ok": true })))
 }
 
 /// Someone removed: signed out, gone, and their computers are the admin's
 /// now, rather than lost.
-pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+pub async fn remove(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     if id == user.id {
         return Err(ApiError::new(StatusCode::CONFLICT, "You can't remove yourself."));
     }
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
+    let person: String = tx
+        .query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))
+        .optional()?
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such person."))?;
     let moved = tx.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     tx.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     // Shared with the one taking them over already: theirs outright now.
@@ -320,6 +371,14 @@ pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     if removed == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
     }
+    activity::record(
+        &tx,
+        Actor::User(&user),
+        "person_removed",
+        None,
+        json!({ "person": person, "moved": moved }),
+        &ip,
+    );
     tx.commit()?;
     eprintln!("person #{id} removed by {}, {moved} computers moved to them", user.username);
     Ok(Json(json!({ "moved": moved })))
@@ -331,15 +390,21 @@ pub struct MyName {
 }
 
 /// Your own name.
-pub async fn rename_me(State(app): State<Arc<App>>, user: User, Json(n): Json<MyName>) -> ApiResult<Json<Value>> {
+pub async fn rename_me(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Json(n): Json<MyName>,
+) -> ApiResult<Json<Value>> {
     let name = n.name.trim();
     if name.is_empty() || name.chars().count() > 80 {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name, up to 80 characters."));
     }
-    app.db
-        .lock()
-        .unwrap()
-        .execute("UPDATE users SET name = ?1 WHERE id = ?2", params![name, user.id])?;
+    let db = app.db.lock().unwrap();
+    db.execute("UPDATE users SET name = ?1 WHERE id = ?2", params![name, user.id])?;
+    if name != user.name {
+        activity::record(&db, Actor::User(&user), "renamed", None, json!({ "to": name }), &ip);
+    }
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -354,6 +419,7 @@ pub async fn change_password(
     State(app): State<Arc<App>>,
     user: User,
     headers: HeaderMap,
+    ip: ClientIp,
     Json(p): Json<NewPassword>,
 ) -> ApiResult<Json<Value>> {
     check_password(&p.password)?;
@@ -368,5 +434,10 @@ pub async fn change_password(
         "DELETE FROM sessions WHERE user_id = ?1 AND token != ?2",
         params![user.id, here],
     )?;
+    activity::record(&db, Actor::User(&user), "password_changed", None, json!({}), &ip);
     Ok(Json(json!({ "ok": true, "signed_out": ended })))
+}
+
+fn role_now(db: &Connection, id: i64) -> rusqlite::Result<String> {
+    db.query_row("SELECT role FROM users WHERE id = ?1", params![id], |r| r.get(0))
 }

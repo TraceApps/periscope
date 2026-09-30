@@ -20,6 +20,7 @@ use serde_json::json;
 use tokio::sync::oneshot;
 
 use crate::App;
+use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User};
 use crate::devices::base_url;
 use crate::relay;
@@ -85,6 +86,7 @@ pub async fn connect(
     user: User,
     Path(id): Path<i64>,
     headers: HeaderMap,
+    ip: ClientIp,
     offer: String,
 ) -> ApiResult<Response> {
     let (name, access) = reachable(&app, &user, id)?;
@@ -125,10 +127,14 @@ pub async fn connect(
     let _ = agent.send(message.to_string());
     let answer = tokio::time::timeout(ANSWER_WITHIN, rx).await;
     app.waiting.lock().unwrap().remove(&session);
+    let note = |kind: &str, detail: serde_json::Value| {
+        activity::record(&app.db.lock().unwrap(), Actor::User(&user), kind, Some((id, &name)), detail, &ip);
+    };
     let failed = |status, message: String| {
         if let (Some(r), Some(t)) = (&app.relay, &token) {
             r.close(t);
         }
+        note("connect_failed", json!({ "from": by, "reason": message }));
         Err(ApiError::new(status, message))
     };
     let sdp = match answer {
@@ -138,6 +144,7 @@ pub async fn connect(
         Err(_) => return failed(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer.")),
     };
     eprintln!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
+    note("connect", json!({ "from": by, "relay": addr.is_some() }));
     let sdp = match (addr, &token) {
         (Some(addr), Some(token)) => {
             if let Some(ufrag) = relay::ice_ufrag(&sdp) {

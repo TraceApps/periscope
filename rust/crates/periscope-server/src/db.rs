@@ -61,6 +61,19 @@ const STEPS: &[&str] = &[
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         PRIMARY KEY (device_id, user_id)
     );",
+    // 4: the activity log (activity.rs).
+    "CREATE TABLE events (
+        id INTEGER PRIMARY KEY,
+        at INTEGER NOT NULL,
+        actor_id INTEGER,
+        actor_name TEXT,
+        kind TEXT NOT NULL,
+        device_id INTEGER,
+        device_name TEXT,
+        detail TEXT NOT NULL DEFAULT '{}',
+        ip TEXT
+    );
+    CREATE INDEX events_at ON events(at);",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

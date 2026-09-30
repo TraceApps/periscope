@@ -20,6 +20,7 @@
 //!   interface is (behind a proxy or a tunnel that doesn't pass UDP);
 //! * PERISCOPE_RELAY_ONLY=1: for testing, every connection is relayed.
 
+mod activity;
 mod agents;
 mod auth;
 mod connect;
@@ -102,6 +103,7 @@ async fn main() -> Result<()> {
         .route("/invite/{token}", get(people::link_info).post(people::accept))
         .route("/me/name", axum::routing::put(people::rename_me))
         .route("/me/password", axum::routing::put(people::change_password))
+        .route("/activity", get(activity::list))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
@@ -114,7 +116,8 @@ async fn main() -> Result<()> {
         .route("/downloads/{file}", get(devices::download))
         .route("/connect/{id}", get(connect::page))
         .fallback(web::serve)
-        .with_state(app);
+        .with_state(app.clone());
+    activity::start_pruning(app);
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
@@ -125,7 +128,8 @@ async fn main() -> Result<()> {
         data.display(),
         relay.map(|r| format!(", relaying on UDP port {}", r.port)).unwrap_or_default()
     );
-    axum::serve(listener, router)
+    // The address each request comes from, for the activity log.
+    axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

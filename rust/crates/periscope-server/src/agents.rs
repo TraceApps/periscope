@@ -27,6 +27,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use crate::App;
+use crate::activity::{self, Actor, ClientIp};
 use crate::auth::now;
 use crate::devices::secret_hash;
 
@@ -35,8 +36,9 @@ pub struct Live {
     /// Which connection this is: a computer that reconnects replaces its
     /// old one, and the old one's ending mustn't take the new one with it.
     pub connection: u64,
-    /// Who's watching it, as it last said.
+    /// Who's watching it, as it last said, and since when.
     pub viewer: Option<String>,
+    pub since: i64,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
 }
@@ -77,6 +79,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         Live {
             connection,
             viewer: None,
+            since: now(),
             tx,
         },
     );
@@ -105,11 +108,17 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             }
         }
     }
-    {
+    let gone = {
         let mut agents = app.agents.lock().unwrap();
         if agents.get(&id).is_some_and(|a| a.connection == connection) {
-            agents.remove(&id);
+            agents.remove(&id)
+        } else {
+            None
         }
+    };
+    // Off while someone was on it: that's when they stopped.
+    if let Some(Live { viewer: Some(viewer), since, .. }) = gone {
+        in_use(&app, id, "session_end", &viewer, now() - since);
     }
     let _ = app
         .db
@@ -139,10 +148,39 @@ fn handle(app: &App, id: i64, text: &str) {
             });
         }
         Some("status") => {
-            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
-                live.viewer = message["viewer"].as_str().map(str::to_owned);
+            let viewer = message["viewer"].as_str().map(str::to_owned);
+            let changed = {
+                let mut agents = app.agents.lock().unwrap();
+                let Some(live) = agents.get_mut(&id) else { return };
+                if live.viewer == viewer {
+                    return;
+                }
+                let before = std::mem::replace(&mut live.viewer, viewer.clone());
+                let since = std::mem::replace(&mut live.since, now());
+                (before, since)
+            };
+            if let (Some(before), since) = changed {
+                in_use(app, id, "session_end", &before, now() - since);
+            }
+            if let Some(viewer) = viewer {
+                in_use(app, id, "session_start", &viewer, 0);
             }
         }
         _ => {}
     }
+}
+
+/// Someone started or stopped using computer [id] (as it says: through the
+/// server, or on its own network).
+fn in_use(app: &App, id: i64, kind: &str, viewer: &str, seconds: i64) {
+    let db = app.db.lock().unwrap();
+    let name: String = db
+        .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+        .unwrap_or_default();
+    let detail = if kind == "session_end" {
+        serde_json::json!({ "viewer": viewer, "seconds": seconds })
+    } else {
+        serde_json::json!({ "viewer": viewer })
+    };
+    activity::record(&db, Actor::Nobody, kind, Some((id, &name)), detail, &ClientIp::default());
 }

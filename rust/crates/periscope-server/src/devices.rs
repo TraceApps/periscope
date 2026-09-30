@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::App;
+use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now, token};
 
 /// How long an install link works.
@@ -68,16 +69,21 @@ pub async fn new_link(
     State(app): State<Arc<App>>,
     user: User,
     headers: HeaderMap,
+    ip: ClientIp,
     Json(l): Json<NewLink>,
 ) -> ApiResult<Json<Value>> {
     access_ok(&l.access)?;
     let group = if l.group.trim().is_empty() { "Home" } else { l.group.trim() };
     let token = link_token();
     let expires = now() + LINK_HOURS * 3600;
-    app.db.lock().unwrap().execute(
-        "INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![token, user.id, group, l.access, expires],
-    )?;
+    {
+        let db = app.db.lock().unwrap();
+        db.execute(
+            "INSERT INTO join_links (token, owner_id, grp, access, expires) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![token, user.id, group, l.access, expires],
+        )?;
+        activity::record(&db, Actor::User(&user), "install_link_made", None, json!({ "group": group }), &ip);
+    }
     let base = base_url(&app, &headers);
     Ok(Json(json!({
         "token": token,
@@ -149,7 +155,7 @@ pub struct Enroll {
 
 /// An agent joining with a link: the computer is added, and gets the
 /// secret it signs in with from now on.
-pub async fn enroll(State(app): State<Arc<App>>, Json(e): Json<Enroll>) -> ApiResult<Json<Value>> {
+pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enroll>) -> ApiResult<Json<Value>> {
     let secret = token(32);
     let name = e.name.trim().chars().take(80).collect::<String>();
     if name.is_empty() || e.fingerprint.len() < 32 {
@@ -207,6 +213,16 @@ pub async fn enroll(State(app): State<Arc<App>>, Json(e): Json<Enroll>) -> ApiRe
         "UPDATE join_links SET device_id = ?1 WHERE token = ?2",
         params![id, e.token.trim().to_uppercase()],
     )?;
+    // In the log as the one who made the link: it's theirs, joined.
+    let owner_name: String = tx.query_row("SELECT name FROM users WHERE id = ?1", params![owner], |r| r.get(0))?;
+    activity::record(
+        &tx,
+        Actor::Named(owner, &owner_name),
+        if again.is_some() { "device_rejoined" } else { "device_added" },
+        Some((id, &name)),
+        json!({ "system": e.about.get("name"), "group": group }),
+        &ip,
+    );
     tx.commit()?;
     eprintln!("device {}: {name} (#{id})", if again.is_some() { "joined again" } else { "joined" });
     Ok(Json(json!({ "device": id, "secret": secret })))
@@ -278,10 +294,18 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
 /// Removes a computer: it's gone from the list, and its agent, signed out,
 /// stops connecting (a 401 tells it so). Its install link goes with it,
 /// rather than working again.
-pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+pub async fn remove(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
     {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
+        let name: Option<String> = tx
+            .query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+            .optional()?;
         tx.execute("DELETE FROM join_links WHERE device_id = ?1", params![id])?;
         let removed = tx.execute(
             "DELETE FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
@@ -290,6 +314,14 @@ pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
         if removed == 0 {
             return Err(ApiError::new(StatusCode::NOT_FOUND, "No such computer."));
         }
+        activity::record(
+            &tx,
+            Actor::User(&user),
+            "device_removed",
+            Some((id, name.as_deref().unwrap_or(""))),
+            json!({}),
+            &ip,
+        );
         tx.commit()?;
     }
     // Its connection ends with the sender it's read from.
@@ -330,6 +362,7 @@ pub struct Shares {
 pub async fn set_shares(
     State(app): State<Arc<App>>,
     user: User,
+    ip: ClientIp,
     Path(id): Path<i64>,
     Json(sh): Json<Shares>,
 ) -> ApiResult<Json<Value>> {
@@ -344,6 +377,15 @@ pub async fn set_shares(
             params![id, person],
         )?;
     }
+    let device: String = tx.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
+    let with = tx
+        .prepare(
+            "SELECT u.name FROM device_shares s JOIN users u ON u.id = s.user_id
+             WHERE s.device_id = ?1 ORDER BY u.name COLLATE NOCASE",
+        )?
+        .query_map(params![id], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    activity::record(&tx, Actor::User(&user), "device_shared", Some((id, &device)), json!({ "with": with }), &ip);
     tx.commit()?;
     Ok(Json(json!({ "ok": true })))
 }

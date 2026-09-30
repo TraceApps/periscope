@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::App;
+use crate::activity::{self, Actor, ClientIp};
 
 const COOKIE: &str = "periscope_session";
 /// How long a sign-in lasts without being used.
@@ -207,7 +208,7 @@ pub(crate) fn check_password(password: &str) -> ApiResult<()> {
 }
 
 /// The first account, an admin; refused once there is one.
-pub async fn setup(State(app): State<Arc<App>>, Json(s): Json<Setup>) -> ApiResult<Response> {
+pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setup>) -> ApiResult<Response> {
     check_new(&s.name, &s.username, &s.password)?;
     let password = hash(&s.password)?;
     let id = {
@@ -220,7 +221,9 @@ pub async fn setup(State(app): State<Arc<App>>, Json(s): Json<Setup>) -> ApiResu
             "INSERT INTO users (name, username, password, role, created) VALUES (?1, ?2, ?3, 'admin', ?4)",
             params![s.name.trim(), s.username.trim(), password, now()],
         )?;
-        db.last_insert_rowid()
+        let id = db.last_insert_rowid();
+        activity::record(&db, Actor::Named(id, s.name.trim()), "setup", None, json!({}), &ip);
+        id
     };
     let token = start_session(&app, id)?;
     let cookie = session_cookie(&app, &token, SESSION_DAYS * 86_400);
@@ -237,7 +240,7 @@ pub struct Login {
     app: bool,
 }
 
-pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResult<Response> {
+pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Login>) -> ApiResult<Response> {
     let key = l.username.trim().to_lowercase();
     let held = {
         let failures = app.failures.lock().unwrap();
@@ -251,18 +254,26 @@ pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResu
             "Too many tries. Wait a minute, then try again.",
         ));
     }
-    let found: Option<(i64, String)> = app
+    let found: Option<(i64, String, String)> = app
         .db
         .lock()
         .unwrap()
         .query_row(
-            "SELECT id, password FROM users WHERE username = ?1",
+            "SELECT id, password, name FROM users WHERE username = ?1",
             params![l.username.trim()],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    let ok = found.as_ref().is_some_and(|(_, stored)| matches(&l.password, stored));
-    let Some((id, _)) = found.filter(|_| ok) else {
+    let ok = found.as_ref().is_some_and(|(_, stored, _)| matches(&l.password, stored));
+    let Some((id, _, name)) = found.filter(|_| ok) else {
+        activity::record(
+            &app.db.lock().unwrap(),
+            Actor::Nobody,
+            "sign_in_failed",
+            None,
+            json!({ "username": l.username.trim().chars().take(60).collect::<String>() }),
+            &ip,
+        );
         let mut failures = app.failures.lock().unwrap();
         let entry = failures.entry(key).or_insert((0, Instant::now()));
         if entry.1.elapsed() > Duration::from_secs(60) {
@@ -276,6 +287,14 @@ pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResu
     };
     app.failures.lock().unwrap().remove(&key);
     let token = start_session(&app, id)?;
+    activity::record(
+        &app.db.lock().unwrap(),
+        Actor::Named(id, &name),
+        "sign_in",
+        None,
+        json!({ "app": l.app }),
+        &ip,
+    );
     if l.app {
         return Ok(Json(json!({ "ok": true, "token": token })).into_response());
     }
@@ -283,7 +302,15 @@ pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResu
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }
 
-pub async fn logout(State(app): State<Arc<App>>, headers: HeaderMap) -> ApiResult<Response> {
+pub async fn logout(
+    State(app): State<Arc<App>>,
+    user: Result<User, ApiError>,
+    ip: ClientIp,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
+    if let Ok(u) = &user {
+        activity::record(&app.db.lock().unwrap(), Actor::User(u), "sign_out", None, json!({}), &ip);
+    }
     if let Some(token) = cookie_token(&headers) {
         app.db
             .lock()

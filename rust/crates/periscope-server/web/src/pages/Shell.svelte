@@ -7,6 +7,7 @@
   import Devices from './Devices.svelte';
   import People from './People.svelte';
   import Account from './Account.svelte';
+  import Activity from './Activity.svelte';
   import Soon from './Soon.svelte';
 
   let { user, onSignedOut, onRenamed } = $props();
@@ -76,6 +77,8 @@
       <Devices {user} />
     {:else if current.path === '/people'}
       <People />
+    {:else if current.path === '/activity'}
+      <Activity />
     {:else if current === account}
       <Account {user} {onRenamed} />
     {:else}
