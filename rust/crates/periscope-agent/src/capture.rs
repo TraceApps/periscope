@@ -567,6 +567,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::MaxRate(_)
                 | InputEvent::Paused(_)
                 | InputEvent::Sound(_)
+                | InputEvent::DisplaySize { .. }
                 | InputEvent::Pair(_)
                 | InputEvent::Once(_)
                 | InputEvent::Password { .. }

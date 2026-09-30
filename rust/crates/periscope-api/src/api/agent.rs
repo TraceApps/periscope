@@ -51,6 +51,13 @@ pub fn set_agent_display_rate(texture_id: i64, rate: u32) -> Result<(), String> 
     control(texture_id, Control::DisplayRate(rate))
 }
 
+/// The size of the screen an agent session is on, in its pixels, times
+/// how far it's zoomed in (see [Control::DisplaySize]).
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_agent_display_size(texture_id: i64, width: u32, height: u32) -> Result<(), String> {
+    control(texture_id, Control::DisplaySize(width, height))
+}
+
 /// Sound on or off for an agent session, without reconnecting.
 pub(crate) fn set_sound(texture_id: i64, on: bool) -> Result<(), String> {
     control(texture_id, Control::Sound(on))

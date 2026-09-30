@@ -19,7 +19,8 @@ use str0m::{Event, IceConnectionState, Input};
 use crate::joining::{Joining, Step, Vouched};
 use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
-use crate::encode::Encoder;
+use crate::adapt::{self, Adapt};
+use crate::encode::{Encoder, MAX_OUTPUT};
 use periscope_stream::wire::{self as input, InputEvent};
 use periscope_stream::identity::{Identity, sdp_fingerprint};
 use periscope_stream::peer::Peer;
@@ -197,7 +198,8 @@ impl Door {
         let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
         let offer_sdp = offer;
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
-        let mut peer = Peer::new(&self.ip, Some(&self.identity))?;
+        // The viewer's reports, for fitting the picture to the network.
+        let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
         if let Some((addr, token)) = relay {
             peer.relay_through(addr, token)?;
         }
@@ -243,6 +245,9 @@ impl Viewer {
             sound: None,
             sound_on: true,
             started: false,
+            adapt: Adapt::new(Instant::now()),
+            display: None,
+            aim: 60,
         }
     }
 }
@@ -283,6 +288,12 @@ pub(crate) struct Viewer {
     /// Muted at the viewer's end: no sound sent. A browser never says, and
     /// gets sound.
     pub(crate) sound_on: bool,
+    /// What the network to it carries.
+    pub(crate) adapt: Adapt,
+    /// Its screen's size (see [InputEvent::DisplaySize]), once it says.
+    pub(crate) display: Option<(u32, u32)>,
+    /// The frame rate it'd get on a network with room for it.
+    pub(crate) aim: u32,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -440,12 +451,52 @@ fn target_rate(viewer: u32, monitors: &[capture::Monitor], view: View) -> u32 {
 /// The most frames a second ever sent.
 const MAX_RATE: u32 = 240;
 
-/// A frame for the encoder thread, whether it's to be a keyframe, and the
-/// frame rate it's part of (which the encoder's bitrate follows).
+/// A frame for the encoder thread, whether it's to be a keyframe, the
+/// frame rate it's part of, the bitrate, and the most pixels to send.
 struct EncodeJob {
     frame: Arc<Frame>,
     keyframe: bool,
     rate: u32,
+    bitrate: i64,
+    max_out: (u32, u32),
+}
+
+/// How the picture's sent: its frame rate, bitrate and largest size.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Quality {
+    rate: u32,
+    bitrate: i64,
+    max_out: (u32, u32),
+}
+
+/// The bitrate for [rate] frames a second on a network with room for it,
+/// [base] being the bitrate at 60: the same bits a frame, up to a limit
+/// (twice the frames, twice the bitrate).
+fn wanted(base: i64, rate: u32) -> i64 {
+    (base * i64::from(rate) / 60).clamp(base / 2, MAX_BITRATE)
+}
+
+/// The biggest picture ever sent, for a viewer with a screen that big.
+const LARGEST: u32 = 4096;
+
+/// How to send to [v] at up to [rate] frames a second, [base] being the
+/// bitrate at 60 on a network with room for it: as many pixels as its
+/// screen shows, and as much as the network between carries.
+fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
+    let rate = rate.min(Adapt::max_rate(v.adapt.bitrate(wanted(base, rate)))).max(1);
+    let bitrate = v.adapt.bitrate(wanted(base, rate));
+    // Its screen's longer side, either way up (a phone turned sideways).
+    let mut max_out = match v.display {
+        Some((w, h)) => {
+            let side = w.max(h).clamp(1280, LARGEST);
+            (side, side)
+        }
+        None => MAX_OUTPUT,
+    };
+    if let Some(side) = Adapt::max_side(bitrate) {
+        max_out = (max_out.0.min(side), max_out.1.min(side));
+    }
+    Quality { rate, bitrate, max_out }
 }
 
 /// A frame, encoded.
@@ -466,14 +517,16 @@ struct Encoding {
 }
 
 impl Encoding {
-    fn submit(&self, frame: Arc<Frame>, keyframe: bool, rate: u32) {
+    fn submit(&self, frame: Arc<Frame>, keyframe: bool, q: Quality) {
         let mut slot = self.slot.lock().unwrap();
         // A keyframe asked for stays asked for, even if its frame is replaced.
         let keyframe = keyframe || slot.as_ref().is_some_and(|j| j.keyframe);
         *slot = Some(EncodeJob {
             frame,
             keyframe,
-            rate,
+            rate: q.rate,
+            bitrate: q.bitrate,
+            max_out: q.max_out,
         });
         self.ready.notify_one();
     }
@@ -489,31 +542,46 @@ impl Encoding {
 const MAX_BITRATE: i64 = 50_000_000;
 
 /// Starts the encoder thread, which lives as long as the agent.
-fn spawn_encoder(bitrate: i64) -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
+fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
     let encoding = Arc::new(Encoding::default());
     let jobs = encoding.clone();
     let (out, encoded) = channel();
     std::thread::Builder::new()
         .name("encoder".into())
         .spawn(move || {
-            let mut encoder: Option<(Encoder, u32, u32, u32)> = None;
+            let mut encoder: Option<(Encoder, u32, u32, Quality)> = None;
             let mut pts = 0i64;
             loop {
                 let job = jobs.take();
                 let f = &job.frame;
                 let mut keyframe = job.keyframe;
-                // A new rate needs an encoder of its own, but a small change
-                // (the viewer settling) isn't worth a keyframe.
-                let rate = job.rate;
-                if encoder.as_ref().is_none_or(|(_, w, h, r)| {
-                    (*w, *h) != (f.width, f.height) || rate.abs_diff(*r) * 5 > *r
+                // A new rate or bitrate needs an encoder of its own, but a
+                // small change (the viewer settling) isn't worth a keyframe.
+                let q = Quality {
+                    rate: job.rate,
+                    bitrate: job.bitrate,
+                    max_out: job.max_out,
+                };
+                if encoder.as_ref().is_none_or(|(_, w, h, was)| {
+                    (*w, *h) != (f.width, f.height)
+                        || q.rate.abs_diff(was.rate) * 5 > was.rate
+                        || q.bitrate.abs_diff(was.bitrate) * 8 > was.bitrate.unsigned_abs()
+                        || q.max_out != was.max_out
                 }) {
-                    // The same bits a frame as at 60, up to a limit: twice
-                    // the frames, twice the bitrate.
-                    let scaled = (bitrate * i64::from(rate) / 60).clamp(bitrate / 2, MAX_BITRATE);
-                    eprintln!("encoding {}x{} at {rate} fps, {} kbit/s", f.width, f.height, scaled / 1000);
-                    match Encoder::new(f.width, f.height, rate as i32, scaled) {
-                        Ok(e) => encoder = Some((e, f.width, f.height, rate)),
+                    eprintln!(
+                        "encoding {}x{} at {} fps, {} kbit/s{}",
+                        f.width,
+                        f.height,
+                        q.rate,
+                        q.bitrate / 1000,
+                        if q.max_out == MAX_OUTPUT {
+                            String::new()
+                        } else {
+                            format!(", within {}x{}", q.max_out.0, q.max_out.1)
+                        }
+                    );
+                    match Encoder::fitting(f.width, f.height, q.rate as i32, q.bitrate, q.max_out) {
+                        Ok(e) => encoder = Some((e, f.width, f.height, q)),
                         Err(e) => {
                             eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
                             continue;
@@ -618,7 +686,7 @@ fn stream(
     let mut viewer: Option<Viewer> = None;
     // Encoding runs on a thread of its own, so capturing, encoding and
     // sending overlap rather than take turns.
-    let (encoding, encoded) = spawn_encoder(bitrate)?;
+    let (encoding, encoded) = spawn_encoder()?;
     let mut last_sent: Option<Instant> = None;
     // When the watching viewer was last noted as here (joining::seen_now).
     let mut noted = Instant::now();
@@ -750,6 +818,27 @@ fn stream(
                     v.connected = true;
                     v.keyframe = true;
                 }
+                // The viewer's reports: what the network carries.
+                Event::MediaEgressStats(s) if Some(s.mid) == v.mid => {
+                    let before = v.adapt.bitrate(wanted(bitrate, v.aim));
+                    let report = adapt::Report {
+                        bytes: s.bytes,
+                        packets: s.packets,
+                        nacks: s.nacks,
+                        rtt: s.rtt,
+                        loss: s.loss,
+                    };
+                    if v.adapt.report(report, Instant::now(), wanted(bitrate, v.aim)) {
+                        let after = v.adapt.bitrate(wanted(bitrate, v.aim));
+                        eprintln!(
+                            "network: {} kbit/s, was {} (loss {:.0}%, round trip {} ms)",
+                            after / 1000,
+                            before / 1000,
+                            s.loss.unwrap_or(0.0) * 100.0,
+                            s.rtt.map_or(0, |d| d.as_millis())
+                        );
+                    }
+                }
                 Event::KeyframeRequest(_) => {
                     // At most two a second, however often it's asked.
                     v.keyframe_owed = true;
@@ -780,6 +869,8 @@ fn stream(
                             v.max_rate = rate;
                         } else if let InputEvent::Sound(on) = ev {
                             v.sound_on = on;
+                        } else if let InputEvent::DisplaySize { width, height } = ev {
+                            v.display = Some((width, height));
                         } else if let InputEvent::Paused(paused) = ev {
                             eprintln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
@@ -855,7 +946,9 @@ fn stream(
         // would otherwise send one for each monitor's frame, twice the rate
         // with two, more than a phone can decode. Frames waiting meanwhile
         // are replaced by newer ones.
-        let rate = target_rate(v.max_rate, &cap.monitors, view);
+        v.aim = target_rate(v.max_rate, &cap.monitors, view);
+        let q = quality(v, v.aim, bitrate);
+        let rate = q.rate;
         tally.rate = rate;
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
@@ -866,7 +959,7 @@ fn stream(
             last_sent = Some(Instant::now());
             // To the encoder thread, replacing any frame still waiting there:
             // it always works on the newest.
-            encoding.submit(f.clone(), v.keyframe, rate);
+            encoding.submit(f.clone(), v.keyframe, q);
             if v.keyframe {
                 v.last_keyframe = Some(Instant::now());
                 v.keyframe_owed = false;

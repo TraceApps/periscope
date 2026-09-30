@@ -254,6 +254,9 @@ impl Joining {
                             InputEvent::MaxRate(r) => self.viewer.max_rate = r,
                             InputEvent::Sound(on) => self.viewer.sound_on = on,
                             InputEvent::Paused(p) => self.viewer.paused = p,
+                            InputEvent::DisplaySize { width, height } => {
+                                self.viewer.display = Some((width, height))
+                            }
                             ev => {
                                 if let Some(step) = self.answer(ev, approvals) {
                                     return step;

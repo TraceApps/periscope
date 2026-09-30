@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1987536771;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1699098005;
 
 // Section: executor
 
@@ -1509,6 +1509,42 @@ fn wire__crate__api__agent__set_agent_display_rate_impl(
         },
     )
 }
+fn wire__crate__api__agent__set_agent_display_size_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_agent_display_size",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_texture_id = <i64>::sse_decode(&mut deserializer);
+            let api_width = <u32>::sse_decode(&mut deserializer);
+            let api_height = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::agent::set_agent_display_size(
+                    api_texture_id,
+                    api_width,
+                    api_height,
+                )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__agent__set_agent_paused_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2537,17 +2573,17 @@ fn pde_ffi_dispatcher_primary_impl(
         27 => wire__crate__api__vnc__open_vnc_session_impl(port, ptr, rust_vec_len, data_len),
         28 => wire__crate__api__texture__push_frame_impl(port, ptr, rust_vec_len, data_len),
         33 => wire__crate__api__secrets__seal_backup_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__texture__snapshot_texture_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__texture__start_test_pattern_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__texture__stop_test_pattern_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__texture__texture_stats_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__session__validate_session_request_impl(
+        49 => wire__crate__api__texture__snapshot_texture_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__texture__start_test_pattern_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__texture__stop_test_pattern_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__texture__texture_stats_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__session__validate_session_request_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__secrets__verify_pin_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__secrets__verify_pin_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2584,12 +2620,13 @@ fn pde_ffi_dispatcher_sync_impl(
         41 => wire__crate__api__rdp__send_rdp_wheel_impl(ptr, rust_vec_len, data_len),
         42 => wire__crate__api__vnc__send_vnc_clipboard_impl(ptr, rust_vec_len, data_len),
         43 => wire__crate__api__agent__set_agent_display_rate_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__agent__set_agent_paused_impl(ptr, rust_vec_len, data_len),
-        45 => {
+        44 => wire__crate__api__agent__set_agent_display_size_impl(ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__agent__set_agent_paused_impl(ptr, rust_vec_len, data_len),
+        46 => {
             wire__crate__api__diagnostics__set_diagnostic_logging_impl(ptr, rust_vec_len, data_len)
         }
-        46 => wire__crate__api__session__set_session_sound_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__agent__show_agent_monitor_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__session__set_session_sound_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__agent__show_agent_monitor_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

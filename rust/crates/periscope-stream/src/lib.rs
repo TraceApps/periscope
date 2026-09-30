@@ -90,6 +90,9 @@ pub enum Control {
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
+    /// The size of the screen the session is on, in its pixels, times how
+    /// far it's zoomed in: more pixels than that aren't worth sending.
+    DisplaySize(u32, u32),
     /// The session can't be seen (the app is in the background), or can
     /// again: the agent stops sending meanwhile.
     Paused(bool),
@@ -316,6 +319,8 @@ fn session(
     // found by stepping down when it falls behind two seconds running and
     // back up after ten good ones.
     let mut display_rate = 60u32;
+    let mut display_size: Option<(u32, u32)> = None;
+    let mut told_size: Option<(u32, u32)> = None;
     let mut decode_cap: Option<u32> = None;
     let (mut struggling, mut steady) = (0u32, 0u32);
     let mut told_rate: Option<u32> = None;
@@ -623,6 +628,10 @@ fn session(
                     display_rate = rate.clamp(1, 1000);
                     continue;
                 }
+                Control::DisplaySize(w, h) => {
+                    display_size = Some((w.clamp(16, 16384), h.clamp(16, 16384)));
+                    continue;
+                }
                 Control::Paused(p) if p != paused => {
                     paused = p;
                     // Out of sight is out of earshot, and the output is let go.
@@ -658,6 +667,13 @@ fn session(
             && ch.write(false, format!("r {want}").as_bytes()).is_ok()
         {
             told_rate = Some(want);
+        }
+        if let Some((w, h)) = display_size.filter(|s| told_size != Some(*s))
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+            && ch.write(false, format!("z {w} {h}").as_bytes()).is_ok()
+        {
+            told_size = display_size;
         }
         loop {
             match input.try_recv() {

@@ -46,6 +46,9 @@ pub enum InputEvent {
     Paused(bool),
     /// Whether the viewer wants the computer's sound (muted or not).
     Sound(bool),
+    /// The viewer's screen, in its own pixels: more than it can show isn't
+    /// worth sending.
+    DisplaySize { width: u32, height: u32 },
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -181,6 +184,10 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         "e" => InputEvent::Key {
             code: a.parse().ok().filter(|c| (1..0x300).contains(c))?,
             down: b == "1",
+        },
+        "z" => InputEvent::DisplaySize {
+            width: a.parse().ok().filter(|v| (16..=16384).contains(v))?,
+            height: b.parse().ok().filter(|v| (16..=16384).contains(v))?,
         },
         "y" => InputEvent::Keysym {
             sym: a.parse().ok().filter(|s| *s > 0)?,
@@ -504,6 +511,8 @@ mod tests {
         assert_eq!(parse("r 0"), None);
         assert_eq!(parse("p 1"), Some(InputEvent::Paused(true)));
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
+        assert_eq!(parse("z 2560 1440"), Some(InputEvent::DisplaySize { width: 2560, height: 1440 }));
+        assert_eq!(parse("z 0 1440"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
 

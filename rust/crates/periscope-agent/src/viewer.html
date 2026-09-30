@@ -548,8 +548,14 @@ class TouchInterpreter {
 // The view: zoomed and moved by the viewer's own fingers (never the
 // computer's), from fitted (1) up to 8 times.
 const view = { s: 1, x: 0, y: 0 };
+// Zoomed in, more of the computer's pixels are worth having: the agent is
+// told of a screen that many times bigger, in steps, so a pinch doesn't
+// ask for a new picture every frame.
+let zoomStep = 1, onZoomStep = () => {};
 function applyView() {
   video.style.transform = view.s === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  const step = view.s < 1.5 ? 1 : view.s < 3 ? 2 : 4;
+  if (step !== zoomStep) { zoomStep = step; onZoomStep(); }
   drawPointer();
 }
 function clampView() {
@@ -1205,7 +1211,18 @@ async function connect() {
   // View Only holds the pointer and keys back.
   wireInput(m => { if (!viewOnly) send(m); }, () => dc.bufferedAmount);
   wireMore(send, pc);
+  // This screen's size in its own pixels (as zoomed): more isn't worth
+  // sending. Again when the window moves to another screen.
+  let screenSaid = '';
+  const sayScreen = () => {
+    const k = (window.devicePixelRatio || 1) * zoomStep;
+    const m = `z ${Math.round(screen.width * k)} ${Math.round(screen.height * k)}`;
+    if (m !== screenSaid && dc.readyState === 'open') { screenSaid = m; send(m); }
+  };
+  addEventListener('resize', sayScreen);
+  onZoomStep = sayScreen;
   dc.onopen = async () => {
+    sayScreen();
     send(`r ${await refreshRate()}`);
     if (document.hidden) send('p 1');
   };

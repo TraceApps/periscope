@@ -30,7 +30,8 @@ pub struct Encoder {
     src_frame: *mut AVFrame,
     pkt: *mut AVPacket,
     width: u32,
-    /// What it encodes to: the input, or smaller to fit [MAX_OUTPUT].
+    /// What it encodes to: the input, or smaller to fit [MAX_OUTPUT] (or
+    /// the most it was given).
     out: (u32, u32),
     /// The video processor, for frames already on the GPU.
     vpp: Option<crate::gpu::Vpp>,
@@ -67,7 +68,12 @@ fn check(ret: i32, what: &str) -> Result<i32> {
 
 impl Encoder {
     pub fn new(width: u32, height: u32, fps: i32, bitrate: i64) -> Result<Self> {
-        Self::with_profile(width, height, fps, bitrate, "high")
+        Self::fitting(width, height, fps, bitrate, MAX_OUTPUT)
+    }
+
+    /// As [new], scaled down to fit [max] rather than [MAX_OUTPUT].
+    pub fn fitting(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32)) -> Result<Self> {
+        Self::build(width, height, fps, bitrate, "high", max)
     }
 
     /// As [new], in an H.264 profile FFmpeg names: "high", "main" or
@@ -79,7 +85,18 @@ impl Encoder {
         bitrate: i64,
         profile: &str,
     ) -> Result<Self> {
-        let (ow, oh) = fit(width, height, MAX_OUTPUT);
+        Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT)
+    }
+
+    fn build(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+        max: (u32, u32),
+    ) -> Result<Self> {
+        let (ow, oh) = fit(width, height, max);
         unsafe {
             // The shared GPU where there is one, so surfaces from capture
             // are valid here too.

@@ -30,6 +30,18 @@ void setAgentDisplayRate({
   rate: rate,
 );
 
+/// The size of the screen an agent session is on, in its pixels, times
+/// how far it's zoomed in (see [Control::DisplaySize]).
+void setAgentDisplaySize({
+  required PlatformInt64 textureId,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiAgentSetAgentDisplaySize(
+  textureId: textureId,
+  width: width,
+  height: height,
+);
+
 /// Pauses the picture while the session can't be seen (the app in the
 /// background, or another tab in front), and starts it again.
 void setAgentPaused({required PlatformInt64 textureId, required bool paused}) =>

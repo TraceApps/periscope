@@ -148,6 +148,8 @@ impl Relay {
             table: Mutex::default(),
             port,
         });
+        let socket = Arc::new(socket);
+        let mut narrow = Narrow::from_env();
         let r = relay.clone();
         tokio::spawn(async move {
             let mut buf = vec![0u8; 2048];
@@ -155,9 +157,17 @@ impl Relay {
                 let Ok((n, from)) = socket.recv_from(&mut buf).await else {
                     continue;
                 };
-                let to = r.table.lock().unwrap().route(&buf[..n], from);
-                if let Some(to) = to {
-                    let _ = socket.send_to(&buf[..n], to).await;
+                let (to, from_agent) = {
+                    let mut table = r.table.lock().unwrap();
+                    let to = table.route(&buf[..n], from);
+                    (to, table.by_addr.get(&from).is_some_and(|(_, s)| *s == Side::Agent))
+                };
+                let Some(to) = to else { continue };
+                match narrow.as_mut().filter(|_| from_agent) {
+                    Some(narrow) => narrow.pass(&socket, buf[..n].to_vec(), to),
+                    None => {
+                        let _ = socket.send_to(&buf[..n], to).await;
+                    }
                 }
             }
         });
@@ -275,6 +285,51 @@ pub fn with_relay(sdp: &str, addr: SocketAddr, only: bool) -> String {
     let mut s = out.join("\r\n");
     s.push_str("\r\n");
     s
+}
+
+/// For testing how the agent copes with a slow network: what it sends
+/// through the relay goes no faster than PERISCOPE_RELAY_TEST_KBPS
+/// ("kbit/s" or "kbit/s,ms" with a delay added), queued as a slow link's
+/// router would, and dropped when the queue is full.
+struct Narrow {
+    /// Bytes a second.
+    rate: f64,
+    delay: Duration,
+    /// When the link is free again, with everything queued sent.
+    free: Instant,
+}
+
+/// The longest a packet waits in the narrow link's queue.
+const NARROW_QUEUE: Duration = Duration::from_millis(150);
+
+impl Narrow {
+    fn from_env() -> Option<Self> {
+        let v = std::env::var("PERISCOPE_RELAY_TEST_KBPS").ok()?;
+        let (kbps, ms) = v.split_once(',').unwrap_or((&v, "0"));
+        let kbps: f64 = kbps.trim().parse().ok()?;
+        let ms: u64 = ms.trim().parse().ok()?;
+        eprintln!("relay: agents' packets narrowed to {kbps} kbit/s, {ms} ms (testing)");
+        Some(Self {
+            rate: kbps * 1000.0 / 8.0,
+            delay: Duration::from_millis(ms),
+            free: Instant::now(),
+        })
+    }
+
+    fn pass(&mut self, socket: &Arc<UdpSocket>, packet: Vec<u8>, to: SocketAddr) {
+        let now = Instant::now();
+        let start = self.free.max(now);
+        if start - now > NARROW_QUEUE {
+            return;
+        }
+        self.free = start + Duration::from_secs_f64(packet.len() as f64 / self.rate);
+        let at = tokio::time::Instant::from_std(self.free + self.delay);
+        let socket = socket.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep_until(at).await;
+            let _ = socket.send_to(&packet, to).await;
+        });
+    }
 }
 
 #[cfg(test)]

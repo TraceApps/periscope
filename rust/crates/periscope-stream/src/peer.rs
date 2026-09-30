@@ -39,6 +39,17 @@ impl Peer {
     /// A peer on a fresh UDP port of [ip], known by [identity] (a new one
     /// each time without).
     pub fn new(ip: &str, identity: Option<&crate::identity::Identity>) -> Result<Self> {
+        Self::reporting(ip, identity, None)
+    }
+
+    /// As [new], with what the other end reports of the connection (its
+    /// losses, the round trip) out as events [every] so often: for the end
+    /// sending the picture, to fit it to the network.
+    pub fn reporting(
+        ip: &str,
+        identity: Option<&crate::identity::Identity>,
+        every: Option<Duration>,
+    ) -> Result<Self> {
         let socket = UdpSocket::bind(format!("{ip}:0"))?;
         // Room for a keyframe's worth of packets while nobody's reading.
         let sock = socket2::SockRef::from(&socket);
@@ -54,7 +65,8 @@ impl Peer {
             // on a home network, where str0m's 2 s froze the picture.
             .set_reordering_timeout_video(Some(Duration::from_millis(150)))
             // Room for a whole keyframe and its resends.
-            .set_send_buffer_video(3000);
+            .set_send_buffer_video(3000)
+            .set_stats_interval(every);
         if let Some(id) = identity {
             config = config.set_dtls_cert(id.0.clone());
         }

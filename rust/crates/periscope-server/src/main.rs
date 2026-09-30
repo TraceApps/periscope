@@ -24,6 +24,8 @@
 //!   connection ask (comma-separated "host:port"), for connecting straight
 //!   across the internet; "off" for none (Cloudflare's and Google's);
 //! * PERISCOPE_RELAY_ONLY=1: for testing, every connection is relayed.
+//! * PERISCOPE_RELAY_TEST_KBPS=kbit/s[,ms]: for testing, what agents send
+//!   through the relay is slowed to that, as over a slow network.
 
 mod activity;
 mod agents;

@@ -4,6 +4,7 @@
 
 mod about;
 mod access;
+mod adapt;
 mod approve;
 mod audio;
 mod capture;

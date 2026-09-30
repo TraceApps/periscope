@@ -366,7 +366,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// What Periscope's agent was last told, for the texture it was told
   /// for: the screen's refresh rate, and whether the session is out of
   /// sight.
-  (int, int, bool)? _agentTold;
+  (int, int, bool, Size)? _agentTold;
   Timer? _clipPoll;
 
   final RemoteCursor _remoteCursor = RemoteCursor();
@@ -2049,16 +2049,30 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached ||
         !isSessionVisible(context);
-    final rate = View.of(context).display.refreshRate.round();
+    final display = View.of(context).display;
+    final rate = display.refreshRate.round();
+    // This screen in its own pixels, times how far it's zoomed in (in
+    // steps, so a pinch doesn't ask for a new picture every frame): more
+    // of the computer's pixels than that aren't worth sending.
+    final zoom = _viewport.zoom;
+    final step = zoom < 1.5 ? 1.0 : (zoom < 3 ? 2.0 : 4.0);
+    final size = display.size * step;
     final told = _agentTold;
     try {
       if (told == null || told.$1 != id || told.$2 != rate) {
         if (rate > 0) agent.setAgentDisplayRate(textureId: id, rate: rate);
       }
+      if ((told == null || told.$1 != id || told.$4 != size) && !size.isEmpty) {
+        agent.setAgentDisplaySize(
+          textureId: id,
+          width: size.width.round(),
+          height: size.height.round(),
+        );
+      }
       if (told == null || told.$1 != id || told.$3 != hidden) {
         agent.setAgentPaused(textureId: id, paused: hidden);
       }
-      _agentTold = (id, rate, hidden);
+      _agentTold = (id, rate, hidden, size);
     } catch (_) {
       // Not started yet, or already over: the next build tries again.
     }
