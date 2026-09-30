@@ -10,11 +10,44 @@
     font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
   video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain;
     background: #000; touch-action: none; cursor: default; }
-  #stats { position: fixed; left: 8px; top: 8px; padding: 6px 10px; border-radius: 8px;
+  #stats { position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 8px;
     background: rgba(13, 17, 23, 0.72); font-variant-numeric: tabular-nums;
     white-space: pre; pointer-events: none; }
-  #full { position: fixed; right: 8px; top: 8px; padding: 6px 10px; border: 0;
-    border-radius: 8px; background: rgba(13, 17, 23, 0.72); color: #e6edf3; font: inherit; }
+  #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px;
+    border-radius: 10px; background: rgba(13, 17, 23, 0.8); pointer-events: none; }
+  #stats[hidden], #status[hidden], #bar[hidden] { display: none; }
+  /* Everything of the page's own over the picture. */
+  #stats, #status { z-index: 1; }
+  #tab, #bar { z-index: 2; }
+  #auth { z-index: 3; }
+  /* The toolbar, as the app's: a tab at the top (out of the way of the
+     remote screen's own buttons) that opens into it, its icons the app's. */
+  #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0;
+    border: 0; border-radius: 0 0 10px 10px; background: rgba(69, 214, 198, 0.55); cursor: pointer; }
+  #tab:hover, #tab:focus-visible { background: #45d6c6; }
+  #bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+    gap: 2px; padding: 4px; border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+  .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
+    border: 0; border-radius: 10px; background: transparent; color: #e8edf3; cursor: pointer; }
+  .icon:hover, .icon[aria-expanded="true"] { background: #1c2430; }
+  .icon svg, .item svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
+  .icon:focus-visible, .item:focus-visible, #tab:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
+  .menu { position: fixed; top: 60px; min-width: 250px; padding: 6px 0; border-radius: 12px; background: #151b24;
+    border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 2; max-height: calc(100vh - 80px);
+    overflow-y: auto; }
+  .menu[hidden] { display: none; }
+  .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px; border: 0;
+    background: transparent; color: #e8edf3; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .item:hover { background: #1c2430; }
+  .item .check { margin-left: auto; display: inline-flex; color: #45d6c6; }
+  .menu hr { margin: 6px 0; border: 0; border-top: 1px solid #1f2732; }
+  #info, #ended { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+    background: rgba(1, 4, 9, 0.7); z-index: 3; }
+  #info[hidden], #ended[hidden] { display: none; }
+  #info dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 16px; }
+  #info dt { color: #8d96a0; }
+  #info dd { margin: 0; overflow-wrap: anywhere; }
   #auth { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
     background: rgba(1, 4, 9, 0.72); }
   #auth[hidden] { display: none; }
@@ -45,8 +78,24 @@
 </head>
 <body>
 <video id="video" autoplay muted playsinline></video>
-<div id="stats">Connecting…</div>
-<button id="full">Full Screen</button>
+<div id="stats" hidden></div>
+<div id="status" role="status">Connecting…</div>
+<button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
+<div id="bar" role="toolbar" aria-label="Session" hidden>
+  <button id="monitorsBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
+    aria-label="Monitors" hidden></button>
+  <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
+  <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
+    aria-label="More"></button>
+</div>
+<div id="monitorsMenu" class="menu" role="menu" aria-label="Monitors" hidden></div>
+<div id="moreMenu" class="menu" role="menu" aria-label="More" hidden></div>
+<div id="info" hidden><div class="card" role="dialog" aria-labelledby="infoTitle">
+  <h2 id="infoTitle">Session Info</h2><dl id="infoList"></dl>
+  <div class="actions"><button type="button" class="primary" id="infoClose">Close</button></div>
+</div></div>
+<div id="ended" hidden><div class="card"><h2>Disconnected</h2><p>The session is over.</p>
+  <div class="actions"><button type="button" class="primary" id="again">Connect Again</button></div></div></div>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <script>
 // Served by a Periscope Server, the page is told where to connect (through
@@ -58,14 +107,154 @@ const COMPUTER = CONFIG.name || location.hostname;
 if (CONFIG.name) document.title = CONFIG.name;
 const video = document.getElementById('video');
 const stats = document.getElementById('stats');
+const status = document.getElementById('status');
 const full = document.getElementById('full');
+const tab = document.getElementById('tab');
+const bar = document.getElementById('bar');
 
+// What went wrong, or how far connecting has got; gone once the picture is.
+function say(text) {
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+// The app's own icons (Material Icons, as Flutter draws them), so the two
+// look the same.
+const ICONS = {"monitor_outlined":"M427 448H85C62 448 43 429 43 405V171C43 147 62 128 85 128H149L128 107V64H384V107L363 128H427C450 128 469 147 469 171V405C469 429 450 448 427 448ZM427 171H85V405H427V171Z","view_quilt_outlined":"M64 405V107H448V405H64ZM178 149H107V363H178V149ZM292 149H221V235H292V149ZM405 149H334V235H405V149ZM405 277H220V363H405V277Z","fullscreen":"M149 213H107V107H213V149H149V213ZM107 299H149V363H213V405H107V299ZM363 149H299V107H405V213H363V149ZM299 405V363H363V299H405V405H299Z","fullscreen_exit":"M107 171H171V107H213V213H107V171ZM171 341H107V299H213V405H171V341ZM299 107H341V171H405V213H299V107ZM341 341V405H299V299H405V341H341Z","more_vert":"M256 341C279 341 299 361 299 384C299 407 279 427 256 427C233 427 213 407 213 384C213 361 233 341 256 341ZM256 299C233 299 213 279 213 256C213 233 233 213 256 213C279 213 299 233 299 256C299 279 279 299 256 299ZM256 171C233 171 213 151 213 128C213 105 233 85 256 85C279 85 299 105 299 128C299 151 279 171 256 171Z","visibility_outlined":"M256 384C337 384 409 339 444 267C409 195 337 149 256 149C175 149 103 195 68 267C103 339 175 384 256 384ZM256 427C149 427 58 360 21 267C58 173 149 107 256 107C363 107 454 173 491 267C454 360 363 427 256 427ZM256 320C285 320 309 296 309 267C309 237 285 213 256 213C227 213 203 237 203 267C203 296 227 320 256 320ZM256 363C203 363 160 320 160 267C160 214 203 171 256 171C309 171 352 214 352 267C352 320 309 363 256 363Z","mouse_outlined":"M427 320C426 414 350 489 256 489C162 489 86 414 85 320V192C85 98 162 21 256 21C350 21 427 98 427 192V320ZM384 320H277V445C337 435 383 383 384 320ZM235 445V320H128C129 383 175 435 235 445ZM384 192C384 121 327 64 256 64C185 64 128 121 128 192V277H384V192Z","keyboard_alt_outlined":"M448 427H64C41 427 21 407 21 384V107C21 83 41 64 64 64H448C471 64 491 83 491 107V384C491 407 471 427 448 427ZM448 107H64V384H448V107ZM192 341H235V299H192V341ZM107 341H149V299H107V341ZM171 171H341V149H171V171ZM277 341H320V299H277V341ZM192 256H235V213H192V256ZM107 256H149V213H107V256ZM277 256H320V213H277V256ZM363 341H405V299H363V341ZM363 256H405V213H363V256Z","content_paste_go_outlined":"M107 405H149V341H363V405H405V277H448V405C448 429 429 448 405 448H316C307 473 284 491 256 491C228 491 205 473 196 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H213V107H107V405ZM256 448C268 448 277 438 277 427C277 415 268 405 256 405C244 405 235 415 235 427C235 438 244 448 256 448ZM384 235 354 205 388 171H256V128H388L354 94L384 64L469 150L384 235Z","picture_in_picture_alt_outlined":"M405 277H235V149H405V277ZM363 192H277V235H363V192ZM448 448H64C41 448 21 429 21 406V107C21 83 41 64 64 64H448C471 64 491 83 491 107V406C491 429 471 448 448 448ZM448 106H64V406H448V106Z","volume_off_outlined":"M93 449 63 419 156 326 149 320H64V192H149L256 85V226L345 137C331 126 316 118 299 113V69C327 76 353 89 376 106L419 63L449 93L93 449ZM213 188 167 235H107V277H167L186 296L213 269V188ZM405 256C405 239 402 222 397 206L429 173C441 198 448 226 448 256C448 347 384 424 299 443V399C360 381 405 324 405 256ZM256 427 216 387 256 346V427ZM352 256C352 294 330 326 299 342V304L352 251C352 253 352 254 352 256Z","volume_up_outlined":"M64 320V192H149L256 85V427L149 320H64ZM213 324V188L167 235H107V277H167L213 324ZM352 256C352 294 330 326 299 342V170C330 186 352 218 352 256ZM299 443V399C360 381 405 324 405 256C405 188 360 131 299 113V69C384 88 448 165 448 256C448 347 384 424 299 443Z","photo_camera_outlined":"M301 427 340 384H427V128H85V384H172L211 427H301ZM320 469H192L153 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V384C469 407 450 427 427 427H359L320 469ZM256 320C291 320 320 291 320 256C320 221 291 192 256 192C221 192 192 221 192 256C192 291 221 320 256 320ZM256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256C363 315 315 363 256 363Z","insights_outlined":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","article_outlined":"M405 405V107H107V405H405ZM405 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H405C429 64 448 83 448 107V405C448 429 429 448 405 448ZM299 149H149V192H299V149ZM363 235H149V277H363V235ZM363 320H149V363H363V320Z","logout":"M363 363 333 333 388 277H171V235H388L333 180L363 149L469 256L363 363ZM85 405H256V448H85C62 448 43 429 43 405V107C43 83 62 64 85 64H256V107H85V405Z","check":"M192 167 103 256 73 226 192 107 448 363 418 393 192 167Z"};
+function svg(name) {
+  return `<svg viewBox="0 0 512 512" aria-hidden="true"><path transform="matrix(1 0 0 -1 0 512)" d="${ICONS[name]}"/></svg>`;
+}
+
+// The toolbar opens from its tab, and closes a moment after the pointer
+// leaves it (or with Escape), so it never sits over the remote screen.
+let closing;
+const menus = () => [document.getElementById('monitorsMenu'), document.getElementById('moreMenu')];
+function openBar() {
+  clearTimeout(closing);
+  bar.hidden = false;
+  tab.hidden = true;
+  tab.setAttribute('aria-expanded', 'true');
+}
+function closeMenus() {
+  for (const m of menus()) m.hidden = true;
+  for (const b of bar.querySelectorAll('[aria-haspopup]')) b.setAttribute('aria-expanded', 'false');
+}
+function closeBar() {
+  closeMenus();
+  bar.hidden = true;
+  tab.hidden = false;
+  tab.setAttribute('aria-expanded', 'false');
+}
+const later = () => { closing = setTimeout(() => { if (menus().every(m => m.hidden)) closeBar(); }, 1200); };
+tab.addEventListener('click', openBar);
+tab.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') openBar(); });
+bar.addEventListener('pointerleave', later);
+bar.addEventListener('pointerenter', () => clearTimeout(closing));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !bar.hidden) { closeBar(); tab.focus(); }
+});
+// A click on the picture closes the toolbar and its menus.
+video.addEventListener('pointerdown', () => { if (!bar.hidden) closeBar(); });
+
+// A menu under its button: rows of the app's icons and names, '-' between
+// groups, as the app's.
+function openMenu(menu, button, rows) {
+  const open = !menu.hidden;
+  closeMenus();
+  if (open) return;
+  menu.replaceChildren();
+  for (const row of rows) {
+    if (row === '-') { menu.append(document.createElement('hr')); continue; }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'item';
+    b.setAttribute('role', row.checked === undefined ? 'menuitem' : 'menuitemradio');
+    if (row.checked !== undefined) b.setAttribute('aria-checked', String(row.checked));
+    b.innerHTML = svg(row.icon) + '<span></span>';
+    b.querySelector('span').textContent = row.label;
+    if (row.checked) b.insertAdjacentHTML('beforeend', `<span class="check">${svg('check')}</span>`);
+    b.addEventListener('click', () => { closeMenus(); row.act(); });
+    menu.append(b);
+  }
+  const r = button.getBoundingClientRect();
+  menu.hidden = false;
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  button.setAttribute('aria-expanded', 'true');
+  menu.querySelector('.item')?.focus();
+}
+for (const m of menus()) {
+  m.addEventListener('pointerenter', () => clearTimeout(closing));
+  m.addEventListener('pointerleave', later);
+}
+
+full.innerHTML = svg('fullscreen');
 full.addEventListener('click', () => {
-  document.documentElement.requestFullscreen?.().catch(() => {});
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
 });
 document.addEventListener('fullscreenchange', () => {
-  full.hidden = !!document.fullscreenElement;
+  const on = !!document.fullscreenElement;
+  full.innerHTML = svg(on ? 'fullscreen_exit' : 'fullscreen');
+  full.title = on ? 'Exit Full Screen' : 'Full Screen';
+  full.setAttribute('aria-label', full.title);
 });
+document.getElementById('moreBtn').innerHTML = svg('more_vert');
+
+// Performance (the numbers), on or off; remembered in this browser.
+function showStats(on) {
+  stats.hidden = !on;
+  try { localStorage.setItem('periscope-viewer-stats', on ? '1' : '0'); } catch {}
+}
+let statsOn = false;
+try { statsOn = localStorage.getItem('periscope-viewer-stats') === '1'; } catch {}
+showStats(statsOn);
+
+// The computer's own pointer, as its image arrives: the browser draws it
+// where the mouse is, with no delay. The picture itself has none in it.
+function setCursor(buf) {
+  const d = new DataView(buf);
+  if (d.byteLength < 9) return;
+  const w = d.getUint16(1, true), h = d.getUint16(3, true);
+  const hx = d.getUint16(5, true), hy = d.getUint16(7, true);
+  if (!w || !h) { video.style.cursor = 'none'; return; }
+  if (d.byteLength < 9 + w * h * 4) return;
+  const src = document.createElement('canvas');
+  src.width = w; src.height = h;
+  src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(buf, 9, w * h * 4), w, h), 0, 0);
+  // Browsers take pointers up to 128 pixels.
+  const scale = Math.min(1, 128 / Math.max(w, h));
+  let img = src;
+  if (scale < 1) {
+    img = document.createElement('canvas');
+    img.width = Math.round(w * scale); img.height = Math.round(h * scale);
+    img.getContext('2d').drawImage(src, 0, 0, img.width, img.height);
+  }
+  video.style.cursor = `url(${img.toDataURL()}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`;
+}
+
+// The computer's monitors, as it says them: the app's Monitors menu, All
+// Monitors and each one with its size.
+let shownScreen = -1;
+let monitorList = [];
+let sendMonitor = () => {};
+const monitorsBtn = document.getElementById('monitorsBtn');
+function setScreens(list, send) {
+  monitorList = list.map(m => m.split(' ').map(Number));
+  sendMonitor = send;
+  monitorsBtn.hidden = monitorList.length < 2;
+  monitorsBtn.innerHTML = svg(shownScreen < 0 ? 'view_quilt_outlined' : 'monitor_outlined');
+}
+monitorsBtn.addEventListener('click', () => openMenu(document.getElementById('monitorsMenu'), monitorsBtn, [
+  { label: 'All Monitors', icon: 'view_quilt_outlined', checked: shownScreen === -1, act: () => pickScreen(-1) },
+  ...monitorList.map(([, , w, h], i) => ({
+    label: `Monitor ${i + 1}  ·  ${w}×${h}`, icon: 'monitor_outlined', checked: shownScreen === i, act: () => pickScreen(i),
+  })),
+]));
+function pickScreen(n) {
+  shownScreen = n;
+  sendMonitor(`o ${n}`);
+  monitorsBtn.innerHTML = svg(n < 0 ? 'view_quilt_outlined' : 'monitor_outlined');
+}
 
 // Where on the remote screen a pointer is, 0 to 1 each way, allowing for
 // the bars around the picture.
@@ -80,33 +269,64 @@ function spot(e) {
   return `${Math.min(1, Math.max(0, x)).toFixed(5)} ${Math.min(1, Math.max(0, y)).toFixed(5)}`;
 }
 
-function wireInput(send) {
+function wireInput(send, backlog) {
+  // The pointer's newest place, sent once a frame: a mouse reports it up
+  // to a thousand times a second, which queued in order would lag behind.
+  // Held while the channel is backed up; a click sends it first.
+  let move = null, scheduled = false;
+  const flush = () => { if (move) { send(move); move = null; } };
+  const tick = () => {
+    scheduled = false;
+    if (!move) return;
+    if (backlog() > 64 * 1024) { scheduled = true; requestAnimationFrame(tick); return; }
+    flush();
+  };
   video.addEventListener('pointermove', e => {
     const p = spot(e);
-    if (p) send(`m ${p}`);
+    if (!p) return;
+    move = `m ${p}`;
+    if (!scheduled) { scheduled = true; requestAnimationFrame(tick); }
   });
   video.addEventListener('pointerdown', e => {
     unmute();
     const p = spot(e);
     if (!p) return;
     video.setPointerCapture(e.pointerId);
+    move = null;
     send(`m ${p}`);
     // A finger or pen is the left button.
     send(`b ${e.pointerType === 'mouse' ? e.button : 0} 1`);
     e.preventDefault();
   });
   const up = e => {
+    const p = spot(e);
+    move = null;
+    if (p) send(`m ${p}`);
     send(`b ${e.pointerType === 'mouse' ? e.button : 0} 0`);
   };
   video.addEventListener('pointerup', up);
   video.addEventListener('pointercancel', up);
   video.addEventListener('contextmenu', e => e.preventDefault());
+  // Scrolling in steps, as a wheel's notches: a touchpad's many small
+  // movements add up to one step at a time rather than one each.
+  let sx = 0, sy = 0;
   video.addEventListener('wheel', e => {
     e.preventDefault();
-    send(`w ${Math.sign(e.deltaX)} ${Math.sign(e.deltaY)}`);
+    const per = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 50;
+    sx += e.deltaX; sy += e.deltaY;
+    const nx = Math.trunc(sx / per), ny = Math.trunc(sy / per);
+    if (!nx && !ny) return;
+    sx -= nx * per; sy -= ny * per;
+    flush();
+    for (let i = 0; i < Math.max(Math.abs(nx), Math.abs(ny)); i++) {
+      send(`w ${i < Math.abs(nx) ? Math.sign(nx) : 0} ${i < Math.abs(ny) ? Math.sign(ny) : 0}`);
+    }
   }, { passive: false });
+  // Keys go to the computer, except those typed into this page's own
+  // fields (its sign-in) or its toolbar.
+  const ours = e => e.target instanceof Element && !!e.target.closest('input, textarea, select, #auth, #bar');
   const key = down => e => {
-    if (!e.code) return;
+    if (!e.code || ours(e)) return;
     unmute();
     e.preventDefault();
     send(`k ${e.code} ${down ? 1 : 0}`);
@@ -333,6 +553,103 @@ function signIn(dc, code, name) {
   };
 }
 
+// The More menu, as the app's (its order and groups), with what a browser
+// can do: View Only, Send Ctrl+Alt+Del, Type Clipboard Text;
+// Picture-in-Picture, Mute, Save Screenshot; Performance, Session Info;
+// Disconnect.
+let viewOnly = false;
+let about = {};
+function wireMore(send, pc) {
+  const moreBtn = document.getElementById('moreBtn');
+  const keys = (codes, down) => codes.forEach(c => send(`k ${c} ${down ? 1 : 0}`));
+  // Text as keys, each character its X keysym (Latin-1 as itself, the rest
+  // at 0x1000000 above its code point), as the app's Type Clipboard Text.
+  const type = text => {
+    for (const ch of text) {
+      const cp = ch.codePointAt(0);
+      const sym = ch === '\n' ? 0xff0d : ch === '\t' ? 0xff09 : cp < 0x100 ? cp : 0x1000000 + cp;
+      send(`y ${sym} 1`);
+      send(`y ${sym} 0`);
+    }
+  };
+  const screenshot = () => {
+    if (!video.videoWidth) return;
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    c.toBlob(blob => {
+      const a = document.createElement('a');
+      const when = new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '.');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${COMPUTER} ${when}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+  };
+  moreBtn.addEventListener('click', () => openMenu(document.getElementById('moreMenu'), moreBtn, [
+    viewOnly
+      ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; } }
+      : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; } },
+    { label: 'Send Ctrl+Alt+Del', icon: 'keyboard_alt_outlined', act: () => {
+      keys(['ControlLeft', 'AltLeft', 'Delete'], true);
+      keys(['Delete', 'AltLeft', 'ControlLeft'], false);
+    } },
+    // Reading the clipboard needs a secure page (HTTPS).
+    ...(navigator.clipboard?.readText ? [{ label: 'Type Clipboard Text', icon: 'content_paste_go_outlined',
+      act: () => navigator.clipboard.readText().then(type).catch(() => {}) }] : []),
+    '-',
+    ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture_in_picture_alt_outlined',
+      act: () => video.requestPictureInPicture().catch(() => {}) }] : []),
+    video.muted
+      ? { label: 'Unmute', icon: 'volume_up_outlined', act: () => { unmute(); send('a 1'); } }
+      : { label: 'Mute', icon: 'volume_off_outlined', act: () => { video.muted = true; send('a 0'); } },
+    { label: 'Save Screenshot', icon: 'photo_camera_outlined', act: screenshot },
+    '-',
+    { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: 'insights_outlined',
+      act: () => showStats(stats.hidden) },
+    { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pc) },
+    '-',
+    { label: 'Disconnect', icon: 'logout', act: () => {
+      pc.close();
+      document.getElementById('ended').hidden = false;
+    } },
+  ]));
+  document.getElementById('again').addEventListener('click', () => location.reload());
+  document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
+}
+
+// Session Info, as the app's: the computer, the picture, and the way the
+// connection goes.
+async function sessionInfo(pc) {
+  const rows = [['Computer', COMPUTER]];
+  const system = [about.name, about.version].filter(Boolean).join(' ');
+  if (system) rows.push(['System', system]);
+  if (about.desktop) rows.push(['Desktop', [about.desktop, about.session].filter(Boolean).join(', ')]);
+  if (about.gpu) rows.push(['Graphics', about.gpu]);
+  if (about.encoder) rows.push(['Video', about.encoder]);
+  const report = await pc.getStats();
+  let pair = null;
+  report.forEach(s => {
+    if (s.type === 'inbound-rtp' && s.kind === 'video' && s.frameWidth) rows.push(['Resolution', `${s.frameWidth}×${s.frameHeight}`]);
+    if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId);
+  });
+  if (pair) {
+    const remote = report.get(pair.remoteCandidateId);
+    const relayed = remote && remote.foundation === 'psrelay';
+    rows.push(['Connection', relayed ? 'Through the server’s relay' : 'Direct']);
+    if (pair.currentRoundTripTime != null) rows.push(['Round Trip', `${Math.round(pair.currentRoundTripTime * 1000)} ms`]);
+  }
+  const list = document.getElementById('infoList');
+  list.replaceChildren();
+  for (const [k, v] of rows) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    list.append(dt, dd);
+  }
+  document.getElementById('info').hidden = false;
+  document.getElementById('infoClose').focus();
+}
+
 async function connect() {
   const pc = new RTCPeerConnection({ certificates: [await identity()] });
   // Mouse, touch and keys go back on this, in order.
@@ -342,10 +659,22 @@ async function connect() {
   // Answers from the agent: the sign-in, for now; the rest is for the app.
   let hello = () => {};
   dc.onmessage = e => {
-    if (typeof e.data !== 'string') return;
-    for (const line of e.data.split('\n')) if (line.startsWith('h ')) hello(line);
+    if (typeof e.data !== 'string') {
+      // The pointer's image ('C').
+      if (new Uint8Array(e.data, 0, 1)[0] === 67) setCursor(e.data);
+      return;
+    }
+    for (const line of e.data.split('\n')) {
+      if (line.startsWith('h ')) hello(line);
+      // The monitors: "M x y w h;x y w h".
+      else if (line.startsWith('M ')) setScreens(line.slice(2).split(';').filter(Boolean), send);
+      // What the computer is, for Session Info.
+      else if (line.startsWith('i ')) { try { about = JSON.parse(line.slice(2)); } catch {} }
+    }
   };
-  wireInput(send);
+  // View Only holds the pointer and keys back.
+  wireInput(m => { if (!viewOnly) send(m); }, () => dc.bufferedAmount);
+  wireMore(send, pc);
   dc.onopen = async () => {
     send(`r ${await refreshRate()}`);
     if (document.hidden) send('p 1');
@@ -395,8 +724,10 @@ async function connect() {
   const code = await pairingCode(fingerprint(answer), fingerprint(pc.localDescription.sdp));
   hello = signIn(dc, code, browserName());
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed') stats.textContent = 'Connection failed';
+    if (pc.connectionState === 'failed') say('Connection failed');
+    if (pc.connectionState === 'disconnected') say('Connection lost');
   };
+  video.addEventListener('playing', () => say(''), { once: true });
   let prev = null;
   setInterval(async () => {
     const report = await pc.getStats();
@@ -419,7 +750,7 @@ async function connect() {
   }, 1000);
 }
 
-connect().catch(e => { stats.textContent = 'Couldn\'t connect: ' + e.message; });
+connect().catch(e => say('Couldn\'t connect: ' + e.message));
 </script>
 </body>
 </html>
