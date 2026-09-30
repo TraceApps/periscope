@@ -13,6 +13,14 @@
 //! over 60 is a mode added to it with kscreen-doctor, as display settings
 //! would.
 //!
+//! While it's what the viewer is looking at, it's the primary display, as
+//! game streaming hosts make theirs: games, Steam and new windows open on
+//! the primary display, not beside whatever launched them. The monitor that
+//! was primary is again when the viewer looks elsewhere or leaves.
+//!
+//! A phone turned asks for the other shape: the display takes it as a new
+//! mode, in place, so its windows stay on it.
+//!
 //! It goes when it's dropped, and KWin moves its windows to the monitors.
 
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -68,6 +76,11 @@ pub struct VirtualDisplay {
     pub monitor: Monitor,
     /// The size asked for (the viewer's pixels) and the rate.
     pub asked: (u32, u32, u32),
+    /// Its scale: a new shape at the same scale is a new mode of it.
+    scale: f64,
+    /// Whether it's been made the primary display (None: not yet said;
+    /// the desktop may have remembered it as that from before).
+    primary: Option<bool>,
     commands: Sender<Command>,
     quit: Option<pipewire::channel::Sender<()>>,
 }
@@ -75,6 +88,8 @@ pub struct VirtualDisplay {
 enum Command {
     /// The pointer to here on the desktop (logical pixels).
     Pointer(f64, f64),
+    /// Where it is on the desktop now, and its size there.
+    Place(Sender<Result<Named>>),
 }
 
 impl VirtualDisplay {
@@ -103,10 +118,25 @@ impl VirtualDisplay {
         } else {
             (w, h)
         };
-        let monitor = Monitor { node, x, y, width, height, latest: latest.clone() };
-        if rate > 61 {
-            set_rate(w, h, scale, rate);
+        let mut monitor = Monitor { node, x, y, width, height, latest: latest.clone() };
+        // The desktop brings back the mode it last had (a phone held the
+        // other way, last time): the one asked for, whatever it was.
+        if (width, height) != (w, h) || rate > 61 {
+            if set_mode(w, h, scale, rate) {
+                let (tx, rx) = channel();
+                let _ = commands.send(Command::Place(tx));
+                if let Ok(Ok(placed)) = rx.recv_timeout(Duration::from_secs(2))
+                    && placed.width > 0
+                    && placed.height > 0
+                {
+                    (monitor.x, monitor.y) = (placed.x, placed.y);
+                    (monitor.width, monitor.height) = (placed.width as u32, placed.height as u32);
+                }
+            } else {
+                eprintln!("virtual display stays as the desktop made it");
+            }
         }
+        let (x, y) = (monitor.x, monitor.y);
         let (quit, quit_rx) = pipewire::channel::channel::<()>();
         std::thread::Builder::new().name("pipewire virtual".into()).spawn(move || {
             if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx) {
@@ -121,7 +151,55 @@ impl VirtualDisplay {
             monitor.height,
         );
         let asked = (screen_width, screen_height, rate);
-        Ok(Self { monitor, asked, commands, quit: Some(quit) })
+        Ok(Self { monitor, asked, scale, primary: None, commands, quit: Some(quit) })
+    }
+
+    /// Another shape or rate for it, for a screen [width] x [height] at
+    /// [scale]: a new mode of the same display, so its windows stay. False
+    /// when that can't be (another scale): it's made again instead.
+    pub fn reshape(&mut self, width: u32, height: u32, scale: f64, rate: u32) -> bool {
+        let (w, h, scale) = size_for(width, height, scale);
+        if (scale - self.scale).abs() > f64::EPSILON || !set_mode(w, h, scale, rate) {
+            return false;
+        }
+        let (tx, rx) = channel();
+        let _ = self.commands.send(Command::Place(tx));
+        match rx.recv_timeout(Duration::from_secs(2)) {
+            Ok(Ok(placed)) if placed.width > 0 && placed.height > 0 => {
+                let m = &mut self.monitor;
+                (m.x, m.y, m.width, m.height) = (placed.x, placed.y, placed.width as u32, placed.height as u32);
+            }
+            _ => return false,
+        }
+        self.asked = (width, height, rate);
+        eprintln!(
+            "virtual display now {}x{} on the desktop, up to {rate} Hz",
+            self.monitor.width, self.monitor.height
+        );
+        true
+    }
+
+    /// Makes it the primary display while it's [shown], and gives that back
+    /// to the monitor next in line (the one that had it: others keep their
+    /// order when it's put first) when it isn't.
+    pub fn set_primary(&mut self, shown: bool) {
+        if self.primary == Some(shown) {
+            return;
+        }
+        self.primary = Some(shown);
+        let ours = format!("Virtual-{NAME}");
+        let order = display_order();
+        let first = order.first().map(String::as_str);
+        if shown {
+            if first != Some(ours.as_str()) && doctor(&format!("output.{ours}.priority.1")) {
+                eprintln!("virtual display is the primary display");
+            }
+        } else if first == Some(ours.as_str())
+            && let Some(next) = order.iter().find(|name| **name != ours)
+            && doctor(&format!("output.{next}.priority.1"))
+        {
+            eprintln!("{next} is the primary display again");
+        }
     }
 
     /// The pointer to [x], [y] across and down it (fractions).
@@ -135,6 +213,9 @@ impl VirtualDisplay {
 
 impl Drop for VirtualDisplay {
     fn drop(&mut self) {
+        // The monitor that was primary is again, before the display goes (so
+        // the desktop remembers it that way).
+        self.set_primary(false);
         if let Some(quit) = self.quit.take() {
             let _ = quit.send(());
         }
@@ -188,17 +269,23 @@ fn run(
     conn.flush()?;
     let _ = made.send(Ok((node, placed)));
     loop {
-        match commands.recv_timeout(Duration::from_millis(200)) {
-            Ok(Command::Pointer(px, py)) => {
-                // Only the newest place matters.
-                let (mut px, mut py) = (px, py);
-                while let Ok(Command::Pointer(nx, ny)) = commands.try_recv() {
-                    (px, py) = (nx, ny);
-                }
-                fake_input.pointer_motion_absolute(px, py);
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        let first = match commands.recv_timeout(Duration::from_millis(200)) {
+            Ok(c) => Some(c),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => None,
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        };
+        // Of the pointer's places waiting, only the newest matters.
+        let mut pointer = None;
+        for command in first.into_iter().chain(std::iter::from_fn(|| commands.try_recv().ok())) {
+            match command {
+                Command::Pointer(px, py) => pointer = Some((px, py)),
+                Command::Place(reply) => {
+                    let _ = reply.send(place(&conn, &mut queue, &mut state));
+                }
+            }
+        }
+        if let Some((px, py)) = pointer {
+            fake_input.pointer_motion_absolute(px, py);
         }
         queue.dispatch_pending(&mut state)?;
         conn.flush()?;
@@ -234,24 +321,43 @@ fn place(conn: &Connection, queue: &mut EventQueue<State>, state: &mut State) ->
     Ok(state.named.swap_remove(i))
 }
 
-/// A refresh rate over 60, as a mode of its own (KWin makes it at 60 Hz).
-fn set_rate(w: u32, h: u32, scale: f64, rate: u32) {
+/// The display to [w] x [h] (logical) at [rate], as a mode added to it, as
+/// display settings would: whether it took.
+fn set_mode(w: u32, h: u32, scale: f64, rate: u32) -> bool {
     // Modes are in the display's own pixels.
     let (pw, ph) = ((f64::from(w) * scale).round() as u32, (f64::from(h) * scale).round() as u32);
     let output = format!("output.Virtual-{NAME}");
-    for args in [format!("{output}.addCustomMode.{pw}.{ph}.{}.full", rate * 1000), format!("{output}.mode.{pw}x{ph}@{rate}")] {
-        match std::process::Command::new("kscreen-doctor").arg(&args).output() {
-            Ok(o) if o.status.success() => {}
-            Ok(o) => {
-                eprintln!("virtual display stays at 60 Hz: {}", String::from_utf8_lossy(&o.stderr).trim());
-                return;
-            }
-            Err(e) => {
-                eprintln!("virtual display stays at 60 Hz: no kscreen-doctor ({e})");
-                return;
-            }
+    doctor(&format!("{output}.addCustomMode.{pw}.{ph}.{}.full", rate * 1000)) && doctor(&format!("{output}.mode.{pw}x{ph}@{rate}"))
+}
+
+/// One kscreen-doctor setting: whether it took.
+fn doctor(setting: &str) -> bool {
+    match std::process::Command::new("kscreen-doctor").arg(setting).output() {
+        Ok(o) if o.status.success() => true,
+        Ok(o) => {
+            eprintln!("kscreen-doctor {setting}: {}", String::from_utf8_lossy(&o.stderr).trim());
+            false
+        }
+        Err(e) => {
+            eprintln!("no kscreen-doctor ({e})");
+            false
         }
     }
+}
+
+/// The displays in use, primary first.
+fn display_order() -> Vec<String> {
+    let Ok(o) = std::process::Command::new("kscreen-doctor").arg("-j").output() else { return Vec::new() };
+    let Ok(config) = serde_json::from_slice::<serde_json::Value>(&o.stdout) else { return Vec::new() };
+    let mut on: Vec<(u64, String)> = config["outputs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|o| o["enabled"].as_bool() == Some(true))
+        .filter_map(|o| Some((o["priority"].as_u64()?, o["name"].as_str()?.to_owned())))
+        .collect();
+    on.sort();
+    on.into_iter().map(|(_, name)| name).collect()
 }
 
 #[derive(Default)]

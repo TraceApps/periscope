@@ -827,6 +827,10 @@ fn stream(
             match slot.as_ref() {
                 Some(cap) => {
                     *cap.view.lock().unwrap() = view;
+                    // Nobody looking at it: the monitor that was primary is again.
+                    if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
+                        d.set_primary(false);
+                    }
                     source.next(cap, view, wait, false);
                     status.lock().unwrap().viewer = None;
                     // AGENT_LET_GO=seconds, for testing.
@@ -955,7 +959,11 @@ fn stream(
                             let mut display = cap.virtual_display.lock().unwrap();
                             if let Some((width, height, scale)) = asked {
                                 let rate = v.max_rate.max(60);
-                                if display.as_ref().is_none_or(|d| d.asked != (width, height, rate)) {
+                                if display.as_ref().is_none_or(|d| d.asked != (width, height, rate))
+                                    // A phone turned: the same display, reshaped,
+                                    // so its windows stay.
+                                    && !display.as_mut().is_some_and(|d| d.reshape(width, height, scale, rate))
+                                {
                                     // The old one first: KWin names them alike.
                                     *display = None;
                                     match crate::virtual_display::VirtualDisplay::new(
@@ -1039,6 +1047,11 @@ fn stream(
             if ch.write(false, input::about_message(&about).as_bytes()).is_ok() {
                 v.about_sent = true;
             }
+        }
+        // The virtual display is the primary display while it's shown, so
+        // games and new windows open on it.
+        if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
+            d.set_primary(view == View::One(cap.monitors.len()));
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()

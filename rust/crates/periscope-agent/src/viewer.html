@@ -307,9 +307,24 @@ for (const m of menus()) {
 }
 
 full.innerHTML = svg('fullscreen');
+// A browser can turn full screen down (a phone's that didn't take the tap
+// as the person's own, say): it says why, and the next tap on the picture
+// tries again, as that one's sure to be.
+let fullAgain = false;
+function goFull() {
+  const el = document.documentElement;
+  const ask = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.();
+  Promise.resolve(ask).then(() => { fullAgain = false; }).catch(e => {
+    fullAgain = true;
+    notice(`Full screen didn't start (${e?.message || e}). Tap the picture to try again.`);
+  });
+}
 full.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-  else document.documentElement.requestFullscreen?.().catch(() => {});
+  else goFull();
+});
+video.addEventListener('pointerup', () => {
+  if (fullAgain && !document.fullscreenElement) goFull();
 });
 document.addEventListener('fullscreenchange', () => {
   const on = !!document.fullscreenElement;

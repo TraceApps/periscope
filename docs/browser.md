@@ -58,11 +58,18 @@ except while you're typing in the page's own fields.
 On KDE Plasma 6, **Monitors > Virtual Display** has the computer add a
 display the size and shape of your screen, at its refresh rate, and shows
 it alone: a phone gets a wide desktop that fills it, rather than a monitor
-squeezed to fit. Windows can be moved onto it (or opened there, with the
-pointer on it); a game run on it fills your screen. Turn your phone and
-the display follows. It stays while you're connected, even when you look at
-another monitor, and goes when you disconnect; its windows move back to the
+squeezed to fit, and a game plays at your screen's own resolution.
+
+While you're looking at it, it's the computer's **primary display**, so
+games, Steam and new windows open on it; the monitor that was primary is
+again when you look at another monitor or disconnect. Turn your phone and
+the display turns with it, its windows staying put. It stays while you're
+connected and goes when you disconnect; its windows move back to the
 computer's monitors.
+
+It's for games, for a computer with no monitor attached, and for working on
+a screen the person at the computer isn't looking at. For everyday use, the
+computer's own monitors are all you need.
 
 ## Games
 
