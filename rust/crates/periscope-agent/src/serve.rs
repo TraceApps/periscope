@@ -1015,6 +1015,14 @@ fn stream(
                             *cap.view.lock().unwrap() = view;
                             // A different picture: a keyframe of it, now.
                             v.keyframe = true;
+                            eprintln!(
+                                "showing {}",
+                                match view {
+                                    View::All => "every monitor".to_owned(),
+                                    View::One(i) if i == cap.monitors.len() => "the virtual display".to_owned(),
+                                    View::One(i) => format!("monitor {}", i + 1),
+                                }
+                            );
 
                         } else if let Some(tx) = &input {
                             tally.input += 1;

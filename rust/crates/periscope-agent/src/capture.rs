@@ -439,6 +439,45 @@ fn locate(monitors: &[Monitor], view: View, x: f64, y: f64) -> Option<(u32, f64,
     }
 }
 
+/// What a viewer's input did, said every few seconds while it comes, so a
+/// pointer that goes nowhere can be told from a picture that doesn't show
+/// it: how many moves, and where the last went (which monitor, and where on
+/// it), how many relative moves, clicks and keys.
+#[derive(Default)]
+struct InputTally {
+    moves: u32,
+    nudges: u32,
+    clicks: u32,
+    keys: u32,
+    last: Option<(u32, f64, f64)>,
+    to_virtual: bool,
+    since: Option<std::time::Instant>,
+}
+
+impl InputTally {
+    fn report(&mut self, monitors: &[Monitor]) {
+        let since = *self.since.get_or_insert_with(std::time::Instant::now);
+        if since.elapsed() < Duration::from_secs(5) {
+            return;
+        }
+        let last = if self.to_virtual {
+            ", the last to the virtual display".to_owned()
+        } else {
+            self.last
+                .map(|(node, x, y)| {
+                    let which = monitors.iter().position(|m| m.node == node).map_or(0, |i| i + 1);
+                    format!(", the last to monitor {which} (node {node}) at {x:.0},{y:.0}")
+                })
+                .unwrap_or_default()
+        };
+        eprintln!(
+            "input: {} pointer moves{last}; {} relative, {} clicks, {} keys",
+            self.moves, self.nudges, self.clicks, self.keys
+        );
+        *self = Self::default();
+    }
+}
+
 /// The pointer to [x], [y] (fractions) on the virtual display, when that's
 /// what's shown (after the [monitors] monitors): whether it was.
 fn point_virtual(
@@ -577,6 +616,7 @@ pub fn start_remote() -> Result<Capture> {
     // ends it.
     let task = runtime.spawn(async move {
         use futures_util::StreamExt;
+        let mut heard = InputTally::default();
         let mut closed = match session.receive_closed().await {
             Ok(stream) => Some(Box::pin(stream)),
             Err(_) => None,
@@ -602,20 +642,27 @@ pub fn start_remote() -> Result<Capture> {
             let result = match ev {
                 InputEvent::Move { x, y } => {
                     let view = *task_view.lock().unwrap();
+                    heard.moves += 1;
                     if point_virtual(&task_virtual, task_monitors.len(), view, x, y) {
+                        heard.to_virtual = true;
+                        heard.report(&task_monitors);
                         continue;
                     }
                     let Some((node, px, py)) = locate(&task_monitors, view, x, y) else {
                         continue;
                     };
+                    (heard.last, heard.to_virtual) = (Some((node, px, py)), false);
+                    heard.report(&task_monitors);
                     desktop
                         .notify_pointer_motion_absolute(&session, node, px, py, Default::default())
                         .await
                 }
                 InputEvent::MoveBy { dx, dy } => {
+                    heard.nudges += 1;
                     desktop.notify_pointer_motion(&session, dx, dy, Default::default()).await
                 }
                 InputEvent::Button { code, down } => {
+                    heard.clicks += u32::from(down);
                     desktop
                         .notify_pointer_button(&session, code, key_state(down), Default::default())
                         .await
@@ -635,6 +682,7 @@ pub fn start_remote() -> Result<Capture> {
                     r
                 }
                 InputEvent::Key { code, down } => {
+                    heard.keys += u32::from(down);
                     desktop
                         .notify_keyboard_keycode(&session, code, key_state(down), Default::default())
                         .await
@@ -662,6 +710,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::PairKey(_)
                 | InputEvent::PairProof(_) => continue,
             };
+            heard.report(&task_monitors);
             if let Err(e) = result {
                 eprintln!("input refused: {e}");
                 if e.to_string().contains("Invalid session") {
