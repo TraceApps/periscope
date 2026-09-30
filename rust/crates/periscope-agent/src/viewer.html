@@ -9,7 +9,15 @@
   html, body { margin: 0; height: 100%; background: #000; color: #e6edf3;
     font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
   video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain;
-    background: #000; touch-action: none; cursor: default; }
+    background: #000; touch-action: none; cursor: default; transform-origin: 0 0; }
+  /* Trackpad mode's pointer, drawn where the computer's is. */
+  #pointer { position: fixed; left: 0; top: 0; width: 16px; height: 24px; pointer-events: none; z-index: 1;
+    background: no-repeat left top / 100% 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 24'%3E%3Cpath d='M1 1v19l5-5 4 8 3-1.5-4-8h7z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  #pointer[hidden] { display: none; }
+  /* Where the soft keyboard types: out of sight. */
+  #softkb { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0;
+    resize: none; font-size: 16px; }
   #stats { position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 8px;
     background: rgba(13, 17, 23, 0.72); font-variant-numeric: tabular-nums;
     white-space: pre; pointer-events: none; }
@@ -78,13 +86,18 @@
 </head>
 <body>
 <video id="video" autoplay muted playsinline></video>
+<div id="pointer" hidden></div>
+<textarea id="softkb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
+  aria-label="Keyboard for the computer"></textarea>
 <div id="stats" hidden></div>
 <div id="status" role="status">Connecting…</div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
 <div id="bar" role="toolbar" aria-label="Session" hidden>
+  <button id="touchBtn" class="icon" type="button" hidden></button>
   <button id="monitorsBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
     aria-label="Monitors" hidden></button>
   <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
+  <button id="keyboardBtn" class="icon" type="button" hidden></button>
   <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
     aria-label="More"></button>
 </div>
@@ -120,7 +133,7 @@ function say(text) {
 
 // The app's own icons (Material Icons, as Flutter draws them), so the two
 // look the same.
-const ICONS = {"monitor_outlined":"M427 448H85C62 448 43 429 43 405V171C43 147 62 128 85 128H149L128 107V64H384V107L363 128H427C450 128 469 147 469 171V405C469 429 450 448 427 448ZM427 171H85V405H427V171Z","view_quilt_outlined":"M64 405V107H448V405H64ZM178 149H107V363H178V149ZM292 149H221V235H292V149ZM405 149H334V235H405V149ZM405 277H220V363H405V277Z","fullscreen":"M149 213H107V107H213V149H149V213ZM107 299H149V363H213V405H107V299ZM363 149H299V107H405V213H363V149ZM299 405V363H363V299H405V405H299Z","fullscreen_exit":"M107 171H171V107H213V213H107V171ZM171 341H107V299H213V405H171V341ZM299 107H341V171H405V213H299V107ZM341 341V405H299V299H405V341H341Z","more_vert":"M256 341C279 341 299 361 299 384C299 407 279 427 256 427C233 427 213 407 213 384C213 361 233 341 256 341ZM256 299C233 299 213 279 213 256C213 233 233 213 256 213C279 213 299 233 299 256C299 279 279 299 256 299ZM256 171C233 171 213 151 213 128C213 105 233 85 256 85C279 85 299 105 299 128C299 151 279 171 256 171Z","visibility_outlined":"M256 384C337 384 409 339 444 267C409 195 337 149 256 149C175 149 103 195 68 267C103 339 175 384 256 384ZM256 427C149 427 58 360 21 267C58 173 149 107 256 107C363 107 454 173 491 267C454 360 363 427 256 427ZM256 320C285 320 309 296 309 267C309 237 285 213 256 213C227 213 203 237 203 267C203 296 227 320 256 320ZM256 363C203 363 160 320 160 267C160 214 203 171 256 171C309 171 352 214 352 267C352 320 309 363 256 363Z","mouse_outlined":"M427 320C426 414 350 489 256 489C162 489 86 414 85 320V192C85 98 162 21 256 21C350 21 427 98 427 192V320ZM384 320H277V445C337 435 383 383 384 320ZM235 445V320H128C129 383 175 435 235 445ZM384 192C384 121 327 64 256 64C185 64 128 121 128 192V277H384V192Z","keyboard_alt_outlined":"M448 427H64C41 427 21 407 21 384V107C21 83 41 64 64 64H448C471 64 491 83 491 107V384C491 407 471 427 448 427ZM448 107H64V384H448V107ZM192 341H235V299H192V341ZM107 341H149V299H107V341ZM171 171H341V149H171V171ZM277 341H320V299H277V341ZM192 256H235V213H192V256ZM107 256H149V213H107V256ZM277 256H320V213H277V256ZM363 341H405V299H363V341ZM363 256H405V213H363V256Z","content_paste_go_outlined":"M107 405H149V341H363V405H405V277H448V405C448 429 429 448 405 448H316C307 473 284 491 256 491C228 491 205 473 196 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H213V107H107V405ZM256 448C268 448 277 438 277 427C277 415 268 405 256 405C244 405 235 415 235 427C235 438 244 448 256 448ZM384 235 354 205 388 171H256V128H388L354 94L384 64L469 150L384 235Z","picture_in_picture_alt_outlined":"M405 277H235V149H405V277ZM363 192H277V235H363V192ZM448 448H64C41 448 21 429 21 406V107C21 83 41 64 64 64H448C471 64 491 83 491 107V406C491 429 471 448 448 448ZM448 106H64V406H448V106Z","volume_off_outlined":"M93 449 63 419 156 326 149 320H64V192H149L256 85V226L345 137C331 126 316 118 299 113V69C327 76 353 89 376 106L419 63L449 93L93 449ZM213 188 167 235H107V277H167L186 296L213 269V188ZM405 256C405 239 402 222 397 206L429 173C441 198 448 226 448 256C448 347 384 424 299 443V399C360 381 405 324 405 256ZM256 427 216 387 256 346V427ZM352 256C352 294 330 326 299 342V304L352 251C352 253 352 254 352 256Z","volume_up_outlined":"M64 320V192H149L256 85V427L149 320H64ZM213 324V188L167 235H107V277H167L213 324ZM352 256C352 294 330 326 299 342V170C330 186 352 218 352 256ZM299 443V399C360 381 405 324 405 256C405 188 360 131 299 113V69C384 88 448 165 448 256C448 347 384 424 299 443Z","photo_camera_outlined":"M301 427 340 384H427V128H85V384H172L211 427H301ZM320 469H192L153 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V384C469 407 450 427 427 427H359L320 469ZM256 320C291 320 320 291 320 256C320 221 291 192 256 192C221 192 192 221 192 256C192 291 221 320 256 320ZM256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256C363 315 315 363 256 363Z","insights_outlined":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","article_outlined":"M405 405V107H107V405H405ZM405 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H405C429 64 448 83 448 107V405C448 429 429 448 405 448ZM299 149H149V192H299V149ZM363 235H149V277H363V235ZM363 320H149V363H363V320Z","logout":"M363 363 333 333 388 277H171V235H388L333 180L363 149L469 256L363 363ZM85 405H256V448H85C62 448 43 429 43 405V107C43 83 62 64 85 64H256V107H85V405Z","check":"M192 167 103 256 73 226 192 107 448 363 418 393 192 167Z"};
+const ICONS = {"monitor_outlined":"M427 448H85C62 448 43 429 43 405V171C43 147 62 128 85 128H149L128 107V64H384V107L363 128H427C450 128 469 147 469 171V405C469 429 450 448 427 448ZM427 171H85V405H427V171Z","view_quilt_outlined":"M64 405V107H448V405H64ZM178 149H107V363H178V149ZM292 149H221V235H292V149ZM405 149H334V235H405V149ZM405 277H220V363H405V277Z","fullscreen":"M149 213H107V107H213V149H149V213ZM107 299H149V363H213V405H107V299ZM363 149H299V107H405V213H363V149ZM299 405V363H363V299H405V405H299Z","fullscreen_exit":"M107 171H171V107H213V213H107V171ZM171 341H107V299H213V405H171V341ZM299 107H341V171H405V213H299V107ZM341 341V405H299V299H405V341H341Z","more_vert":"M256 341C279 341 299 361 299 384C299 407 279 427 256 427C233 427 213 407 213 384C213 361 233 341 256 341ZM256 299C233 299 213 279 213 256C213 233 233 213 256 213C279 213 299 233 299 256C299 279 279 299 256 299ZM256 171C233 171 213 151 213 128C213 105 233 85 256 85C279 85 299 105 299 128C299 151 279 171 256 171Z","visibility_outlined":"M256 384C337 384 409 339 444 267C409 195 337 149 256 149C175 149 103 195 68 267C103 339 175 384 256 384ZM256 427C149 427 58 360 21 267C58 173 149 107 256 107C363 107 454 173 491 267C454 360 363 427 256 427ZM256 320C285 320 309 296 309 267C309 237 285 213 256 213C227 213 203 237 203 267C203 296 227 320 256 320ZM256 363C203 363 160 320 160 267C160 214 203 171 256 171C309 171 352 214 352 267C352 320 309 363 256 363Z","mouse_outlined":"M427 320C426 414 350 489 256 489C162 489 86 414 85 320V192C85 98 162 21 256 21C350 21 427 98 427 192V320ZM384 320H277V445C337 435 383 383 384 320ZM235 445V320H128C129 383 175 435 235 445ZM384 192C384 121 327 64 256 64C185 64 128 121 128 192V277H384V192Z","keyboard_alt_outlined":"M448 427H64C41 427 21 407 21 384V107C21 83 41 64 64 64H448C471 64 491 83 491 107V384C491 407 471 427 448 427ZM448 107H64V384H448V107ZM192 341H235V299H192V341ZM107 341H149V299H107V341ZM171 171H341V149H171V171ZM277 341H320V299H277V341ZM192 256H235V213H192V256ZM107 256H149V213H107V256ZM277 256H320V213H277V256ZM363 341H405V299H363V341ZM363 256H405V213H363V256Z","content_paste_go_outlined":"M107 405H149V341H363V405H405V277H448V405C448 429 429 448 405 448H316C307 473 284 491 256 491C228 491 205 473 196 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H213V107H107V405ZM256 448C268 448 277 438 277 427C277 415 268 405 256 405C244 405 235 415 235 427C235 438 244 448 256 448ZM384 235 354 205 388 171H256V128H388L354 94L384 64L469 150L384 235Z","picture_in_picture_alt_outlined":"M405 277H235V149H405V277ZM363 192H277V235H363V192ZM448 448H64C41 448 21 429 21 406V107C21 83 41 64 64 64H448C471 64 491 83 491 107V406C491 429 471 448 448 448ZM448 106H64V406H448V106Z","volume_off_outlined":"M93 449 63 419 156 326 149 320H64V192H149L256 85V226L345 137C331 126 316 118 299 113V69C327 76 353 89 376 106L419 63L449 93L93 449ZM213 188 167 235H107V277H167L186 296L213 269V188ZM405 256C405 239 402 222 397 206L429 173C441 198 448 226 448 256C448 347 384 424 299 443V399C360 381 405 324 405 256ZM256 427 216 387 256 346V427ZM352 256C352 294 330 326 299 342V304L352 251C352 253 352 254 352 256Z","volume_up_outlined":"M64 320V192H149L256 85V427L149 320H64ZM213 324V188L167 235H107V277H167L213 324ZM352 256C352 294 330 326 299 342V170C330 186 352 218 352 256ZM299 443V399C360 381 405 324 405 256C405 188 360 131 299 113V69C384 88 448 165 448 256C448 347 384 424 299 443Z","photo_camera_outlined":"M301 427 340 384H427V128H85V384H172L211 427H301ZM320 469H192L153 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V384C469 407 450 427 427 427H359L320 469ZM256 320C291 320 320 291 320 256C320 221 291 192 256 192C221 192 192 221 192 256C192 291 221 320 256 320ZM256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256C363 315 315 363 256 363Z","insights_outlined":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","article_outlined":"M405 405V107H107V405H405ZM405 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H405C429 64 448 83 448 107V405C448 429 429 448 405 448ZM299 149H149V192H299V149ZM363 235H149V277H363V235ZM363 320H149V363H363V320Z","logout":"M363 363 333 333 388 277H171V235H388L333 180L363 149L469 256L363 363ZM85 405H256V448H85C62 448 43 429 43 405V107C43 83 62 64 85 64H256V107H85V405Z","check":"M192 167 103 256 73 226 192 107 448 363 418 393 192 167Z","touch_app_outlined":"M388 247 319 281C346 303 364 336 364 373C364 438 311 491 247 491C182 491 129 438 129 373C129 328 156 288 193 269V199C148 209 150 209 145 209C134 209 123 204 115 196L85 166L194 57C203 48 216 43 229 43H364C384 43 402 58 406 78L423 179C427 207 413 234 388 247ZM381 186 364 85H229C227 85 225 86 224 87L145 166L236 147V373C236 379 241 384 247 384C253 384 257 379 257 373V245H295L369 208C377 204 382 195 381 186ZM172 373C172 415 206 448 247 448C288 448 321 415 321 373C321 353 313 335 300 321V373C300 403 276 427 247 427C217 427 193 403 193 373V321C180 335 172 353 172 373Z","keyboard_outlined":"M427 363V149H85V363H427ZM427 405H85C62 405 43 386 43 363V149C43 126 62 107 85 107H427C450 107 469 126 469 149V363C469 386 450 405 427 405ZM235 341H277V299H235V341ZM235 277H277V235H235V277ZM171 341H213V299H171V341ZM171 277H213V235H171V277ZM107 277H149V235H107V277ZM107 341H149V299H107V341ZM171 213H341V171H171V213ZM299 277H341V235H299V277ZM299 341H341V299H299V341ZM363 277H405V235H363V277ZM363 341H405V299H363V341Z","keyboard_hide_outlined":"M427 448H85C62 448 43 429 43 405V192C43 169 62 149 85 149H427C450 149 469 169 469 192V405C469 429 450 448 427 448ZM427 192H85V405H427V192ZM235 384H277V341H235V384ZM235 320H277V277H235V320ZM171 384H213V341H171V384ZM171 320H213V277H171V320ZM107 320H149V277H107V320ZM107 384H149V341H107V384ZM171 256H341V213H171V256ZM299 320H341V277H299V320ZM299 384H341V341H299V384ZM363 320H405V277H363V320ZM363 384H405V341H363V384ZM256 21 341 107H171L256 21Z"};
 function svg(name) {
   return `<svg viewBox="0 0 512 512" aria-hidden="true"><path transform="matrix(1 0 0 -1 0 512)" d="${ICONS[name]}"/></svg>`;
 }
@@ -229,7 +242,10 @@ function setCursor(buf) {
     img.width = Math.round(w * scale); img.height = Math.round(h * scale);
     img.getContext('2d').drawImage(src, 0, 0, img.width, img.height);
   }
-  video.style.cursor = `url(${img.toDataURL()}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`;
+  const url = img.toDataURL();
+  video.style.cursor = `url(${url}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`;
+  cursorImage = { url, hx: Math.round(hx * scale), hy: Math.round(hy * scale), w: img.width, h: img.height };
+  drawPointer();
 }
 
 // The computer's monitors, as it says them: the app's Monitors menu, All
@@ -247,7 +263,7 @@ function setScreens(list, send) {
 monitorsBtn.addEventListener('click', () => openMenu(document.getElementById('monitorsMenu'), monitorsBtn, [
   { label: 'All Monitors', icon: 'view_quilt_outlined', checked: shownScreen === -1, act: () => pickScreen(-1) },
   ...monitorList.map(([, , w, h], i) => ({
-    label: `Monitor ${i + 1}  ·  ${w}×${h}`, icon: 'monitor_outlined', checked: shownScreen === i, act: () => pickScreen(i),
+    label: `Monitor ${i + 1}  ·  ${w} × ${h}`, icon: 'monitor_outlined', checked: shownScreen === i, act: () => pickScreen(i),
   })),
 ]));
 function pickScreen(n) {
@@ -259,14 +275,466 @@ function pickScreen(n) {
 // Where on the remote screen a pointer is, 0 to 1 each way, allowing for
 // the bars around the picture.
 function spot(e) {
+  const r = pictureRect();
+  if (!r) return null;
+  const x = (e.clientX - r.left) / r.w;
+  const y = (e.clientY - r.top) / r.h;
+  return `${Math.min(1, Math.max(0, x)).toFixed(5)} ${Math.min(1, Math.max(0, y)).toFixed(5)}`;
+}
+
+// Where the picture is drawn on the page, as zoomed and moved, without the
+// bars around it.
+function pictureRect() {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return null;
   const r = video.getBoundingClientRect();
   const scale = Math.min(r.width / vw, r.height / vh);
   const w = vw * scale, h = vh * scale;
-  const x = (e.clientX - (r.left + (r.width - w) / 2)) / w;
-  const y = (e.clientY - (r.top + (r.height - h) / 2)) / h;
-  return `${Math.min(1, Math.max(0, x)).toFixed(5)} ${Math.min(1, Math.max(0, y)).toFixed(5)}`;
+  return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, w, h };
+}
+
+// Touch, as the app has it (lib/features/session/input/touch_interpreter.dart,
+// its actions in remote_session_screen.dart), so a phone feels the same in
+// both. Trackpad by default: a drag moves a drawn pointer, a tap clicks
+// where it is. Direct: the finger is the pointer. In both: a quick second
+// tap near the first is a double-click, a long press then lift is a right
+// click, as is a two-finger tap; two fingers scroll (or pan, pointing
+// directly at a zoomed view); a pinch zooms the view; three fingers bring
+// up the keyboard.
+const TAP_SLOP = 12;
+const LONG_PRESS = 450;
+const MULTI_TAP = 300;
+const DOUBLE_TAP = 350;
+const DOUBLE_SNAP = 28;
+const DRAG_DELAY = 100;
+const LATE_PINCH = 0.3;
+
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+const dist = p => Math.hypot(p.x, p.y);
+
+class TouchInterpreter {
+  constructor(actions) {
+    this.a = actions;
+    this.mode = 'trackpad';
+    this.touches = new Map();
+    this.phase = 'idle';
+    this.longPress = null;
+    this.leftHeld = false;
+    this.lastTapAt = null;
+    this.lastTapPos = null;
+    this.afterTap = false;
+    this.multiStart = 0;
+    this.maxFingers = 0;
+    this.lastCentroid = { x: 0, y: 0 };
+    this.lastSpan = 0;
+    this.startCentroid = { x: 0, y: 0 };
+    this.startSpan = 0;
+  }
+
+  down(id, p) {
+    const now = performance.now();
+    this.touches.set(id, { start: p, last: p, at: now, moved: false });
+    this.maxFingers = Math.max(this.maxFingers, this.touches.size);
+    if (this.touches.size === 1) {
+      this.maxFingers = 1;
+      this.phase = 'pending';
+      this.afterTap = this.lastTapAt !== null && now - this.lastTapAt < DOUBLE_TAP;
+      this.longPress = setTimeout(() => this.onLongPress(), LONG_PRESS);
+      return;
+    }
+    // Another finger joined.
+    this.cancelLongPress();
+    switch (this.phase) {
+      case 'pending':
+        this.phase = 'multi';
+        this.multiStart = now;
+        break;
+      case 'dragging':
+        if (!this.leftHeld) {
+          // Only a trackpad cursor move so far, and fingers seldom land
+          // together: most likely the start of a pinch or scroll.
+          this.phase = 'multi';
+          this.multiStart = now;
+          break;
+        }
+      // falls through
+      case 'armed':
+      case 'armedDrag':
+      case 'scrolling':
+      case 'pinching':
+        // A finger landing mid-gesture doesn't turn it into another one.
+        this.releaseLeft();
+        this.phase = 'ignoring';
+        break;
+    }
+    this.startCentroid = this.lastCentroid = this.centroid();
+    this.startSpan = this.lastSpan = this.span();
+  }
+
+  move(id, p) {
+    const t = this.touches.get(id);
+    if (!t) return;
+    const previous = t.last;
+    t.last = p;
+    t.moved = t.moved || dist(sub(p, t.start)) > TAP_SLOP;
+    const direct = this.mode === 'direct';
+    switch (this.phase) {
+      case 'pending':
+        if (!t.moved) return;
+        this.cancelLongPress();
+        // A direct drag presses the button, which can't be taken back:
+        // a moment for a second finger to arrive and make it a pinch.
+        if (direct && performance.now() - t.at < DRAG_DELAY) return;
+        this.phase = 'dragging';
+        if (direct) {
+          this.a.pointerAt(t.start);
+          this.pressLeft();
+          this.a.pointerAt(p);
+        } else {
+          if (this.afterTap) this.pressLeft();
+          this.a.pointerBy(sub(p, t.start));
+        }
+        break;
+      case 'dragging':
+        if (direct) this.a.pointerAt(p);
+        else this.a.pointerBy(sub(p, previous));
+        break;
+      case 'armed':
+        if (!t.moved) return;
+        this.phase = 'armedDrag';
+        if (direct) this.a.pointerAt(p);
+        else {
+          this.pressLeft();
+          this.a.pointerBy(sub(p, t.start));
+        }
+        break;
+      case 'armedDrag':
+        if (direct) this.a.pointerAt(p);
+        else this.a.pointerBy(sub(p, previous));
+        break;
+      case 'multi':
+        this.multiMove(true);
+        break;
+      case 'scrolling':
+      case 'pinching':
+        this.multiMove(false);
+        break;
+    }
+  }
+
+  multiMove(undecided) {
+    if (this.touches.size < 2) return;
+    const centroid = this.centroid();
+    const span = this.span();
+    const spread = Math.abs(span - this.startSpan);
+    if (undecided) {
+      if (this.maxFingers >= 3) return;
+      const travel = dist(sub(centroid, this.startCentroid));
+      if (spread <= TAP_SLOP && travel <= TAP_SLOP) return;
+      // Whichever the fingers are doing more of.
+      this.phase = spread >= travel * 0.5 ? 'pinching' : 'scrolling';
+      this.lastCentroid = this.startCentroid;
+      this.lastSpan = this.startSpan;
+    } else if (this.phase === 'scrolling' && this.startSpan > 0 &&
+        Math.abs(span / this.startSpan - 1) > LATE_PINCH && spread > TAP_SLOP * 3) {
+      // Began as a scroll, but the fingers clearly spread or closed since.
+      this.phase = 'pinching';
+    }
+    if (this.phase === 'pinching') {
+      const scale = this.lastSpan <= 0 ? 1 : span / this.lastSpan;
+      this.a.pinch(scale, centroid, sub(centroid, this.lastCentroid));
+    } else {
+      this.a.twoFingerDrag(sub(centroid, this.lastCentroid));
+    }
+    this.lastCentroid = centroid;
+    this.lastSpan = span;
+  }
+
+  up(id) { this.lift(id, false); }
+  cancel(id) { this.lift(id, true); }
+
+  lift(id, canceled) {
+    const t = this.touches.get(id);
+    if (!t) return;
+    this.touches.delete(id);
+    const direct = this.mode === 'direct';
+    if (canceled) {
+      this.cancelLongPress();
+      this.releaseLeft();
+      this.phase = this.touches.size === 0 ? 'idle' : 'ignoring';
+      return;
+    }
+    switch (this.phase) {
+      case 'pending':
+        this.cancelLongPress();
+        if (!t.moved) this.tap(t.start);
+        else if (direct) {
+          // A flick too quick to have started a drag still was one.
+          this.a.pointerAt(t.start);
+          this.a.press(0);
+          this.a.pointerAt(t.last);
+          this.a.release(0);
+        }
+        break;
+      case 'dragging':
+      case 'armedDrag':
+        this.releaseLeft();
+        break;
+      case 'armed':
+        this.a.click(2, direct ? t.start : null);
+        break;
+      case 'multi':
+        if (this.touches.size === 0) {
+          const quick = performance.now() - this.multiStart < MULTI_TAP * 2;
+          if (quick && this.maxFingers === 2) this.a.click(2, direct ? this.startCentroid : null);
+          else if (quick && this.maxFingers === 3) this.a.threeFingerTap();
+        } else {
+          return; // A two-finger tap is judged when all are up.
+        }
+        break;
+      case 'scrolling':
+      case 'pinching':
+        if (this.touches.size > 0) {
+          // Lifting one of two fingers ends it; the last one mustn't
+          // suddenly start dragging the pointer.
+          this.phase = 'ignoring';
+          return;
+        }
+        break;
+    }
+    if (this.touches.size === 0) this.phase = 'idle';
+  }
+
+  tap(at) {
+    const now = performance.now();
+    let target = at;
+    const second = this.lastTapAt !== null && this.lastTapPos !== null &&
+      now - this.lastTapAt < DOUBLE_TAP && dist(sub(at, this.lastTapPos)) < DOUBLE_SNAP;
+    if (second && this.mode === 'direct') target = this.lastTapPos;
+    this.a.click(0, this.mode === 'direct' ? target : null);
+    // A third tap doesn't snap onto the second: a double-click is two.
+    this.lastTapAt = second ? null : now;
+    this.lastTapPos = second ? null : target;
+  }
+
+  onLongPress() {
+    this.longPress = null;
+    if (this.phase !== 'pending') return;
+    this.phase = 'armed';
+    this.a.longPressArmed();
+  }
+
+  pressLeft() { if (!this.leftHeld) { this.leftHeld = true; this.a.press(0); } }
+  releaseLeft() { if (this.leftHeld) { this.leftHeld = false; this.a.release(0); } }
+  cancelLongPress() { clearTimeout(this.longPress); this.longPress = null; }
+
+  centroid() {
+    let x = 0, y = 0;
+    for (const t of this.touches.values()) { x += t.last.x; y += t.last.y; }
+    const n = this.touches.size || 1;
+    return { x: x / n, y: y / n };
+  }
+
+  span() {
+    if (this.touches.size < 2) return 0;
+    const c = this.centroid();
+    let total = 0;
+    for (const t of this.touches.values()) total += dist(sub(t.last, c));
+    return total / this.touches.size;
+  }
+}
+
+// The view: zoomed and moved by the viewer's own fingers (never the
+// computer's), from fitted (1) up to 8 times.
+const view = { s: 1, x: 0, y: 0 };
+function applyView() {
+  video.style.transform = view.s === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
+  drawPointer();
+}
+function clampView() {
+  const W = innerWidth, H = innerHeight;
+  view.x = Math.min(0, Math.max(W - W * view.s, view.x));
+  view.y = Math.min(0, Math.max(H - H * view.s, view.y));
+}
+function zoomAt(factor, focal) {
+  const s = Math.min(8, Math.max(1, view.s * factor));
+  const f = s / view.s;
+  view.x = focal.x - (focal.x - view.x) * f;
+  view.y = focal.y - (focal.y - view.y) * f;
+  view.s = s;
+  if (s === 1) { view.x = 0; view.y = 0; }
+  clampView();
+  applyView();
+}
+function panBy(d) {
+  view.x += d.x;
+  view.y += d.y;
+  clampView();
+  applyView();
+}
+
+// The drawn pointer, for trackpad mode: the computer's own image when it
+// has sent one, an arrow until then.
+const pointerEl = document.getElementById('pointer');
+let cursorImage = null;
+let cursor = { x: 0.5, y: 0.5 };
+let pointerShown = false;
+function drawPointer() {
+  if (!pointerShown) { pointerEl.hidden = true; return; }
+  const r = pictureRect();
+  if (!r) return;
+  const hx = cursorImage ? cursorImage.hx : 1, hy = cursorImage ? cursorImage.hy : 1;
+  pointerEl.hidden = false;
+  if (cursorImage) {
+    pointerEl.style.backgroundImage = `url(${cursorImage.url})`;
+    pointerEl.style.width = `${cursorImage.w}px`;
+    pointerEl.style.height = `${cursorImage.h}px`;
+  }
+  pointerEl.style.transform = `translate(${r.left + cursor.x * r.w - hx}px, ${r.top + cursor.y * r.h - hy}px)`;
+}
+// Moving the cursor far enough to leave a zoomed view brings the view along.
+function ensureVisible() {
+  if (view.s === 1) return;
+  const r = pictureRect();
+  const px = r.left + cursor.x * r.w, py = r.top + cursor.y * r.h, m = 40;
+  const dx = px < m ? m - px : px > innerWidth - m ? innerWidth - m - px : 0;
+  const dy = py < m ? m - py : py > innerHeight - m ? innerHeight - m - py : 0;
+  if (dx || dy) panBy({ x: dx, y: dy });
+}
+
+// The soft keyboard, three fingers or its button away: what's typed goes
+// as the characters it makes, as the app's.
+const softkb = document.getElementById('softkb');
+const SENTINEL = '__';
+softkb.value = SENTINEL;
+let keyboardSend = () => {};
+function typeText(text) {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    const sym = ch === '\n' ? 0xff0d : ch === '\t' ? 0xff09 : cp < 0x100 ? cp : 0x1000000 + cp;
+    keyboardSend(`y ${sym} 1`);
+    keyboardSend(`y ${sym} 0`);
+  }
+}
+softkb.addEventListener('input', () => {
+  const v = softkb.value;
+  // What changed, against the two characters it always holds: fewer is
+  // Backspace, more is typed text.
+  let common = 0;
+  while (common < v.length && common < SENTINEL.length && v[common] === SENTINEL[common]) common++;
+  for (let i = common; i < SENTINEL.length; i++) { keyboardSend('y 65288 1'); keyboardSend('y 65288 0'); }
+  typeText(v.slice(common));
+  softkb.value = SENTINEL;
+  softkb.setSelectionRange(SENTINEL.length, SENTINEL.length);
+});
+function keyboardShown() { return document.activeElement === softkb; }
+function toggleKeyboard() {
+  if (keyboardShown()) softkb.blur();
+  else {
+    softkb.value = SENTINEL;
+    softkb.focus();
+    softkb.setSelectionRange(SENTINEL.length, SENTINEL.length);
+  }
+  updateTouchButtons();
+}
+
+// Trackpad or direct, remembered in this browser; the app's buttons for it
+// and the keyboard, shown where there's a touch screen.
+const touchBtn = document.getElementById('touchBtn');
+const keyboardBtn = document.getElementById('keyboardBtn');
+let touch = null;
+function updateTouchButtons() {
+  if (!touch) return;
+  const trackpad = touch.mode === 'trackpad';
+  touchBtn.innerHTML = svg(trackpad ? 'mouse_outlined' : 'touch_app_outlined');
+  touchBtn.title = trackpad ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct';
+  touchBtn.setAttribute('aria-label', touchBtn.title);
+  const up = keyboardShown();
+  keyboardBtn.innerHTML = svg(up ? 'keyboard_hide_outlined' : 'keyboard_outlined');
+  keyboardBtn.title = up ? 'Hide Keyboard' : 'Show Keyboard';
+  keyboardBtn.setAttribute('aria-label', keyboardBtn.title);
+}
+
+function wireTouch(send) {
+  keyboardSend = send;
+  // Scrolling as the app: two fingers' movement over 40 pixels a notch,
+  // content following the fingers.
+  let wx = 0, wy = 0;
+  touch = new TouchInterpreter({
+    pointerAt(p) {
+      const r = pictureRect();
+      if (!r) return;
+      cursor = { x: Math.min(1, Math.max(0, (p.x - r.left) / r.w)), y: Math.min(1, Math.max(0, (p.y - r.top) / r.h)) };
+      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      drawPointer();
+    },
+    pointerBy(d) {
+      // One to one with what's on screen, plus acceleration for fast
+      // strokes so crossing a large desktop doesn't take several swipes.
+      const r = pictureRect();
+      if (!r) return;
+      const accel = 1 + Math.min(2, Math.max(0, dist(d) / 18));
+      cursor = {
+        x: Math.min(1, Math.max(0, cursor.x + d.x * accel / r.w)),
+        y: Math.min(1, Math.max(0, cursor.y + d.y * accel / r.h)),
+      };
+      ensureVisible();
+      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      drawPointer();
+    },
+    press(b) {
+      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      send(`b ${b} 1`);
+    },
+    release(b) { send(`b ${b} 0`); },
+    click(b, at) {
+      if (at) this.pointerAt(at);
+      else send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      send(`b ${b} 1`);
+      send(`b ${b} 0`);
+    },
+    twoFingerDrag(d) {
+      if (touch.mode === 'direct' && view.s > 1) { panBy(d); return; }
+      wx += -d.x / 40;
+      wy += -d.y / 40;
+      const nx = Math.trunc(wx), ny = Math.trunc(wy);
+      wx -= nx; wy -= ny;
+      for (let i = 0; i < Math.max(Math.abs(nx), Math.abs(ny)); i++) {
+        send(`w ${i < Math.abs(nx) ? Math.sign(nx) : 0} ${i < Math.abs(ny) ? Math.sign(ny) : 0}`);
+      }
+    },
+    pinch(scale, focal, focalDelta) {
+      zoomAt(scale, focal);
+      panBy(focalDelta);
+    },
+    longPressArmed() { navigator.vibrate?.(25); },
+    threeFingerTap() { toggleKeyboard(); },
+  });
+  try { if (localStorage.getItem('periscope-viewer-touch') === 'direct') touch.mode = 'direct'; } catch {}
+  touchBtn.addEventListener('click', () => {
+    touch.mode = touch.mode === 'trackpad' ? 'direct' : 'trackpad';
+    try { localStorage.setItem('periscope-viewer-touch', touch.mode); } catch {}
+    pointerShown = touch.mode === 'trackpad' && pointerShown;
+    drawPointer();
+    updateTouchButtons();
+  });
+  keyboardBtn.addEventListener('click', toggleKeyboard);
+  softkb.addEventListener('blur', updateTouchButtons);
+  // A touch screen: its buttons in the toolbar, as the app's.
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  touchBtn.hidden = keyboardBtn.hidden = !coarse;
+  updateTouchButtons();
+  addEventListener('resize', () => { clampView(); applyView(); });
+  return {
+    down(e) {
+      unmute();
+      if (touch.mode === 'trackpad' && !pointerShown) { pointerShown = true; drawPointer(); }
+      touch.down(e.pointerId, { x: e.clientX, y: e.clientY });
+    },
+    move(e) { touch.move(e.pointerId, { x: e.clientX, y: e.clientY }); },
+    up(e) { touch.up(e.pointerId); },
+    cancel(e) { touch.cancel(e.pointerId); },
+  };
 }
 
 function wireInput(send, backlog) {
@@ -281,13 +749,19 @@ function wireInput(send, backlog) {
     if (backlog() > 64 * 1024) { scheduled = true; requestAnimationFrame(tick); return; }
     flush();
   };
+  // Touch goes as the app's touch does (wireTouch); a mouse or pen points.
+  const touched = wireTouch(send);
   video.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') { touched.move(e); return; }
+    // The mouse points for itself; trackpad mode's drawn pointer goes.
+    if (pointerShown) { pointerShown = false; drawPointer(); }
     const p = spot(e);
     if (!p) return;
     move = `m ${p}`;
     if (!scheduled) { scheduled = true; requestAnimationFrame(tick); }
   });
   video.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') { e.preventDefault(); touched.down(e); return; }
     unmute();
     const p = spot(e);
     if (!p) return;
@@ -299,6 +773,7 @@ function wireInput(send, backlog) {
     e.preventDefault();
   });
   const up = e => {
+    if (e.pointerType === 'touch') { (e.type === 'pointercancel' ? touched.cancel : touched.up)(e); return; }
     const p = spot(e);
     move = null;
     if (p) send(`m ${p}`);
@@ -324,9 +799,13 @@ function wireInput(send, backlog) {
   }, { passive: false });
   // Keys go to the computer, except those typed into this page's own
   // fields (its sign-in) or its toolbar.
-  const ours = e => e.target instanceof Element && !!e.target.closest('input, textarea, select, #auth, #bar');
+  const ours = e => e.target instanceof Element && e.target !== softkb &&
+    !!e.target.closest('input, textarea, select, #auth, #bar');
   const key = down => e => {
     if (!e.code || ours(e)) return;
+    // Typed into the soft keyboard's field: characters go as they're
+    // typed there (softkb's input); other keys (arrows, Escape) as keys.
+    if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229)) return;
     unmute();
     e.preventDefault();
     send(`k ${e.code} ${down ? 1 : 0}`);
