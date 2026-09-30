@@ -143,6 +143,10 @@ pub struct CursorSlot {
     /// Where the pointer last was on its monitor, by that monitor's node,
     /// for the log.
     pub at: Mutex<Option<(u32, i32, i32)>>,
+    /// Where it is as a fraction across and down its monitor (by node), and
+    /// a count that goes up as it moves: a viewer whose mouse is captured
+    /// draws it there.
+    place: Mutex<(u64, Option<(u32, f64, f64)>)>,
 }
 
 impl Latest {
@@ -192,6 +196,20 @@ impl CursorSlot {
     pub fn cursor_since(&self, seen: u64) -> Option<(u64, Option<periscope_stream::wire::CursorShape>)> {
         let c = self.cursor.lock().unwrap();
         (c.0 != seen).then(|| (c.0, c.1.clone()))
+    }
+
+    /// Where the pointer is if it moved since [seen], with its new count.
+    pub fn place_since(&self, seen: u64) -> Option<(u64, Option<(u32, f64, f64)>)> {
+        let p = self.place.lock().unwrap();
+        (p.0 != seen).then_some(*p)
+    }
+
+    fn set_place(&self, node: u32, x: f64, y: f64) {
+        let mut p = self.place.lock().unwrap();
+        if p.1 != Some((node, x, y)) {
+            p.0 += 1;
+            p.1 = Some((node, x, y));
+        }
     }
 
     fn set_cursor(&self, shape: Option<periscope_stream::wire::CursorShape>) {
@@ -403,6 +421,25 @@ fn locate(monitors: &[Monitor], view: View, x: f64, y: f64) -> Option<(u32, f64,
                 m.node,
                 (px - f64::from(m.x)).clamp(0.0, f64::from(m.width) - 1.0),
                 (py - f64::from(m.y)).clamp(0.0, f64::from(m.height) - 1.0),
+            ))
+        }
+    }
+}
+
+/// The pointer's place on its monitor ([node], fractions across and down)
+/// as fractions of what the viewer sees; None when it's on a monitor not
+/// shown. [locate] the other way.
+pub fn place_in_view(monitors: &[Monitor], view: View, node: u32, x: f64, y: f64) -> Option<(f64, f64)> {
+    match view {
+        View::One(i) => (monitors.get(i)?.node == node).then_some((x, y)),
+        View::All => {
+            let (left, top, right, bottom) = bounds(monitors)?;
+            let m = monitors.iter().find(|m| m.node == node)?;
+            let px = f64::from(m.x) + x * f64::from(m.width);
+            let py = f64::from(m.y) + y * f64::from(m.height);
+            Some((
+                (px - f64::from(left)) / f64::from((right - left).max(1)),
+                (py - f64::from(top)) / f64::from((bottom - top).max(1)),
             ))
         }
     }
@@ -891,6 +928,16 @@ fn connect_stream<'c>(
                 if meta.is_valid() {
                     let p = meta.position();
                     *state.cursor.at.lock().unwrap() = Some((state.node, p.x, p.y));
+                    // In the stream's pixels, which a scaled monitor has
+                    // more of than its size on the desktop.
+                    let size = state.format.size();
+                    if size.width > 0 && size.height > 0 {
+                        state.cursor.set_place(
+                            state.node,
+                            f64::from(p.x) / f64::from(size.width),
+                            f64::from(p.y) / f64::from(size.height),
+                        );
+                    }
                 }
                 if let Some(shape) = cursor_from_meta(meta) {
                     state.cursor.set_cursor(shape);
@@ -1134,11 +1181,51 @@ pub fn pattern(fps: u32) -> Result<Capture> {
                 }
             }
         })?;
+    // A pointer that goes where the viewer moves it, as a desktop's does,
+    // and says where it is as a desktop's metadata would.
+    let cursor = Arc::new(CursorSlot::default());
+    let view = Arc::new(Mutex::new(View::All));
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<InputEvent>();
+    let (pointer_monitors, pointer_cursor, pointer_view) = (monitors.clone(), cursor.clone(), view.clone());
+    std::thread::Builder::new()
+        .name("pattern pointer".into())
+        .spawn(move || {
+            let Some((left, top, right, bottom)) = bounds(&pointer_monitors) else { return };
+            let (mut px, mut py) = (f64::from(width) / 2.0, f64::from(height) / 2.0);
+            while let Some(ev) = rx.blocking_recv() {
+                match ev {
+                    InputEvent::Move { x, y } => {
+                        let view = *pointer_view.lock().unwrap();
+                        let Some((node, mx, my)) = locate(&pointer_monitors, view, x, y) else { continue };
+                        let Some(m) = pointer_monitors.iter().find(|m| m.node == node) else { continue };
+                        (px, py) = (f64::from(m.x) + mx, f64::from(m.y) + my);
+                    }
+                    InputEvent::MoveBy { dx, dy } => {
+                        px = (px + dx).clamp(f64::from(left), f64::from(right) - 1.0);
+                        py = (py + dy).clamp(f64::from(top), f64::from(bottom) - 1.0);
+                    }
+                    _ => continue,
+                }
+                let on = |m: &&Monitor| {
+                    px >= f64::from(m.x)
+                        && px < f64::from(m.x) + f64::from(m.width)
+                        && py >= f64::from(m.y)
+                        && py < f64::from(m.y) + f64::from(m.height)
+                };
+                if let Some(m) = pointer_monitors.iter().find(on) {
+                    pointer_cursor.set_place(
+                        m.node,
+                        (px - f64::from(m.x)) / f64::from(m.width),
+                        (py - f64::from(m.y)) / f64::from(m.height),
+                    );
+                }
+            }
+        })?;
     Ok(Capture {
         monitors,
-        cursor: Arc::default(),
-        view: Arc::new(Mutex::new(View::All)),
-        input: None,
+        cursor,
+        view,
+        input: Some(tx),
         alive: Arc::new(AtomicBool::new(true)),
         quit: None,
         stop: None,
@@ -1146,4 +1233,28 @@ pub fn pattern(fps: u32) -> Result<Capture> {
         _runtime: Some(tokio::runtime::Builder::new_current_thread().build()?),
         _session: Box::new(()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn monitor(node: u32, x: i32, y: i32, width: u32, height: u32) -> Monitor {
+        Monitor { node, x, y, width, height, latest: Arc::default() }
+    }
+
+    #[test]
+    fn the_pointer_is_placed_where_a_viewer_would_point() {
+        // Two side by side, the right one lower and smaller.
+        let monitors = [monitor(40, 0, 0, 1920, 1080), monitor(41, 1920, 200, 1280, 720)];
+        // A quarter across and halfway down the right one, among both.
+        let (x, y) = place_in_view(&monitors, View::All, 41, 0.25, 0.5).unwrap();
+        assert!((x - 2240.0 / 3200.0).abs() < 1e-9 && (y - 560.0 / 1080.0).abs() < 1e-9);
+        // Pointing there reaches the same spot.
+        let (node, px, py) = locate(&monitors, View::All, x, y).unwrap();
+        assert_eq!((node, px.round(), py.round()), (41, 320.0, 360.0));
+        // Shown alone, its own fractions; on a monitor not shown, nowhere.
+        assert_eq!(place_in_view(&monitors, View::One(1), 41, 0.25, 0.5), Some((0.25, 0.5)));
+        assert_eq!(place_in_view(&monitors, View::One(0), 41, 0.25, 0.5), None);
+    }
 }

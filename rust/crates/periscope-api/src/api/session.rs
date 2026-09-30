@@ -347,6 +347,9 @@ pub enum BridgeEvent {
     /// again by itself, the last picture held; it's back with its next
     /// picture.
     AgentReconnecting,
+    /// Where the agent's computer has its pointer, as fractions across and
+    /// down the picture, while it's on a monitor shown (`shown`).
+    AgentPointer { x: f64, y: f64, shown: bool },
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save

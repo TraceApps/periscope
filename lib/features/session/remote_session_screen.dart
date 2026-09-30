@@ -342,6 +342,81 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     });
   }
 
+  /// The mouse captured for games (Android's pointer capture): it moves the
+  /// computer's pointer by how far it goes, as a mouse plugged in there
+  /// would, and can't leave the session.
+  static const MethodChannel _mouseChannel = MethodChannel(
+    'app.periscope/mouse',
+  );
+  bool _mouseCaptured = false;
+
+  /// Where the computer has its pointer (fractions of the picture; null on
+  /// a monitor not shown), which is where it's drawn while the mouse is
+  /// captured.
+  Offset? _agentPointer;
+
+  void _drawAgentPointer() {
+    final at = _agentPointer;
+    final remote = _viewport.remote;
+    _mouseAt.value = at == null
+        ? null
+        : _viewport.toScreen(
+            Offset(at.dx * remote.width, at.dy * remote.height),
+          );
+  }
+
+  bool get _mouseCapturable => Platform.isAndroid && _isAgent && !_viewOnly;
+
+  Future<void> _captureMouse(bool on) async {
+    if (!Platform.isAndroid || (!on && !_mouseCaptured)) return;
+    _mouseChannel.setMethodCallHandler(_onCapturedMouse);
+    final got = await _mouseChannel.invokeMethod<bool>('capture', on) ?? false;
+    if (!mounted) return;
+    // Drawn where the computer has it, not where the mouse was caught.
+    if (got) _drawAgentPointer();
+    setState(() => _mouseCaptured = on && got);
+    if (!on) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(got ? l.sessionMouseCaptured : l.sessionNoMouse),
+        ),
+      );
+  }
+
+  Future<void> _onCapturedMouse(MethodCall call) async {
+    final input = _input;
+    final id = _textureId;
+    final args = call.arguments;
+    if (call.method == 'released') {
+      if (mounted) setState(() => _mouseCaptured = false);
+      return;
+    }
+    if (input == null || id == null || input.viewOnly) return;
+    switch (call.method) {
+      case 'move' when args is List:
+        // As the mouse moved, unscaled, as games want it.
+        try {
+          agent.agentMoveBy(
+            textureId: id,
+            dx: (args[0] as num).toDouble(),
+            dy: (args[1] as num).toDouble(),
+          );
+        } catch (_) {
+          // The session's over.
+        }
+      case 'buttons' when args is int:
+        input.setButtons(args);
+      case 'wheel' when args is List:
+        input.wheel(
+          dx: (args[0] as num).toDouble(),
+          dy: (args[1] as num).toDouble(),
+        );
+    }
+  }
+
   /// How the connection to the agent is doing, as it last said.
   rust.BridgeEvent_AgentQuality? _quality;
 
@@ -645,6 +720,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   @override
   void dispose() {
     _updateGamepads(false);
+    if (_mouseCaptured) {
+      unawaited(_mouseChannel.invokeMethod<bool>('capture', false));
+    }
     PictureInPicture.instance.removeListener(_onPictureInPicture);
     if (_pipOffered?.$1 ?? false) {
       unawaited(PictureInPicture.instance.offer(false));
@@ -1287,7 +1365,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // not the ones that come every second or with every pointer move.
     if (event is! rust.BridgeEvent_Stats &&
         event is! rust.BridgeEvent_CursorShape &&
-        event is! rust.BridgeEvent_CursorDefault) {
+        event is! rust.BridgeEvent_CursorDefault &&
+        event is! rust.BridgeEvent_AgentPointer) {
       debugPrint('SESSIONEVENT ${event.runtimeType}');
     }
     if (!mounted) return;
@@ -1614,6 +1693,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         }
       case rust.BridgeEvent_AgentFilesCopied(:final files):
         unawaited(_agentCopiedThere(files));
+      case rust.BridgeEvent_AgentPointer(:final x, :final y, :final shown):
+        _agentPointer = shown ? Offset(x, y) : null;
+        if (_mouseCaptured) _drawAgentPointer();
       case rust.BridgeEvent_AgentReconnecting():
         setState(() => _resuming = true);
       case final rust.BridgeEvent_AgentQuality q:
@@ -2014,6 +2096,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (event is KeyUpEvent && _swallowUp.remove(event.physicalKey)) {
       return KeyEventResult.handled;
     }
+    if (event is KeyDownEvent &&
+        _mouseCaptured &&
+        event.logicalKey == LogicalKeyboardKey.keyZ) {
+      final keys = HardwareKeyboard.instance;
+      if (keys.isControlPressed && keys.isAltPressed && keys.isShiftPressed) {
+        _swallowUp.add(event.physicalKey);
+        unawaited(_captureMouse(false));
+        return KeyEventResult.handled;
+      }
+    }
     if (event is KeyDownEvent && !_isTouchPlatform) {
       final keys = HardwareKeyboard.instance;
       final chord =
@@ -2270,6 +2362,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// remote isn't left with a key or button down.
   void _setViewOnly(bool on) {
     if (on) {
+      unawaited(_captureMouse(false));
       _releaseHeldKeys();
       _input?.setButtons(0);
     }
@@ -2294,6 +2387,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await _enterPictureInPicture();
       case _SessionAction.viewOnly:
         _setViewOnly(!_viewOnly);
+      case _SessionAction.captureMouse:
+        await _captureMouse(!_mouseCaptured);
       case _SessionAction.sound:
         setState(() => _soundChoice = !_soundOn);
         _applySound();
@@ -3238,6 +3333,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 _viewOnly ? Icons.mouse_outlined : Icons.visibility_outlined,
                 _viewOnly ? l.sessionTakeControl : l.sessionViewOnly,
               ),
+              if (_mouseCapturable)
+                item(
+                  _SessionAction.captureMouse,
+                  Icons.center_focus_strong_outlined,
+                  _mouseCaptured
+                      ? l.sessionReleaseMouse
+                      : l.sessionCaptureMouse,
+                ),
               // Keys that would go nowhere while only watching.
               if (!_viewOnly) ...<PopupMenuEntry<_SessionAction>>[
                 item(
@@ -3886,6 +3989,7 @@ class _ArrowPainter extends CustomPainter {
 enum _SessionAction {
   pictureInPicture,
   viewOnly,
+  captureMouse,
   sound,
   ctrlAltDel,
   typeClipboard,

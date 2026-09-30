@@ -93,6 +93,16 @@ fn connects_to_a_running_agent() {
             drop(control_tx);
             return;
         }
+        // NUDGE=1: the captured mouse's moves, 100 pixels right in five.
+        if std::env::var_os("NUDGE").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            println!("-> mouse moved 100 right");
+            for _ in 0..5 {
+                let _ = control_tx.send(periscope_stream::Control::MoveBy(20.0, 0.0));
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            return;
+        }
         std::thread::sleep(std::time::Duration::from_secs(2));
         println!("-> monitor 1");
         let _ = control_tx.send(periscope_stream::Control::ShowMonitor(Some(0)));
@@ -134,6 +144,7 @@ fn connects_to_a_running_agent() {
                 println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
             }
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
+            StreamUpdate::Pointer(at) => println!("pointer: {at:?}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
                 let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);

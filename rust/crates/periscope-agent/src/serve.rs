@@ -237,6 +237,7 @@ impl Viewer {
             channel: None,
             told: None,
             cursor_sent: 0,
+            place_sent: None,
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -276,6 +277,8 @@ pub(crate) struct Viewer {
     pub(crate) told: Option<(u32, u32)>,
     /// The pointer image last sent, by its count.
     pub(crate) cursor_sent: u64,
+    /// The pointer's place last sent, by its count, and what was shown.
+    pub(crate) place_sent: Option<(u64, capture::View)>,
     /// Whether it's been told the monitors.
     pub(crate) monitors_sent: bool,
     /// Whether it's been told what this computer is.
@@ -907,6 +910,7 @@ fn stream(
                     v.channel = Some(id);
                     v.told = None;
                     v.cursor_sent = 0;
+                    v.place_sent = None;
                     v.monitors_sent = false;
                 }
                 // Copied at the viewer: onto this computer's clipboard.
@@ -996,6 +1000,22 @@ fn stream(
             && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
         {
             v.cursor_sent = count;
+        }
+        // And where it is, in what's shown ("p x y" as fractions; "p" alone
+        // when it's on a monitor not shown), for a viewer whose mouse is
+        // captured, which can't draw it where its own mouse is.
+        if let Some(id) = v.channel
+            && let Some((count, place)) =
+                cap.cursor.place_since(v.place_sent.filter(|(_, was)| *was == view).map_or(u64::MAX, |(n, _)| n))
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+        {
+            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&cap.monitors, view, node, x, y)) {
+                Some((x, y)) => format!("p {x:.4} {y:.4}"),
+                None => "p".to_owned(),
+            };
+            if ch.write(false, say.as_bytes()).is_ok() {
+                v.place_sent = Some((count, view));
+            }
         }
 
         // Answers and file data, as fast as the channel takes them; one it

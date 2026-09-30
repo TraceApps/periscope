@@ -45,6 +45,9 @@ pub enum StreamUpdate {
     Resized { width: u16, height: u16 },
     /// What the pointer looks like: an ordinary arrow until the agent says.
     Cursor(periscope_core::CursorUpdate),
+    /// Where the computer's pointer is, as fractions of the picture (None:
+    /// on a monitor not shown), for drawing it while the mouse is captured.
+    Pointer(Option<(f32, f32)>),
     /// Once a second: frames shown, bitrate, the picture's size, and how
     /// it's being decoded ("H.264, hardware, 4 ms").
     Stats {
@@ -93,8 +96,11 @@ pub enum StreamUpdate {
 }
 
 /// What the app asks of a session, beyond input.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Control {
+    /// The mouse moved this far while captured, as the mouse reported it:
+    /// the pointer moves by it, as a real mouse's does, for games.
+    MoveBy(f32, f32),
     /// A game controller's whole state (see wire::InputEvent::Gamepad), for
     /// the computer to play as a controller plugged into it.
     Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
@@ -542,6 +548,7 @@ fn session(
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
                             }
+                            wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -820,8 +827,10 @@ fn session(
                     format!("p {}", u8::from(p))
                 }
                 Control::Paused(_) => continue,
-                // Out of sight, the controllers are someone else's business.
-                Control::Gamepad { .. } if paused => continue,
+                // Out of sight, the mouse and controllers are someone else's
+                // business.
+                Control::MoveBy(..) | Control::Gamepad { .. } if paused => continue,
+                Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
                 Control::Gamepad { pad, buttons, sticks, triggers } => format!(
                     "g {pad} {buttons} {} {} {} {} {} {}",
                     sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]

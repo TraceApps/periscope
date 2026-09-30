@@ -84,6 +84,18 @@ Future<void> agentClipboardImage({
   png: png,
 );
 
+/// The mouse moved this far while captured (Android's pointer capture), as
+/// the mouse reported it.
+void agentMoveBy({
+  required PlatformInt64 textureId,
+  required double dx,
+  required double dy,
+}) => RustLib.instance.api.crateApiAgentAgentMoveBy(
+  textureId: textureId,
+  dx: dx,
+  dy: dy,
+);
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.

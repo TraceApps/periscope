@@ -291,6 +291,14 @@ sealed class BridgeEvent with _$BridgeEvent {
   /// picture.
   const factory BridgeEvent.agentReconnecting() = BridgeEvent_AgentReconnecting;
 
+  /// Where the agent's computer has its pointer, as fractions across and
+  /// down the picture, while it's on a monitor shown (`shown`).
+  const factory BridgeEvent.agentPointer({
+    required double x,
+    required double y,
+    required bool shown,
+  }) = BridgeEvent_AgentPointer;
+
   /// A picture copied on the agent's computer, as PNG, for this clipboard.
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
       BridgeEvent_AgentClipboardImage;

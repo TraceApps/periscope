@@ -378,7 +378,8 @@ function setCursor(buf) {
   if (d.byteLength < 9) return;
   const w = d.getUint16(1, true), h = d.getUint16(3, true);
   const hx = d.getUint16(5, true), hy = d.getUint16(7, true);
-  if (!w || !h) { video.style.cursor = 'none'; return; }
+  cursorNone = !w || !h;
+  if (cursorNone) { video.style.cursor = 'none'; drawPointer(); return; }
   if (d.byteLength < 9 + w * h * 4) return;
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -732,10 +733,15 @@ function panBy(d) {
 // has sent one, an arrow until then.
 const pointerEl = document.getElementById('pointer');
 let cursorImage = null;
+// The computer hides its pointer (a game, a video playing).
+let cursorNone = false;
 let cursor = { x: 0.5, y: 0.5 };
 let pointerShown = false;
+// Where the computer's pointer is, as it says ("p"), or null when it's on a
+// monitor not shown: with the mouse captured, the pointer's drawn there.
+let placed = null;
 function drawPointer() {
-  if (!pointerShown) { pointerEl.hidden = true; return; }
+  if (!pointerShown || (captured() && cursorNone)) { pointerEl.hidden = true; return; }
   const r = pictureRect();
   if (!r) return;
   const hx = cursorImage ? cursorImage.hx : 1, hy = cursorImage ? cursorImage.hy : 1;
@@ -914,13 +920,13 @@ function wireInput(send, backlog, files) {
   const touched = wireTouch(send);
   video.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') { touched.move(e); return; }
-    // The mouse points for itself; trackpad mode's drawn pointer goes.
-    if (pointerShown) { pointerShown = false; drawPointer(); }
+    // The mouse points for itself; trackpad mode's drawn pointer goes
+    // (captured, the drawn one is the computer's, and stays).
+    if (pointerShown && !captured()) { pointerShown = false; drawPointer(); }
     if (captured()) {
-      const r = pictureRect();
-      const k = r && video.videoWidth ? video.videoWidth / r.w : 1;
-      relX += e.movementX * k;
-      relY += e.movementY * k;
+      // As the mouse moved, unscaled, as games want it.
+      relX += e.movementX;
+      relY += e.movementY;
     } else {
       const p = spot(e);
       if (!p) return;
@@ -1044,6 +1050,21 @@ function captureMouse() {
   // Raw movement isn't everywhere; the plain kind is.
   if (ask && ask.catch) ask.catch(() => video.requestPointerLock());
   notice('Mouse captured. Press Esc to let it go.');
+}
+document.addEventListener('pointerlockchange', () => {
+  // Captured, the pointer's drawn where the computer has it; let go, the
+  // mouse points for itself again.
+  pointerShown = captured() && !!placed;
+  if (pointerShown) cursor = { ...placed };
+  drawPointer();
+});
+function place(line) {
+  const [x, y] = line.slice(2).split(' ').map(Number);
+  placed = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  if (!captured()) return;
+  pointerShown = !!placed;
+  if (placed) cursor = { ...placed };
+  drawPointer();
 }
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) navigator.keyboard?.lock?.().catch(() => {});
@@ -2154,6 +2175,8 @@ async function open(ready) {
         say('');
         showEnded(`Another device connected to ${COMPUTER}.`);
       }
+      // Where the computer's pointer is.
+      else if (line === 'p' || line.startsWith('p ')) place(line);
       // The monitors: "M x y w h;x y w h".
       else if (line.startsWith('M ')) setScreens(line.slice(2).split(';').filter(Boolean), send);
       else if (line.startsWith('q ')) {

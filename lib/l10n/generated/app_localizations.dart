@@ -6472,6 +6472,30 @@ abstract class AppLocalizations {
   /// **'Mute'**
   String get sessionMute;
 
+  /// No description provided for @sessionCaptureMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture Mouse'**
+  String get sessionCaptureMouse;
+
+  /// No description provided for @sessionReleaseMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Release Mouse'**
+  String get sessionReleaseMouse;
+
+  /// No description provided for @sessionMouseCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'Mouse captured. Press Ctrl+Alt+Shift+Z to let it go.'**
+  String get sessionMouseCaptured;
+
+  /// No description provided for @sessionNoMouse.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect a mouse to capture it.'**
+  String get sessionNoMouse;
+
   /// No description provided for @sessionUnmute.
   ///
   /// In en, this message translates to:

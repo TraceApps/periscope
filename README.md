@@ -189,7 +189,7 @@ the agent and server are newer, working daily, and changing fast.
 | Activity log | Working |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
-| Mouse capture for games | Working in the browser; the app next |
+| Mouse capture for games | Working in the browser and on Android; Linux and Windows app next |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows | Next |
 | Gaming: virtual display, game mode, higher rates, HEVC | In progress |

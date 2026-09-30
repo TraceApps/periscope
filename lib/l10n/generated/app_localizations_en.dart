@@ -3846,6 +3846,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionMute => 'Mute';
 
   @override
+  String get sessionCaptureMouse => 'Capture Mouse';
+
+  @override
+  String get sessionReleaseMouse => 'Release Mouse';
+
+  @override
+  String get sessionMouseCaptured =>
+      'Mouse captured. Press Ctrl+Alt+Shift+Z to let it go.';
+
+  @override
+  String get sessionNoMouse => 'Connect a mouse to capture it.';
+
+  @override
   String get sessionUnmute => 'Unmute';
 
   @override

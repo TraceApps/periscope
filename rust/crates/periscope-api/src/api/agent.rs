@@ -86,6 +86,16 @@ pub fn agent_clipboard_image(texture_id: i64, png: Vec<u8>) -> Result<(), String
     link(texture_id)?.send_image(&png)
 }
 
+/// The mouse moved this far while captured (Android's pointer capture), as
+/// the mouse reported it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_move_by(texture_id: i64, dx: f64, dy: f64) -> Result<(), String> {
+    if !dx.is_finite() || !dy.is_finite() {
+        return Ok(());
+    }
+    control(texture_id, Control::MoveBy(dx.clamp(-10_000.0, 10_000.0) as f32, dy.clamp(-10_000.0, 10_000.0) as f32))
+}
+
 /// A game controller's state (Android's, which the app reads): its number,
 /// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
 /// and right positive), the triggers from 0 to 255.
@@ -235,6 +245,10 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             width,
             height,
         },
+        StreamUpdate::Pointer(at) => {
+            let (x, y) = at.unwrap_or_default();
+            BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }
+        }
         StreamUpdate::Monitors(list) => BridgeEvent::Monitors {
             monitors: list
                 .into_iter()

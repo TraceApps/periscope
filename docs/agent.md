@@ -130,6 +130,10 @@ In a session:
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
   the desktop.
+- **Capture Mouse** (the session menu, on Android with a mouse) keeps the
+  mouse in the session and sends its movement as it comes, for games that
+  turn the view with it. **Ctrl+Alt+Shift+Z** or **Release Mouse** lets it
+  go.
 - **Sound** plays unless you mute it (the session menu, or **Settings >
   Remote Desktop > Play Remote Audio**).
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the

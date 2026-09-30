@@ -115,6 +115,18 @@ class MainActivity : FlutterFragmentActivity() {
             }
             result.success(null)
         }
+        // The mouse captured for games (Android's pointer capture): "capture"
+        // true asks for it and answers whether there's a mouse to capture;
+        // Dart hears "move" (how far, in pixels), "buttons" (the mask held,
+        // RFB's bits), "wheel" (steps) and "released" when it's let go.
+        mouse = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/mouse")
+        mouse?.setMethodCallHandler { call, result ->
+            if (call.method != "capture") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            result.success(captureMouse(call.arguments == true))
+        }
         // Pictures on the clipboard, either way, for a remote computer's
         // clipboard (files aren't copied on a phone): "image" is the one
         // copied here as PNG, or null; "putImage" copies a PNG, as a file
@@ -553,6 +565,102 @@ class MainActivity : FlutterFragmentActivity() {
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
         if (padsOn && padMotion(event)) return true
         return super.dispatchGenericMotionEvent(event)
+    }
+
+    private var mouse: MethodChannel? = null
+    private var mouseButtons = 0
+    private var mouseDx = 0f
+    private var mouseDy = 0f
+    private var mouseFlushing = false
+
+    /** The view the session's in, which gets the captured mouse. */
+    private fun sessionView(): android.view.View? {
+        fun find(v: android.view.View): android.view.View? {
+            if (v is io.flutter.embedding.android.FlutterView) return v
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+            }
+            return null
+        }
+        return find(window.decorView)
+    }
+
+    private fun captureMouse(on: Boolean): Boolean {
+        val view = sessionView() ?: return false
+        if (!on) {
+            view.releasePointerCapture()
+            return false
+        }
+        val mice = android.view.InputDevice.getDeviceIds().any { id ->
+            val d = android.view.InputDevice.getDevice(id)
+            d != null && !d.isVirtual && d.supportsSource(android.view.InputDevice.SOURCE_MOUSE)
+        }
+        if (!mice) return false
+        view.setOnCapturedPointerListener { _, event -> capturedMouse(event) }
+        view.requestFocus()
+        view.requestPointerCapture()
+        return true
+    }
+
+    override fun onPointerCaptureChanged(hasCapture: Boolean) {
+        super.onPointerCaptureChanged(hasCapture)
+        if (!hasCapture) {
+            flushMouse()
+            if (mouseButtons != 0) {
+                mouseButtons = 0
+                mouse?.invokeMethod("buttons", 0)
+            }
+            mouse?.invokeMethod("released", null)
+        }
+    }
+
+    /** A captured mouse's event: moves add up until the next turn of the
+     * loop (Android already batches them per frame), buttons and the wheel
+     * go at once, after the moves before them. */
+    private fun capturedMouse(event: android.view.MotionEvent): Boolean {
+        if (!event.isFromSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE)) return false
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_SCROLL -> {
+                flushMouse()
+                val dy = event.getAxisValue(android.view.MotionEvent.AXIS_VSCROLL)
+                val dx = event.getAxisValue(android.view.MotionEvent.AXIS_HSCROLL)
+                if (dx != 0f || dy != 0f) mouse?.invokeMethod("wheel", listOf(dx.toDouble(), dy.toDouble()))
+            }
+            else -> {
+                for (i in 0 until event.historySize) {
+                    mouseDx += event.getHistoricalX(i)
+                    mouseDy += event.getHistoricalY(i)
+                }
+                mouseDx += event.x
+                mouseDy += event.y
+                // Android's buttons as RFB's bits: left, middle, right, back,
+                // forward.
+                var mask = 0
+                val held = event.buttonState
+                if (held and android.view.MotionEvent.BUTTON_PRIMARY != 0) mask = mask or 1
+                if (held and android.view.MotionEvent.BUTTON_TERTIARY != 0) mask = mask or 2
+                if (held and android.view.MotionEvent.BUTTON_SECONDARY != 0) mask = mask or 4
+                if (held and android.view.MotionEvent.BUTTON_BACK != 0) mask = mask or (1 shl 7)
+                if (held and android.view.MotionEvent.BUTTON_FORWARD != 0) mask = mask or (1 shl 8)
+                if (mask != mouseButtons) {
+                    flushMouse()
+                    mouseButtons = mask
+                    mouse?.invokeMethod("buttons", mask)
+                } else if (!mouseFlushing && (mouseDx != 0f || mouseDy != 0f)) {
+                    mouseFlushing = true
+                    window.decorView.post { flushMouse() }
+                }
+            }
+        }
+        return true
+    }
+
+    private fun flushMouse() {
+        mouseFlushing = false
+        if (mouseDx == 0f && mouseDy == 0f) return
+        mouse?.invokeMethod("move", listOf(mouseDx.toDouble(), mouseDy.toDouble()))
+        mouseDx = 0f
+        mouseDy = 0f
     }
 
     // Game controllers, while an agent session is in front (Dart turns this

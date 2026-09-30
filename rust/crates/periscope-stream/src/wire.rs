@@ -34,9 +34,10 @@ pub enum InputEvent {
     Key { code: i32, down: bool },
     /// A character, by its X11 keysym: the desktop finds the key for it.
     Keysym { sym: i32, down: bool },
-    /// The pointer moved by dx, dy (the remote's pixels), for games that
-    /// take the mouse's movement rather than where it is: the viewer's
-    /// pointer is captured.
+    /// The pointer moved by dx, dy, as the viewer's mouse reported it
+    /// (unscaled, so a game's sensitivity doesn't change with the window),
+    /// for games that take the mouse's movement rather than where it is:
+    /// the viewer's pointer is captured.
     MoveBy { dx: f64, dy: f64 },
     /// A game controller's whole state, when it changes (see the agent's
     /// gamepad.rs): its number at the viewer, the web's standard buttons as
@@ -290,7 +291,7 @@ pub struct MonitorRect {
 }
 
 /// Something the agent tells its viewer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum AgentMessage {
     ScreenSize { width: u32, height: u32 },
     Monitors(Vec<MonitorRect>),
@@ -300,6 +301,9 @@ pub enum AgentMessage {
     /// The agent ended this viewer's session, and why: "replaced", another
     /// device connected in its place.
     Ended(String),
+    /// Where the computer's pointer is, as fractions across and down the
+    /// picture; None when it's on a monitor not shown.
+    Pointer(Option<(f32, f32)>),
 }
 
 pub fn ended_message(why: &str) -> String {
@@ -389,6 +393,13 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
         "e" => Some(AgentMessage::Ended(parts.next()?.to_owned())),
+        "p" => Some(AgentMessage::Pointer(match (parts.next(), parts.next()) {
+            (Some(x), Some(y)) => Some((
+                x.parse::<f32>().ok().filter(|v| v.is_finite())?,
+                y.parse::<f32>().ok().filter(|v| v.is_finite())?,
+            )),
+            _ => None,
+        })),
         "h" => Some(AgentMessage::Hello(match parts.next()? {
             "ok" => Hello::Ok,
             "ask" => Hello::Ask(
@@ -662,6 +673,9 @@ mod tests {
             Some(AgentMessage::ScreenSize { width: 1920, height: 1080 })
         );
         assert_eq!(parse_agent("q"), None);
+        assert_eq!(parse_agent("p 0.25 0.5"), Some(AgentMessage::Pointer(Some((0.25, 0.5)))));
+        assert_eq!(parse_agent("p"), Some(AgentMessage::Pointer(None)));
+        assert_eq!(parse_agent("p x 1"), None);
         let monitors = vec![
             MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
             MonitorRect { x: 1920, y: 0, width: 1920, height: 1080 },
