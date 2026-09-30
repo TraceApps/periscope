@@ -22,6 +22,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
@@ -58,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** A save waiting on the system's file picker: the file, and who to tell. */
     private var pendingSave: Pair<File, MethodChannel.Result>? = null
+    private var pendingFolder: MethodChannel.Result? = null
 
     /** Picture-in-picture for the session in front: Dart says when leaving
      *  should shrink it, and hears when it has (lib/core/platform/picture_in_picture.dart). */
@@ -366,8 +368,42 @@ class MainActivity : FlutterFragmentActivity() {
         if (pendingOpen == null) readOpenedFileInBackground(intent)
         // Saving a file where the user chooses (Drive, Downloads, a USB
         // stick): Android's own picker, which needs no storage permission.
+        // And a folder picked once (Settings, Files Folder), which Android lets
+        // the app keep saving into: "pickFolder" asks for it, "saveToFolder"
+        // saves a file there (in a folder inside it, for files that came in
+        // one).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/documents")
             .setMethodCallHandler { call, result ->
+                if (call.method == "pickFolder") {
+                    pendingFolder?.success(null)
+                    pendingFolder = result
+                    try {
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER_REQUEST)
+                    } catch (e: Exception) {
+                        pendingFolder = null
+                        result.error("no_picker", e.message, null)
+                    }
+                    return@setMethodCallHandler
+                }
+                if (call.method == "saveToFolder") {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    val tree = call.argument<String>("tree")
+                    if (path == null || name == null || tree == null) {
+                        result.error("bad_args", "path, name and tree are required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val saved = saveToFolder(File(path), name, Uri.parse(tree), call.argument<String>("folder"))
+                            runOnUiThread { result.success(saved) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("save_failed", e.message, null) }
+                        }
+                    }.start()
+                    return@setMethodCallHandler
+                }
                 if (call.method != "create") {
                     result.notImplemented()
                     return@setMethodCallHandler
@@ -617,9 +653,70 @@ class MainActivity : FlutterFragmentActivity() {
         super.onDestroy()
     }
 
+    /** Saves [file] as [name] in the picked folder [tree] (in [folder]
+     *  inside it, `/`-separated, made as needed); where it went, shown. */
+    private fun saveToFolder(file: File, name: String, tree: Uri, folder: String?): String {
+        var parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        for (part in folder?.split('/')?.filter { it.isNotEmpty() } ?: emptyList()) {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                tree, DocumentsContract.getDocumentId(parent),
+            )
+            val found = contentResolver.query(
+                children,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
+                null, null, null,
+            )?.use { c ->
+                var id: String? = null
+                while (id == null && c.moveToNext()) {
+                    if (c.getString(1) == part && c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        id = c.getString(0)
+                    }
+                }
+                id
+            }
+            parent = if (found != null) {
+                DocumentsContract.buildDocumentUriUsingTree(tree, found)
+            } else {
+                DocumentsContract.createDocument(contentResolver, parent, DocumentsContract.Document.MIME_TYPE_DIR, part)
+                    ?: throw IOException("could not make the folder $part")
+            }
+        }
+        val made = DocumentsContract.createDocument(contentResolver, parent, "application/octet-stream", name)
+            ?: throw IOException("could not make the file")
+        contentResolver.openOutputStream(made, "wt")?.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        } ?: throw IOException("could not open the file")
+        val shown = contentResolver.query(made, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+        return listOfNotNull(folder?.takeIf { it.isNotEmpty() }, shown ?: name).joinToString("/")
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FOLDER_REQUEST) {
+            val result = pendingFolder ?: return
+            pendingFolder = null
+            val tree = data?.data
+            if (resultCode != RESULT_OK || tree == null) {
+                result.success(null)
+                return
+            }
+            // Kept across restarts, for saving into it without asking.
+            contentResolver.takePersistableUriPermission(
+                tree,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            val doc = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val name = contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            result.success(mapOf("uri" to tree.toString(), "name" to (name ?: tree.lastPathSegment ?: "")))
+            return
+        }
         if (requestCode != SAVE_REQUEST) return
         val (file, result) = pendingSave ?: return
         pendingSave = null
@@ -716,6 +813,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val SAVE_REQUEST = 72
+        private const val FOLDER_REQUEST = 74
         /** A launcher shortcut or the tile: connect to, or wake, a host. */
         const val ACTION_CONNECT = "app.periscope.CONNECT"
         const val ACTION_WAKE = "app.periscope.WAKE"

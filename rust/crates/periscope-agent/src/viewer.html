@@ -1520,7 +1520,8 @@ function wireFiles() {
   };
   const optionsBtn = document.getElementById('filesOptions');
   optionsBtn.addEventListener('click', () => openMenu(document.getElementById('filesOptionsMenu'), optionsBtn, [
-    { label: 'Send to Downloads', icon: 'upload_outlined', checked: choice('periscope-send-to') === 'downloads',
+    { label: `Send to ${sendFolder()?.split('/').filter(Boolean).pop() || 'Downloads'}`, icon: 'upload_outlined',
+      checked: choice('periscope-send-to') === 'downloads',
       act: () => choice('periscope-send-to', 'downloads') },
     { label: 'Choose Where to Send', icon: 'folder_open_outlined', checked: choice('periscope-send-to') === 'ask',
       act: () => choice('periscope-send-to', 'ask') },
@@ -1529,8 +1530,20 @@ function wireFiles() {
       act: () => choice('periscope-save-to', 'downloads') },
     { label: 'Choose Where to Save', icon: 'folder_open_outlined', checked: choice('periscope-save-to') === 'ask',
       act: () => choice('periscope-save-to', 'ask') },
+    ...(path ? ['-', { label: 'Send Files Here by Default', icon: 'upload_file_outlined', checked: sendFolder() === path,
+      act: () => sendFolder(sendFolder() === path ? null : path) }] : []),
   ]));
   const asksWhere = () => choice('periscope-save-to') === 'ask';
+  // Where Send Files goes on this computer, when a folder was chosen there
+  // (Send Files Here by Default); its Downloads otherwise.
+  const sendKey = `periscope-send-folder:${OFFER}`;
+  const sendFolder = value => {
+    try {
+      if (value === null) localStorage.removeItem(sendKey);
+      else if (value !== undefined) localStorage.setItem(sendKey, value);
+      return localStorage.getItem(sendKey);
+    } catch { return null; }
+  };
   document.getElementById('dropIcon').innerHTML = svg('file_upload_rounded');
   let path = null, home = null;
   const transfers = [];
@@ -1798,7 +1811,10 @@ function wireFiles() {
   async function send(files) {
     if (!files.length) return;
     if (!panel.hidden && path && !picking) { upload(files, path); return; }
-    const downloads = (await places()).downloads;
+    // The folder chosen on this computer, when it's still there.
+    let chosen = sendFolder();
+    if (chosen) { try { await link.ask('list', { path: chosen }); } catch { chosen = null; } }
+    const downloads = chosen || (await places()).downloads;
     if (choice('periscope-send-to') === 'ask') {
       picking = files;
       document.getElementById('pickText').textContent = files.length === 1

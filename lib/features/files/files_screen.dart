@@ -195,6 +195,12 @@ class _FilesScreenState extends State<FilesScreen> {
       if (!mounted) return;
       _browser = browser;
       await _open(start);
+      // The folder chosen for sending is gone: Downloads, as before it was.
+      if (_error != null &&
+          widget.initialPath != null &&
+          widget.uploads.isNotEmpty) {
+        await _open(await browser.downloads());
+      }
       if (widget.uploads.isNotEmpty && _error == null) {
         if (widget.chooseFolder) {
           setState(() => _waiting = widget.uploads);
@@ -357,7 +363,7 @@ class _FilesScreenState extends State<FilesScreen> {
       final where = await keepDownload(
         temp,
         safeFileName(entry.name),
-        choose: AppScope.of(context).settings.chooseSaveFolder,
+        settings: AppScope.of(context).settings,
       );
       transfer.finished = true;
       if (where != null) _toast(tr.filesSaved(where));
@@ -736,6 +742,28 @@ class _FilesScreenState extends State<FilesScreen> {
                     onPressed: ready ? () => _open(_path) : null,
                   ),
                 ],
+                // A computer with Periscope Agent: Send Files can go to the
+                // folder open here, from now on.
+                if (widget.agentSession != null && ready)
+                  PopupMenuButton<void>(
+                    tooltip: context.l10n.commonMore,
+                    itemBuilder: (context) {
+                      final settings = AppScope.of(context).settings;
+                      final chosen = settings.sendFolderFor(widget.host.id);
+                      return <PopupMenuEntry<void>>[
+                        CheckedPopupMenuItem<void>(
+                          checked: chosen == _path,
+                          onTap: () => unawaited(
+                            settings.setSendFolder(
+                              widget.host.id,
+                              chosen == _path ? null : _path,
+                            ),
+                          ),
+                          child: Text(context.l10n.filesSendHereByDefault),
+                        ),
+                      ];
+                    },
+                  ),
                 const SizedBox(width: Tk.s1),
               ],
             ),

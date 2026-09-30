@@ -1510,6 +1510,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesSendHere => 'Send Here';
 
   @override
+  String get filesSendHereByDefault => 'Send Files Here by Default';
+
+  @override
   String get filesFailed => 'Failed';
 
   @override
@@ -2661,7 +2664,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Saving files from a computer asks where they go. Off, they go to Downloads.';
 
   @override
-  String get settingsSharedFolderPath => 'Folder to Share';
+  String get settingsFilesFolder => 'Files Folder';
+
+  @override
+  String get settingsFilesFolderPhoneDefault => 'Downloads';
 
   @override
   String get settingsSharedFolderDefault => 'Periscope in Downloads';

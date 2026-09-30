@@ -2686,6 +2686,12 @@ abstract class AppLocalizations {
   /// **'Send Here'**
   String get filesSendHere;
 
+  /// No description provided for @filesSendHereByDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Files Here by Default'**
+  String get filesSendHereByDefault;
+
   /// No description provided for @filesFailed.
   ///
   /// In en, this message translates to:
@@ -4534,11 +4540,17 @@ abstract class AppLocalizations {
   /// **'Saving files from a computer asks where they go. Off, they go to Downloads.'**
   String get settingsChooseSaveFolderBody;
 
-  /// No description provided for @settingsSharedFolderPath.
+  /// No description provided for @settingsFilesFolder.
   ///
   /// In en, this message translates to:
-  /// **'Folder to Share'**
-  String get settingsSharedFolderPath;
+  /// **'Files Folder'**
+  String get settingsFilesFolder;
+
+  /// No description provided for @settingsFilesFolderPhoneDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get settingsFilesFolderPhoneDefault;
 
   /// No description provided for @settingsSharedFolderDefault.
   ///

@@ -1,3 +1,4 @@
+import '../files/downloads.dart';
 import '../server/server_settings.dart';
 import 'remote_access_settings.dart';
 
@@ -340,7 +341,17 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
       l.settingsShareClipboardBody,
     ),
     _Entry(_Section.desktop, l.settingsShareFolder, l.settingsShareFolderBody),
-    _Entry(_Section.desktop, l.settingsSharedFolderPath),
+    _Entry(_Section.desktop, l.settingsFilesFolder),
+    _Entry(
+      _Section.desktop,
+      l.settingsChooseSendFolder,
+      l.settingsChooseSendFolderBody,
+    ),
+    _Entry(
+      _Section.desktop,
+      l.settingsChooseSaveFolder,
+      l.settingsChooseSaveFolderBody,
+    ),
     _Entry(_Section.desktop, l.settingsMicrophone, l.settingsMicrophoneBody),
     if (android) ...<_Entry>[
       _Entry(_Section.desktop, l.settingsImmersive, l.settingsImmersiveBody),
@@ -1073,12 +1084,22 @@ class _SectionBody extends StatelessWidget {
           value: s.shareFolder,
           onChanged: s.setShareFolder,
         ),
-        // A phone shares Periscope's own folder only; see transferFolder.
-        if (s.shareFolder &&
-            Theme.of(context).platform != TargetPlatform.android)
+        // Where saved files go: on a computer, the folder RDP shares too;
+        // on a phone, one picked once (Periscope's own folder is what a
+        // phone shares; see transferFolder).
+        if (Theme.of(context).platform == TargetPlatform.android)
           SettingsLink(
             icon: Icons.folder_outlined,
-            title: context.l10n.settingsSharedFolderPath,
+            title: context.l10n.settingsFilesFolder,
+            subtitle:
+                s.phoneFilesFolderName ??
+                context.l10n.settingsFilesFolderPhoneDefault,
+            onTap: () => pickPhoneFilesFolder(s),
+          )
+        else
+          SettingsLink(
+            icon: Icons.folder_outlined,
+            title: context.l10n.settingsFilesFolder,
             subtitle:
                 s.sharedFolderPath ?? context.l10n.settingsSharedFolderDefault,
             onTap: () async {

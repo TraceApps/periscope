@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import '../../core/settings/settings_store.dart';
+import '../transfer/transfer_folder.dart';
 
 import '../lock/app_lock.dart';
 
@@ -37,30 +39,48 @@ Future<String?> saveDownload(File temp, String name, {String? folder}) async {
   return target.path;
 }
 
-/// Keeps a finished download: in Downloads ([folder] inside it, for files
-/// that came in one), or where the user picks when [choose] (see Settings,
-/// Choose Where to Save). Resolves to where it went, or null if they
-/// canceled.
+/// Keeps a finished download where the settings say: the Files Folder
+/// ([folder] inside it, for files that came in one), or where the user
+/// picks each time (Choose Where to Save). On a computer the Files Folder is
+/// Periscope's in Downloads unless changed; on a phone, Downloads unless a
+/// folder was picked. Resolves to where it went, or null if they canceled.
 Future<String?> keepDownload(
   File temp,
   String name, {
-  required bool choose,
+  required SettingsStore settings,
   String? folder,
 }) async {
+  final choose = settings.chooseSaveFolder;
   if (Platform.isAndroid) {
-    if (!choose) return saveDownload(temp, name, folder: folder);
-    return leavingBriefly(
-      () => const MethodChannel('app.periscope/documents')
-          .invokeMethod<String>('create', <String, String>{
-            'path': temp.path,
-            'name': name,
-            'mime': 'application/octet-stream',
-          }),
-    );
+    if (choose) {
+      return leavingBriefly(
+        () => const MethodChannel('app.periscope/documents')
+            .invokeMethod<String>('create', <String, String>{
+              'path': temp.path,
+              'name': name,
+              'mime': 'application/octet-stream',
+            }),
+      );
+    }
+    final tree = settings.phoneFilesFolder;
+    if (tree != null) {
+      try {
+        final saved = await const MethodChannel('app.periscope/documents')
+            .invokeMethod<String>('saveToFolder', <String, String>{
+              'path': temp.path,
+              'name': name,
+              'tree': tree,
+              'folder': ?folder,
+            });
+        return '${settings.phoneFilesFolderName ?? ''}/$saved';
+      } on PlatformException {
+        // The folder's gone, or its grant: Downloads, as before it was set.
+      }
+    }
+    return saveDownload(temp, name, folder: folder);
   }
   if (choose) return saveDownload(temp, name);
-  final base =
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final base = await transferFolder(settings);
   final dir = Directory(
     folder == null
         ? base.path
@@ -83,6 +103,18 @@ Future<String?> keepDownload(
     await temp.delete();
   }
   return target.path;
+}
+
+/// Asks for a folder on a phone for saved files (Settings, Files Folder),
+/// which Android then lets the app keep saving into.
+Future<void> pickPhoneFilesFolder(SettingsStore settings) async {
+  final picked = await leavingBriefly(
+    () =>
+        const MethodChannel('app.periscope/documents')
+            .invokeMapMethod<String, String>('pickFolder'),
+  );
+  final uri = picked?['uri'];
+  if (uri != null) await settings.setPhoneFilesFolder(uri, picked?['name']);
 }
 
 /// "1.4 MB" and the like, for sizes and progress.

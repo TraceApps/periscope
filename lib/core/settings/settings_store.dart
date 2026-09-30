@@ -324,8 +324,42 @@ class SettingsStore extends ChangeNotifier {
   bool get shareFolder => _get('shareFolder', true);
   Future<void> setShareFolder(bool v) => _set('shareFolder', v, shareFolder);
 
-  /// A folder of the user's choosing to share instead (desktop only); null
-  /// is Periscope's own transfer folder.
+  /// Where Send Files puts files on a computer with Periscope Agent, when
+  /// one was chosen there (Browse Files, Send Here by Default), by host id;
+  /// none is its Downloads.
+  String? sendFolderFor(String hostId) {
+    final map = _get<Map<String, Object?>>(
+      'sendFolders',
+      const <String, Object?>{},
+    );
+    final path = map[hostId];
+    return path is String ? path : null;
+  }
+
+  Future<void> setSendFolder(String hostId, String? path) {
+    final map = <String, Object?>{
+      ..._get<Map<String, Object?>>('sendFolders', const <String, Object?>{}),
+    };
+    if (path == null) {
+      map.remove(hostId);
+    } else {
+      map[hostId] = path;
+    }
+    return _set('sendFolders', map, null);
+  }
+
+  /// A folder picked on a phone for saved files (an Android folder grant,
+  /// kept across restarts), and its name to show; null is Downloads.
+  String? get phoneFilesFolder => _get<String?>('phoneFilesFolder', null);
+  String? get phoneFilesFolderName =>
+      _get<String?>('phoneFilesFolderName', null);
+  Future<void> setPhoneFilesFolder(String? uri, String? name) async {
+    await _set('phoneFilesFolder', uri, phoneFilesFolder);
+    await _set('phoneFilesFolderName', name, phoneFilesFolderName);
+  }
+
+  /// A folder of the user's choosing (desktop only), where saved files go
+  /// and what RDP shares; null is Periscope's own folder in Downloads.
   String? get sharedFolderPath => _get<String?>('sharedFolderPath', null);
   Future<void> setSharedFolderPath(String? v) =>
       _set('sharedFolderPath', v, sharedFolderPath);

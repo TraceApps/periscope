@@ -2310,7 +2310,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _fileStaging.add(dir);
     } else {
       if (!mounted) return;
-      dir = await transferFolder(AppScope.of(context).settings);
+      final settings = AppScope.of(context).settings;
+      // The Files Folder, or one picked now (Choose Where to Save).
+      if (settings.chooseSaveFolder) {
+        final picked = await leavingBriefly(getDirectoryPath);
+        if (picked == null) return;
+        dir = Directory(picked);
+      } else {
+        dir = await transferFolder(settings);
+      }
     }
     debugPrint('FILES saving ${_remoteFiles.length} entries to ${dir.path}');
     rdp.saveRdpFiles(textureId: id, dir: dir.path);
@@ -2348,9 +2356,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         for (final rel in done.saved) {
           final parts = rel.split('/');
           final name = parts.removeLast();
-          final saved = await saveDownload(
+          if (!mounted) return;
+          final saved = await keepDownload(
             File('$root/$rel'),
             name,
+            settings: AppScope.of(context).settings,
             folder: parts.isEmpty ? null : parts.join('/'),
           );
           if (done.saved.length == 1 && saved != null) where = saved;
@@ -2404,7 +2414,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The computer's files over this agent session, in a screen over it
   /// (the picture pauses meanwhile); [uploads] sent to its Downloads.
   void _agentFilesScreen(int id, {List<XFile> uploads = const <XFile>[]}) {
-    final choose = AppScope.of(context).settings.chooseSendFolder;
+    final settings = AppScope.of(context).settings;
+    final choose = settings.chooseSendFolder;
     unawaited(
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -2413,6 +2424,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             agentSession: id,
             uploads: uploads,
             chooseFolder: choose && uploads.isNotEmpty,
+            // Sent to the folder chosen on this computer, when there is one
+            // (Send Here by Default); else its Downloads.
+            initialPath: uploads.isEmpty
+                ? null
+                : settings.sendFolderFor(_host.id),
           ),
         ),
       ),
@@ -2588,10 +2604,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         final rel = e.path.substring(staging.path.length + 1);
         final parts = rel.split(Platform.pathSeparator);
         final name = parts.removeLast();
+        if (!mounted) return;
         where = await keepDownload(
           e,
           name,
-          choose: choose,
+          settings: AppScope.of(context).settings,
           folder: parts.isEmpty ? null : parts.join('/'),
         );
       }
