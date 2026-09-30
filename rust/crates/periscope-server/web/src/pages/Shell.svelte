@@ -124,16 +124,22 @@
   .out:hover { background: var(--high); color: var(--text); }
   main { flex-grow: 1; min-width: 0; padding: 36px 44px; }
 
+  /* A phone: the brand and you along the top, the pages as tabs along the
+     bottom, in thumb's reach (a member, with one page, has none). */
   @media (max-width: 760px) {
     .shell { flex-direction: column; }
-    nav { width: auto; height: auto; position: static; flex-direction: row; align-items: center; padding: 10px 16px;
-      border-right: 0; border-bottom: 1px solid var(--border); }
+    nav { width: auto; height: auto; position: sticky; top: 0; z-index: 2; flex-direction: row; align-items: center;
+      justify-content: space-between; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
     .brand { padding: 0; }
-    .brand span { display: none; }
-    .items { flex-direction: row; overflow-x: auto; }
-    .items a { flex-shrink: 0; }
-    .me { padding: 0; background: none; border: 0; }
+    .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+    .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;
+      font-size: 11.5px; min-width: 0; }
+    .items a.current { background: transparent; }
+    .items a.current :global(svg) { background: var(--accent-muted); border-radius: 12px; padding: 3px 14px; box-sizing: content-box; }
+    .items:has(a:only-child) { display: none; }
+    .me { padding: 0; background: none; border: 0; flex-grow: 0; }
     .who { display: none; }
-    main { padding: 24px 16px; }
+    main { padding: 24px 16px calc(96px + env(safe-area-inset-bottom)); }
   }
 </style>
