@@ -90,6 +90,7 @@ async fn main() -> Result<()> {
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .route("/devices", get(devices::list))
+        .route("/devices/{id}", axum::routing::delete(devices::remove))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))

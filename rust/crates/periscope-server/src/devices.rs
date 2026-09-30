@@ -258,6 +258,29 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     Ok(Json(json!({ "devices": devices })))
 }
 
+/// Removes a computer: it's gone from the list, and its agent, signed out,
+/// stops connecting (a 401 tells it so). Its install link goes with it,
+/// rather than working again.
+pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    {
+        let db = app.db.lock().unwrap();
+        let tx = db.unchecked_transaction()?;
+        tx.execute("DELETE FROM join_links WHERE device_id = ?1", params![id])?;
+        let removed = tx.execute(
+            "DELETE FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
+            params![id, user.admin(), user.id],
+        )?;
+        if removed == 0 {
+            return Err(ApiError::new(StatusCode::NOT_FOUND, "No such computer."));
+        }
+        tx.commit()?;
+    }
+    // Its connection ends with the sender it's read from.
+    app.agents.lock().unwrap().remove(&id);
+    eprintln!("device #{id} removed by {}", user.username);
+    Ok(Json(json!({ "ok": true })))
+}
+
 /// The one-line install: fetches the agent for this computer, joins it to
 /// the server with the link, and runs it as the person's service.
 pub async fn install_script(

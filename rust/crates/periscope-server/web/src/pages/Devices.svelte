@@ -13,6 +13,24 @@
   let error = $state('');
   let adding = $state(false);
   let query = $state('');
+  // The computer being removed, while that's asked about.
+  let removing = $state(null);
+  let confirm;
+
+  $effect(() => {
+    if (removing) confirm.showModal();
+  });
+
+  async function remove() {
+    const d = removing;
+    confirm.close();
+    try {
+      await api('DELETE', `/devices/${d.id}`);
+      devices = devices.filter((x) => x.id !== d.id);
+    } catch (e) {
+      error = e.message;
+    }
+  }
   let show = $state('all');
 
   async function load() {
@@ -122,6 +140,8 @@
           {:else}
             <button class="button small" type="button" disabled>Connect</button>
           {/if}
+          <button class="icon" type="button" aria-label="Remove {d.name}" title="Remove"
+            onclick={() => (removing = d)}><Icon name="trash" size={18} /></button>
         </div>
       </div>
     {:else}
@@ -129,6 +149,19 @@
     {/each}
   </div>
 {/if}
+
+<dialog bind:this={confirm} onclose={() => (removing = null)} aria-labelledby="remove-title">
+  {#if removing}
+    <h2 id="remove-title">Remove {removing.name}?</h2>
+    <p class="muted">
+      It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.
+    </p>
+    <div class="confirm">
+      <button class="button" type="button" onclick={() => confirm.close()}>Cancel</button>
+      <button class="button danger" type="button" onclick={remove}>Remove</button>
+    </div>
+  {/if}
+</dialog>
 
 {#if adding}
   <AddDevice {user} onClose={() => { adding = false; load(); }} />
@@ -149,7 +182,7 @@
     font-size: 14px; font-weight: 500; cursor: pointer; }
   .filters button.on { background: var(--high); color: var(--text); font-weight: 600; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 130px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 170px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
@@ -159,7 +192,17 @@
   .sub { font-size: 13px; color: var(--text-2); }
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
   .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .actions { display: flex; justify-content: flex-end; }
+  .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+  .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--text-3); cursor: pointer; }
+  .icon:hover { background: var(--high); color: var(--danger); }
+  .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border-strong); border-radius: 16px;
+    background: var(--raised); color: var(--text); }
+  dialog::backdrop { background: rgb(3 5 8 / 0.7); }
+  dialog p { margin-top: 10px; }
+  .confirm { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: #2a0708; }
   .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
   .none { padding: 24px 20px; }
 
