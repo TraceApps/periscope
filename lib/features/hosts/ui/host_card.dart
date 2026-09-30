@@ -266,6 +266,13 @@ class _HostCardState extends State<HostCard> {
   }
 
   String get _subtitle {
+    // A server's computer is reached through the server, whose address says
+    // nothing about it: what it is instead.
+    if (host.fromServer) {
+      final os = host.os;
+      if (os == null) return host.address;
+      return <String>[os.name, ?os.desktop].join(' · ');
+    }
     final via = widget.via;
     return via == null
         ? host.endpoint
@@ -673,6 +680,29 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           ],
         ),
       );
+  // A server's computer has only its session: nothing about it is kept
+  // here to edit, move or delete.
+  if (host.fromServer) {
+    return <PopupMenuEntry<HostAction>>[
+      if (connected) ...<PopupMenuEntry<HostAction>>[
+        item(
+          HostAction.goToSession,
+          Icons.login_rounded,
+          context.l10n.hostGoToSession,
+        ),
+        item(
+          HostAction.disconnect,
+          Icons.logout,
+          context.l10n.commonDisconnect,
+        ),
+      ] else
+        item(
+          HostAction.connect,
+          Icons.play_arrow_rounded,
+          context.l10n.commonConnect,
+        ),
+    ];
+  }
   // In groups, most used first: the session, the machine, its files, where
   // it sits in the list, the host itself, and deleting it well apart.
   final groups = <List<PopupMenuEntry<HostAction>>>[

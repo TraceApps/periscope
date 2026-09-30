@@ -1,3 +1,5 @@
+import 'features/server/periscope_server.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -111,6 +113,9 @@ Future<void> main(List<String> args) async {
   ]);
   applyDiagnosticLogging(settings.diagnosticLogging);
 
+  final server = PeriscopeServer(settings: settings, vault: vault);
+  unawaited(server.load());
+
   final updates = UpdateController(settings: settings, vault: vault);
   unawaited(updates.start());
 
@@ -148,6 +153,7 @@ Future<void> main(List<String> args) async {
       keys.load(),
       snippets.load(),
     ]);
+    await server.signOut();
   }
 
   // An update to the app may carry a newer agent than the one running.
@@ -167,6 +173,7 @@ Future<void> main(List<String> args) async {
       updates: updates,
       lock: lock,
       snippets: snippets,
+      server: server,
       child: PeriscopeApp(onErase: eraseEverything),
     ),
   );

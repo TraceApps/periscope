@@ -234,6 +234,12 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentTrusted({required String sha256}) =
       BridgeEvent_AgentTrusted;
 
+  /// Connecting through a Periscope Server: this device's offer, for the
+  /// app to post to the server; its answer goes back with
+  /// `agent_server_answer`.
+  const factory BridgeEvent.agentOffer({required String sdp}) =
+      BridgeEvent_AgentOffer;
+
   /// What the agent's computer is. `os_id` picks the logo (an os-release
   /// ID such as "arch", or "windows", "macos").
   const factory BridgeEvent.agentAbout({

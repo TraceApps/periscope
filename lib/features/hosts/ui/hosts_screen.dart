@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
 import '../../../app/app_commands.dart';
@@ -67,6 +68,8 @@ class _HostsScreenState extends State<HostsScreen> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // The server's computers, kept fresh while the list is up.
+      _server = AppScope.of(context).server?..watch();
       if (AppScope.of(context).settings.probeOnLaunch) _refresh();
       // A shortcut or the tile may have started the app.
       _onHostRequests();
@@ -87,8 +90,11 @@ class _HostsScreenState extends State<HostsScreen> {
     });
   }
 
+  PeriscopeServer? _server;
+
   @override
   void dispose() {
+    _server?.unwatch();
     HostRequests.instance.removeListener(_onHostRequests);
     unawaited(_commands?.cancel());
     _searchFocus.dispose();
@@ -153,6 +159,7 @@ class _HostsScreenState extends State<HostsScreen> {
 
   Future<void> _refresh() async {
     final scope = AppScope.of(context);
+    unawaited(scope.server?.refresh());
     if (scope.hosts.hosts.isEmpty) return;
     setState(() => _probing = true);
     final results = await scope.probe.probeAll(scope.hosts.hosts);
@@ -375,7 +382,19 @@ class _HostsScreenState extends State<HostsScreen> {
       return;
     }
 
-    if (!await _ensureAwake(host) || !mounted) return;
+    if (host.fromServer) {
+      // On or not, as the server knows; nothing to wake from here.
+      if (_status[host.id] != Reachability.reachable) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.serverOffline(host.label))),
+          );
+        return;
+      }
+    } else if (!await _ensureAwake(host) || !mounted) {
+      return;
+    }
 
     AppScope.of(context).sessions.open(host, switch (host.protocol) {
       Protocol.ssh => SessionKind.terminal,
@@ -455,7 +474,30 @@ class _HostsScreenState extends State<HostsScreen> {
 
   /// The list in sections by group, once any host has one. A search shows
   /// its matches together instead: they are what is being looked for.
-  List<_Section> _sections(List<Host> hosts, Set<String> collapsed) {
+  List<_Section> _sections(
+    List<Host> hosts,
+    Set<String> collapsed,
+    List<Host> fromServer,
+  ) {
+    final saved = _savedSections(hosts, collapsed);
+    final server = AppScope.of(context).server;
+    if (fromServer.isEmpty || server == null) return saved;
+    final start = saved.fold(0, (n, s) => n + s.hosts.length);
+    final name = server.title;
+    return <_Section>[
+      ...saved.where((s) => s.hosts.isNotEmpty),
+      _Section(
+        null,
+        name,
+        fromServer,
+        collapsed.contains(name),
+        start,
+        fromServer: true,
+      ),
+    ];
+  }
+
+  List<_Section> _savedSections(List<Host> hosts, Set<String> collapsed) {
     final groups = AppScope.of(context).hosts.allGroups;
     if (groups.isEmpty ||
         !AppScope.of(context).settings.showGroups ||
@@ -807,15 +849,27 @@ class _HostsScreenState extends State<HostsScreen> {
             scope.settings,
             // For the Connected tag.
             scope.sessions,
+            ?scope.server,
           ]),
           builder: (context, _) {
             if (!scope.hosts.isLoaded) {
               return const Center(child: CircularProgressIndicator());
             }
             final all = scope.hosts.hosts;
+            // The Periscope Server's computers, on or off as it says.
+            final server = scope.server;
+            final serverAll = server?.hosts ?? const <Host>[];
+            for (final h in serverAll) {
+              _status[h.id] = server!.statusOf(h);
+            }
+            final fromServer = _filtered(serverAll);
             final hosts = _filtered(all);
             final byId = <String, Host>{for (final h in all) h.id: h};
-            final sections = _sections(hosts, scope.settings.collapsedGroups);
+            final sections = _sections(
+              hosts,
+              scope.settings.collapsedGroups,
+              fromServer,
+            );
 
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -864,7 +918,7 @@ class _HostsScreenState extends State<HostsScreen> {
 
                 Widget card(Host host) => _draggableHost(
                   host,
-                  enabled: draggable,
+                  enabled: draggable && !host.fromServer,
                   child: HostCard(
                     key: ValueKey<String>(host.id),
                     host: host,
@@ -916,7 +970,7 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                             ),
                           ),
-                          if (all.isEmpty)
+                          if (all.isEmpty && serverAll.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: _EmptyState(
@@ -955,6 +1009,7 @@ class _HostsScreenState extends State<HostsScreen> {
                                 ),
                               ),
                             if (hosts.isEmpty &&
+                                fromServer.isEmpty &&
                                 QuickTarget.parse(_search.text) == null)
                               SliverFillRemaining(
                                 hasScrollBody: false,
@@ -975,7 +1030,10 @@ class _HostsScreenState extends State<HostsScreen> {
                                       child: _GroupHeader(
                                         name: name,
                                         group: section.group,
-                                        onDrop: draggable
+                                        icon: section.fromServer
+                                            ? Icons.dns_outlined
+                                            : null,
+                                        onDrop: draggable && !section.fromServer
                                             ? (host) => _dropInGroup(
                                                 host,
                                                 section.group,
@@ -988,11 +1046,15 @@ class _HostsScreenState extends State<HostsScreen> {
                                               name,
                                               !section.collapsed,
                                             ),
-                                        onRename: section.group == null
+                                        onRename:
+                                            section.group == null ||
+                                                section.fromServer
                                             ? null
                                             : () =>
                                                   _renameGroup(section.group!),
-                                        onUngroup: section.group == null
+                                        onUngroup:
+                                            section.group == null ||
+                                                section.fromServer
                                             ? null
                                             : () => scope.hosts.renameGroup(
                                                 section.group!,
@@ -1830,7 +1892,17 @@ class _TagsButton extends StatelessWidget {
 /// One section of the host list: a group, or everything when there are no
 /// groups ([name] null, and no header).
 class _Section {
-  const _Section(this.group, this.name, this.hosts, this.collapsed, this.start);
+  const _Section(
+    this.group,
+    this.name,
+    this.hosts,
+    this.collapsed,
+    this.start, {
+    this.fromServer = false,
+  });
+
+  /// The Periscope Server's computers: listed by it, not saved here.
+  final bool fromServer;
 
   /// The group's name, or null for hosts in none.
   final String? group;
@@ -1855,10 +1927,14 @@ class _GroupHeader extends StatelessWidget {
     this.onRename,
     this.onUngroup,
     this.onDrop,
+    this.icon,
   });
 
   final String name;
   final String? group;
+
+  /// Before the name: the Periscope Server's section has its own.
+  final IconData? icon;
 
   /// A host dropped here moves into this group; null where hosts don't
   /// drag (a phone).
@@ -1924,6 +2000,10 @@ class _GroupHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Tk.s2),
+                if (icon case final icon?) ...<Widget>[
+                  Icon(icon, size: 16, color: c.textSecondary),
+                  const SizedBox(width: Tk.s2),
+                ],
                 // Room for a long name, but never all of it: the rule after it
                 // is what makes the heading read as a divider.
                 ConstrainedBox(

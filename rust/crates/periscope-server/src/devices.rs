@@ -221,6 +221,8 @@ struct Listed {
     group: String,
     access: String,
     about: Value,
+    /// Its certificate's, which the app checks the computer answering by.
+    fingerprint: String,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -231,7 +233,7 @@ struct Listed {
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(
-        "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen FROM devices d
+        "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint FROM devices d
          JOIN users u ON u.id = d.owner_id WHERE ?1 OR d.owner_id = ?2 ORDER BY d.name COLLATE NOCASE",
     )?;
     let agents = app.agents.lock().unwrap();
@@ -246,6 +248,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
                 group: r.get(3)?,
                 access: r.get(4)?,
                 about: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null),
+                fingerprint: r.get(7)?,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },

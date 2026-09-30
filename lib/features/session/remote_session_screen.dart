@@ -52,6 +52,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../server/periscope_server.dart';
 import '../../l10n/l10n.dart';
 import '../files/downloads.dart';
 import '../files/files_host.dart';
@@ -991,8 +992,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         },
         width: remote.width.toInt(),
         height: remote.height.toInt(),
-        // VNC's is for VeNCrypt servers with a certificate.
-        certificatePin: _certificates.fingerprintFor(_endpoint),
+        // VNC's is for VeNCrypt servers with a certificate. A Periscope
+        // Server's computer must be the one the server knows.
+        certificatePin: host.fromServer
+            ? scope.server?.deviceFor(host)?.fingerprint
+            : _certificates.fingerprintFor(_endpoint),
         // VNC has no sound; RDP and Periscope's agent do.
         playAudio: _soundAsked,
         scaleFactor: _isVnc ? null : scale,
@@ -1042,6 +1046,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               textureId: id,
               identity: await _agentIdentity(),
               deviceName: await deviceName(),
+              viaServer: host.fromServer,
             )
           : _isVnc
           ? vnc.openVncSession(request: request, textureId: id)
@@ -1206,7 +1211,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _setRemoteSize(width, height);
         });
         unawaited(AppScope.of(context).hosts.markConnected(_host.id));
-        unawaited(_learnMac());
+        // A server's computer: its address is the server's.
+        if (!_host.fromServer) unawaited(_learnMac());
       case rust.BridgeEvent_FirstFrame():
         _pictureWatch.picture();
         // Only now is there anything to look at. Connected on its own is not
@@ -1294,7 +1300,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentGpu = gpu;
           _agentEncoder = encoder;
         });
-        if (osId != null && osName != null) {
+        // Not for a server's computer, whose address (the server's) other
+        // saved hosts may share.
+        if (osId != null && osName != null && !_host.fromServer) {
           unawaited(
             saveHostOs(
               AppScope.of(context),
@@ -1314,8 +1322,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         }
       case rust.BridgeEvent_AgentTrusted(:final sha256):
         // Let in by this computer: remembered, so another answering at
-        // this address later is noticed.
-        unawaited(_certificates.trust(_endpoint, sha256));
+        // this address later is noticed. A server's computer is checked
+        // against the server's record instead.
+        if (!_host.fromServer) {
+          unawaited(_certificates.trust(_endpoint, sha256));
+        }
+      case rust.BridgeEvent_AgentOffer(:final sdp):
+        unawaited(_carryOffer(sdp));
       case rust.BridgeEvent_Clipboard(:final text):
         // Some servers announce an empty clipboard on connect; writing that
         // locally would wipe whatever the user had copied.
@@ -1733,6 +1746,28 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Now that the host has answered, looks for its MAC address so it can
   /// be woken later, without asking the user for it.
+  /// Connecting through the Periscope Server: the session's offer goes to
+  /// it, and the computer's answer comes back to the session.
+  Future<void> _carryOffer(String sdp) async {
+    final id = _textureId;
+    if (id == null) return;
+    final server = AppScope.of(context).server;
+    final device = server?.deviceFor(_host);
+    try {
+      if (server == null || device == null) {
+        throw ServerException(tr.serverSignedOut);
+      }
+      final answer = await server.connect(device.id, sdp, await deviceName());
+      if (_textureId == id) {
+        agent.agentServerAnswer(textureId: id, answer: answer);
+      }
+    } on ServerException catch (e) {
+      if (_textureId == id) {
+        agent.agentServerAnswer(textureId: id, error: e.message);
+      }
+    }
+  }
+
   Future<void> _learnMac() async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);

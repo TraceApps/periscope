@@ -1,3 +1,4 @@
+import '../server/server_settings.dart';
 import 'remote_access_settings.dart';
 
 import 'dart:ui' show DisplayFeature;
@@ -48,6 +49,7 @@ enum _Section {
   desktop,
   terminal,
   input,
+  server,
   thisComputer,
   security,
   backup,
@@ -60,8 +62,7 @@ enum _Section {
   ];
 
   /// Starts a new group in the list.
-  bool get startsGroup =>
-      this == desktop || this == thisComputer || this == security;
+  bool get startsGroup => this == desktop || this == server || this == security;
 
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
@@ -70,6 +71,7 @@ enum _Section {
     desktop => Icons.desktop_windows_outlined,
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
+    server => Icons.dns_outlined,
     thisComputer => Icons.computer_outlined,
     security => Icons.shield_outlined,
     backup => Icons.settings_backup_restore_rounded,
@@ -83,6 +85,7 @@ enum _Section {
     desktop => l.settingsRemoteDesktop,
     input => l.settingsTouchInput,
     terminal => l.settingsTerminal,
+    server => l.settingsServer,
     thisComputer => l.settingsThisComputer,
     security => l.settingsSecurity,
     backup => l.settingsBackup,
@@ -97,6 +100,7 @@ enum _Section {
     desktop => l.settingsKeywordsDesktop,
     input => l.settingsKeywordsInput,
     terminal => l.settingsKeywordsTerminal,
+    server => l.settingsKeywordsServer,
     thisComputer => l.settingsKeywordsThisComputer,
     security => l.settingsKeywordsSecurity,
     backup => l.settingsKeywordsBackup,
@@ -110,6 +114,7 @@ enum _Section {
     desktop => l.settingsRemoteDesktopSummary,
     input => l.settingsTouchInputSummary,
     terminal => l.settingsTerminalSummary,
+    server => l.settingsServerSummary,
     thisComputer => l.settingsThisComputerSummary,
     security => l.settingsSecuritySummary,
     backup => l.settingsBackupSummary,
@@ -273,6 +278,8 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
   final android = platform == TargetPlatform.android;
   return <_Entry>[
     _Entry(_Section.appearance, l.settingsTheme),
+    _Entry(_Section.server, l.serverSignIn, l.serverNotSignedInBody),
+    _Entry(_Section.server, l.serverOpenInBrowser, l.serverOpenInBrowserBody),
     _Entry(_Section.appearance, l.settingsPureBlack, l.settingsPureBlackBody),
     _Entry(_Section.appearance, l.settingsAccent, l.settingsAccentFooter),
     _Entry(_Section.appearance, l.settingsTextSize),
@@ -706,6 +713,7 @@ class _SectionBody extends StatelessWidget {
                       _Section.desktop => _desktop(context, settings),
                       _Section.input => _input(context, settings),
                       _Section.terminal => _terminal(context, settings),
+                      _Section.server => const <Widget>[ServerSettings()],
                       _Section.thisComputer => const <Widget>[
                         RemoteAccessSettings(),
                       ],

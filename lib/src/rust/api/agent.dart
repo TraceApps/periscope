@@ -85,21 +85,38 @@ void answerAgentCertificate({
   trust: trust,
 );
 
+/// The Periscope Server's answer to the session's offer (its `AgentOffer`
+/// event), or why there isn't one.
+void agentServerAnswer({
+  required PlatformInt64 textureId,
+  String? answer,
+  String? error,
+}) => RustLib.instance.api.crateApiAgentAgentServerAnswer(
+  textureId: textureId,
+  answer: answer,
+  error: error,
+);
+
 /// Opens a session with a machine's Periscope agent, rendering into
 /// `texture_id` and streaming lifecycle events back. Every failure arrives
 /// as an `Error` event, as VNC's do.
 ///
 /// `identity` is this device's, from [new_agent_identity] and kept by the
 /// app (pairing lasts as long as it does); `device_name` is what the
-/// computer shows when it asks about this device.
+/// computer shows when it asks about this device. With `via_server`, the
+/// request's host is a Periscope Server's: the session sends an
+/// `AgentOffer` event for the app to take there, and waits for
+/// [agent_server_answer].
 Stream<BridgeEvent> openAgentSession({
   required SessionRequest request,
   required PlatformInt64 textureId,
   required String identity,
   required String deviceName,
+  required bool viaServer,
 }) => RustLib.instance.api.crateApiAgentOpenAgentSession(
   request: request,
   textureId: textureId,
   identity: identity,
   deviceName: deviceName,
+  viaServer: viaServer,
 );

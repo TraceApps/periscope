@@ -254,6 +254,26 @@ class SettingsStore extends ChangeNotifier {
   String? get tileHostId => _get<String?>('tileHostId', null);
   Future<void> setTileHostId(String? v) => _set('tileHostId', v, tileHostId);
 
+  /// The Periscope Server this device is signed in to (its session token is
+  /// in the vault): its address, the username, and the account's name.
+  String? get serverUrl => _get<String?>('serverUrl', null);
+  String? get serverUsername => _get<String?>('serverUsername', null);
+  String? get serverAccountName => _get<String?>('serverAccountName', null);
+  Future<void> setServerAccount({
+    required String? url,
+    required String? username,
+    required String? name,
+  }) async {
+    _values = <String, Object?>{
+      ..._values,
+      'serverUrl': url,
+      'serverUsername': username,
+      'serverAccountName': name,
+    };
+    notifyListeners();
+    await _persist();
+  }
+
   /// A dropped session reconnects by itself, a few times, before giving up.
   bool get autoReconnect => _get('autoReconnect', true);
   Future<void> setAutoReconnect(bool v) =>
@@ -480,6 +500,10 @@ class SettingsStore extends ChangeNotifier {
     'diagnosticLogging',
     'collapsedGroups',
     'sidebarExpanded',
+    // Signed in here, with a token that stays in this device's vault.
+    'serverUrl',
+    'serverUsername',
+    'serverAccountName',
   };
 
   /// The settings a backup carries.

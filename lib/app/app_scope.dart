@@ -12,6 +12,7 @@ import '../features/updates/update_controller.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 import '../features/terminal/snippets.dart';
+import '../features/server/periscope_server.dart';
 
 /// Carries the app's services down the tree.
 ///
@@ -34,6 +35,7 @@ class AppScope extends InheritedWidget {
     this.updates,
     this.lock,
     this.snippets,
+    this.server,
     super.key,
   });
 
@@ -56,6 +58,10 @@ class AppScope extends InheritedWidget {
   /// Saved terminal commands; absent in tests and screenshots.
   final SnippetStore? snippets;
 
+  /// The Periscope Server this device signs in to; absent in tests and
+  /// screenshots.
+  final PeriscopeServer? server;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');
@@ -75,5 +81,6 @@ class AppScope extends InheritedWidget {
       previews != oldWidget.previews ||
       updates != oldWidget.updates ||
       lock != oldWidget.lock ||
-      snippets != oldWidget.snippets;
+      snippets != oldWidget.snippets ||
+      server != oldWidget.server;
 }

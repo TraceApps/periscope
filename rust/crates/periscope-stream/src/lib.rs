@@ -5,9 +5,10 @@
 //! This crate holds what both ends share ([peer], [wire]) and the app's
 //! side of a session ([run_session]). The agent is its own binary.
 //!
-//! For now the app reaches the agent directly, on the same network: it
-//! posts its WebRTC offer to the agent's web port and gets the answer
-//! back. Going through a Periscope server comes later.
+//! The app reaches the agent directly, on the same network, posting its
+//! WebRTC offer to the agent's web port for the answer; or from anywhere,
+//! through a Periscope Server, when the app carries the offer there and
+//! brings the answer back ([Me::via_server]).
 
 mod audio;
 pub mod identity;
@@ -66,6 +67,9 @@ pub enum StreamUpdate {
         methods: Vec<String>,
         code: String,
     },
+    /// This device's offer, for the app to take to the Periscope Server
+    /// (see [Me::via_server]); the session waits for [Control::Answer].
+    Offer(String),
     /// The computer isn't the one this device knew at this address: its
     /// fingerprint, and the one remembered. The session waits for
     /// [Control::Trust].
@@ -100,6 +104,9 @@ pub enum Control {
     OneTime(String),
     /// Whether to go ahead with a computer that isn't the one remembered.
     Trust(bool),
+    /// The answer to [StreamUpdate::Offer], from the server; or why there's
+    /// none.
+    Answer(Result<String, String>),
 }
 
 /// This device, as the agent knows it: its identity (kept by the app, so
@@ -107,7 +114,15 @@ pub enum Control {
 pub struct Me {
     pub identity: Option<identity::Identity>,
     pub name: String,
+    /// Connecting through a Periscope Server: the app carries the offer
+    /// there (it's signed in, and speaks HTTPS as the device trusts it),
+    /// and the server's relay stands in when there's no direct way. The
+    /// config's host is then the server's.
+    pub via_server: bool,
 }
+
+/// How long the server has to bring the agent's answer back.
+const SERVER_ANSWER: Duration = Duration::from_secs(30);
 
 /// Why a session ended when the computer turned this device away.
 pub const DENIED: &str = "The computer didn't let this device in";
@@ -199,11 +214,29 @@ fn session(
     // may drop packets the agent starts toward an address of its own
     // choosing, which left the handshake unanswered.
     let offer = offer.to_sdp_string();
-    let answer = post_offer(agent, &without_candidates(&offer))?;
+    // Controls that come while this waits (on the server, or the person),
+    // kept for after.
+    let mut deferred: std::collections::VecDeque<Control> = Default::default();
+    let answer = if me.via_server {
+        on_update(StreamUpdate::Offer(without_candidates(&offer)));
+        let asked = Instant::now();
+        loop {
+            match control.try_recv() {
+                Ok(Control::Answer(Ok(answer))) => break answer,
+                Ok(Control::Answer(Err(why))) => bail!("{why}"),
+                Ok(other) => deferred.push_back(other),
+                Err(TryRecvError::Disconnected) => return Ok(None),
+                Err(TryRecvError::Empty) if asked.elapsed() > SERVER_ANSWER => {
+                    bail!("the server didn't answer")
+                }
+                Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+    } else {
+        post_offer(agent, &without_candidates(&offer))?
+    };
     let mine = identity::sdp_fingerprint(&offer).context("this device's offer has no fingerprint")?;
     let theirs = identity::sdp_fingerprint(&answer).context("the agent's answer has no fingerprint")?;
-    // Controls that come while this waits on the person, kept for after.
-    let mut deferred: std::collections::VecDeque<Control> = Default::default();
     // Another computer answering where a known one was: nothing more
     // happens until the person says whether to go on.
     if let Some(pin) = config.certificate_pin.as_deref()
@@ -570,7 +603,7 @@ fn session(
                     }
                     continue;
                 }
-                Control::Trust(_) => continue,
+                Control::Trust(_) | Control::Answer(_) => continue,
                 Control::ShowMonitor(n) => format!("o {}", n.map_or(-1, i32::from)),
                 Control::DisplayRate(rate) => {
                     display_rate = rate.clamp(1, 1000);

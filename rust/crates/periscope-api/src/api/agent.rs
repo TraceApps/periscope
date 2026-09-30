@@ -105,6 +105,16 @@ pub fn answer_agent_certificate(texture_id: i64, trust: bool) -> Result<(), Stri
     control(texture_id, Control::Trust(trust))
 }
 
+/// The Periscope Server's answer to the session's offer (its `AgentOffer`
+/// event), or why there isn't one.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_server_answer(texture_id: i64, answer: Option<String>, error: Option<String>) -> Result<(), String> {
+    control(
+        texture_id,
+        Control::Answer(answer.ok_or_else(|| error.unwrap_or_else(|| "the server didn't answer".to_owned()))),
+    )
+}
+
 fn to_bridge(update: StreamUpdate) -> BridgeEvent {
     match update {
         StreamUpdate::Connecting => BridgeEvent::Connecting,
@@ -158,6 +168,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             previous: Some(previous),
         },
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
+        StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
         StreamUpdate::About(a) => BridgeEvent::AgentAbout {
             os_id: a.id,
             os_name: a.name,
@@ -181,17 +192,22 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
 ///
 /// `identity` is this device's, from [new_agent_identity] and kept by the
 /// app (pairing lasts as long as it does); `device_name` is what the
-/// computer shows when it asks about this device.
+/// computer shows when it asks about this device. With `via_server`, the
+/// request's host is a Periscope Server's: the session sends an
+/// `AgentOffer` event for the app to take there, and waits for
+/// [agent_server_answer].
 pub fn open_agent_session(
     request: SessionRequest,
     texture_id: i64,
     identity: String,
     device_name: String,
+    via_server: bool,
     sink: StreamSink<BridgeEvent>,
 ) -> Result<(), String> {
     let me = Me {
         identity: Identity::from_text(&identity),
         name: device_name,
+        via_server,
     };
     if let Err(message) = start(request, texture_id, sink.clone(), me) {
         let _ = sink.add(BridgeEvent::Error { message });

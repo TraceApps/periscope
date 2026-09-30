@@ -323,6 +323,10 @@ pub enum BridgeEvent {
     /// The agent let this device in and is known by this fingerprint: pin
     /// it, so another computer answering there later is noticed.
     AgentTrusted { sha256: String },
+    /// Connecting through a Periscope Server: this device's offer, for the
+    /// app to post to the server; its answer goes back with
+    /// `agent_server_answer`.
+    AgentOffer { sdp: String },
     /// What the agent's computer is. `os_id` picks the logo (an os-release
     /// ID such as "arch", or "windows", "macos").
     AgentAbout {

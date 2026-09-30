@@ -205,6 +205,10 @@ class Host {
 
   bool get canWake => macAddress != null && macAddress!.isNotEmpty;
 
+  /// A computer the signed-in Periscope Server lists (see PeriscopeServer),
+  /// reached through it: not saved here, so nothing about it is edited.
+  bool get fromServer => id.startsWith('server:');
+
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
   /// The port is shown whenever it is not the protocol default, because a
   /// non-default port is exactly the detail people forget.

@@ -105,7 +105,16 @@ fn session_cookie(app: &App, token: &str, max_age: i64) -> HeaderValue {
     .expect("a valid cookie")
 }
 
+/// The session a request carries: the browser's cookie, or the app's
+/// `Authorization: Bearer` token.
 fn cookie_token(headers: &HeaderMap) -> Option<String> {
+    if let Some(bearer) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+    {
+        return Some(bearer.trim().to_owned());
+    }
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -114,15 +123,14 @@ fn cookie_token(headers: &HeaderMap) -> Option<String> {
         .find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_owned))
 }
 
-/// A new session for [user], as the Set-Cookie header that carries it.
-fn start_session(app: &App, user: i64) -> anyhow::Result<HeaderValue> {
+/// A new session for [user]: its token.
+fn start_session(app: &App, user: i64) -> anyhow::Result<String> {
     let token = token(32);
-    let max_age = SESSION_DAYS * 86_400;
     app.db.lock().unwrap().execute(
         "INSERT INTO sessions (token, user_id, expires) VALUES (?1, ?2, ?3)",
-        params![token, user, now() + max_age],
+        params![token, user, now() + SESSION_DAYS * 86_400],
     )?;
-    Ok(session_cookie(app, &token, max_age))
+    Ok(token)
 }
 
 impl FromRequestParts<Arc<App>> for User {
@@ -199,7 +207,8 @@ pub async fn setup(State(app): State<Arc<App>>, Json(s): Json<Setup>) -> ApiResu
         )?;
         db.last_insert_rowid()
     };
-    let cookie = start_session(&app, id)?;
+    let token = start_session(&app, id)?;
+    let cookie = session_cookie(&app, &token, SESSION_DAYS * 86_400);
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }
 
@@ -207,6 +216,10 @@ pub async fn setup(State(app): State<Arc<App>>, Json(s): Json<Setup>) -> ApiResu
 pub struct Login {
     username: String,
     password: String,
+    /// Signing in from the Periscope app: the session comes back as a
+    /// token, which it sends as `Authorization: Bearer`, not as a cookie.
+    #[serde(default)]
+    app: bool,
 }
 
 pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResult<Response> {
@@ -247,7 +260,11 @@ pub async fn login(State(app): State<Arc<App>>, Json(l): Json<Login>) -> ApiResu
         ));
     };
     app.failures.lock().unwrap().remove(&key);
-    let cookie = start_session(&app, id)?;
+    let token = start_session(&app, id)?;
+    if l.app {
+        return Ok(Json(json!({ "ok": true, "token": token })).into_response());
+    }
+    let cookie = session_cookie(&app, &token, SESSION_DAYS * 86_400);
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }
 

@@ -67,8 +67,10 @@ class _HostActions extends StatelessWidget {
           accent: true,
           onTap: () => pick(HostAction.connect),
         ),
-      // Nothing to wake while it answers.
-      if (!(host.canWake && status == Reachability.reachable))
+      // Nothing to wake while it answers. A server's computer has only
+      // its session: nothing about it is kept here.
+      if (!host.fromServer &&
+          !(host.canWake && status == Reachability.reachable))
         _Big(
           icon: Icons.bolt_rounded,
           label: host.canWake ? l.commonWake : l.hostSetUpWake,
@@ -76,17 +78,18 @@ class _HostActions extends StatelessWidget {
           onTap: () =>
               pick(host.canWake ? HostAction.wake : HostAction.setUpWake),
         ),
-      if (host.protocol != Protocol.sftp)
+      if (host.protocol != Protocol.sftp && !host.fromServer)
         _Big(
           icon: Icons.folder_open_outlined,
           label: l.navFiles,
           onTap: () => pick(HostAction.files),
         ),
-      _Big(
-        icon: Icons.settings_power_rounded,
-        label: l.powerMenu,
-        onTap: () => pick(HostAction.power),
-      ),
+      if (!host.fromServer)
+        _Big(
+          icon: Icons.settings_power_rounded,
+          label: l.powerMenu,
+          onTap: () => pick(HostAction.power),
+        ),
     ];
 
     Widget row(HostAction a, IconData icon, String label, {Color? color}) =>
@@ -182,43 +185,45 @@ class _HostActions extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Tk.s3),
-            const Divider(),
+            if (!host.fromServer || connected) const Divider(),
             if (connected)
               row(HostAction.disconnect, Icons.logout, l.commonDisconnect),
-            if (host.protocol == Protocol.ssh)
+            if (!host.fromServer) ...<Widget>[
+              if (host.protocol == Protocol.ssh)
+                row(
+                  HostAction.tunnels,
+                  Icons.compare_arrows_rounded,
+                  l.hostCardPortForwards,
+                ),
               row(
-                HostAction.tunnels,
-                Icons.compare_arrows_rounded,
-                l.hostCardPortForwards,
+                HostAction.favorite,
+                host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+                host.favorite ? l.hostUnfavorite : l.hostFavorite,
               ),
-            row(
-              HostAction.favorite,
-              host.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-              host.favorite ? l.hostUnfavorite : l.hostFavorite,
-            ),
-            row(
-              HostAction.moveToGroup,
-              Icons.workspaces_outlined,
-              l.hostMoveToGroup,
-            ),
-            row(HostAction.edit, Icons.edit_outlined, l.commonEdit),
-            row(
-              HostAction.duplicate,
-              Icons.copy_all_outlined,
-              l.commonDuplicate,
-            ),
-            if (Theme.of(context).platform == TargetPlatform.android)
               row(
-                HostAction.addToHome,
-                Icons.add_to_home_screen_outlined,
-                l.hostAddToHome,
+                HostAction.moveToGroup,
+                Icons.workspaces_outlined,
+                l.hostMoveToGroup,
               ),
-            row(
-              HostAction.delete,
-              Icons.delete_outline,
-              l.commonDelete,
-              color: c.danger,
-            ),
+              row(HostAction.edit, Icons.edit_outlined, l.commonEdit),
+              row(
+                HostAction.duplicate,
+                Icons.copy_all_outlined,
+                l.commonDuplicate,
+              ),
+              if (Theme.of(context).platform == TargetPlatform.android)
+                row(
+                  HostAction.addToHome,
+                  Icons.add_to_home_screen_outlined,
+                  l.hostAddToHome,
+                ),
+              row(
+                HostAction.delete,
+                Icons.delete_outline,
+                l.commonDelete,
+                color: c.danger,
+              ),
+            ],
           ],
         ),
       ),

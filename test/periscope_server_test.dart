@@ -1,0 +1,233 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/server/server_settings.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+/// A Periscope Server with one account and two computers, one on.
+class _Server {
+  final List<http.Request> requests = <http.Request>[];
+  bool signedOut = false;
+
+  late final MockClient client = MockClient((r) async {
+    requests.add(r);
+    final json = <String, String>{'content-type': 'application/json'};
+    switch ((r.method, r.url.path)) {
+      case ('POST', '/api/login'):
+        final body = jsonDecode(r.body) as Map;
+        if (body['password'] != 'correct horse battery') {
+          return http.Response(
+            '{"error":"That username and password don\'t match."}',
+            401,
+            headers: json,
+          );
+        }
+        expect(body['app'], isTrue);
+        return http.Response('{"ok":true,"token":"t0k3n"}', 200, headers: json);
+      case ('GET', '/api/me'):
+        return http.Response(
+          '{"id":1,"name":"Jay","username":"jay","role":"admin"}',
+          200,
+          headers: json,
+        );
+      case ('GET', '/api/devices'):
+        if (signedOut) return http.Response('{"error":"x"}', 401);
+        expect(r.headers['Authorization'], 'Bearer t0k3n');
+        return http.Response(
+          jsonEncode(<String, Object?>{
+            'devices': <Object?>[
+              <String, Object?>{
+                'id': 1,
+                'name': 'Desk',
+                'owner': 'Jay',
+                'group': 'Home',
+                'access': 'unattended',
+                'fingerprint': 'AB:CD',
+                'online': true,
+                'viewer': 'Jay (Chrome on Linux)',
+                'last_seen': 0,
+                'about': <String, Object?>{
+                  'id': 'arch',
+                  'name': 'Arch Linux',
+                  'desktop': 'KDE Plasma 6.7.5',
+                },
+              },
+              <String, Object?>{
+                'id': 2,
+                'name': 'Laptop',
+                'owner': 'Jay',
+                'group': 'Home',
+                'access': 'ask',
+                'fingerprint': 'EF:01',
+                'online': false,
+                'viewer': null,
+                'last_seen': 0,
+                'about': <String, Object?>{},
+              },
+            ],
+          }),
+          200,
+          headers: json,
+        );
+      case ('POST', '/api/devices/1/connect'):
+        expect(r.headers['X-Periscope-Viewer'], 'Pixel');
+        return http.Response('v=0 answer', 200);
+      case ('POST', '/api/devices/2/connect'):
+        return http.Response('{"error":"Laptop is offline."}', 409);
+      case ('POST', '/api/logout'):
+        return http.Response('{"ok":true}', 200);
+    }
+    return http.Response('Not found', 404);
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('periscope-server');
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<(PeriscopeServer, _Server, SettingsStore)> make() async {
+    final settings = SettingsStore(directoryOverride: dir);
+    await settings.load();
+    final fake = _Server();
+    final server = PeriscopeServer(
+      settings: settings,
+      vault: Vault(),
+      client: fake.client,
+    );
+    await server.load();
+    return (server, fake, settings);
+  }
+
+  test('addresses without a scheme are https', () {
+    expect(
+      PeriscopeServer.normalize('remote.example.com/'),
+      'https://remote.example.com',
+    );
+    expect(
+      PeriscopeServer.normalize(' http://198.51.100.159:8090 '),
+      'http://198.51.100.159:8090',
+    );
+  });
+
+  test('signs in, lists the computers as hosts, connects', () async {
+    final (server, fake, settings) = await make();
+    await expectLater(
+      server.signIn('http://srv:8090', 'jay', 'wrong'),
+      throwsA(isA<ServerException>()),
+    );
+    expect(server.signedIn, isFalse);
+
+    await server.signIn('http://srv:8090', 'jay', 'correct horse battery');
+    expect(server.signedIn, isTrue);
+    expect(settings.serverAccountName, 'Jay');
+    expect(await Vault().secret('server.token'), 't0k3n');
+    expect(server.title, 'srv');
+
+    final hosts = server.hosts;
+    expect(hosts.map((h) => h.label), <String>['Desk', 'Laptop']);
+    final desk = hosts.first;
+    expect(desk.fromServer, isTrue);
+    expect(desk.protocol, Protocol.agent);
+    expect((desk.address, desk.port), ('srv', 8090));
+    expect(desk.os?.name, 'Arch Linux');
+    expect(desk.notes, 'In use by Jay (Chrome on Linux)');
+    expect(server.statusOf(desk), Reachability.reachable);
+    expect(server.statusOf(hosts.last), Reachability.unreachable);
+    expect(server.deviceFor(desk)?.fingerprint, 'AB:CD');
+
+    expect(await server.connect(1, 'v=0 offer', 'Pixel'), 'v=0 answer');
+    await expectLater(
+      server.connect(2, 'v=0 offer', 'Pixel'),
+      throwsA(
+        isA<ServerException>().having(
+          (e) => e.message,
+          'message',
+          'Laptop is offline.',
+        ),
+      ),
+    );
+
+    // Signed out on the server: said so, and nothing listed.
+    fake.signedOut = true;
+    await server.refresh();
+    expect(server.devices, isEmpty);
+    expect(server.error, isNotNull);
+
+    await server.signOut();
+    expect(server.signedIn, isFalse);
+    expect(settings.serverUrl, isNull);
+    expect(await Vault().secret('server.token'), isNull);
+  });
+
+  testWidgets('Settings signs in and shows the account', (tester) async {
+    final (server, _, settings) = await tester.runAsync(make) ?? (throw 'no');
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ServerSettings()),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Not Signed In'), findsOneWidget);
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to a Server'), findsOneWidget);
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'http://srv:8090');
+    await tester.enterText(fields.at(1), 'jay');
+    await tester.enterText(fields.at(2), 'correct horse battery');
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      // The sign-in's requests, answered by the fake.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign In to a Server'), findsNothing);
+    expect(find.text('Jay'), findsOneWidget);
+    expect(find.text('jay on srv'), findsOneWidget);
+    expect(find.text('2 computers, 1 online'), findsOneWidget);
+    expect(find.text('Sign Out'), findsOneWidget);
+  });
+}

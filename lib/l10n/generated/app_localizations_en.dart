@@ -3903,4 +3903,127 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPictureInPictureBody =>
       'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.';
+
+  @override
+  String get settingsServer => 'Periscope Server';
+
+  @override
+  String get settingsServerSummary => 'Reach your computers from anywhere';
+
+  @override
+  String get settingsKeywordsServer =>
+      'server account sign in log in login remote anywhere relay self-hosted computers devices internet';
+
+  @override
+  String serverAnswered(int code) {
+    return 'The server answered $code.';
+  }
+
+  @override
+  String get serverNoAnswer => 'The server didn\'t answer.';
+
+  @override
+  String serverUnreachable(String error) {
+    return 'Couldn\'t reach the server: $error';
+  }
+
+  @override
+  String get serverBadAddress => 'That isn\'t a server address.';
+
+  @override
+  String get serverNotPeriscope =>
+      'That doesn\'t look like a Periscope Server.';
+
+  @override
+  String get serverSignedOut =>
+      'Signed out on the server. Sign in again in Settings.';
+
+  @override
+  String serverInUseBy(String name) {
+    return 'In use by $name';
+  }
+
+  @override
+  String get serverFooter =>
+      'A Periscope Server keeps your computers in one place, and connects you to them from anywhere, even when you\'re not on the same network.';
+
+  @override
+  String get serverNotSignedIn => 'Not Signed In';
+
+  @override
+  String get serverNotSignedInBody =>
+      'Sign in to your Periscope Server to see its computers here and connect to them from anywhere.';
+
+  @override
+  String get serverSignIn => 'Sign In';
+
+  @override
+  String get serverSignOut => 'Sign Out';
+
+  @override
+  String get serverSignOutTitle => 'Sign Out?';
+
+  @override
+  String serverSignOutBody(String server) {
+    return 'Its computers leave your list here until you sign in again. Nothing changes on $server.';
+  }
+
+  @override
+  String get serverSignedInFooter =>
+      'Add computers, and people who may reach them, from the server in a browser.';
+
+  @override
+  String serverAccountOn(String username, String server) {
+    return '$username on $server';
+  }
+
+  @override
+  String get serverLoading => 'Loading…';
+
+  @override
+  String serverComputers(int count, int online) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count computers, $online online',
+      one: '1 computer, $online online',
+      zero: 'No computers yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serverComputersBody =>
+      'In your host list, under the server\'s name.';
+
+  @override
+  String get serverRefresh => 'Refresh';
+
+  @override
+  String get serverOpenInBrowser => 'Open in Browser';
+
+  @override
+  String get serverOpenInBrowserBody =>
+      'Add computers and choose who can reach them';
+
+  @override
+  String get serverSignInTitle => 'Sign In to a Server';
+
+  @override
+  String get serverSignInBody =>
+      'Your Periscope Server\'s address, and your account there.';
+
+  @override
+  String get serverAddress => 'Server Address';
+
+  @override
+  String get serverUsername => 'Username';
+
+  @override
+  String get serverConnect => 'Connect';
+
+  @override
+  String serverOffline(String name) {
+    return '$name is offline.';
+  }
 }

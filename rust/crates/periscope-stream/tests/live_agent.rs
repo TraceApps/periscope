@@ -1,5 +1,8 @@
 //! Against a running agent: `AGENT=host:port cargo test -p periscope-stream
 //! --test live_agent -- --ignored --nocapture`.
+//!
+//! Or through a Periscope Server, as the app does it signed in:
+//! `VIA=http://server:8090/api/devices/1/connect TOKEN=<session token>`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,7 +27,12 @@ impl FrameSink for Count {
 #[test]
 #[ignore]
 fn connects_to_a_running_agent() {
-    let target = std::env::var("AGENT").unwrap_or_else(|_| "127.0.0.1:8740".into());
+    let via = std::env::var("VIA").ok();
+    let target = match &via {
+        // The server's host and port, from "http://host:port/api/...".
+        Some(url) => url.trim_start_matches("http://").split('/').next().unwrap().to_owned(),
+        None => std::env::var("AGENT").unwrap_or_else(|_| "127.0.0.1:8740".into()),
+    };
     let (host, port) = target.rsplit_once(':').unwrap();
     let config = ConnectionConfig {
         host: host.into(),
@@ -56,6 +64,7 @@ fn connects_to_a_running_agent() {
     // password:<password>, password+:<password> (and pair) or code:<code>.
     let auth = std::env::var("AUTH").unwrap_or_else(|_| "pair".into());
     let auth_tx = control_tx.clone();
+    let answer_tx = control_tx.clone();
     // An identity kept between runs (IDENTITY=path), so pairing lasts.
     let identity = std::env::var("IDENTITY").ok().map(|path| {
         std::fs::read_to_string(&path)
@@ -122,6 +131,11 @@ fn connects_to_a_running_agent() {
                 println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
             }
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
+            StreamUpdate::Offer(sdp) => {
+                let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);
+                println!("server answered: {}", answer.as_ref().map_or_else(|e| e.clone(), |a| format!("{} bytes", a.len())));
+                let _ = answer_tx.send(periscope_stream::Control::Answer(answer));
+            }
             StreamUpdate::Auth { state, methods, code } => {
                 println!("auth: {state} {methods:?} code {code}");
                 // Pairing: the code as the agent's log has it (AGENT_LOG),
@@ -157,6 +171,7 @@ fn connects_to_a_running_agent() {
         periscope_stream::Me {
             identity,
             name: "Periscope test".into(),
+            via_server: via.is_some(),
         },
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));
@@ -169,4 +184,27 @@ fn connects_to_a_running_agent() {
         }
         std::fs::write(path, ppm).unwrap();
     }
+}
+
+/// The offer to a Periscope Server, signed in with [token] (plain HTTP).
+fn post_via(url: &str, token: &str, sdp: &str) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let rest = url.trim_start_matches("http://");
+    let (authority, path) = rest.split_once('/').unwrap();
+    let mut tcp = std::net::TcpStream::connect(authority).map_err(|e| e.to_string())?;
+    write!(
+        tcp,
+        "POST /{path} HTTP/1.1\r\nHost: {authority}\r\nAuthorization: Bearer {token}\r\n\
+         X-Periscope-Viewer: live test\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n\
+         Connection: close\r\n\r\n{sdp}",
+        sdp.len()
+    )
+    .map_err(|e| e.to_string())?;
+    let mut response = String::new();
+    tcp.read_to_string(&mut response).map_err(|e| e.to_string())?;
+    let (head, body) = response.split_once("\r\n\r\n").ok_or("cut off")?;
+    if !head.starts_with("HTTP/1.1 200") {
+        return Err(format!("{head}: {body}"));
+    }
+    Ok(body.to_owned())
 }

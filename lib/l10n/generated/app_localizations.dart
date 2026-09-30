@@ -6591,6 +6591,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.'**
   String get settingsPictureInPictureBody;
+
+  /// No description provided for @settingsServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Server'**
+  String get settingsServer;
+
+  /// No description provided for @settingsServerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Reach your computers from anywhere'**
+  String get settingsServerSummary;
+
+  /// No description provided for @settingsKeywordsServer.
+  ///
+  /// In en, this message translates to:
+  /// **'server account sign in log in login remote anywhere relay self-hosted computers devices internet'**
+  String get settingsKeywordsServer;
+
+  /// No description provided for @serverAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered {code}.'**
+  String serverAnswered(int code);
+
+  /// No description provided for @serverNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server didn\'t answer.'**
+  String get serverNoAnswer;
+
+  /// No description provided for @serverUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server: {error}'**
+  String serverUnreachable(String error);
+
+  /// No description provided for @serverBadAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t a server address.'**
+  String get serverBadAddress;
+
+  /// No description provided for @serverNotPeriscope.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a Periscope Server.'**
+  String get serverNotPeriscope;
+
+  /// No description provided for @serverSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out on the server. Sign in again in Settings.'**
+  String get serverSignedOut;
+
+  /// No description provided for @serverInUseBy.
+  ///
+  /// In en, this message translates to:
+  /// **'In use by {name}'**
+  String serverInUseBy(String name);
+
+  /// No description provided for @serverFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'A Periscope Server keeps your computers in one place, and connects you to them from anywhere, even when you\'re not on the same network.'**
+  String get serverFooter;
+
+  /// No description provided for @serverNotSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Signed In'**
+  String get serverNotSignedIn;
+
+  /// No description provided for @serverNotSignedInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to your Periscope Server to see its computers here and connect to them from anywhere.'**
+  String get serverNotSignedInBody;
+
+  /// No description provided for @serverSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get serverSignIn;
+
+  /// No description provided for @serverSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get serverSignOut;
+
+  /// No description provided for @serverSignOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out?'**
+  String get serverSignOutTitle;
+
+  /// No description provided for @serverSignOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its computers leave your list here until you sign in again. Nothing changes on {server}.'**
+  String serverSignOutBody(String server);
+
+  /// No description provided for @serverSignedInFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add computers, and people who may reach them, from the server in a browser.'**
+  String get serverSignedInFooter;
+
+  /// No description provided for @serverAccountOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{username} on {server}'**
+  String serverAccountOn(String username, String server);
+
+  /// No description provided for @serverLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get serverLoading;
+
+  /// No description provided for @serverComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No computers yet} =1{1 computer, {online} online} other{{count} computers, {online} online}}'**
+  String serverComputers(int count, int online);
+
+  /// No description provided for @serverComputersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'In your host list, under the server\'s name.'**
+  String get serverComputersBody;
+
+  /// No description provided for @serverRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get serverRefresh;
+
+  /// No description provided for @serverOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Browser'**
+  String get serverOpenInBrowser;
+
+  /// No description provided for @serverOpenInBrowserBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add computers and choose who can reach them'**
+  String get serverOpenInBrowserBody;
+
+  /// No description provided for @serverSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to a Server'**
+  String get serverSignInTitle;
+
+  /// No description provided for @serverSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Periscope Server\'s address, and your account there.'**
+  String get serverSignInBody;
+
+  /// No description provided for @serverAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Address'**
+  String get serverAddress;
+
+  /// No description provided for @serverUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get serverUsername;
+
+  /// No description provided for @serverConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get serverConnect;
+
+  /// No description provided for @serverOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is offline.'**
+  String serverOffline(String name);
 }
 
 class _AppLocalizationsDelegate
