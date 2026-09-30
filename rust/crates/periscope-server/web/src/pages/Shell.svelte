@@ -5,9 +5,11 @@
   import Logo from '../lib/Logo.svelte';
   import Icon from '../lib/Icon.svelte';
   import Devices from './Devices.svelte';
+  import People from './People.svelte';
+  import Account from './Account.svelte';
   import Soon from './Soon.svelte';
 
-  let { user, onSignedOut } = $props();
+  let { user, onSignedOut, onRenamed } = $props();
 
   const pages = [
     { path: '/devices', label: 'Devices', icon: 'devices' },
@@ -19,7 +21,9 @@
   const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
 
   let path = $state(location.pathname);
-  const current = $derived(shown.find((p) => p.path === path) ?? shown[0]);
+  // Your account is off the menu, under your name.
+  const account = { path: '/account', label: 'Account' };
+  const current = $derived(path === '/account' ? account : (shown.find((p) => p.path === path) ?? shown[0]));
 
   function go(e, to) {
     e.preventDefault();
@@ -54,12 +58,15 @@
         </a>
       {/each}
     </div>
-    <div class="me">
-      <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
-      <div class="who">
-        <span class="name">{user.name}</span>
-        <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
-      </div>
+    <div class="me" class:current={current === account}>
+      <a class="mine" href="/account" aria-label="Your account, {user.name}" aria-current={current === account ? 'page' : undefined}
+        onclick={(e) => go(e, '/account')}>
+        <div class="avatar" aria-hidden="true">{user.name.slice(0, 1).toUpperCase()}</div>
+        <div class="who">
+          <span class="name">{user.name}</span>
+          <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
+        </div>
+      </a>
       <button class="out" type="button" aria-label="Sign out" title="Sign out" onclick={signOut}><Icon name="logout" size={18} /></button>
     </div>
   </nav>
@@ -67,6 +74,10 @@
   <main>
     {#if current.path === '/devices'}
       <Devices {user} />
+    {:else if current.path === '/people'}
+      <People />
+    {:else if current === account}
+      <Account {user} {onRenamed} />
     {:else}
       <Soon title={current.label} />
     {/if}
@@ -84,6 +95,10 @@
   .items a:hover { background: var(--raised); color: var(--text); }
   .items a.current { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
   .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); }
+  .mine { display: flex; align-items: center; gap: 12px; min-width: 0; flex-grow: 1; color: inherit; text-decoration: none;
+    border-radius: 9px; }
+  .mine:hover .name { color: var(--accent); }
+  .me.current { border-color: var(--accent); }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--high); display: flex; align-items: center; justify-content: center;
     font-weight: 600; font-size: 14px; color: var(--accent); flex-shrink: 0; }
   .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }

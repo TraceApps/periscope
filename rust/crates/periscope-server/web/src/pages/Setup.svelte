@@ -34,7 +34,7 @@
 <AuthCard title="Set Up Your Server" lead="You're the first one here, so this account runs the server: people, devices and settings.">
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
     <div class="field">
-      <label for="name">Your name</label>
+      <label for="name">Your Name</label>
       <input id="name" bind:value={name} autocomplete="name" required>
     </div>
     <div class="field">

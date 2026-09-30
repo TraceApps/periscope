@@ -25,7 +25,7 @@ use crate::App;
 
 const COOKIE: &str = "periscope_session";
 /// How long a sign-in lasts without being used.
-const SESSION_DAYS: i64 = 30;
+pub(crate) const SESSION_DAYS: i64 = 30;
 /// Wrong passwords for a username before it's held off for a minute.
 const TRIES: u32 = 5;
 
@@ -83,7 +83,7 @@ pub fn token(bytes: usize) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn hash(password: &str) -> anyhow::Result<String> {
+pub(crate) fn hash(password: &str) -> anyhow::Result<String> {
     let salt = SaltString::generate(&mut OsRng);
     Ok(argon2::Argon2::default()
         .hash_password(password.as_bytes(), &salt)
@@ -91,13 +91,13 @@ fn hash(password: &str) -> anyhow::Result<String> {
         .to_string())
 }
 
-fn matches(password: &str, stored: &str) -> bool {
+pub(crate) fn matches(password: &str, stored: &str) -> bool {
     PasswordHash::new(stored)
         .map(|h| argon2::Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
         .unwrap_or(false)
 }
 
-fn session_cookie(app: &App, token: &str, max_age: i64) -> HeaderValue {
+pub(crate) fn session_cookie(app: &App, token: &str, max_age: i64) -> HeaderValue {
     let secure = if app.secure { "; Secure" } else { "" };
     HeaderValue::from_str(&format!(
         "{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
@@ -107,7 +107,7 @@ fn session_cookie(app: &App, token: &str, max_age: i64) -> HeaderValue {
 
 /// The session a request carries: the browser's cookie, or the app's
 /// `Authorization: Bearer` token.
-fn cookie_token(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn cookie_token(headers: &HeaderMap) -> Option<String> {
     if let Some(bearer) = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -124,7 +124,7 @@ fn cookie_token(headers: &HeaderMap) -> Option<String> {
 }
 
 /// A new session for [user]: its token.
-fn start_session(app: &App, user: i64) -> anyhow::Result<String> {
+pub(crate) fn start_session(app: &App, user: i64) -> anyhow::Result<String> {
     let token = token(32);
     app.db.lock().unwrap().execute(
         "INSERT INTO sessions (token, user_id, expires) VALUES (?1, ?2, ?3)",
@@ -161,6 +161,7 @@ impl FromRequestParts<Arc<App>> for User {
             "UPDATE sessions SET expires = ?1 WHERE token = ?2",
             params![now() + SESSION_DAYS * 86_400, token],
         )?;
+        db.execute("UPDATE users SET last_active = ?1 WHERE id = ?2", params![now(), user.id])?;
         Ok(user)
     }
 }
@@ -178,10 +179,24 @@ pub struct Setup {
     password: String,
 }
 
-fn check_new(name: &str, username: &str, password: &str) -> ApiResult<()> {
+pub(crate) fn check_new(name: &str, username: &str, password: &str) -> ApiResult<()> {
     if name.trim().is_empty() || username.trim().is_empty() {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name and a username, please."));
     }
+    if name.trim().chars().count() > 80 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That name is too long."));
+    }
+    let username = username.trim();
+    if username.chars().count() > 40 || username.chars().any(char::is_whitespace) {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "A username is one word, up to 40 characters.",
+        ));
+    }
+    check_password(password)
+}
+
+pub(crate) fn check_password(password: &str) -> ApiResult<()> {
     if password.chars().count() < 10 {
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,

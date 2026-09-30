@@ -25,6 +25,7 @@ mod auth;
 mod connect;
 mod db;
 mod devices;
+mod people;
 mod relay;
 mod web;
 
@@ -91,6 +92,16 @@ async fn main() -> Result<()> {
         .route("/me", get(auth::me))
         .route("/devices", get(devices::list))
         .route("/devices/{id}", axum::routing::delete(devices::remove))
+        .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
+        .route("/people", get(people::list))
+        .route("/people/directory", get(people::directory))
+        .route("/people/{id}", axum::routing::patch(people::update).delete(people::remove))
+        .route("/people/{id}/reset", post(people::reset_link))
+        .route("/invites", post(people::invite))
+        .route("/invites/{token}", axum::routing::delete(people::cancel_invite))
+        .route("/invite/{token}", get(people::link_info).post(people::accept))
+        .route("/me/name", axum::routing::put(people::rename_me))
+        .route("/me/password", axum::routing::put(people::change_password))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))

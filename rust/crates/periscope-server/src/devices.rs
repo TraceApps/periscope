@@ -218,24 +218,37 @@ struct Listed {
     id: i64,
     name: String,
     owner: String,
+    owner_id: i64,
     group: String,
     access: String,
     about: Value,
     /// Its certificate's, which the app checks the computer answering by.
     fingerprint: String,
+    /// Yours, or shared with you by its owner.
+    mine: bool,
+    /// Yours to share, change and remove (the owner's, or an admin's).
+    manage: bool,
+    /// How many people it's shared with.
+    shared_with: i64,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
 }
 
+/// Who may reach device `d`, in SQL: an admin, its owner, or someone
+/// it's shared with. `?1` is whether they're an admin, `?2` who they are.
+pub const REACHABLE: &str = "(?1 OR d.owner_id = ?2 OR EXISTS
+    (SELECT 1 FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2))";
+
 /// The computers this person may see: an admin all of them, a member
-/// their own.
+/// their own and the ones shared with them.
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
-    let mut stmt = db.prepare(
-        "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint FROM devices d
-         JOIN users u ON u.id = d.owner_id WHERE ?1 OR d.owner_id = ?2 ORDER BY d.name COLLATE NOCASE",
-    )?;
+    let mut stmt = db.prepare(&format!(
+        "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id)
+         FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} ORDER BY d.name COLLATE NOCASE"
+    ))?;
     let agents = app.agents.lock().unwrap();
     let devices = stmt
         .query_map(params![user.admin(), user.id], |r| {
@@ -249,6 +262,10 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
                 access: r.get(4)?,
                 about: serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null),
                 fingerprint: r.get(7)?,
+                owner_id: r.get(8)?,
+                mine: r.get::<_, i64>(8)? == user.id,
+                manage: user.admin() || r.get::<_, i64>(8)? == user.id,
+                shared_with: r.get(9)?,
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
@@ -278,6 +295,56 @@ pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     // Its connection ends with the sender it's read from.
     app.agents.lock().unwrap().remove(&id);
     eprintln!("device #{id} removed by {}", user.username);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Whether [user] may manage device [id] (share, remove): its owner or an
+/// admin. Not found otherwise, as for a computer they can't see.
+fn manageable(db: &rusqlite::Connection, user: &User, id: i64) -> ApiResult<i64> {
+    db.query_row(
+        "SELECT owner_id FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
+        params![id, user.admin(), user.id],
+        |r| r.get(0),
+    )
+    .optional()?
+    .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
+}
+
+/// Who a computer is shared with.
+pub async fn shares(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    manageable(&db, &user, id)?;
+    let people = db
+        .prepare("SELECT user_id FROM device_shares WHERE device_id = ?1")?
+        .query_map(params![id], |r| r.get::<_, i64>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "people": people })))
+}
+
+#[derive(Deserialize)]
+pub struct Shares {
+    people: Vec<i64>,
+}
+
+/// A computer shared with exactly these people (its owner has it anyway).
+pub async fn set_shares(
+    State(app): State<Arc<App>>,
+    user: User,
+    Path(id): Path<i64>,
+    Json(sh): Json<Shares>,
+) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let owner = manageable(&db, &user, id)?;
+    let tx = db.unchecked_transaction()?;
+    tx.execute("DELETE FROM device_shares WHERE device_id = ?1", params![id])?;
+    for person in sh.people.iter().filter(|p| **p != owner) {
+        tx.execute(
+            "INSERT OR IGNORE INTO device_shares (device_id, user_id)
+             SELECT ?1, id FROM users WHERE id = ?2",
+            params![id, person],
+        )?;
+    }
+    tx.commit()?;
     Ok(Json(json!({ "ok": true })))
 }
 

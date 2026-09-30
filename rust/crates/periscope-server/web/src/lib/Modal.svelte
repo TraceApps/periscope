@@ -1,0 +1,37 @@
+<!-- A dialog over the page: a title, what it's about, and its buttons.
+     Shown while it's in the page; closing (its X, Escape, or close() from
+     a button) calls onClose, for the page to take it away. -->
+<script>
+  import Icon from './Icon.svelte';
+
+  let { title, onClose, children, footer } = $props();
+  let dialog;
+  const id = `modal-${Math.random().toString(36).slice(2)}`;
+  const close = () => dialog.close();
+
+  $effect(() => {
+    dialog.showModal();
+  });
+</script>
+
+<dialog bind:this={dialog} onclose={onClose} aria-labelledby={id}>
+  <header>
+    <h2 {id}>{title}</h2>
+    <button class="x" type="button" aria-label="Close" onclick={close}><Icon name="close" /></button>
+  </header>
+  <div class="body">{@render children(close)}</div>
+  {#if footer}<footer>{@render footer(close)}</footer>{/if}
+</dialog>
+
+<style>
+  dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
+    background: var(--raised); color: var(--text); }
+  dialog::backdrop { background: rgb(3 5 8 / 0.7); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 0; }
+  .x { display: inline-flex; padding: 8px; margin-right: -8px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--text-2); cursor: pointer; }
+  .x:hover { background: var(--high); color: var(--text); }
+  .body { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 0; }
+  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 24px; }
+  .body:last-child { padding-bottom: 24px; }
+</style>

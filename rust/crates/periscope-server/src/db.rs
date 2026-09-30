@@ -43,6 +43,24 @@ const STEPS: &[&str] = &[
         expires INTEGER NOT NULL,
         device_id INTEGER REFERENCES devices(id) ON DELETE SET NULL
     );",
+    // 3: people invited, passwords reset, computers shared, and when each
+    // person was last about.
+    "ALTER TABLE users ADD COLUMN last_active INTEGER;
+    CREATE TABLE invites (
+        token TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('invite', 'reset')),
+        role TEXT CHECK (role IN ('admin', 'member')),
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created INTEGER NOT NULL,
+        expires INTEGER NOT NULL,
+        used INTEGER
+    );
+    CREATE TABLE device_shares (
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (device_id, user_id)
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

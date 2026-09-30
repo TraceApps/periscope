@@ -11,7 +11,7 @@
       <h1>{title}</h1>
       {#if lead}<p class="muted">{lead}</p>{/if}
     </div>
-    {@render children()}
+    {@render children?.()}
   </main>
 </div>
 

@@ -5,9 +5,12 @@
   import Login from './pages/Login.svelte';
   import Shell from './pages/Shell.svelte';
   import Join from './pages/Join.svelte';
+  import Invite from './pages/Invite.svelte';
 
   // An install link's page needs no sign-in.
   const joining = location.pathname.match(/^\/join\/([^/]+)\/?$/)?.[1];
+  // So does an invite, or a password reset.
+  const invited = location.pathname.match(/^\/(?:invite|reset)\/([^/]+)\/?$/)?.[1];
 
   let state = $state('loading');
   let user = $state(null);
@@ -26,17 +29,19 @@
     }
   }
 
-  if (!joining) load();
+  if (!joining && !invited) load();
 </script>
 
 {#if joining}
   <Join token={decodeURIComponent(joining)} />
+{:else if invited}
+  <Invite token={decodeURIComponent(invited)} />
 {:else if state === 'setup'}
   <Setup onDone={load} />
 {:else if state === 'login'}
   <Login onDone={load} />
 {:else if state === 'in'}
-  <Shell {user} onSignedOut={() => { user = null; state = 'login'; }} />
+  <Shell {user} onSignedOut={() => { user = null; state = 'login'; }} onRenamed={(name) => (user = { ...user, name })} />
 {:else if state === 'down'}
   <p class="muted" style="padding: 40px; text-align: center">The server isn't answering. Try again in a moment.</p>
 {/if}

@@ -33,14 +33,15 @@ const ANSWER_WITHIN: Duration = Duration::from_secs(20);
 
 static SESSIONS: AtomicU64 = AtomicU64::new(1);
 
-/// The device [id], if [user] may reach it: its name and access.
+/// The device [id], if [user] may reach it (an admin, its owner, or
+/// someone it's shared with): its name and access.
 fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String)> {
     app.db
         .lock()
         .unwrap()
         .query_row(
-            "SELECT name, access FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
-            params![id, user.admin(), user.id],
+            &format!("SELECT name, access FROM devices d WHERE id = ?3 AND {}", crate::devices::REACHABLE),
+            params![user.admin(), user.id, id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?

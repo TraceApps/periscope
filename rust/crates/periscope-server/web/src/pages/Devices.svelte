@@ -7,12 +7,45 @@
   import Logo from '../lib/Logo.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import AddDevice from './AddDevice.svelte';
+  import Modal from '../lib/Modal.svelte';
 
   let { user } = $props();
   let devices = $state(null);
   let error = $state('');
   let adding = $state(false);
   let query = $state('');
+  // Sharing a computer: it, everyone who could have it, and who does.
+  let sharing = $state(null);
+  let everyone = $state([]);
+  let chosen = $state([]);
+  let shareBusy = $state(false);
+  let shareError = $state('');
+
+  async function openShare(d) {
+    shareError = '';
+    try {
+      const [dir, current] = await Promise.all([api('GET', '/people/directory'), api('GET', `/devices/${d.id}/shares`)]);
+      // Its owner has it anyway.
+      everyone = dir.people.filter((p) => p.id !== d.owner_id);
+      chosen = current.people;
+      sharing = d;
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  async function saveShare(close) {
+    shareBusy = true;
+    try {
+      await api('PUT', `/devices/${sharing.id}/shares`, { people: chosen });
+      close();
+      load();
+    } catch (e) {
+      shareError = e.message;
+    }
+    shareBusy = false;
+  }
+
   // The computer being removed, while that's asked about.
   let removing = $state(null);
   let confirm;
@@ -118,7 +151,12 @@
       <div class="row" role="row">
         <div class="device" role="cell">
           <OsBadge id={d.about?.id} />
-          <div class="stack"><span class="name">{d.name}</span><span class="sub">{d.owner}</span></div>
+          <div class="stack">
+            <span class="name">{d.name}</span>
+            <span class="sub">
+              {#if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
+            </span>
+          </div>
         </div>
         <div class="stack" role="cell"><span>{system(d)}</span><span class="sub">{detail(d)}</span></div>
         <span class="sub" role="cell">{d.group}</span>
@@ -140,8 +178,12 @@
           {:else}
             <button class="button small" type="button" disabled>Connect</button>
           {/if}
-          <button class="icon" type="button" aria-label="Remove {d.name}" title="Remove"
-            onclick={() => (removing = d)}><Icon name="trash" size={18} /></button>
+          {#if d.manage}
+            <button class="icon" type="button" aria-label="Share {d.name}" title="Share"
+              onclick={() => openShare(d)}><Icon name="share" size={18} /></button>
+            <button class="icon danger" type="button" aria-label="Remove {d.name}" title="Remove"
+              onclick={() => (removing = d)}><Icon name="trash" size={18} /></button>
+          {/if}
         </div>
       </div>
     {:else}
@@ -163,6 +205,32 @@
   {/if}
 </dialog>
 
+{#if sharing}
+  <Modal title="Share {sharing.name}" onClose={() => (sharing = null)}>
+    {#snippet children()}
+      <p class="muted">They see it in their devices and can connect to it{sharing.access === 'ask' ? ', once someone at it says yes' : ''}. They can't share it on or remove it.</p>
+      {#if everyone.length}
+        <div class="people" role="group" aria-label="People">
+          {#each everyone as p (p.id)}
+            <label class="person-pick">
+              <input type="checkbox" value={p.id} bind:group={chosen}>
+              <span class="avatar-sm" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+              <span class="stack"><span>{p.name}</span><span class="sub">{p.username}</span></span>
+            </label>
+          {/each}
+        </div>
+      {:else}
+        <p class="muted">There's nobody else here yet.{#if user.role === 'admin'} Invite people from People first.{/if}</p>
+      {/if}
+      {#if shareError}<p class="error" role="alert">{shareError}</p>{/if}
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button primary" type="button" disabled={shareBusy || !everyone.length} onclick={() => saveShare(close)}>Save</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if adding}
   <AddDevice {user} onClose={() => { adding = false; load(); }} />
 {/if}
@@ -182,7 +250,7 @@
     font-size: 14px; font-weight: 500; cursor: pointer; }
   .filters button.on { background: var(--high); color: var(--text); font-weight: 600; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 170px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 200px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
@@ -195,7 +263,15 @@
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
   .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent;
     color: var(--text-3); cursor: pointer; }
-  .icon:hover { background: var(--high); color: var(--danger); }
+  .icon:hover { background: var(--high); color: var(--text); }
+  .icon.danger:hover { color: var(--danger); }
+  .people { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+  .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); cursor: pointer;
+    font-size: 14px; }
+  .person-pick:hover { background: var(--surface); }
+  .person-pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .avatar-sm { width: 32px; height: 32px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
+    justify-content: center; font-weight: 600; font-size: 13px; color: var(--accent); flex-shrink: 0; }
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   dialog { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border-strong); border-radius: 16px;
     background: var(--raised); color: var(--text); }
