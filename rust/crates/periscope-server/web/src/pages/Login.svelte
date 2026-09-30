@@ -1,6 +1,7 @@
 <script>
   import { api } from '../lib/api.js';
   import AuthCard from './AuthCard.svelte';
+  import PasswordInput from '../lib/PasswordInput.svelte';
 
   let { onDone } = $props();
   let username = $state('');
@@ -31,7 +32,7 @@
     </div>
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" type="password" bind:value={password} autocomplete="current-password" required>
+      <PasswordInput id="password" bind:value={password} autocomplete="current-password" required />
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="button primary" disabled={busy}>Sign In</button>

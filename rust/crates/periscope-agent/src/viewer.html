@@ -29,6 +29,11 @@
   .choice span { color: #8d96a0; font-size: 13px; }
   .card input[type=password], .card input[type=text] { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px;
     border-radius: 9px; border: 1px solid #2b313a; background: #0d1117; color: inherit; margin-bottom: 10px; }
+  .card .pw { position: relative; }
+  .card .pw input { padding-right: 44px; }
+  .card .pw button { position: absolute; top: 4px; right: 4px; display: inline-flex; padding: 7px; border: 0;
+    border-radius: 7px; background: transparent; color: #8d96a0; cursor: pointer; }
+  .card .pw button:hover { color: #e6edf3; }
   .card label.check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: #c9d1d9; }
   .card .error { color: #f47067; min-height: 1.2em; margin-bottom: 8px; font-size: 13px; }
   .card .actions { display: flex; gap: 8px; justify-content: flex-end; }
@@ -232,6 +237,13 @@ async function pairingCode(agent, viewer) {
   return `${String(Math.floor(n / 1000)).padStart(3, '0')} ${String(n % 1000).padStart(3, '0')}`;
 }
 
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>' +
+  '<circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/>' +
+  '<path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg>';
+
 // Asking to be let in: the ways the computer offers, as the agent says them
 // (`h ask pair,once,password,code`). Pairing by a typed code needs the app.
 function signIn(dc, code, name) {
@@ -270,13 +282,26 @@ function signIn(dc, code, name) {
     const remember = password
       ? '<label class="check"><input type="checkbox" id="r" checked> Remember This Browser</label>'
       : '';
+    // The password with an eye to show it, and hide it again.
+    const eye = password
+      ? '<button type="button" id="eye" aria-label="Show password" aria-pressed="false">' + EYE + '</button>'
+      : '';
     card.innerHTML = html`<h2>${password ? 'Password' : 'One-Time Code'}</h2>
-      <form id="f"><input id="v" type="${password ? 'password' : 'text'}" inputmode="${password ? 'text' : 'numeric'}"
-        placeholder="${password ? 'Password' : 'Code'}" autocomplete="off">` + remember + html`
+      <form id="f"><div class="pw"><input id="v" type="${password ? 'password' : 'text'}" inputmode="${password ? 'text' : 'numeric'}"
+        placeholder="${password ? 'Password' : 'Code'}" autocomplete="off">` + eye + '</div>' + remember + html`
       <div class="error">${error}</div>
       <div class="actions"><button type="button" id="b">Back</button><button class="primary">Connect</button></div></form>`;
     const v = card.querySelector('#v');
     v.focus();
+    const eyeButton = card.querySelector('#eye');
+    if (eyeButton) eyeButton.onclick = () => {
+      const shown = v.type === 'password';
+      v.type = shown ? 'text' : 'password';
+      eyeButton.innerHTML = shown ? EYE_OFF : EYE;
+      eyeButton.setAttribute('aria-label', shown ? 'Hide password' : 'Show password');
+      eyeButton.setAttribute('aria-pressed', String(shown));
+      v.focus();
+    };
     card.querySelector('#b').onclick = choices;
     card.querySelector('#f').onsubmit = e => {
       e.preventDefault();

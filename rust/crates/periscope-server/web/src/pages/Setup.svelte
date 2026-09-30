@@ -1,6 +1,7 @@
 <!-- A new server's first page: the admin account. -->
 <script>
   import { api } from '../lib/api.js';
+  import PasswordInput from '../lib/PasswordInput.svelte';
   import AuthCard from './AuthCard.svelte';
 
   let { onDone } = $props();
@@ -42,12 +43,12 @@
     </div>
     <div class="field">
       <label for="password">Password</label>
-      <input id="password" type="password" bind:value={password} autocomplete="new-password" minlength="10" required>
+      <PasswordInput id="password" bind:value={password} autocomplete="new-password" minlength="10" required />
       <span class="hint">At least 10 characters.</span>
     </div>
     <div class="field">
-      <label for="again">Password again</label>
-      <input id="again" type="password" bind:value={again} autocomplete="new-password" required>
+      <label for="again">Password Again</label>
+      <PasswordInput id="again" bind:value={again} autocomplete="new-password" required />
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <button class="button primary" disabled={busy}>Create Account</button>
