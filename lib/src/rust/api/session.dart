@@ -286,6 +286,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     required String path,
   }) = BridgeEvent_AgentQuality;
 
+  /// An agent session dropped (another network, say) and is connecting
+  /// again by itself, the last picture held; it's back with its next
+  /// picture.
+  const factory BridgeEvent.agentReconnecting() = BridgeEvent_AgentReconnecting;
+
   /// Files and folders copied on the agent's computer, to paste or save
   /// here: each one's full path there.
   const factory BridgeEvent.agentFilesCopied({

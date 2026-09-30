@@ -186,6 +186,7 @@ pub fn agent_server_answer(texture_id: i64, answer: Option<String>, error: Optio
 fn to_bridge(update: StreamUpdate) -> BridgeEvent {
     match update {
         StreamUpdate::Connecting => BridgeEvent::Connecting,
+        StreamUpdate::Reconnecting => BridgeEvent::AgentReconnecting,
         StreamUpdate::Connected { width, height } => BridgeEvent::Connected { width, height },
         StreamUpdate::FirstFrame => BridgeEvent::FirstFrame,
         StreamUpdate::Resized { width, height } => BridgeEvent::Resized { width, height },

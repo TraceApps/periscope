@@ -1807,6 +1807,8 @@
   "agentAuthWrongPassword": "That password isn't right.",
   "agentAuthWrongCode": "That code isn't right, or it has run out.",
   "agentAuthDenied": "The computer didn't let this device in.",
+  "agentReplaced": "Another device connected to {host}.",
+  "@agentReplaced": { "placeholders": { "host": { "type": "String" } } },
   "sessionViewOnlyOn": "View only: your mouse, keyboard and clipboard stay on this device.",
   "sessionViewOnlyOff": "Your mouse, keyboard and clipboard reach the remote again.",
   "sessionViewOnlyBadge": "View Only (Select to Take Control)",

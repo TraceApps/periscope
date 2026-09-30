@@ -2069,6 +2069,9 @@ async function open(ready) {
   const own = m => { if (dc.readyState === 'open') dc.send(m); };
   let hello = () => {};
   dc.onmessage = e => {
+    // Heard from: the computer says how the connection is doing every
+    // couple of seconds, so a silence says it's gone (see below).
+    c.heard = Date.now();
     if (typeof e.data !== 'string') {
       const kind = new Uint8Array(e.data, 0, 1)[0];
       // The pointer's image ('C').
@@ -2085,11 +2088,23 @@ async function open(ready) {
       }
       else if (line.startsWith('h ')) {
         hello(line);
-        if (line.startsWith('h ok')) ready(c);
+        if (line.startsWith('h ok')) { c.heard = Date.now(); ready(c); }
+      }
+      // Another device connected in this one's place: over, and not taken
+      // back by connecting again.
+      else if (line === 'e replaced' && conn === c) {
+        leaving = true;
+        c.pc.close();
+        say('');
+        showEnded(`Another device connected to ${COMPUTER}.`);
       }
       // The monitors: "M x y w h;x y w h".
       else if (line.startsWith('M ')) setScreens(line.slice(2).split(';').filter(Boolean), send);
-      else if (line.startsWith('q ')) { try { setQuality(JSON.parse(line.slice(2))); } catch {} }
+      else if (line.startsWith('q ')) {
+        // An agent that reports: its silence means something.
+        c.beats = true;
+        try { setQuality(JSON.parse(line.slice(2))); } catch {}
+      }
       // What the computer is, for Session Info.
       else if (line.startsWith('i ')) {
         try { about = JSON.parse(line.slice(2)); } catch {}
@@ -2140,8 +2155,9 @@ async function open(ready) {
     let why = text;
     try { why = JSON.parse(text).error || text; } catch {}
     const err = new Error(why);
-    // Refused (signed out, gone), not a network that isn't there yet.
-    err.final = res.status >= 400 && res.status < 500;
+    // Refused (signed out, not theirs, gone), not a network or a computer
+    // that isn't there yet (offline for a moment is worth waiting out).
+    err.final = [401, 403, 404].includes(res.status);
     throw err;
   }
   const answer = await res.text();
@@ -2195,6 +2211,10 @@ async function reconnect({ quiet = false, asked = false } = {}) {
   for (let attempt = 0; Date.now() < until || asked; attempt++) {
     asked = false;
     if (wait) await new Promise(r => setTimeout(r, wait));
+    if (leaving) { reconnecting = false; return; }
+    // Tried quietly beside a connection thought to work, which has since
+    // gone silent: said now.
+    if (quiet && silent()) { quiet = false; say('Reconnecting…'); }
     if (!navigator.onLine) {
       await new Promise(r => { addEventListener('online', r, { once: true }); setTimeout(r, 5000); });
       continue;
@@ -2202,19 +2222,17 @@ async function reconnect({ quiet = false, asked = false } = {}) {
     try {
       const next = await Promise.race([
         new Promise((resolve, reject) => { open(resolve).catch(reject); }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 15000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
       ]);
       await takeOver(next);
       reconnecting = false;
       return;
     } catch (e) {
       if (e.final) { say(''); showEnded(e.message); reconnecting = false; return; }
-      // A quiet try beside a working connection that didn't work: the old
-      // one carries on, and a drop later tries again.
-      if (quiet && conn?.pc.connectionState === 'connected') { reconnecting = false; return; }
-      quiet = false;
-      say('Reconnecting…');
-      wait = Math.min(8000, attempt === 0 ? 500 : wait * 2 || 1000);
+      // Not yet (a new network takes a moment): again soon, quietly while
+      // the old connection still works.
+      if (!quiet) say('Reconnecting…');
+      wait = Math.min(quiet ? 2000 : 8000, attempt === 0 ? 500 : wait * 2 || 1000);
     }
   }
   say('');
@@ -2248,6 +2266,18 @@ function showEnded(why) {
   document.getElementById('again').textContent = 'Connect Again';
   document.getElementById('ended').hidden = false;
 }
+
+// A connection gone silent: the computer says how it's doing every couple
+// of seconds, so after 3.5 s of nothing it's taken to be gone, well before
+// the browser would say so, and made again.
+const silent = () => !!conn?.beats && Date.now() - (conn.heard || Date.now()) > 3500;
+setInterval(() => {
+  if (!conn || leaving || document.hidden || !silent()) return;
+  if (reconnecting) say('Reconnecting…');
+  else reconnect();
+}, 500);
+// Back in front: what was heard before it went behind doesn't count.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.heard = Date.now(); });
 
 // A picture that stops being shown while the computer sends it: some
 // phones' decoders stop when it changes size (one monitor after all of

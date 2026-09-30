@@ -292,6 +292,9 @@ impl Joining {
                         InputEvent::DisplaySize { width, height } => {
                             self.viewer.display = Some((width, height))
                         }
+                        // The monitor it had, connecting again: the first
+                        // picture is of it.
+                        InputEvent::ShowMonitor(n) => self.viewer.show = Some(n),
                         ev => {
                             if let Some(step) = self.answer(ev, approvals) {
                                 return Some(step);

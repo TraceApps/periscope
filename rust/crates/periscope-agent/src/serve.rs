@@ -255,6 +255,7 @@ impl Viewer {
             files_held: None,
             leftover: Vec::new(),
             told_quality: None,
+            show: None,
             sent_size: None,
             other_format: false,
         }
@@ -312,6 +313,8 @@ pub(crate) struct Viewer {
     pub(crate) leftover: Vec<Event>,
     /// How the connection is doing, as last told, and when.
     pub(crate) told_quality: Option<(input::Quality, Instant)>,
+    /// The monitor it asked for before it was let in.
+    pub(crate) show: Option<Option<u16>>,
     /// The size of the picture last sent, and whether it went on the second
     /// of the viewer's H.264 formats.
     pub(crate) sent_size: Option<(u32, u32)>,
@@ -763,18 +766,35 @@ fn stream(
                             }
                         }
                     }
-                    // In, and watching now, in place of whoever was.
-                    if viewer.is_some() {
-                        eprintln!("the viewer before gives way");
-                    }
+                    // In, and watching now, in place of whoever was. Another
+                    // device is told, so it doesn't connect again and take it
+                    // back; the same one, connecting again, needn't be.
                     let j = joining.take();
+                    if let Some(old) = viewer.as_mut() {
+                        eprintln!("the viewer before gives way");
+                        if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
+                            && let Some(id) = old.channel
+                            && let Some(mut ch) = old.peer.rtc.channel(id)
+                            && ch.write(false, input::ended_message("replaced").as_bytes()).is_ok()
+                        {
+                            let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+                        }
+                    }
                     *status.lock().unwrap() = settings::Status {
                         viewer: j.as_ref().map(Joining::who),
                         screen: true,
                     };
                     viewer = j.map(|j| j.viewer);
-                    if let Some(v) = viewer.as_ref() {
+                    if let Some(v) = viewer.as_mut() {
                         crate::joining::seen_now(&v.fingerprint);
+                        if let (Some(n), Some(cap)) = (v.show.take(), slot.as_ref()) {
+                            view = match n {
+                                Some(i) if usize::from(i) < cap.monitors.len() => View::One(usize::from(i)),
+                                _ => View::All,
+                            };
+                            *cap.view.lock().unwrap() = view;
+                            v.keyframe = true;
+                        }
                     }
                 }
             }

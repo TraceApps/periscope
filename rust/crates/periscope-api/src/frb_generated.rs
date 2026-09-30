@@ -2439,11 +2439,14 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 };
             }
             28 => {
+                return crate::api::session::BridgeEvent::AgentReconnecting;
+            }
+            29 => {
                 let mut var_files =
                     <Vec<crate::api::session::AgentCopiedFile>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::AgentFilesCopied { files: var_files };
             }
-            29 => {
+            30 => {
                 let mut var_osId = <Option<String>>::sse_decode(deserializer);
                 let mut var_osName = <Option<String>>::sse_decode(deserializer);
                 let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
@@ -3262,8 +3265,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 path.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::session::BridgeEvent::AgentReconnecting => [28.into_dart()].into_dart(),
             crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
-                [28.into_dart(), files.into_into_dart().into_dart()].into_dart()
+                [29.into_dart(), files.into_into_dart().into_dart()].into_dart()
             }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
@@ -3278,7 +3282,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => [
-                29.into_dart(),
+                30.into_dart(),
                 os_id.into_into_dart().into_dart(),
                 os_name.into_into_dart().into_dart(),
                 os_version.into_into_dart().into_dart(),
@@ -3789,8 +3793,11 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<u32>>::sse_encode(side, serializer);
                 <String>::sse_encode(path, serializer);
             }
-            crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
+            crate::api::session::BridgeEvent::AgentReconnecting => {
                 <i32>::sse_encode(28, serializer);
+            }
+            crate::api::session::BridgeEvent::AgentFilesCopied { files } => {
+                <i32>::sse_encode(29, serializer);
                 <Vec<crate::api::session::AgentCopiedFile>>::sse_encode(files, serializer);
             }
             crate::api::session::BridgeEvent::AgentAbout {
@@ -3806,7 +3813,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => {
-                <i32>::sse_encode(29, serializer);
+                <i32>::sse_encode(30, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
                 <Option<String>>::sse_encode(os_name, serializer);
                 <Option<String>>::sse_encode(os_version, serializer);

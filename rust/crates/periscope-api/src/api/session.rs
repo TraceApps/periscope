@@ -343,6 +343,10 @@ pub enum BridgeEvent {
         side: Option<u32>,
         path: String,
     },
+    /// An agent session dropped (another network, say) and is connecting
+    /// again by itself, the last picture held; it's back with its next
+    /// picture.
+    AgentReconnecting,
     /// Files and folders copied on the agent's computer, to paste or save
     /// here: each one's full path there.
     AgentFilesCopied { files: Vec<AgentCopiedFile> },

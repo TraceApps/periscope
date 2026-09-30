@@ -269,6 +269,13 @@ pub enum AgentMessage {
     Hello(Hello),
     About(About),
     Quality(Quality),
+    /// The agent ended this viewer's session, and why: "replaced", another
+    /// device connected in its place.
+    Ended(String),
+}
+
+pub fn ended_message(why: &str) -> String {
+    format!("e {why}")
 }
 
 /// How the connection to the viewer is doing, as the agent sees it (its
@@ -351,6 +358,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     match parts.next()? {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
+        "e" => Some(AgentMessage::Ended(parts.next()?.to_owned())),
         "h" => Some(AgentMessage::Hello(match parts.next()? {
             "ok" => Hello::Ok,
             "ask" => Hello::Ask(

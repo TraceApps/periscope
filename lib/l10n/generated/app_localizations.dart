@@ -6586,6 +6586,12 @@ abstract class AppLocalizations {
   /// **'The computer didn\'t let this device in.'**
   String get agentAuthDenied;
 
+  /// No description provided for @agentReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device connected to {host}.'**
+  String agentReplaced(String host);
+
   /// No description provided for @sessionViewOnlyOn.
   ///
   /// In en, this message translates to:

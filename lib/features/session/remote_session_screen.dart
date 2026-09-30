@@ -783,6 +783,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// (periscope_stream::DENIED).
   static const String _agentDenied = "The computer didn't let this device in";
 
+  /// Why an agent session ends when another device connects in its place
+  /// (periscope_stream::REPLACED).
+  static const String _agentReplaced =
+      'another device connected to the computer';
+
+  /// The agent session dropped and is connecting again by itself, the last
+  /// picture held (a note says so) until pictures come again.
+  bool _resuming = false;
+
   /// This device's identity for Periscope's agent, made once and kept with
   /// the app's secrets: pairing lasts as long as it does.
   Future<String> _agentIdentity() async {
@@ -1413,6 +1422,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           });
           return;
         }
+        // Another device took over: said, and not connected again, which
+        // would take it back.
+        if (reason == _agentReplaced) {
+          setState(() {
+            _resuming = false;
+            _hasFrame = false;
+            _ended = true;
+            _status = context.l10n.agentReplaced(_host.label);
+            _technical = null;
+          });
+          return;
+        }
+        if (_resuming) setState(() => _resuming = false);
         _clipPoll?.cancel();
         _clipPoll = null;
         // Ended on purpose over there (someone disconnected this session on
@@ -1502,6 +1524,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.hide();
       case rust.BridgeEvent_AgentFilesCopied(:final files):
         unawaited(_agentCopiedThere(files));
+      case rust.BridgeEvent_AgentReconnecting():
+        setState(() => _resuming = true);
       case final rust.BridgeEvent_AgentQuality q:
         final was = _quality;
         setState(() => _quality = q);
@@ -1514,6 +1538,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final width,
         :final height,
       ):
+        // Pictures again: back.
+        if (_resuming) setState(() => _resuming = false);
         _stats.add(
           SessionStats(
             fps: fps,
@@ -3394,6 +3420,47 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   },
                                   borderRadius: BorderRadius.circular(3),
                                 ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Connecting again in place: the last picture stays, and a
+                  // note says why it isn't moving.
+                  if (_resuming && stage == SessionStage.live)
+                    Positioned(
+                      top: top + Tk.s5,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(Tk.radiusLg),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Tk.s4,
+                                vertical: Tk.s2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  const SizedBox.square(
+                                    dimension: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: Tk.s2),
+                                  Text(
+                                    context.l10n.sessionStageReconnecting,
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

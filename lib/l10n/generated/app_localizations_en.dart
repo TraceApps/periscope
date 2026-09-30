@@ -3914,6 +3914,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentAuthDenied => 'The computer didn\'t let this device in.';
 
   @override
+  String agentReplaced(String host) {
+    return 'Another device connected to $host.';
+  }
+
+  @override
   String get sessionViewOnlyOn =>
       'View only: your mouse, keyboard and clipboard stay on this device.';
 

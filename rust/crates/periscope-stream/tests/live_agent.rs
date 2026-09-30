@@ -119,7 +119,9 @@ fn connects_to_a_running_agent() {
                 std::thread::sleep(std::time::Duration::from_millis(1500));
             }
         } else {
-            std::thread::sleep(std::time::Duration::from_secs(6));
+            // SECS=n for a longer session (6 s otherwise).
+            let secs = std::env::var("SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+            std::thread::sleep(std::time::Duration::from_secs(secs));
         }
         drop(tx);
     });

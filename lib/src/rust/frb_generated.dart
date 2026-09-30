@@ -2580,10 +2580,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: dco_decode_String(raw[9]),
         );
       case 28:
+        return BridgeEvent_AgentReconnecting();
+      case 29:
         return BridgeEvent_AgentFilesCopied(
           files: dco_decode_list_agent_copied_file(raw[1]),
         );
-      case 29:
+      case 30:
         return BridgeEvent_AgentAbout(
           osId: dco_decode_opt_String(raw[1]),
           osName: dco_decode_opt_String(raw[2]),
@@ -3165,9 +3167,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: var_path,
         );
       case 28:
+        return BridgeEvent_AgentReconnecting();
+      case 29:
         var var_files = sse_decode_list_agent_copied_file(deserializer);
         return BridgeEvent_AgentFilesCopied(files: var_files);
-      case 29:
+      case 30:
         var var_osId = sse_decode_opt_String(deserializer);
         var var_osName = sse_decode_opt_String(deserializer);
         var var_osVersion = sse_decode_opt_String(deserializer);
@@ -3889,8 +3893,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_u_32(fullFps, serializer);
         sse_encode_opt_box_autoadd_u_32(side, serializer);
         sse_encode_String(path, serializer);
-      case BridgeEvent_AgentFilesCopied(files: final files):
+      case BridgeEvent_AgentReconnecting():
         sse_encode_i_32(28, serializer);
+      case BridgeEvent_AgentFilesCopied(files: final files):
+        sse_encode_i_32(29, serializer);
         sse_encode_list_agent_copied_file(files, serializer);
       case BridgeEvent_AgentAbout(
         osId: final osId,
@@ -3905,7 +3911,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         encoder: final encoder,
         files: final files,
       ):
-        sse_encode_i_32(29, serializer);
+        sse_encode_i_32(30, serializer);
         sse_encode_opt_String(osId, serializer);
         sse_encode_opt_String(osName, serializer);
         sse_encode_opt_String(osVersion, serializer);

@@ -62,6 +62,9 @@ pub enum StreamUpdate {
     About(wire::About),
     /// How the connection is doing, and what the picture gives up for it.
     Quality(wire::Quality),
+    /// It dropped (another network, say) and is connecting again in
+    /// place, the last picture held; pictures coming again say it's back.
+    Reconnecting,
     /// Files copied on the computer.
     FilesCopied(Vec<files::Copied>),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
@@ -186,7 +189,63 @@ pub fn run_session(
     me: Me,
 ) {
     on_update(StreamUpdate::Connecting);
-    let result = session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode, &me);
+    let mut asked = Asked {
+        display_rate: 60,
+        display_size: None,
+        paused: false,
+        sound_on: config.play_audio,
+        monitor: None,
+    };
+    // Since when it's been connecting again in place, after a drop.
+    let mut again: Option<Instant> = None;
+    let result = loop {
+        let mut live = false;
+        let mut update = |u: StreamUpdate| {
+            // Showing pictures: connected, and the tries at connecting again
+            // start over.
+            if matches!(u, StreamUpdate::Stats { .. }) {
+                live = true;
+            }
+            on_update(u);
+        };
+        let result = session(
+            config,
+            sink.clone(),
+            &mut update,
+            &mut input,
+            &mut control,
+            hardware_decode,
+            &me,
+            &mut asked,
+        );
+        if live {
+            again = None;
+        }
+        // Moved to another network, or the connection dropped once it was
+        // up: connected again at once, in place, the last picture held and
+        // what was asked of it (the monitor, sound) carried over, for as
+        // long as a new network takes to come up. Not when the app ended
+        // it, the computer said no, or it never got going.
+        let dropped = match &result {
+            Ok(Some(reason)) => {
+                reason == NETWORK_CHANGED || (reason == WENT_AWAY && (live || again.is_some()))
+            }
+            Ok(None) => false,
+            Err(e) => {
+                let e = format!("{e:#}");
+                (live || again.is_some()) && !e.contains("certificate") && !e.contains("refused")
+            }
+        };
+        let within = again.get_or_insert_with(Instant::now).elapsed() < RECONNECT_FOR;
+        if !dropped || !within || control.is_closed() {
+            break result;
+        }
+        if let Some(link) = &me.files {
+            link.interrupted();
+        }
+        on_update(StreamUpdate::Reconnecting);
+        std::thread::sleep(Duration::from_millis(if live { 200 } else { 1000 }));
+    };
     if let Some(link) = &me.files {
         link.closed();
     }
@@ -194,6 +253,31 @@ pub fn run_session(
         Ok(reason) => on_update(StreamUpdate::Disconnected(reason)),
         Err(e) => on_update(StreamUpdate::Error(format!("{e:#}"))),
     }
+}
+
+const NETWORK_CHANGED: &str = "the network changed";
+const WENT_AWAY: &str = "the agent went away";
+
+/// How long the agent may say nothing before the connection is taken to be
+/// gone (it reports every two seconds).
+const SILENT_FOR: Duration = Duration::from_millis(3500);
+
+/// Why a session ends when another device connected in its place.
+pub const REPLACED: &str = "another device connected to the computer";
+
+/// How long a dropped session tries to connect again in place before it
+/// says it's over.
+const RECONNECT_FOR: Duration = Duration::from_secs(30);
+
+/// What the app asked of a session, carried to the next when it connects
+/// again in place.
+#[derive(Clone, Debug)]
+struct Asked {
+    display_rate: u32,
+    display_size: Option<(u32, u32)>,
+    paused: bool,
+    sound_on: bool,
+    monitor: Option<Option<u16>>,
 }
 
 fn session(
@@ -204,6 +288,7 @@ fn session(
     control: &mut UnboundedReceiver<Control>,
     hardware_decode: bool,
     me: &Me,
+    carried: &mut Asked,
 ) -> Result<Option<String>> {
     let agent = (config.host.as_str(), config.port)
         .to_socket_addrs()
@@ -229,7 +314,7 @@ fn session(
     // Sound is always offered, so it can be turned on mid-session; while it's
     // off the agent is told, and sends none.
     let sound = Some(api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None));
-    let mut sound_on = config.play_audio;
+    let mut sound_on = carried.sound_on;
     api.add_channel("input".to_owned());
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
@@ -309,6 +394,11 @@ fn session(
     // The agent's size, for a replacement decoder.
     let mut screen: Option<(u32, u32)> = None;
     let mut channel: Option<ChannelId> = None;
+    // When the agent was last heard on the input channel; it reports every
+    // couple of seconds once it's one that does (`q`), so a silence says the
+    // connection is gone, sooner than ICE does.
+    let mut last_heard = Instant::now();
+    let mut beats = false;
     let mut files_channel: Option<ChannelId> = None;
     // A message for the files channel it had no room for yet.
     let mut files_held: Option<(bool, Vec<u8>)> = None;
@@ -336,13 +426,14 @@ fn session(
     // until the app says), and the most this decoder has kept up with,
     // found by stepping down when it falls behind two seconds running and
     // back up after ten good ones.
-    let mut display_rate = 60u32;
-    let mut display_size: Option<(u32, u32)> = None;
+    let mut display_rate = carried.display_rate;
+    let mut display_size: Option<(u32, u32)> = carried.display_size;
     let mut told_size: Option<(u32, u32)> = None;
     let mut decode_cap: Option<u32> = None;
     let (mut struggling, mut steady) = (0u32, 0u32);
     let mut told_rate: Option<u32> = None;
-    let mut paused = false;
+    let mut paused = carried.paused;
+    let mut monitor = carried.monitor;
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -351,6 +442,7 @@ fn session(
     let mut last_snapshot = Instant::now();
 
     loop {
+        *carried = Asked { display_rate, display_size, paused, sound_on, monitor };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
         }
@@ -386,6 +478,12 @@ fn session(
                     if paused && let Some(mut ch) = peer.rtc.channel(id) {
                         let _ = ch.write(false, b"p 1");
                     }
+                    // The monitor chosen before connecting again.
+                    if let Some(n) = monitor
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        let _ = ch.write(false, format!("o {}", n.map_or(-1, i32::from)).as_bytes());
+                    }
                 }
                 Event::ChannelData(d) if d.binary => {
                     if let Some(cursor) = wire::parse_cursor(&d.data) {
@@ -414,6 +512,10 @@ fn session(
                         }
                     }
                 }
+                Event::ChannelData(d) if Some(d.id) == channel && {
+                    last_heard = Instant::now();
+                    false
+                } => {}
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for msg in text.lines().filter_map(wire::parse_agent) {
@@ -426,7 +528,19 @@ fn session(
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
                             }
-                            wire::AgentMessage::Quality(q) => on_update(StreamUpdate::Quality(q)),
+                            wire::AgentMessage::Quality(q) => {
+                                beats = true;
+                                on_update(StreamUpdate::Quality(q));
+                            }
+                            // Another device took over: over, and not to be
+                            // connected again in place.
+                            wire::AgentMessage::Ended(why) => {
+                                return Ok(Some(if why == "replaced" {
+                                    REPLACED.to_owned()
+                                } else {
+                                    format!("the computer ended the session: {why}")
+                                }));
+                            }
                             wire::AgentMessage::About(about) => {
                                 // Files go on a channel of their own, so they
                                 // never hold up input: opened now, once the
@@ -520,7 +634,7 @@ fn session(
                     }
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                    return Ok(Some("the agent went away".to_owned()));
+                    return Ok(Some(WENT_AWAY.to_owned()));
                 }
                 _ => {}
             }
@@ -569,7 +683,10 @@ fn session(
             // out. Ended now, for the app to connect again at once, rather
             // than left frozen until the link times out.
             if route_ip(agent).is_ok_and(|ip| ip.to_string() != local_ip) {
-                return Ok(Some("the network changed".to_owned()));
+                return Ok(Some(NETWORK_CHANGED.to_owned()));
+            }
+            if beats && last_heard.elapsed() > SILENT_FOR {
+                return Ok(Some(WENT_AWAY.to_owned()));
             }
             let secs = since.elapsed().as_secs_f32();
             let (frames, decode_time, hardware) = shared.take_stats();
@@ -663,7 +780,10 @@ fn session(
                     continue;
                 }
                 Control::Trust(_) | Control::Answer(_) => continue,
-                Control::ShowMonitor(n) => format!("o {}", n.map_or(-1, i32::from)),
+                Control::ShowMonitor(n) => {
+                    monitor = Some(n);
+                    format!("o {}", n.map_or(-1, i32::from))
+                }
                 Control::DisplayRate(rate) => {
                     display_rate = rate.clamp(1, 1000);
                     continue;

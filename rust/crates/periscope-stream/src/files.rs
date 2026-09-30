@@ -133,6 +133,18 @@ impl FilesLink {
         None
     }
 
+    /// The connection dropped and is being made again: whatever was under
+    /// way fails, and new requests wait for the new one.
+    pub fn interrupted(&self) {
+        let mut w = self.waiting.lock().unwrap();
+        w.answers.clear();
+        for (_, r) in w.reads.drain() {
+            let _ = r.send(Piece::Failed("the connection dropped".into()));
+        }
+        // Messages queued for the old connection go nowhere now.
+        while self.next_out().is_some() {}
+    }
+
     /// The session is over: whoever waits is told.
     pub fn closed(&self) {
         self.closed.store(true, Ordering::Relaxed);
