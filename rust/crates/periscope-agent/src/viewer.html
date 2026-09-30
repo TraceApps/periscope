@@ -1857,7 +1857,12 @@ async function open(ready) {
       return;
     }
     for (const line of e.data.split('\n')) {
-      if (line.startsWith('h ')) {
+      // The picture's size, whenever it changes: checked against what's shown.
+      if (line.startsWith('s ')) {
+        const [w, h] = line.slice(2).split(' ').map(Number);
+        c.expected = { w, h, at: Date.now(), refreshed: false };
+      }
+      else if (line.startsWith('h ')) {
         hello(line);
         if (line.startsWith('h ok')) ready(c);
       }
@@ -2023,22 +2028,42 @@ function showEnded(why) {
   document.getElementById('ended').hidden = false;
 }
 
-// Pictures arriving but none shown (a phone's decoder can stop after the
-// picture changes size): a fresh connection, and a fresh decoder with it.
-let stalled = 0;
-let lastDecoded = null;
+// A picture that stops being shown while the computer sends it: some
+// phones' decoders stop when it changes size (one monitor after all of
+// them, say), or hang outright. Frames that arrive but aren't decoded, or a
+// size the agent said that the video never takes on: the video attached
+// again, then if that's not enough, a fresh connection (and decoder).
+let lastCounts = null;
+let stuck = 0;
 setInterval(async () => {
   const c = conn;
   if (!c || reconnecting || document.hidden || c.pc.connectionState !== 'connected') return;
   let now = null;
   (await c.pc.getStats()).forEach(s => {
-    if (s.type === 'inbound-rtp' && s.kind === 'video') now = { decoded: s.framesDecoded || 0, bytes: s.bytesReceived || 0 };
+    if (s.type === 'inbound-rtp' && s.kind === 'video') now = { received: s.framesReceived || 0, decoded: s.framesDecoded || 0 };
   });
-  const was = lastDecoded;
-  lastDecoded = now;
+  const was = lastCounts;
+  lastCounts = now;
   if (!now || !was || conn !== c) return;
-  stalled = now.decoded === was.decoded && now.bytes - was.bytes > 60000 ? stalled + 1 : 0;
-  if (stalled >= 3) { stalled = 0; reconnect({ quiet: true }); }
+  const hung = now.received > was.received && now.decoded === was.decoded;
+  const e = c.expected;
+  const wrongSize = e && Date.now() - e.at > 1500 && video.videoWidth > 0 &&
+    (Math.abs(video.videoWidth - e.w) > 16 || Math.abs(video.videoHeight - e.h) > 16);
+  if (wrongSize && !e.refreshed) {
+    e.refreshed = true;
+    e.at = Date.now() + 500 - 1500;
+    video.srcObject = c.media;
+    video.play().catch(() => {});
+    return;
+  }
+  // A wrong size already had its second chance; frames not decoded get two
+  // seconds (a keyframe asked for after a loss comes well within that).
+  stuck = hung || wrongSize ? stuck + 1 : 0;
+  if (wrongSize || stuck >= 2) {
+    stuck = 0;
+    lastCounts = null;
+    reconnect({ quiet: true });
+  }
 }, 1000);
 
 // The numbers, once a second, for Performance.
