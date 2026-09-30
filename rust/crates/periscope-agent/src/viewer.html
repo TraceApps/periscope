@@ -651,7 +651,9 @@ async function sessionInfo(pc) {
 }
 
 async function connect() {
-  const pc = new RTCPeerConnection({ certificates: [await identity()] });
+  // Through a server, its public address services, to connect straight
+  // across the internet where the routers allow it.
+  const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
   // Mouse, touch and keys go back on this, in order.
   const dc = pc.createDataChannel('input', { ordered: true });
   dc.binaryType = 'arraybuffer';

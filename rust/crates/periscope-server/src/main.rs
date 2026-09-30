@@ -20,6 +20,9 @@
 //!   "relay.example.com" or with its port, when it isn't where the web
 //!   interface is (behind a proxy or a tunnel that doesn't pass UDP); or
 //!   "off", with no UDP port forwarded to it;
+//! * PERISCOPE_STUN: the public address services the two ends of a
+//!   connection ask (comma-separated "host:port"), for connecting straight
+//!   across the internet; "off" for none (Cloudflare's and Google's);
 //! * PERISCOPE_RELAY_ONLY=1: for testing, every connection is relayed.
 
 mod activity;
@@ -64,6 +67,8 @@ pub struct App {
     pub relay: Option<Arc<relay::Relay>>,
     pub relay_address: Option<String>,
     pub relay_only: bool,
+    /// Public address services for connections (PERISCOPE_STUN).
+    pub stun: Vec<String>,
     /// The agent builds' checksums (deploy.rs).
     pub builds: deploy::Builds,
     /// Wrong tries at passwords and codes, by address (guard.rs).
@@ -99,6 +104,11 @@ async fn main() -> Result<()> {
         relay: relay.clone(),
         relay_address: env("PERISCOPE_RELAY_ADDRESS"),
         relay_only: env("PERISCOPE_RELAY_ONLY").is_some(),
+        stun: match env("PERISCOPE_STUN") {
+            Some(s) if s.eq_ignore_ascii_case("off") => Vec::new(),
+            Some(s) => s.split(',').map(|x| x.trim().to_owned()).filter(|x| !x.is_empty()).collect(),
+            None => vec!["stun.cloudflare.com:3478".into(), "stun.l.google.com:19302".into()],
+        },
         builds: deploy::Builds::default(),
         limits: guard::Limits::default(),
         setup_code: Mutex::default(),

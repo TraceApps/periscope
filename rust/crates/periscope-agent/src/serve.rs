@@ -143,7 +143,7 @@ fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
             (tiny_http::Method::Post, "/offer") => {
                 let mut sdp = String::new();
                 req.as_reader().read_to_string(&mut sdp)?;
-                match door.open(&sdp, None, None) {
+                match door.open(&sdp, None, None, &[]) {
                     Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
                         eprintln!("viewer refused: {e:#}");
@@ -177,18 +177,27 @@ pub struct Door {
 
 impl Door {
     /// Answers a viewer's [offer]; through the server's relay at [relay]
-    /// (its address and the session's token) when there is one.
+    /// (its address and the session's token) when there is one, and
+    /// reachable straight across the internet too, with this computer's
+    /// public address as public address services [stun] say it.
     pub fn open(
         &self,
         offer: &str,
         vouched: Option<Vouched>,
         relay: Option<(std::net::SocketAddr, &str)>,
+        stun: &[String],
     ) -> Result<String> {
         let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
         let mut peer = Peer::new(&self.ip, Some(&self.identity))?;
         if let Some((addr, token)) = relay {
             peer.relay_through(addr, token)?;
+        }
+        if !stun.is_empty() {
+            match peer.learn_public_address(stun) {
+                Some(public) => eprintln!("public address {public}"),
+                None => eprintln!("no public address learned"),
+            }
         }
         let answer = peer.rtc.sdp_api().accept_offer(offer)?;
         self.viewers

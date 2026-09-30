@@ -14,6 +14,7 @@ mod audio;
 pub mod identity;
 pub mod pairing;
 pub mod peer;
+pub mod stun;
 pub mod wire;
 
 use std::io::{Read, Write};
@@ -199,6 +200,15 @@ fn session(
     drop(route);
 
     let mut peer = peer::Peer::new(&local_ip, me.identity.as_ref())?;
+    // From anywhere: this device's public address too, so the two can
+    // connect straight across the internet where the routers allow it.
+    if me.via_server {
+        let servers: Vec<String> = stun::DEFAULT_SERVERS.iter().map(|s| (*s).to_owned()).collect();
+        match peer.learn_public_address(&servers) {
+            Some(public) => tracing::info!("agent session: public address {public}"),
+            None => tracing::info!("agent session: no public address learned"),
+        }
+    }
     let mut api = peer.rtc.sdp_api();
     let video = api.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
     // Sound is always offered, so it can be turned on mid-session; while it's
@@ -1083,12 +1093,16 @@ impl Pointer {
     }
 }
 
-/// An SDP with its ICE candidates taken out.
+/// An SDP with its local ICE candidates taken out: this device's addresses
+/// on its own networks go, and its public one, when it learned one (for
+/// connecting across the internet, see [peer::Peer::learn_public_address]),
+/// stays.
 fn without_candidates(sdp: &str) -> String {
     sdp.split_inclusive('\n')
         .filter(|line| {
             let line = line.trim_start();
-            !line.starts_with("a=candidate:") && !line.starts_with("a=end-of-candidates")
+            let local = line.starts_with("a=candidate:") && line.contains(" typ host");
+            !local && !line.starts_with("a=end-of-candidates")
         })
         .collect()
 }
@@ -1170,6 +1184,9 @@ mod tests {
     fn an_offer_goes_without_its_candidates() {
         let sdp = "v=0\r\na=ice-ufrag:x\r\na=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=end-of-candidates\r\na=mid:0\r\n";
         assert_eq!(without_candidates(sdp), "v=0\r\na=ice-ufrag:x\r\na=mid:0\r\n");
+        // A public address stays.
+        let sdp = "a=candidate:1 1 udp 1 192.0.2.109 5000 typ host\r\na=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.0.2.109 rport 5000\r\n";
+        assert_eq!(without_candidates(sdp), "a=candidate:2 1 udp 1 203.0.113.7 40000 typ srflx raddr 192.0.2.109 rport 5000\r\n");
     }
 
     #[test]

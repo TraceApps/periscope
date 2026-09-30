@@ -193,8 +193,13 @@ fn handle(
                 // Someone being helped always says who comes in.
                 ask: help || m["ask"].as_bool().unwrap_or(true),
             };
+            // Which public address services to ask (the server's choice).
+            let stun: Vec<String> = m["stun"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default();
             eprintln!("{by} connecting through the server");
-            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay) {
+            Some(match door.open(m["offer"].as_str()?, Some(vouched), relay, &stun) {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
             })

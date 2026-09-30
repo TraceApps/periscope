@@ -71,6 +71,22 @@ impl Peer {
         })
     }
 
+    /// Reachable from across the internet too, where the routers between
+    /// allow it: the address this end's socket has there, asked of public
+    /// address [servers] (see [crate::stun]), offered to the other end
+    /// beside its own. Returns it; None when it couldn't be learned, or is
+    /// no different (no router between).
+    pub fn learn_public_address(&mut self, servers: &[String]) -> Option<SocketAddr> {
+        let base = self.socket.local_addr().ok()?;
+        let public = crate::stun::public_address(&self.socket, servers)?;
+        if public == base {
+            return None;
+        }
+        let candidate = Candidate::server_reflexive(public, base, "udp").ok()?;
+        self.rtc.add_local_candidate(candidate)?;
+        Some(public)
+    }
+
     /// Reached through a Periscope Server's relay at [addr] as well: it
     /// learns this end's address (as the internet sees it) from a hello
     /// carrying the session's [token], sent now and every few seconds

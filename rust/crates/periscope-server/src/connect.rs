@@ -132,6 +132,8 @@ pub async fn connect(
         "ask": access == "ask",
         "relay": addr.map(|a| a.to_string()),
         "token": token,
+        // Relay-only testing keeps the agent from going direct.
+        "stun": if app.relay_only { Vec::new() } else { app.stun.clone() },
     });
     let _ = agent.send(message.to_string());
     let answer = tokio::time::timeout(ANSWER_WITHIN, rx).await;
@@ -175,7 +177,13 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
         return Redirect::to("/devices").into_response();
     };
     // Safe inside a <script>: JSON, with "</" kept from closing it.
-    let config = json!({ "offer": format!("/api/devices/{id}/connect"), "name": name })
+    // The browser asks the same public address services, to go direct.
+    let ice: Vec<String> = if app.relay_only { Vec::new() } else { app.stun.iter().map(|s| format!("stun:{s}")).collect() };
+    let config = json!({
+        "offer": format!("/api/devices/{id}/connect"),
+        "name": name,
+        "iceServers": if ice.is_empty() { json!([]) } else { json!([{ "urls": ice }]) },
+    })
         .to_string()
         .replace("</", "<\\/");
     // The page's own scripts run, by a nonce; nothing else would.
