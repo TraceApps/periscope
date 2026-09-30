@@ -208,7 +208,8 @@ pub async fn reset_link(
 }
 
 /// An invite or reset link, as its page shows it (anyone with the link).
-pub async fn link_info(State(app): State<Arc<App>>, Path(t): Path<String>) -> ApiResult<Json<Value>> {
+pub async fn link_info(State(app): State<Arc<App>>, ip: ClientIp, Path(t): Path<String>) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::Code)?;
     let db = app.db.lock().unwrap();
     let found: Option<(String, Option<String>, Option<String>, String, i64, Option<i64>)> = db
         .query_row(
@@ -219,6 +220,7 @@ pub async fn link_info(State(app): State<Arc<App>>, Path(t): Path<String>) -> Ap
         )
         .optional()?;
     let Some((kind, role, person, by, expires, used)) = found else {
+        app.limits.failed(&ip, crate::guard::Guess::Code);
         return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
     };
     Ok(Json(json!({
@@ -249,6 +251,7 @@ pub async fn accept(
     Path(t): Path<String>,
     Json(a): Json<Accept>,
 ) -> ApiResult<Response> {
+    app.limits.check(&ip, crate::guard::Guess::Code)?;
     let id = {
         let db = app.db.lock().unwrap();
         let tx = db.unchecked_transaction()?;
@@ -260,6 +263,7 @@ pub async fn accept(
             )
             .optional()?;
         let Some((kind, role, person, expires, used)) = found else {
+            app.limits.failed(&ip, crate::guard::Guess::Code);
             return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
         };
         if used.is_some() {
@@ -432,7 +436,7 @@ pub async fn change_password(
     let here = cookie_token(&headers).unwrap_or_default();
     let ended = db.execute(
         "DELETE FROM sessions WHERE user_id = ?1 AND token != ?2",
-        params![user.id, here],
+        params![user.id, crate::auth::stored(&here)],
     )?;
     activity::record(&db, Actor::User(&user), "password_changed", None, json!({}), &ip);
     Ok(Json(json!({ "ok": true, "signed_out": ended })))

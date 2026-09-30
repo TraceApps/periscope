@@ -169,12 +169,21 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
     let config = json!({ "offer": format!("/api/devices/{id}/connect"), "name": name })
         .to_string()
         .replace("</", "<\\/");
-    let page = VIEWER.replacen(
-        "<head>",
-        &format!("<head>\n<script>window.PERISCOPE = {config};</script>"),
-        1,
+    // The page's own scripts run, by a nonce; nothing else would.
+    let nonce = crate::auth::token(16);
+    let page = VIEWER
+        .replacen("<head>", &format!("<head>\n<script>window.PERISCOPE = {config};</script>"), 1)
+        .replace("<script>", &format!("<script nonce=\"{nonce}\">"));
+    let policy = format!(
+        "default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; \
+         object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     );
-    ([(header::CACHE_CONTROL, "no-store")], Html(page)).into_response()
+    (
+        [(header::CACHE_CONTROL, "no-store".to_owned()), (header::CONTENT_SECURITY_POLICY, policy)],
+        Html(page),
+    )
+        .into_response()
 }
 
 #[cfg(test)]

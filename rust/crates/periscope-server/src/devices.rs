@@ -146,7 +146,8 @@ pub async fn link_status(
 }
 
 /// What the install page shows about its link (anyone with the link).
-pub async fn link_info(State(app): State<Arc<App>>, Path(token): Path<String>) -> ApiResult<Json<Value>> {
+pub async fn link_info(State(app): State<Arc<App>>, ip: ClientIp, Path(token): Path<String>) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::Code)?;
     let found: Option<(String, i64, Option<i64>, bool)> = app
         .db
         .lock()
@@ -182,6 +183,7 @@ pub async fn link_info(State(app): State<Arc<App>>, Path(token): Path<String>) -
         )
         .optional()?;
     let Some((inviter, expires, max_uses, uses, revoked)) = key else {
+        app.limits.failed(&ip, crate::guard::Guess::Code);
         return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
     };
     Ok(Json(json!({
@@ -206,6 +208,7 @@ pub struct Enroll {
 /// An agent joining with a link: the computer is added, and gets the
 /// secret it signs in with from now on.
 pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enroll>) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::Code)?;
     let secret = token(32);
     let name = e.name.trim().chars().take(80).collect::<String>();
     if name.is_empty() || e.fingerprint.len() < 32 {
@@ -242,6 +245,7 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
                 )
                 .optional()?;
             let Some((owner, group, access, key_name, expires, max_uses, uses, revoked)) = key else {
+                app.limits.failed(&ip, crate::guard::Guess::Code);
                 return Err(ApiError::new(StatusCode::NOT_FOUND, "This link isn't one this server made."));
             };
             if revoked.is_some() {

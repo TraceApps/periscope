@@ -5,6 +5,7 @@
   import AuthCard from './AuthCard.svelte';
 
   let { onDone } = $props();
+  let code = $state('');
   let name = $state('');
   let username = $state('');
   let password = $state('');
@@ -21,7 +22,7 @@
     }
     busy = true;
     try {
-      await api('POST', '/setup', { name, username, password });
+      await api('POST', '/setup', { code, name, username, password });
       onDone();
     } catch (err) {
       error = err.message;
@@ -33,6 +34,11 @@
 
 <AuthCard title="Set Up Your Server" lead="You're the first one here, so this account runs the server: people, devices and settings.">
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
+    <div class="field">
+      <label for="code">Setup Code</label>
+      <input id="code" bind:value={code} autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <span class="hint">It's in the server's log, so only whoever runs the server can set it up: <code>docker logs periscope</code>.</span>
+    </div>
     <div class="field">
       <label for="name">Your Name</label>
       <input id="name" bind:value={name} autocomplete="name" required>
@@ -54,3 +60,8 @@
     <button class="button primary" disabled={busy}>Create Account</button>
   </form>
 </AuthCard>
+
+<style>
+  .hint { font-size: 13px; color: var(--text-3); }
+  code { font-family: var(--mono); font-size: 12.5px; }
+</style>

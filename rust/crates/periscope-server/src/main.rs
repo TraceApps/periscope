@@ -27,6 +27,7 @@ mod connect;
 mod db;
 mod deploy;
 mod devices;
+mod guard;
 mod people;
 mod relay;
 mod settings;
@@ -63,6 +64,11 @@ pub struct App {
     pub relay_only: bool,
     /// The agent builds' checksums (deploy.rs).
     pub builds: deploy::Builds,
+    /// Wrong tries at passwords and codes, by address (guard.rs).
+    pub limits: guard::Limits,
+    /// Until there's an admin, the code that makes one: in the server's
+    /// log, so only whoever runs the server can (auth::setup).
+    pub setup_code: Mutex<Option<String>>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -92,7 +98,15 @@ async fn main() -> Result<()> {
         relay_address: env("PERISCOPE_RELAY_ADDRESS"),
         relay_only: env("PERISCOPE_RELAY_ONLY").is_some(),
         builds: deploy::Builds::default(),
+        limits: guard::Limits::default(),
+        setup_code: Mutex::default(),
     });
+    let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+    if users == 0 {
+        let code = devices::readable_token(3);
+        println!("First run: open the server in a browser and set it up with the code {code}");
+        *app.setup_code.lock().unwrap() = Some(code);
+    }
 
     let api = Router::new()
         .route("/setup", get(auth::setup_needed).post(auth::setup))
@@ -130,6 +144,7 @@ async fn main() -> Result<()> {
         .route("/connect/{id}", get(connect::page))
         .route("/help/{token}/run.sh", get(devices::help_script))
         .fallback(web::serve)
+        .layer(axum::middleware::from_fn_with_state(app.clone(), guard::layer))
         .with_state(app.clone());
     activity::start_pruning(app.clone());
     devices::start_help_sweep(app);

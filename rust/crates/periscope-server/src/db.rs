@@ -95,6 +95,9 @@ const STEPS: &[&str] = &[
     // its agent is.
     "ALTER TABLE join_links ADD COLUMN help INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE devices ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;",
+    // 8: sessions kept as their tokens' hashes (auth.rs), so a copy of the
+    // database signs nobody in; the ones kept as they were end.
+    "DELETE FROM sessions;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

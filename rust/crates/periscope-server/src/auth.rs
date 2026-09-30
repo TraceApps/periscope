@@ -23,6 +23,7 @@ use serde_json::json;
 
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
+use crate::guard::Guess;
 
 const COOKIE: &str = "periscope_session";
 /// How long a sign-in lasts without being used.
@@ -92,6 +93,12 @@ pub(crate) fn hash(password: &str) -> anyhow::Result<String> {
         .to_string())
 }
 
+/// A hash to check against when there's no such user.
+fn dummy_hash() -> &'static str {
+    static HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HASH.get_or_init(|| hash("no such user, no such password").unwrap_or_default())
+}
+
 pub(crate) fn matches(password: &str, stored: &str) -> bool {
     PasswordHash::new(stored)
         .map(|h| argon2::Argon2::default().verify_password(password.as_bytes(), &h).is_ok())
@@ -124,12 +131,18 @@ pub(crate) fn cookie_token(headers: &HeaderMap) -> Option<String> {
         .find_map(|c| c.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_owned))
 }
 
+/// How a session is kept: its token's hash, so the database alone signs
+/// nobody in.
+pub(crate) fn stored(token: &str) -> String {
+    crate::devices::secret_hash(token)
+}
+
 /// A new session for [user]: its token.
 pub(crate) fn start_session(app: &App, user: i64) -> anyhow::Result<String> {
     let token = token(32);
     app.db.lock().unwrap().execute(
         "INSERT INTO sessions (token, user_id, expires) VALUES (?1, ?2, ?3)",
-        params![token, user, now() + SESSION_DAYS * 86_400],
+        params![stored(&token), user, now() + SESSION_DAYS * 86_400],
     )?;
     Ok(token)
 }
@@ -139,7 +152,7 @@ impl FromRequestParts<Arc<App>> for User {
 
     async fn from_request_parts(parts: &mut Parts, app: &Arc<App>) -> Result<Self, Self::Rejection> {
         let signed_out = || ApiError::new(StatusCode::UNAUTHORIZED, "Sign in first.");
-        let token = cookie_token(&parts.headers).ok_or_else(signed_out)?;
+        let token = stored(&cookie_token(&parts.headers).ok_or_else(signed_out)?);
         let db = app.db.lock().unwrap();
         let user = db
             .query_row(
@@ -180,6 +193,9 @@ pub struct Setup {
     name: String,
     username: String,
     password: String,
+    /// The code in the server's log (see App::setup_code).
+    #[serde(default)]
+    code: String,
 }
 
 pub(crate) fn check_new(name: &str, username: &str, password: &str) -> ApiResult<()> {
@@ -211,6 +227,18 @@ pub(crate) fn check_password(password: &str) -> ApiResult<()> {
 
 /// The first account, an admin; refused once there is one.
 pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setup>) -> ApiResult<Response> {
+    app.limits.check(&ip, Guess::Code)?;
+    {
+        let code = app.setup_code.lock().unwrap();
+        let typed = s.code.trim().to_uppercase();
+        if code.as_deref().is_some_and(|c| c != typed) {
+            app.limits.failed(&ip, Guess::Code);
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "That setup code isn't right. It's in the server's log.",
+            ));
+        }
+    }
     check_new(&s.name, &s.username, &s.password)?;
     let password = hash(&s.password)?;
     let id = {
@@ -227,6 +255,8 @@ pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setu
         activity::record(&db, Actor::Named(id, s.name.trim()), "setup", None, json!({}), &ip);
         id
     };
+    // Set up: the code is done with.
+    *app.setup_code.lock().unwrap() = None;
     let token = start_session(&app, id)?;
     let cookie = session_cookie(&app, &token, SESSION_DAYS * 86_400);
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
@@ -250,6 +280,7 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             .get(&key)
             .is_some_and(|(n, at)| *n >= TRIES && at.elapsed() < Duration::from_secs(60))
     };
+    app.limits.check(&ip, Guess::SignIn)?;
     if held {
         return Err(ApiError::new(
             StatusCode::TOO_MANY_REQUESTS,
@@ -266,8 +297,17 @@ pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Logi
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    let ok = found.as_ref().is_some_and(|(_, stored, _)| matches(&l.password, stored));
+    // As long without the username as with it: how long an answer takes
+    // says nothing about who has an account.
+    let ok = match &found {
+        Some((_, hashed, _)) => matches(&l.password, hashed),
+        None => {
+            let _ = matches(&l.password, dummy_hash());
+            false
+        }
+    };
     let Some((id, _, name)) = found.filter(|_| ok) else {
+        app.limits.failed(&ip, Guess::SignIn);
         activity::record(
             &app.db.lock().unwrap(),
             Actor::Nobody,
@@ -317,7 +357,7 @@ pub async fn logout(
         app.db
             .lock()
             .unwrap()
-            .execute("DELETE FROM sessions WHERE token = ?1", params![token])?;
+            .execute("DELETE FROM sessions WHERE token = ?1", params![stored(&token)])?;
     }
     Ok(([(header::SET_COOKIE, session_cookie(&app, "", 0))], Json(json!({ "ok": true }))).into_response())
 }
