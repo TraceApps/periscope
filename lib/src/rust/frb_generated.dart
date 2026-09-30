@@ -2554,6 +2554,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 26:
         return BridgeEvent_AgentOffer(sdp: dco_decode_String(raw[1]));
       case 27:
+        return BridgeEvent_AgentQuality(
+          level: dco_decode_String(raw[1]),
+          rttMs: dco_decode_opt_box_autoadd_u_32(raw[2]),
+          loss: dco_decode_u_32(raw[3]),
+          kbps: dco_decode_u_32(raw[4]),
+          fullKbps: dco_decode_u_32(raw[5]),
+          fps: dco_decode_u_32(raw[6]),
+          fullFps: dco_decode_u_32(raw[7]),
+          side: dco_decode_opt_box_autoadd_u_32(raw[8]),
+          path: dco_decode_String(raw[9]),
+        );
+      case 28:
         return BridgeEvent_AgentAbout(
           osId: dco_decode_opt_String(raw[1]),
           osName: dco_decode_opt_String(raw[2]),
@@ -3093,6 +3105,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_sdp = sse_decode_String(deserializer);
         return BridgeEvent_AgentOffer(sdp: var_sdp);
       case 27:
+        var var_level = sse_decode_String(deserializer);
+        var var_rttMs = sse_decode_opt_box_autoadd_u_32(deserializer);
+        var var_loss = sse_decode_u_32(deserializer);
+        var var_kbps = sse_decode_u_32(deserializer);
+        var var_fullKbps = sse_decode_u_32(deserializer);
+        var var_fps = sse_decode_u_32(deserializer);
+        var var_fullFps = sse_decode_u_32(deserializer);
+        var var_side = sse_decode_opt_box_autoadd_u_32(deserializer);
+        var var_path = sse_decode_String(deserializer);
+        return BridgeEvent_AgentQuality(
+          level: var_level,
+          rttMs: var_rttMs,
+          loss: var_loss,
+          kbps: var_kbps,
+          fullKbps: var_fullKbps,
+          fps: var_fps,
+          fullFps: var_fullFps,
+          side: var_side,
+          path: var_path,
+        );
+      case 28:
         var var_osId = sse_decode_opt_String(deserializer);
         var var_osName = sse_decode_opt_String(deserializer);
         var var_osVersion = sse_decode_opt_String(deserializer);
@@ -3767,6 +3800,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_AgentOffer(sdp: final sdp):
         sse_encode_i_32(26, serializer);
         sse_encode_String(sdp, serializer);
+      case BridgeEvent_AgentQuality(
+        level: final level,
+        rttMs: final rttMs,
+        loss: final loss,
+        kbps: final kbps,
+        fullKbps: final fullKbps,
+        fps: final fps,
+        fullFps: final fullFps,
+        side: final side,
+        path: final path,
+      ):
+        sse_encode_i_32(27, serializer);
+        sse_encode_String(level, serializer);
+        sse_encode_opt_box_autoadd_u_32(rttMs, serializer);
+        sse_encode_u_32(loss, serializer);
+        sse_encode_u_32(kbps, serializer);
+        sse_encode_u_32(fullKbps, serializer);
+        sse_encode_u_32(fps, serializer);
+        sse_encode_u_32(fullFps, serializer);
+        sse_encode_opt_box_autoadd_u_32(side, serializer);
+        sse_encode_String(path, serializer);
       case BridgeEvent_AgentAbout(
         osId: final osId,
         osName: final osName,
@@ -3780,7 +3834,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         encoder: final encoder,
         files: final files,
       ):
-        sse_encode_i_32(27, serializer);
+        sse_encode_i_32(28, serializer);
         sse_encode_opt_String(osId, serializer);
         sse_encode_opt_String(osName, serializer);
         sse_encode_opt_String(osVersion, serializer);

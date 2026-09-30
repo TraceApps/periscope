@@ -162,7 +162,7 @@ class StatsOverlay extends StatelessWidget {
                         const SizedBox(width: Tk.s3),
                         cell(
                           l.statsLatency,
-                          rtt == null ? '–' : '$rtt ms',
+                          rtt == null ? '–' : (rtt < 1 ? '<1 ms' : '$rtt ms'),
                           dot: rttColor,
                         ),
                       ],

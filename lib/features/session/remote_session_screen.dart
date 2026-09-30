@@ -302,6 +302,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   String? _agentGpu;
   String? _agentEncoder;
 
+  /// How the connection to the agent is doing, as it last said.
+  rust.BridgeEvent_AgentQuality? _quality;
+
   /// The agent takes files over the session (it says so; one from before
   /// doesn't): Browse Files, Send Files and a drop go there, with no SSH.
   bool _agentFiles = false;
@@ -1490,6 +1493,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.showSystem();
       case rust.BridgeEvent_CursorHidden():
         _remoteCursor.hide();
+      case final rust.BridgeEvent_AgentQuality q:
+        final was = _quality;
+        setState(() => _quality = q);
+        _sayQuality(was, q);
       case rust.BridgeEvent_Stats(
         :final fps,
         :final kbps,
@@ -1502,7 +1509,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           SessionStats(
             fps: fps,
             kbps: kbps,
-            rttMs: rttMs,
+            rttMs: rttMs ?? _quality?.rttMs,
             codec: codec,
             width: width,
             height: height,
@@ -2607,6 +2614,65 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// The level's color: green, amber or red.
+  Color _qualityColor(PsColors c, String level) => switch (level) {
+    'poor' => c.danger,
+    'fair' => c.sleeping,
+    _ => c.reachable,
+  };
+
+  String _qualityLabel(AppLocalizations l, rust.BridgeEvent_AgentQuality q) {
+    final level = switch (q.level) {
+      'poor' => l.sessionConnectionPoor,
+      'fair' => l.sessionConnectionFair,
+      _ => l.sessionConnectionGood,
+    };
+    final rtt = q.rttMs;
+    return rtt == null ? level : '$level · ${_ms(rtt)}';
+  }
+
+  /// Under a millisecond on a local network.
+  static String _ms(int rtt) => rtt < 1 ? '<1 ms' : '$rtt ms';
+
+  String _pathLabel(AppLocalizations l, String path) => switch (path) {
+    'lan' => l.sessionPathLan,
+    'relay' => l.sessionPathRelay,
+    _ => l.sessionPathInternet,
+  };
+
+  /// A word when the picture changes to suit the network, and when it's
+  /// back to all of it, so a softer picture never looks like a fault.
+  void _sayQuality(
+    rust.BridgeEvent_AgentQuality? was,
+    rust.BridgeEvent_AgentQuality now,
+  ) {
+    bool held(rust.BridgeEvent_AgentQuality q) =>
+        q.fps < q.fullFps || q.side != null;
+    final l = context.l10n;
+    String? text;
+    if (held(now) &&
+        (was == null ||
+            !held(was) ||
+            was.fps != now.fps ||
+            was.side != now.side)) {
+      text = now.side == null
+          ? l.sessionSlowNetwork(now.fps)
+          : l.sessionSlowNetworkSmaller(now.fps);
+    } else if (!held(now) && was != null && held(was)) {
+      text = l.sessionFullQuality;
+    }
+    if (text == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   Future<void> _showSessionInfo() async {
     final l = context.l10n;
     final c = PsColors.of(context);
@@ -2625,6 +2691,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       if (_agentDesktop != null) (l.sessionInfoDesktopName, _agentDesktop!),
       if (_agentGpu != null) (l.sessionInfoGraphics, _agentGpu!),
       if (_agentEncoder != null) (l.sessionInfoVideo, _agentEncoder!),
+      if (_quality case final q?) ...<(String, String)>[
+        (l.sessionInfoConnection, _pathLabel(l, q.path)),
+        if (q.rttMs case final rtt?) (l.sessionInfoRoundTrip, _ms(rtt)),
+      ],
       if (jump != null) (l.sessionInfoThrough, jump.label),
       (l.sessionInfoResolution, '${r.width.round()} × ${r.height.round()}'),
       (
@@ -2705,7 +2775,22 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     // A phone's pill has room for five or so; Picture-in-Picture moves to
     // More there (leaving the app does it anyway).
     final narrow = MediaQuery.sizeOf(context).width < 520;
+    final quality = _quality;
     return <Widget>[
+      // How the connection is doing; a tap shows the numbers.
+      if (quality != null)
+        IconButton(
+          tooltip: _qualityLabel(l, quality),
+          icon: Icon(switch (quality.level) {
+            'poor' => Icons.signal_cellular_alt_1_bar,
+            'fair' => Icons.signal_cellular_alt_2_bar,
+            _ => Icons.signal_cellular_alt,
+          }, color: _qualityColor(PsColors.of(context), quality.level)),
+          onPressed: () {
+            final settings = AppScope.of(context).settings;
+            unawaited(settings.setShowStats(!settings.showStats));
+          },
+        ),
       // Always in sight while only watching, and one tap from control.
       if (_viewOnly)
         IconButton(
@@ -3077,10 +3162,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                       ),
                     ),
                   // On a touch screen there is no top edge to reach for, so a
-                  // handle says where the toolbar went.
+                  // handle says where the toolbar went. With an agent it's
+                  // on every screen, in the connection's color.
                   if (stage == SessionStage.live &&
                       !showChrome &&
-                      _isTouchPlatform)
+                      (_isTouchPlatform || _quality != null))
                     Positioned(
                       top: top - Tk.s1,
                       left: 0,
@@ -3101,7 +3187,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                 width: 44,
                                 height: 5,
                                 decoration: BoxDecoration(
-                                  color: c.textPrimary.withValues(alpha: 0.55),
+                                  color: switch (_quality) {
+                                    final q? => _qualityColor(
+                                      c,
+                                      q.level,
+                                    ).withValues(alpha: 0.9),
+                                    null => c.textPrimary.withValues(
+                                      alpha: 0.55,
+                                    ),
+                                  },
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                               ),

@@ -18,6 +18,8 @@ pub struct Peer {
     pub sent: u64,
     pub received: u64,
     relay: Option<Relay>,
+    /// Where the other end's packets last came from.
+    from: Option<SocketAddr>,
 }
 
 /// A Periscope Server relaying for this end (see [Peer::relay_through]).
@@ -80,7 +82,24 @@ impl Peer {
             sent: 0,
             received: 0,
             relay: None,
+            from: None,
         })
+    }
+
+    /// How the other end is reached: "relay" through a Periscope Server,
+    /// "lan" on a private network, or "internet" straight across it.
+    pub fn path(&self) -> &'static str {
+        let Some(from) = self.from else { return "" };
+        if self.relay.as_ref().is_some_and(|r| r.addr == from) {
+            return "relay";
+        }
+        let private = match from.ip() {
+            std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+            std::net::IpAddr::V6(ip) => {
+                ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local()
+            }
+        };
+        if private { "lan" } else { "internet" }
     }
 
     /// Reachable from across the internet too, where the routers between
@@ -163,6 +182,7 @@ impl Peer {
             let input = match self.socket.recv_from(&mut self.buf) {
                 Ok((n, source)) => {
                     self.received += 1;
+                    self.from = Some(source);
                     self.buf.truncate(n);
                     // Anything that isn't WebRTC (a stray datagram) is
                     // dropped, not the end of the connection.
@@ -220,6 +240,7 @@ impl Peer {
                 Ok((n, source)) => {
                     any = true;
                     self.received += 1;
+                    self.from = Some(source);
                     self.buf.truncate(n);
                     let destination = self.socket.local_addr()?;
                     let Ok(contents) = self.buf.as_slice().try_into() else {

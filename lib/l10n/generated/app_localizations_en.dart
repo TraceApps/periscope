@@ -853,6 +853,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionInfoThrough => 'Through';
 
   @override
+  String get sessionInfoConnection => 'Connection';
+
+  @override
+  String get sessionInfoRoundTrip => 'Round Trip';
+
+  @override
+  String get sessionPathLan => 'Direct (local network)';
+
+  @override
+  String get sessionPathInternet => 'Direct (internet)';
+
+  @override
+  String get sessionPathRelay => 'Through the server\'s relay';
+
+  @override
+  String get sessionConnectionGood => 'Connection: Good';
+
+  @override
+  String get sessionConnectionFair => 'Connection: Fair';
+
+  @override
+  String get sessionConnectionPoor => 'Connection: Poor';
+
+  @override
+  String sessionSlowNetwork(int fps) {
+    return 'Slow network: $fps fps';
+  }
+
+  @override
+  String sessionSlowNetworkSmaller(int fps) {
+    return 'Slow network: $fps fps, lower resolution';
+  }
+
+  @override
+  String get sessionFullQuality => 'Full quality again';
+
+  @override
   String get sessionInfoResolution => 'Resolution';
 
   @override

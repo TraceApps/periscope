@@ -254,6 +254,7 @@ impl Viewer {
             files: None,
             files_held: None,
             leftover: Vec::new(),
+            told_quality: None,
         }
     }
 }
@@ -307,6 +308,8 @@ pub(crate) struct Viewer {
     pub(crate) files_held: Option<files::Out>,
     /// Events that came with the one that let it in, still to handle.
     pub(crate) leftover: Vec<Event>,
+    /// How the connection is doing, as last told, and when.
+    pub(crate) told_quality: Option<(input::Quality, Instant)>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -994,6 +997,32 @@ fn stream(
         let q = quality(v, v.aim, bitrate);
         let rate = q.rate;
         tally.rate = rate;
+        // How the connection is doing: whenever the picture changes for it,
+        // and every couple of seconds for the round trip.
+        let full = wanted(bitrate, v.aim);
+        let level = v.adapt.level(q.bitrate, full);
+        let side = Adapt::max_side(q.bitrate);
+        let due = v.told_quality.as_ref().is_none_or(|(was, at)| {
+            at.elapsed() > Duration::from_secs(2) || (was.level.as_str(), was.fps, was.side) != (level, q.rate, side)
+        });
+        if due && let Some(id) = v.channel {
+            let report = input::Quality {
+                level: level.to_owned(),
+                rtt: v.adapt.rtt().map(|d| d.as_millis() as u32),
+                loss: (v.adapt.loss() * 1000.0).round() as u32,
+                kbps: (q.bitrate / 1000) as u32,
+                full_kbps: (full / 1000) as u32,
+                fps: q.rate,
+                full_fps: v.aim,
+                side,
+                path: v.peer.path().to_owned(),
+            };
+            if let Some(mut ch) = v.peer.rtc.channel(id)
+                && ch.write(false, input::quality_message(&report).as_bytes()).is_ok()
+            {
+                v.told_quality = Some((report, Instant::now()));
+            }
+        }
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
         let frame = paced

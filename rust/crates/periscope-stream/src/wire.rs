@@ -268,6 +268,36 @@ pub enum AgentMessage {
     Monitors(Vec<MonitorRect>),
     Hello(Hello),
     About(About),
+    Quality(Quality),
+}
+
+/// How the connection to the viewer is doing, as the agent sees it (its
+/// adapt.rs): sent every couple of seconds, and whenever the picture
+/// changes to suit the network.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Quality {
+    /// "good", "fair" or "poor".
+    pub level: String,
+    /// The round trip in ms, once it's known.
+    pub rtt: Option<u32>,
+    /// Packets lost lately, per thousand.
+    pub loss: u32,
+    /// The bitrate now, and with room for the whole picture (kbit/s).
+    pub kbps: u32,
+    pub full_kbps: u32,
+    /// Frames a second now, and with room for them all.
+    pub fps: u32,
+    pub full_fps: u32,
+    /// The longest side the network allows now, when it's what makes the
+    /// picture smaller.
+    pub side: Option<u32>,
+    /// How the two ends reach each other: "lan", "internet" or "relay".
+    pub path: String,
+}
+
+pub fn quality_message(q: &Quality) -> String {
+    format!("q {}", serde_json::to_string(q).unwrap_or_default())
 }
 
 /// What the agent's computer is (see the agent's about.rs), sent once the
@@ -320,6 +350,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     let mut parts = msg.split_ascii_whitespace();
     match parts.next()? {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
+        "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
         "h" => Some(AgentMessage::Hello(match parts.next()? {
             "ok" => Hello::Ok,
             "ask" => Hello::Ask(
@@ -554,6 +585,22 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(parse_agent(&about_message(&about)), Some(AgentMessage::About(about)));
+    }
+
+    #[test]
+    fn the_connection_report_parses() {
+        let q = Quality {
+            level: "fair".into(),
+            rtt: Some(84),
+            loss: 12,
+            kbps: 2600,
+            full_kbps: 15000,
+            fps: 30,
+            full_fps: 60,
+            side: None,
+            path: "internet".into(),
+        };
+        assert_eq!(parse_agent(&quality_message(&q)), Some(AgentMessage::Quality(q)));
     }
 
     #[test]

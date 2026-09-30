@@ -66,6 +66,10 @@ pub struct Adapt {
     /// The limit before the last step up, and when it was taken.
     stepped_from: Option<(Option<i64>, Instant)>,
     calm_for: Duration,
+    /// The latest round trip, and the share lost lately (smoothed), for
+    /// telling the viewer.
+    rtt: Option<Duration>,
+    loss: f32,
 }
 
 impl Adapt {
@@ -79,6 +83,8 @@ impl Adapt {
             dropped: None,
             stepped_from: None,
             calm_for: CALM_FOR,
+            rtt: None,
+            loss: 0.0,
         }
     }
 
@@ -86,6 +92,31 @@ impl Adapt {
     /// with room for it.
     pub fn bitrate(&self, wanted: i64) -> i64 {
         self.limit.map_or(wanted, |l| l.min(wanted))
+    }
+
+    /// The latest round trip, once there's been one.
+    pub fn rtt(&self) -> Option<Duration> {
+        self.rtt
+    }
+
+    /// The share of packets lost lately, 0 to 1.
+    pub fn loss(&self) -> f32 {
+        self.loss
+    }
+
+    /// How the connection is doing, for the viewer to show: "good", "fair"
+    /// (slow, lossy, or the picture held back for it) or "poor".
+    pub fn level(&self, bitrate: i64, full: i64) -> &'static str {
+        let rtt = self.rtt.unwrap_or_default();
+        // Poor is real trouble: a picture hard to use. Held back to a few
+        // Mbit/s, clean and quick, is only fair.
+        if self.loss >= 0.05 || rtt >= Duration::from_millis(250) || bitrate < 1_000_000 || bitrate * 8 < full {
+            "poor"
+        } else if self.loss >= 0.01 || rtt >= Duration::from_millis(100) || bitrate * 10 < full * 9 {
+            "fair"
+        } else {
+            "good"
+        }
     }
 
     /// The most frames a second worth sending at [bitrate]: fewer, better
@@ -129,6 +160,12 @@ impl Adapt {
             0.0
         };
         let lost = r.loss.unwrap_or(0.0);
+        if r.rtt.is_some() {
+            self.rtt = r.rtt;
+        }
+        if r.loss.is_some() || packets >= 20 {
+            self.loss = self.loss * 0.6 + lost.max(resent) * 0.4;
+        }
 
         // How much longer a round trip takes than with nothing queued.
         let mut queued = Duration::ZERO;
@@ -268,6 +305,21 @@ mod tests {
             tick(&mut a, &mut r, &mut now, 100_000, 0.0, 20);
         }
         assert_eq!(a.bitrate(15_000_000), low);
+    }
+
+    #[test]
+    fn the_level_follows_the_network() {
+        let mut now = Instant::now();
+        let mut a = Adapt::new(now);
+        let mut r = Report { bytes: 0, packets: 0, nacks: 0, rtt: None, loss: None };
+        a.report(r, now, 15_000_000);
+        tick(&mut a, &mut r, &mut now, 15_000_000, 0.0, 20);
+        assert_eq!(a.level(15_000_000, 15_000_000), "good");
+        tick(&mut a, &mut r, &mut now, 15_000_000, 0.0, 140);
+        assert_eq!(a.level(15_000_000, 15_000_000), "fair");
+        // Held back to a fifth: fair; under 1 Mbit/s: poor, however quick.
+        assert_eq!(a.level(3_000_000, 15_000_000), "fair");
+        assert_eq!(a.level(900_000, 15_000_000), "poor");
     }
 
     #[test]

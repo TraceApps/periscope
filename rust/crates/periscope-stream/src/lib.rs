@@ -60,6 +60,8 @@ pub enum StreamUpdate {
     Clipboard(String),
     /// What the computer is: its system, desktop, graphics card.
     About(wire::About),
+    /// How the connection is doing, and what the picture gives up for it.
+    Quality(wire::Quality),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
     /// someone at the computer decides, "wrong" after a wrong password or
     /// code, "ok" once in. [code] is the pairing code this device shows,
@@ -422,6 +424,7 @@ fn session(
                             wire::AgentMessage::Monitors(list) => {
                                 on_update(StreamUpdate::Monitors(list));
                             }
+                            wire::AgentMessage::Quality(q) => on_update(StreamUpdate::Quality(q)),
                             wire::AgentMessage::About(about) => {
                                 // Files go on a channel of their own, so they
                                 // never hold up input: opened now, once the

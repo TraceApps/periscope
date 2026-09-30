@@ -1558,6 +1558,72 @@ abstract class AppLocalizations {
   /// **'Through'**
   String get sessionInfoThrough;
 
+  /// No description provided for @sessionInfoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get sessionInfoConnection;
+
+  /// No description provided for @sessionInfoRoundTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Round Trip'**
+  String get sessionInfoRoundTrip;
+
+  /// No description provided for @sessionPathLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct (local network)'**
+  String get sessionPathLan;
+
+  /// No description provided for @sessionPathInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct (internet)'**
+  String get sessionPathInternet;
+
+  /// No description provided for @sessionPathRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Through the server\'s relay'**
+  String get sessionPathRelay;
+
+  /// No description provided for @sessionConnectionGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection: Good'**
+  String get sessionConnectionGood;
+
+  /// No description provided for @sessionConnectionFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection: Fair'**
+  String get sessionConnectionFair;
+
+  /// No description provided for @sessionConnectionPoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection: Poor'**
+  String get sessionConnectionPoor;
+
+  /// No description provided for @sessionSlowNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow network: {fps} fps'**
+  String sessionSlowNetwork(int fps);
+
+  /// No description provided for @sessionSlowNetworkSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow network: {fps} fps, lower resolution'**
+  String sessionSlowNetworkSmaller(int fps);
+
+  /// No description provided for @sessionFullQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Full quality again'**
+  String get sessionFullQuality;
+
   /// No description provided for @sessionInfoResolution.
   ///
   /// In en, this message translates to:

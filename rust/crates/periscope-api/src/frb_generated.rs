@@ -2401,6 +2401,28 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 return crate::api::session::BridgeEvent::AgentOffer { sdp: var_sdp };
             }
             27 => {
+                let mut var_level = <String>::sse_decode(deserializer);
+                let mut var_rttMs = <Option<u32>>::sse_decode(deserializer);
+                let mut var_loss = <u32>::sse_decode(deserializer);
+                let mut var_kbps = <u32>::sse_decode(deserializer);
+                let mut var_fullKbps = <u32>::sse_decode(deserializer);
+                let mut var_fps = <u32>::sse_decode(deserializer);
+                let mut var_fullFps = <u32>::sse_decode(deserializer);
+                let mut var_side = <Option<u32>>::sse_decode(deserializer);
+                let mut var_path = <String>::sse_decode(deserializer);
+                return crate::api::session::BridgeEvent::AgentQuality {
+                    level: var_level,
+                    rtt_ms: var_rttMs,
+                    loss: var_loss,
+                    kbps: var_kbps,
+                    full_kbps: var_fullKbps,
+                    fps: var_fps,
+                    full_fps: var_fullFps,
+                    side: var_side,
+                    path: var_path,
+                };
+            }
+            28 => {
                 let mut var_osId = <Option<String>>::sse_decode(deserializer);
                 let mut var_osName = <Option<String>>::sse_decode(deserializer);
                 let mut var_osVersion = <Option<String>>::sse_decode(deserializer);
@@ -3159,6 +3181,29 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
             crate::api::session::BridgeEvent::AgentOffer { sdp } => {
                 [26.into_dart(), sdp.into_into_dart().into_dart()].into_dart()
             }
+            crate::api::session::BridgeEvent::AgentQuality {
+                level,
+                rtt_ms,
+                loss,
+                kbps,
+                full_kbps,
+                fps,
+                full_fps,
+                side,
+                path,
+            } => [
+                27.into_dart(),
+                level.into_into_dart().into_dart(),
+                rtt_ms.into_into_dart().into_dart(),
+                loss.into_into_dart().into_dart(),
+                kbps.into_into_dart().into_dart(),
+                full_kbps.into_into_dart().into_dart(),
+                fps.into_into_dart().into_dart(),
+                full_fps.into_into_dart().into_dart(),
+                side.into_into_dart().into_dart(),
+                path.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
                 os_name,
@@ -3172,7 +3217,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => [
-                27.into_dart(),
+                28.into_dart(),
                 os_id.into_into_dart().into_dart(),
                 os_name.into_into_dart().into_dart(),
                 os_version.into_into_dart().into_dart(),
@@ -3651,6 +3696,28 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <i32>::sse_encode(26, serializer);
                 <String>::sse_encode(sdp, serializer);
             }
+            crate::api::session::BridgeEvent::AgentQuality {
+                level,
+                rtt_ms,
+                loss,
+                kbps,
+                full_kbps,
+                fps,
+                full_fps,
+                side,
+                path,
+            } => {
+                <i32>::sse_encode(27, serializer);
+                <String>::sse_encode(level, serializer);
+                <Option<u32>>::sse_encode(rtt_ms, serializer);
+                <u32>::sse_encode(loss, serializer);
+                <u32>::sse_encode(kbps, serializer);
+                <u32>::sse_encode(full_kbps, serializer);
+                <u32>::sse_encode(fps, serializer);
+                <u32>::sse_encode(full_fps, serializer);
+                <Option<u32>>::sse_encode(side, serializer);
+                <String>::sse_encode(path, serializer);
+            }
             crate::api::session::BridgeEvent::AgentAbout {
                 os_id,
                 os_name,
@@ -3664,7 +3731,7 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 encoder,
                 files,
             } => {
-                <i32>::sse_encode(27, serializer);
+                <i32>::sse_encode(28, serializer);
                 <Option<String>>::sse_encode(os_id, serializer);
                 <Option<String>>::sse_encode(os_name, serializer);
                 <Option<String>>::sse_encode(os_version, serializer);

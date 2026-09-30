@@ -237,6 +237,17 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         },
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
+        StreamUpdate::Quality(q) => BridgeEvent::AgentQuality {
+            level: q.level,
+            rtt_ms: q.rtt,
+            loss: q.loss,
+            kbps: q.kbps,
+            full_kbps: q.full_kbps,
+            fps: q.fps,
+            full_fps: q.full_fps,
+            side: q.side,
+            path: q.path,
+        },
         StreamUpdate::About(a) => BridgeEvent::AgentAbout {
             os_id: a.id,
             os_name: a.name,

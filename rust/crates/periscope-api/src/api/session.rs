@@ -327,6 +327,22 @@ pub enum BridgeEvent {
     /// app to post to the server; its answer goes back with
     /// `agent_server_answer`.
     AgentOffer { sdp: String },
+    /// How the connection to the agent is doing: `level` "good", "fair" or
+    /// "poor"; the round trip and loss (per thousand); the bitrate and frame
+    /// rate now and with room for everything; the longest side the network
+    /// allows when it's what shrinks the picture; and `path` "lan",
+    /// "internet" or "relay".
+    AgentQuality {
+        level: String,
+        rtt_ms: Option<u32>,
+        loss: u32,
+        kbps: u32,
+        full_kbps: u32,
+        fps: u32,
+        full_fps: u32,
+        side: Option<u32>,
+        path: String,
+    },
     /// What the agent's computer is. `os_id` picks the logo (an os-release
     /// ID such as "arch", or "windows", "macos").
     AgentAbout {

@@ -240,6 +240,23 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentOffer({required String sdp}) =
       BridgeEvent_AgentOffer;
 
+  /// How the connection to the agent is doing: `level` "good", "fair" or
+  /// "poor"; the round trip and loss (per thousand); the bitrate and frame
+  /// rate now and with room for everything; the longest side the network
+  /// allows when it's what shrinks the picture; and `path` "lan",
+  /// "internet" or "relay".
+  const factory BridgeEvent.agentQuality({
+    required String level,
+    int? rttMs,
+    required int loss,
+    required int kbps,
+    required int fullKbps,
+    required int fps,
+    required int fullFps,
+    int? side,
+    required String path,
+  }) = BridgeEvent_AgentQuality;
+
   /// What the agent's computer is. `os_id` picks the logo (an os-release
   /// ID such as "arch", or "windows", "macos").
   const factory BridgeEvent.agentAbout({
