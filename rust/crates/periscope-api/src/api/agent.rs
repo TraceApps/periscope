@@ -86,6 +86,30 @@ pub fn agent_clipboard_image(texture_id: i64, png: Vec<u8>) -> Result<(), String
     link(texture_id)?.send_image(&png)
 }
 
+/// A game controller's state (Android's, which the app reads): its number,
+/// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
+/// and right positive), the triggers from 0 to 255.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_gamepad(texture_id: i64, pad: u8, buttons: u32, sticks: Vec<i32>, triggers: Vec<i32>) -> Result<(), String> {
+    let stick = |i: usize| sticks.get(i).map_or(0, |v| (*v).clamp(-32767, 32767) as i16);
+    let trigger = |i: usize| triggers.get(i).map_or(0, |v| (*v).clamp(0, 255) as u8);
+    control(
+        texture_id,
+        Control::Gamepad {
+            pad: pad.min(15),
+            buttons,
+            sticks: [stick(0), stick(1), stick(2), stick(3)],
+            triggers: [trigger(0), trigger(1)],
+        },
+    )
+}
+
+/// A game controller unplugged (Android's).
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_gamepad_gone(texture_id: i64, pad: u8) -> Result<(), String> {
+    control(texture_id, Control::GamepadGone(pad.min(15)))
+}
+
 /// Stops fetching or sending a file.
 #[flutter_rust_bridge::frb(sync)]
 pub fn agent_files_cancel(texture_id: i64, id: u32) -> Result<(), String> {
@@ -279,6 +303,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             gpu: a.gpu,
             encoder: a.encoder,
             files: a.files,
+            gamepads: a.gamepads,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -330,6 +355,10 @@ fn start(
     let config = request.to_config();
     let (tx, rx) = unbounded_channel::<VncInput>();
     let (control_tx, control_rx) = unbounded_channel::<Control>();
+    // This computer's game controllers, to the agent's (Android's come from
+    // the app, agent_gamepad).
+    #[cfg(not(target_os = "android"))]
+    super::gamepads::watch(control_tx.clone());
     controls().lock().unwrap().insert(texture_id, control_tx);
     sessions()
         .lock()

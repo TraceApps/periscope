@@ -84,6 +84,30 @@ Future<void> agentClipboardImage({
   png: png,
 );
 
+/// A game controller's state (Android's, which the app reads): its number,
+/// the web's standard buttons as bits, the sticks from -32767 to 32767 (down
+/// and right positive), the triggers from 0 to 255.
+void agentGamepad({
+  required PlatformInt64 textureId,
+  required int pad,
+  required int buttons,
+  required List<int> sticks,
+  required List<int> triggers,
+}) => RustLib.instance.api.crateApiAgentAgentGamepad(
+  textureId: textureId,
+  pad: pad,
+  buttons: buttons,
+  sticks: sticks,
+  triggers: triggers,
+);
+
+/// A game controller unplugged (Android's).
+void agentGamepadGone({required PlatformInt64 textureId, required int pad}) =>
+    RustLib.instance.api.crateApiAgentAgentGamepadGone(
+      textureId: textureId,
+      pad: pad,
+    );
+
 /// Stops fetching or sending a file.
 void agentFilesCancel({required PlatformInt64 textureId, required int id}) =>
     RustLib.instance.api.crateApiAgentAgentFilesCancel(

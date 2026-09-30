@@ -317,6 +317,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Its files can be browsed and sent over the session.
     required bool files,
+
+    /// Game controllers held here can play on it.
+    required bool gamepads,
   }) = BridgeEvent_AgentAbout;
 }
 

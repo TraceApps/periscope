@@ -67,8 +67,8 @@ SSH host and go.
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** gaming-grade streaming (controllers, a virtual display,
-  higher frame rates) and fleets of computers with single sign-on.
+- **Coming later:** gaming-grade streaming (a virtual display, a game
+  mode, higher frame rates) and fleets of computers with single sign-on.
 
 ## Principles
 
@@ -188,9 +188,11 @@ the agent and server are newer, working daily, and changing fast.
 | Help Someone: a one-off link, nothing left installed | Working |
 | Activity log | Working |
 | Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
+| Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
+| Mouse capture for games | Working in the browser; the app next |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows | Next |
-| Gaming: controllers, virtual display, higher rates | Planned |
+| Gaming: virtual display, game mode, higher rates, HEVC | In progress |
 | Single sign-on, recording, fleets | Planned |
 
 ## Install

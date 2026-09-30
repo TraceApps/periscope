@@ -1,0 +1,96 @@
+//! Game controllers on this computer (Linux, Windows), for an agent
+//! session: each one's state goes to the agent's computer whenever it
+//! changes, where it plays as a controller plugged in there. Android's come
+//! from the app's own side (MainActivity, then [super::agent::agent_gamepad]).
+
+use std::collections::HashMap;
+use std::time::Duration;
+
+use gilrs::{Axis, Button, Gilrs};
+use periscope_stream::Control;
+use tokio::sync::mpsc::UnboundedSender;
+
+/// The web's standard layout, by bit, which the agent reads (see its
+/// gamepad.rs).
+const BUTTONS: [(Button, u32); 17] = [
+    (Button::South, 0),
+    (Button::East, 1),
+    (Button::West, 2),
+    (Button::North, 3),
+    (Button::LeftTrigger, 4),
+    (Button::RightTrigger, 5),
+    (Button::LeftTrigger2, 6),
+    (Button::RightTrigger2, 7),
+    (Button::Select, 8),
+    (Button::Start, 9),
+    (Button::LeftThumb, 10),
+    (Button::RightThumb, 11),
+    (Button::DPadUp, 12),
+    (Button::DPadDown, 13),
+    (Button::DPadLeft, 14),
+    (Button::DPadRight, 15),
+    (Button::Mode, 16),
+];
+
+/// Watches the controllers for as long as the session takes [controls].
+pub(crate) fn watch(controls: UnboundedSender<Control>) {
+    let _ = std::thread::Builder::new().name("gamepads".into()).spawn(move || {
+        let mut gilrs = match Gilrs::new() {
+            Ok(g) => g,
+            Err(e) => {
+                tracing::info!("no game controllers: {e}");
+                return;
+            }
+        };
+        let mut sent: HashMap<u8, Control> = HashMap::new();
+        loop {
+            if controls.is_closed() {
+                return;
+            }
+            // Woken by the first change, or every so often to notice the
+            // session's gone.
+            let _ = gilrs.next_event_blocking(Some(Duration::from_millis(200)));
+            while gilrs.next_event().is_some() {}
+            let mut here = Vec::new();
+            for (id, pad) in gilrs.gamepads() {
+                if !pad.is_connected() {
+                    continue;
+                }
+                let Ok(n) = u8::try_from(usize::from(id)).map(|n| n.min(15)) else { continue };
+                here.push(n);
+                let mut buttons = 0u32;
+                for (button, bit) in BUTTONS {
+                    if pad.is_pressed(button) {
+                        buttons |= 1 << bit;
+                    }
+                }
+                let stick = |axis, flip: f32| (pad.value(axis) * flip * 32767.0).round() as i16;
+                let trigger = |button| {
+                    (pad.button_data(button).map_or(0.0, |d| d.value()) * 255.0).round() as u8
+                };
+                // gilrs has up as positive; the web, and the agent, down.
+                let state = Control::Gamepad {
+                    pad: n,
+                    buttons,
+                    sticks: [
+                        stick(Axis::LeftStickX, 1.0),
+                        stick(Axis::LeftStickY, -1.0),
+                        stick(Axis::RightStickX, 1.0),
+                        stick(Axis::RightStickY, -1.0),
+                    ],
+                    triggers: [trigger(Button::LeftTrigger2), trigger(Button::RightTrigger2)],
+                };
+                if sent.get(&n) != Some(&state) && controls.send(state.clone()).is_ok() {
+                    sent.insert(n, state);
+                }
+            }
+            sent.retain(|n, _| {
+                let still = here.contains(n);
+                if !still {
+                    let _ = controls.send(Control::GamepadGone(*n));
+                }
+                still
+            });
+        }
+    });
+}

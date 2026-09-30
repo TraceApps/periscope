@@ -101,6 +101,20 @@ class MainActivity : FlutterFragmentActivity() {
             IntentFilter(PIP_DISCONNECT),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        pads = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/gamepads")
+        pads?.setMethodCallHandler { call, result ->
+            if (call.method != "enable") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            padsOn = call.arguments == true
+            // Off: every controller unplugged there.
+            if (!padsOn) {
+                for (pad in padsByDevice.values) pads?.invokeMethod("gone", pad.index)
+                padsByDevice.clear()
+            }
+            result.success(null)
+        }
         // Pictures on the clipboard, either way, for a remote computer's
         // clipboard (files aren't copied on a phone): "image" is the one
         // copied here as PNG, or null; "putImage" copies a PNG, as a file
@@ -532,7 +546,112 @@ class MainActivity : FlutterFragmentActivity() {
         ) {
             return true
         }
+        if (padsOn && padKey(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (padsOn && padMotion(event)) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    // Game controllers, while an agent session is in front (Dart turns this
+    // on): each one's whole state goes to Dart when it changes, in the web's
+    // standard layout (buttons as bits; sticks -32767 to 32767, down and
+    // right positive; triggers 0 to 255), for the computer to play as a
+    // controller plugged into it.
+    private var padsOn = false
+    private var pads: MethodChannel? = null
+
+    /** A controller's state: its buttons, its D-pad from a hat, its axes. */
+    private class Pad(val index: Int) {
+        var buttons = 0
+        var hat = 0
+        val sticks = IntArray(4)
+        val triggers = IntArray(2)
+        var sent: List<Any>? = null
+    }
+    private val padsByDevice = HashMap<Int, Pad>()
+
+    private fun padFor(deviceId: Int): Pad =
+        padsByDevice.getOrPut(deviceId) {
+            Pad((0..15).first { i -> padsByDevice.values.none { it.index == i } })
+        }
+
+    private fun sendPad(pad: Pad) {
+        val state = listOf(pad.index, pad.buttons or pad.hat, pad.sticks.toList(), pad.triggers.toList())
+        if (state == pad.sent) return
+        pad.sent = state
+        pads?.invokeMethod(
+            "pad",
+            mapOf(
+                "pad" to pad.index,
+                "buttons" to (pad.buttons or pad.hat),
+                "sticks" to pad.sticks.toList(),
+                "triggers" to pad.triggers.toList(),
+            ),
+        )
+    }
+
+    private fun padKey(event: android.view.KeyEvent): Boolean {
+        val fromPad = event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) ||
+            event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)
+        if (!fromPad) return false
+        val bit = when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_BUTTON_A -> 0
+            android.view.KeyEvent.KEYCODE_BUTTON_B -> 1
+            android.view.KeyEvent.KEYCODE_BUTTON_X -> 2
+            android.view.KeyEvent.KEYCODE_BUTTON_Y -> 3
+            android.view.KeyEvent.KEYCODE_BUTTON_L1 -> 4
+            android.view.KeyEvent.KEYCODE_BUTTON_R1 -> 5
+            android.view.KeyEvent.KEYCODE_BUTTON_L2 -> 6
+            android.view.KeyEvent.KEYCODE_BUTTON_R2 -> 7
+            android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> 8
+            android.view.KeyEvent.KEYCODE_BUTTON_START -> 9
+            android.view.KeyEvent.KEYCODE_BUTTON_THUMBL -> 10
+            android.view.KeyEvent.KEYCODE_BUTTON_THUMBR -> 11
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> 12
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> 13
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> 14
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 15
+            android.view.KeyEvent.KEYCODE_BUTTON_MODE -> 16
+            // Back on a controller (some send it for Select).
+            android.view.KeyEvent.KEYCODE_BACK -> 8
+            else -> return false
+        }
+        val pad = padFor(event.deviceId)
+        pad.buttons = when (event.action) {
+            android.view.KeyEvent.ACTION_DOWN -> pad.buttons or (1 shl bit)
+            android.view.KeyEvent.ACTION_UP -> pad.buttons and (1 shl bit).inv()
+            else -> pad.buttons
+        }
+        sendPad(pad)
+        return true
+    }
+
+    private fun padMotion(event: android.view.MotionEvent): Boolean {
+        if (!event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) ||
+            event.action != android.view.MotionEvent.ACTION_MOVE
+        ) {
+            return false
+        }
+        val pad = padFor(event.deviceId)
+        val axis = { a: Int -> event.getAxisValue(a) }
+        val stick = { a: Int -> (axis(a).coerceIn(-1f, 1f) * 32767).toInt() }
+        pad.sticks[0] = stick(android.view.MotionEvent.AXIS_X)
+        pad.sticks[1] = stick(android.view.MotionEvent.AXIS_Y)
+        pad.sticks[2] = stick(android.view.MotionEvent.AXIS_Z)
+        pad.sticks[3] = stick(android.view.MotionEvent.AXIS_RZ)
+        val trigger = { a: Int, b: Int -> (maxOf(axis(a), axis(b)).coerceIn(0f, 1f) * 255).toInt() }
+        pad.triggers[0] = trigger(android.view.MotionEvent.AXIS_LTRIGGER, android.view.MotionEvent.AXIS_BRAKE)
+        pad.triggers[1] = trigger(android.view.MotionEvent.AXIS_RTRIGGER, android.view.MotionEvent.AXIS_GAS)
+        // A D-pad reported as a hat, as most are.
+        val hx = axis(android.view.MotionEvent.AXIS_HAT_X)
+        val hy = axis(android.view.MotionEvent.AXIS_HAT_Y)
+        pad.hat = (if (hy < -0.5f) 1 shl 12 else 0) or (if (hy > 0.5f) 1 shl 13 else 0) or
+            (if (hx < -0.5f) 1 shl 14 else 0) or (if (hx > 0.5f) 1 shl 15 else 0)
+        sendPad(pad)
+        return true
     }
 
     override fun onNewIntent(intent: Intent) {

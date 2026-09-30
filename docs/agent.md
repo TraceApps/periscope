@@ -29,6 +29,9 @@ Linux for now; Windows is next.
 - **The clipboard** needs the desktop's data control protocol: KDE Plasma,
   Sway and Hyprland have it. GNOME doesn't yet, so there the clipboard
   isn't shared (**Type Clipboard Text** in the session menu still works).
+- **Game controllers** need write access to `/dev/uinput`, which Steam
+  and KDE Connect's device rules give the signed-in user. Without it,
+  everything else works and controllers are left out.
 
 !!! note "One remote desktop at a time"
     KDE Plasma lets one program control the desktop remotely at a time. If
@@ -124,6 +127,9 @@ In a session:
   Linux or Windows can be pasted on the computer. Files copied on the
   computer can be pasted in your own file manager on Linux, or saved from
   the card that appears (on a phone, or when they're big).
+- **Game controllers** held at your device (Android, Linux, Windows)
+  play as Xbox controllers plugged into the computer, for games, Steam and
+  the desktop.
 - **Sound** plays unless you mute it (the session menu, or **Settings >
   Remote Desktop > Play Remote Audio**).
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the

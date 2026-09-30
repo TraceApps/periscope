@@ -304,6 +304,44 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   String? _agentGpu;
   String? _agentEncoder;
 
+  /// The agent's computer takes game controllers held here.
+  bool _agentGamepads = false;
+
+  /// Android's controllers, read by the app's own side while an agent
+  /// session is in front (MainActivity); Linux's and Windows' are read in
+  /// the bridge.
+  static const MethodChannel _padsChannel = MethodChannel(
+    'app.periscope/gamepads',
+  );
+  bool _padsOn = false;
+
+  void _updateGamepads(bool want) {
+    if (!Platform.isAndroid || want == _padsOn) return;
+    _padsOn = want;
+    unawaited(_padsChannel.invokeMethod<void>('enable', want));
+    if (!want) return;
+    _padsChannel.setMethodCallHandler((call) async {
+      final id = _textureId;
+      if (id == null) return;
+      final args = call.arguments;
+      try {
+        if (call.method == 'pad' && args is Map) {
+          agent.agentGamepad(
+            textureId: id,
+            pad: args['pad'] as int,
+            buttons: args['buttons'] as int,
+            sticks: (args['sticks'] as List<Object?>).cast<int>(),
+            triggers: (args['triggers'] as List<Object?>).cast<int>(),
+          );
+        } else if (call.method == 'gone' && args is int) {
+          agent.agentGamepadGone(textureId: id, pad: args);
+        }
+      } catch (_) {
+        // The session's over: nothing to play.
+      }
+    });
+  }
+
   /// How the connection to the agent is doing, as it last said.
   rust.BridgeEvent_AgentQuality? _quality;
 
@@ -606,6 +644,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    _updateGamepads(false);
     PictureInPicture.instance.removeListener(_onPictureInPicture);
     if (_pipOffered?.$1 ?? false) {
       unawaited(PictureInPicture.instance.offer(false));
@@ -1347,6 +1386,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final gpu,
         :final encoder,
         :final files,
+        :final gamepads,
       ):
         final shown = desktop == null
             ? null
@@ -1359,6 +1399,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentGpu = gpu;
           _agentEncoder = encoder;
           _agentFiles = files;
+          _agentGamepads = gamepads;
         });
         // Not for a server's computer, whose address (the server's) other
         // saved hosts may share.
@@ -2170,6 +2211,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         agent.setAgentPaused(textureId: id, paused: hidden);
       }
       _agentTold = (id, rate, hidden, size);
+      // Controllers go there while it's in front and in control.
+      _updateGamepads(_agentGamepads && !hidden && !_viewOnly);
     } catch (_) {
       // Not started yet, or already over: the next build tries again.
     }

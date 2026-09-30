@@ -367,6 +367,8 @@ pub enum BridgeEvent {
         encoder: Option<String>,
         /// Its files can be browsed and sent over the session.
         files: bool,
+        /// Game controllers held here can play on it.
+        gamepads: bool,
     },
 }
 

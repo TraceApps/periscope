@@ -35,8 +35,8 @@ app's, with the same icons:
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
   computer.
 - **More:** View Only or Take Control, Send Ctrl+Alt+Del, Type Clipboard
-  Text, Send Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot,
-  Show Performance, Session Info and Disconnect.
+  Text, Send Files, Browse Files, Capture Mouse, Picture-in-Picture, Mute,
+  Save Screenshot, Show Performance, Session Info and Disconnect.
 
 ## Touch and keyboard
 
@@ -51,6 +51,16 @@ On a touch screen it behaves like the app:
 
 A hardware keyboard sends every key to the computer, shortcuts included,
 except while you're typing in the page's own fields.
+
+## Games
+
+- **Capture Mouse** (More, with a mouse) keeps the pointer inside the
+  picture and sends its movement as a real mouse does, for games that turn
+  the view with it. **Esc** lets it go. In full screen, shortcuts such as
+  Alt+Tab go to the computer too.
+- **Game controllers** plugged into your device (USB or Bluetooth) play as
+  Xbox controllers plugged into the computer: press a button on one and
+  it's there, for games, Steam and the desktop.
 
 ## Files
 

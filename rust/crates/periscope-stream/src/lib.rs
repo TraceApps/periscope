@@ -95,6 +95,11 @@ pub enum StreamUpdate {
 /// What the app asks of a session, beyond input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Control {
+    /// A game controller's whole state (see wire::InputEvent::Gamepad), for
+    /// the computer to play as a controller plugged into it.
+    Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
+    /// A controller unplugged here.
+    GamepadGone(u8),
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
     /// The refresh rate of the screen the session is on: the most frames a
@@ -815,6 +820,13 @@ fn session(
                     format!("p {}", u8::from(p))
                 }
                 Control::Paused(_) => continue,
+                // Out of sight, the controllers are someone else's business.
+                Control::Gamepad { .. } if paused => continue,
+                Control::Gamepad { pad, buttons, sticks, triggers } => format!(
+                    "g {pad} {buttons} {} {} {} {} {} {}",
+                    sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]
+                ),
+                Control::GamepadGone(pad) => format!("G {pad}"),
                 Control::Sound(on) => {
                     sound_on = on;
                     if !on {

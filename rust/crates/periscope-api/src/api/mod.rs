@@ -1,5 +1,7 @@
 pub mod agent;
 pub mod diagnostics;
+#[cfg(not(target_os = "android"))]
+mod gamepads;
 pub mod init;
 pub mod rdp;
 pub mod secrets;
