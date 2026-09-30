@@ -4000,11 +4000,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverRefresh => 'Refresh';
 
   @override
-  String get serverOpenInBrowser => 'Open in Browser';
+  String get serverOpenInBrowser => 'Manage Server';
 
   @override
   String get serverOpenInBrowserBody =>
-      'Add computers and choose who can reach them';
+      'Add computers and choose who can reach them, in your browser';
 
   @override
   String get serverSignInTitle => 'Sign In to a Server';

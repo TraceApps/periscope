@@ -6733,13 +6733,13 @@ abstract class AppLocalizations {
   /// No description provided for @serverOpenInBrowser.
   ///
   /// In en, this message translates to:
-  /// **'Open in Browser'**
+  /// **'Manage Server'**
   String get serverOpenInBrowser;
 
   /// No description provided for @serverOpenInBrowserBody.
   ///
   /// In en, this message translates to:
-  /// **'Add computers and choose who can reach them'**
+  /// **'Add computers and choose who can reach them, in your browser'**
   String get serverOpenInBrowserBody;
 
   /// No description provided for @serverSignInTitle.

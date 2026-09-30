@@ -107,7 +107,7 @@ class _SignedIn extends StatelessWidget {
           ),
         ),
         SettingsLink(
-          icon: Icons.open_in_new_rounded,
+          icon: Icons.admin_panel_settings_outlined,
           title: l.serverOpenInBrowser,
           subtitle: l.serverOpenInBrowserBody,
           onTap: () => unawaited(
