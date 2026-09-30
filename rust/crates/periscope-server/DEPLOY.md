@@ -15,11 +15,13 @@ A Cloudflare Tunnel carries HTTPS and WebSockets but not UDP, which is why the
 relay needs the port forward. Connections that can go direct (on the same
 network, and most across the internet later on) don't touch the relay at all.
 
-## 1. Let the machine pull the image
+## 1. Let the server pull the image
 
-The image is a private package on GitHub's registry. On the server, sign in
-once with a GitHub token that can read packages (Settings → Developer
-settings → Personal access tokens → Tokens (classic), scope `read:packages`):
+The image is a private package on GitHub's registry,
+`ghcr.io/thebigjoe1/periscope-server:dev`. On the server, sign in to it
+once, with a GitHub token that can read packages (Settings → Developer
+settings → Personal access tokens → Tokens (classic), scope
+`read:packages`); Docker keeps the sign-in:
 
 ```sh
 docker login ghcr.io -u thebigjoe1
@@ -27,7 +29,7 @@ docker login ghcr.io -u thebigjoe1
 
 ## 2. The compose file and your addresses
 
-Copy `compose.yml` to a folder on the server, and beside it a `.env`:
+Put `compose.yml` in a folder on the server, and beside it a `.env`:
 
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
@@ -35,10 +37,13 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:8080
 ```
 
 - `PERISCOPE_PUBLIC_URL` is the tunnel's public hostname.
-- `PERISCOPE_RELAY_ADDRESS` is your home's address from outside. A hostname
-  that follows your IP is best: ASUS routers have one free (WAN → DDNS,
-  `yourname.asuscomm.com`). It's looked up at each connection, so a changed
-  IP is picked up by itself.
+- `PERISCOPE_RELAY_ADDRESS` is your home's address from outside and the
+  forwarded UDP port. A hostname that follows your IP is best: ASUS routers
+  have one free (WAN → DDNS, `yourname.asuscomm.com`). It's looked up at
+  each connection, so a changed IP is picked up by itself.
+
+(Without a registry: `tool/deploy_server.sh user@server` from your PC
+copies the image straight across over SSH and does this step too.)
 
 ## 3. The tunnel and the router
 
@@ -51,7 +56,7 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:8080
 ## 4. Start it and set it up
 
 ```sh
-docker compose up -d
+docker compose pull && docker compose up -d
 docker logs periscope
 ```
 
