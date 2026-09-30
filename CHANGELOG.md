@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Periscope Agent (Linux):** Periscope's own way into a computer. The screen straight from the graphics card at up to the monitor's refresh rate, sound, every monitor, and a clipboard that carries text, pictures and files. Pair a device with a code shown on the computer, allow a connection once, or use a password or a one-time code. A tray icon and a settings page on the computer; uninstall from either.
+- **Periscope Server (Docker):** your own remote access hub. Accounts with roles, invites, password policy and two-step verification; computers added with install links or deploy keys, shared with the people who need them; agents updated from the web page; Help Someone links for one-off support; an activity log. Connections go straight between device and computer where the network allows, and through the server's relay where it doesn't.
+- **Any browser as the viewer:** Connect from the server's web page, with touch, the keyboard, monitors, files, clipboard and sound, as in the app.
+- **Agent hosts in the app,** and signing in to a Periscope Server to list its computers.
+- **Files over agent sessions:** Browse Files, Send Files, drag and drop onto the picture (pasted where dropped), and copy and paste of files both ways.
+- **Connection quality** in agent sessions: green, amber or red in the toolbar, a note when the picture is lowered for a slow network and when it's back, and round trip and path in Performance and Session Info.
+- **Quality that follows the network:** bitrate, frame rate and then size come down on a slow connection and go back up after.
+- **Sessions survive changing networks:** switching between Wi-Fi and mobile data reconnects by itself, keeping the last picture and the monitor you were on.
+- **Files Folder** in Settings, on computers and phones: where every file you save goes. **Choose Where to Send** and **Choose Where to Save** ask for a folder each time instead, and **Send Files Here by Default** picks one per computer.
+
+### Changed
+
+- Files saved from RDP sessions follow the Files Folder and Choose Where to Save.
+
+### Security
+
+- Agent connections are encrypted end to end (WebRTC), with each side's identity pinned; a relayed connection can't be read by the server.
+- Pairing codes are used for a key exchange (SPAKE2) and never cross the network.
+- The server keeps passwords as Argon2 hashes and sign-in sessions as hashes, holds back repeated wrong tries, offers two-step verification, and serves its pages with a strict content security policy.
+
 ## [1.0.0-dev06] - 2026-09-28
 
 ### Added

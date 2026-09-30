@@ -1,0 +1,163 @@
+# Periscope Agent
+
+Periscope Agent is Periscope's own way into a computer. It runs on the
+computer, streams its screen straight from the graphics card, and takes the
+mouse, keyboard, sound, clipboard and files both ways. You connect to it
+from the Periscope app or from any browser.
+
+Use it instead of RDP or VNC when you want:
+
+- **Smooth, sharp pictures:** 60 frames a second at 1080p and up to the
+  monitor's own rate, encoded by the graphics card, with the picture
+  adjusting to the network rather than stalling.
+- **To reach a computer from anywhere** without opening ports on its router,
+  through your [Periscope Server](server.md).
+- **Everything in one connection:** sound, every monitor, a clipboard that
+  carries text, pictures and files, and a file browser.
+
+## What it runs on
+
+Linux for now; Windows is next.
+
+- A desktop session with the **remote desktop portal** (Wayland). KDE
+  Plasma 6 is what it's tested on; other desktops with the portal should
+  work.
+- **A graphics card that encodes H.264 through VA-API:** AMD and Intel.
+  NVIDIA cards aren't supported yet.
+- **PipeWire** 0.3.65 or newer and glibc 2.36 or newer: Debian 12, Ubuntu
+  23.04, Fedora 38 and anything since.
+- **The clipboard** needs the desktop's data control protocol: KDE Plasma,
+  Sway and Hyprland have it. GNOME doesn't yet, so there the clipboard
+  isn't shared (**Type Clipboard Text** in the session menu still works).
+
+!!! note "One remote desktop at a time"
+    KDE Plasma lets one program control the desktop remotely at a time. If
+    KDE's own Remote Desktop (krdp) is running, Periscope Agent takes over
+    the desktop when someone connects, and krdp gets it back afterwards.
+
+## Installing it
+
+**With a Periscope Server** (the easy way): on the server's web page, press
+**Add Device**, choose **This Computer** or **Another Computer**, and run the
+one-line command it shows on that computer. The agent installs for your
+user, starts with your desktop from then on, and appears in **Devices**. See
+[Periscope Server](server.md#adding-computers).
+
+**Without a server:** copy `periscope-agent` to the computer and run
+
+```sh
+periscope-agent install
+```
+
+It copies itself to `~/.local/bin`, starts now and with every desktop
+session, and adds **Periscope Agent** to your app menu. Then add the
+computer in the app as a host of type **Agent** (port 8740), and connect.
+
+## Letting people in
+
+The first time a device connects, the agent needs to know it's welcome.
+The app offers whichever of these the computer allows:
+
+- **Pair This Device:** the computer shows a six-digit code; type it in the
+  app. From then on that device connects on its own. Pairing uses the code
+  for a key exchange, so the code itself never travels over the network.
+- **Just This Once:** someone at the computer presses **Allow** on a
+  notification, for this connection only.
+- **Password:** a password set on the computer. Nobody needs to be there.
+  Tick **Pair This Device** to skip the password next time.
+- **One-Time Code:** a code made on the computer (its tray icon, **One-Time
+  Code…**), good for one connection within 10 minutes. Handy when you're
+  helping someone over the phone.
+- **Ask Every Time:** someone at the computer allows every connection, even
+  from paired devices.
+
+Connections through a [Periscope Server](server.md) are vouched for by the
+server: a computer added with **Connect Right Away** lets its owner and the
+people it's shared with straight in; one added with **Ask Every Time**
+shows a notification with a code to check.
+
+Every connection also shows a **matching code** on both ends when someone
+at the computer is asked, so they can see it's really you.
+
+## The tray icon and settings
+
+The agent's tray icon says who's connected, and its menu has:
+
+- **Settings…** opens the agent's settings page in your browser (also at
+  `http://127.0.0.1:8740/settings`, from the computer only): who's connected
+  now, paired devices (and unpairing them), Ask Every Time, the password,
+  one-time codes and this computer's details.
+- **One-Time Code…** makes a code and shows it in a notification.
+- **Uninstall…** opens the settings page at its Uninstall section.
+- **Quit** stops the agent until you start it again from the app menu, or
+  it starts with your next desktop session.
+
+The same settings are on the command line: `periscope-agent help` lists
+them.
+
+## Connecting from the app
+
+A computer with the agent is a host like any other: tap it to connect. From
+a Periscope Server, your computers appear in their own section of the host
+list once you've signed in (**Settings > Periscope Server**).
+
+In a session:
+
+- **The toolbar** has the connection's quality as a signal icon: **green**
+  when it's good, **amber** when it's slow or the picture is being held back
+  for it, **red** when it's struggling. Tap it for **Performance**: frame
+  rate, bitrate, round trip and packet loss. When the network can't carry
+  the full picture, the frame rate comes down first, then the size, and a
+  short note says so ("Slow network: 30 fps"); another says when it's back
+  to full quality.
+- **Monitors:** show one monitor or all of them, from the Monitors button.
+  The agent sends only as many pixels as your screen can show, and more
+  when you zoom in.
+- **Files:** **Browse Files** opens the computer's folders over the same
+  connection (no SSH needed): download, upload, new folder, rename, delete.
+  **Send Files** puts files in the computer's Downloads folder, or in the
+  folder you chose with **Send Files Here by Default**. On a computer, drop
+  files on the picture and they're pasted where you drop them: into the
+  folder window, or onto the desktop, under the pointer. See [Files](files.md).
+- **Clipboard:** copy on either side, paste on the other: text and
+  pictures (screenshots and the like). Files copied in your file manager on
+  Linux or Windows can be pasted on the computer. Files copied on the
+  computer can be pasted in your own file manager on Linux, or saved from
+  the card that appears (on a phone, or when they're big).
+- **Sound** plays unless you mute it (the session menu, or **Settings >
+  Remote Desktop > Play Remote Audio**).
+- **Changing networks** (Wi-Fi to mobile data and back) doesn't end the
+  session: it reconnects by itself, keeping the last picture on screen with
+  a small **Reconnecting** note, and comes back on the monitor you were on.
+  If another of your devices connects to the same computer, this one says
+  so and stays off, rather than taking it back.
+
+## In a browser
+
+No app needed: open your server's web page, find the computer in
+**Devices** and press **Connect**. On the same network as the computer,
+without a server, open `http://<computer>:8740`. See [In a Browser](browser.md).
+
+## Uninstalling it
+
+- **From the computer:** the tray icon's **Uninstall…**, which asks once
+  more and can also forget the paired devices, password and settings. Or
+  `periscope-agent uninstall` (add `--forget` to clear the settings too).
+- **From the server:** an admin removes the computer with **Also uninstall
+  Periscope Agent from it**. A computer that's online uninstalls at once;
+  one that's off uninstalls itself when it's next on.
+
+Either way the agent stops, its program, service, app menu entry and icons
+are removed, and the computer leaves the server's list.
+
+## Logs
+
+The agent runs as a user service. Its log:
+
+```sh
+journalctl --user -u periscope-agent
+```
+
+For more detail (each second's numbers), put `AGENT_DEBUG=1` in
+`~/.config/periscope-agent/environment` and restart it with
+`systemctl --user restart periscope-agent`.

@@ -1,12 +1,49 @@
 # Files
 
-Periscope moves files three ways. Which to use depends on the machine:
+Periscope moves files four ways. Which to use depends on the machine:
 
 | | Works with | Best for |
 | --- | --- | --- |
+| [Periscope Agent](#with-periscope-agent) | Computers with [Periscope Agent](agent.md) | Everything: browsing, drag and drop, copy and paste |
 | [File browser](#file-browser) | Anything with SSH: Linux, Macs, Windows with OpenSSH | Browsing, and moving lots of files |
 | [Copy and paste](#copy-and-paste-over-rdp) | Windows over RDP | A few files, right from the desktop |
 | [Shared folder](#shared-folder) | Windows over RDP | A folder the remote sees as a drive |
+
+## With Periscope Agent
+
+A computer with [Periscope Agent](agent.md) moves files over the session's
+own connection: no SSH, no shared folder, and it works through your
+[Periscope Server](server.md) from anywhere.
+
+- **Browse Files** (the session's menu) opens the computer's folders in the
+  file browser below, over the session.
+- **Send Files** sends files straight to the computer's Downloads folder,
+  or to the folder you picked with **Send Files Here by Default** (the file
+  browser's menu, in that folder). With **Choose Where to Send** on, it
+  opens the computer's folders for you to pick one, with **Send Here**.
+- **Drag and drop** (on a computer): drop files or folders on the session's
+  picture and they're pasted where you drop them, in the folder window
+  under the pointer or on the desktop.
+- **Copy and paste:** copy files in your file manager (Linux or Windows) and
+  paste them on the computer with its own Paste. Files copied on the
+  computer paste in your file manager on Linux; otherwise a card offers to
+  **Save** them.
+
+The same all works in a browser: see [In a Browser](browser.md#files).
+
+## Where saved files go
+
+**Settings > Remote Desktop > Files Folder** is where files saved from a
+remote computer go, from RDP or Periscope Agent alike:
+
+- **On a computer**, Periscope's folder in Downloads unless you pick
+  another. It's also the folder RDP shares.
+- **On a phone**, Downloads unless you pick a folder once; Android then
+  lets Periscope keep saving into it.
+
+**Choose Where to Save** asks for a place each time instead, and **Choose
+Where to Send** does the same for files sent to a computer with Periscope
+Agent.
 
 ## File browser
 

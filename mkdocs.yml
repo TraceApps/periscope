@@ -1,7 +1,8 @@
 site_name: Periscope
 site_description: >-
   Remote desktops, terminals and files in one app: RDP, VNC, SSH, SFTP and
-  Wake-on-LAN, on Android, Linux and Windows.
+  Wake-on-LAN, on Android, Linux and Windows, with its own self-hosted agent
+  and server.
 # site_url is set once the docs have a home (the repository is private).
 repo_url: https://github.com/thebigjoe1/periscope
 repo_name: thebigjoe1/periscope
@@ -71,6 +72,10 @@ nav:
       - VNC and Macs: vnc.md
       - SSH terminal: ssh.md
       - Touch, keyboard and mouse: input.md
+  - Periscope Agent and Server:
+      - Periscope Agent: agent.md
+      - Periscope Server: server.md
+      - In a Browser: browser.md
   - Features:
       - Files: files.md
       - Wake-on-LAN: wake.md

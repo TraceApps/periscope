@@ -1,17 +1,118 @@
-# Periscope
+<h1 align="center">Periscope</h1>
 
-A remote access client for Android, Linux and Windows. RDP, VNC, SSH and
-Wake-on-LAN in one place, built to be fast, legible and honest about what it is
-doing.
+<p align="center"><b>Every computer you look after, from anywhere</b></p>
 
-**How to use it:** the user guide is in [`docs/`](docs/index.md) (an MkDocs
-site; `mkdocs serve` previews it).
+<p align="center">Remote desktops, terminals and files in one app, and your own remote access platform to go with it.<br/>
+Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
 
-**Coming to Apple devices:** Periscope has no Mac or iPhone app yet, because building and testing them needs a Mac and an iPhone. [Chip in on Ko-fi](https://ko-fi.com/traceapps). Periscope stays free either way.
+<p align="center">
+  <img src="docs/assets/periscope.png" alt="Periscope" width="160" />
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/app-Android%20%7C%20Linux%20%7C%20Windows-lightgrey">
+  <img alt="Agent" src="https://img.shields.io/badge/agent-Linux-lightgrey">
+  <img alt="Server" src="https://img.shields.io/badge/server-Docker-lightgrey">
+</p>
+
+<p align="center">
+  <b>Coming to Apple devices:</b> Periscope has no Mac or iPhone app yet, because building and testing them needs a Mac and an iPhone.
+  <a href="https://ko-fi.com/traceapps">Chip in on Ko-fi</a>. Periscope stays free either way.
+</p>
+
+---
+
+**Jump to:** [What it is](#what-periscope-is) · [Who it's for](#who-its-for) · [How it fits together](#how-it-fits-together) · [Status](#status) · [Install](#install) · [User guide](docs/index.md)
+
+---
+
+## What Periscope is
+
+Periscope is two things that work together.
+
+**A remote access app** for Android, Linux and Windows that speaks the
+protocols your computers already have: **RDP** (Windows, and Linux desktops
+such as GNOME and KDE Plasma), **VNC** (Macs, Raspberry Pis, most Linux
+desktops) and **SSH** with an SFTP file browser, plus **Wake-on-LAN** that
+wakes a sleeping machine before connecting to it. It's built for phones,
+foldables and tablets as much as for a desk.
+
+**A self-hosted remote access platform**, for when a computer is behind
+someone else's router, or you want more than a protocol gives you:
+
+- **Periscope Agent** runs on the computer (Linux today, Windows next). It
+  streams the screen with the graphics card's own H.264 encoder, at up to
+  the monitor's refresh rate, with sound, clipboard (text, pictures and
+  files), file transfer and every monitor.
+- **Periscope Server** is one Docker container on a machine you own. People
+  sign in to it, see the computers they may reach, add new ones with an
+  install link, and connect from anywhere, straight to the computer where
+  the network allows and through the server's relay where it doesn't.
+- **Any browser** can be the viewer: open the server's web page, press
+  Connect, and you're on the computer's desktop, touch and keyboard
+  included, with nothing to install.
+
+It's built to replace **TeamViewer**, **AnyDesk**, **RustDesk** and **Chrome
+Remote Desktop** for the computers you look after, and **Microsoft Remote
+Desktop**, **Remmina**, **Termius** and **bVNC** as the app you reach them
+with. The app is fully useful without a server: point it at an RDP, VNC or
+SSH host and go.
+
+## Who it's for
+
+- **People who look after their own computers:** a home lab, a desktop
+  left at home, a media server, a Raspberry Pi in a cupboard.
+- **The family's IT person:** help a relative with a link they open, a code
+  they read out and nothing left installed afterwards.
+- **Small teams:** one server, accounts with roles, computers shared with
+  the people who need them, and an activity log of who connected where.
+- **Coming later:** gaming-grade streaming (controllers, a virtual display,
+  higher frame rates) and fleets of computers with single sign-on.
+
+## Principles
+
+- **Self-hosting is and will remain free.** The app, the agent, the server
+  and their source code will never be paywalled.
+- **No trackers, no analytics, no telemetry.** Nothing phones home.
+- **Your connections are yours.** Every agent connection is encrypted end to
+  end (WebRTC, DTLS) between the device and the computer; each side's
+  identity is pinned, so not even your own server can read or alter a
+  session it relays.
+- **Open source under AGPL-3.0.** Every line that touches your screen,
+  your files and your passwords is readable.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph You
+    app["Periscope app<br/>(Android, Linux, Windows)"]
+    browser["A browser"]
+  end
+  server["Periscope Server<br/>(Docker: web interface,<br/>accounts, relay)"]
+  subgraph Computers
+    agent["Periscope Agent<br/>(Linux)"]
+    rdp["RDP, VNC or SSH hosts"]
+  end
+  app -- "sign in, find computers" --> server
+  browser -- "sign in, Connect" --> server
+  agent -- "always connected" --> server
+  app == "direct, or through the relay" ==> agent
+  browser == "direct, or through the relay" ==> agent
+  app == "RDP, VNC, SSH" ==> rdp
+```
+
+The server brokers each connection and relays it only when the two ends
+can't reach each other; the picture, sound, input and files go straight
+between device and computer whenever they can.
 
 ## Status
 
-Early, but every protocol works end to end with keyboard and mouse input.
+The app is in active development, with every protocol working end to end;
+the agent and server are newer, working daily, and changing fast.
+
+### The app
 
 | Area | State |
 |---|---|
@@ -64,6 +165,48 @@ Early, but every protocol works end to end with keyboard and mouse input.
 | Foldable and tablet layouts | Working |
 | In-app updates | Working: APK on Android, AppImage on Linux, installer or zip on Windows |
 
+### Periscope Agent and Periscope Server
+
+| Area | State |
+|---|---|
+| Agent on Linux (Wayland, KDE Plasma tested; the desktop's remote desktop portal) | Working |
+| Screen capture from the graphics card, H.264 encoding on it (VA-API: AMD and Intel) | Working, 60 fps at 1080p and up to the monitor's rate (120 Hz tested) |
+| Every monitor, or one at a time, picked while connected | Working |
+| Sound, with mute | Working |
+| Clipboard both ways: text, pictures and files (Wayland data control: KDE Plasma, Sway, Hyprland) | Working; GNOME not yet |
+| Files: browse, send, fetch, drag and drop, copy and paste | Working |
+| Quality that follows the network (bitrate, frame rate, then size) | Working, tested on a narrowed relay |
+| Connection quality shown (green, amber, red) with round trip and path | Working |
+| Reconnecting in place after a network change (Wi-Fi to mobile data and back) | Working, app and browser |
+| Ways in: pairing with a typed code, allow once, password, one-time code, ask every time | Working |
+| Tray icon and a settings page on the computer | Working |
+| Uninstall from the computer, or by an admin from the server | Working |
+| Server in Docker: accounts, roles, invites, password policy | Working |
+| Two-step verification (authenticator codes, recovery codes) | Working |
+| Adding computers: install links, deploy keys for many, shared computers | Working |
+| Pushed agent updates (Deploy, Update All) | Working |
+| Help Someone: a one-off link, nothing left installed | Working |
+| Activity log | Working |
+| Browser viewer: touch, keyboard, monitors, files, clipboard, sound | Working |
+| Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
+| Agent on Windows | Next |
+| Gaming: controllers, virtual display, higher rates | Planned |
+| Single sign-on, recording, fleets | Planned |
+
+## Install
+
+- **The app:** Android APK, Linux AppImage and a Windows installer from the
+  releases; see [Install](docs/install.md). It updates itself.
+- **Periscope Server:** one container on an always-on machine, behind HTTPS
+  (a Cloudflare Tunnel or any reverse proxy), with one UDP port forwarded
+  for the relay. [Running Periscope Server](rust/crates/periscope-server/DEPLOY.md)
+  has the compose file and every step; [Periscope Server](docs/server.md)
+  in the user guide covers using it.
+- **Periscope Agent:** from the server's web page, **Add Device** gives a
+  one-line install command for the computer. Without a server,
+  `periscope-agent install` on the computer, then add it in the app as an
+  **Agent** host. See [Periscope Agent](docs/agent.md).
+
 ## Architecture
 
 Flutter for the interface, Rust for the protocol work, bridged with
@@ -77,6 +220,12 @@ rust/crates/
   periscope-api       the bridge surface Dart calls, plus the texture pipeline
   periscope-rdp       IronRDP backend
   periscope-vnc       vnc-rs backend
+  periscope-stream    the agent protocol over WebRTC (str0m), shared by the
+                      app and the agent: peers, messages, pairing, files
+  periscope-agent     Periscope Agent: capture (PipeWire), encoding (VA-API),
+                      input, sound, clipboard, files; its browser viewer
+  periscope-server    Periscope Server: accounts, devices, relay, and its
+                      web interface (Svelte, built into the binary)
 ```
 
 Decoded frames never cross the Dart FFI boundary. Rust writes them into a

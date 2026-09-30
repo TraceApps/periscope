@@ -38,6 +38,73 @@ password in Edit Host. See [VNC and Macs](vnc.md).
 only offer encrypted types (VeNCrypt, RealVNC's). Set a plain VNC password
 on the server, or connect through SSH (Edit Host > Network).
 
+## Periscope Agent
+
+**The tray icon is blank.** Older agents drew a dark icon that disappears on
+a dark panel; update the agent (on the server, **Deploy > Update All**).
+
+**"Couldn't take the screen", or the picture never comes.** The agent needs
+the desktop's remote desktop portal. On KDE Plasma, only one program can
+control the desktop remotely at a time: if KDE's own Remote Desktop (krdp)
+is running, the agent takes over when someone connects. The first
+connection after installing may show a prompt on the computer asking to
+allow screen sharing; allow it once and it's remembered.
+
+**The clipboard isn't shared.** The agent needs the desktop's data control
+protocol, which KDE Plasma, Sway and Hyprland have and GNOME doesn't yet.
+**Type Clipboard Text** in the session menu types what you copied instead.
+
+**The picture is soft or the frame rate drops.** The agent keeps the
+picture moving on a slow network by lowering the frame rate, then the size;
+the signal icon turns amber and a note says so. Tap the icon for the
+numbers. On the same network, check the computer's graphics card is AMD or
+Intel (VA-API); the agent's log (`journalctl --user -u periscope-agent`)
+says which it's using.
+
+**"Another device connected to …"** Someone (or another of your devices)
+connected to the same computer; one device at a time is shown the screen.
+Connect again to take it back.
+
+**It asks about a device every time.** Pair it: **Pair This Device** in the
+app, then type the code the computer shows. Or turn off **Ask Every Time**
+in the agent's settings (its tray icon).
+
+## Periscope Server
+
+**The server won't start: "unable to open database file".** The data folder
+isn't writable by the server's user. The image takes the folder over on
+start; if you run it with compose's `user:` instead of `PUID`/`PGID`, the
+folder must already belong to that user.
+
+**Connections from outside take long, or fail.** Without the relay, a
+connection across the internet works only where the two routers let the
+ends reach each other directly. Forward the UDP port (28740 by default) to
+the server and set `PERISCOPE_RELAY_ADDRESS`, then **Settings >
+Connections** should show the relay as on. A Cloudflare Tunnel carries the
+web page but not UDP, which is why the relay needs the port forward.
+
+**Pulling the image fails with "unauthorized".** The image is a private
+package for now: sign in to the registry on the server once (`docker login
+ghcr.io`).
+
+**Locked out by two-step verification.** Use one of your recovery codes
+(**Use a Recovery Code** on the sign-in page). If you have none, another
+admin can turn it off for you in **People**.
+
+## In a browser
+
+**No sound.** Browsers hold back sound until you've touched or clicked the
+page; your first tap turns it on. **More > Unmute** if it's muted.
+
+**The clipboard doesn't work.** Browsers allow clipboard access only on
+HTTPS pages: use your server's `https://` address rather than a plain
+`http://` one.
+
+**The picture froze after switching monitors** on a phone. Some phones'
+video decoders stop when the picture changes size; the viewer notices and
+reconnects by itself within a few seconds. Updating the agent and server
+makes switching instant.
+
 ## Wake-on-LAN
 
 **Nothing happens when I wake it.** Check the machine's firmware and network

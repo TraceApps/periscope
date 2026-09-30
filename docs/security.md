@@ -9,6 +9,21 @@
 - **Trusted identities**: the RDP certificates and SSH host keys you've
   accepted, listed under **Settings > Security**, where you can forget one.
 
+## Periscope Agent and Server
+
+- **Every agent connection is encrypted end to end** (WebRTC's DTLS and
+  SRTP) between your device and the computer. Each side has a lasting
+  identity: the app pins the computer's the first time, as it does an RDP
+  certificate, and the computer knows your device by its own.
+- **Pairing** uses the six-digit code the computer shows for a key exchange
+  (SPAKE2): the code never crosses the network, and a wrong guess learns
+  nothing.
+- **Relayed connections** pass through your server still encrypted; it
+  can't see or change them.
+- **Your server account** can have [two-step verification](server.md#two-step-verification).
+- **The agent's settings page** answers only on the computer itself, and
+  only to its own tray icon's link.
+
 ## App lock
 
 **Settings > Security > Lock Periscope** asks for a PIN (and, if you like,

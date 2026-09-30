@@ -1,0 +1,95 @@
+# In a Browser
+
+Any computer with [Periscope Agent](agent.md) can be used from a web
+browser: on a phone, a tablet, or a computer that isn't yours, with nothing
+to install.
+
+## Connecting
+
+- **Through your [Periscope Server](server.md):** sign in to its web page,
+  find the computer in **Devices**, and press **Connect**. It opens in a tab
+  of its own.
+- **On the same network, without a server:** open `http://<computer>:8740`.
+  The computer asks how you'd like in, as it does for the app (pairing, a
+  password, a one-time code, or someone allowing it).
+
+It's tested in Chrome and Vivaldi; other Chromium-based browsers (Edge,
+Brave) are the same underneath, and get the most (clipboard pictures,
+saving straight into a folder). Firefox and Safari should work, with fewer
+of those extras.
+
+## The toolbar
+
+A small tab at the top of the screen opens the toolbar, the same as the
+app's, with the same icons:
+
+- **The signal icon:** the connection's quality, **green**, **amber** or
+  **red**; tap it to show **Performance**: resolution, frame rate, bitrate,
+  decoding time, round trip, packet loss and whether the connection is
+  direct or relayed. The tab itself takes the same color.
+- **Touch Mode** (on touch screens): **Trackpad**, where your finger moves
+  the pointer as on a laptop's trackpad, or **Direct**, where you touch what
+  you want to click.
+- **Monitors:** all of them, or one at a time.
+- **Full Screen.**
+- **Keyboard** (on touch screens): brings up your keyboard to type on the
+  computer.
+- **More:** View Only or Take Control, Send Ctrl+Alt+Del, Type Clipboard
+  Text, Send Files, Browse Files, Picture-in-Picture, Mute, Save Screenshot,
+  Show Performance, Session Info and Disconnect.
+
+## Touch and keyboard
+
+On a touch screen it behaves like the app:
+
+- **Tap** to click, **two-finger tap** to right-click, **drag** to move
+  the pointer (Trackpad) or drag things (Direct).
+- **Two fingers up or down** to scroll.
+- **Pinch** to zoom into the picture, and drag with two fingers to look
+  around it. Zoomed in, the computer sends a sharper picture.
+- **Three-finger tap** brings up the keyboard.
+
+A hardware keyboard sends every key to the computer, shortcuts included,
+except while you're typing in the page's own fields.
+
+## Files
+
+- **Browse Files** opens the computer's folders beside the picture:
+  download, upload, new folder, rename and delete.
+- **Send Files** sends files to the computer's Downloads folder, or to the
+  folder chosen with **Send Files Here by Default** (the Files panel's
+  **⋮** menu, in the folder you want).
+- **Drop files on the picture** and they're pasted where you drop them: in
+  the folder window under the pointer, or on the desktop. Folders work too.
+  Dropped on the open Files panel, they go into the folder it shows.
+- **The ⋮ menu** also chooses whether sending and saving go straight to
+  Downloads or ask for a folder each time. Choosing a folder when saving
+  needs a browser that can write to one (Chrome, Edge); others save to
+  their downloads.
+
+## Clipboard
+
+The clipboard needs the page to be on **HTTPS** (your server's address is),
+as browsers allow clipboard access only there.
+
+- **Copied on the computer:** text and pictures land on your clipboard.
+  Files copied there show a card with **Save**.
+- **Copied here:** press **Ctrl+V** (or Cmd+V) in the viewer, and what you
+  copied (text, a picture, or files where the browser passes them on) goes
+  to the computer and is pasted there.
+
+## Sound
+
+Sound plays from the start, but browsers hold back sound until you touch
+or click the page: your first tap or key turns it on. **Mute** is in
+**More**.
+
+## When the network changes
+
+Switching from Wi-Fi to mobile data (or back) doesn't end the session. A
+new connection is made beside the old one and takes over as soon as its
+picture arrives, keeping the page, sound, zoom and monitor as they were.
+When a connection drops outright, the last picture stays on screen with a
+**Reconnecting** note while it tries again, for up to a minute and a half.
+If another of your devices connects to the same computer, this tab says so
+and stays off.

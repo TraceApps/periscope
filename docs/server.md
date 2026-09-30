@@ -1,0 +1,185 @@
+# Periscope Server
+
+Periscope Server is your own remote access hub: one Docker container on a
+machine you own. It keeps the list of computers and the people who may
+reach them, hands out install links, and brokers every connection, relaying
+it only when the device and the computer can't reach each other directly.
+Its web page is also a full [browser viewer](browser.md).
+
+It never sees your screen: connections are encrypted end to end between the
+device and the computer, and relayed ones pass through it still encrypted.
+
+## Running it
+
+You need a machine that's always on (a mini PC or a NAS is plenty), a way
+to reach it over HTTPS from outside (a Cloudflare Tunnel, or any reverse
+proxy with a certificate), and one UDP port forwarded on your router for
+the relay.
+
+The short version, with a `compose.yml` and a `.env` beside it:
+
+```yaml
+services:
+  periscope:
+    image: ghcr.io/thebigjoe1/periscope-server:dev
+    container_name: periscope
+    restart: unless-stopped
+    ports:
+      - "28740:28740"      # web page, the app, the agents (HTTPS via your proxy)
+      - "28740:28740/udp"  # the relay
+    environment:
+      PUID: 1000
+      PGID: 1000
+      PERISCOPE_PUBLIC_URL: ${PERISCOPE_PUBLIC_URL}
+      PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
+    volumes:
+      - periscope-data:/data
+volumes:
+  periscope-data:
+```
+
+```sh
+PERISCOPE_PUBLIC_URL=https://periscope.example.com
+PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
+```
+
+- `PERISCOPE_PUBLIC_URL` is the address people open.
+- `PERISCOPE_RELAY_ADDRESS` is how the relay is reached from outside: your
+  home's address (a dynamic DNS name is best) and the forwarded UDP port. Set
+  it to `off` until you forward one; connections then work wherever the two
+  ends can reach each other directly.
+- `PUID` and `PGID` are who owns the data folder and who the server runs as.
+
+The step-by-step guide, with the tunnel, the router and every setting, is
+[Running Periscope Server](https://github.com/thebigjoe1/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
+
+## Setting it up
+
+On its first start, the server writes a setup code to its log:
+
+```sh
+docker logs periscope
+```
+
+Open the server's address, enter the code, and make your admin account.
+The code works only until an admin exists, so nobody who finds the server
+first can take it. Give the server a name in **Settings**; it's shown on
+the sign-in page, in invites, in the app and on the computers' prompts.
+
+## People
+
+**People** (admins) lists everyone, with their role, their computers and
+when they were last active.
+
+- **Invite Person** makes a link, good for 7 days, for someone to choose
+  their own username and password. Pick **Admin** or **Member**.
+- **Members** see and connect to their own computers and the ones shared
+  with them. **Admins** also manage people, deploy keys, updates, activity
+  and settings. The last admin can't step down, so there's always one.
+- **Reset Password** makes a link, good for 24 hours, for someone who has
+  forgotten theirs; using it signs them out everywhere else.
+- **Remove** signs someone out for good; their computers move to you.
+
+**Password policy** (Settings): **Standard** needs at least 10 characters;
+**Strong** also turns down passwords that are easy to guess (common words,
+patterns, the person's own name). A meter shows how strong a password is as
+it's typed.
+
+### Two-step verification
+
+Anyone can turn it on for their own account in **Account > Two-Step
+Verification > Set Up**: scan the QR code with an authenticator app (or
+type its key), and enter the code it shows. Signing in, on the web and in
+the app, then asks for the current code after the password.
+
+You get **ten recovery codes**, each good once, for when your phone isn't
+at hand. Keep them apart from your phone. **New Recovery Codes** makes a
+fresh set (the old ones stop working); **Turn Off** asks for your password.
+
+An admin can turn it off for someone who's locked out (their phone lost,
+with their recovery codes): the shield button beside them in **People**.
+
+## Adding computers
+
+**Devices > Add Device** makes an install link:
+
+- **This Computer** or **Another Computer**: a one-line command to run on
+  it. The link works once, for 24 hours.
+- **Many Computers** (admins): a **deploy key** that adds any number of
+  computers, with a name, a group, how long it lasts and how many uses.
+  Turn it off in **Deploy** when you're done.
+- **Connect Right Away** is for your own computers: no one needs to be
+  there. **Ask Every Time** is for someone else's: whoever's at it lets each
+  connection in, after checking a code.
+
+Each computer shows as online or offline, who's using it, and its system.
+From its row:
+
+- **Connect** opens it in the browser.
+- **Share** lets other people on the server see and connect to it.
+- **Remove** takes it off the list. **Also uninstall Periscope Agent from
+  it** (on by default) uninstalls the agent too: at once if it's online, or
+  when it's next on.
+
+## Help Someone
+
+**Devices > Help Someone** makes a link for a one-off support session, good
+for an hour. The person opens it and runs one command; nothing is
+installed, and a code on their screen lets them check it's you. When you're
+done (or they close the window), the session ends and the computer leaves
+the list.
+
+## Keeping agents up to date
+
+**Deploy** shows each computer's agent version. After you update the
+server's image, **Update All** sends every online computer the new agent:
+it downloads it, checks it, waits until nobody's connected, and restarts
+itself.
+
+## Activity
+
+**Activity** (admins) keeps 90 days of who signed in (and failed to), who
+connected to which computer and for how long, computers added and removed,
+people invited, and settings changed, each with the address it came from.
+Filter it by kind.
+
+## Connections: direct or relayed
+
+Each connection first tries to go straight between the device and the
+computer: on the same network, and across the internet where the routers
+allow (both ends learn their public address from a public service, STUN).
+Where that isn't possible, it goes through the server's relay, still
+encrypted end to end. **Session Info** in a session says which it is.
+
+**Settings > Connections** shows the server's address, the relay's port and
+address, and whether it's on.
+
+## Signing in from the app
+
+**Settings > Periscope Server > Sign In** in the Periscope app, with the
+server's address, your username and password (and your two-step code, if
+it's on). The server's computers then appear in the host list in a
+section of their own, named after the server.
+
+## Backups and updates
+
+Everything the server keeps is one SQLite file in its data folder
+(`/data/periscope.db`); back up that folder. To update:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+then **Deploy > Update All** for the agents.
+
+## Security
+
+- **The setup code** is printed only in the server's log.
+- **Passwords** are hashed with Argon2; sign-in sessions are kept as hashes,
+  so a copy of the database signs nobody in.
+- **Too many wrong tries** (passwords, codes) from one address are held back
+  for a while.
+- **The web page** is served with a strict content security policy and
+  refuses to be framed; changes from another site's page are refused.
+- **Agents** sign in with a secret of their own; removing a computer ends
+  its access at once.

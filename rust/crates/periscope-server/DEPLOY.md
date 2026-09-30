@@ -13,7 +13,8 @@ port forwarded on the router for the relay.
 
 A Cloudflare Tunnel carries HTTPS and WebSockets but not UDP, which is why the
 relay needs the port forward. Connections that can go direct (on the same
-network, and most across the internet later on) don't touch the relay at all.
+network, and across the internet where the routers allow it) don't touch the
+relay at all.
 
 ## 1. Let the server pull the image
 
@@ -67,7 +68,9 @@ account. The code only works until an admin exists, so nobody who finds the
 server first can take it.
 
 Then, in **Settings** on the web page, the Connections card should show
-your public address and the relay address as set.
+your public address and the relay address as set. Consider turning on
+two-step verification for your account (**Account**), and **Strong**
+passwords (**Settings**) before inviting anyone.
 
 ## 5. Your computers and the app
 

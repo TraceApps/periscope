@@ -4,14 +4,20 @@
 
 # Periscope
 
-**Remote desktops, terminals and files, in one place.**
+**Every computer you look after, from anywhere.**
 
 Periscope reaches the computers you look after from your phone, tablet or
 computer. It speaks **RDP** (Windows, and Linux desktops such as GNOME and KDE
-Plasma), **VNC** (Macs,
-Raspberry Pis, most Linux desktops) and **SSH**, browses files over **SFTP**,
-and wakes sleeping machines with **Wake-on-LAN**. It runs on Android, Linux
-and Windows, and is built for foldables and tablets as much as phones.
+Plasma), **VNC** (Macs, Raspberry Pis, most Linux desktops) and **SSH**,
+browses files over **SFTP**, and wakes sleeping machines with
+**Wake-on-LAN**. It runs on Android, Linux and Windows, and is built for
+foldables and tablets as much as phones.
+
+It also comes with its own remote access platform, for computers behind
+someone else's router or when you want more than a protocol gives you:
+**[Periscope Agent](agent.md)** on the computer (Linux today, Windows next),
+**[Periscope Server](server.md)** on a machine of yours in Docker, and any
+**[browser](browser.md)** as the viewer.
 
 <div class="grid cards" markdown>
 
@@ -20,7 +26,10 @@ and Windows, and is built for foldables and tablets as much as phones.
 - :material-monitor: **[Remote Desktop](rdp.md)**: Windows and Linux desktops, with sound, files and more.
 - :material-apple: **[VNC and Macs](vnc.md)**: Screen Sharing and every other VNC server.
 - :material-console: **[SSH terminal](ssh.md)**: keys, snippets and port forwards.
-- :material-folder-sync: **[Files](files.md)**: two panes, copy and paste over RDP.
+- :material-monitor-dashboard: **[Periscope Agent](agent.md)**: fast, sharp remote access to your own computers.
+- :material-server: **[Periscope Server](server.md)**: your own hub: people, computers, install links, a relay.
+- :material-web: **[In a Browser](browser.md)**: any computer with the agent, from any browser.
+- :material-folder-sync: **[Files](files.md)**: two panes, drag and drop, copy and paste.
 - :material-power: **[Wake-on-LAN](wake.md)**: wake machines that are asleep.
 - :material-lifebuoy: **[Troubleshooting](troubleshooting.md)**: what to try, and how to send a log.
 
@@ -28,6 +37,10 @@ and Windows, and is built for foldables and tablets as much as phones.
 
 ## Highlights
 
+- **Your own remote access platform**: [Periscope Agent](agent.md) and
+  [Periscope Server](server.md) reach your computers from anywhere, with
+  smooth pictures from the graphics card, sound, every monitor, files and a
+  clipboard that carries pictures and files, in the app or a browser.
 - **All three protocols in one host list**, with live previews of each
   desktop, favorites, tags, and the operating system's logo on every card.
 - **Sessions stay open** in tabs while you switch between them or leave the
