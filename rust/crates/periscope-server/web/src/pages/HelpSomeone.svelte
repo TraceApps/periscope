@@ -1,5 +1,6 @@
-<!-- Helping someone who isn't on this server: a help link to send them,
-     then their computer, once they've run it, ready to connect to. -->
+<!-- Helping someone who isn't on this server: a code to read out (they
+     type it at this server's /help), or a link to send them; then their
+     computer, once they've run it, ready to connect to. -->
 <script>
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
@@ -10,6 +11,10 @@
 
   let link = $state(null);
   let ready = $state(null);
+  // They've opened the help page.
+  let opened = $state(false);
+  // The page, as it's read out: no https://.
+  const page = $derived(link?.code_page?.replace(/^https?:\/\//, '') ?? '');
   let error = $state('');
   let busy = $state(false);
 
@@ -31,6 +36,7 @@
     const every = setInterval(async () => {
       try {
         const s = await api('GET', `/join-links/${token}`);
+        opened = s.opened;
         if (s.joined && s.online) ready = { name: s.joined, id: s.device };
       } catch {}
     }, 2000);
@@ -47,15 +53,22 @@
         <p class="muted">When you connect, their computer asks them to allow you. It's in your devices until they close it.</p>
       </div>
     {:else if link}
-      <p class="muted">Send them this link. It shows them one command to run; nothing is installed, and it ends when they close it.</p>
-      <Copy label="Help Link" value={link.url} />
-      <Copy label="Or Send the Command" value={link.command} />
-      <p class="hint">Works once, within the hour.</p>
-      <div class="waiting" role="status"><span class="pulse"></span>Waiting for them to run it…</div>
+      <p class="muted">Ask them to open <strong class="page">{page}</strong> and type this code:</p>
+      <div class="code" aria-label="Code {link.code}">{link.code.slice(0, 3)}<span></span>{link.code.slice(3)}</div>
+      <p class="hint">It works once, within the hour. Nothing is installed, and it ends when they close it.</p>
+      <details>
+        <summary>Or Send a Link</summary>
+        <Copy label="Help Link" value={link.url} />
+        <Copy label="Or the Command" value={link.command} />
+      </details>
+      <div class="waiting" role="status">
+        <span class="pulse"></span>{opened ? "They've opened the page. Waiting for them to run it…" : 'Waiting for them to open the page…'}
+      </div>
     {:else}
       <p class="muted">
-        For someone who isn't on this server: a friend, or a relative. They run one command from a link you send, allow
-        you in when their computer asks, and it's over when they close it.
+        For someone who isn't on this server: a friend, or a relative. You read them a code to type at this server's
+        help page (or send a link), they run what it shows, allow you in when their computer asks, and it's over when
+        they close it.
       </p>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {/if}
@@ -68,13 +81,21 @@
       <button class="button" type="button" onclick={close}>Close</button>
     {:else}
       <button class="button" type="button" onclick={close}>Cancel</button>
-      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />Make Help Link</button>
+      <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />Get a Code</button>
     {/if}
   {/snippet}
 </Modal>
 
 <style>
   .hint { font-size: 13px; color: var(--text-3); }
+  .page { color: var(--text); overflow-wrap: anywhere; }
+  .code { display: flex; justify-content: center; align-items: center; gap: 0; padding: 18px; border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: 40px; font-weight: 700;
+    letter-spacing: 6px; color: var(--accent); }
+  .code span { width: 18px; }
+  details { display: flex; flex-direction: column; gap: 12px; }
+  details[open] { padding-bottom: 4px; }
+  summary { cursor: pointer; color: var(--text-2); font-weight: 500; font-size: 14px; margin-bottom: 10px; }
   .waiting { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius);
     background: var(--surface); color: var(--text-2); font-size: 14px; }
   .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }

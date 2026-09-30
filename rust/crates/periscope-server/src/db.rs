@@ -119,6 +119,10 @@ const STEPS: &[&str] = &[
     "ALTER TABLE devices ADD COLUMN machine TEXT NOT NULL DEFAULT '{}';
     ALTER TABLE devices ADD COLUMN address TEXT;
     ALTER TABLE devices ADD COLUMN notes TEXT NOT NULL DEFAULT '';",
+    // 12: a help link's six-digit code, for the person to type at /help
+    // rather than be sent a link, and when they opened it.
+    "ALTER TABLE join_links ADD COLUMN code TEXT;
+    ALTER TABLE join_links ADD COLUMN opened INTEGER;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

@@ -128,11 +128,14 @@ to another group or change how it's reached from there. From its row:
 
 ## Help Someone
 
-**Devices > Help Someone** makes a link for a one-off support session, good
-for an hour. The person opens it and runs one command; nothing is
-installed, and a code on their screen lets them check it's you. When you're
-done (or they close the window), the session ends and the computer leaves
-the list.
+**Devices > Help Someone** gives you a six-digit code for a one-off support
+session, good for an hour. Read it out: the person opens your server's
+**/help** page, types it, and follows what it shows (one command to run on
+Linux). Or send them the link instead. You see when they've opened the
+page, and when their computer is ready. Nothing is installed, and a code
+on their screen lets them check it's you. When you're done (or they close
+the window), the session ends and the computer leaves the list. Wrong codes
+are held back, like wrong passwords.
 
 ## Keeping agents up to date
 

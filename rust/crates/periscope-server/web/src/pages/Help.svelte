@@ -1,6 +1,7 @@
 <!-- A help link, opened by the person being helped: no sign-in, nothing
      installed. They run one command, allow their helper in when their
-     computer asks, and close it when they're done. -->
+     computer asks, and close it when they're done. At /help alone, they
+     type the six-digit code their helper read out, and it's the same. -->
 <script>
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
@@ -8,15 +9,42 @@
   import Logo from '../lib/Logo.svelte';
   import { server } from '../lib/server.svelte.js';
 
-  let { token } = $props();
+  let { token: given } = $props();
+  let token = $state(given);
   let info = $state(null);
   let error = $state('');
 
   $effect(() => {
+    if (!token) return;
     api('GET', `/join/${encodeURIComponent(token)}`)
       .then((i) => (info = i))
       .catch((e) => (error = e.status === 404 ? 'missing' : e.message));
   });
+
+  // The code, as it's typed: digits only, in two threes.
+  let code = $state('');
+  let codeError = $state('');
+  let checking = $state(false);
+  const digits = $derived(code.replace(/\D/g, '').slice(0, 6));
+  function typed(e) {
+    codeError = '';
+    const d = e.target.value.replace(/\D/g, '').slice(0, 6);
+    code = d.length > 3 ? `${d.slice(0, 3)} ${d.slice(3)}` : d;
+  }
+  async function useCode(e) {
+    e.preventDefault();
+    checking = true;
+    codeError = '';
+    try {
+      const r = await api('POST', '/help-code', { code: digits });
+      // Its own address now, so a reload stays here.
+      history.replaceState(null, '', `/help/${r.token}`);
+      token = r.token;
+    } catch (err) {
+      codeError = err.message;
+    }
+    checking = false;
+  }
 
   const command = $derived(`curl -fsSL ${location.origin}/help/${token}/run.sh | sh`);
   const ua = navigator.userAgent;
@@ -29,7 +57,16 @@
     {#if server.name}<span class="server">{server.name}</span>{/if}
   </div>
   <section class="card">
-    {#if error === 'missing' || (info && !info.help)}
+    {#if !token}
+      <h1>Get Help</h1>
+      <p class="muted">Type the code the person helping you gave you.</p>
+      <form class="code" onsubmit={useCode}>
+        <input aria-label="Code" inputmode="numeric" autocomplete="one-time-code" placeholder="000 000" value={code}
+          oninput={typed}>
+        <button class="button primary" disabled={checking || digits.length < 6}>Continue</button>
+      </form>
+      {#if codeError}<p class="error" role="alert">{codeError}</p>{/if}
+    {:else if error === 'missing' || (info && !info.help)}
       <h1>This Link Doesn't Work</h1>
       <p class="muted">It isn't a help link from this server. Check it was copied whole, or ask for a new one.</p>
     {:else if error}
@@ -52,7 +89,7 @@
       {#if linux}
         <div class="step">
           <span class="n">1</span>
-          <p>Open a terminal, paste this, and press Enter.</p>
+          <p>Open a terminal (Ctrl+Alt+T on most computers), paste this, and press Enter.</p>
         </div>
         <Copy label="Command" value={command} />
         <div class="step">
@@ -86,5 +123,9 @@
   .note { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--raised); color: var(--text-2); }
   .note :global(svg) { flex-shrink: 0; color: var(--accent); }
   .hint { font-size: 13px; color: var(--text-3); }
+  .code { display: flex; gap: 12px; flex-wrap: wrap; }
+  .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border-strong);
+    background: var(--canvas); color: var(--text); font-family: var(--mono); font-size: 28px; letter-spacing: 4px; text-align: center; }
+  .code .button { height: 56px; }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
 </style>

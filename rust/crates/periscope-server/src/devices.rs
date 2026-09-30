@@ -97,11 +97,27 @@ pub async fn new_link(
     };
     let token = link_token();
     let expires = now() + hours * 3600;
+    let code;
     {
         let db = app.db.lock().unwrap();
+        // A help link's code, none alike among the ones still out.
+        code = if l.help {
+            let mut code = help_code();
+            while db.query_row(
+                "SELECT COUNT(*) FROM join_links WHERE code = ?1 AND device_id IS NULL AND expires > ?2",
+                params![code, now()],
+                |r| r.get::<_, i64>(0),
+            )? > 0
+            {
+                code = help_code();
+            }
+            Some(code)
+        } else {
+            None
+        };
         db.execute(
-            "INSERT INTO join_links (token, owner_id, grp, access, expires, help) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![token, user.id, group, access, expires, l.help],
+            "INSERT INTO join_links (token, owner_id, grp, access, expires, help, code) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![token, user.id, group, access, expires, l.help, code],
         )?;
         let kind = if l.help { "help_link_made" } else { "install_link_made" };
         activity::record(&db, Actor::User(&user), kind, None, json!({ "group": group }), &ip);
@@ -114,7 +130,50 @@ pub async fn new_link(
         "url": format!("{base}/{page}/{token}"),
         "command": format!("curl -fsSL {base}/{page}/{token}/{script} | sh"),
         "expires": expires,
+        // For a help link: the code to read out, and where it's typed.
+        "code": code,
+        "code_page": format!("{base}/help"),
     })))
+}
+
+/// Six digits, for someone to type at /help: a million, each out for an
+/// hour at most and used once, with wrong guesses held back (guard.rs).
+fn help_code() -> String {
+    let mut b = [0u8; 4];
+    getrandom::getrandom(&mut b).expect("the system has no randomness");
+    format!("{:06}", u32::from_le_bytes(b) % 1_000_000)
+}
+
+/// The help link a code is for, typed at /help by the person being helped.
+#[derive(Deserialize)]
+pub struct HelpCode {
+    code: String,
+}
+
+pub async fn help_code_link(State(app): State<Arc<App>>, ip: ClientIp, Json(c): Json<HelpCode>) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, crate::guard::Guess::Code)?;
+    let code: String = c.code.chars().filter(char::is_ascii_digit).collect();
+    let token: Option<String> = if code.len() == 6 {
+        app.db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT token FROM join_links WHERE code = ?1 AND help = 1 AND device_id IS NULL AND expires > ?2",
+                params![code, now()],
+                |r| r.get(0),
+            )
+            .optional()?
+    } else {
+        None
+    };
+    let Some(token) = token else {
+        app.limits.failed(&ip, crate::guard::Guess::Code);
+        return Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "That code isn't right, or it has run out. Check it with the person helping you.",
+        ));
+    };
+    Ok(Json(json!({ "token": token })))
 }
 
 /// Whether a link has been used yet, and by which computer: the Add a
@@ -125,14 +184,14 @@ pub async fn link_status(
     Path(token): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
-    let found: Option<(i64, Option<i64>)> = db
+    let found: Option<(i64, Option<i64>, Option<i64>)> = db
         .query_row(
-            "SELECT owner_id, device_id FROM join_links WHERE token = ?1",
+            "SELECT owner_id, device_id, opened FROM join_links WHERE token = ?1",
             params![token],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    let Some((_, device)) = found.filter(|(owner, _)| *owner == user.id || user.admin()) else {
+    let Some((_, device, opened)) = found.filter(|(owner, _, _)| *owner == user.id || user.admin()) else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such link."));
     };
     let name: Option<String> = match device {
@@ -142,7 +201,7 @@ pub async fn link_status(
         None => None,
     };
     let online = device.is_some_and(|id| app.agents.lock().unwrap().contains_key(&id));
-    Ok(Json(json!({ "joined": name, "device": device, "online": online })))
+    Ok(Json(json!({ "joined": name, "device": device, "online": online, "opened": opened.is_some() })))
 }
 
 /// What the install page shows about its link (anyone with the link).
@@ -160,6 +219,13 @@ pub async fn link_info(State(app): State<Arc<App>>, ip: ClientIp, Path(token): P
         )
         .optional()?;
     if let Some((inviter, expires, device, help)) = found {
+        // Opened by the person being helped: their helper sees they're on it.
+        if help {
+            let _ = app.db.lock().unwrap().execute(
+                "UPDATE join_links SET opened = ?1 WHERE token = ?2 AND opened IS NULL",
+                params![now(), token.trim().to_uppercase()],
+            );
+        }
         return Ok(Json(json!({
             "inviter": inviter,
             "expires": expires,

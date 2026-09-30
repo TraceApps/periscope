@@ -14,7 +14,9 @@
   // So does an invite, or a password reset.
   const invited = location.pathname.match(/^\/(?:invite|reset)\/([^/]+)\/?$/)?.[1];
   // And a help link, for someone being helped.
-  const helped = location.pathname.match(/^\/help\/([^/]+)\/?$/)?.[1];
+  // At /help alone, they type the code they were given instead.
+  const helpPage = location.pathname.match(/^\/help(?:\/([^/]+))?\/?$/);
+  const helped = helpPage ? (helpPage[1] ?? '') : null;
 
   let state = $state('loading');
   let user = $state(null);
@@ -35,7 +37,7 @@
     }
   }
 
-  if (!joining && !invited && !helped) load();
+  if (!joining && !invited && helped === null) load();
   // Link pages show the server's name too.
   else
     api('GET', '/setup')
@@ -50,8 +52,8 @@
   <Join token={decodeURIComponent(joining)} />
 {:else if invited}
   <Invite token={decodeURIComponent(invited)} />
-{:else if helped}
-  <Help token={decodeURIComponent(helped)} />
+{:else if helped !== null}
+  <Help token={helped ? decodeURIComponent(helped) : null} />
 {:else if state === 'setup'}
   <Setup onDone={load} />
 {:else if state === 'login'}

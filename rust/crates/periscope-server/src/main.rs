@@ -158,6 +158,7 @@ async fn main() -> Result<()> {
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))
         .route("/join/{token}", get(devices::link_info))
+        .route("/help-code", post(devices::help_code_link))
         .route("/enroll", post(devices::enroll))
         .route("/agent", get(agents::connect).delete(agents::leave));
     let router = Router::new()
