@@ -5,6 +5,10 @@ import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
 import android.util.Rational
@@ -27,6 +31,7 @@ import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
@@ -94,6 +99,65 @@ class MainActivity : FlutterFragmentActivity() {
             IntentFilter(PIP_DISCONNECT),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        // Pictures on the clipboard, either way, for a remote computer's
+        // clipboard (files aren't copied on a phone): "image" is the one
+        // copied here as PNG, or null; "putImage" copies a PNG, as a file
+        // in the app's cache shared with whoever pastes it; "stamp" counts
+        // the copies made, to tell a new one.
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        var clipChanges = 0L
+        clipboard.addPrimaryClipChangedListener { clipChanges++ }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/clipboard")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "stamp" -> result.success(clipChanges)
+                    "image" -> {
+                        val uri = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                        val type = uri?.let { contentResolver.getType(it) }
+                        if (uri == null || type == null || !type.startsWith("image/")) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        Thread {
+                            val png = try {
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    if (type == "image/png") {
+                                        input.readBytes()
+                                    } else {
+                                        BitmapFactory.decodeStream(input)?.let { bitmap ->
+                                            ByteArrayOutputStream().also {
+                                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                                            }.toByteArray()
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                null
+                            }
+                            runOnUiThread { result.success(png) }
+                        }.start()
+                    }
+                    "putImage" -> {
+                        val png = call.arguments as? ByteArray
+                        if (png == null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val dir = File(cacheDir, "clipboard").apply { mkdirs() }
+                            dir.listFiles()?.forEach { it.delete() }
+                            val file = File(dir, "copied-${System.currentTimeMillis()}.png")
+                            file.writeBytes(png)
+                            val uri = FileProvider.getUriForFile(this, "$packageName.updates", file)
+                            clipboard.setPrimaryClip(ClipData.newUri(contentResolver, "Picture", uri))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // Android discards multicast unless an app holds this lock, so mDNS
         // discovery finds nothing without it. Held only while scanning.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.periscope/multicast")

@@ -28,6 +28,14 @@ pub struct Copied {
     pub size: Option<u64>,
 }
 
+/// What the agent sends unasked: files copied there, or a picture copied
+/// there (PNG).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pushed {
+    Copied(Vec<Copied>),
+    Image(Vec<u8>),
+}
+
 /// A file being fetched, as it comes.
 enum Piece {
     Data(Vec<u8>),
@@ -41,6 +49,8 @@ struct Waiting {
     reads: HashMap<u32, Sender<Piece>>,
     /// Writes the agent gave up on, and why.
     failed_writes: HashMap<u32, String>,
+    /// Pictures copied there, as they come.
+    images: HashMap<u32, Vec<u8>>,
 }
 
 pub struct FilesLink {
@@ -75,14 +85,16 @@ impl FilesLink {
         self.out_rx.lock().unwrap().try_recv().ok()
     }
 
-    /// Files copied on the computer are to be said (see [incoming]).
+    /// Files and pictures copied on the computer are to be sent (see
+    /// [incoming]).
     pub fn watch_copied(&self) {
         let _ = self.out.try_send((false, br#"{"op":"clipboard-files"}"#.to_vec()));
+        let _ = self.out.try_send((false, br#"{"op":"clipboard-images"}"#.to_vec()));
     }
 
-    /// A message from the agent; files copied on the computer, when that's
-    /// what it says.
-    pub fn incoming(&self, binary: bool, data: &[u8]) -> Option<Vec<Copied>> {
+    /// A message from the agent; what was copied on the computer, when
+    /// that's what it says.
+    pub fn incoming(&self, binary: bool, data: &[u8]) -> Option<Pushed> {
         let mut w = self.waiting.lock().unwrap();
         if binary {
             if data.len() < 4 {
@@ -91,12 +103,25 @@ impl FilesLink {
             let id = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
             if let Some(r) = w.reads.get(&id) {
                 let _ = r.send(Piece::Data(data[4..].to_vec()));
+            } else if let Some(image) = w.images.get_mut(&id) {
+                image.extend_from_slice(&data[4..]);
             }
             return None;
         }
         let v = serde_json::from_slice::<Value>(data).ok()?;
+        // A picture copied there: its parts follow, then its end.
+        if v["op"] == "clipboard" && v["type"] == "image/png" {
+            let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
+            w.images.insert(id, Vec::new());
+            return None;
+        }
+        if v["done"].as_bool() == Some(true)
+            && let Some(image) = v["id"].as_u64().and_then(|i| u32::try_from(i).ok()).and_then(|id| w.images.remove(&id))
+        {
+            return Some(Pushed::Image(image));
+        }
         if v["op"] == "copied" {
-            return Some(
+            return Some(Pushed::Copied(
                 v["files"]
                     .as_array()?
                     .iter()
@@ -109,7 +134,7 @@ impl FilesLink {
                         })
                     })
                     .collect(),
-            );
+            ));
         }
         let id = v["id"].as_u64().and_then(|i| u32::try_from(i).ok())?;
         if let Some(r) = w.reads.get(&id) {
@@ -260,6 +285,14 @@ impl FilesLink {
             return Err(e);
         }
         self.ask_as(id, json!({ "op": "end" })).map(|_| ())
+    }
+
+    /// A picture copied here, onto the computer's clipboard (PNG).
+    pub fn send_image(&self, png: &[u8]) -> Result<(), String> {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        self.ask_as(id, json!({ "op": "clipboard", "type": "image/png", "size": png.len() }))?;
+        self.write_chunk(id, png)?;
+        self.end_write(id)
     }
 
     /// Stops a fetch or a send.

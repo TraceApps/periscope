@@ -245,8 +245,14 @@ impl Joining {
             // Files wait until it's let in.
             Event::ChannelOpen(id, label) if label == "files" => self.viewer.files_channel = Some(id),
             Event::ChannelData(d) if Some(d.id) == self.viewer.files_channel => {}
-            Event::ChannelOpen(id, _) => {
+            Event::ChannelOpen(id, label) => {
                 self.viewer.channel = Some(id);
+                // The monitor it had, connecting again ("input?o=1"): the
+                // first picture is of it, which the let-in below can come
+                // before any message.
+                if let Some(n) = label.split_once("?o=").and_then(|(_, n)| n.parse::<i32>().ok()) {
+                    self.viewer.show = Some(u16::try_from(n).ok());
+                }
                 // Back within moments of its session dropping (another
                 // network, say): in again, as it was.
                 if back_again(&self.fingerprint) {

@@ -175,20 +175,80 @@ static void clipboard_clear_cb(GtkClipboard*, gpointer data) {
   g_strfreev(static_cast<gchar**>(data));
 }
 
+// How many times something new was copied, anywhere: a picture is read
+// only when this has moved.
+static gint64 clipboard_changes = 0;
+
+static void clipboard_owner_change_cb(GtkClipboard*, GdkEvent*, gpointer) {
+  clipboard_changes++;
+}
+
+// The picture on the clipboard as PNG, answered when GTK has it; null when
+// there's none.
+static void clipboard_image_cb(GtkClipboard*, GdkPixbuf* pixbuf,
+                               gpointer data) {
+  g_autoptr(FlMethodCall) call = FL_METHOD_CALL(data);
+  g_autoptr(FlValue) result = fl_value_new_null();
+  gchar* png = nullptr;
+  gsize size = 0;
+  if (pixbuf != nullptr &&
+      gdk_pixbuf_save_to_buffer(pixbuf, &png, &size, "png", nullptr, nullptr)) {
+    result = fl_value_new_uint8_list(reinterpret_cast<const uint8_t*>(png),
+                                     size);
+    g_free(png);
+  }
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  fl_method_call_respond(call, response, nullptr);
+}
+
 // "files": the paths of the files on the clipboard, empty when there are
 // none (text, an image, nothing). Asynchronous: the clipboard's owner, often
 // another app, answers in its own time.
 // "put": copies the given paths, for pasting in a file manager.
+// "image": the picture on the clipboard as PNG, or null; "putImage" copies
+// a PNG; "stamp" counts the copies made, anywhere, to tell a new one.
 static void clipboard_method_cb(FlMethodChannel*, FlMethodCall* method_call,
                                 gpointer) {
   const gchar* method = fl_method_call_get_name(method_call);
+  GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
   if (g_strcmp0(method, "files") == 0) {
-    GtkClipboard* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
     gtk_clipboard_request_uris(clipboard, clipboard_uris_cb,
                                g_object_ref(method_call));
     return;
   }
+  if (g_strcmp0(method, "image") == 0) {
+    gtk_clipboard_request_image(clipboard, clipboard_image_cb,
+                                g_object_ref(method_call));
+    return;
+  }
   g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "stamp") == 0) {
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_int(clipboard_changes)));
+    fl_method_call_respond(method_call, response, nullptr);
+    return;
+  }
+  if (g_strcmp0(method, "putImage") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    gboolean ok = FALSE;
+    if (fl_value_get_type(args) == FL_VALUE_TYPE_UINT8_LIST) {
+      g_autoptr(GdkPixbufLoader) loader = gdk_pixbuf_loader_new();
+      if (gdk_pixbuf_loader_write(loader, fl_value_get_uint8_list(args),
+                                  fl_value_get_length(args), nullptr) &&
+          gdk_pixbuf_loader_close(loader, nullptr)) {
+        GdkPixbuf* pixbuf = gdk_pixbuf_loader_get_pixbuf(loader);
+        if (pixbuf != nullptr) {
+          gtk_clipboard_set_image(clipboard, pixbuf);
+          ok = TRUE;
+        }
+      }
+    }
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_bool(ok)));
+    fl_method_call_respond(method_call, response, nullptr);
+    return;
+  }
   if (g_strcmp0(method, "put") == 0) {
     FlValue* args = fl_method_call_get_args(method_call);
     GPtrArray* uris = g_ptr_array_new();
@@ -577,6 +637,8 @@ static void my_application_activate(GApplication* application) {
       "app.periscope/clipboard", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->clipboard,
                                             clipboard_method_cb, self, nullptr);
+  g_signal_connect(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), "owner-change",
+                   G_CALLBACK(clipboard_owner_change_cb), nullptr);
   self->monitors = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
       "app.periscope/monitors", FL_METHOD_CODEC(codec));

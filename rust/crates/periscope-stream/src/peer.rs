@@ -142,6 +142,11 @@ impl Peer {
         // Packets already here are taken in even when there's no time to
         // wait, or a peer given none would never hear anything.
         let mut drained = false;
+        // Timers due by now, handled even when there's no time to wait: a
+        // peer polled without waiting (one joining while another watches)
+        // would otherwise never send its connectivity checks, and reach
+        // nobody across the internet. A few at most, so it can't spin.
+        let mut timers = 0;
         loop {
             let timeout = match self.rtc.poll_output()? {
                 Output::Timeout(t) => t,
@@ -163,6 +168,11 @@ impl Peer {
                 let _ = self.socket.send_to(&r.hello, r.addr);
             }
             if now >= deadline {
+                if timeout <= now && timers < 16 {
+                    timers += 1;
+                    self.rtc.handle_input(Input::Timeout(now))?;
+                    continue;
+                }
                 if !drained {
                     drained = true;
                     if self.take_waiting(&mut events)? {

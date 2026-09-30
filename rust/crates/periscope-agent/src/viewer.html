@@ -2063,7 +2063,9 @@ async function open(ready) {
   // across the internet where the routers allow it.
   const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
   // Mouse, touch and keys go back on this, in order.
-  const dc = pc.createDataChannel('input', { ordered: true });
+  // The monitor chosen before, when connecting again: in the channel's
+  // name, so the computer's first picture is of it.
+  const dc = pc.createDataChannel(shownScreen >= 0 ? `input?o=${shownScreen}` : 'input', { ordered: true });
   dc.binaryType = 'arraybuffer';
   const c = { pc, dc, media: new MediaStream(), screenSaid: '' };
   const own = m => { if (dc.readyState === 'open') dc.send(m); };

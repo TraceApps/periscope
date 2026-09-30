@@ -347,6 +347,8 @@ pub enum BridgeEvent {
     /// again by itself, the last picture held; it's back with its next
     /// picture.
     AgentReconnecting,
+    /// A picture copied on the agent's computer, as PNG, for this clipboard.
+    AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save
     /// here: each one's full path there.
     AgentFilesCopied { files: Vec<AgentCopiedFile> },

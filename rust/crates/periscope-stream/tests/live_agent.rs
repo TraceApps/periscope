@@ -134,6 +134,7 @@ fn connects_to_a_running_agent() {
                 println!("update: cursor {}x{} hotspot {},{}", s.width, s.height, s.hot_x, s.hot_y)
             }
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
+            StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
                 let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);
                 println!("server answered: {}", answer.as_ref().map_or_else(|e| e.clone(), |a| format!("{} bytes", a.len())));
@@ -251,5 +252,10 @@ fn files_round_trip(link: &periscope_stream::files::FilesLink, dir: &str) {
         listed["entries"].as_array().map_or(0, |e| e.len())
     );
     println!("files: delete {:?}", link.ask(json!({ "op": "delete", "path": path })));
+    // PICTURE=file.png: onto the computer's clipboard.
+    if let Ok(picture) = std::env::var("PICTURE") {
+        let png = std::fs::read(picture).unwrap();
+        println!("files: picture sent {:?}, {} bytes", link.send_image(&png), png.len());
+    }
     println!("files: missing {:?}", link.ask(json!({ "op": "list", "path": "/no/such/folder" })));
 }

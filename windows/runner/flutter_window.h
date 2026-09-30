@@ -45,6 +45,8 @@ class FlutterWindow : public Win32Window {
   // Files on the system clipboard, for a remote desktop to paste.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> clipboard_;
   flutter::EncodableList ClipboardFiles();
+  flutter::EncodableValue ClipboardImage();
+  bool PutClipboardImage(const flutter::EncodableMap& args);
 
   // One remote desktop across every monitor; see
   // lib/core/platform/monitor_span.dart.

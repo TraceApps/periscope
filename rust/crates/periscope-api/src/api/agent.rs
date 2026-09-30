@@ -80,6 +80,12 @@ pub fn agent_files_end_write(texture_id: i64, id: u32) -> Result<(), String> {
     link(texture_id)?.end_write(id)
 }
 
+/// A picture copied here (PNG) onto the agent's computer's clipboard.
+/// Waits until it's there.
+pub fn agent_clipboard_image(texture_id: i64, png: Vec<u8>) -> Result<(), String> {
+    link(texture_id)?.send_image(&png)
+}
+
 /// Stops fetching or sending a file.
 #[flutter_rust_bridge::frb(sync)]
 pub fn agent_files_cancel(texture_id: i64, id: u32) -> Result<(), String> {
@@ -238,6 +244,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
         },
         StreamUpdate::Trusted(sha256) => BridgeEvent::AgentTrusted { sha256 },
         StreamUpdate::Offer(sdp) => BridgeEvent::AgentOffer { sdp },
+        StreamUpdate::ClipboardImage(png) => BridgeEvent::AgentClipboardImage { png },
         StreamUpdate::FilesCopied(list) => BridgeEvent::AgentFilesCopied {
             files: list
                 .into_iter()

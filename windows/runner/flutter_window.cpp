@@ -9,6 +9,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -168,11 +169,22 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        if (call.method_name() != "files") {
+        const std::string& name = call.method_name();
+        if (name == "files") {
+          result->Success(flutter::EncodableValue(ClipboardFiles()));
+        } else if (name == "stamp") {
+          // Counts every copy, anywhere: a picture is read only when it moved.
+          result->Success(flutter::EncodableValue(
+              static_cast<int64_t>(GetClipboardSequenceNumber())));
+        } else if (name == "image") {
+          result->Success(ClipboardImage());
+        } else if (name == "putImage") {
+          const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+          result->Success(flutter::EncodableValue(
+              args != nullptr && PutClipboardImage(*args)));
+        } else {
           result->NotImplemented();
-          return;
         }
-        result->Success(flutter::EncodableValue(ClipboardFiles()));
       });
   keyboard_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       flutter_controller_->engine()->messenger(), "app.periscope/keyboard",
@@ -250,6 +262,66 @@ bool FlutterWindow::OnCreate() {
   // window is shown. It is a no-op if the first frame hasn't completed yet.
   flutter_controller_->ForceRedraw();
 
+  return true;
+}
+
+// The picture on the clipboard: {"png": bytes} when an app copied one as PNG
+// (browsers, the Snipping Tool), else {"dib": bytes} (a device-independent
+// bitmap, for the Dart side to make a PNG of); null when there's none.
+flutter::EncodableValue FlutterWindow::ClipboardImage() {
+  const UINT png = RegisterClipboardFormatW(L"PNG");
+  const bool has_png = IsClipboardFormatAvailable(png);
+  if ((!has_png && !IsClipboardFormatAvailable(CF_DIB)) ||
+      !OpenClipboard(GetHandle())) {
+    return flutter::EncodableValue();
+  }
+  const UINT format = has_png ? png : CF_DIB;
+  flutter::EncodableValue result;
+  HANDLE data = GetClipboardData(format);
+  const auto* bytes =
+      data == nullptr ? nullptr : static_cast<const uint8_t*>(GlobalLock(data));
+  if (bytes != nullptr) {
+    std::vector<uint8_t> copy(bytes, bytes + GlobalSize(data));
+    GlobalUnlock(data);
+    flutter::EncodableMap map;
+    map[flutter::EncodableValue(std::string(has_png ? "png" : "dib"))] =
+        flutter::EncodableValue(copy);
+    result = flutter::EncodableValue(map);
+  }
+  CloseClipboard();
+  return result;
+}
+
+// Copies a picture: as PNG, and as a bitmap for the apps that only take
+// those ({"png": bytes, "dib": bytes}, the Dart side making both).
+bool FlutterWindow::PutClipboardImage(const flutter::EncodableMap& args) {
+  auto bytes_of = [&args](const char* key) -> const std::vector<uint8_t>* {
+    auto it = args.find(flutter::EncodableValue(std::string(key)));
+    return it == args.end() ? nullptr
+                            : std::get_if<std::vector<uint8_t>>(&it->second);
+  };
+  const auto* png = bytes_of("png");
+  const auto* dib = bytes_of("dib");
+  if ((png == nullptr && dib == nullptr) || !OpenClipboard(GetHandle())) {
+    return false;
+  }
+  EmptyClipboard();
+  auto put = [](UINT format, const std::vector<uint8_t>& data) {
+    HGLOBAL global = GlobalAlloc(GMEM_MOVEABLE, data.size());
+    if (global == nullptr) return;
+    void* to = GlobalLock(global);
+    if (to == nullptr) {
+      GlobalFree(global);
+      return;
+    }
+    memcpy(to, data.data(), data.size());
+    GlobalUnlock(global);
+    // The clipboard owns it now; freed only if it wasn't taken.
+    if (SetClipboardData(format, global) == nullptr) GlobalFree(global);
+  };
+  if (png != nullptr) put(RegisterClipboardFormatW(L"PNG"), *png);
+  if (dib != nullptr) put(CF_DIB, *dib);
+  CloseClipboard();
   return true;
 }
 

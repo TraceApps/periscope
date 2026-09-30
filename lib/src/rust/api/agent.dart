@@ -74,6 +74,16 @@ Future<void> agentFilesEndWrite({
   id: id,
 );
 
+/// A picture copied here (PNG) onto the agent's computer's clipboard.
+/// Waits until it's there.
+Future<void> agentClipboardImage({
+  required PlatformInt64 textureId,
+  required List<int> png,
+}) => RustLib.instance.api.crateApiAgentAgentClipboardImage(
+  textureId: textureId,
+  png: png,
+);
+
 /// Stops fetching or sending a file.
 void agentFilesCancel({required PlatformInt64 textureId, required int id}) =>
     RustLib.instance.api.crateApiAgentAgentFilesCancel(

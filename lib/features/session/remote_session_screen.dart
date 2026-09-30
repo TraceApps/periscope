@@ -12,6 +12,7 @@ import 'package:irondash_engine_context/irondash_engine_context.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/platform/clipboard_files.dart';
+import '../../core/platform/clipboard_image.dart';
 import '../../core/platform/device_name.dart';
 import '../../core/platform/full_screen.dart';
 import '../../core/platform/full_screen_button.dart';
@@ -457,6 +458,40 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   void _checkClipboard() {
     if (!mounted || !_hasFrame || !_sharingClipboard) return;
     unawaited(_clip.check());
+    unawaited(_checkClipboardImage());
+  }
+
+  /// The clipboard's copy count when last looked at, and when a picture
+  /// from the agent's computer was last put there (its own copy isn't news
+  /// to send back).
+  int? _imageStamp;
+  DateTime _imagePutAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// A picture copied here, since the last look, goes onto the agent's
+  /// computer's clipboard, as text does.
+  Future<void> _checkClipboardImage() async {
+    final id = _textureId;
+    if (!_isAgent || !_agentFiles || id == null || !ClipboardImage.supported) {
+      return;
+    }
+    final stamp = await ClipboardImage.stamp();
+    if (stamp == null || stamp == _imageStamp) return;
+    final first = _imageStamp == null;
+    _imageStamp = stamp;
+    // What was copied before the session isn't sent; nor the picture that
+    // just came from there.
+    if (first ||
+        DateTime.now().difference(_imagePutAt) < const Duration(seconds: 2)) {
+      return;
+    }
+    final png = await ClipboardImage.read();
+    if (png == null || !mounted) return;
+    try {
+      await agent.agentClipboardImage(textureId: id, png: png);
+      debugPrint('CLIPBOARD picture sent, ${png.length} bytes');
+    } catch (e) {
+      debugPrint('CLIPBOARD picture not sent: $e');
+    }
   }
 
   /// Desktop platforms get no notice when the clipboard changes, so it is
@@ -1522,6 +1557,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _remoteCursor.showSystem();
       case rust.BridgeEvent_CursorHidden():
         _remoteCursor.hide();
+      case rust.BridgeEvent_AgentClipboardImage(:final png):
+        // Copied there: here too, when the clipboard is shared.
+        if (_sharingClipboard && ClipboardImage.supported) {
+          _imagePutAt = DateTime.now();
+          unawaited(
+            ClipboardImage.put(png).then((ok) async {
+              debugPrint(
+                'CLIPBOARD picture from there, ${png.length} bytes: $ok',
+              );
+              // Its own copy counted as seen.
+              _imageStamp = await ClipboardImage.stamp();
+            }),
+          );
+        }
       case rust.BridgeEvent_AgentFilesCopied(:final files):
         unawaited(_agentCopiedThere(files));
       case rust.BridgeEvent_AgentReconnecting():

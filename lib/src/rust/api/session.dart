@@ -291,6 +291,10 @@ sealed class BridgeEvent with _$BridgeEvent {
   /// picture.
   const factory BridgeEvent.agentReconnecting() = BridgeEvent_AgentReconnecting;
 
+  /// A picture copied on the agent's computer, as PNG, for this clipboard.
+  const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
+      BridgeEvent_AgentClipboardImage;
+
   /// Files and folders copied on the agent's computer, to paste or save
   /// here: each one's full path there.
   const factory BridgeEvent.agentFilesCopied({

@@ -67,6 +67,8 @@ pub enum StreamUpdate {
     Reconnecting,
     /// Files copied on the computer.
     FilesCopied(Vec<files::Copied>),
+    /// A picture copied on the computer (PNG).
+    ClipboardImage(Vec<u8>),
     /// Being let in: "ask" with the ways the agent offers, "wait" while
     /// someone at the computer decides, "wrong" after a wrong password or
     /// code, "ok" once in. [code] is the pairing code this device shows,
@@ -315,7 +317,12 @@ fn session(
     // off the agent is told, and sends none.
     let sound = Some(api.add_media(MediaKind::Audio, Direction::RecvOnly, None, None, None));
     let mut sound_on = carried.sound_on;
-    api.add_channel("input".to_owned());
+    // The monitor chosen before, when connecting again: in the channel's
+    // name, so the agent's first picture is of it.
+    api.add_channel(match carried.monitor {
+        Some(Some(n)) => format!("input?o={n}"),
+        _ => "input".to_owned(),
+    });
     let (offer, pending) = api.apply().context("couldn't make an offer")?;
 
     // The offer goes without this device's own addresses, as a browser's
@@ -465,8 +472,10 @@ fn session(
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, label) if label == "files" => files_channel = Some(id),
                 Event::ChannelData(d) if Some(d.id) == files_channel => {
-                    if let Some(list) = me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
-                        on_update(StreamUpdate::FilesCopied(list));
+                    match me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
+                        Some(files::Pushed::Copied(list)) => on_update(StreamUpdate::FilesCopied(list)),
+                        Some(files::Pushed::Image(png)) => on_update(StreamUpdate::ClipboardImage(png)),
+                        None => {}
                     }
                 }
                 Event::ChannelOpen(id, _) => {
