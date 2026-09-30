@@ -370,7 +370,10 @@ impl Joining {
             ),
             Asked::Server(name) => (
                 format!("Allow {name} to Connect?"),
-                format!("{name} wants to see and control this computer. Allow it only if you expect them."),
+                format!(
+                    "{name} wants to see and control this computer. \
+                     Allow it only if you expect them, and they see {code}."
+                ),
             ),
         };
         self.asked = Some((approvals.ask(title, body), asked));

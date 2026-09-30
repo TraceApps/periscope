@@ -153,7 +153,7 @@
       <span role="columnheader">Status</span><span role="columnheader">Last Seen</span><span role="columnheader"><span class="visually-hidden">Actions</span></span>
     </div>
     {#each shown as d (d.id)}
-      <div class="row" role="row">
+      <div class="row" role="row" data-device={d.id}>
         <div class="device" role="cell">
           <OsBadge id={d.about?.id} />
           <div class="stack">

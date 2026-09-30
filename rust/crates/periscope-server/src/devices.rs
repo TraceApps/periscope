@@ -278,12 +278,13 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
             id
         }
         None => {
+            let id = next_device_id(&tx)?;
             tx.execute(
-                "INSERT INTO devices (name, owner_id, grp, access, fingerprint, secret, about, created, last_seen, temporary)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)",
-                params![name, owner, group, access, e.fingerprint, secret_hash(&secret), e.about.to_string(), t, help],
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, about, created, last_seen, temporary)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)",
+                params![id, name, owner, group, access, e.fingerprint, secret_hash(&secret), e.about.to_string(), t, help],
             )?;
-            tx.last_insert_rowid()
+            id
         }
     };
     if key.is_some() {
@@ -317,6 +318,27 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
     eprintln!("device {}: {name} (#{id})", if again.is_some() { "joined again" } else { "joined" });
     // Who made the link: for a help session, who's helping.
     Ok(Json(json!({ "device": id, "secret": secret, "owner": owner_name })))
+}
+
+/// A number no computer has had: SQLite hands out a removed computer's
+/// again, and the app (its previews, say) and the activity log know
+/// computers by number.
+fn next_device_id(db: &rusqlite::Connection) -> rusqlite::Result<i64> {
+    let id: i64 = db.query_row(
+        // The activity log remembers computers from before this was kept.
+        "SELECT MAX(
+            COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'last_device_id'), 0),
+            COALESCE((SELECT MAX(id) FROM devices), 0),
+            COALESCE((SELECT MAX(device_id) FROM events), 0)) + 1",
+        [],
+        |r| r.get(0),
+    )?;
+    db.execute(
+        "INSERT INTO settings (key, value) VALUES ('last_device_id', ?1)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        params![id.to_string()],
+    )?;
+    Ok(id)
 }
 
 /// A computer as the Devices page lists it.
@@ -635,9 +657,37 @@ mod tests {
         assert_eq!(&t[5..6], "-");
         assert!(t.chars().all(|c| c == '-' || c.is_ascii_digit() || c.is_ascii_uppercase()));
         assert!(!t.contains(['I', 'L', 'O', 'U']));
-        // A deploy key's: four fives.
+        // (And a deploy key's: four fives, below.)
         let k = readable_token(4);
         assert_eq!(k.len(), 23);
         assert_eq!(k.matches('-').count(), 3);
+    }
+
+    #[test]
+    fn a_removed_computer_s_number_is_never_given_again() {
+        let dir = std::env::temp_dir().join(format!("periscope-ids-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute(
+            "INSERT INTO users (name, username, password, role, created) VALUES ('A', 'a', 'x', 'admin', 0)",
+            [],
+        )
+        .unwrap();
+        let add = |db: &rusqlite::Connection| {
+            let id = next_device_id(db).unwrap();
+            db.execute(
+                "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen)
+                 VALUES (?1, 'pc', 1, 'Home', 'ask', 'f', 's', 0, 0)",
+                params![id],
+            )
+            .unwrap();
+            id
+        };
+        let first = add(&db);
+        let second = add(&db);
+        db.execute("DELETE FROM devices WHERE id = ?1", params![second]).unwrap();
+        let third = add(&db);
+        assert!(first < second && second < third, "{first} {second} {third}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
