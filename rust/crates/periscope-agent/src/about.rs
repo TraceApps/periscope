@@ -42,6 +42,7 @@ pub fn about() -> About {
             "H.264".to_owned()
         }),
         files: true,
+        gamepads: crate::gamepad::available(),
     }
 }
 

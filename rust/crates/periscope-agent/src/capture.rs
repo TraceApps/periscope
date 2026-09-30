@@ -537,6 +537,9 @@ pub fn start_remote() -> Result<Capture> {
                         .notify_pointer_motion_absolute(&session, node, px, py, Default::default())
                         .await
                 }
+                InputEvent::MoveBy { dx, dy } => {
+                    desktop.notify_pointer_motion(&session, dx, dy, Default::default()).await
+                }
                 InputEvent::Button { code, down } => {
                     desktop
                         .notify_pointer_button(&session, code, key_state(down), Default::default())
@@ -573,6 +576,8 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::Paused(_)
                 | InputEvent::Sound(_)
                 | InputEvent::DisplaySize { .. }
+                | InputEvent::Gamepad { .. }
+                | InputEvent::GamepadGone(_)
                 | InputEvent::Pair(_)
                 | InputEvent::Once(_)
                 | InputEvent::Password { .. }

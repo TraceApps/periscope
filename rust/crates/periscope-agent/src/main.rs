@@ -12,6 +12,7 @@ mod clipboard;
 mod decode;
 mod encode;
 mod files;
+mod gamepad;
 mod gpu;
 mod joining;
 mod serve;

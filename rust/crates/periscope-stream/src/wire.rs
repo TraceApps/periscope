@@ -34,6 +34,16 @@ pub enum InputEvent {
     Key { code: i32, down: bool },
     /// A character, by its X11 keysym: the desktop finds the key for it.
     Keysym { sym: i32, down: bool },
+    /// The pointer moved by dx, dy (the remote's pixels), for games that
+    /// take the mouse's movement rather than where it is: the viewer's
+    /// pointer is captured.
+    MoveBy { dx: f64, dy: f64 },
+    /// A game controller's whole state, when it changes (see the agent's
+    /// gamepad.rs): its number at the viewer, the web's standard buttons as
+    /// bits, the sticks from -32767 to 32767, the triggers from 0 to 255.
+    Gamepad { pad: u8, buttons: u32, sticks: [i16; 4], triggers: [u8; 2] },
+    /// A controller unplugged at the viewer.
+    GamepadGone(u8),
     /// Show this monitor alone (from 0), or every monitor when None.
     ShowMonitor(Option<u16>),
     /// How it's going at the viewer's end, for the agent's log.
@@ -156,6 +166,20 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     if kind == "a" {
         return Some(InputEvent::Sound(a == "1"));
     }
+    if kind == "G" {
+        return Some(InputEvent::GamepadGone(a.parse().ok().filter(|n| *n < 16)?));
+    }
+    if kind == "g" {
+        let mut n = parts.map(str::parse::<i64>);
+        let mut next = || n.next()?.ok();
+        let pad: u8 = a.parse().ok().filter(|n| *n < 16)?;
+        let buttons = u32::try_from(next()?).ok()?;
+        let mut stick = || i16::try_from(next()?.clamp(-32767, 32767)).ok();
+        let sticks = [stick()?, stick()?, stick()?, stick()?];
+        let mut trigger = || u8::try_from(next()?.clamp(0, 255)).ok();
+        let triggers = [trigger()?, trigger()?];
+        return Some(InputEvent::Gamepad { pad, buttons, sticks, triggers });
+    }
     let b = parts.next()?;
     Some(match kind {
         "m" => InputEvent::Move {
@@ -184,6 +208,10 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
         "e" => InputEvent::Key {
             code: a.parse().ok().filter(|c| (1..0x300).contains(c))?,
             down: b == "1",
+        },
+        "d" => InputEvent::MoveBy {
+            dx: a.parse::<f64>().ok().filter(|v| v.is_finite())?.clamp(-10_000.0, 10_000.0),
+            dy: b.parse::<f64>().ok().filter(|v| v.is_finite())?.clamp(-10_000.0, 10_000.0),
         },
         "z" => InputEvent::DisplaySize {
             width: a.parse().ok().filter(|v| (16..=16384).contains(v))?,
@@ -335,6 +363,8 @@ pub struct About {
     /// agent from before says nothing, and would take a second channel for
     /// its input one).
     pub files: bool,
+    /// Game controllers held at the viewer can be plugged in here.
+    pub gamepads: bool,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -556,6 +586,13 @@ mod tests {
         assert_eq!(parse("p 0"), Some(InputEvent::Paused(false)));
         assert_eq!(parse("z 2560 1440"), Some(InputEvent::DisplaySize { width: 2560, height: 1440 }));
         assert_eq!(parse("z 0 1440"), None);
+        assert_eq!(parse("d 3.5 -2"), Some(InputEvent::MoveBy { dx: 3.5, dy: -2.0 }));
+        assert_eq!(
+            parse("g 0 4097 0 -32767 100 0 0 255"),
+            Some(InputEvent::Gamepad { pad: 0, buttons: 4097, sticks: [0, -32767, 100, 0], triggers: [0, 255] })
+        );
+        assert_eq!(parse("g 0 1 0 0"), None);
+        assert_eq!(parse("G 1"), Some(InputEvent::GamepadGone(1)));
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
 

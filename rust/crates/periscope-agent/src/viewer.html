@@ -897,10 +897,16 @@ function wireInput(send, backlog, files) {
   // to a thousand times a second, which queued in order would lag behind.
   // Held while the channel is backed up; a click sends it first.
   let move = null, scheduled = false;
-  const flush = () => { if (move) { send(move); move = null; } };
+  // Captured (for games): how far the mouse moved since the last frame, in
+  // the computer's pixels, sent as movement rather than a place.
+  let relX = 0, relY = 0;
+  const flush = () => {
+    if (move) { send(move); move = null; }
+    if (relX || relY) { send(`d ${relX.toFixed(1)} ${relY.toFixed(1)}`); relX = relY = 0; }
+  };
   const tick = () => {
     scheduled = false;
-    if (!move) return;
+    if (!move && !relX && !relY) return;
     if (backlog() > 64 * 1024) { scheduled = true; requestAnimationFrame(tick); return; }
     flush();
   };
@@ -910,14 +916,27 @@ function wireInput(send, backlog, files) {
     if (e.pointerType === 'touch') { touched.move(e); return; }
     // The mouse points for itself; trackpad mode's drawn pointer goes.
     if (pointerShown) { pointerShown = false; drawPointer(); }
-    const p = spot(e);
-    if (!p) return;
-    move = `m ${p}`;
+    if (captured()) {
+      const r = pictureRect();
+      const k = r && video.videoWidth ? video.videoWidth / r.w : 1;
+      relX += e.movementX * k;
+      relY += e.movementY * k;
+    } else {
+      const p = spot(e);
+      if (!p) return;
+      move = `m ${p}`;
+    }
     if (!scheduled) { scheduled = true; requestAnimationFrame(tick); }
   });
   video.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') { e.preventDefault(); touched.down(e); return; }
     unmute();
+    if (captured()) {
+      flush();
+      send(`b ${e.button} 1`);
+      e.preventDefault();
+      return;
+    }
     const p = spot(e);
     if (!p) return;
     video.setPointerCapture(e.pointerId);
@@ -929,6 +948,7 @@ function wireInput(send, backlog, files) {
   });
   const up = e => {
     if (e.pointerType === 'touch') { (e.type === 'pointercancel' ? touched.cancel : touched.up)(e); return; }
+    if (captured()) { flush(); send(`b ${e.button} 0`); return; }
     const p = spot(e);
     move = null;
     if (p) send(`m ${p}`);
@@ -1012,6 +1032,23 @@ function wireInput(send, backlog, files) {
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
 }
+
+// The mouse captured for games (pointer lock): its movement goes to the
+// computer, not a place, with no pointer of this page's own in the way.
+// Esc gives it back. In full screen the keys are captured too (Chromium),
+// so Esc, Alt+Tab and the like reach the computer; holding Esc gives them
+// back.
+const captured = () => document.pointerLockElement === video;
+function captureMouse() {
+  const ask = video.requestPointerLock({ unadjustedMovement: true });
+  // Raw movement isn't everywhere; the plain kind is.
+  if (ask && ask.catch) ask.catch(() => video.requestPointerLock());
+  notice('Mouse captured. Press Esc to let it go.');
+}
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) navigator.keyboard?.lock?.().catch(() => {});
+  else navigator.keyboard?.unlock?.();
+});
 
 // Browsers let a page make sound only once it's been used: the sound comes
 // on with the first click, tap or key.
@@ -1273,6 +1310,7 @@ function wireMore(send, pcNow, files) {
     viewOnly
       ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; } }
       : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; } },
+    ...(viewOnly || matchMedia('(pointer: coarse)').matches ? [] : [{ label: 'Capture Mouse', icon: 'mouse_outlined', act: captureMouse }]),
     { label: 'Send Ctrl+Alt+Del', icon: 'keyboard_alt_outlined', act: () => {
       keys(['ControlLeft', 'AltLeft', 'Delete'], true);
       keys(['Delete', 'AltLeft', 'ControlLeft'], false);
@@ -2296,6 +2334,36 @@ setInterval(() => {
 }, 500);
 // Back in front: what was heard before it went behind doesn't count.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.heard = Date.now(); });
+
+// Game controllers: each one's state to the computer whenever it changes,
+// where it takes them (a controller plugged in there, for its games). Read
+// once a frame while any is connected, as browsers only offer that.
+const padsSent = new Map();
+let padLoop = false;
+function pollPads() {
+  const list = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const on = !viewOnly && about.gamepads;
+  for (const gp of list) {
+    if (!gp || !on) continue;
+    let bits = 0;
+    gp.buttons.forEach((b, i) => { if (i < 17 && b.pressed) bits |= 1 << i; });
+    const stick = v => Math.round((Math.abs(v || 0) < 0.06 ? 0 : v) * 32767);
+    const trigger = i => Math.round((gp.buttons[i]?.value || 0) * 255);
+    const msg = `g ${gp.index} ${bits} ${stick(gp.axes[0])} ${stick(gp.axes[1])} ${stick(gp.axes[2])} ${stick(gp.axes[3])} ${trigger(6)} ${trigger(7)}`;
+    if (padsSent.get(gp.index) !== msg) { padsSent.set(gp.index, msg); send(msg); }
+  }
+  // Unplugged here, or no longer to be sent: unplugged there.
+  for (const i of [...padsSent.keys()]) {
+    if (!on || !list[i]) { padsSent.delete(i); send(`G ${i}`); }
+  }
+  padLoop = list.some(Boolean);
+  if (padLoop) requestAnimationFrame(pollPads);
+}
+addEventListener('gamepadconnected', e => {
+  if (!padLoop) { padLoop = true; requestAnimationFrame(pollPads); }
+  notice(about.gamepads ? `Controller connected: it plays on ${COMPUTER}`
+    : `${COMPUTER} can't take controllers yet`);
+});
 
 // A picture that stops being shown while the computer sends it: some
 // phones' decoders stop when it changes size (one monitor after all of

@@ -46,6 +46,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }
+evdev = "0.13.2"
 
 [build-dependencies]
 bindgen = "0.72"

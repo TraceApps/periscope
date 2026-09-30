@@ -20,6 +20,7 @@ use crate::joining::{Joining, Step, Vouched};
 use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::adapt::{self, Adapt};
+use crate::gamepad;
 use crate::encode::{Encoder, MAX_OUTPUT};
 use crate::clipboard::Clip;
 use crate::files::{self, Files};
@@ -256,6 +257,7 @@ impl Viewer {
             leftover: Vec::new(),
             told_quality: None,
             show: None,
+            pads: gamepad::Pads::default(),
             sent_size: None,
             other_format: false,
         }
@@ -315,6 +317,8 @@ pub(crate) struct Viewer {
     pub(crate) told_quality: Option<(input::Quality, Instant)>,
     /// The monitor it asked for before it was let in.
     pub(crate) show: Option<Option<u16>>,
+    /// Its game controllers, plugged in here while it's watching.
+    pub(crate) pads: gamepad::Pads,
     /// The size of the picture last sent, and whether it went on the second
     /// of the viewer's H.264 formats.
     pub(crate) sent_size: Option<(u32, u32)>,
@@ -927,6 +931,10 @@ fn stream(
                             v.sound_on = on;
                         } else if let InputEvent::DisplaySize { width, height } = ev {
                             v.display = Some((width, height));
+                        } else if let InputEvent::Gamepad { pad, buttons, sticks, triggers } = ev {
+                            v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
+                        } else if let InputEvent::GamepadGone(pad) = ev {
+                            v.pads.unplug(pad);
                         } else if let InputEvent::Paused(paused) = ev {
                             eprintln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
