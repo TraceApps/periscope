@@ -294,6 +294,10 @@ pub struct About {
     pub gpu: Option<String>,
     /// How the picture is encoded: "H.264 on the graphics card (VAAPI)".
     pub encoder: Option<String>,
+    /// Files go either way, on a "files" channel the viewer opens now (an
+    /// agent from before says nothing, and would take a second channel for
+    /// its input one).
+    pub files: bool,
 }
 
 pub fn about_message(about: &About) -> String {

@@ -253,6 +253,9 @@ sealed class BridgeEvent with _$BridgeEvent {
     String? session,
     String? gpu,
     String? encoder,
+
+    /// Its files can be browsed and sent over the session.
+    required bool files,
   }) = BridgeEvent_AgentAbout;
 }
 

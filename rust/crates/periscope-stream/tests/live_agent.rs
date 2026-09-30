@@ -123,6 +123,7 @@ fn connects_to_a_running_agent() {
         }
         drop(tx);
     });
+    let link = periscope_stream::files::link();
     run_session(
         &config,
         frames.clone(),
@@ -138,6 +139,13 @@ fn connects_to_a_running_agent() {
             }
             StreamUpdate::Auth { state, methods, code } => {
                 println!("auth: {state} {methods:?} code {code}");
+                // FILES=folder on the computer: a file there and back once in.
+                if state == "ok"
+                    && let Ok(dir) = std::env::var("FILES")
+                {
+                    let link = link.clone();
+                    std::thread::spawn(move || files_round_trip(&link, &dir));
+                }
                 // Pairing: the code as the agent's log has it (AGENT_LOG),
                 // with CODE_OFFSET added to it to try a wrong one.
                 if state == "enter" {
@@ -172,6 +180,7 @@ fn connects_to_a_running_agent() {
             identity,
             name: "Periscope test".into(),
             via_server: via.is_some(),
+            files: Some(link.clone()),
         },
     );
     println!("frames: {}", frames.0.load(Ordering::Relaxed));
@@ -207,4 +216,38 @@ fn post_via(url: &str, token: &str, sdp: &str) -> Result<String, String> {
         return Err(format!("{head}: {body}"));
     }
     Ok(body.to_owned())
+}
+
+/// A 20 MB file sent to [dir] on the computer, listed, fetched back and
+/// compared, then deleted.
+fn files_round_trip(link: &periscope_stream::files::FilesLink, dir: &str) {
+    use serde_json::json;
+    let home = link.ask(json!({ "op": "home" }));
+    println!("files: home {home:?}");
+    let data: Vec<u8> = (0..20_000_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+    let path = format!("{dir}/live-test.bin");
+    let started = std::time::Instant::now();
+    let id = link.start_write(&path, Some(data.len() as u64)).unwrap();
+    for part in data.chunks(256 * 1024) {
+        link.write_chunk(id, part).unwrap();
+    }
+    link.end_write(id).unwrap();
+    let up = started.elapsed().as_secs_f64();
+    let listed = link.ask(json!({ "op": "list", "path": dir })).unwrap();
+    let started = std::time::Instant::now();
+    let (id, size) = link.start_read(&path).unwrap();
+    let mut back = Vec::new();
+    while let Some(part) = link.read_chunk(id).unwrap() {
+        back.extend_from_slice(&part);
+    }
+    let down = started.elapsed().as_secs_f64();
+    println!(
+        "files: sent in {up:.2} s ({:.0} Mbit/s), fetched {size} bytes in {down:.2} s ({:.0} Mbit/s), same: {}, listed: {}",
+        160.0 / up,
+        160.0 / down,
+        back == data,
+        listed["entries"].as_array().map_or(0, |e| e.len())
+    );
+    println!("files: delete {:?}", link.ask(json!({ "op": "delete", "path": path })));
+    println!("files: missing {:?}", link.ask(json!({ "op": "list", "path": "/no/such/folder" })));
 }

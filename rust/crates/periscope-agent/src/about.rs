@@ -41,6 +41,7 @@ pub fn about() -> About {
         } else {
             "H.264".to_owned()
         }),
+        files: true,
     }
 }
 

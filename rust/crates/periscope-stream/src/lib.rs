@@ -11,6 +11,7 @@
 //! brings the answer back ([Me::via_server]).
 
 mod audio;
+pub mod files;
 pub mod identity;
 pub mod pairing;
 pub mod peer;
@@ -123,7 +124,13 @@ pub struct Me {
     /// and the server's relay stands in when there's no direct way. The
     /// config's host is then the server's.
     pub via_server: bool,
+    /// Where the app's file requests come from and their answers go (see
+    /// [files]); none, and the session offers no files.
+    pub files: Option<Arc<files::FilesLink>>,
 }
+
+/// File data queued on its channel at most.
+const FILES_BUFFER: usize = 2 << 20;
 
 /// How long the server has to bring the agent's answer back.
 const SERVER_ANSWER: Duration = Duration::from_secs(30);
@@ -175,7 +182,11 @@ pub fn run_session(
     me: Me,
 ) {
     on_update(StreamUpdate::Connecting);
-    match session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode, &me) {
+    let result = session(config, sink, &mut on_update, &mut input, &mut control, hardware_decode, &me);
+    if let Some(link) = &me.files {
+        link.closed();
+    }
+    match result {
         Ok(reason) => on_update(StreamUpdate::Disconnected(reason)),
         Err(e) => on_update(StreamUpdate::Error(format!("{e:#}"))),
     }
@@ -294,6 +305,9 @@ fn session(
     // The agent's size, for a replacement decoder.
     let mut screen: Option<(u32, u32)> = None;
     let mut channel: Option<ChannelId> = None;
+    let mut files_channel: Option<ChannelId> = None;
+    // A message for the files channel it had no room for yet.
+    let mut files_held: Option<(bool, Vec<u8>)> = None;
     let mut connected = false;
     let mut pointer = Pointer::default();
     let started = Instant::now();
@@ -353,6 +367,12 @@ fn session(
             }
             match e {
                 Event::Connected => connected = true,
+                Event::ChannelOpen(id, label) if label == "files" => files_channel = Some(id),
+                Event::ChannelData(d) if Some(d.id) == files_channel => {
+                    if let Some(link) = &me.files {
+                        link.incoming(d.binary, &d.data);
+                    }
+                }
                 Event::ChannelOpen(id, _) => {
                     channel = Some(id);
                     told_rate = None;
@@ -403,6 +423,17 @@ fn session(
                                 on_update(StreamUpdate::Monitors(list));
                             }
                             wire::AgentMessage::About(about) => {
+                                // Files go on a channel of their own, so they
+                                // never hold up input: opened now, once the
+                                // agent says it takes one.
+                                if about.files && me.files.is_some() && files_channel.is_none() {
+                                    files_channel = Some(peer.rtc.direct_api().create_data_channel(
+                                        str0m::channel::ChannelConfig {
+                                            label: "files".to_owned(),
+                                            ..Default::default()
+                                        },
+                                    ));
+                                }
                                 on_update(StreamUpdate::About(about));
                             }
                             wire::AgentMessage::Hello(wire::Hello::Ok) => {
@@ -658,6 +689,18 @@ fn session(
                 && let Some(mut ch) = peer.rtc.channel(id)
             {
                 let _ = ch.write(false, say.as_bytes());
+            }
+        }
+        // The app's file requests and data, as fast as the channel takes them.
+        if let (Some(link), Some(id)) = (&me.files, files_channel)
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            while ch.buffered_amount() < FILES_BUFFER {
+                let Some((binary, data)) = files_held.take().or_else(|| link.next_out()) else { break };
+                if !matches!(ch.write(binary, &data), Ok(true)) {
+                    files_held = Some((binary, data));
+                    break;
+                }
             }
         }
         let want = decode_cap.map_or(display_rate, |cap| cap.min(display_rate));

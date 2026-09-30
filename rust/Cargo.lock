@@ -4169,6 +4169,7 @@ dependencies = [
  "periscope-rdp",
  "periscope-stream",
  "periscope-vnc",
+ "serde_json",
  "tokio",
  "tracing",
 ]

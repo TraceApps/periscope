@@ -20,6 +20,7 @@ import '../terminal/ssh_connect_flow.dart';
 import '../transfer/transfer_folder.dart';
 import 'downloads.dart';
 import 'local_browser.dart';
+import 'agent_files.dart';
 import 'sftp_browser.dart';
 import '../lock/app_lock.dart';
 import '../../core/file_names.dart';
@@ -36,10 +37,20 @@ class FilesScreen extends StatefulWidget {
     required this.host,
     this.initialPath,
     this.pathRequest = 0,
+    this.agentSession,
+    this.uploads = const <XFile>[],
     super.key,
   });
 
   final Host host;
+
+  /// A live Periscope Agent session's texture: its files are browsed over
+  /// it, with no SSH.
+  final int? agentSession;
+
+  /// Files to send as soon as it's open: to [initialPath], or to the
+  /// computer's Downloads (an agent session's Send Files, or a drop).
+  final List<XFile> uploads;
 
   /// The folder to show first, instead of the home folder; see
   /// [OpenSession.path].
@@ -78,7 +89,7 @@ class _Dragged {
 
 class _FilesScreenState extends State<FilesScreen> {
   SSHClient? _client;
-  SftpBrowser? _browser;
+  RemoteFiles? _browser;
   String _path = '/';
   List<RemoteEntry> _entries = const <RemoteEntry>[];
   bool _loading = true;
@@ -126,6 +137,8 @@ class _FilesScreenState extends State<FilesScreen> {
   // Remote ---------------------------------------------------------------------
 
   Future<void> _connect() async {
+    final session = widget.agentSession;
+    if (session != null) return _connectAgent(session);
     final client = await openSshClient(context, widget.host);
     if (!mounted) {
       client?.close();
@@ -156,6 +169,32 @@ class _FilesScreenState extends State<FilesScreen> {
         setState(() {
           _loading = false;
           _error = tr.filesNoSftp('$e');
+        });
+      }
+    }
+  }
+
+  /// Over the agent session: its home, or its Downloads for files sent
+  /// there, which then go.
+  Future<void> _connectAgent(int session) async {
+    final browser = AgentFiles(session);
+    try {
+      final start =
+          widget.initialPath ??
+          (widget.uploads.isEmpty
+              ? await browser.home()
+              : await browser.downloads());
+      if (!mounted) return;
+      _browser = browser;
+      await _open(start);
+      if (widget.uploads.isNotEmpty && _error == null) {
+        await _sendAll(widget.uploads);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = tr.filesOpenFailed(widget.initialPath ?? '~', '$e');
         });
       }
     }
@@ -251,9 +290,14 @@ class _FilesScreenState extends State<FilesScreen> {
 
   /// Files picked from anywhere on this device, sent to the remote folder.
   Future<void> _upload() async {
+    if (_browser == null) return;
+    await _sendAll(await leavingBriefly(openFiles));
+  }
+
+  /// [files] sent to the remote folder open now, one after another.
+  Future<void> _sendAll(List<XFile> files) async {
     final browser = _browser;
     if (browser == null) return;
-    final files = await leavingBriefly(openFiles);
     for (final file in files) {
       final transfer = _track(
         file.name,
@@ -264,6 +308,7 @@ class _FilesScreenState extends State<FilesScreen> {
         await browser.upload(
           file.openRead(),
           SftpBrowser.join(_path, file.name),
+          size: transfer.total,
           onProgress: (n) {
             if (mounted) setState(() => transfer.done = n);
           },

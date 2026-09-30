@@ -5824,6 +5824,12 @@ abstract class AppLocalizations {
   /// **'They\'re pasted where you drop them, in the folder or on the desktop'**
   String get fileDropHint;
 
+  /// No description provided for @fileDropToDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'They go to its Downloads folder'**
+  String get fileDropToDownloads;
+
   /// No description provided for @fileDropUnsupported.
   ///
   /// In en, this message translates to:

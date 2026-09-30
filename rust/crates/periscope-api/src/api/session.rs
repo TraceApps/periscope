@@ -340,6 +340,8 @@ pub enum BridgeEvent {
         session: Option<String>,
         gpu: Option<String>,
         encoder: Option<String>,
+        /// Its files can be browsed and sent over the session.
+        files: bool,
     },
 }
 

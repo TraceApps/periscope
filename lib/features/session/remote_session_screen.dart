@@ -301,6 +301,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   String? _agentDesktop;
   String? _agentGpu;
   String? _agentEncoder;
+
+  /// The agent takes files over the session (it says so; one from before
+  /// doesn't): Browse Files, Send Files and a drop go there, with no SSH.
+  bool _agentFiles = false;
   bool get _soundOn => _soundChoice ?? _soundAsked;
 
   /// Periscope's agent can start or stop its sound at any time; RDP agrees
@@ -1288,6 +1292,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final session,
         :final gpu,
         :final encoder,
+        :final files,
       ):
         final shown = desktop == null
             ? null
@@ -1299,6 +1304,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentDesktop = shown;
           _agentGpu = gpu;
           _agentEncoder = encoder;
+          _agentFiles = files;
         });
         // Not for a server's computer, whose address (the server's) other
         // saved hosts may share.
@@ -2286,6 +2292,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// This machine's files over SSH, in a tab of their own beside this one,
   /// or a screen over it when this session is not a tab.
   void _browseFiles() {
+    final id = _textureId;
+    if (_isAgent && _agentFiles && id != null) {
+      _agentFilesScreen(id);
+      return;
+    }
     final scope = AppScope.of(context);
     final host = filesHostFor(scope.hosts.hosts, _host);
     if (SessionFrame.maybeOf(context) != null) {
@@ -2299,13 +2310,31 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// The computer's files over this agent session, in a screen over it
+  /// (the picture pauses meanwhile); [uploads] sent to its Downloads.
+  void _agentFilesScreen(int id, {List<XFile> uploads = const <XFile>[]}) {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              FilesScreen(host: _host, agentSession: id, uploads: uploads),
+        ),
+      ),
+    );
+  }
+
   /// Puts files from this device on the remote's clipboard, then offers to
-  /// paste them where the remote's focus is.
+  /// paste them where the remote's focus is. To an agent, they go to its
+  /// Downloads, shown arriving there.
   Future<void> _sendFiles() async {
     final id = _textureId;
     if (id == null) return;
     final picked = await leavingBriefly(() => openFiles());
     if (picked.isEmpty || !mounted) return;
+    if (_isAgent) {
+      _agentFilesScreen(id, uploads: picked);
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     // Picked files on a phone may be content the app can only read once
@@ -2358,8 +2387,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Whether files dragged in from this computer can go to the remote: an
   /// RDP session whose server takes files over the clipboard.
   bool get _canDropFiles =>
-      !_isVnc &&
-      _filesSupported &&
+      (_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
       _textureId != null &&
       _stage == SessionStage.live;
 
@@ -2373,6 +2401,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (f.path.isNotEmpty) f.path,
     ];
     if (id == null || paths.isEmpty || !_canDropFiles) return;
+    if (_isAgent) {
+      // Files, not folders: a folder has nothing to read as one.
+      _agentFilesScreen(
+        id,
+        uploads: <XFile>[
+          for (final path in paths)
+            if (File(path).existsSync()) XFile(path),
+        ],
+      );
+      return;
+    }
     debugPrint('FILES offering ${paths.length} dropped');
     rdp.offerRdpFiles(textureId: id, paths: paths);
     // Pasted where they were dropped once the server has the list (see
@@ -2800,7 +2839,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
               ],
             ],
             <PopupMenuEntry<_SessionAction>>[
-              if (!_isVnc && _filesSupported && !_viewOnly)
+              if ((_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
+                  !_viewOnly)
                 item(
                   _SessionAction.sendFiles,
                   Icons.upload_file_outlined,
@@ -3076,6 +3116,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                         child: _DropOverlay(
                           hostLabel: _host.label,
                           accepted: _canDropFiles,
+                          toDownloads: _isAgent,
                         ),
                       ),
                     ),
@@ -3421,10 +3462,17 @@ class _InputLogView extends StatelessWidget {
 /// Over the session while files are dragged across it: where they will go
 /// when dropped, or why they can't.
 class _DropOverlay extends StatelessWidget {
-  const _DropOverlay({required this.hostLabel, required this.accepted});
+  const _DropOverlay({
+    required this.hostLabel,
+    required this.accepted,
+    this.toDownloads = false,
+  });
 
   final String hostLabel;
   final bool accepted;
+
+  /// Sent to the computer's Downloads (an agent), not pasted where dropped.
+  final bool toDownloads;
 
   @override
   Widget build(BuildContext context) {
@@ -3458,7 +3506,7 @@ class _DropOverlay extends StatelessWidget {
           if (accepted) ...<Widget>[
             const SizedBox(height: Tk.s1),
             Text(
-              l.fileDropHint,
+              toDownloads ? l.fileDropToDownloads : l.fileDropHint,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: Colors.white70),

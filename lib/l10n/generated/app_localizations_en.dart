@@ -3464,6 +3464,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'They\'re pasted where you drop them, in the folder or on the desktop';
 
   @override
+  String get fileDropToDownloads => 'They go to its Downloads folder';
+
+  @override
   String get fileDropUnsupported => 'This server can\'t take files';
 
   @override

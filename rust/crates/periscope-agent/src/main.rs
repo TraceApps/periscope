@@ -11,6 +11,7 @@ mod capture;
 mod clipboard;
 mod decode;
 mod encode;
+mod files;
 mod gpu;
 mod joining;
 mod serve;

@@ -21,6 +21,7 @@ use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::adapt::{self, Adapt};
 use crate::encode::{Encoder, MAX_OUTPUT};
+use crate::files::{self, Files};
 use periscope_stream::wire::{self as input, InputEvent};
 use periscope_stream::identity::{Identity, sdp_fingerprint};
 use periscope_stream::peer::Peer;
@@ -248,6 +249,10 @@ impl Viewer {
             adapt: Adapt::new(Instant::now()),
             display: None,
             aim: 60,
+            files_channel: None,
+            files: None,
+            files_held: None,
+            leftover: Vec::new(),
         }
     }
 }
@@ -294,6 +299,13 @@ pub(crate) struct Viewer {
     pub(crate) display: Option<(u32, u32)>,
     /// The frame rate it'd get on a network with room for it.
     pub(crate) aim: u32,
+    /// The channel files go either way on, and the work on them, from its
+    /// first request.
+    pub(crate) files_channel: Option<str0m::channel::ChannelId>,
+    pub(crate) files: Option<Files>,
+    pub(crate) files_held: Option<files::Out>,
+    /// Events that came with the one that let it in, still to handle.
+    pub(crate) leftover: Vec<Event>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -447,6 +459,10 @@ fn target_rate(viewer: u32, monitors: &[capture::Monitor], view: View) -> u32 {
     let source = if shown == 0 { viewer } else { shown };
     viewer.min(source).clamp(1, MAX_RATE)
 }
+
+/// File data queued on its channel at most: enough to keep a fast network
+/// busy between turns of the loop.
+const FILES_BUFFER: usize = 2 << 20;
 
 /// The most frames a second ever sent.
 const MAX_RATE: u32 = 240;
@@ -796,7 +812,8 @@ fn stream(
                 Duration::from_millis(5)
             };
         let events = match v.peer.run_until(until) {
-            Ok(e) => e,
+            Ok(e) if v.leftover.is_empty() => e,
+            Ok(e) => std::mem::take(&mut v.leftover).into_iter().chain(e).collect(),
             Err(e) => {
                 eprintln!("viewer dropped: {e:#}");
                 viewer = None;
@@ -842,6 +859,15 @@ fn stream(
                 Event::KeyframeRequest(_) => {
                     // At most two a second, however often it's asked.
                     v.keyframe_owed = true;
+                }
+                Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
+                Event::ChannelData(d) if Some(d.id) == v.files_channel => {
+                    let work = v.files.get_or_insert_with(Files::start);
+                    if d.binary {
+                        work.binary(&d.data);
+                    } else if let Ok(text) = std::str::from_utf8(&d.data) {
+                        work.text(text);
+                    }
                 }
                 Event::ChannelOpen(id, _) => {
                     v.channel = Some(id);
@@ -934,6 +960,23 @@ fn stream(
             v.cursor_sent = count;
         }
 
+        // Answers and file data, as fast as the channel takes them; one it
+        // has no room for yet waits for the next turn.
+        if let (Some(work), Some(id)) = (&v.files, v.files_channel)
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+        {
+            while ch.buffered_amount() < FILES_BUFFER {
+                let Some(out) = v.files_held.take().or_else(|| work.next()) else { break };
+                let taken = match &out {
+                    files::Out::Text(t) => ch.write(false, t.as_bytes()),
+                    files::Out::Binary(b) => ch.write(true, b),
+                };
+                if !matches!(taken, Ok(true)) {
+                    v.files_held = Some(out);
+                    break;
+                }
+            }
+        }
         if v.keyframe_owed
             && v.last_keyframe.is_none_or(|t| t.elapsed() > Duration::from_millis(500))
         {

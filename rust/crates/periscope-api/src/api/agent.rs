@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
+use periscope_stream::files::FilesLink;
 use periscope_stream::identity::Identity;
 use periscope_stream::{Control, Me, StreamUpdate, run_session};
 use tokio::sync::mpsc::UnboundedSender;
@@ -24,6 +25,66 @@ use crate::frb_generated::StreamSink;
 fn controls() -> &'static Mutex<HashMap<i64, UnboundedSender<Control>>> {
     static CONTROLS: OnceLock<Mutex<HashMap<i64, UnboundedSender<Control>>>> = OnceLock::new();
     CONTROLS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Each session's files (see periscope_stream::files), by texture.
+fn links() -> &'static Mutex<HashMap<i64, Arc<FilesLink>>> {
+    static LINKS: OnceLock<Mutex<HashMap<i64, Arc<FilesLink>>>> = OnceLock::new();
+    LINKS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn link(texture_id: i64) -> Result<Arc<FilesLink>, String> {
+    links().lock().unwrap().get(&texture_id).cloned().ok_or_else(|| "no live session".to_owned())
+}
+
+/// A request about the computer's files, in JSON (the agent's files.rs
+/// has them: home, list, mkdir, rename, delete); its answer, in JSON.
+/// Waits for it.
+pub fn agent_files_ask(texture_id: i64, request: String) -> Result<String, String> {
+    let request = serde_json::from_str(&request).map_err(|e| e.to_string())?;
+    link(texture_id)?.ask(request).map(|v| v.to_string())
+}
+
+/// A file being fetched from the computer: its id, and its size.
+pub struct AgentFileRead {
+    pub id: u32,
+    pub size: i64,
+}
+
+/// Starts fetching [path] from the computer.
+pub fn agent_files_start_read(texture_id: i64, path: String) -> Result<AgentFileRead, String> {
+    let (id, size) = link(texture_id)?.start_read(&path)?;
+    Ok(AgentFileRead { id, size: size as i64 })
+}
+
+/// The next part of a file being fetched; none once it's all come. Waits
+/// for it.
+pub fn agent_files_read_chunk(texture_id: i64, id: u32) -> Result<Option<Vec<u8>>, String> {
+    link(texture_id)?.read_chunk(id)
+}
+
+/// Starts sending a file to [path] on the computer ([size] bytes, when
+/// known): its id.
+pub fn agent_files_start_write(texture_id: i64, path: String, size: Option<i64>) -> Result<u32, String> {
+    link(texture_id)?.start_write(&path, size.and_then(|s| u64::try_from(s).ok()))
+}
+
+/// The next part of a file being sent; waits while the session has enough
+/// in hand.
+pub fn agent_files_write_chunk(texture_id: i64, id: u32, data: Vec<u8>) -> Result<(), String> {
+    link(texture_id)?.write_chunk(id, &data)
+}
+
+/// The file sent is whole; waits until the computer has it in place.
+pub fn agent_files_end_write(texture_id: i64, id: u32) -> Result<(), String> {
+    link(texture_id)?.end_write(id)
+}
+
+/// Stops fetching or sending a file.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_files_cancel(texture_id: i64, id: u32) -> Result<(), String> {
+    link(texture_id)?.cancel(id);
+    Ok(())
 }
 
 /// Shows one of the machine's monitors (from 0), or all of them for a
@@ -187,6 +248,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             session: a.session,
             gpu: a.gpu,
             encoder: a.encoder,
+            files: a.files,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },
@@ -211,10 +273,13 @@ pub fn open_agent_session(
     via_server: bool,
     sink: StreamSink<BridgeEvent>,
 ) -> Result<(), String> {
+    let files = periscope_stream::files::link();
+    links().lock().unwrap().insert(texture_id, files.clone());
     let me = Me {
         identity: Identity::from_text(&identity),
         name: device_name,
         via_server,
+        files: Some(files),
     };
     if let Err(message) = start(request, texture_id, sink.clone(), me) {
         let _ = sink.add(BridgeEvent::Error { message });
@@ -258,6 +323,7 @@ fn start(
             );
             sessions().lock().unwrap().remove(&texture_id);
             controls().lock().unwrap().remove(&texture_id);
+            links().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;
     Ok(())

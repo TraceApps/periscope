@@ -205,71 +205,15 @@ impl Joining {
                 return Step::Gone;
             }
         };
-        for e in events {
-            match e {
-                Event::MediaAdded(m) if m.kind == MediaKind::Video => self.viewer.mid = Some(m.mid),
-                Event::MediaAdded(m) if m.kind == MediaKind::Audio => self.viewer.sound = Some(m.mid),
-                Event::Connected => self.viewer.connected = true,
-                Event::ChannelOpen(id, _) => {
-                    self.viewer.channel = Some(id);
-                    // Back within moments of its session dropping (another
-                    // network, say): in again, as it was.
-                    if back_again(&self.fingerprint) {
-                        eprintln!("viewer back: {}", self.who());
-                        self.say(&Hello::Ok);
-                        return Step::In;
-                    }
-                    let mut access = Access::load();
-                    if let Some(v) = &self.vouched {
-                        if v.ask || access.ask_every_time {
-                            let by = v.by.clone();
-                            self.ask_at_computer(Asked::Server(by), approvals);
-                            continue;
-                        }
-                        eprintln!("viewer let in: {} (through the server)", v.by);
-                        self.say(&Hello::Ok);
-                        return Step::In;
-                    }
-                    if access.device(&self.fingerprint).is_some() && !access.ask_every_time {
-                        access.seen(&self.fingerprint);
-                        let _ = access.save();
-                        eprintln!("viewer let in: paired");
-                        self.say(&Hello::Ok);
-                        return Step::In;
-                    }
-                    let methods = access.methods().iter().map(|m| (*m).to_owned()).collect();
-                    self.say(&Hello::Ask(methods));
+        // Events after the one that lets it in are the stream's to handle
+        // (the files channel opening beside the input one, say).
+        let mut events = events.into_iter();
+        while let Some(e) = events.next() {
+            if let Some(step) = self.event(e, approvals) {
+                if matches!(step, Step::In) {
+                    self.viewer.leftover.extend(events);
                 }
-                Event::ChannelData(d) if d.binary => {
-                    if let Some(ev) = wire::parse_auth(&d.data)
-                        && let Some(step) = self.answer(ev, approvals)
-                    {
-                        return step;
-                    }
-                }
-                Event::ChannelData(d) => {
-                    let Ok(text) = std::str::from_utf8(&d.data) else { continue };
-                    for ev in text.lines().filter_map(wire::parse) {
-                        match ev {
-                            InputEvent::MaxRate(r) => self.viewer.max_rate = r,
-                            InputEvent::Sound(on) => self.viewer.sound_on = on,
-                            InputEvent::Paused(p) => self.viewer.paused = p,
-                            InputEvent::DisplaySize { width, height } => {
-                                self.viewer.display = Some((width, height))
-                            }
-                            ev => {
-                                if let Some(step) = self.answer(ev, approvals) {
-                                    return step;
-                                }
-                            }
-                        }
-                    }
-                }
-                Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                    eprintln!("viewer left while joining");
-                    return Step::Gone;
-                }
-                _ => {}
+                return step;
             }
         }
         // Someone at the computer answered.
@@ -289,6 +233,80 @@ impl Joining {
             }
         }
         Step::Waiting
+    }
+
+    /// One of the viewer's events while it waits: Some when that settles
+    /// whether it's in.
+    fn event(&mut self, e: Event, approvals: Option<&Approvals>) -> Option<Step> {
+        match e {
+            Event::MediaAdded(m) if m.kind == MediaKind::Video => self.viewer.mid = Some(m.mid),
+            Event::MediaAdded(m) if m.kind == MediaKind::Audio => self.viewer.sound = Some(m.mid),
+            Event::Connected => self.viewer.connected = true,
+            // Files wait until it's let in.
+            Event::ChannelOpen(id, label) if label == "files" => self.viewer.files_channel = Some(id),
+            Event::ChannelData(d) if Some(d.id) == self.viewer.files_channel => {}
+            Event::ChannelOpen(id, _) => {
+                self.viewer.channel = Some(id);
+                // Back within moments of its session dropping (another
+                // network, say): in again, as it was.
+                if back_again(&self.fingerprint) {
+                    eprintln!("viewer back: {}", self.who());
+                    self.say(&Hello::Ok);
+                    return Some(Step::In);
+                }
+                let mut access = Access::load();
+                if let Some(v) = &self.vouched {
+                    if v.ask || access.ask_every_time {
+                        let by = v.by.clone();
+                        self.ask_at_computer(Asked::Server(by), approvals);
+                        return None;
+                    }
+                    eprintln!("viewer let in: {} (through the server)", v.by);
+                    self.say(&Hello::Ok);
+                    return Some(Step::In);
+                }
+                if access.device(&self.fingerprint).is_some() && !access.ask_every_time {
+                    access.seen(&self.fingerprint);
+                    let _ = access.save();
+                    eprintln!("viewer let in: paired");
+                    self.say(&Hello::Ok);
+                    return Some(Step::In);
+                }
+                let methods = access.methods().iter().map(|m| (*m).to_owned()).collect();
+                self.say(&Hello::Ask(methods));
+            }
+            Event::ChannelData(d) if d.binary => {
+                if let Some(ev) = wire::parse_auth(&d.data)
+                    && let Some(step) = self.answer(ev, approvals)
+                {
+                    return Some(step);
+                }
+            }
+            Event::ChannelData(d) => {
+                let Ok(text) = std::str::from_utf8(&d.data) else { return None };
+                for ev in text.lines().filter_map(wire::parse) {
+                    match ev {
+                        InputEvent::MaxRate(r) => self.viewer.max_rate = r,
+                        InputEvent::Sound(on) => self.viewer.sound_on = on,
+                        InputEvent::Paused(p) => self.viewer.paused = p,
+                        InputEvent::DisplaySize { width, height } => {
+                            self.viewer.display = Some((width, height))
+                        }
+                        ev => {
+                            if let Some(step) = self.answer(ev, approvals) {
+                                return Some(step);
+                            }
+                        }
+                    }
+                }
+            }
+            Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
+                eprintln!("viewer left while joining");
+                return Some(Step::Gone);
+            }
+            _ => {}
+        }
+        None
     }
 
     /// A way in, tried: Some when that settles it. Anything else it sends

@@ -146,7 +146,7 @@ impl Peer {
             if now >= deadline {
                 if !drained {
                     drained = true;
-                    if self.take_waiting()? {
+                    if self.take_waiting(&mut events)? {
                         continue;
                     }
                 }
@@ -188,9 +188,30 @@ impl Peer {
         }
     }
 
-    /// Hands str0m whatever has arrived, without waiting; whether there
-    /// was anything.
-    fn take_waiting(&mut self) -> Result<bool> {
+    /// Sends what str0m has to send and keeps its events, up to its next
+    /// timer.
+    fn poll(&mut self, events: &mut Vec<Event>) -> Result<()> {
+        loop {
+            match self.rtc.poll_output()? {
+                Output::Timeout(_) => return Ok(()),
+                Output::Transmit(t) => {
+                    // The socket doesn't wait here: a packet it has no room
+                    // for is lost, as any may be, and sent again if it matters.
+                    match self.socket.send_to(&t.contents, t.destination) {
+                        Err(e) if e.kind() != ErrorKind::WouldBlock => return Err(e.into()),
+                        _ => self.sent += 1,
+                    }
+                }
+                Output::Event(e) => events.push(e),
+            }
+        }
+    }
+
+    /// Hands str0m whatever has arrived, without waiting, letting it work
+    /// through each (sending what that brings, and keeping its events)
+    /// before the next: its secure layer holds only a few dozen packets,
+    /// which a busy data channel fills. Whether there was anything.
+    fn take_waiting(&mut self, events: &mut Vec<Event>) -> Result<bool> {
         self.socket.set_nonblocking(true)?;
         let mut any = false;
         let result = loop {
@@ -213,8 +234,8 @@ impl Peer {
                             contents,
                         },
                     );
-                    if let Err(e) = self.rtc.handle_input(input) {
-                        break Err(e.into());
+                    if let Err(e) = self.rtc.handle_input(input).map_err(anyhow::Error::from).and_then(|()| self.poll(events)) {
+                        break Err(e);
                     }
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => break Ok(any),

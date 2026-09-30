@@ -1659,6 +1659,7 @@
   "fileDropSend": "Drop to send to {host}",
   "@fileDropSend": {"placeholders": {"host": {"type": "String"}}},
   "fileDropHint": "They're pasted where you drop them, in the folder or on the desktop",
+  "fileDropToDownloads": "They go to its Downloads folder",
   "fileDropUnsupported": "This server can't take files",
   "settingsSupport": "Support",
   "settingsSupportSubtitle": "Ko-fi, GitHub Sponsors, and free ways to help",

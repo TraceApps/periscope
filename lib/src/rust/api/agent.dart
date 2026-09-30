@@ -9,7 +9,77 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `set_sound`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `set_sound`, `start`, `to_bridge`
+
+/// A request about the computer's files, in JSON (the agent's files.rs
+/// has them: home, list, mkdir, rename, delete); its answer, in JSON.
+/// Waits for it.
+Future<String> agentFilesAsk({
+  required PlatformInt64 textureId,
+  required String request,
+}) => RustLib.instance.api.crateApiAgentAgentFilesAsk(
+  textureId: textureId,
+  request: request,
+);
+
+/// Starts fetching [path] from the computer.
+Future<AgentFileRead> agentFilesStartRead({
+  required PlatformInt64 textureId,
+  required String path,
+}) => RustLib.instance.api.crateApiAgentAgentFilesStartRead(
+  textureId: textureId,
+  path: path,
+);
+
+/// The next part of a file being fetched; none once it's all come. Waits
+/// for it.
+Future<Uint8List?> agentFilesReadChunk({
+  required PlatformInt64 textureId,
+  required int id,
+}) => RustLib.instance.api.crateApiAgentAgentFilesReadChunk(
+  textureId: textureId,
+  id: id,
+);
+
+/// Starts sending a file to [path] on the computer ([size] bytes, when
+/// known): its id.
+Future<int> agentFilesStartWrite({
+  required PlatformInt64 textureId,
+  required String path,
+  PlatformInt64? size,
+}) => RustLib.instance.api.crateApiAgentAgentFilesStartWrite(
+  textureId: textureId,
+  path: path,
+  size: size,
+);
+
+/// The next part of a file being sent; waits while the session has enough
+/// in hand.
+Future<void> agentFilesWriteChunk({
+  required PlatformInt64 textureId,
+  required int id,
+  required List<int> data,
+}) => RustLib.instance.api.crateApiAgentAgentFilesWriteChunk(
+  textureId: textureId,
+  id: id,
+  data: data,
+);
+
+/// The file sent is whole; waits until the computer has it in place.
+Future<void> agentFilesEndWrite({
+  required PlatformInt64 textureId,
+  required int id,
+}) => RustLib.instance.api.crateApiAgentAgentFilesEndWrite(
+  textureId: textureId,
+  id: id,
+);
+
+/// Stops fetching or sending a file.
+void agentFilesCancel({required PlatformInt64 textureId, required int id}) =>
+    RustLib.instance.api.crateApiAgentAgentFilesCancel(
+      textureId: textureId,
+      id: id,
+    );
 
 /// Shows one of the machine's monitors (from 0), or all of them for a
 /// negative [index]. The agent then sends just that picture.
@@ -132,3 +202,22 @@ Stream<BridgeEvent> openAgentSession({
   deviceName: deviceName,
   viaServer: viaServer,
 );
+
+/// A file being fetched from the computer: its id, and its size.
+class AgentFileRead {
+  final int id;
+  final PlatformInt64 size;
+
+  const AgentFileRead({required this.id, required this.size});
+
+  @override
+  int get hashCode => id.hashCode ^ size.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AgentFileRead &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          size == other.size;
+}

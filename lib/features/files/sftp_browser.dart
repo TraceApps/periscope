@@ -22,14 +22,57 @@ class RemoteEntry {
   final DateTime? modified;
 }
 
+/// A machine's files, however they're reached: over SSH ([SftpBrowser]) or
+/// over a Periscope Agent session (AgentFiles).
+abstract interface class RemoteFiles {
+  /// Where browsing starts: the account's home folder.
+  Future<String> home();
+
+  /// Folders first, then files, each alphabetical ignoring case.
+  Future<List<RemoteEntry>> list(String path);
+
+  /// Writes [data] to [remotePath], replacing any file already there;
+  /// [size] is its length, when known.
+  Future<void> upload(
+    Stream<Uint8List> data,
+    String remotePath, {
+    int? size,
+    void Function(int bytes)? onProgress,
+  });
+
+  /// Streams [remotePath] into [sink]; the bytes it had.
+  Future<int> download(
+    String remotePath,
+    StreamSink<List<int>> sink, {
+    void Function(int bytes)? onProgress,
+  });
+
+  Future<void> mkdir(String path);
+
+  Future<void> rename(String from, String to);
+
+  /// Removes a file, or a folder with everything in it.
+  Future<void> delete(RemoteEntry entry);
+}
+
+/// Folders first, then files, each alphabetical ignoring case, which is how
+/// every file manager people know lays them out.
+void sortEntries(List<RemoteEntry> entries) {
+  entries.sort((a, b) {
+    if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+}
+
 /// File operations over SFTP, kept apart from the screen so they can be
 /// tested against a real server.
-class SftpBrowser {
+class SftpBrowser implements RemoteFiles {
   SftpBrowser(this._sftp);
 
   final SftpClient _sftp;
 
   /// Where a session starts: the account's home directory.
+  @override
   Future<String> home() => _sftp.absolute('.');
 
   static String join(String dir, String name) =>
@@ -45,8 +88,7 @@ class SftpBrowser {
     return i <= 0 ? '/' : trimmed.substring(0, i);
   }
 
-  /// Directories first, then files, each alphabetical ignoring case, which
-  /// is how every file manager people know lays them out.
+  @override
   Future<List<RemoteEntry>> list(String path) async {
     final names = await _sftp.listdir(path);
     final entries = <RemoteEntry>[
@@ -85,17 +127,15 @@ class SftpBrowser {
         // A dangling link stays a file-like entry.
       }
     }
-    entries.sort((a, b) {
-      if (a.isDirectory != b.isDirectory) return a.isDirectory ? -1 : 1;
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
+    sortEntries(entries);
     return entries;
   }
 
-  /// Writes [data] to [remotePath], replacing any file already there.
+  @override
   Future<void> upload(
     Stream<Uint8List> data,
     String remotePath, {
+    int? size,
     void Function(int bytes)? onProgress,
   }) async {
     final file = await _sftp.open(
@@ -112,18 +152,20 @@ class SftpBrowser {
     }
   }
 
-  /// Streams [remotePath] into [sink].
+  @override
   Future<int> download(
     String remotePath,
     StreamSink<List<int>> sink, {
     void Function(int bytes)? onProgress,
   }) => _sftp.download(remotePath, sink, onProgress: onProgress);
 
+  @override
   Future<void> mkdir(String path) => _sftp.mkdir(path);
 
+  @override
   Future<void> rename(String from, String to) => _sftp.rename(from, to);
 
-  /// Removes a file, or a directory with everything in it.
+  @override
   Future<void> delete(RemoteEntry entry) async {
     if (entry.isDirectory && !entry.isLink) {
       for (final child in await list(entry.path)) {
