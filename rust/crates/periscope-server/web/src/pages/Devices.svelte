@@ -4,6 +4,7 @@
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
+  import { updateStatus } from '../lib/updates.js';
   import Logo from '../lib/Logo.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import AddDevice from './AddDevice.svelte';
@@ -184,7 +185,12 @@
             {#if d.agent === 'behind'}
               <!-- Its agent is older than the server's: an admin updates it here
                    (it restarts once nobody's using it); anyone sees it. -->
-              {#if updating[d.id]}
+              {#if updateStatus(d.update)?.failed}
+                <button class="agent-tag" type="button" title="{updateStatus(d.update).detail} Click to try again."
+                  onclick={() => update(d)}><Icon name="deploy" size={14} />Update failed: try again</button>
+              {:else if updateStatus(d.update)}
+                <span class="agent-tag">{updateStatus(d.update).text}</span>
+              {:else if updating[d.id]}
                 <span class="agent-tag">Updating{d.viewer ? ' after the session' : ''}…</span>
               {:else if user.role === 'admin' && d.online}
                 <button class="agent-tag" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}"

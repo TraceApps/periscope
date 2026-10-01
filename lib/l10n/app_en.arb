@@ -2506,5 +2506,16 @@
   "adminAlertsTopic": "Topic",
   "adminAlertsTag": "Tag (Optional)",
   "adminAlertsAppToken": "Application Token",
-  "adminAlertsAccessToken": "Access Token (Optional)"
+  "adminAlertsAccessToken": "Access Token (Optional)",
+  "updSent": "Update sent, waiting for it to start…",
+  "updDownloading": "Downloading the update {percent}%",
+  "@updDownloading": {"placeholders": {"percent": {"type": "int"}}},
+  "updDownloadingNow": "Downloading the update…",
+  "updVerifying": "Checking the download…",
+  "updWaiting": "Update ready; waiting until nobody is connected",
+  "updInstalling": "Installing, then restarting…",
+  "updFailed": "Update failed",
+  "deviceUpdateTitle": "Update",
+  "evUpdateFailed": "The update of {pc} failed: {why}",
+  "@evUpdateFailed": {"placeholders": {"pc": {"type": "String"}, "why": {"type": "String"}}}
 }

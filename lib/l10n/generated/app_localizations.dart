@@ -9945,6 +9945,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Access Token (Optional)'**
   String get adminAlertsAccessToken;
+
+  /// No description provided for @updSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Update sent, waiting for it to start…'**
+  String get updSent;
+
+  /// No description provided for @updDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the update {percent}%'**
+  String updDownloading(int percent);
+
+  /// No description provided for @updDownloadingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the update…'**
+  String get updDownloadingNow;
+
+  /// No description provided for @updVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the download…'**
+  String get updVerifying;
+
+  /// No description provided for @updWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready; waiting until nobody is connected'**
+  String get updWaiting;
+
+  /// No description provided for @updInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing, then restarting…'**
+  String get updInstalling;
+
+  /// No description provided for @updFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Update failed'**
+  String get updFailed;
+
+  /// No description provided for @deviceUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get deviceUpdateTitle;
+
+  /// No description provided for @evUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The update of {pc} failed: {why}'**
+  String evUpdateFailed(String pc, String why);
 }
 
 class _AppLocalizationsDelegate

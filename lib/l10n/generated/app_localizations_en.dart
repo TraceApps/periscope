@@ -5976,4 +5976,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAlertsAccessToken => 'Access Token (Optional)';
+
+  @override
+  String get updSent => 'Update sent, waiting for it to start…';
+
+  @override
+  String updDownloading(int percent) {
+    return 'Downloading the update $percent%';
+  }
+
+  @override
+  String get updDownloadingNow => 'Downloading the update…';
+
+  @override
+  String get updVerifying => 'Checking the download…';
+
+  @override
+  String get updWaiting => 'Update ready; waiting until nobody is connected';
+
+  @override
+  String get updInstalling => 'Installing, then restarting…';
+
+  @override
+  String get updFailed => 'Update failed';
+
+  @override
+  String get deviceUpdateTitle => 'Update';
+
+  @override
+  String evUpdateFailed(String pc, String why) {
+    return 'The update of $pc failed: $why';
+  }
 }

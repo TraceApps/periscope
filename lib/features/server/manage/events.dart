@@ -154,6 +154,12 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'agent_update_failed':
+      return EventLine(
+        Icons.upload_rounded,
+        l.evUpdateFailed(pc, s('why')),
+        warn: true,
+      );
     case 'agent_update':
       return EventLine(Icons.upload_rounded, l.evAgentUpdate(who, pc));
     case 'device_rejoined':

@@ -7,7 +7,7 @@
 use std::io::Read as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
@@ -51,6 +51,32 @@ fn runs_here(bytes: &[u8]) -> bool {
     }
 }
 
+/// Where an update has got to, for the server's page: the state (downloading,
+/// verifying, waiting, installing, failed), how far a download is, and in
+/// words why, if it failed. [revision] says it changed, for the connection
+/// to the server to send.
+#[derive(Clone, Default)]
+pub struct Progress {
+    pub revision: u64,
+    pub state: &'static str,
+    pub percent: Option<u8>,
+    pub detail: String,
+}
+
+static PROGRESS: Mutex<Progress> = Mutex::new(Progress { revision: 0, state: "", percent: None, detail: String::new() });
+
+pub fn progress() -> Progress {
+    PROGRESS.lock().unwrap().clone()
+}
+
+fn report(state: &'static str, percent: Option<u8>, detail: &str) {
+    let mut p = PROGRESS.lock().unwrap();
+    p.revision += 1;
+    p.state = state;
+    p.percent = percent;
+    p.detail = detail.to_owned();
+}
+
 static UNDER_WAY: AtomicBool = AtomicBool::new(false);
 
 /// Starts updating from [url] (the server's build), which must have
@@ -66,6 +92,7 @@ pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     let _ = std::thread::Builder::new().name("update".into()).spawn(move || {
         if let Err(e) = update(&url, &sha256, &status) {
             eprintln!("update failed: {e:#}");
+            report("failed", None, &format!("{e:#}"));
             UNDER_WAY.store(false, Ordering::SeqCst);
         }
     });
@@ -73,18 +100,38 @@ pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
 
 fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     let exe = std::env::current_exe().context("can't find this program")?;
+    // The build's checksum is in the address too: a cache on the way (a
+    // Cloudflare tunnel keeps .exe files for hours) must not hand back an
+    // older copy under the same address.
+    let url = &format!("{url}{}v={sha256}", if url.contains('?') { '&' } else { '?' });
     eprintln!("update: downloading {url}");
+    report("downloading", Some(0), "");
     let mut body = Vec::new();
-    ureq::get(url)
-        .call()
-        .with_context(|| format!("couldn't download {url}"))?
-        .into_body()
-        .into_reader()
-        .take(200 << 20)
-        .read_to_end(&mut body)?;
+    let response = ureq::get(url).call().with_context(|| format!("couldn't download {url}"))?;
+    let total = response.body().content_length();
+    let mut reader = response.into_body().into_reader().take(200 << 20);
+    let mut chunk = vec![0u8; 64 * 1024];
+    let mut last = Instant::now();
+    loop {
+        let n = reader.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        body.extend_from_slice(&chunk[..n]);
+        if last.elapsed() > Duration::from_millis(700) {
+            last = Instant::now();
+            if let Some(total) = total.filter(|t| *t > 0) {
+                report("downloading", Some((body.len() as u64 * 100 / total).min(100) as u8), "");
+            }
+        }
+    }
+    report("verifying", None, "");
     let got = hex(&Sha256::digest(&body));
     if !got.eq_ignore_ascii_case(sha256) {
-        bail!("the download isn't the build the server named (checksum {got})");
+        bail!(
+            "the download isn't the build the server named, so it was thrown away (it may be an older copy kept by a cache between here and the server; checksum {})",
+            &got[..12]
+        );
     }
     // Whatever the server named, never put in place a program this computer
     // can't run: it would leave the agent dead with nothing to start again.
@@ -104,6 +151,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     while status.lock().unwrap().viewer.is_some() {
         if !said {
             eprintln!("update: waiting until nobody's connected");
+            report("waiting", None, "until nobody is connected");
             said = true;
         }
         std::thread::sleep(Duration::from_secs(5));
@@ -117,6 +165,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
     #[cfg(unix)]
     std::fs::copy(&exe, &old).with_context(|| format!("can't keep {}", old.display()))?;
+    report("installing", None, "");
     let _ = std::fs::write(trial_marker(&exe), "0");
     std::fs::rename(&new, &exe).with_context(|| format!("can't replace {}", exe.display()))?;
     eprintln!("update: in place, starting again");

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Agent update progress:** a computer's page and the Devices list show where an update has got to (sent, downloading with a percentage, waiting until nobody is connected, installing) and, when it fails, why, with Try Again. A failure is recorded in Activity. The Add a Computer commands print numbered steps and a final line.
+
+### Fixed
+
+- **Updates no longer get stuck behind a cache:** the server's downloads are never cached (Cloudflare keeps `.exe` files for hours by default, which handed agents an older build than the server named), and an agent adds the build's checksum to the address it fetches.
+
 ## [1.0.0-dev07] - 2026-10-01
 
 ### Added

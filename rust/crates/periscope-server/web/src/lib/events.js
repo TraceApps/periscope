@@ -75,6 +75,8 @@ export function describe(e) {
       return { icon: 'deploy', text: `${who} turned off the deploy key “${d.name}”` };
     case 'agent_update':
       return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
+    case 'agent_update_failed':
+      return { icon: 'deploy', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'device_rejoined':
       return { icon: 'plus', text: `${pc} joined again, for ${who}` };
     case 'device_removed':

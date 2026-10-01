@@ -424,6 +424,8 @@ struct Listed {
     /// Words it's tagged with, for finding and acting on computers together.
     tags: Vec<String>,
     access: String,
+    /// Where an update it was told to make has got to (see agents.rs).
+    update: Option<Value>,
     /// An alert goes out when it's been offline a while (see alerts.rs).
     watch: bool,
     about: Value,
@@ -505,6 +507,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
                 can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
                 watch: r.get(14)?,
+                update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -1193,11 +1196,14 @@ case "$arch" in
 esac
 dir="${{XDG_CACHE_HOME:-$HOME/.cache}}/periscope-agent"
 mkdir -p "$dir"
-echo "Downloading Periscope Agent..."
-curl -fsSL "{base}/downloads/periscope-agent-linux-$arch" -o "$dir/periscope-agent"
+echo "[1/3] Downloading Periscope Agent..."
+curl -fSL --progress-bar "{base}/downloads/periscope-agent-linux-$arch?t=$(date +%s)" -o "$dir/periscope-agent"
 chmod +x "$dir/periscope-agent"
+echo "[2/3] Joining {base}..."
 "$dir/periscope-agent" join "{base}/join/{token}"
+echo "[3/3] Installing, to run with your desktop..."
 "$dir/periscope-agent" install
+echo "Done. This computer should show as online on {base} in a moment."
 "#
     );
     ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
@@ -1234,9 +1240,11 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:TEMP 'periscope-agent-setup'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $exe = Join-Path $dir 'periscope-agent.exe'
-Write-Host 'Downloading Periscope Agent...'
-Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}" -OutFile $exe
+Write-Host '[1/2] Downloading Periscope Agent...'
+Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -OutFile $exe
+Write-Host '[2/2] Installing the service and joining {base} (Windows asks for an administrator once)...'
 & $exe install-service --join "{base}/join/{token}"
+Write-Host 'Done. This computer should show as online on {base} in a moment.'
 "#
         );
         return ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response();
@@ -1247,10 +1255,13 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:TEMP 'periscope-agent-setup'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $exe = Join-Path $dir 'periscope-agent.exe'
-Write-Host 'Downloading Periscope Agent...'
-Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}" -OutFile $exe
+Write-Host '[1/3] Downloading Periscope Agent...'
+Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -OutFile $exe
+Write-Host '[2/3] Joining {base}...'
 & $exe join "{base}/join/{token}"
+Write-Host '[3/3] Installing, to run when you sign in...'
 & $exe install
+Write-Host 'Done. This computer should show as online on {base} in a moment.'
 "#
     );
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response()
@@ -1354,6 +1365,10 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
             [
                 (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
                 (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{file}\"")),
+                // Never kept by a cache on the way (Cloudflare keeps .exe files
+                // for hours by default): an agent checks what it fetched
+                // against the build the server names, and an old copy fails it.
+                (header::CACHE_CONTROL, "no-store".to_owned()),
             ],
             bytes,
         )

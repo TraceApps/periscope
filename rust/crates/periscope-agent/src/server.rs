@@ -152,6 +152,8 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
     let mut told_diagnostics: Option<u64> = None;
+    // Where an update has got to, said as it changes.
+    let mut told_update = 0u64;
     // The computer's page on the server, kept current (the disks fill, the
     // addresses change): every ten minutes.
     let mut described = std::time::Instant::now();
@@ -165,6 +167,13 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         if told.as_ref() != Some(&viewer) {
             ws.send(Message::text(json!({ "type": "status", "viewer": viewer }).to_string()))?;
             told = Some(viewer);
+        }
+        let progress = crate::update::progress();
+        if progress.revision != told_update {
+            ws.send(Message::text(
+                json!({ "type": "update_status", "state": progress.state, "percent": progress.percent, "detail": progress.detail }).to_string(),
+            ))?;
+            told_update = progress.revision;
         }
         let left = crate::diagnostics::minutes_left();
         // Said when it goes on or off, or is turned on again for longer.

@@ -7,6 +7,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
+  import { updateStatus } from '../lib/updates.js';
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
@@ -305,11 +306,20 @@
           <dd>
             <span class:behind={d.agent === 'behind'}>{agentLabel[d.agent] ?? d.agent}</span>
             {#if d.agent === 'behind' && user.role === 'admin' && d.online}
-              <button class="button small" type="button" disabled={updating} onclick={update}>
-                {updating ? `Updating${d.viewer ? ' after the session' : ''}…` : 'Update Agent'}
+              <button class="button small" type="button" disabled={updating && !updateStatus(d.update)?.failed} onclick={update}>
+                {updateStatus(d.update)?.failed ? 'Try Again' : updating ? `Updating${d.viewer ? ' after the session' : ''}…` : 'Update Agent'}
               </button>
             {/if}
           </dd>
+          {#if updateStatus(d.update) && d.agent === 'behind'}
+            {@const u = updateStatus(d.update)}
+            <dt>Update</dt>
+            <dd class="upd" class:failed={u.failed}>
+              <span>{u.text}</span>
+              {#if u.percent != null}<span class="bar" aria-hidden="true"><span style="width: {u.percent}%"></span></span>{/if}
+              {#if u.failed && u.detail}<span class="muted small">{u.detail}</span>{/if}
+            </dd>
+          {/if}
         {/if}
         {#if d.about?.encoder}<dt>Picture</dt><dd>{d.about.encoder}</dd>{/if}
       </dl>
@@ -476,6 +486,8 @@
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
+  .upd { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .upd.failed > span:first-child { color: var(--danger); font-weight: 600; }
   .bar.full > span { background: var(--danger); }
   .behind { color: var(--asleep); font-weight: 600; }
   .can { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

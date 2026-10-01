@@ -302,6 +302,9 @@ pub async fn update(
             .get(&id)
             .is_some_and(|a| a.tx.send(message.to_string()).is_ok());
         if told {
+            if let Some(a) = app.agents.lock().unwrap().get_mut(&id) {
+                a.update = Some(json!({ "state": "sent" }));
+            }
             sent.push((id, name));
         }
     }
@@ -335,7 +338,10 @@ pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> 
         return Err(ApiError::new(StatusCode::CONFLICT, "Its agent is up to date already."));
     }
     let message = json!({ "type": "update", "path": format!("/downloads/{}", build_file(arch)), "sha256": build.sha256 });
-    let told = app.agents.lock().unwrap().get(&id).is_some_and(|a| a.tx.send(message.to_string()).is_ok());
+    let told = app.agents.lock().unwrap().get_mut(&id).is_some_and(|a| {
+        a.update = Some(json!({ "state": "sent" }));
+        a.tx.send(message.to_string()).is_ok()
+    });
     if !told {
         return Err(ApiError::new(StatusCode::CONFLICT, "It's offline, so it can't be told."));
     }

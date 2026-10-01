@@ -515,6 +515,8 @@ class _ComputerScreenState extends State<ComputerScreen>
                     )
                   : null,
             ),
+            if (d['update'] is Map && d['agent'] == 'behind')
+              _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             SettingsRow(
               icon: Icons.extension_outlined,
               title: '',
@@ -611,6 +613,33 @@ class _ComputerScreenState extends State<ComputerScreen>
           ],
         ),
     ];
+  }
+
+  /// Where an update it was told to make has got to.
+  Widget _updateRow(AppLocalizations l, Map<String, Object?> u) {
+    final percent = (u['percent'] as num?)?.toInt();
+    final failed = u['state'] == 'failed';
+    final text = switch (u['state']) {
+      'sent' => l.updSent,
+      'downloading' =>
+        percent == null ? l.updDownloadingNow : l.updDownloading(percent),
+      'verifying' => l.updVerifying,
+      'waiting' => l.updWaiting,
+      'installing' => l.updInstalling,
+      'failed' => l.updFailed,
+      _ => '',
+    };
+    return SettingsRow(
+      icon: failed ? Icons.error_outline_rounded : Icons.upgrade_rounded,
+      iconColor: failed ? Theme.of(context).colorScheme.error : null,
+      title: l.deviceUpdateTitle,
+      subtitle: failed && '${u['detail'] ?? ''}'.isNotEmpty
+          ? '$text: ${u['detail']}'
+          : text,
+      below: u['state'] == 'downloading' && percent != null
+          ? LinearProgressIndicator(value: percent / 100)
+          : null,
+    );
   }
 
   Widget _historyRow(

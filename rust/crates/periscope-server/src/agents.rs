@@ -45,6 +45,10 @@ pub struct Live {
     /// Who's watching it, as it last said, and since when.
     pub viewer: Option<String>,
     pub since: i64,
+    /// Where an update it was told to make has got to, as it last said:
+    /// `{state, percent?, detail?}` (state: sent, downloading, waiting,
+    /// installing, failed). Gone when it reconnects (the new build is up).
+    pub update: Option<serde_json::Value>,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
 }
@@ -143,6 +147,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         Live {
             connection,
             viewer: None,
+            update: None,
             since: now(),
             tx,
         },
@@ -233,6 +238,18 @@ fn handle(app: &App, id: i64, text: &str) {
             let Some(id) = message["id"].as_u64() else { return };
             let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
             let _ = waiting.send(message["text"].as_str().map(str::to_owned).ok_or_else(|| "no log".to_owned()));
+        }
+        Some("update_status") => {
+            let state = message["state"].as_str().unwrap_or("").to_owned();
+            let status = serde_json::json!({ "state": state, "percent": message["percent"], "detail": message["detail"] });
+            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+                live.update = Some(status);
+            }
+            if state == "failed" {
+                let db = app.db.lock().unwrap();
+                let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+                activity::record(&db, Actor::Nobody, "agent_update_failed", Some((id, &name)), serde_json::json!({ "why": message["detail"] }), &ClientIp::default());
+            }
         }
         Some("machine") => {
             let machine = message["machine"].to_string();
