@@ -2,22 +2,23 @@
 <script>
   import Icon from './Icon.svelte';
 
-  let { id, value = $bindable(''), autocomplete, minlength, required = false } = $props();
+  let { id, value = $bindable(''), autocomplete, minlength, required = false, disabled = false } = $props();
   let shown = $state(false);
 </script>
 
 <div class="wrap">
-  <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {required}
+  <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {required} {disabled}
     autocapitalize="off" autocorrect="off" spellcheck="false">
   <button type="button" class="eye" aria-label={shown ? 'Hide password' : 'Show password'}
-    aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} onclick={() => (shown = !shown)}>
+    aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} {disabled} onclick={() => (shown = !shown)}>
     <Icon name={shown ? 'eye-off' : 'eye'} size={20} />
   </button>
 </div>
 
 <style>
   .wrap { position: relative; display: flex; }
-  .wrap input { flex-grow: 1; min-width: 0; padding-right: 48px; }
+  .wrap { width: 100%; }
+  .wrap input { flex-grow: 1; min-width: 0; width: 100%; padding-right: 48px; }
   .eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; padding: 9px;
     border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }
   .eye:hover { color: var(--text); }

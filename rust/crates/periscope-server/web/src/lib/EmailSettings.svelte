@@ -164,9 +164,9 @@
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
     background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .two:has(.wide) { grid-template-columns: 1fr 110px; }
-  .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .two:has(.wide) { grid-template-columns: minmax(0, 1fr) 110px; }
+  .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; }
   .field input { height: 46px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
     background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .field input:disabled { opacity: 0.6; }
@@ -179,5 +179,5 @@
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
   .saved, .ok { margin: 0; color: var(--online); font-size: 14px; }
   .button.small { height: 46px; padding: 0 16px; font-size: 14px; }
-  @media (max-width: 520px) { .two, .two:has(.wide) { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .two, .two:has(.wide) { grid-template-columns: minmax(0, 1fr); } }
 </style>

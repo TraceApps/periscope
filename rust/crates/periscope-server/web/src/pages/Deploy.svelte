@@ -318,7 +318,7 @@
   .choice > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
   .choice.on { border-color: var(--accent); background: var(--accent-muted); }
   .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
   @media (max-width: 700px) {
     .row { grid-template-columns: 1fr auto; padding: 12px 16px; }
