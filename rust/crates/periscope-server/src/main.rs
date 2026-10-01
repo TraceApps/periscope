@@ -140,6 +140,7 @@ async fn main() -> Result<()> {
         .route("/email", get(email::get).put(email::set))
         .route("/email/test", post(email::test))
         .route("/me/sso", get(oidc::mine))
+        .route("/me/sso/link-ticket", post(oidc::link_ticket))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))
         .route("/me/email", axum::routing::put(oidc::set_email))
         .route("/oidc/providers", get(oidc::list).post(oidc::add))

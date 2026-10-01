@@ -124,6 +124,22 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
     PENDING.get_or_init(Mutex::default)
 }
 
+/// A signed-in app can't hand its session to the browser, so it asks for a
+/// ticket: good once, for two minutes, for adding a sign-in method to that
+/// one person (/auth/oidc/{id}/start?link=1&ticket=...).
+fn tickets() -> &'static Mutex<HashMap<String, (i64, Instant)>> {
+    static TICKETS: OnceLock<Mutex<HashMap<String, (i64, Instant)>>> = OnceLock::new();
+    TICKETS.get_or_init(Mutex::default)
+}
+
+pub async fn link_ticket(user: User) -> ApiResult<Json<Value>> {
+    let ticket = crate::auth::token(24);
+    let mut all = tickets().lock().unwrap();
+    all.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(120));
+    all.insert(ticket.clone(), (user.id, Instant::now()));
+    Ok(Json(json!({ "ticket": ticket })))
+}
+
 fn http() -> anyhow::Result<openidconnect::reqwest::Client> {
     Ok(openidconnect::reqwest::ClientBuilder::new()
         // A provider that redirects its token endpoint is an attack, not a setup.
@@ -310,6 +326,9 @@ pub struct StartQuery {
     ret: Option<String>,
     #[serde(default)]
     link: Option<String>,
+    /// From [link_ticket]: who is adding it, when the browser has no session.
+    #[serde(default)]
+    ticket: Option<String>,
 }
 
 /// Sends the browser to the provider to sign in (or, with ?link=1 and a
@@ -330,9 +349,16 @@ pub async fn start(
         return failed(for_app, None, "That sign-in isn't set up.");
     };
     let link = if q.link.as_deref() == Some("1") {
-        match &user {
-            Ok(u) => Some(u.id),
-            Err(_) => return failed(for_app, None, "Sign in first, to add another way to."),
+        let ticketed = q
+            .ticket
+            .as_ref()
+            .and_then(|t| tickets().lock().unwrap().remove(t))
+            .filter(|(_, at)| at.elapsed() < Duration::from_secs(120))
+            .map(|(uid, _)| uid);
+        match (&user, ticketed) {
+            (_, Some(uid)) => Some(uid),
+            (Ok(u), None) => Some(u.id),
+            (Err(_), None) => return failed(for_app, None, "Sign in first, to add another way to."),
         }
     } else {
         None
@@ -456,7 +482,7 @@ pub async fn callback(
 
     // Adding it to someone signed in already.
     if let Some(uid) = wait.link {
-        return link_to(&app, &p, uid, &who, &ip);
+        return link_to(&app, &p, uid, &who, &ip, for_app.then(|| ret.unwrap_or(APP_RETURN)));
     }
     let (uid, name, how) = match resolve(&app, &p, &who) {
         Ok(found) => found,
@@ -680,7 +706,8 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
 }
 
 /// Adds the provider's account to someone signed in.
-fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp) -> Response {
+/// [back] is where an app is sent (its own address), if it asked.
+fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp, back: Option<&str>) -> Response {
     let db = app.db.lock().unwrap();
     let owner: Option<i64> = db
         .query_row(
@@ -692,7 +719,11 @@ fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp) -> Respo
         .ok()
         .flatten();
     if owner.is_some_and(|o| o != uid) {
-        return Redirect::to(&format!("/account?sso_error={}", encode("That account is linked to someone else here."))).into_response();
+        let message = "That account is linked to someone else here.";
+        if let Some(back) = back {
+            return Redirect::to(&format!("{back}{}error={}", if back.contains('?') { '&' } else { '?' }, encode(message))).into_response();
+        }
+        return Redirect::to(&format!("/account?sso_error={}", encode(message))).into_response();
     }
     let _ = db.execute(
         "INSERT OR REPLACE INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
@@ -700,6 +731,9 @@ fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp) -> Respo
     );
     let name: String = db.query_row("SELECT name FROM users WHERE id = ?1", params![uid], |r| r.get(0)).unwrap_or_default();
     activity::record(&db, Actor::Named(uid, &name), "sso_linked", None, json!({ "sso": p.name }), ip);
+    if let Some(back) = back {
+        return Redirect::to(&format!("{back}{}linked=1", if back.contains('?') { '&' } else { '?' })).into_response();
+    }
     Redirect::to("/account?linked=1").into_response()
 }
 
