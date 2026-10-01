@@ -279,3 +279,33 @@ pub async fn update(
     }
     Ok(Json(json!({ "sent": sent.len() })))
 }
+
+/// Tells one computer to update, and says what happened, for a bulk
+/// action (see devices::bulk): it needs an admin, a build for its
+/// processor, and its agent behind and online.
+pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> ApiResult<String> {
+    admin_only(user)?;
+    let (name, about, agent): (String, String, String) = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT name, about, agent FROM devices WHERE id = ?1", params![id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?;
+    let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
+    let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
+    let arch = about["arch"].as_str().unwrap_or("");
+    let Some(build) = app.builds.get(app, arch) else {
+        return Err(ApiError::new(StatusCode::CONFLICT, "The server has no build for this computer."));
+    };
+    if agent_state(Some(&build), agent["build"].as_str()) != "behind" {
+        return Err(ApiError::new(StatusCode::CONFLICT, "Its agent is up to date already."));
+    }
+    let message = json!({ "type": "update", "path": format!("/downloads/{}", build_file(arch)), "sha256": build.sha256 });
+    let told = app.agents.lock().unwrap().get(&id).is_some_and(|a| a.tx.send(message.to_string()).is_ok());
+    if !told {
+        return Err(ApiError::new(StatusCode::CONFLICT, "It's offline, so it can't be told."));
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(user), "agent_update", Some((id, &name)), json!({}), ip);
+    Ok("Told to update when nobody's connected.".to_owned())
+}

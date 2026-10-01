@@ -421,6 +421,8 @@ struct Listed {
     owner: String,
     owner_id: i64,
     group: String,
+    /// Words it's tagged with, for finding and acting on computers together.
+    tags: Vec<String>,
     access: String,
     about: Value,
     /// Its certificate's, which the app checks the computer answering by.
@@ -463,7 +465,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
@@ -482,6 +484,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 name: r.get(1)?,
                 owner: r.get(2)?,
                 group: r.get(3)?,
+                tags: split_tags(&r.get::<_, String>(12)?),
                 access: r.get(4)?,
                 about,
                 fingerprint: r.get(7)?,
@@ -753,6 +756,34 @@ pub struct Change {
     group: Option<String>,
     notes: Option<String>,
     access: Option<String>,
+    /// All of its tags, replacing what it has.
+    tags: Option<Vec<String>>,
+}
+
+/// Tags as stored: lowercase letters, digits, dashes and dots, each up to 24
+/// characters, at most 12 a computer; the rest dropped.
+fn clean_tags(tags: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in tags {
+        let t: String = t
+            .trim()
+            .trim_start_matches('#')
+            .to_lowercase()
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '-' || c == '.' { c } else { '-' })
+            .take(24)
+            .collect();
+        let t = t.trim_matches('-').to_owned();
+        if !t.is_empty() && !out.contains(&t) && out.len() < 12 {
+            out.push(t);
+        }
+    }
+    out.sort();
+    out
+}
+
+fn split_tags(stored: &str) -> Vec<String> {
+    stored.split(',').filter(|t| !t.is_empty()).map(str::to_owned).collect()
 }
 
 pub async fn change(
@@ -786,6 +817,11 @@ pub async fn change(
         }
         tx.execute("UPDATE devices SET access = ?1 WHERE id = ?2", params![access, id])?;
         changed.insert("access".into(), json!(access));
+    }
+    if let Some(tags) = &c.tags {
+        let tags = clean_tags(tags);
+        tx.execute("UPDATE devices SET tags = ?1 WHERE id = ?2", params![tags.join(","), id])?;
+        changed.insert("tags".into(), json!(tags));
     }
     if let Some(notes) = c.notes.as_deref() {
         if notes.chars().count() > 4000 {
@@ -880,6 +916,123 @@ fn manageable(db: &rusqlite::Connection, user: &User, id: i64) -> ApiResult<i64>
     )
     .optional()?
     .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
+}
+
+/// One action on several computers at once: each is tried on its own, and
+/// the answer says which worked and which didn't (and why), so nothing
+/// half-fails without a word.
+#[derive(Deserialize)]
+pub struct Bulk {
+    ids: Vec<i64>,
+    /// wake, move, tag_add, tag_remove, update or remove.
+    action: String,
+    /// For move: the group.
+    #[serde(default)]
+    group: String,
+    /// For tag_add and tag_remove: the tag.
+    #[serde(default)]
+    tag: String,
+    /// For remove: uninstall the agent too.
+    #[serde(default)]
+    uninstall: bool,
+}
+
+pub async fn bulk(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Json(b): Json<Bulk>,
+) -> ApiResult<Json<Value>> {
+    if b.ids.is_empty() || b.ids.len() > 500 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Pick between 1 and 500 computers."));
+    }
+    if !matches!(b.action.as_str(), "wake" | "move" | "tag_add" | "tag_remove" | "update" | "remove") {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something to do to computers."));
+    }
+    let mut results = Vec::new();
+    for id in b.ids {
+        // Names for the answer, from what this person may see.
+        let name: Option<String> = app
+            .db
+            .lock()
+            .unwrap()
+            .query_row(
+                &format!("SELECT d.name FROM devices d WHERE d.id = ?3 AND {REACHABLE}"),
+                params![user.admin(), user.id, id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(name) = name else {
+            results.push(json!({ "id": id, "name": "", "ok": false, "message": "No such computer." }));
+            continue;
+        };
+        let outcome: ApiResult<String> = match b.action.as_str() {
+            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id)).await.map(|j| {
+                if j.0["relayed"].as_bool().unwrap_or(false) {
+                    "Wake sent over its network.".to_owned()
+                } else {
+                    "Wake sent from the server.".to_owned()
+                }
+            }),
+            "move" => {
+                let group = b.group.clone();
+                change(
+                    State(app.clone()),
+                    user.clone(),
+                    ip.clone(),
+                    Path(id),
+                    Json(Change { name: None, group: Some(group.clone()), notes: None, access: None, tags: None }),
+                )
+                .await
+                .map(|_| format!("Moved to {}.", group.trim()))
+            }
+            "tag_add" | "tag_remove" => {
+                let current: String = {
+                    let db = app.db.lock().unwrap();
+                    manageable(&db, &user, id).and_then(|_| {
+                        Ok(db.query_row("SELECT tags FROM devices WHERE id = ?1", params![id], |r| r.get(0))?)
+                    })?
+                };
+                let mut tags = split_tags(&current);
+                let tag = clean_tags(&[b.tag.clone()]).pop();
+                match tag {
+                    None => Err(ApiError::new(StatusCode::BAD_REQUEST, "That tag has no letters or digits.")),
+                    Some(tag) => {
+                        if b.action == "tag_add" {
+                            tags.push(tag.clone());
+                        } else {
+                            tags.retain(|t| *t != tag);
+                        }
+                        change(
+                            State(app.clone()),
+                            user.clone(),
+                            ip.clone(),
+                            Path(id),
+                            Json(Change { name: None, group: None, notes: None, access: None, tags: Some(tags) }),
+                        )
+                        .await
+                        .map(|_| if b.action == "tag_add" { format!("Tagged {tag}.") } else { format!("{tag} taken off.") })
+                    }
+                }
+            }
+            "update" => crate::deploy::update_one(&app, &user, &ip, id).await,
+            _ => remove(
+                State(app.clone()),
+                user.clone(),
+                ip.clone(),
+                Path(id),
+                axum::extract::Query(Removal { uninstall: b.uninstall }),
+            )
+            .await
+            .map(|_| "Removed.".to_owned()),
+        };
+        results.push(match outcome {
+            Ok(message) => json!({ "id": id, "name": name, "ok": true, "message": message }),
+            Err(ApiError(_, message)) => json!({ "id": id, "name": name, "ok": false, "message": message }),
+        });
+    }
+    let ok = results.iter().filter(|r| r["ok"].as_bool().unwrap_or(false)).count();
+    Ok(Json(json!({ "results": results, "ok": ok, "failed": results.len() - ok })))
 }
 
 /// Who a computer is shared with.

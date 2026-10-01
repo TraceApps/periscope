@@ -126,6 +126,9 @@ const STEPS: &[&str] = &[
     // 13: until when a computer's agent logs in detail (diagnostics, from
     // its page or at the computer).
     "ALTER TABLE devices ADD COLUMN diagnostics_until INTEGER;",
+    // 14: tags on computers, for finding and acting on them together
+    // (devices.rs): lowercase words, comma between.
+    "ALTER TABLE devices ADD COLUMN tags TEXT NOT NULL DEFAULT '';",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

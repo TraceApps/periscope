@@ -70,6 +70,17 @@
     saving = false;
   }
 
+  // Tags: chips to take off, and a box to put one on.
+  let tagDraft = $state('');
+  async function addTag(e) {
+    e.preventDefault();
+    const t = tagDraft.trim();
+    if (!t) return;
+    tagDraft = '';
+    await save('tags', [...(d.tags ?? []), t]);
+  }
+  const dropTag = (t) => save('tags', (d.tags ?? []).filter((x) => x !== t));
+
   // Detailed logging, for an hour, and the agent's log.
   let diagnosing = $state(false);
   let waking = $state(false);
@@ -328,6 +339,19 @@
               {#if d.manage}<button class="icon" type="button" aria-label="Change group" title="Change group" onclick={() => edit('group')}><Icon name="edit" size={16} /></button>{/if}
             {/if}
           </dd>
+          <dt>Tags</dt>
+          <dd class="tags">
+            {#each d.tags ?? [] as t (t)}
+              <span class="tag">{t}{#if d.manage}<button type="button" aria-label="Take {t} off" title="Take off" onclick={() => dropTag(t)}><Icon name="close" size={12} /></button>{/if}</span>
+            {/each}
+            {#if d.manage}
+              <form class="tag-add" onsubmit={addTag}>
+                <input aria-label="Add a tag" placeholder={d.tags?.length ? 'Add' : 'Add a tag: office, laptop'} bind:value={tagDraft} maxlength="24" disabled={saving}>
+              </form>
+            {:else if !d.tags?.length}
+              None
+            {/if}
+          </dd>
           <dt>Connecting</dt>
           <dd>
             {#if d.manage}
@@ -451,6 +475,15 @@
     background: var(--raised); color: var(--text-3); }
   .chip.on { color: var(--text); }
   .chip.on :global(svg) { color: var(--online); }
+  .tags { gap: 6px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; font-size: 13px;
+    background: var(--accent-muted); color: var(--accent); }
+  .tag:not(:has(button)) { padding-right: 10px; }
+  .tag button { display: inline-flex; padding: 3px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+  .tag button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .tag-add input { height: 28px; width: 140px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
+    background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+  .tag-add input:focus { border-style: solid; outline: 0; border-color: var(--accent); }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .inline input { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--canvas);
     color: var(--text); font: inherit; min-width: 0; }

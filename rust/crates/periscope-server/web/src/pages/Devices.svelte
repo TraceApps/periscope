@@ -11,6 +11,8 @@
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import Segmented from '../lib/Segmented.svelte';
+  import BulkDialog from '../lib/BulkDialog.svelte';
+  import { has, matches, parse, toggle } from '../lib/filter.js';
 
   let { user, onOpen } = $props();
   let devices = $state(null);
@@ -35,6 +37,9 @@
   }
 
   let show = $state('all');
+  // Computers ticked, for doing one thing to all of them (the bar below).
+  let picked = $state({});
+  let bulk = $state(null);
 
   async function load() {
     try {
@@ -55,17 +60,28 @@
 
   const system = (d) => [d.about?.name, d.about?.version].filter(Boolean).join(' ') || 'Unknown system';
   const detail = (d) => [d.about?.desktop, d.about?.gpu].filter(Boolean).join(' · ');
+  const parsed = $derived(parse(query));
   const shown = $derived(
     (devices ?? []).filter((d) => {
-      const q = query.trim().toLowerCase();
-      const text = `${d.name} ${system(d)} ${d.owner} ${d.group}`.toLowerCase();
-      if (q && !text.includes(q)) return false;
+      if (!matches(d, parsed, system(d))) return false;
       if (show === 'online') return d.online;
       if (show === 'in-use') return d.online && d.viewer;
       if (show === 'offline') return !d.online;
       return true;
     }),
   );
+  // Every tag in use, for the chips above the list, and every group, for Move.
+  const allTags = $derived([...new Set((devices ?? []).flatMap((d) => d.tags ?? []))].sort());
+  const allGroups = $derived([...new Set((devices ?? []).map((d) => d.group))].sort((a, b) => a.localeCompare(b)));
+  // What can be ticked: the ones this person manages.
+  const tickable = $derived(shown.filter((d) => d.manage));
+  const chosen = $derived((devices ?? []).filter((d) => picked[d.id] && d.manage));
+  const allChosen = $derived(tickable.length > 0 && tickable.every((d) => picked[d.id]));
+  function pickAll(on) {
+    const next = { ...picked };
+    for (const d of tickable) next[d.id] = on;
+    picked = next;
+  }
   const summary = $derived.by(() => {
     if (!devices) return '';
     if (!devices.length) return 'No computers yet.';
@@ -106,19 +122,41 @@
     <label class="search">
       <span class="visually-hidden">Search devices</span>
       <Icon name="search" size={18} />
-      <input type="search" placeholder="Search by name, system or person" bind:value={query}>
+      <input type="search" placeholder="Search, or filter: tag:office os:windows"
+        title="Words match name, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around."
+        bind:value={query}>
     </label>
     <Segmented label="Show" value={show} onchange={(v) => (show = v)}
       options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'offline', label: 'Offline' }]} />
   </div>
 
+  {#if allTags.length}
+    <div class="chips" role="group" aria-label="Tags">
+      {#each allTags as t (t)}
+        <button type="button" class="chip" class:on={has(query, `tag:${t}`)} aria-pressed={has(query, `tag:${t}`)}
+          onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>
+      {/each}
+    </div>
+  {/if}
+
   <div class="table" role="table" aria-label="Devices">
     <div class="row header" role="row">
+      <span role="columnheader" class="pick">
+        {#if tickable.length}
+          <input type="checkbox" aria-label="Pick every computer shown" checked={allChosen} onchange={(e) => pickAll(e.currentTarget.checked)}>
+        {/if}
+      </span>
       <span role="columnheader">Device</span><span role="columnheader">System</span><span role="columnheader">Group</span>
       <span role="columnheader">Status</span><span role="columnheader">Last Seen</span><span role="columnheader"><span class="visually-hidden">Actions</span></span>
     </div>
     {#each shown as d (d.id)}
-      <div class="row" role="row" data-device={d.id}>
+      <div class="row" class:picked={picked[d.id] && d.manage} role="row" data-device={d.id}>
+        <span class="pick" role="cell">
+          {#if d.manage}
+            <input type="checkbox" aria-label="Pick {d.name}" checked={!!picked[d.id]}
+              onchange={(e) => (picked = { ...picked, [d.id]: e.currentTarget.checked })}>
+          {/if}
+        </span>
         <div class="device" role="cell">
           <OsBadge id={d.about?.id} />
           <div class="stack">
@@ -126,6 +164,10 @@
             <span class="sub">
               {#if d.temporary}<span class="help-tag">Help session</span> for {d.owner}{:else if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
+            {#if d.tags?.length}
+              <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="chip tiny" class:on={has(query, `tag:${t}`)}
+                onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>{/each}</span>
+            {/if}
             {#if d.agent === 'behind'}
               <!-- Its agent is older than the server's: an admin updates it here
                    (it restarts once nobody's using it); anyone sees it. -->
@@ -180,6 +222,26 @@
   </div>
 {/if}
 
+{#if chosen.length}
+  <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} picked">
+    <span class="count"><b>{chosen.length}</b> picked</span>
+    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="power" size={16} />Wake</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'move')}>Move</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}>Add Tag</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Take Tag Off</button>
+    {#if user.role === 'admin'}
+      <button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />Update Agent</button>
+    {/if}
+    <button class="button small danger" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
+    <button class="icon clear" type="button" aria-label="Clear the picks" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
+  </div>
+{/if}
+
+{#if bulk}
+  <BulkDialog action={bulk} devices={chosen} groups={allGroups} tags={bulk === 'tag_remove' ? [...new Set(chosen.flatMap((d) => d.tags ?? []))].sort() : allTags}
+    onClose={(done) => { bulk = null; if (done) { picked = {}; load(); } }} />
+{/if}
+
 {#if sharing}
   <ShareDialog device={sharing} {user} onClose={(saved) => { sharing = null; if (saved) load(); }} />
 {/if}
@@ -214,7 +276,7 @@
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 200px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 28px 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 200px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
@@ -233,12 +295,31 @@
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
   .none { padding: 24px 20px; }
+  .pick { display: flex; align-items: center; }
+  .pick input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .row.picked { background: var(--accent-muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
+  .chip { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
+    color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+  .chip:hover { color: var(--text); border-color: var(--border-hover); }
+  .chip.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .chip.tiny { padding: 0 8px; font-size: 11.5px; }
+  .row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  /* Over the list's end, so it's in reach however far down you are. */
+  .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: 14px;
+    background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+  .count { margin-right: 6px; font-size: 14px; color: var(--text-2); }
+  .count b { color: var(--text); }
+  .button.danger { color: var(--danger); }
+  .clear { margin-left: 2px; }
 
   @media (max-width: 900px) {
     .row.header { display: none; }
-    .row { grid-template-columns: 1fr auto; padding: 14px 16px; gap: 8px 12px; }
-    .row > :nth-child(2), .row > :nth-child(3), .row > :nth-child(5) { display: none; }
-    .status { grid-column: 1; }
-    .actions { grid-row: 1 / span 2; grid-column: 2; }
+    .row { grid-template-columns: 24px 1fr auto; padding: 14px 16px; gap: 8px 12px; }
+    .row > :nth-child(3), .row > :nth-child(4), .row > :nth-child(6) { display: none; }
+    .pick { grid-row: 1 / span 2; }
+    .status { grid-column: 2; }
+    .actions { grid-row: 1 / span 2; grid-column: 3; }
   }
 </style>

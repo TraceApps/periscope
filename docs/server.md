@@ -131,6 +131,32 @@ whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
 to another group or change how it's reached from there.
 
+### Finding and acting on many computers
+
+Give a computer **tags** on its page (office, laptop, kiosk) and they show
+as chips above the Devices list: tap one to narrow the list to it. The
+search box takes more than words:
+
+| Type | Finds |
+|---|---|
+| `tag:office` | tagged office (`tag:a,b` for either) |
+| `group:"Home Lab"` | in that group |
+| `os:windows` | running that system |
+| `owner:jay` | that person's |
+| `status:offline` | `online`, `offline`, `in-use`, `shared`, `mine` or `help` |
+| `agent:old` | an agent behind the server's build (`current`, or part of a version) |
+
+Put `-` before a term to turn it around (`-tag:office`). Terms combine, so
+`tag:office os:windows status:offline` is the offline Windows computers in
+the office.
+
+Tick the computers you manage (the box at the top ticks every one shown)
+and a bar comes up with what you can do to all of them at once: **Wake**,
+**Move** to a group, **Add Tag**, **Take Tag Off**, **Update Agent**
+(admins) and **Remove**. Each computer is tried on its own, and the answer
+lists every one with what happened ("Wake sent over its network", "It's
+offline, so it can't be told"), so nothing half-fails without a word.
+
 When a computer is off, its page offers **Wake** (for one that reported a
 network address and was left set to wake from the network). The server asks
 an online computer on the same network to send the wake-up packet, since the
