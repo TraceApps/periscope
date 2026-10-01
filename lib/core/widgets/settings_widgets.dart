@@ -143,10 +143,13 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
 
 /// The icon at the start of a settings row, in a soft tile.
 class _RowIcon extends StatelessWidget {
-  const _RowIcon(this.icon, [this.color]);
+  const _RowIcon(this.icon, [this.color, this.leading]);
 
   final IconData icon;
   final Color? color;
+
+  /// Drawn in place of [icon], for a brand logo.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +161,7 @@ class _RowIcon extends StatelessWidget {
         color: c.surfaceHigh,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Icon(icon, size: 17, color: color ?? c.textSecondary),
+      child: leading ?? Icon(icon, size: 17, color: color ?? c.textSecondary),
     );
   }
 }
@@ -175,6 +178,7 @@ class SettingsRow extends StatelessWidget {
     this.onLongPress,
     this.below,
     this.iconColor,
+    this.leading,
     super.key,
   });
 
@@ -182,6 +186,9 @@ class SettingsRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
+
+  /// A logo shown in the icon's tile instead of [icon].
+  final Widget? leading;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -211,7 +218,7 @@ class SettingsRow extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                _RowIcon(icon, iconColor),
+                _RowIcon(icon, iconColor, leading),
                 const SizedBox(width: Tk.s3),
                 Expanded(
                   child: Column(
@@ -418,12 +425,14 @@ class SettingsLink extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.value,
+    this.leading,
     super.key,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Widget? leading;
 
   /// A short current value shown before the chevron.
   final String? value;
@@ -434,6 +443,7 @@ class SettingsLink extends StatelessWidget {
     final c = PsColors.of(context);
     return SettingsRow(
       icon: icon,
+      leading: leading,
       title: title,
       subtitle: subtitle,
       onTap: onTap,

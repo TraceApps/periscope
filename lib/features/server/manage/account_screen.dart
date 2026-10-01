@@ -11,6 +11,7 @@ import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../provider_logo.dart';
 import '../sso_flow.dart';
 import 'manage_common.dart';
 
@@ -309,6 +310,7 @@ class _AccountScreenState extends State<AccountScreen>
             for (final link in links)
               SettingsRow(
                 icon: Icons.login_rounded,
+                leading: providerLogo(link['logo']),
                 title: link['name'] as String,
                 subtitle: link['email'] as String?,
                 trailing: TextButton(
@@ -319,6 +321,7 @@ class _AccountScreenState extends State<AccountScreen>
             for (final p in available)
               SettingsLink(
                 icon: Icons.add_rounded,
+                leading: providerLogo(p['logo']),
                 title: l.accountSignInAdd(p['name'] as String),
                 onTap: () => unawaited(_addSignIn(p)),
               ),

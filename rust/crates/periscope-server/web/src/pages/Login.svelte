@@ -139,7 +139,7 @@
       {#if providers.length}
         <div class="sso">
           {#each providers as p (p.id)}
-            <a class="button" href="/auth/oidc/{p.id}/start">Sign in with {p.name}</a>
+            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>Sign in with {p.name}</span></a>
           {/each}
         </div>
         {#if passwords || forced}<div class="or"><span>or with a password</span></div>{/if}
@@ -170,6 +170,8 @@
   .link:hover { text-decoration: underline; }
   .muted { margin: 0; }
   .sso { display: flex; flex-direction: column; gap: 10px; }
+  .provider { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .provider img { flex: none; }
   .or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; }
   .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 </style>

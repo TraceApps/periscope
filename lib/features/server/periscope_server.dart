@@ -68,9 +68,12 @@ class HelpLink {
 /// A single sign-on provider an admin set up on the server.
 @immutable
 class SsoProvider {
-  const SsoProvider(this.id, this.name);
+  const SsoProvider(this.id, this.name, [this.logo]);
   final int id;
   final String name;
+
+  /// Which bundled logo (`assets/sso/NAME.svg`) the server recognized.
+  final String? logo;
 }
 
 /// What the sign-in page of a server offers.
@@ -311,7 +314,11 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         providers: <SsoProvider>[
           for (final p in (body['providers'] as List? ?? const <Object?>[]))
             if (p is Map && p['id'] is num && p['name'] is String)
-              SsoProvider((p['id'] as num).toInt(), p['name'] as String),
+              SsoProvider(
+                (p['id'] as num).toInt(),
+                p['name'] as String,
+                p['logo'] as String?,
+              ),
         ],
         passwordLogin: body['password_login'] != false,
         canReset: body['can_reset'] == true,

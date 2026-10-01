@@ -45,7 +45,7 @@
         {#each data.providers as p (p.id)}
           <li>
             <span class="stack">
-              <span class="name">{p.name}{#if !p.enabled}<span class="off">Off</span>{/if}</span>
+              <span class="name">{#if p.logo}<img class="logo" src="/sso/{p.logo}.svg" alt="" width="18" height="18" />{/if}{p.name}{#if !p.enabled}<span class="off">Off</span>{/if}</span>
               <span class="sub">{p.issuer}</span>
               <span class="sub">
                 {p.link_by_email ? 'Links by verified email' : 'Linked by hand only'}{p.auto_register ? ' · adds new people' : ''}{p.admin_claim ? ` · admins by ${p.admin_claim}` : ''}

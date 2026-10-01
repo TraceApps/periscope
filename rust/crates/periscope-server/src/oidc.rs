@@ -274,13 +274,34 @@ pub fn seed_from_env(db: &rusqlite::Connection) {
     }
 }
 
+/// Which bundled logo (web/public/sso, the app's assets/sso) a provider gets,
+/// from its name and address; none for one that isn't known.
+pub fn logo_for(name: &str, issuer: &str) -> Option<&'static str> {
+    let text = format!("{name} {issuer}").to_lowercase();
+    [
+        ("authentik", "authentik"),
+        ("authelia", "authelia"),
+        ("keycloak", "keycloak"),
+        ("pocket", "pocket-id"),
+        ("auth0", "auth0"),
+        ("google", "google"),
+    ]
+    .iter()
+    .find(|(key, _)| text.contains(key))
+    .map(|(_, logo)| *logo)
+}
+
 /// What the sign-in page needs, before anyone is signed in: the buttons,
 /// and whether the password form shows.
 pub async fn providers_public(State(app): State<Arc<App>>) -> ApiResult<Json<Value>> {
     let list: Vec<Value> = {
         let db = app.db.lock().unwrap();
-        db.prepare("SELECT id, name FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
-            .query_map([], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)? })))?
+        db.prepare("SELECT id, name, issuer FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
+            .query_map([], |r| {
+                let name: String = r.get(1)?;
+                let issuer: String = r.get(2)?;
+                Ok(json!({ "id": r.get::<_, i64>(0)?, "name": name, "logo": logo_for(&name, &issuer) }))
+            })?
             .collect::<Result<Vec<_>, _>>()?
     };
     Ok(Json(json!({
@@ -744,6 +765,7 @@ fn shown(p: &Provider) -> Value {
         "id": p.id,
         "name": p.name,
         "issuer": p.issuer,
+        "logo": logo_for(&p.name, &p.issuer),
         "client_id": p.client_id,
         "secret_set": !p.client_secret.is_empty(),
         "scopes": p.scopes,
@@ -982,16 +1004,22 @@ pub async fn mine(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let has_password: bool = db.query_row("SELECT password != '' FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
     let links: Vec<Value> = db
         .prepare(
-            "SELECT p.id, p.name, l.email FROM oidc_links l JOIN oidc_providers p ON p.id = l.provider_id
+            "SELECT p.id, p.name, l.email, p.issuer FROM oidc_links l JOIN oidc_providers p ON p.id = l.provider_id
              WHERE l.user_id = ?1 ORDER BY p.name COLLATE NOCASE",
         )?
         .query_map(params![user.id], |r| {
-            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "email": r.get::<_, Option<String>>(2)? }))
+            let name: String = r.get(1)?;
+            let issuer: String = r.get(3)?;
+            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": name, "email": r.get::<_, Option<String>>(2)?, "logo": logo_for(&name, &issuer) }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let available: Vec<Value> = db
-        .prepare("SELECT id, name FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
-        .query_map([], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)? })))?
+        .prepare("SELECT id, name, issuer FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
+        .query_map([], |r| {
+            let name: String = r.get(1)?;
+            let issuer: String = r.get(2)?;
+            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": name, "logo": logo_for(&name, &issuer) }))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Json(json!({ "email": email, "has_password": has_password, "links": links, "available": available })))
 }
@@ -1061,6 +1089,14 @@ mod tests {
         assert!(!return_ok("http://127.0.0.1@evil.example:41234/cb"));
         assert!(!return_ok("https://example.com/"));
         assert!(!return_ok("periscope://other/"));
+    }
+
+    #[test]
+    fn known_providers_get_their_logo() {
+        assert_eq!(logo_for("Authentik", "https://sso.example.com/application/o/periscope/"), Some("authentik"));
+        assert_eq!(logo_for("Single Sign-On", "https://accounts.google.com"), Some("google"));
+        assert_eq!(logo_for("Home", "https://id.example.com/realms/home/keycloak"), Some("keycloak"));
+        assert_eq!(logo_for("Mine", "https://example.com"), None);
     }
 
     #[test]

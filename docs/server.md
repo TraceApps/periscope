@@ -170,7 +170,9 @@ first (the dialog shows the redirect address to give it, which is your
 server's address + `/auth/oidc/callback`), then **Add Provider** with its
 issuer address, client ID and client secret. The server asks the provider
 for the rest when you save, so a wrong address is refused with a message.
-Each provider gets a **Sign in with ...** button on the sign-in page, and
+Each provider gets a **Sign in with ...** button on the sign-in page (with
+its logo when the name or issuer says Authentik, Authelia, Keycloak, Pocket ID,
+Auth0 or Google; the logos are bundled, nothing is fetched), and
 the apps use the same buttons: the provider's page opens in the device's
 browser (so a password manager or passkey is there), and the server hands the
 session back to the app. Android is brought back by a `periscope://` link;

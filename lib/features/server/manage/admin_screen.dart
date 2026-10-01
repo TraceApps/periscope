@@ -10,6 +10,7 @@ import '../../../core/widgets/password_field.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../provider_logo.dart';
 import 'manage_common.dart';
 
 class _Admin {
@@ -361,6 +362,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           for (final p in providers)
             SettingsRow(
               icon: Icons.login_rounded,
+              leading: providerLogo(p['logo']),
               title: '${p['name']}',
               subtitle: p['locked'] == true
                   ? '${p['issuer']} · ${l.adminSsoLocked}'

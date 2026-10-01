@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import 'help_someone.dart';
 import 'manage/manage_screen.dart';
 import 'periscope_server.dart';
+import 'provider_logo.dart';
 import 'sso_flow.dart';
 
 /// Settings > Periscope Server: signing in to one, and who's signed in.
@@ -368,7 +369,9 @@ class _SignInDialogState extends State<_SignInDialog> {
                   const SizedBox(height: Tk.s4),
                   for (final provider in options.providers) ...<Widget>[
                     OutlinedButton.icon(
-                      icon: const Icon(Icons.login_rounded, size: 18),
+                      icon:
+                          providerLogo(provider.logo) ??
+                          const Icon(Icons.login_rounded, size: 18),
                       label: Text(l.serverSsoContinue(provider.name)),
                       onPressed: _busy ? null : () => unawaited(_sso(provider)),
                     ),

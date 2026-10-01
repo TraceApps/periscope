@@ -14,7 +14,8 @@ class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
   static const _kofi = 'https://ko-fi.com/traceapps';
-  static const _sponsors = 'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
+  static const _sponsors =
+      'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
   static const _repo = 'https://github.com/thebigjoe1/periscope';
   static const _newIssue = 'https://github.com/thebigjoe1/periscope/issues/new';
   static const _translate =
@@ -41,8 +42,11 @@ class SupportScreen extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Icon(Icons.volunteer_activism_rounded,
-                        color: c.accent, size: 28),
+                    Icon(
+                      Icons.volunteer_activism_rounded,
+                      color: c.accent,
+                      size: 28,
+                    ),
                     const SizedBox(width: Tk.s3),
                     Expanded(
                       child: Column(
@@ -56,14 +60,18 @@ class SupportScreen extends StatelessWidget {
                             children: <Widget>[
                               OutlinedButton.icon(
                                 onPressed: () => _open(_kofi),
-                                icon: const Icon(Icons.local_cafe_rounded,
-                                    size: 18),
+                                icon: const Icon(
+                                  Icons.local_cafe_rounded,
+                                  size: 18,
+                                ),
                                 label: const Text('Ko-fi'),
                               ),
                               OutlinedButton.icon(
                                 onPressed: () => _open(_sponsors),
-                                icon: const Icon(Icons.favorite_rounded,
-                                    size: 18),
+                                icon: const Icon(
+                                  Icons.favorite_rounded,
+                                  size: 18,
+                                ),
                                 label: Text(l.settingsSponsor),
                               ),
                             ],

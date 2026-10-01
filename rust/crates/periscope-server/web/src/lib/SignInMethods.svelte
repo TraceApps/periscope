@@ -72,7 +72,7 @@
     {#if info.links.length}
       <ul class="list">
         {#each info.links as l (l.id)}
-          <li><span><b>{l.name}</b>{#if l.email}<span class="sub"> {l.email}</span>{/if}</span>
+          <li><span>{#if l.logo}<img class="logo" src="/sso/{l.logo}.svg" alt="" width="18" height="18" />{/if}<b>{l.name}</b>{#if l.email}<span class="sub"> {l.email}</span>{/if}</span>
             <button class="button small" type="button" onclick={() => unlink(l)}>Remove</button></li>
         {/each}
       </ul>
@@ -80,7 +80,7 @@
     {#if unlinked.length}
       <div class="add">
         {#each unlinked as a (a.id)}
-          <a class="button" href="/auth/oidc/{a.id}/start?link=1">Add {a.name}</a>
+          <a class="button" href="/auth/oidc/{a.id}/start?link=1">{#if a.logo}<img class="logo" src="/sso/{a.logo}.svg" alt="" width="18" height="18" />{/if}Add {a.name}</a>
         {/each}
       </div>
     {/if}
