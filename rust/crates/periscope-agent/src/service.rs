@@ -25,6 +25,10 @@ fn systemctl(args: &[&str]) -> Result<()> {
 /// starts with the desktop session and comes back if it stops by mistake.
 /// Run again after an update: it replaces the copy and restarts.
 pub fn install() -> Result<()> {
+    anyhow::ensure!(
+        !crate::hostd::installed(),
+        "Periscope Agent already runs as a service on this computer, for everyone. Remove that first (`periscope-agent uninstall-service`) to use a per-user install."
+    );
     let bin_dir = home().join(".local/bin");
     let bin = bin_dir.join("periscope-agent");
     std::fs::create_dir_all(&bin_dir)?;

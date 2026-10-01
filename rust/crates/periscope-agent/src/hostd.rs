@@ -1,0 +1,524 @@
+//! The Linux system service: the agent running as root, before anyone signs in,
+//! at the sign-in screen, through lock screens and across people coming and
+//! going. Design and threat model: design/linux-system-service.md.
+//!
+//! This module finds out what's on the screen to capture: the graphical
+//! session that's active on the seat (from systemd-logind, never by guessing a
+//! user name), which X display it uses, and the authority file that lets root
+//! connect to that display. Each display manager keeps that file somewhere
+//! different:
+//!
+//! * LightDM: `/var/run/lightdm/root/:N` (its greeter's X server, and the lock
+//!   screen's, which is a new greeter);
+//! * SDDM: a random file in `/var/run/sddm` named by the greeter's Xorg
+//!   command line (`-auth`);
+//! * GDM: `/run/user/<gdm uid>/gdm/Xauthority`;
+//! * a person's own X11 session: `~/.Xauthority`, or `$XAUTHORITY` of any of
+//!   its processes.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::Result;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static SYSTEM_MODE: AtomicBool = AtomicBool::new(false);
+
+/// Set by the system service's own process: capture and input go through the
+/// backends here, not the desktop's portal (which needs someone signed in to
+/// answer).
+pub fn set_system_mode() {
+    SYSTEM_MODE.store(true, Ordering::SeqCst);
+}
+
+pub fn system_mode() -> bool {
+    SYSTEM_MODE.load(Ordering::SeqCst)
+}
+
+/// A graphical session on a seat, as logind describes it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Session {
+    pub id: String,
+    pub uid: u32,
+    pub user: String,
+    /// "x11", "wayland", "mir", "tty" or "unspecified".
+    pub kind: String,
+    /// "user", "greeter", "lock-screen" and others.
+    pub class: String,
+    /// The X display it says it's on (":0"), when it says.
+    pub display: Option<String>,
+    pub leader: u32,
+    pub desktop: String,
+    pub locked: bool,
+}
+
+impl Session {
+    pub fn is_greeter(&self) -> bool {
+        self.class == "greeter"
+    }
+
+    /// An X display that looks like one (":0", ":1.0"): logind's `Display`
+    /// is sometimes "host:0" for forwarded sessions, or empty.
+    pub fn x_display(&self) -> Option<String> {
+        self.display.as_deref().and_then(valid_display).map(str::to_owned)
+    }
+}
+
+/// [display] if it names a local X display (":N" or ":N.M").
+pub fn valid_display(display: &str) -> Option<&str> {
+    let rest = display.strip_prefix(':')?;
+    let n = rest.split('.').next()?;
+    (!n.is_empty() && n.chars().all(|c| c.is_ascii_digit())).then_some(display)
+}
+
+/// `Key=Value` lines (as `loginctl show-*` prints) into pairs.
+fn properties(text: &str) -> Vec<(&str, &str)> {
+    text.lines().filter_map(|l| l.split_once('=')).collect()
+}
+
+/// A session from `loginctl show-session` output.
+pub fn parse_session(id: &str, text: &str) -> Option<Session> {
+    let mut s = Session { id: id.to_owned(), ..Session::default() };
+    for (k, v) in properties(text) {
+        match k {
+            "Type" => s.kind = v.to_owned(),
+            "Class" => s.class = v.to_owned(),
+            "Display" => s.display = (!v.is_empty()).then(|| v.to_owned()),
+            "Name" => s.user = v.to_owned(),
+            "User" => s.uid = v.parse().ok()?,
+            "Leader" => s.leader = v.parse().unwrap_or(0),
+            "Desktop" => s.desktop = v.to_owned(),
+            "LockedHint" => s.locked = v == "yes",
+            _ => {}
+        }
+    }
+    (!s.kind.is_empty()).then_some(s)
+}
+
+fn loginctl(args: &[&str]) -> Option<String> {
+    let out = Command::new("loginctl").args(args).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The session in front on seat0: the one logind says is active. At the
+/// sign-in screen that's the greeter's, which is a session of class
+/// "greeter".
+pub fn active_session() -> Option<Session> {
+    let seat = loginctl(&["show-seat", "seat0", "-p", "ActiveSession"])?;
+    let id = properties(&seat).into_iter().find(|(k, _)| *k == "ActiveSession")?.1.to_owned();
+    if id.is_empty() {
+        return None;
+    }
+    let text = loginctl(&[
+        "show-session", &id, "-p", "Type", "-p", "Class", "-p", "Display", "-p", "Name", "-p", "User", "-p", "Leader",
+        "-p", "Desktop", "-p", "LockedHint",
+    ])?;
+    parse_session(&id, &text)
+}
+
+/// The `-auth` file named on an X server's command line (`Xorg ... -auth
+/// /var/run/sddm/{uuid} ...`, NUL-separated as /proc gives it).
+pub fn auth_from_cmdline(cmdline: &[u8]) -> Option<PathBuf> {
+    let args: Vec<&[u8]> = cmdline.split(|b| *b == 0).collect();
+    let at = args.iter().position(|a| *a == b"-auth")?;
+    let file = args.get(at + 1)?;
+    (!file.is_empty()).then(|| PathBuf::from(String::from_utf8_lossy(file).into_owned()))
+}
+
+/// The environment of a process, as /proc gives it, as pairs.
+fn environ_of(pid: u32) -> Vec<(String, String)> {
+    std::fs::read(format!("/proc/{pid}/environ"))
+        .map(|b| {
+            b.split(|c| *c == 0)
+                .filter_map(|kv| {
+                    let s = String::from_utf8_lossy(kv).into_owned();
+                    s.split_once('=').map(|(k, v)| (k.to_owned(), v.to_owned()))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Where the authority file for [session]'s X display is, for the display
+/// manager it belongs to; the first that exists. Root can read all of them.
+pub fn find_xauthority(session: &Session, display: &str) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    // LightDM: /var/run/lightdm/root/:N (also /run/lightdm).
+    for base in ["/var/run/lightdm/root", "/run/lightdm/root"] {
+        let name = display.split('.').next().unwrap_or(display);
+        candidates.push(Path::new(base).join(name));
+    }
+    // The session's own environment, which says exactly (the leader is the
+    // session's first process; so are the compositor's and panel's).
+    if session.leader != 0 {
+        for (k, v) in environ_of(session.leader) {
+            if k == "XAUTHORITY" && !v.is_empty() {
+                candidates.insert(0, PathBuf::from(v));
+            }
+        }
+    }
+    // SDDM (greeter): the Xorg server's own -auth argument.
+    if let Ok(procs) = std::fs::read_dir("/proc") {
+        for p in procs.flatten() {
+            let name = p.file_name();
+            let Some(pid) = name.to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+            let Ok(comm) = std::fs::read_to_string(format!("/proc/{pid}/comm")) else { continue };
+            if matches!(comm.trim(), "Xorg" | "X" | "Xorg.bin") {
+                if let Ok(cmd) = std::fs::read(format!("/proc/{pid}/cmdline")) {
+                    // The server for this display only.
+                    let has_display = cmd.split(|b| *b == 0).any(|a| a == display.as_bytes());
+                    if has_display && let Some(file) = auth_from_cmdline(&cmd) {
+                        candidates.push(file);
+                    }
+                }
+            }
+        }
+    }
+    // GDM's greeter, and a person's own.
+    candidates.push(PathBuf::from(format!("/run/user/{}/gdm/Xauthority", session.uid)));
+    candidates.push(PathBuf::from(format!("/var/run/user/{}/gdm/Xauthority", session.uid)));
+    if session.uid != 0 || !session.user.is_empty() {
+        for home in home_of(session) {
+            candidates.push(home.join(".Xauthority"));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// A session's home folder, from /etc/passwd.
+fn home_of(session: &Session) -> Vec<PathBuf> {
+    std::fs::read_to_string("/etc/passwd")
+        .map(|t| {
+            t.lines()
+                .filter_map(|l| {
+                    let f: Vec<&str> = l.split(':').collect();
+                    (f.len() > 5 && f[2].parse::<u32>().ok() == Some(session.uid)).then(|| PathBuf::from(f[5]))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+// ---- Installing and removing it ---------------------------------------------
+
+pub const UNIT: &str = "periscope-agent-system.service";
+const UNIT_PATH: &str = "/etc/systemd/system/periscope-agent-system.service";
+const LIBEXEC: &str = "/usr/local/libexec/periscope-agent";
+pub const DATA: &str = "/var/lib/periscope-agent";
+
+/// Whether the system service is installed here.
+pub fn installed() -> bool {
+    Path::new(UNIT_PATH).exists()
+}
+
+fn is_root() -> bool {
+    // SAFETY: plain query.
+    unsafe { libc::geteuid() == 0 }
+}
+
+/// The unit: the agent as root, with what hardening still lets it capture, read
+/// the display managers' authority files, make uinput devices and switch to the
+/// signed-in person's identity for files (design/linux-system-service.md).
+pub fn unit_text() -> String {
+    format!(
+        "[Unit]\n\
+         Description=Periscope Agent (remote access to this computer, from before sign-in)\n\
+         After=network-online.target systemd-logind.service systemd-user-sessions.service\n\
+         Wants=network-online.target\n\
+         \n\
+         [Service]\n\
+         ExecStart={LIBEXEC}/periscope-agent serve-system\n\
+         EnvironmentFile=-{DATA}/environment\n\
+         Restart=on-failure\n\
+         RestartSec=3\n\
+         # Hardening that leaves what it needs: DRM and uinput devices, the\n\
+         # people's home folders (files are written as them), /tmp for X sockets.\n\
+         NoNewPrivileges=yes\n\
+         ProtectSystem=full\n\
+         ProtectKernelModules=yes\n\
+         ProtectKernelLogs=yes\n\
+         ProtectControlGroups=yes\n\
+         RestrictRealtime=yes\n\
+         LockPersonality=yes\n\
+         DevicePolicy=closed\n\
+         DeviceAllow=char-drm rw\n\
+         DeviceAllow=/dev/uinput rw\n\
+         DeviceAllow=char-input rw\n\
+         CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN CAP_SYS_PTRACE\n\
+         \n\
+         [Install]\n\
+         WantedBy=multi-user.target\n"
+    )
+}
+
+fn systemctl(args: &[&str]) -> Result<()> {
+    let status = Command::new("systemctl").args(args).status()?;
+    anyhow::ensure!(status.success(), "systemctl {} failed", args.join(" "));
+    Ok(())
+}
+
+/// Runs this program again as root with [args], through sudo (or pkexec),
+/// and returns how it ended.
+fn again_as_root(args: &[String]) -> Result<()> {
+    let exe = std::env::current_exe()?;
+    for tool in ["sudo", "pkexec"] {
+        if Command::new(tool).arg("--version").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok() {
+            println!("This needs administrator rights; {tool} will ask.");
+            let status = Command::new(tool).arg(&exe).args(args).status()?;
+            anyhow::ensure!(status.success(), "it didn't finish (exit {})", status.code().unwrap_or(-1));
+            return Ok(());
+        }
+    }
+    anyhow::bail!("run it as root: sudo {} {}", exe.display(), args.join(" "))
+}
+
+/// Installs the service: this program into /usr/local/libexec (root's, so no
+/// one else can change it), the data folder (root only), the unit, and starts
+/// it. With [join], the server's install link, joined as the service. The
+/// person's own user service, if there is one, is turned off: one agent at a
+/// time.
+pub fn install(join: Option<&str>) -> Result<()> {
+    if !is_root() {
+        let mut args = vec!["install-service".to_owned()];
+        if let Some(link) = join {
+            args.extend(["--join".to_owned(), link.to_owned()]);
+        }
+        return again_as_root(&args);
+    }
+    anyhow::ensure!(Path::new("/run/systemd/system").exists(), "this computer doesn't run systemd, which the service needs");
+    std::fs::create_dir_all(LIBEXEC)?;
+    let bin = Path::new(LIBEXEC).join("periscope-agent");
+    let me = std::env::current_exe()?;
+    if me.canonicalize().ok() != bin.canonicalize().ok() {
+        // Beside it first, then in place: a running copy can be replaced that way.
+        let tmp = bin.with_extension("new");
+        std::fs::copy(&me, &tmp)?;
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+        std::fs::rename(&tmp, &bin)?;
+    }
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::create_dir_all(DATA)?;
+        std::fs::set_permissions(DATA, std::fs::Permissions::from_mode(0o700))?;
+    }
+    if let Some(link) = join {
+        set_system_mode();
+        let identity = crate::access::identity()?;
+        let e = crate::server::join(link, &identity, &crate::about::about())?;
+        println!("This computer joined {} (as device {}).", e.url, e.device);
+    }
+    // The person who ran sudo: their own agent gives way.
+    if let Ok(user) = std::env::var("SUDO_USER")
+        && user != "root"
+    {
+        let _ = Command::new("systemctl").args(["--user", "--machine", &format!("{user}@.host"), "disable", "--now", crate::service::UNIT]).status();
+    }
+    std::fs::write(UNIT_PATH, unit_text())?;
+    systemctl(&["daemon-reload"])?;
+    systemctl(&["enable", UNIT])?;
+    systemctl(&["restart", UNIT])?;
+    println!(
+        "Periscope Agent runs as a service now: it starts with the computer.\n\
+         Its data: {DATA}\nIts log: journalctl -u {UNIT}\n\
+         Settings (administrators only): http://127.0.0.1:8740/settings"
+    );
+    Ok(())
+}
+
+/// Takes the service off: stopped, disabled, its program removed; [forget]
+/// also its data (this computer's identity with the server).
+pub fn uninstall(forget: bool) -> Result<()> {
+    if !is_root() {
+        let mut args = vec!["uninstall-service".to_owned()];
+        if forget {
+            args.push("--forget".to_owned());
+        }
+        return again_as_root(&args);
+    }
+    let _ = systemctl(&["disable", "--now", UNIT]);
+    let _ = std::fs::remove_file(UNIT_PATH);
+    let _ = systemctl(&["daemon-reload"]);
+    let _ = std::fs::remove_dir_all(LIBEXEC);
+    if forget {
+        let _ = std::fs::remove_dir_all(DATA);
+    }
+    println!("Periscope Agent's service is gone.");
+    Ok(())
+}
+
+// ---- Acting as the person, and who may change the settings ------------------
+
+/// A user from /etc/passwd: uid, gid and home, by uid.
+pub fn passwd_of(uid: u32) -> Option<(String, u32, PathBuf)> {
+    std::fs::read_to_string("/etc/passwd").ok()?.lines().find_map(|l| {
+        let f: Vec<&str> = l.split(':').collect();
+        (f.len() > 5 && f[2].parse::<u32>().ok() == Some(uid)).then(|| (f[0].to_owned(), f[3].parse().unwrap_or(uid), PathBuf::from(f[5])))
+    })
+}
+
+/// The supplementary group ids of [user] (with [gid]), as getgrouplist says.
+fn groups_of(user: &str, gid: u32) -> Vec<u32> {
+    let Ok(name) = std::ffi::CString::new(user) else { return vec![gid] };
+    let mut groups = vec![0 as libc::gid_t; 64];
+    let mut n = groups.len() as libc::c_int;
+    // SAFETY: the buffer's length is given and updated.
+    let ok = unsafe { libc::getgrouplist(name.as_ptr(), gid, groups.as_mut_ptr(), &mut n) };
+    if ok < 0 {
+        // Too small: n says how many.
+        groups = vec![0; n.max(1) as usize];
+        // SAFETY: as above.
+        unsafe { libc::getgrouplist(name.as_ptr(), gid, groups.as_mut_ptr(), &mut n) };
+    }
+    groups.truncate(n.max(0) as usize);
+    groups
+}
+
+/// While held, this thread's file access is the person's (their user and
+/// group ids and their groups), not root's: what it opens is what they could
+/// open, and what it makes is theirs. Per thread, with raw system calls:
+/// glibc's setuid and setgroups change every thread in the process. Ended when
+/// dropped, which puts it back.
+pub struct Person {
+    previous: (u32, u32),
+}
+
+impl Person {
+    /// Becomes whoever is at the console, or says why not.
+    pub fn console() -> Result<Self, String> {
+        let session = active_session().filter(|s| !s.is_greeter() && s.uid != 0).ok_or("Nobody is signed in on this computer, so there are no files to reach yet.")?;
+        let (user, gid, _) = passwd_of(session.uid).ok_or("Couldn't find the person signed in.")?;
+        Self::become_(session.uid, gid, &user)
+    }
+
+    fn become_(uid: u32, gid: u32, user: &str) -> Result<Self, String> {
+        let groups = groups_of(user, gid);
+        // SAFETY: raw per-thread calls; the group list outlives the call.
+        unsafe {
+            let previous_uid = libc::syscall(libc::SYS_setfsuid, uid) as u32;
+            let previous_gid = libc::syscall(libc::SYS_setfsgid, gid) as u32;
+            let setgroups = libc::syscall(libc::SYS_setgroups, groups.len(), groups.as_ptr());
+            // setfsuid has no error return: ask for the current one to see.
+            let now_uid = libc::syscall(libc::SYS_setfsuid, u32::MAX) as u32;
+            let now_gid = libc::syscall(libc::SYS_setfsgid, u32::MAX) as u32;
+            if setgroups != 0 || now_uid != uid || now_gid != gid {
+                libc::syscall(libc::SYS_setfsuid, previous_uid);
+                libc::syscall(libc::SYS_setfsgid, previous_gid);
+                return Err("Couldn't act as the person signed in.".to_owned());
+            }
+            Ok(Self { previous: (previous_uid, previous_gid) })
+        }
+    }
+}
+
+impl Drop for Person {
+    fn drop(&mut self) {
+        // SAFETY: back to what it was, on this thread.
+        unsafe {
+            libc::syscall(libc::SYS_setfsuid, self.previous.0);
+            libc::syscall(libc::SYS_setfsgid, self.previous.1);
+            // Root's groups: none beyond its own.
+            let root_groups = [0u32];
+            libc::syscall(libc::SYS_setgroups, 1usize, root_groups.as_ptr());
+        }
+    }
+}
+
+/// The home folder of the person at the console (not a greeter's), cached for
+/// a few seconds so file listings don't ask logind every time.
+pub fn console_home() -> Option<PathBuf> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static CACHE: Mutex<Option<(Instant, Option<PathBuf>)>> = Mutex::new(None);
+    let mut cache = CACHE.lock().unwrap();
+    if let Some((at, home)) = cache.as_ref()
+        && at.elapsed() < Duration::from_secs(5)
+    {
+        return home.clone();
+    }
+    let home = active_session().filter(|s| !s.is_greeter() && s.uid != 0).and_then(|s| passwd_of(s.uid)).map(|(_, _, home)| home);
+    *cache = Some((Instant::now(), home.clone()));
+    home
+}
+
+/// The settings commands that change who may connect (password, code, pair...):
+/// with the service installed they act on the service's own settings.
+pub fn is_admin_command() -> bool {
+    matches!(
+        std::env::args().nth(1).as_deref(),
+        Some("password" | "code" | "devices" | "unpair" | "ask-every-time" | "join")
+    )
+}
+
+/// Whether [uid] may change this computer's agent settings: root, or a member
+/// of a group that administers the computer (sudo, wheel, admin).
+pub fn is_admin_uid(uid: u32) -> bool {
+    if uid == 0 {
+        return true;
+    }
+    let Some((user, gid, _)) = passwd_of(uid) else { return false };
+    let admin_groups: Vec<u32> = std::fs::read_to_string("/etc/group")
+        .map(|t| {
+            t.lines()
+                .filter_map(|l| {
+                    let f: Vec<&str> = l.split(':').collect();
+                    (f.len() > 2 && matches!(f[0], "sudo" | "wheel" | "admin")).then(|| f[2].parse().ok()).flatten()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    groups_of(&user, gid).iter().any(|g| admin_groups.contains(g))
+}
+
+/// The user id that owns the TCP connection from [peer_port] to [server_port]
+/// on this computer, from /proc/net/tcp (IPv4 loopback). None when not found.
+pub fn connection_owner(peer_port: u16, server_port: u16) -> Option<u32> {
+    let text = std::fs::read_to_string("/proc/net/tcp").ok()?;
+    text.lines().skip(1).find_map(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        let port = |a: &str| a.rsplit(':').next().and_then(|p| u16::from_str_radix(p, 16).ok());
+        (f.len() > 7 && port(f[1]) == Some(peer_port) && port(f[2]) == Some(server_port)).then(|| f[7].parse().ok()).flatten()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_session_is_read_from_loginctl() {
+        let text = "Type=x11\nClass=greeter\nDisplay=:0\nName=lightdm\nUser=117\nLeader=915\nDesktop=\nLockedHint=no\n";
+        let s = parse_session("c1", text).unwrap();
+        assert!(s.is_greeter());
+        assert_eq!(s.x_display().as_deref(), Some(":0"));
+        assert_eq!(s.uid, 117);
+        assert!(!s.locked);
+    }
+
+    #[test]
+    fn a_connections_owner_is_read_from_proc_net_tcp() {
+        // 0100007F:E1A4 -> 0100007F:1F44 (8004 -> 8004? ports in hex), uid 1000.
+        let line = "   3: 0100007F:E1A4 0100007F:1F44 01 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0000000000000000 100 0 0 10 0";
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let port = |a: &str| a.rsplit(':').next().and_then(|p| u16::from_str_radix(p, 16).ok());
+        assert_eq!(port(f[1]), Some(0xE1A4));
+        assert_eq!(port(f[2]), Some(8004));
+        assert_eq!(f[7], "1000");
+    }
+
+    #[test]
+    fn only_local_displays_are_taken() {
+        assert_eq!(valid_display(":0"), Some(":0"));
+        assert_eq!(valid_display(":1.0"), Some(":1.0"));
+        assert_eq!(valid_display("localhost:10.0"), None);
+        assert_eq!(valid_display(":"), None);
+        assert_eq!(valid_display(""), None);
+    }
+
+    #[test]
+    fn sddms_auth_file_is_on_the_xorg_command_line() {
+        let cmd = b"/usr/bin/Xorg\0-nolisten\0tcp\0-auth\0/var/run/sddm/{4f2a}\0-background\0none\0:0\0vt1\0";
+        assert_eq!(auth_from_cmdline(cmd), Some(PathBuf::from("/var/run/sddm/{4f2a}")));
+        assert_eq!(auth_from_cmdline(b"/usr/bin/Xorg\0:0\0"), None);
+    }
+}

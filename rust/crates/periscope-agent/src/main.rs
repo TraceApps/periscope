@@ -10,6 +10,8 @@ mod decode;
 mod diagnostics;
 mod encode;
 mod files;
+#[cfg(target_os = "linux")]
+mod hostd;
 mod joining;
 mod os;
 mod serve;
@@ -77,8 +79,8 @@ fn main() -> Result<()> {
             "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
              periscope-agent install           run always, starting with the desktop session\n\
              periscope-agent uninstall         take it off this computer (--forget: its settings too)
-             periscope-agent install-service   Windows: run as a service for the whole computer (needs an administrator)
-             periscope-agent uninstall-service Windows: take the service off (--forget: its settings too)\n\
+             periscope-agent install-service   run as a service for the whole computer (needs administrator rights)
+             periscope-agent uninstall-service take the service off (--forget: its settings too)\n\
              periscope-agent start             on again, after quitting it\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
              periscope-agent join LINK         join a Periscope Server with its install link\n\
@@ -122,6 +124,26 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("serve-system") => {
             win::system::prepare_worker()?;
+            update::startup_check();
+            serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
+        }
+        // The system service's own process on Linux (started by its systemd
+        // unit): the whole computer, from before anyone signs in. See hostd.rs.
+        // As a service for the whole computer (needs administrator rights; sudo
+        // or pkexec asks): see hostd.rs.
+        #[cfg(target_os = "linux")]
+        Some("install-service") => {
+            let join = args.iter().position(|a| a == "--join").and_then(|i| args.get(i + 1)).map(String::as_str);
+            hostd::install(join)?
+        }
+        #[cfg(target_os = "linux")]
+        Some("uninstall-service") => hostd::uninstall(args.iter().any(|a| a == "--forget"))?,
+        // The systemd unit the service installs, for packages (deb, rpm, AUR).
+        #[cfg(target_os = "linux")]
+        Some("print-service-unit") => print!("{}", hostd::unit_text()),
+        #[cfg(target_os = "linux")]
+        Some("serve-system") => {
+            hostd::set_system_mode();
             update::startup_check();
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }
@@ -210,6 +232,13 @@ fn main() -> Result<()> {
             bench_stream(w, h, 600, Some(cap.monitors[0].latest.clone()))?;
         }
         Some("serve") => {
+            // With the system service installed, it's the agent: a person's own
+            // copy (from an older install) stands aside.
+            #[cfg(target_os = "linux")]
+            if hostd::installed() && !hostd::system_mode() {
+                println!("Periscope Agent runs as a service on this computer; nothing to start here.");
+                return Ok(());
+            }
             update::startup_check();
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
             // The installed Windows copy has no terminal: its output goes to

@@ -15,11 +15,58 @@ use periscope_stream::wire::InputEvent;
 #[cfg(target_os = "linux")]
 mod portal;
 #[cfg(target_os = "linux")]
+mod x11;
+#[cfg(target_os = "linux")]
 pub(crate) use portal::run_pipewire;
 #[cfg(target_os = "linux")]
-pub use portal::{start, start_remote};
+pub use portal::start;
+#[cfg(target_os = "linux")]
+pub use sys::start_remote;
 #[cfg(windows)]
 pub use crate::win::capture::{start, start_remote};
+
+/// Taking the screen, with input, on Linux: through the desktop's portal for
+/// a person's own agent; through what logind says is on the seat (X11 now) for
+/// the system service.
+#[cfg(target_os = "linux")]
+mod sys {
+    use super::*;
+
+    pub fn start_remote() -> Result<Capture> {
+        if !crate::hostd::system_mode() {
+            return portal::start_remote();
+        }
+        // A fixed display, for a computer with its own X server that logind doesn't
+        // describe (a headless Xvfb, say): set in the service's unit, which only an
+        // administrator can write.
+        if let Ok(display) = std::env::var("PERISCOPE_X11_DISPLAY")
+            && let Some(display) = crate::hostd::valid_display(&display)
+        {
+            let auth = std::env::var_os("PERISCOPE_X11_AUTH").map(std::path::PathBuf::from);
+            eprintln!("X11 {display} (set in the service's environment)");
+            return x11::start_remote(display, auth.as_deref());
+        }
+        let session = crate::hostd::active_session().ok_or_else(|| anyhow::anyhow!("no graphical session is up on this computer yet"))?;
+        eprintln!(
+            "the session in front: {} ({}, {}{})",
+            session.id,
+            session.kind,
+            session.class,
+            if session.locked { ", locked" } else { "" }
+        );
+        match session.x_display() {
+            Some(display) => {
+                let auth = crate::hostd::find_xauthority(&session, &display);
+                eprintln!("X11 {display}, authority {}", auth.as_deref().map_or("none found".into(), |p| p.display().to_string()));
+                x11::start_remote(&display, auth.as_deref())
+            }
+            None => anyhow::bail!(
+                "this session ({}) isn't on X11, and capturing Wayland sessions and greeters isn't built yet",
+                session.kind
+            ),
+        }
+    }
+}
 
 /// One captured frame: BGRx, [stride] bytes a row, or on the GPU.
 pub struct Frame {

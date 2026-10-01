@@ -101,6 +101,7 @@ impl Encoder {
         Self::build(width, height, fps, bitrate, "high", max, 2, VideoCodec::H264)
     }
 
+    #[allow(dead_code)]
     /// As [fitting], with the rate control's buffer [frames] frames' worth:
     /// one in Game Mode, so no frame waits behind a big one before it, at
     /// the cost of some sharpness when the picture changes all at once.

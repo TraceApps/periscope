@@ -60,6 +60,22 @@ in and out. What it does and doesn't do as SYSTEM:
 It follows the console session only: remote desktop (RDP) sessions to the
 same computer aren't captured.
 
+**Linux as a service** (for a computer you need to reach before anyone signs in,
+at the sign-in screen, or after a reboot): `sudo periscope-agent install-service`
+(add `--join <install link>` to join a server at the same time). It runs as
+root from systemd, and takes the place of the per-user service. What it
+captures is whatever logind says is in front on the seat: today an **X11**
+session or greeter, which covers LightDM (XFCE, MATE, Cinnamon, Budgie), SDDM's
+default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the
+pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
+(GDM's, SDDM-Wayland, a lock screen on Wayland) need the DRM/KMS backend,
+which isn't built yet; until then a Wayland session keeps using the per-user
+service's portal. Files are handled as the person signed in (never as root),
+the settings page opens for administrators only (root, or a member of `sudo`,
+`wheel` or `admin`), and the program and its data are root's. Remove it with
+`sudo periscope-agent uninstall-service`. Sound and the clipboard aren't carried
+by the service yet.
+
 **Linux** needs:
 
 - A desktop session with the **remote desktop portal** (Wayland). KDE

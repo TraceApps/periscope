@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Linux service for the whole computer (first stage):** `sudo periscope-agent install-service` runs the agent as root from systemd, so a computer is reachable at an X11 sign-in screen (LightDM, SDDM's default, GDM on Xorg) and in any X11 session, with the screen, pointer, mouse and keyboard. Files are handled as the person signed in, the settings page is for administrators, and the program and data are root's. Wayland greeters and sessions come next.
 - **H.265 (HEVC) in the browser viewer** (Linux computers with an AMD or Intel graphics card that encodes it): the same picture in less bandwidth where the browser decodes H.265 in hardware (Chrome and Edge; Firefox has none). **Video** in the More menu picks Automatic, H.264 or H.265; Automatic uses H.265 where both sides can, and falls back to H.264 by itself if H.265 arrives but doesn't decode. The apps stay on H.264 for now.
 - **Your shortcuts reach the computer in full screen** (Chrome and Edge): Alt+Tab, the Windows key and Ctrl+W go to it, not the browser; hold Esc to leave full screen.
 - **Extra keys in the browser viewer on a touch screen:** a row above the keyboard with Esc, Tab, sticky Ctrl, Alt, Shift and Meta, the arrows, Home/End/paging, Del, Ins, F1 to F12 and Ctrl+Alt+Del, as the app's key bar.

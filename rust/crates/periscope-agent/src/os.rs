@@ -20,6 +20,10 @@ pub fn config_dir() -> PathBuf {
     {
         crate::win::paths::config_dir()
     }
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() || (crate::hostd::installed() && crate::hostd::is_admin_command()) {
+        return PathBuf::from(crate::hostd::DATA).join("config");
+    }
     #[cfg(not(windows))]
     {
         let base = std::env::var_os("XDG_CONFIG_HOME")
@@ -35,6 +39,11 @@ pub fn cache_dir() -> PathBuf {
     {
         crate::win::paths::cache_dir()
     }
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        // Files sent to be pasted belong to the person at the computer.
+        return crate::hostd::console_home().unwrap_or_else(|| PathBuf::from(crate::hostd::DATA)).join(".cache/periscope-agent");
+    }
     #[cfg(not(windows))]
     {
         std::env::var_os("XDG_CACHE_HOME")
@@ -49,6 +58,10 @@ pub fn home() -> PathBuf {
     #[cfg(windows)]
     {
         crate::win::paths::home()
+    }
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        return crate::hostd::console_home().unwrap_or_else(|| PathBuf::from("/"));
     }
     #[cfg(not(windows))]
     {
@@ -233,6 +246,10 @@ pub struct Person(#[allow(dead_code)] Option<Box<dyn std::any::Any>>);
 /// Takes the person's identity for the calling thread; Err says why not
 /// (nobody is signed in), in words for the viewer.
 pub fn act_as_person() -> Result<Person, String> {
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        return Ok(Person(Some(Box::new(crate::hostd::Person::console()?))));
+    }
     #[cfg(windows)]
     if crate::win::paths::service_mode() {
         let token = crate::win::session::console_person()

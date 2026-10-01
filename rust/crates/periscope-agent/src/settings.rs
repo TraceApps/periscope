@@ -67,6 +67,18 @@ impl Settings {
         }
         // The service's settings change who may take over this computer, so
         // only an administrator on it may open them.
+        #[cfg(target_os = "linux")]
+        if crate::hostd::system_mode()
+            && !req
+                .remote_addr()
+                .and_then(|a| crate::hostd::connection_owner(a.port(), self.port))
+                .is_some_and(crate::hostd::is_admin_uid)
+        {
+            return Some(text(
+                403,
+                "Only an administrator on this computer can change Periscope Agent's settings. Open http://127.0.0.1:8740/settings from an administrator's account.",
+            ));
+        }
         #[cfg(windows)]
         if crate::win::paths::service_mode()
             && !req
@@ -150,6 +162,11 @@ impl Settings {
                 let forget = body.trim() == "forget";
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(800));
+                    #[cfg(target_os = "linux")]
+                    if crate::hostd::system_mode() {
+                        let _ = crate::hostd::uninstall(forget);
+                        return;
+                    }
                     #[cfg(windows)]
                     if crate::win::paths::service_mode() {
                         let _ = crate::win::system::uninstall_detached(forget);

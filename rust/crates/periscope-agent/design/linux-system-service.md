@@ -1,6 +1,6 @@
 # Linux: running as a system service
 
-Status: design, 2026-10-01. Research (cited, with what is verified and what
+Status: L1 built 2026-10-01 (X11 backend proven against Xvfb: capture, pointer, keyboard; per-thread file identity proven as root in a container; unit verified with systemd-analyze). L2 and L3 below not started. Design written 2026-10-01. Research (cited, with what is verified and what
 is not) is kept with the project notes; this is what we decided from it.
 Companion to windows-system-service.md, whose threat model carries over.
 
