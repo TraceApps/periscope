@@ -369,7 +369,7 @@ pub async fn update(
             Actor::User(&user),
             "role_changed",
             None,
-            json!({ "person": person, "role": c.role }),
+            json!({ "person": person, "person_id": id, "role": c.role, "from": current }),
             &ip,
         );
     }

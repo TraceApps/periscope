@@ -6007,4 +6007,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String evUpdateFailed(String pc, String why) {
     return 'The update of $pc failed: $why';
   }
+
+  @override
+  String get activityUndo => 'Undo';
+
+  @override
+  String get activityUndone => 'Undone';
+
+  @override
+  String get activityUndoTitle => 'Undo This Change?';
+
+  @override
+  String get activityUndoBody =>
+      'It puts things back as they were, if nothing has changed them since.';
+
+  @override
+  String evUndid(String who) {
+    return '$who undid a change';
+  }
+
+  @override
+  String evUndidDevice(String who, String pc) {
+    return '$who undid a change to $pc';
+  }
 }

@@ -30,6 +30,8 @@ export function describe(e) {
       return { icon: 'settings', text: `${who} changed the alert settings` };
     case 'alert_test_sent':
       return { icon: 'settings', text: `${who} sent a test alert` };
+    case 'change_undone':
+      return { icon: 'activity', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
     case 'session_ended':
       return { icon: 'activity', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
     case 'sign_in':
@@ -158,4 +160,21 @@ export function describe(e) {
     default:
       return { icon: 'activity', text: `${who}: ${e.kind}` };
   }
+}
+
+/** What a change was, as "was -> now" lines, for entries that kept what they
+ *  changed from (see the server's activity undo). */
+export function diffLines(e) {
+  const d = e.detail ?? {};
+  const f = d.from;
+  const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : 'none') : v === '' || v == null ? 'none' : String(v));
+  if (e.kind === 'device_changed' && f && typeof f === 'object') {
+    const label = { name: 'Name', group: 'Group', access: 'Connecting', tags: 'Tags', watch: 'Offline alerts' };
+    const word = (k, v) => (k === 'access' ? (v === 'ask' ? 'Ask every time' : 'Right away') : k === 'watch' ? (v ? 'On' : 'Off') : show(v));
+    return Object.keys(f).map((k) => `${label[k] ?? k}: ${word(k, f[k])} \u2192 ${word(k, d[k])}`);
+  }
+  if (e.kind === 'role_changed' && typeof f === 'string') return [`Role: ${f === 'admin' ? 'Admin' : 'Member'} \u2192 ${d.role === 'admin' ? 'Admin' : 'Member'}`];
+  if (e.kind === 'server_renamed' && f !== undefined) return [`Name: ${show(f)} \u2192 ${show(d.to)}`];
+  if (e.kind === 'password_policy' && f) return [`Policy: ${f} \u2192 ${d.policy}`];
+  return [];
 }

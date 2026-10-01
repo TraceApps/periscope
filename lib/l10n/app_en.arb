@@ -2517,5 +2517,13 @@
   "updFailed": "Update failed",
   "deviceUpdateTitle": "Update",
   "evUpdateFailed": "The update of {pc} failed: {why}",
-  "@evUpdateFailed": {"placeholders": {"pc": {"type": "String"}, "why": {"type": "String"}}}
+  "@evUpdateFailed": {"placeholders": {"pc": {"type": "String"}, "why": {"type": "String"}}},
+  "activityUndo": "Undo",
+  "activityUndone": "Undone",
+  "activityUndoTitle": "Undo This Change?",
+  "activityUndoBody": "It puts things back as they were, if nothing has changed them since.",
+  "evUndid": "{who} undid a change",
+  "@evUndid": {"placeholders": {"who": {"type": "String"}}},
+  "evUndidDevice": "{who} undid a change to {pc}",
+  "@evUndidDevice": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}}
 }

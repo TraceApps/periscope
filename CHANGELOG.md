@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Activity shows what changed, and can undo it:** changes to a computer (name, group, access, tags, offline alerts), someone's role, the server's name and the password policy show *was → now*, with **Undo** (web and app). It refuses when something has changed again since.
 - **Agent update progress:** a computer's page and the Devices list show where an update has got to (sent, downloading with a percentage, waiting until nobody is connected, installing) and, when it fails, why, with Try Again. A failure is recorded in Activity. The Add a Computer commands print numbered steps and a final line.
 
 ### Fixed

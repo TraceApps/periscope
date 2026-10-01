@@ -174,6 +174,7 @@ async fn main() -> Result<()> {
         .route("/me/two-step/recovery-codes", post(two_step::recovery_codes))
         .route("/people/{id}/two-step", axum::routing::delete(two_step::reset))
         .route("/activity", get(activity::list))
+        .route("/activity/{id}/undo", post(activity::undo))
         .route("/deploy", get(deploy::overview))
         .route("/deploy/keys", post(deploy::new_key))
         .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))

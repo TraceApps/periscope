@@ -868,12 +868,21 @@ pub async fn change(
     manageable(&db, &user, id)?;
     let tx = db.unchecked_transaction()?;
     let mut changed = serde_json::Map::new();
+    // What it was, kept with the change, so Activity can show the difference
+    // and an admin can undo it.
+    let before: (String, String, String, String, bool) = tx.query_row(
+        "SELECT name, grp, access, tags, watch FROM devices WHERE id = ?1",
+        params![id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+    )?;
+    let mut from = serde_json::Map::new();
     if let Some(name) = c.name.as_deref().map(str::trim) {
         if name.is_empty() || name.chars().count() > 64 {
             return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name is 1 to 64 characters."));
         }
         tx.execute("UPDATE devices SET name = ?1 WHERE id = ?2", params![name, id])?;
         changed.insert("name".into(), json!(name));
+        from.insert("name".into(), json!(before.0));
     }
     if let Some(group) = c.group.as_deref().map(str::trim) {
         if group.is_empty() || group.chars().count() > 40 {
@@ -881,6 +890,7 @@ pub async fn change(
         }
         tx.execute("UPDATE devices SET grp = ?1 WHERE id = ?2", params![group, id])?;
         changed.insert("group".into(), json!(group));
+        from.insert("group".into(), json!(before.1));
     }
     if let Some(access) = c.access.as_deref() {
         if !matches!(access, "unattended" | "ask") {
@@ -888,15 +898,18 @@ pub async fn change(
         }
         tx.execute("UPDATE devices SET access = ?1 WHERE id = ?2", params![access, id])?;
         changed.insert("access".into(), json!(access));
+        from.insert("access".into(), json!(before.2));
     }
     if let Some(tags) = &c.tags {
         let tags = clean_tags(tags);
         tx.execute("UPDATE devices SET tags = ?1 WHERE id = ?2", params![tags.join(","), id])?;
         changed.insert("tags".into(), json!(tags));
+        from.insert("tags".into(), json!(split_tags(&before.3)));
     }
     if let Some(watch) = c.watch {
         tx.execute("UPDATE devices SET watch = ?1 WHERE id = ?2", params![watch, id])?;
         changed.insert("watch".into(), json!(watch));
+        from.insert("watch".into(), json!(before.4));
     }
     if let Some(notes) = c.notes.as_deref() {
         if notes.chars().count() > 4000 {
@@ -908,6 +921,9 @@ pub async fn change(
     }
     let name: String = tx.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
     if !changed.is_empty() {
+        if !from.is_empty() {
+            changed.insert("from".into(), Value::Object(from));
+        }
         activity::record(&tx, Actor::User(&user), "device_changed", Some((id, &name)), Value::Object(changed), &ip);
     }
     tx.commit()?;

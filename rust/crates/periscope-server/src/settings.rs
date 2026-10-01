@@ -82,6 +82,8 @@ pub async fn set(
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
     }
     let db = app.db.lock().unwrap();
+    let name_before = name(&db);
+    let policy_before = if strong_passwords(&db) { "strong" } else { "standard" };
     if let Some(name) = &c.name {
         let name = name.trim();
         if name.chars().count() > 60 {
@@ -96,7 +98,7 @@ pub async fn set(
                 params![name],
             )?;
         }
-        activity::record(&db, Actor::User(&user), "server_renamed", None, json!({ "to": name }), &ip);
+        activity::record(&db, Actor::User(&user), "server_renamed", None, json!({ "to": name, "from": name_before.clone().unwrap_or_default() }), &ip);
     }
     if let Some(policy) = &c.password_policy {
         if policy != "standard" && policy != "strong" {
@@ -107,7 +109,7 @@ pub async fn set(
              ON CONFLICT (key) DO UPDATE SET value = excluded.value",
             params![policy],
         )?;
-        activity::record(&db, Actor::User(&user), "password_policy", None, json!({ "policy": policy }), &ip);
+        activity::record(&db, Actor::User(&user), "password_policy", None, json!({ "policy": policy, "from": policy_before }), &ip);
     }
     Ok(Json(json!({ "ok": true })))
 }

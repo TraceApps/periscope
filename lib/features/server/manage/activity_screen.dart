@@ -156,6 +156,27 @@ class _ActivityScreenState extends State<ActivityScreen> {
     _ => l.activityAll,
   };
 
+  Future<void> _undo(Map<String, Object?> e) async {
+    final l = context.l10n;
+    if (!await confirmAction(
+      context,
+      title: l.activityUndoTitle,
+      body: l.activityUndoBody,
+      action: l.activityUndo,
+      danger: false,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api('POST', '/activity/${e['id']}/undo'),
+      done: l.manageSaved,
+    )) {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -243,14 +264,25 @@ class _ActivityScreenState extends State<ActivityScreen> {
   ) {
     final line = describeEvent(l, e);
     final ip = e['ip'] as String?;
+    final diff = diffLines(e);
     return SettingsRow(
       icon: line.icon,
       iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
       title: line.text,
       subtitle: <String>[
-        whenText(context, (e['at'] as num?)?.toInt()),
-        if (ip != null && ip.isNotEmpty) l.activityFrom(ip),
-      ].join(' · '),
+        ...diff,
+        <String>[
+          whenText(context, (e['at'] as num?)?.toInt()),
+          if (ip != null && ip.isNotEmpty) l.activityFrom(ip),
+          if (e['undone'] == true) l.activityUndone,
+        ].join(' · '),
+      ].join('\n'),
+      trailing: e['undoable'] == true
+          ? TextButton(
+              onPressed: () => unawaited(_undo(e)),
+              child: Text(l.activityUndo),
+            )
+          : null,
     );
   }
 }

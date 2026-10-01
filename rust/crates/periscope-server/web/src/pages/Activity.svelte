@@ -4,7 +4,7 @@
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
-  import { describe } from '../lib/events.js';
+  import { describe, diffLines } from '../lib/events.js';
 
   const FILTERS = [
     { key: 'all', label: 'All', kinds: [] },
@@ -32,6 +32,18 @@
   let events = $state(null);
   let more = $state(false);
   let loading = $state(false);
+  let undoing = $state(null);
+  async function undo(e) {
+    undoing = e.id;
+    try {
+      await api('POST', `/activity/${e.id}/undo`);
+      error = '';
+      await load();
+    } catch (err) {
+      error = err.message;
+    }
+    undoing = null;
+  }
   let error = $state('');
 
   async function load(append = false) {
@@ -113,8 +125,11 @@
         {@const say = describe(e)}
         <li class:warn={say.warn}>
           <span class="icon" aria-hidden="true"><Icon name={say.icon} size={18} /></span>
-          <span class="text">{say.text}</span>
+          <span class="text">{say.text}
+            {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <span class="meta">
+            {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => undo(e)}>Undo</button>{/if}
+            {#if e.undone}<span class="ip">Undone</span>{/if}
             {#if e.ip}<span class="ip">{e.ip}</span>{/if}
             <time datetime={new Date(e.at * 1000).toISOString()}>{time(e.at)}</time>
           </span>
@@ -134,6 +149,7 @@
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+  .diff { display: block; font-size: 12.5px; color: var(--text-3); }
   .day { margin-bottom: 24px; }
   .day h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
   ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }

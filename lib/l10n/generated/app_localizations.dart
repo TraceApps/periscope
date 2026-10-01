@@ -9999,6 +9999,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The update of {pc} failed: {why}'**
   String evUpdateFailed(String pc, String why);
+
+  /// No description provided for @activityUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get activityUndo;
+
+  /// No description provided for @activityUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get activityUndone;
+
+  /// No description provided for @activityUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo This Change?'**
+  String get activityUndoTitle;
+
+  /// No description provided for @activityUndoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It puts things back as they were, if nothing has changed them since.'**
+  String get activityUndoBody;
+
+  /// No description provided for @evUndid.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} undid a change'**
+  String evUndid(String who);
+
+  /// No description provided for @evUndidDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} undid a change to {pc}'**
+  String evUndidDevice(String who, String pc);
 }
 
 class _AppLocalizationsDelegate

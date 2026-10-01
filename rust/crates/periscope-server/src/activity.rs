@@ -13,7 +13,7 @@ use std::time::Duration;
 use axum::Json;
 use axum::extract::{ConnectInfo, FromRequestParts, Query, State};
 use axum::http::request::Parts;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -167,7 +167,140 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Query(f): Query<Filte
             }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    // Which of these an admin can still undo: they kept what they changed
+    // from, and haven't been undone.
+    let mut events = events;
+    for e in &mut events {
+        let id = e["id"].as_i64().unwrap_or(0);
+        let kind = e["kind"].as_str().unwrap_or("");
+        let reversible = matches!(kind, "device_changed" | "role_changed" | "server_renamed" | "password_policy")
+            && e["detail"]["from"].is_object()
+            || (matches!(kind, "role_changed" | "server_renamed" | "password_policy") && !e["detail"]["from"].is_null());
+        let undone: bool = db
+            .query_row(
+                "SELECT COUNT(*) > 0 FROM events WHERE kind = 'change_undone' AND json_extract(detail, '$.of') = ?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .unwrap_or(false);
+        e["undoable"] = json!(reversible && !undone);
+        e["undone"] = json!(undone);
+    }
     let more = events.len() as i64 > PAGE;
     let events: Vec<Value> = events.into_iter().take(PAGE as usize).collect();
     Ok(Json(json!({ "events": events, "more": more })))
+}
+
+/// Puts a change back as it was: a computer's name, group, access, tags or
+/// watch, someone's role, the server's name or the password policy. Only
+/// while the thing still has the value the change gave it, so undoing an old
+/// change never overwrites a newer one.
+pub async fn undo(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+) -> ApiResult<Json<Value>> {
+    use axum::http::StatusCode;
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let db = app.db.lock().unwrap();
+    let found: Option<(String, Option<i64>, String)> = db
+        .query_row("SELECT kind, device_id, detail FROM events WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .optional()?;
+    let Some((kind, device_id, detail)) = found else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such entry."));
+    };
+    let detail: Value = serde_json::from_str(&detail).unwrap_or(Value::Null);
+    let already: bool = db.query_row(
+        "SELECT COUNT(*) > 0 FROM events WHERE kind = 'change_undone' AND json_extract(detail, '$.of') = ?1",
+        params![id],
+        |r| r.get(0),
+    )?;
+    if already {
+        return Err(ApiError::new(StatusCode::CONFLICT, "That was undone already."));
+    }
+    let again = || ApiError::new(StatusCode::CONFLICT, "It has been changed again since, so this can't be undone safely.");
+    let mut device: Option<(i64, String)> = None;
+    match kind.as_str() {
+        "device_changed" => {
+            let Some(did) = device_id else { return Err(ApiError::new(StatusCode::CONFLICT, "That computer is gone.")) };
+            let from = detail["from"].as_object().ok_or_else(|| ApiError::new(StatusCode::CONFLICT, "That change didn't keep what it was."))?;
+            let row: Option<(String, String, String, String, bool)> = db
+                .query_row("SELECT name, grp, access, tags, watch FROM devices WHERE id = ?1", params![did], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                })
+                .optional()?;
+            let Some(now_row) = row else { return Err(ApiError::new(StatusCode::CONFLICT, "That computer is gone.")) };
+            let tags_now: Vec<String> = now_row.3.split(',').filter(|t| !t.is_empty()).map(str::to_owned).collect();
+            // Each changed field must still be what the change made it.
+            for key in from.keys() {
+                let same = match key.as_str() {
+                    "name" => detail["name"].as_str() == Some(now_row.0.as_str()),
+                    "group" => detail["group"].as_str() == Some(now_row.1.as_str()),
+                    "access" => detail["access"].as_str() == Some(now_row.2.as_str()),
+                    "tags" => detail["tags"] == json!(tags_now),
+                    "watch" => detail["watch"].as_bool() == Some(now_row.4),
+                    _ => false,
+                };
+                if !same {
+                    return Err(again());
+                }
+            }
+            for (key, old) in from {
+                match key.as_str() {
+                    "name" => db.execute("UPDATE devices SET name = ?1 WHERE id = ?2", params![old.as_str().unwrap_or(""), did])?,
+                    "group" => db.execute("UPDATE devices SET grp = ?1 WHERE id = ?2", params![old.as_str().unwrap_or(""), did])?,
+                    "access" => db.execute("UPDATE devices SET access = ?1 WHERE id = ?2", params![old.as_str().unwrap_or("unattended"), did])?,
+                    "tags" => {
+                        let tags: Vec<String> = old.as_array().map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                        db.execute("UPDATE devices SET tags = ?1 WHERE id = ?2", params![tags.join(","), did])?
+                    }
+                    "watch" => db.execute("UPDATE devices SET watch = ?1 WHERE id = ?2", params![old.as_bool().unwrap_or(false), did])?,
+                    _ => 0,
+                };
+            }
+            device = Some((did, now_row.0));
+        }
+        "role_changed" => {
+            let (Some(pid), Some(from), Some(to)) = (detail["person_id"].as_i64(), detail["from"].as_str(), detail["role"].as_str()) else {
+                return Err(ApiError::new(StatusCode::CONFLICT, "That change didn't keep what it was."));
+            };
+            let current: Option<String> = db.query_row("SELECT role FROM users WHERE id = ?1", params![pid], |r| r.get(0)).optional()?;
+            let Some(current) = current else { return Err(ApiError::new(StatusCode::CONFLICT, "That person is gone.")) };
+            if current != to {
+                return Err(again());
+            }
+            let admins: i64 = db.query_row("SELECT COUNT(*) FROM users WHERE role = 'admin'", [], |r| r.get(0))?;
+            if current == "admin" && from != "admin" && admins <= 1 {
+                return Err(ApiError::new(StatusCode::CONFLICT, "There has to be an admin. Make someone else one first."));
+            }
+            db.execute("UPDATE users SET role = ?1 WHERE id = ?2", params![from, pid])?;
+        }
+        "server_renamed" => {
+            let from = detail["from"].as_str().unwrap_or("");
+            let current = crate::settings::name(&db).unwrap_or_default();
+            if detail["to"].as_str().unwrap_or("") != current {
+                return Err(again());
+            }
+            if from.is_empty() {
+                db.execute("DELETE FROM settings WHERE key = 'name'", [])?;
+            } else {
+                db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('name', ?1)", params![from])?;
+            }
+        }
+        "password_policy" => {
+            let from = detail["from"].as_str().unwrap_or("standard");
+            let current = if crate::settings::strong_passwords(&db) { "strong" } else { "standard" };
+            if detail["policy"].as_str() != Some(current) {
+                return Err(again());
+            }
+            db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('password_policy', ?1)", params![from])?;
+        }
+        _ => return Err(ApiError::new(StatusCode::CONFLICT, "That can't be undone.")),
+    }
+    let dev = device.as_ref().map(|(i, n)| (*i, n.as_str()));
+    record(&db, Actor::User(&user), "change_undone", dev, json!({ "of": id, "kind": kind }), &ip);
+    Ok(Json(json!({ "ok": true })))
 }

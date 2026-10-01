@@ -340,6 +340,12 @@ says so under its name; admins can update just that one from there
 
 ## Activity
 
+Changes to a computer (name, group, access, tags, offline alerts), to someone's
+role, to the server's name and to the password policy keep what they were,
+shown as *was → now* under the entry, with **Undo** for an admin. Undo puts it
+back only while the thing still has the value that change gave it, so an old
+change never overwrites a newer one.
+
 **Activity** (admins) keeps 90 days of who signed in (and failed to), who
 connected to which computer and for how long, computers added and removed,
 people invited, and settings changed, each with the address it came from.

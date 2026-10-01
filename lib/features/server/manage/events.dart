@@ -81,6 +81,13 @@ EventLine describeEvent(
       return EventLine(Icons.settings_outlined, l.evAlertSettings(who));
     case 'alert_test_sent':
       return EventLine(Icons.settings_outlined, l.evAlertTest(who));
+    case 'change_undone':
+      return EventLine(
+        Icons.undo_rounded,
+        d['kind'] == 'device_changed'
+            ? l.evUndidDevice(who, pc)
+            : l.evUndid(who),
+      );
     case 'session_ended':
       return EventLine(
         Icons.show_chart_rounded,
@@ -310,4 +317,30 @@ EventLine describeEvent(
     default:
       return EventLine(Icons.show_chart_rounded, l.evOther(who, kind));
   }
+}
+
+/// What a change was, as "was -> now" lines, for entries that kept what they
+/// changed from.
+List<String> diffLines(Map<String, Object?> e) {
+  final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
+  final from = d['from'];
+  String show(Object? v) => v is List
+      ? (v.isEmpty ? '-' : v.join(', '))
+      : (v == null || v == '' ? '-' : '$v');
+  final kind = e['kind'];
+  if (kind == 'device_changed' && from is Map) {
+    return <String>[
+      for (final k in from.keys) '$k: ${show(from[k])} \u2192 ${show(d[k])}',
+    ];
+  }
+  if (kind == 'role_changed' && from is String) {
+    return <String>['role: $from \u2192 ${d['role']}'];
+  }
+  if (kind == 'server_renamed' && from != null) {
+    return <String>['name: ${show(from)} \u2192 ${show(d['to'])}'];
+  }
+  if (kind == 'password_policy' && from != null) {
+    return <String>['policy: $from \u2192 ${d['policy']}'];
+  }
+  return const <String>[];
 }
