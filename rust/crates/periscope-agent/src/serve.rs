@@ -270,6 +270,7 @@ impl Viewer {
     pub(crate) fn new(peer: Peer) -> Self {
         Self {
             peer,
+            rights: crate::joining::rights::ALL,
             fingerprint: String::new(),
             mid: None,
             channel: None,
@@ -309,6 +310,8 @@ impl Viewer {
 
 pub(crate) struct Viewer {
     pub(crate) peer: Peer,
+    /// What it may do (see joining::rights).
+    pub(crate) rights: u8,
     /// Its certificate's fingerprint: who it is, for letting it back in
     /// (joining::seen_now).
     pub(crate) fingerprint: String,
@@ -1025,6 +1028,9 @@ fn stream(
                     v.keyframe_owed = true;
                 }
                 Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
+                // Not for one shared this computer without files: its
+                // messages go unanswered, whatever its page says.
+                Event::ChannelData(d) if Some(d.id) == v.files_channel && v.rights & crate::joining::rights::FILES == 0 => {}
                 Event::ChannelData(d) if Some(d.id) == v.files_channel => {
                     let work = v.files.get_or_insert_with(|| Files::start(clipboard.as_ref().map(|c| c.setter())));
                     if d.binary {
@@ -1042,7 +1048,8 @@ fn stream(
                 }
                 // Copied at the viewer: onto this computer's clipboard.
                 Event::ChannelData(d) if d.binary => {
-                    if let Some(text) = input::parse_clipboard(&d.data)
+                    if v.rights & crate::joining::rights::CLIPBOARD != 0
+                        && let Some(text) = input::parse_clipboard(&d.data)
                         && let Some(c) = &clipboard
                     {
                         c.set(Clip::Text(text));
@@ -1063,7 +1070,9 @@ fn stream(
                         } else if let InputEvent::DisplaySize { width, height } = ev {
                             v.display = Some((width, height));
                         } else if let InputEvent::Gamepad { pad, buttons, sticks, triggers } = ev {
-                            v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
+                            if v.rights & crate::joining::rights::CONTROL != 0 {
+                                v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
+                            }
                         } else if let InputEvent::GamepadGone(pad) = ev {
                             v.pads.unplug(pad);
                         } else if let InputEvent::Chat { id, text } = ev {
@@ -1153,6 +1162,8 @@ fn stream(
                                 }
                             );
 
+                        } else if v.rights & crate::joining::rights::CONTROL == 0 {
+                            // View only: what's typed or clicked goes nowhere.
                         } else if let Some(tx) = &input {
                             tally.input += 1;
                             if tx.send(ev).is_err() {
@@ -1191,7 +1202,17 @@ fn stream(
             && let Some(mut ch) = v.peer.rtc.channel(id)
         {
             about.virtual_display = crate::virtual_display::available();
-            if ch.write(false, input::about_message(&about).as_bytes()).is_ok() {
+            // Said as it is for this viewer: what it isn't allowed is left out.
+            let mut mine = about.clone();
+            mine.limits = crate::joining::rights::limits(v.rights);
+            if v.rights & crate::joining::rights::FILES == 0 {
+                mine.files = false;
+            }
+            if v.rights & crate::joining::rights::CONTROL == 0 {
+                mine.gamepads = false;
+                mine.virtual_display = false;
+            }
+            if ch.write(false, input::about_message(&mine).as_bytes()).is_ok() {
                 v.about_sent = true;
             }
         }
@@ -1411,6 +1432,10 @@ fn stream(
         // Copied on this computer: to the viewer. A picture goes with the
         // files, which a viewer from before doesn't take.
         while let Some(clip) = clipboard.as_ref().and_then(|c| c.changes.try_recv().ok()) {
+            // Nothing of it for one shared this computer without the clipboard.
+            if v.rights & crate::joining::rights::CLIPBOARD == 0 {
+                continue;
+            }
             match clip {
                 Clip::Text(text) => {
                     if let Some(id) = v.channel

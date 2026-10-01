@@ -1039,16 +1039,22 @@ pub async fn bulk(
 pub async fn shares(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     let db = app.db.lock().unwrap();
     manageable(&db, &user, id)?;
-    let people = db
-        .prepare("SELECT user_id FROM device_shares WHERE device_id = ?1")?
-        .query_map(params![id], |r| r.get::<_, i64>(0))?
+    let rows = db
+        .prepare("SELECT user_id, rights FROM device_shares WHERE device_id = ?1")?
+        .query_map(params![id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Json(json!({ "people": people })))
+    let people: Vec<i64> = rows.iter().map(|(p, _)| *p).collect();
+    let rights: serde_json::Map<String, Value> = rows.iter().map(|(p, r)| (p.to_string(), json!(r))).collect();
+    Ok(Json(json!({ "people": people, "rights": rights })))
 }
 
 #[derive(Deserialize)]
 pub struct Shares {
     people: Vec<i64>,
+    /// What each may do, by person (see db migration 15); everything where
+    /// it isn't said.
+    #[serde(default)]
+    rights: std::collections::HashMap<String, i64>,
 }
 
 /// A computer shared with exactly these people (its owner has it anyway).
@@ -1064,10 +1070,11 @@ pub async fn set_shares(
     let tx = db.unchecked_transaction()?;
     tx.execute("DELETE FROM device_shares WHERE device_id = ?1", params![id])?;
     for person in sh.people.iter().filter(|p| **p != owner) {
+        let rights = sh.rights.get(&person.to_string()).copied().unwrap_or(7) & 7;
         tx.execute(
-            "INSERT OR IGNORE INTO device_shares (device_id, user_id)
-             SELECT ?1, id FROM users WHERE id = ?2",
-            params![id, person],
+            "INSERT OR IGNORE INTO device_shares (device_id, user_id, rights)
+             SELECT ?1, id, ?3 FROM users WHERE id = ?2",
+            params![id, person, rights],
         )?;
     }
     let device: String = tx.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
@@ -1078,7 +1085,15 @@ pub async fn set_shares(
         )?
         .query_map(params![id], |r| r.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;
-    activity::record(&tx, Actor::User(&user), "device_shared", Some((id, &device)), json!({ "with": with }), &ip);
+    // Anyone given less than everything, said in the log.
+    let limited = tx
+        .prepare(
+            "SELECT u.name FROM device_shares s JOIN users u ON u.id = s.user_id
+             WHERE s.device_id = ?1 AND s.rights != 7 ORDER BY u.name COLLATE NOCASE",
+        )?
+        .query_map(params![id], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    activity::record(&tx, Actor::User(&user), "device_shared", Some((id, &device)), json!({ "with": with, "limited": limited }), &ip);
     tx.commit()?;
     Ok(Json(json!({ "ok": true })))
 }

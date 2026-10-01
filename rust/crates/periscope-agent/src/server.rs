@@ -206,6 +206,8 @@ fn handle(
                 by: by.clone(),
                 // Someone being helped always says who comes in.
                 ask: help || m["ask"].as_bool().unwrap_or(true),
+                // A server from before says nothing, which is everything.
+                rights: m["rights"].as_u64().map_or(crate::joining::rights::ALL, |r| r as u8 & crate::joining::rights::ALL),
             };
             // Which public address services to ask (the server's choice).
             let stun: Vec<String> = m["stun"]

@@ -448,6 +448,11 @@ pub struct About {
     pub chat: bool,
     /// Game Mode ("f").
     pub game_mode: bool,
+    /// What this viewer isn't allowed (it's been shared this computer with
+    /// less than everything): "control" (pointer, keyboard, controllers),
+    /// "files" or "clipboard". Empty: no limits. An agent from before says
+    /// nothing, which is the same.
+    pub limits: Vec<String>,
 }
 
 pub fn about_message(about: &About) -> String {

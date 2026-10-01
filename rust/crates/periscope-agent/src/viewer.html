@@ -1483,6 +1483,8 @@ function signIn(dc, code, name) {
 // Disconnect.
 let viewOnly = false;
 let about = {};
+// What this viewer isn't allowed on this computer (see About.limits).
+let limits = new Set();
 function wireMore(send, pcNow, files) {
   const moreBtn = document.getElementById('moreBtn');
   const keys = (codes, down) => codes.forEach(c => send(`k ${c} ${down ? 1 : 0}`));
@@ -1511,9 +1513,9 @@ function wireMore(send, pcNow, files) {
     }, 'image/png');
   };
   moreBtn.addEventListener('click', () => openMenu(document.getElementById('moreMenu'), moreBtn, [
-    viewOnly
+    ...(limits.has('control') ? [] : [viewOnly
       ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; } }
-      : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; } },
+      : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; } }]),
     // With any mouse at all: a phone's or tablet's main pointer is its
     // touchscreen even with one plugged in.
     ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [{ label: 'Capture Mouse', icon: 'mouse_outlined', act: captureMouse }]),
@@ -1525,7 +1527,7 @@ function wireMore(send, pcNow, files) {
       keys(['Delete', 'AltLeft', 'ControlLeft'], false);
     } },
     // Reading the clipboard needs a secure page (HTTPS).
-    ...(navigator.clipboard?.readText ? [{ label: 'Type Clipboard Text', icon: 'content_paste_go_outlined',
+    ...(navigator.clipboard?.readText && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'content_paste_go_outlined',
       act: () => navigator.clipboard.readText().then(type).catch(() => {}) }] : []),
     '-',
     ...(files.ready ? [
@@ -2479,6 +2481,13 @@ async function open(ready) {
       // What the computer is, for Session Info.
       else if (line.startsWith('i ')) {
         try { about = JSON.parse(line.slice(2)); } catch {}
+        // Shared with less than everything: it's held to that at the
+        // computer; here, the page just says so and doesn't offer it.
+        limits = new Set(about.limits || []);
+        if (limits.has('control')) {
+          viewOnly = true;
+          notice('You can look at this computer, not control it.');
+        }
         showMonitorsBtn();
         chat.show(!!about.chat);
         if (about.files) files.attach(pc);

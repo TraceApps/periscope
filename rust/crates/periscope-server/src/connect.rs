@@ -36,14 +36,23 @@ pub(crate) static SESSIONS: AtomicU64 = AtomicU64::new(1);
 
 /// The device [id], if [user] may reach it (an admin, its owner, or
 /// someone it's shared with): its name and access.
-fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String)> {
+fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String, i64)> {
+    // Its name, how it's reached, and what this person may do on it: all of
+    // it for an admin or its owner, what it was shared with them for
+    // otherwise (devices.rs).
     app.db
         .lock()
         .unwrap()
         .query_row(
-            &format!("SELECT name, access FROM devices d WHERE id = ?3 AND {}", crate::devices::REACHABLE),
+            &format!(
+                "SELECT name, access,
+                    CASE WHEN ?1 OR d.owner_id = ?2 THEN 7
+                         ELSE COALESCE((SELECT s.rights FROM device_shares s WHERE s.device_id = d.id AND s.user_id = ?2), 7) END
+                 FROM devices d WHERE id = ?3 AND {}",
+                crate::devices::REACHABLE
+            ),
             params![user.admin(), user.id, id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
@@ -98,7 +107,7 @@ pub async fn connect(
     ip: ClientIp,
     offer: String,
 ) -> ApiResult<Response> {
-    let (name, access) = reachable(&app, &user, id)?;
+    let (name, access, rights) = reachable(&app, &user, id)?;
     let agent = app
         .agents
         .lock()
@@ -130,6 +139,8 @@ pub async fn connect(
         "offer": offer,
         "by": by,
         "ask": access == "ask",
+        // What they may do there; the agent holds to it.
+        "rights": rights,
         "relay": addr.map(|a| a.to_string()),
         "token": token,
         // Relay-only testing keeps the agent from going direct.
@@ -173,7 +184,7 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
     let Ok(user) = user else {
         return Redirect::to("/").into_response();
     };
-    let Ok((name, _)) = reachable(&app, &user, id) else {
+    let Ok((name, _, _)) = reachable(&app, &user, id) else {
         return Redirect::to("/devices").into_response();
     };
     // Safe inside a <script>: JSON, with "</" kept from closing it.

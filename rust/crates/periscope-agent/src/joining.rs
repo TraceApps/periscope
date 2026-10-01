@@ -75,6 +75,31 @@ pub struct Vouched {
     /// Who, as the server knows them: "Jay (Chrome on Linux)".
     pub by: String,
     pub ask: bool,
+    /// What they may do (see [rights]): the server's word for how this
+    /// computer was shared with them. Everything, for its owner and admins.
+    pub rights: u8,
+}
+
+/// What a viewer may do, as bits. The server sets them per person a
+/// computer is shared with; the agent holds to them, whatever the viewer's
+/// own page or app says.
+pub mod rights {
+    /// The pointer, keyboard and game controllers.
+    pub const CONTROL: u8 = 1;
+    /// Sending and fetching files.
+    pub const FILES: u8 = 2;
+    /// The clipboard, both ways.
+    pub const CLIPBOARD: u8 = 4;
+    pub const ALL: u8 = CONTROL | FILES | CLIPBOARD;
+
+    /// What's withheld, as About names it.
+    pub fn limits(have: u8) -> Vec<String> {
+        [(CONTROL, "control"), (FILES, "files"), (CLIPBOARD, "clipboard")]
+            .into_iter()
+            .filter(|(bit, _)| have & bit == 0)
+            .map(|(_, name)| name.to_owned())
+            .collect()
+    }
 }
 
 /// How long a pairing code works.
@@ -111,6 +136,7 @@ impl Joining {
             viewer: {
                 let mut v = Viewer::new(peer);
                 v.fingerprint = fingerprint.clone();
+                v.rights = vouched.as_ref().map_or(rights::ALL, |x| x.rights);
                 v
             },
             fingerprint,
@@ -446,5 +472,17 @@ impl Joining {
         self.asked = Some((approvals.ask(title, body, Some(code)), asked));
         self.say(&Hello::Wait);
         None
+    }
+}
+
+#[cfg(test)]
+mod rights_tests {
+    use super::rights::*;
+
+    #[test]
+    fn what_is_withheld_is_named() {
+        assert!(limits(ALL).is_empty());
+        assert_eq!(limits(0), ["control", "files", "clipboard"]);
+        assert_eq!(limits(CONTROL | CLIPBOARD), ["files"]);
     }
 }

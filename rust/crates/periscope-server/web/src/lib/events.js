@@ -83,7 +83,9 @@ export function describe(e) {
     case 'device_shared':
       return {
         icon: 'share',
-        text: d.with?.length ? `${who} shared ${pc} with ${d.with.join(', ')}` : `${who} stopped sharing ${pc}`,
+        text: d.with?.length
+          ? `${who} shared ${pc} with ${d.with.join(', ')}${d.limited?.length ? ` (${d.limited.join(', ')} with limits)` : ''}`
+          : `${who} stopped sharing ${pc}`,
       };
     case 'install_link_made':
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };

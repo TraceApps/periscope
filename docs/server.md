@@ -170,7 +170,12 @@ Log** downloads its agent's log from the last day, from anywhere. Both are
 noted in Activity, since logs name people and addresses. From its row:
 
 - **Connect** opens it in the browser.
-- **Share** lets other people on the server see and connect to it.
+- **Share** lets other people on the server see and connect to it, and
+  you choose what each may do: **Control** (pointer, keyboard and game
+  controllers), **Files** and **Clipboard**. Turn all three off for a
+  person who should only look. It's held to at the computer by its agent,
+  whatever that person's browser or app says, and anyone given less than
+  everything is named in Activity.
 - **Remove** takes it off the list. **Also uninstall Periscope Agent from
   it** (on by default) uninstalls the agent too: at once if it's online, or
   when it's next on.

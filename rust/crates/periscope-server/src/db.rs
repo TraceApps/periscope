@@ -129,6 +129,10 @@ const STEPS: &[&str] = &[
     // 14: tags on computers, for finding and acting on them together
     // (devices.rs): lowercase words, comma between.
     "ALTER TABLE devices ADD COLUMN tags TEXT NOT NULL DEFAULT '';",
+    // 15: what each person a computer is shared with may do (devices.rs):
+    // bits for control (1), files (2) and the clipboard (4), everything by
+    // default, as sharing has always been.
+    "ALTER TABLE device_shares ADD COLUMN rights INTEGER NOT NULL DEFAULT 7;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {
