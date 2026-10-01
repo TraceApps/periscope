@@ -1,7 +1,9 @@
-//! Hardware H.264 encoding through FFmpeg: VAAPI on Linux for now (AMD and
-//! Intel; NVENC, AMF and QSV go through the same FFmpeg calls later), tuned
-//! for latency rather than size: no B-frames, one frame in flight, and a
-//! small rate buffer so a frame never waits on the ones after it.
+//! H.264 encoding through FFmpeg, on the graphics card where there is one:
+//! VAAPI on Linux (AMD and Intel); on Windows NVIDIA's NVENC, AMD's AMF, or
+//! Media Foundation (whatever encoder the card's maker installed, and
+//! Microsoft's own in software when there's none). Tuned for latency rather
+//! than size: no B-frames, one frame in flight, and a small rate buffer so a
+//! frame never waits on the ones after it.
 
 use std::ffi::CString;
 use std::ptr;
@@ -34,7 +36,10 @@ pub struct Encoder {
     /// the most it was given).
     out: (u32, u32),
     /// The video processor, for frames already on the GPU.
+    #[cfg(target_os = "linux")]
     vpp: Option<crate::gpu::Vpp>,
+    /// FFmpeg's name for the encoder in use ("h264_vaapi", "h264_nvenc").
+    name: &'static str,
 }
 
 /// The largest picture sent, each way. Every monitor at once (3840×1080
@@ -95,6 +100,7 @@ impl Encoder {
         Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2)
     }
 
+    #[cfg(target_os = "linux")]
     fn build(
         width: u32,
         height: u32,
@@ -231,8 +237,59 @@ impl Encoder {
                 width,
                 out: (ow, oh),
                 vpp: None,
+                name: "h264_vaapi",
             })
         }
+    }
+
+    /// On Windows: the first encoder of [WINDOWS_ENCODERS] that opens, fed
+    /// NV12 frames from memory. The one that worked is tried first next
+    /// time, so a computer without NVIDIA or AMD drivers doesn't try those
+    /// on every new picture size.
+    #[cfg(windows)]
+    fn build(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+        max: (u32, u32),
+        buffered: i64,
+    ) -> Result<Self> {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static WORKED: AtomicUsize = AtomicUsize::new(usize::MAX);
+        let (ow, oh) = fit(width, height, max);
+        let first = WORKED.load(Ordering::Relaxed);
+        let order: Vec<usize> = std::iter::once(first)
+            .filter(|i| *i < WINDOWS_ENCODERS.len())
+            .chain((0..WINDOWS_ENCODERS.len()).filter(|i| *i != first))
+            .collect();
+        let mut tried = Vec::new();
+        for i in order {
+            let (name, options) = WINDOWS_ENCODERS[i];
+            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered) } {
+                Ok(ctx) => {
+                    if WORKED.swap(i, Ordering::Relaxed) != i {
+                        eprintln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
+                    }
+                    let (sws, sw_frame, src_frame) = unsafe { converter(width, height, ow, oh)? };
+                    return Ok(Self {
+                        ctx,
+                        hw_device: ptr::null_mut(),
+                        hw_frames: ptr::null_mut(),
+                        sws,
+                        sw_frame,
+                        src_frame,
+                        pkt: unsafe { av_packet_alloc() },
+                        width,
+                        out: (ow, oh),
+                        name,
+                    });
+                }
+                Err(e) => tried.push(format!("{name}: {e}")),
+            }
+        }
+        bail!("no H.264 encoder would open ({})", tried.join("; "))
     }
 
     /// The size of the pictures it makes.
@@ -268,6 +325,12 @@ impl Encoder {
                 "convert the frame",
             )?;
             (*src).data[0] = ptr::null_mut();
+            if self.hw_frames.is_null() {
+                // An encoder that takes frames from memory (Windows').
+                let frame = av_frame_clone(self.sw_frame);
+                let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+                return self.encode_hw(frame, pts, keyframe, convert_ms);
+            }
             let hw = av_frame_alloc();
             check(
                 av_hwframe_get_buffer(self.hw_frames, hw, 0),
@@ -282,9 +345,27 @@ impl Encoder {
         }
     }
 
+    /// Frames on the GPU aren't made on Windows (see win/gpu.rs).
+    #[cfg(windows)]
+    pub fn encode_placed(
+        &mut self,
+        _placed: &[crate::gpu::Placed],
+        _canvas: (u32, u32),
+        _pts: i64,
+        _keyframe: bool,
+    ) -> Result<EncodeStats> {
+        bail!("no GPU frames on Windows")
+    }
+
+    /// FFmpeg's name for the encoder in use.
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
     /// Encodes frames already on the GPU (see [crate::gpu]): each placed
     /// surface is scaled into its place in one of the encoder's own, with
     /// the rest black, and that is encoded. The CPU touches no pixels.
+    #[cfg(target_os = "linux")]
     pub fn encode_placed(
         &mut self,
         placed: &[crate::gpu::Placed],
@@ -382,9 +463,114 @@ impl Drop for Encoder {
             av_frame_free(&mut self.src_frame);
             av_packet_free(&mut self.pkt);
             sws_freeContext(self.sws);
-            av_buffer_unref(&mut self.hw_frames);
-            av_buffer_unref(&mut self.hw_device);
+            if !self.hw_frames.is_null() {
+                av_buffer_unref(&mut self.hw_frames);
+            }
+            if !self.hw_device.is_null() {
+                av_buffer_unref(&mut self.hw_device);
+            }
         }
+    }
+}
+
+/// Windows' encoders, best first, with the options that make each one
+/// fast: NVIDIA's and AMD's own, then Media Foundation with the card's
+/// encoder, then Microsoft's in software (slower, but on every PC).
+#[cfg(windows)]
+const WINDOWS_ENCODERS: [(&str, &[(&str, &str)]); 4] = [
+    ("h264_nvenc", &[("preset", "p1"), ("tune", "ull"), ("zerolatency", "1"), ("rc", "cbr"), ("delay", "0"), ("forced-idr", "1")]),
+    ("h264_amf", &[("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "cbr")]),
+    ("h264_mf", &[("hw_encoding", "1"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
+    ("h264_mf", &[("hw_encoding", "0"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
+];
+
+/// Opens [name] for NV12 frames from memory.
+#[cfg(windows)]
+unsafe fn open_windows(
+    name: &str,
+    options: &[(&str, &str)],
+    (ow, oh): (u32, u32),
+    fps: i32,
+    bitrate: i64,
+    profile: &str,
+    buffered: i64,
+) -> Result<*mut AVCodecContext> {
+    unsafe {
+        let cname = CString::new(name)?;
+        let codec = avcodec_find_encoder_by_name(cname.as_ptr());
+        if codec.is_null() {
+            bail!("not in this build");
+        }
+        let mut ctx = avcodec_alloc_context3(codec);
+        (*ctx).width = ow as i32;
+        (*ctx).height = oh as i32;
+        (*ctx).time_base = AVRational { num: 1, den: fps };
+        (*ctx).framerate = AVRational { num: fps, den: 1 };
+        (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_NV12;
+        (*ctx).bit_rate = bitrate;
+        (*ctx).rc_max_rate = bitrate;
+        (*ctx).rc_buffer_size = (bitrate / fps as i64 * buffered.max(1)) as i32;
+        (*ctx).max_b_frames = 0;
+        (*ctx).gop_size = fps * 60;
+        (*ctx).flags |= AV_CODEC_FLAG_LOW_DELAY as i32;
+        // FFmpeg's own numbers for the profiles, which every encoder reads.
+        (*ctx).profile = match profile {
+            "constrained_baseline" => 66 | (1 << 9),
+            "main" => 77,
+            _ => 100,
+        };
+        let mut opts = ptr::null_mut();
+        for (k, v) in options {
+            let (k, v) = (CString::new(*k)?, CString::new(*v)?);
+            av_dict_set(&mut opts, k.as_ptr(), v.as_ptr(), 0);
+        }
+        let opened = avcodec_open2(ctx, codec, &mut opts);
+        av_dict_free(&mut opts);
+        if let Err(e) = check(opened, "open") {
+            avcodec_free_context(&mut ctx);
+            return Err(e);
+        }
+        Ok(ctx)
+    }
+}
+
+/// The BGRA to NV12 converter (scaling to [ow] × [oh] on the way), the
+/// frame it writes and the one wrapping the caller's pixels.
+#[cfg(windows)]
+unsafe fn converter(width: u32, height: u32, ow: u32, oh: u32) -> Result<(*mut SwsContext, *mut AVFrame, *mut AVFrame)> {
+    unsafe {
+        let sws = sws_alloc_context();
+        if sws.is_null() {
+            bail!("no BGRA to NV12 converter");
+        }
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+        for (k, v) in [
+            ("srcw", width as i64),
+            ("srch", height as i64),
+            ("src_format", AVPixelFormat::AV_PIX_FMT_BGRA as i64),
+            ("dstw", ow as i64),
+            ("dsth", oh as i64),
+            ("dst_format", AVPixelFormat::AV_PIX_FMT_NV12 as i64),
+            (
+                "sws_flags",
+                if (ow, oh) == (width, height) { SwsFlags::SWS_POINT as i64 } else { SwsFlags::SWS_AREA as i64 },
+            ),
+            ("threads", threads as i64),
+        ] {
+            let k = CString::new(k)?;
+            check(av_opt_set_int(sws as *mut _, k.as_ptr(), v, 0), "configure the converter")?;
+        }
+        check(sws_init_context(sws, ptr::null_mut(), ptr::null_mut()), "start the converter")?;
+        let sw_frame = av_frame_alloc();
+        (*sw_frame).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+        (*sw_frame).width = ow as i32;
+        (*sw_frame).height = oh as i32;
+        check(av_frame_get_buffer(sw_frame, 32), "allocate a frame")?;
+        let src_frame = av_frame_alloc();
+        (*src_frame).format = AVPixelFormat::AV_PIX_FMT_BGRA as i32;
+        (*src_frame).width = width as i32;
+        (*src_frame).height = height as i32;
+        Ok((sws, sw_frame, src_frame))
     }
 }
 

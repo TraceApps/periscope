@@ -1,31 +1,49 @@
-//! Periscope's host agent. Phase 0: a latency spike, to learn how fast a
-//! frame can go from the screen to a client over WebRTC with the GPU's
-//! encoder, before building the rest on it.
+//! Periscope's host agent: this computer's screen, sound and input for the
+//! Periscope app and browser viewer, over WebRTC, on Linux and Windows.
 
 mod about;
 mod access;
 mod adapt;
-mod approve;
-mod audio;
 mod capture;
 mod chat;
-mod clipboard;
 mod decode;
 mod diagnostics;
 mod encode;
 mod files;
-mod gamepad;
-mod gpu;
 mod joining;
-mod machine;
+mod os;
 mod serve;
 mod server;
 mod settings;
-mod tray;
 mod uninstall;
 mod update;
+
+// Each system's own: Linux's here, Windows' in win/ under the same names.
+#[cfg(target_os = "linux")]
+mod approve;
+#[cfg(target_os = "linux")]
+mod audio;
+#[cfg(target_os = "linux")]
+mod clipboard;
+#[cfg(target_os = "linux")]
+mod gamepad;
+#[cfg(target_os = "linux")]
+mod gpu;
+#[cfg(target_os = "linux")]
+mod machine;
+#[cfg(target_os = "linux")]
+mod service;
+#[cfg(target_os = "linux")]
+mod tray;
+#[cfg(target_os = "linux")]
 mod va;
+#[cfg(target_os = "linux")]
 mod virtual_display;
+
+#[cfg(windows)]
+mod win;
+#[cfg(windows)]
+use win::{approve, audio, clipboard, gamepad, gpu, machine, service, tray, virtual_display};
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -69,25 +87,12 @@ fn main() -> Result<()> {
             let identity = access::identity()?;
             let e = server::join(link, &identity, &about::about())?;
             println!("This computer joined {} (as device {}).", e.url, e.device);
-            // The running service picks it up, if this was its setup (and
-            // not another config folder's, a test's say).
-            let service_dir = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".config/periscope-agent");
-            if access::dir() == service_dir
-                && std::process::Command::new("systemctl")
-                .args(["--user", "is-active", "--quiet", "periscope-agent"])
-                .status()
-                .is_ok_and(|s| s.success())
-            {
-                let _ = std::process::Command::new("systemctl")
-                    .args(["--user", "restart", "periscope-agent"])
-                    .status();
-            }
+            service::joined();
         }
         // Always on: a user service, started with the desktop session.
-        Some("install") => install()?,
+        Some("install") => service::install()?,
         // From the app menu's Periscope Agent: on again, if it was turned off.
-        Some("start") => start()?,
+        Some("start") => service::start()?,
         Some("uninstall") => {
             uninstall::uninstall(args.iter().any(|a| a == "--forget"), uninstall::By::Here);
         }
@@ -99,11 +104,11 @@ fn main() -> Result<()> {
                 access.save()?;
                 println!("No password now: devices get in by pairing, or by being let in at the computer.");
             } else {
-                let first = read_secret("New password: ")?;
+                let first = os::read_secret("New password: ")?;
                 if first.chars().count() < 8 {
                     anyhow::bail!("a password needs at least 8 characters");
                 }
-                if read_secret("Again: ")? != first {
+                if os::read_secret("Again: ")? != first {
                     anyhow::bail!("the two didn't match; nothing changed");
                 }
                 access.set_password(Some(&first))?;
@@ -174,6 +179,23 @@ fn main() -> Result<()> {
         }
         Some("serve") => {
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
+            // The installed Windows copy has no terminal: its output goes to
+            // a log file, one serving copy runs at a time, and it stops
+            // cleanly when told to (an update, or uninstall).
+            #[cfg(windows)]
+            let _instance = {
+                let installed = win::paths::is_installed_copy();
+                if installed {
+                    service::log_to_file();
+                }
+                let instance = service::single_instance();
+                if installed && instance.is_none() {
+                    println!("Periscope Agent is already running.");
+                    return Ok(());
+                }
+                service::watch_for_quit();
+                instance
+            };
             serve::run(serve::Mode::Service { port }, 15_000_000)?;
         }
         // Being helped, from a help link: nothing installed or kept.
@@ -407,152 +429,3 @@ fn ago(t: u64) -> String {
         _ => format!("{} days ago", s / 86_400),
     }
 }
-
-/// A line typed at the terminal without showing it.
-fn read_secret(prompt: &str) -> Result<String> {
-    use std::io::Write as _;
-    print!("{prompt}");
-    std::io::stdout().flush()?;
-    let fd = libc::STDIN_FILENO;
-    // SAFETY: termios is plain data, filled in by tcgetattr.
-    let mut term: libc::termios = unsafe { std::mem::zeroed() };
-    let tty = unsafe { libc::tcgetattr(fd, &mut term) } == 0;
-    if tty {
-        let mut quiet = term;
-        quiet.c_lflag &= !libc::ECHO;
-        unsafe { libc::tcsetattr(fd, libc::TCSANOW, &quiet) };
-    }
-    let mut line = String::new();
-    let read = std::io::stdin().read_line(&mut line);
-    if tty {
-        unsafe { libc::tcsetattr(fd, libc::TCSANOW, &term) };
-        println!();
-    }
-    read?;
-    Ok(line.trim_end_matches(['\r', '\n']).to_owned())
-}
-
-pub(crate) const UNIT: &str = "periscope-agent.service";
-
-fn home() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-}
-
-fn systemctl(args: &[&str]) -> Result<()> {
-    let status = std::process::Command::new("systemctl").arg("--user").args(args).status()?;
-    anyhow::ensure!(status.success(), "systemctl --user {} failed", args.join(" "));
-    Ok(())
-}
-
-/// Copies this program to ~/.local/bin and runs it as a user service that
-/// starts with the desktop session and comes back if it stops by mistake.
-/// Run again after an update: it replaces the copy and restarts.
-fn install() -> Result<()> {
-    let bin_dir = home().join(".local/bin");
-    let bin = bin_dir.join("periscope-agent");
-    std::fs::create_dir_all(&bin_dir)?;
-    let me = std::env::current_exe()?;
-    if me.canonicalize().ok() != bin.canonicalize().ok() {
-        // Beside it first, then in place: a running copy can be replaced
-        // that way, where writing over it can't.
-        let tmp = bin.with_extension("new");
-        std::fs::copy(&me, &tmp)?;
-        std::fs::rename(&tmp, &bin)?;
-    }
-    let unit_dir = home().join(".config/systemd/user");
-    std::fs::create_dir_all(&unit_dir)?;
-    std::fs::write(
-        unit_dir.join(UNIT),
-        "[Unit]\n\
-         Description=Periscope Agent (remote access to this computer)\n\
-         PartOf=graphical-session.target\n\
-         After=graphical-session.target\n\
-         \n\
-         [Service]\n\
-         ExecStart=%h/.local/bin/periscope-agent serve\n\
-         # AGENT_DEBUG=1 here logs each second's numbers to the journal, always\n\
-         # (Diagnostics in the settings page, or the computer's page on its\n\
-         # server, does it for an hour).\n\
-         EnvironmentFile=-%h/.config/periscope-agent/environment\n\
-         Restart=on-failure\n\
-         RestartSec=3\n\
-         \n\
-         [Install]\n\
-         WantedBy=graphical-session.target\n",
-    )?;
-    systemctl(&["daemon-reload"])?;
-    systemctl(&["enable", UNIT])?;
-    systemctl(&["restart", UNIT])?;
-    launcher()?;
-    println!(
-        "Periscope Agent runs now, and starts with every desktop session.\n\
-         Settings: its tray icon, or http://127.0.0.1:8740/settings\n\
-         Log: journalctl --user -u periscope-agent"
-    );
-    Ok(())
-}
-
-/// Periscope Agent in the app menu, for turning it on again after it's quit
-/// (see [start]). Written on install, and put back by the service whenever
-/// it starts, so a computer that got the agent as an update has it too.
-pub fn launcher() -> Result<()> {
-    crate::tray::install_icons();
-    let apps = home().join(".local/share/applications");
-    std::fs::create_dir_all(&apps)?;
-    let entry = format!(
-        "[Desktop Entry]\n\
-         Type=Application\n\
-         Name=Periscope Agent\n\
-         GenericName=Remote Access\n\
-         Comment=Let this computer be reached with Periscope\n\
-         Exec={} start\n\
-         Icon=periscope-agent\n\
-         Terminal=false\n\
-         Categories=Network;RemoteAccess;\n\
-         Keywords=remote;desktop;periscope;agent;\n\
-         X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1,org_kde_kwin_fake_input\n",
-        home().join(".local/bin/periscope-agent").display()
-    );
-    let path = apps.join("periscope-agent.desktop");
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(entry.as_str()) {
-        std::fs::write(path, entry)?;
-        // KDE reads which of its protocols a program may use (for virtual
-        // displays, see virtual_display.rs) from the app menu, as it's
-        // indexed: indexed again now, rather than whenever it notices.
-        let _ = std::process::Command::new("kbuildsycoca6")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-    }
-    Ok(())
-}
-
-/// Whether it's installed as the user's service ([install]).
-pub fn installed() -> bool {
-    home().join(".config/systemd/user").join(UNIT).exists()
-}
-
-/// On again (the app menu's Periscope Agent): the service started if it's
-/// off, and said so at the computer either way.
-fn start() -> Result<()> {
-    let active = std::process::Command::new("systemctl")
-        .args(["--user", "is-active", "--quiet", UNIT])
-        .status()
-        .is_ok_and(|s| s.success());
-    if !active {
-        systemctl(&["start", UNIT])?;
-    }
-    if let Ok(a) = approve::Approvals::start() {
-        a.tell(
-            "Periscope Agent Is On".into(),
-            if active {
-                "It was on already: this computer can be reached. Its tray icon has its settings.".into()
-            } else {
-                "This computer can be reached again. Its tray icon has its settings.".into()
-            },
-        );
-        std::thread::sleep(Duration::from_millis(400));
-    }
-    Ok(())
-}
-

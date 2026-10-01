@@ -1,0 +1,115 @@
+//! Asking whoever is at the computer, on Windows: a Yes/No box on their
+//! screen (WTSSendMessage, which waits for the answer with a time limit),
+//! on top of whatever they're doing. Nobody answering within a minute is a
+//! no.
+//!
+//! Notices and chat messages are the tray icon's notifications, which a
+//! click opens (the chat, for a message); with no tray (a help session in
+//! its terminal), a box that needn't be answered.
+
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use anyhow::Result;
+use windows::Win32::System::RemoteDesktop::{WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSSendMessageW};
+use windows::Win32::UI::WindowsAndMessaging::{
+    IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_SETFOREGROUND, MB_SYSTEMMODAL, MB_YESNO, MESSAGEBOX_RESULT,
+    MESSAGEBOX_STYLE,
+};
+use windows::core::PCWSTR;
+
+use super::wide;
+
+/// How long a question waits for an answer, in seconds.
+const WAIT: u32 = 60;
+
+enum Question {
+    Ask { title: String, body: String, answer: Sender<bool> },
+    Tell { title: String, body: String, open: Option<String> },
+}
+
+/// Where questions go; each is answered on its own receiver.
+#[derive(Clone)]
+pub struct Approvals {
+    questions: Sender<Question>,
+}
+
+impl Approvals {
+    pub fn start() -> Result<Self> {
+        let (questions, rx) = channel::<Question>();
+        std::thread::Builder::new().name("approvals".into()).spawn(move || {
+            for q in rx {
+                match q {
+                    // Each on its own thread: a question waiting a minute
+                    // for an answer holds nothing else up.
+                    Question::Ask { title, body, answer } => {
+                        std::thread::spawn(move || {
+                            let yes = message(&title, &body, MB_YESNO | MB_ICONQUESTION, WAIT, true) == IDYES;
+                            let _ = answer.send(yes);
+                        });
+                    }
+                    Question::Tell { title, body, open } => {
+                        if !super::tray::notify(&title, &body, open) {
+                            std::thread::spawn(move || {
+                                message(&title, &body, MB_OK | MB_ICONINFORMATION, WAIT, false);
+                            });
+                        }
+                    }
+                }
+            }
+        })?;
+        Ok(Self { questions })
+    }
+
+    /// Asks, with a [code] to check against the other end's: the answer
+    /// arrives on the receiver (false for no answer).
+    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<bool> {
+        let (answer, rx) = channel();
+        let body = match code {
+            Some(code) => format!("Code: {code}\n\n{body}"),
+            None => body,
+        };
+        let _ = self.questions.send(Question::Ask { title, body, answer });
+        rx
+    }
+
+    /// A chat message from [from]: a notification that opens the
+    /// conversation ([open]) when clicked. There's no reply box in a
+    /// Windows notification for a program like this, so replies are typed
+    /// in the conversation.
+    pub fn chat(&self, from: &str, text: &str, _reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
+        let _ = self.questions.send(Question::Tell { title: format!("Message from {from}"), body: text.to_owned(), open });
+    }
+
+    /// Shows a notice at the computer.
+    pub fn tell(&self, title: String, body: String) {
+        let _ = self.questions.send(Question::Tell { title, body, open: None });
+    }
+}
+
+/// A message box in this process's session: the button pressed, or 0 when
+/// it timed out or couldn't be shown (or [wait] is false).
+fn message(title: &str, body: &str, style: MESSAGEBOX_STYLE, timeout: u32, wait: bool) -> MESSAGEBOX_RESULT {
+    let (t, b) = (wide(title), wide(body));
+    let mut response = MESSAGEBOX_RESULT(0);
+    // SAFETY: the strings outlive the call; lengths are in bytes, without
+    // the ending zero.
+    let shown = unsafe {
+        WTSSendMessageW(
+            Some(WTS_CURRENT_SERVER_HANDLE),
+            WTS_CURRENT_SESSION,
+            PCWSTR(t.as_ptr()),
+            ((t.len() - 1) * 2) as u32,
+            PCWSTR(b.as_ptr()),
+            ((b.len() - 1) * 2) as u32,
+            style | MB_SETFOREGROUND | MB_SYSTEMMODAL,
+            timeout,
+            &mut response,
+            wait,
+        )
+    };
+    if let Err(e) = shown {
+        eprintln!("couldn't ask at the computer: {e}");
+        return MESSAGEBOX_RESULT(0);
+    }
+    response
+}

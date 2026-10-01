@@ -169,11 +169,7 @@ impl Tray {
 
 /// Opens [url] in the desktop's browser.
 pub(crate) fn open(url: &str) {
-    let _ = std::process::Command::new("xdg-open")
-        .arg(url)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    crate::os::open_url(url);
 }
 
 /// The tray's icons, drawn in the panel's own color where Plasma recolors

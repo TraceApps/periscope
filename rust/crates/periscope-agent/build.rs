@@ -4,6 +4,10 @@
 
 fn main() {
     println!("cargo:rerun-if-changed=va_wrapper.h");
+    // libva is Linux's; Windows has its own path to the GPU (src/windows/).
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        return;
+    }
     println!("cargo:rustc-link-lib=va");
     let bindings = bindgen::Builder::default()
         .header("va_wrapper.h")

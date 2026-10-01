@@ -49,10 +49,7 @@ pub struct Access {
 pub const ONE_TIME_FOR: Duration = Duration::from_secs(10 * 60);
 
 pub fn dir() -> PathBuf {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
-    base.join("periscope-agent")
+    crate::os::config_dir()
 }
 
 pub fn now() -> u64 {
@@ -64,20 +61,7 @@ pub fn now() -> u64 {
 
 /// Writes a file only this user can read.
 fn write_private(path: &std::path::Path, text: &str) -> Result<()> {
-    use std::io::Write as _;
-    use std::os::unix::fs::OpenOptionsExt as _;
-    std::fs::create_dir_all(dir())?;
-    let tmp = path.with_extension("new");
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&tmp)?;
-    f.write_all(text.as_bytes())?;
-    f.sync_all()?;
-    std::fs::rename(tmp, path)?;
-    Ok(())
+    crate::os::write_private(path, text.as_bytes())
 }
 
 /// This computer's identity, made on first use.

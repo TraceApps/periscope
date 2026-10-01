@@ -8,16 +8,9 @@
 //! password and the rest of its settings stay for next time, unless it's
 //! told to forget them; the server's uninstall always does.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::access;
-
-const UNIT: &str = "periscope-agent.service";
-
-fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_default())
-}
 
 /// Why it's going, for the server's activity log.
 #[derive(Clone, Copy, PartialEq)]
@@ -48,9 +41,6 @@ pub fn uninstall(forget: bool, by: By) -> String {
         left = Some(e.url);
         let _ = std::fs::remove_file(crate::server::path());
     }
-    let _ = std::fs::remove_file(home().join(".local/bin/periscope-agent"));
-    let _ = std::fs::remove_file(home().join(".local/share/applications/periscope-agent.desktop"));
-    crate::tray::remove_icons();
     if forget {
         let _ = std::fs::remove_dir_all(access::dir());
     }
@@ -64,21 +54,6 @@ pub fn uninstall(forget: bool, by: By) -> String {
             access::dir().display()
         ));
     }
-    // Only its own service: systemctl reaches this user's services whatever
-    // HOME says, so a copy running elsewhere (a test's, with a home of its
-    // own) never stops the one installed here.
-    let unit = home().join(".config/systemd/user").join(UNIT);
-    if unit.exists() {
-        let systemctl = |args: &[&str]| {
-            let _ = std::process::Command::new("systemctl").arg("--user").args(args).status();
-        };
-        systemctl(&["disable", UNIT]);
-        let _ = std::fs::remove_file(&unit);
-        systemctl(&["daemon-reload"]);
-        println!("{said}");
-        systemctl(&["stop", UNIT]);
-    } else {
-        println!("{said}");
-    }
+    crate::service::remove(&said);
     said
 }

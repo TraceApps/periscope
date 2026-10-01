@@ -67,8 +67,8 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
     // installer), before it says what it can do: the entry is what lets it
     // make virtual displays.
     if matches!(mode, Mode::Service { .. })
-        && crate::installed()
-        && let Err(e) = crate::launcher()
+        && crate::service::installed()
+        && let Err(e) = crate::service::launcher()
     {
         eprintln!("no app menu entry: {e:#}");
     }
@@ -719,7 +719,10 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     );
                     let buffered = if q.game { 1 } else { 2 };
                     match Encoder::fitting_buffered(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered) {
-                        Ok(e) => encoder = Some((e, f.width, f.height, q)),
+                        Ok(e) => {
+                            eprintln!("encoder: {}", e.name());
+                            encoder = Some((e, f.width, f.height, q));
+                        }
                         Err(e) => {
                             eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
                             continue;

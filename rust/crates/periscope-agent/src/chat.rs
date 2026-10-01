@@ -112,18 +112,9 @@ fn clean(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.chars().take(MOST).collect())
 }
 
-/// Who's at the computer, as the viewer sees them: the account's full name
-/// ("Jodie Rivera"), or its username.
+/// Who's at the computer, as the viewer sees them.
 pub fn local_name() -> String {
-    // SAFETY: getpwuid's answer is read before anything else could change it.
-    let full = unsafe {
-        let pw = libc::getpwuid(libc::getuid());
-        (!pw.is_null() && !(*pw).pw_gecos.is_null())
-            .then(|| std::ffi::CStr::from_ptr((*pw).pw_gecos).to_string_lossy().into_owned())
-    };
-    full.and_then(|g| g.split(',').next().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned))
-        .or_else(|| std::env::var("USER").ok())
-        .unwrap_or_else(|| "Someone".to_owned())
+    crate::os::local_name()
 }
 
 #[cfg(test)]

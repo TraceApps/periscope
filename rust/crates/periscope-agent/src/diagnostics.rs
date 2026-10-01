@@ -52,17 +52,13 @@ pub fn set(minutes: u64) {
 /// [MOST] bytes. A help session's agent isn't a service, and has none kept.
 pub fn logs() -> String {
     const MOST: usize = 2 << 20;
-    let out = std::process::Command::new("journalctl")
-        .args(["--user", "-u", crate::UNIT, "--no-pager", "-o", "short-iso", "--since", "-24h", "-n", "20000"])
-        .output();
-    match out {
-        Ok(o) if o.status.success() && !o.stdout.is_empty() => {
-            let text = String::from_utf8_lossy(&o.stdout);
+    match crate::service::logs() {
+        Some(text) => {
             // The newest, when there's more than fits.
             let start = text.len().saturating_sub(MOST);
             let start = (start..text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(text.len());
             text[start..].to_owned()
         }
-        _ => "No log is kept for this agent (it isn't running as the user's service).\n".to_owned(),
+        None => "No log is kept for this agent (it isn't running as a service).\n".to_owned(),
     }
 }

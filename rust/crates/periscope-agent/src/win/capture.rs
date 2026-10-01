@@ -1,0 +1,511 @@
+//! Screen capture on Windows: DXGI's desktop duplication, one thread per
+//! monitor, each frame copied out of the graphics card as the screen
+//! changes. Nothing is asked: Windows lets a program see its own session.
+//!
+//! The pointer comes beside the picture, not in it, as on Linux: its shape
+//! when it changes and where it is, from whichever monitor it's on.
+//!
+//! Windows ends a duplication when something takes the screen for a moment
+//! (a UAC prompt, the lock screen, a full-screen game changing mode); it's
+//! started again when the desktop is back.
+
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, Result, bail};
+use periscope_stream::wire::CursorShape;
+use windows::Win32::Foundation::HMODULE;
+use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
+use windows::Win32::Graphics::Direct3D11::{
+    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+};
+use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_MODE_ROTATION, DXGI_SAMPLE_DESC};
+use windows::Win32::Graphics::Dxgi::{
+    CreateDXGIFactory1, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, DXGI_OUTDUPL_POINTER_SHAPE_INFO, IDXGIAdapter,
+    IDXGIAdapter1, IDXGIFactory1, IDXGIOutput, IDXGIOutput1, IDXGIOutputDuplication, IDXGIResource,
+};
+use windows::core::Interface as _;
+
+use crate::capture::{Capture, CursorSlot, Frame, Latest, Monitor, View};
+
+/// One monitor as Windows lists it.
+struct Output {
+    adapter: IDXGIAdapter1,
+    output: IDXGIOutput,
+    name: String,
+    rect: (i32, i32, i32, i32),
+}
+
+// The DXGI objects are free-threaded.
+unsafe impl Send for Output {}
+
+/// Every monitor showing part of the desktop, left to right then top to
+/// bottom (Monitor 1 is the leftmost, as on Linux).
+fn outputs() -> Result<Vec<Output>> {
+    let mut list = Vec::new();
+    // SAFETY: DXGI enumeration, which ends with an error past the last.
+    unsafe {
+        let factory: IDXGIFactory1 = CreateDXGIFactory1().context("no DXGI")?;
+        let mut a = 0;
+        while let Ok(adapter) = factory.EnumAdapters1(a) {
+            a += 1;
+            let mut o = 0;
+            while let Ok(output) = adapter.EnumOutputs(o) {
+                o += 1;
+                let Ok(desc) = output.GetDesc() else { continue };
+                if !desc.AttachedToDesktop.as_bool() {
+                    continue;
+                }
+                let r = desc.DesktopCoordinates;
+                list.push(Output {
+                    adapter: adapter.clone(),
+                    output,
+                    name: super::from_wide(&desc.DeviceName),
+                    rect: (r.left, r.top, r.right - r.left, r.bottom - r.top),
+                });
+            }
+        }
+    }
+    if list.is_empty() {
+        bail!("no monitor is showing the desktop");
+    }
+    list.sort_by_key(|o| (o.rect.0, o.rect.1));
+    Ok(list)
+}
+
+/// The pointer as every monitor's thread sees it: which monitors it's
+/// showing on (none: hidden, as a game hides it) and its last shape, so
+/// moving between monitors neither hides it nor loses its shape.
+#[derive(Default)]
+struct Pointer {
+    visible_on: Mutex<HashSet<u32>>,
+    shape: Mutex<Option<CursorShape>>,
+    shown: Mutex<Option<bool>>,
+}
+
+impl Pointer {
+    fn visible(&self, node: u32, visible: bool, cursor: &CursorSlot) {
+        let any = {
+            let mut on = self.visible_on.lock().unwrap();
+            if visible {
+                on.insert(node);
+            } else {
+                on.remove(&node);
+            }
+            !on.is_empty()
+        };
+        let mut shown = self.shown.lock().unwrap();
+        if *shown != Some(any) {
+            *shown = Some(any);
+            cursor.set_cursor(if any { self.shape.lock().unwrap().clone() } else { None });
+        }
+    }
+
+    fn shape(&self, shape: CursorShape, cursor: &CursorSlot) {
+        *self.shape.lock().unwrap() = Some(shape.clone());
+        if *self.shown.lock().unwrap() != Some(false) {
+            cursor.set_cursor(Some(shape));
+        }
+    }
+}
+
+/// The screen with control of it: frames, plus a sender for the viewer's
+/// pointer and keyboard.
+pub fn start_remote() -> Result<Capture> {
+    let mut cap = start()?;
+    cap.input = Some(super::input::start(cap.monitors.clone(), cap.view.clone(), cap.virtual_display.clone(), cap.alive.clone()));
+    Ok(cap)
+}
+
+/// The screen, watched: each monitor's frames in its [Monitor::latest].
+pub fn start() -> Result<Capture> {
+    let list = outputs()?;
+    let alive = Arc::new(AtomicBool::new(true));
+    let cursor = Arc::new(CursorSlot::default());
+    let pointer = Arc::new(Pointer::default());
+    let mut monitors = Vec::new();
+    for (i, o) in list.into_iter().enumerate() {
+        let node = i as u32;
+        let (x, y, w, h) = o.rect;
+        eprintln!("monitor {}: {w}x{h} at {x},{y} ({})", i + 1, o.name);
+        let latest = Arc::new(Latest::default());
+        monitors.push(Monitor { node, x, y, width: w as u32, height: h as u32, latest: latest.clone() });
+        let (alive, cursor, pointer) = (alive.clone(), cursor.clone(), pointer.clone());
+        std::thread::Builder::new().name(format!("capture {}", i + 1)).spawn(move || {
+            duplicate(o, node, (w as u32, h as u32), latest, cursor, pointer, alive);
+        })?;
+    }
+    Ok(Capture {
+        monitors: Arc::new(monitors),
+        cursor,
+        view: Arc::new(Mutex::new(View::All)),
+        input: None,
+        virtual_display: Arc::default(),
+        alive: alive.clone(),
+        _session: Box::new(Stopper(alive)),
+    })
+}
+
+/// Stops the monitors' threads when the capture is let go.
+struct Stopper(Arc<AtomicBool>);
+
+impl Drop for Stopper {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+}
+
+/// One monitor's frames, until the capture is let go or the monitor
+/// changes (its size, or it's unplugged: the capture ends, and the
+/// streaming loop takes the screen again with the new layout).
+fn duplicate(
+    o: Output,
+    node: u32,
+    size: (u32, u32),
+    latest: Arc<Latest>,
+    cursor: Arc<CursorSlot>,
+    pointer: Arc<Pointer>,
+    alive: Arc<AtomicBool>,
+) {
+    let mut said = String::new();
+    while alive.load(Ordering::Relaxed) {
+        match Duplication::new(&o) {
+            Ok(mut d) => {
+                said.clear();
+                if d.size != size {
+                    eprintln!("{} is {}x{} now: taking the screen again", o.name, d.size.0, d.size.1);
+                    alive.store(false, Ordering::Relaxed);
+                    return;
+                }
+                latest.rate.store(d.rate, Ordering::Relaxed);
+                if let Err(e) = d.run(node, o.rect, &latest, &cursor, &pointer, &alive) {
+                    // The desktop was taken for a moment (a UAC prompt,
+                    // the lock screen) or the mode changed: started again.
+                    if crate::diagnostics::on() {
+                        eprintln!("{}: {e}", o.name);
+                    }
+                }
+            }
+            Err(e) => {
+                let e = format!("{e:#}");
+                if e != said {
+                    eprintln!("can't watch {}: {e}", o.name);
+                    said = e;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+        }
+    }
+    pointer.visible(node, false, &cursor);
+}
+
+struct Duplication {
+    device: ID3D11Device,
+    context: ID3D11DeviceContext,
+    dup: IDXGIOutputDuplication,
+    staging: Option<ID3D11Texture2D>,
+    /// The monitor's size as the desktop has it (turned, for a monitor on
+    /// its side).
+    size: (u32, u32),
+    rotation: DXGI_MODE_ROTATION,
+    rate: u32,
+    shape_buf: Vec<u8>,
+    /// Whether a frame has been handed on yet (the first is always copied,
+    /// even on a still screen that reports no new present).
+    delivered: bool,
+}
+
+impl Duplication {
+    fn new(o: &Output) -> Result<Self> {
+        // SAFETY: a device on the monitor's own graphics card, and its
+        // output duplicated for it.
+        unsafe {
+            let adapter: IDXGIAdapter = o.adapter.cast()?;
+            let mut device = None;
+            let mut context = None;
+            D3D11CreateDevice(
+                &adapter,
+                D3D_DRIVER_TYPE_UNKNOWN,
+                HMODULE::default(),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                None,
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                Some(&mut context),
+            )
+            .context("no Direct3D device")?;
+            let (device, context) = (device.context("no device")?, context.context("no context")?);
+            let output1: IDXGIOutput1 = o.output.cast()?;
+            let dup = output1.DuplicateOutput(&device).context("the screen can't be watched")?;
+            let desc = dup.GetDesc();
+            let (w, h) = (desc.ModeDesc.Width, desc.ModeDesc.Height);
+            let rotation = desc.Rotation;
+            // DXGI's rotations: 2 and 4 are a quarter turn either way.
+            let size = if rotation.0 == 2 || rotation.0 == 4 { (h, w) } else { (w, h) };
+            let r = desc.ModeDesc.RefreshRate;
+            let rate = if r.Denominator > 0 { (r.Numerator + r.Denominator / 2) / r.Denominator } else { 60 };
+            Ok(Self { device, context, dup, staging: None, size, rotation, rate, shape_buf: Vec::new(), delivered: false })
+        }
+    }
+
+    fn run(&mut self, node: u32, rect: (i32, i32, i32, i32), latest: &Latest, cursor: &CursorSlot, pointer: &Pointer, alive: &AtomicBool) -> Result<()> {
+        let mut last_frame = Instant::now();
+        while alive.load(Ordering::Relaxed) {
+            let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+            let mut resource: Option<IDXGIResource> = None;
+            // SAFETY: each frame acquired is released before the next.
+            match unsafe { self.dup.AcquireNextFrame(100, &mut info, &mut resource) } {
+                Ok(()) => {}
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {
+                    // Desktop duplication gives a frame only as the screen
+                    // changes, so a still screen (and the first frame on
+                    // one) yields nothing. Until it does, the current screen
+                    // is grabbed the plain way (GDI), so the viewer always
+                    // sees it. Once frames flow, that fast path takes over.
+                    if !self.delivered || last_frame.elapsed() > Duration::from_millis(500) {
+                        if let Some(frame) = gdi_grab(rect) {
+                            latest.put(frame);
+                            self.delivered = true;
+                            last_frame = Instant::now();
+                        }
+                    }
+                    continue;
+                }
+                Err(e) => return Err(e.into()),
+            }
+            let captured = Instant::now();
+            let result = self.frame(node, &info, resource, captured, latest, cursor, pointer);
+            // SAFETY: the frame acquired above.
+            unsafe {
+                let _ = self.dup.ReleaseFrame();
+            }
+            if result.is_ok() {
+                last_frame = Instant::now();
+            }
+            result?;
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn frame(
+        &mut self,
+        node: u32,
+        info: &DXGI_OUTDUPL_FRAME_INFO,
+        resource: Option<IDXGIResource>,
+        captured: Instant,
+        latest: &Latest,
+        cursor: &CursorSlot,
+        pointer: &Pointer,
+    ) -> Result<()> {
+        // The pointer: where, whether it shows, and its shape when new.
+        if info.LastMouseUpdateTime != 0 {
+            let visible = info.PointerPosition.Visible.as_bool();
+            pointer.visible(node, visible, cursor);
+            if visible {
+                let p = info.PointerPosition.Position;
+                let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+                cursor.set_place(node, f64::from(p.x).clamp(0.0, w) / w, f64::from(p.y).clamp(0.0, h) / h);
+                *cursor.at.lock().unwrap() = Some((node, p.x, p.y));
+            }
+        }
+        if info.PointerShapeBufferSize > 0
+            && let Some(shape) = self.pointer_shape(info.PointerShapeBufferSize)
+        {
+            pointer.shape(shape, cursor);
+        }
+        if info.LastPresentTime == 0 && self.delivered {
+            latest.count_cursor_only();
+            return Ok(());
+        }
+        let Some(resource) = resource else { return Ok(()) };
+        let texture: ID3D11Texture2D = resource.cast()?;
+        // SAFETY: the frame's texture copied to one the CPU can read, which
+        // is mapped while its rows are copied out.
+        unsafe {
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            texture.GetDesc(&mut desc);
+            if self.staging.is_none() {
+                let staging_desc = D3D11_TEXTURE2D_DESC {
+                    Width: desc.Width,
+                    Height: desc.Height,
+                    MipLevels: 1,
+                    ArraySize: 1,
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    Usage: D3D11_USAGE_STAGING,
+                    BindFlags: 0,
+                    CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                    MiscFlags: 0,
+                };
+                let mut staging = None;
+                self.device.CreateTexture2D(&staging_desc, None, Some(&mut staging))?;
+                self.staging = staging;
+            }
+            let staging = self.staging.as_ref().context("no staging texture")?;
+            self.context.CopyResource(staging, &texture);
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            self.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
+            let (tw, th) = (desc.Width as usize, desc.Height as usize);
+            let pitch = mapped.RowPitch as usize;
+            let src = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * th);
+            let (w, h) = (self.size.0 as usize, self.size.1 as usize);
+            let mut data = vec![0u8; w * h * 4];
+            match self.rotation.0 {
+                // Identity (1) or unspecified: rows as they are.
+                0 | 1 => {
+                    for y in 0..th.min(h) {
+                        data[y * w * 4..y * w * 4 + tw.min(w) * 4].copy_from_slice(&src[y * pitch..y * pitch + tw.min(w) * 4]);
+                    }
+                }
+                // Turned: each pixel to its place on the upright picture.
+                r => {
+                    for sy in 0..th {
+                        for sx in 0..tw {
+                            let (dx, dy) = match r {
+                                2 => (h.saturating_sub(1 + sy).min(w - 1), sx.min(h - 1)),
+                                3 => (w.saturating_sub(1 + sx), h.saturating_sub(1 + sy)),
+                                _ => (sy.min(w - 1), w.saturating_sub(1 + sx).min(h - 1)),
+                            };
+                            let (s, d) = (sy * pitch + sx * 4, (dy * w + dx) * 4);
+                            if d + 4 <= data.len() {
+                                data[d..d + 4].copy_from_slice(&src[s..s + 4]);
+                            }
+                        }
+                    }
+                }
+            }
+            self.context.Unmap(staging, 0);
+            latest.put(Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured, gpu: None });
+            self.delivered = true;
+        }
+        Ok(())
+    }
+
+    /// The pointer's new shape, as straight RGBA.
+    fn pointer_shape(&mut self, size: u32) -> Option<CursorShape> {
+        self.shape_buf.resize(size as usize, 0);
+        let mut needed = 0u32;
+        let mut info = DXGI_OUTDUPL_POINTER_SHAPE_INFO::default();
+        // SAFETY: the buffer is the size the frame said.
+        unsafe {
+            self.dup
+                .GetFramePointerShape(size, self.shape_buf.as_mut_ptr().cast(), &mut needed, &mut info)
+                .ok()?;
+        }
+        shape_rgba(&self.shape_buf, &info)
+    }
+}
+
+/// A pointer shape as DXGI gives it (monochrome, color, or masked color)
+/// as straight RGBA. What Windows draws by inverting the screen under it
+/// (the text cursor) is drawn black, edged in white, so it shows on any
+/// background.
+fn shape_rgba(buf: &[u8], info: &DXGI_OUTDUPL_POINTER_SHAPE_INFO) -> Option<CursorShape> {
+    let (w, pitch) = (info.Width as usize, info.Pitch as usize);
+    let mut h = info.Height as usize;
+    let mut rgba = Vec::new();
+    match info.Type {
+        // Monochrome: an AND mask, then an XOR mask, one bit a pixel.
+        1 => {
+            h /= 2;
+            let bit = |row: usize, x: usize| buf.get(row * pitch + x / 8).is_some_and(|b| b & (0x80 >> (x % 8)) != 0);
+            for y in 0..h {
+                for x in 0..w {
+                    let (and, xor) = (bit(y, x), bit(y + h, x));
+                    rgba.extend_from_slice(match (and, xor) {
+                        (false, false) => &[0, 0, 0, 255],
+                        (false, true) => &[255, 255, 255, 255],
+                        (true, false) => &[0, 0, 0, 0],
+                        (true, true) => &[0, 0, 0, 255],
+                    });
+                }
+            }
+        }
+        // Color: BGRA with straight alpha.
+        2 => {
+            for y in 0..h {
+                for x in 0..w {
+                    let p = buf.get(y * pitch + x * 4..y * pitch + x * 4 + 4)?;
+                    rgba.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
+                }
+            }
+        }
+        // Masked color: alpha 0 is the color, 255 is "invert the screen".
+        4 => {
+            for y in 0..h {
+                for x in 0..w {
+                    let p = buf.get(y * pitch + x * 4..y * pitch + x * 4 + 4)?;
+                    if p[3] == 0 {
+                        rgba.extend_from_slice(&[p[2], p[1], p[0], 255]);
+                    } else if p[0] | p[1] | p[2] == 0 {
+                        rgba.extend_from_slice(&[0, 0, 0, 0]);
+                    } else {
+                        rgba.extend_from_slice(&[0, 0, 0, 255]);
+                    }
+                }
+            }
+        }
+        _ => return None,
+    }
+    if w == 0 || h == 0 {
+        return None;
+    }
+    Some(CursorShape {
+        width: w as u16,
+        height: h as u16,
+        hot_x: (info.HotSpot.x.max(0) as usize).min(w - 1) as u16,
+        hot_y: (info.HotSpot.y.max(0) as usize).min(h - 1) as u16,
+        rgba,
+    })
+}
+
+/// The current screen of the monitor at [rect] (its desktop coordinates),
+/// grabbed with GDI: slower than desktop duplication and without the
+/// hardware cursor, used only while duplication is idle so a still screen
+/// still reaches the viewer.
+fn gdi_grab(rect: (i32, i32, i32, i32)) -> Option<Frame> {
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
+        DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SRCCOPY, SelectObject,
+    };
+    use windows::Win32::Foundation::HWND;
+    let (x, y, w, h) = rect;
+    let (w, h) = (w.max(1) as usize, h.max(1) as usize);
+    // SAFETY: GDI objects made and freed here; the buffer is sized w*h*4.
+    unsafe {
+        let screen = GetDC(Some(HWND::default()));
+        if screen.is_invalid() {
+            return None;
+        }
+        let mem = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, w as i32, h as i32);
+        let old = SelectObject(mem, bitmap.into());
+        let copied = BitBlt(mem, 0, 0, w as i32, h as i32, Some(screen), x, y, SRCCOPY | CAPTUREBLT).is_ok();
+        let mut data = vec![0u8; w * h * 4];
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w as i32,
+                // Negative: top-down, so rows are in order.
+                biHeight: -(h as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let got = copied
+            && GetDIBits(mem, bitmap, 0, h as u32, Some(data.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS) != 0;
+        SelectObject(mem, old);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(mem);
+        ReleaseDC(Some(HWND::default()), screen);
+        got.then(|| Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured: Instant::now(), gpu: None })
+    }
+}

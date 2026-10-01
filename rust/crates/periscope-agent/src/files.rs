@@ -358,32 +358,7 @@ fn said(e: &std::io::Error) -> String {
     }
 }
 
-pub fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
-}
-
-/// The Downloads folder, as the desktop names it (XDG_DOWNLOAD_DIR in
-/// user-dirs.dirs); the home folder when there's none.
-pub fn downloads() -> PathBuf {
-    let home = home();
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".config"));
-    let named = std::fs::read_to_string(config.join("user-dirs.dirs")).ok().and_then(|s| {
-        s.lines().find_map(|l| {
-            let v = l.trim().strip_prefix("XDG_DOWNLOAD_DIR=")?.trim_matches('"');
-            Some(match v.strip_prefix("$HOME") {
-                Some(rest) => home.join(rest.trim_start_matches('/')),
-                None => PathBuf::from(v),
-            })
-        })
-    });
-    [named, Some(home.join("Downloads"))]
-        .into_iter()
-        .flatten()
-        .find(|p| p.is_dir())
-        .unwrap_or(home)
-}
+pub use crate::os::{downloads, home};
 
 fn list(path: &str) -> Result<Value, String> {
     let mut entries = Vec::new();
@@ -467,10 +442,7 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool) {
 /// A new folder for files sent to paste, in the agent's cache; ones from
 /// more than a day ago go (they're pasted long since).
 fn temp_folder() -> Result<PathBuf, String> {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".cache"))
-        .join("periscope-agent/sent");
+    let base = crate::os::cache_dir().join("sent");
     if let Ok(old) = std::fs::read_dir(&base) {
         for e in old.flatten() {
             let stale = e

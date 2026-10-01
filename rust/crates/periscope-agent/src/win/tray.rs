@@ -1,0 +1,373 @@
+//! The tray icon on Windows: who's connected, the chat, the settings, a
+//! one-time code, uninstalling and quitting, as on Linux; and the agent's
+//! notifications, as the icon's (see approve.rs). A click on one opens what
+//! it's about.
+//!
+//! It runs in the agent itself, in the signed-in person's session.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::{CreateBitmap, DeleteObject};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
+    NIN_BALLOONUSERCLICK, NIN_SELECT, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW,
+};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::PCWSTR;
+
+use super::wide;
+use crate::access::{Access, ONE_TIME_FOR};
+use crate::approve::Approvals;
+use crate::settings::Status;
+
+const WM_TRAY: u32 = WM_APP + 1;
+const WM_NOTE: u32 = WM_APP + 2;
+const TIMER: usize = 1;
+
+const ID_CHAT: usize = 10;
+const ID_SETTINGS: usize = 11;
+const ID_CODE: usize = 12;
+const ID_UNINSTALL: usize = 13;
+const ID_QUIT: usize = 14;
+
+/// The icons, as on Linux (icons/pixmaps, ARGB): idle and someone's
+/// connected, at the size Windows scales best from.
+const IDLE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-64.argb");
+const ACTIVE: &[u8] = include_bytes!("../../icons/pixmaps/periscope-agent-active-64.argb");
+const SIZE: i32 = 64;
+
+struct Note {
+    title: String,
+    body: String,
+    open: Option<String>,
+}
+
+struct Shared {
+    status: Arc<Mutex<Status>>,
+    url: String,
+    approvals: Option<Approvals>,
+    shown: Mutex<Option<Status>>,
+    notes: Mutex<VecDeque<Note>>,
+    /// What the last notification opens when clicked.
+    last_open: Mutex<Option<String>>,
+    hwnd: Mutex<isize>,
+    icons: (isize, isize),
+}
+
+static TRAY: OnceLock<Shared> = OnceLock::new();
+
+/// Opens [url] in the browser of whoever is at the computer.
+pub(crate) fn open(url: &str) {
+    crate::os::open_url(url);
+}
+
+/// The Linux tray puts icon files in place for the desktop; Windows' is
+/// drawn from the program's own pixels, so these do nothing (kept so the
+/// shared code calls the same names).
+#[allow(dead_code)]
+pub fn install_icons() {}
+
+#[allow(dead_code)]
+pub fn remove_icons() {}
+
+/// Shows a notification from the tray icon; false when there's no icon to
+/// show it from.
+pub fn notify(title: &str, body: &str, open: Option<String>) -> bool {
+    let Some(tray) = TRAY.get() else { return false };
+    let hwnd = *tray.hwnd.lock().unwrap();
+    if hwnd == 0 {
+        return false;
+    }
+    tray.notes.lock().unwrap().push_back(Note { title: title.to_owned(), body: body.to_owned(), open });
+    // SAFETY: a message to the tray's own window.
+    unsafe {
+        let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_NOTE, WPARAM(0), LPARAM(0));
+    }
+    true
+}
+
+/// Starts the tray icon, following [status] as it changes.
+pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approvals>) {
+    let icons = (icon(IDLE), icon(ACTIVE));
+    if TRAY
+        .set(Shared {
+            status,
+            url,
+            approvals,
+            shown: Mutex::new(None),
+            notes: Mutex::default(),
+            last_open: Mutex::default(),
+            hwnd: Mutex::new(0),
+            icons,
+        })
+        .is_err()
+    {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("tray".into()).spawn(|| {
+        if let Err(e) = run() {
+            eprintln!("no tray icon: {e}");
+        }
+    });
+}
+
+fn run() -> windows::core::Result<()> {
+    let tray = TRAY.get().expect("set before the thread starts");
+    // SAFETY: a window of this thread's, and its message loop.
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let class = wide("PeriscopeAgentTray");
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(proc),
+            hInstance: instance.into(),
+            lpszClassName: PCWSTR(class.as_ptr()),
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+        let hwnd = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            PCWSTR(class.as_ptr()),
+            PCWSTR(class.as_ptr()),
+            WINDOW_STYLE(0),
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        let created = RegisterWindowMessageW(PCWSTR(wide("TaskbarCreated").as_ptr()));
+        *tray.hwnd.lock().unwrap() = hwnd.0 as isize;
+        add(hwnd);
+        SetTimer(Some(hwnd), TIMER, 500, None);
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            if msg.message == created {
+                // Explorer started again (it crashed, or was restarted):
+                // the icon goes back.
+                add(hwnd);
+                continue;
+            }
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    Ok(())
+}
+
+fn data(hwnd: HWND) -> NOTIFYICONDATAW {
+    NOTIFYICONDATAW {
+        cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: 1,
+        ..Default::default()
+    }
+}
+
+fn copy(dst: &mut [u16], s: &str) {
+    let w: Vec<u16> = s.encode_utf16().take(dst.len() - 1).collect();
+    dst[..w.len()].copy_from_slice(&w);
+    dst[w.len()] = 0;
+}
+
+/// The icon in the tray, as things are.
+fn add(hwnd: HWND) {
+    let tray = TRAY.get().unwrap();
+    let status = tray.status.lock().unwrap().clone();
+    let mut d = data(hwnd);
+    d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    d.uCallbackMessage = WM_TRAY;
+    d.hIcon = HICON(if status.viewer.is_some() { tray.icons.1 } else { tray.icons.0 } as *mut _);
+    copy(&mut d.szTip, &tip(&status));
+    // SAFETY: the data describes this window's icon.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_ADD, &d);
+        d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
+        let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
+    }
+    *tray.shown.lock().unwrap() = Some(status);
+}
+
+fn tip(status: &Status) -> String {
+    format!("Periscope Agent: {}", line(status))
+}
+
+fn line(status: &Status) -> String {
+    match &status.viewer {
+        Some(name) => format!("{name} is connected"),
+        None => "Nobody is connected".into(),
+    }
+}
+
+/// The icon and its tip brought up to date, when things changed.
+fn refresh(hwnd: HWND) {
+    let tray = TRAY.get().unwrap();
+    let now = tray.status.lock().unwrap().clone();
+    let mut shown = tray.shown.lock().unwrap();
+    if shown.as_ref() == Some(&now) {
+        return;
+    }
+    let mut d = data(hwnd);
+    d.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    d.hIcon = HICON(if now.viewer.is_some() { tray.icons.1 } else { tray.icons.0 } as *mut _);
+    copy(&mut d.szTip, &tip(&now));
+    // SAFETY: as in add.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
+    }
+    *shown = Some(now);
+}
+
+/// The next waiting notification shown.
+fn show_note(hwnd: HWND) {
+    let tray = TRAY.get().unwrap();
+    let Some(note) = tray.notes.lock().unwrap().pop_front() else { return };
+    let mut d = data(hwnd);
+    d.uFlags = NIF_INFO;
+    copy(&mut d.szInfoTitle, &note.title);
+    copy(&mut d.szInfo, &note.body);
+    d.dwInfoFlags = NIIF_INFO;
+    *tray.last_open.lock().unwrap() = note.open;
+    // SAFETY: as in add.
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &d);
+    }
+}
+
+fn menu(hwnd: HWND) {
+    let tray = TRAY.get().unwrap();
+    let status = tray.status.lock().unwrap().clone();
+    // SAFETY: a menu made, shown and destroyed here.
+    unsafe {
+        let Ok(m) = CreatePopupMenu() else { return };
+        let item = |flags: MENU_ITEM_FLAGS, id: usize, text: &str| {
+            let w = wide(text);
+            let _ = AppendMenuW(m, flags, id, PCWSTR(w.as_ptr()));
+        };
+        item(MF_STRING | MF_GRAYED, 0, &line(&status));
+        let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+        if status.viewer.is_some() {
+            item(MF_STRING, ID_CHAT, "Chat…");
+        }
+        item(MF_STRING, ID_SETTINGS, "Settings…");
+        item(MF_STRING, ID_CODE, "One-Time Code…");
+        item(MF_STRING, ID_UNINSTALL, "Uninstall…");
+        let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
+        item(MF_STRING, ID_QUIT, "Quit");
+        let mut at = POINT::default();
+        let _ = GetCursorPos(&mut at);
+        // So the menu closes when clicked away from.
+        let _ = SetForegroundWindow(hwnd);
+        let chosen = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, None, hwnd, None);
+        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = DestroyMenu(m);
+        command(chosen.0 as usize);
+    }
+}
+
+fn command(id: usize) {
+    let tray = TRAY.get().unwrap();
+    match id {
+        ID_CHAT => open(&format!("{}#chat", tray.url)),
+        ID_SETTINGS => open(&tray.url),
+        ID_UNINSTALL => open(&format!("{}#uninstall", tray.url)),
+        ID_CODE => {
+            let mut access = Access::load();
+            let code = access.new_one_time();
+            if access.save().is_ok()
+                && let Some(a) = &tray.approvals
+            {
+                a.tell(
+                    format!("One-Time Code: {code}"),
+                    format!(
+                        "It lets one connection in, within {} minutes. Read it to whoever is connecting.",
+                        ONE_TIME_FOR.as_secs() / 60
+                    ),
+                );
+            }
+        }
+        ID_QUIT => {
+            if let Some(a) = &tray.approvals {
+                a.tell(
+                    "Periscope Agent Is Off".into(),
+                    "Nobody can connect to this computer until it's on again. Start Periscope Agent from the Start \
+                     menu, or it starts when you next sign in."
+                        .into(),
+                );
+                std::thread::sleep(Duration::from_millis(600));
+            }
+            remove();
+            std::process::exit(0)
+        }
+        _ => {}
+    }
+}
+
+/// The icon taken out of the tray (quitting).
+fn remove() {
+    let Some(tray) = TRAY.get() else { return };
+    let hwnd = *tray.hwnd.lock().unwrap();
+    if hwnd != 0 {
+        let d = data(HWND(hwnd as *mut _));
+        // SAFETY: as in add.
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &d);
+        }
+    }
+}
+
+unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match msg {
+        WM_TRAY => {
+            // With version 4, the event is the low word.
+            let event = (lparam.0 & 0xffff) as u32;
+            if event == WM_CONTEXTMENU || event == WM_RBUTTONUP {
+                menu(hwnd);
+            } else if event == NIN_SELECT || event == WM_LBUTTONUP {
+                if let Some(t) = TRAY.get() {
+                    open(&t.url);
+                }
+            } else if event == NIN_BALLOONUSERCLICK
+                && let Some(t) = TRAY.get()
+                && let Some(url) = t.last_open.lock().unwrap().take()
+            {
+                open(&url);
+            }
+            LRESULT(0)
+        }
+        WM_NOTE => {
+            show_note(hwnd);
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            refresh(hwnd);
+            LRESULT(0)
+        }
+        // SAFETY: the default handling of everything else.
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+/// An icon from ARGB pixels (as Linux's tray takes them).
+fn icon(argb: &[u8]) -> isize {
+    // Windows wants BGRA, a byte at a time.
+    let bgra: Vec<u8> = argb.chunks_exact(4).flat_map(|p| [p[3], p[2], p[1], p[0]]).collect();
+    let mask = vec![0u8; (SIZE * SIZE / 8) as usize];
+    // SAFETY: bitmaps made from buffers of the right size, turned into an
+    // icon (which copies them), then deleted.
+    unsafe {
+        let color = CreateBitmap(SIZE, SIZE, 1, 32, Some(bgra.as_ptr().cast()));
+        let mono = CreateBitmap(SIZE, SIZE, 1, 1, Some(mask.as_ptr().cast()));
+        let info = ICONINFO { fIcon: true.into(), xHotspot: 0, yHotspot: 0, hbmMask: mono, hbmColor: color };
+        let made = CreateIconIndirect(&info).map(|i| i.0 as isize).unwrap_or(0);
+        let _ = DeleteObject(color.into());
+        let _ = DeleteObject(mono.into());
+        made
+    }
+}

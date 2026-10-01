@@ -17,26 +17,15 @@ anyhow.workspace = true
 periscope-stream = { path = "../periscope-stream" }
 ffmpeg-next = { version = "9", default-features = false, features = ["codec", "format", "software-scaling"] }
 str0m = { version = "0.24", default-features = false, features = ["rust-crypto"] }
-ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast", "remote_desktop"] }
-pipewire = { version = "0.10", features = ["v0_3_65"] }
 # The computer's sound, for the viewer (src/audio.rs). libopus is built from
 # source, as for RDP sound.
 opus2 = { version = "0.4", features = ["bundled"] }
-# The clipboard, through Wayland's data-control protocol (src/clipboard.rs).
-wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
-wayland-protocols-plasma = { version = "0.3", features = ["client"] }
-libc = "0.2"
 # Who may connect (src/access.rs): paired devices, a hashed password.
 argon2 = "0.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 subtle = "2"
 getrandom = "0.2"
-# Asking at the computer (src/approve.rs), with the notifications service.
-zbus = { version = "5", default-features = false, features = ["tokio"] }
-# The tray icon (src/tray.rs), for KDE and the other freedesktop desktops.
-ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 # Periscope Server (src/server.rs): joining with an install link, and the
 # connection kept open to it.
 ureq = { version = "3", features = ["json"] }
@@ -47,7 +36,74 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast", "remote_desktop"] }
+pipewire = { version = "0.10", features = ["v0_3_65"] }
+# The clipboard, through Wayland's data-control protocol (src/clipboard.rs).
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+libc = "0.2"
+# Asking at the computer (src/approve.rs), with the notifications service.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+# The tray icon (src/tray.rs), for KDE and the other freedesktop desktops.
+ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 evdev = "0.13.2"
+
+# Windows (src/windows/): the screen through DXGI, input through SendInput,
+# sound through WASAPI, the clipboard, the tray and the service, all with
+# Microsoft's own bindings.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Environment",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Game controllers, as virtual Xbox 360 controllers through the ViGEmBus
+# driver (installed with Sunshine, Playnite, DS4Windows and the like).
+vigem-client = "0.1"
+# Pictures on the clipboard go between PNG (what viewers send) and the
+# bitmaps Windows programs copy.
+png = "0.18"
 
 [build-dependencies]
 bindgen = "0.72"

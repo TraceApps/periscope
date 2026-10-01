@@ -3,15 +3,35 @@
 //! logo on the host and the rest in the session's details, and picks what
 //! fits it (Ctrl+Alt+Del is a Windows thing).
 //!
-//! Linux here, from os-release, uname and the desktop's own tools; other
-//! systems get their own when their agents come.
-
-use std::process::Command;
-use std::time::Duration;
+//! The system part is each OS's own (Linux from os-release, uname and the
+//! desktop's tools; Windows in win/about.rs); the rest, what the agent can
+//! do, is shared.
 
 use periscope_stream::wire::About;
 
+#[cfg(target_os = "linux")]
+use std::process::Command;
+#[cfg(target_os = "linux")]
+use std::time::Duration;
+
 pub fn about() -> About {
+    let mut about = system();
+    about.files = true;
+    about.gamepads = crate::gamepad::available();
+    about.virtual_display = crate::virtual_display::available();
+    // Said where there's someone to chat with (see serve.rs).
+    about.chat = false;
+    about.game_mode = false;
+    about
+}
+
+#[cfg(windows)]
+fn system() -> About {
+    crate::win::about::system()
+}
+
+#[cfg(target_os = "linux")]
+fn system() -> About {
     let release = std::fs::read_to_string("/etc/os-release")
         .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
         .unwrap_or_default();
@@ -41,16 +61,12 @@ pub fn about() -> About {
         } else {
             "H.264".to_owned()
         }),
-        files: true,
-        gamepads: crate::gamepad::available(),
-        virtual_display: crate::virtual_display::available(),
-        // Said where there's someone to chat with (see serve.rs).
-        chat: false,
-        game_mode: false,
+        ..About::default()
     }
 }
 
 /// System, release, machine and node name, as uname gives them.
+#[cfg(target_os = "linux")]
 fn uname() -> Option<(String, String, String, String)> {
     // SAFETY: utsname is plain data, filled in by uname.
     let mut u: libc::utsname = unsafe { std::mem::zeroed() };
@@ -64,7 +80,8 @@ fn uname() -> Option<(String, String, String, String)> {
     Some((s(&u.sysname), s(&u.release), s(&u.machine), s(&u.nodename)))
 }
 
-/// The desktop and its version: "KDE Plasma 6.4.5", "GNOME 47.1".
+/// The desktop and its version.
+#[cfg(target_os = "linux")]
 fn desktop() -> Option<String> {
     let current = std::env::var("XDG_CURRENT_DESKTOP").ok()?;
     let first = current.split(':').next().unwrap_or(&current).to_owned();
@@ -94,6 +111,7 @@ fn desktop() -> Option<String> {
     })
 }
 
+#[cfg(target_os = "linux")]
 /// A string property on the session bus: (service, path, interface, name).
 fn dbus_string((service, path, interface, name): (&str, &str, &str, &str)) -> Option<String> {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
@@ -106,6 +124,7 @@ fn dbus_string((service, path, interface, name): (&str, &str, &str, &str)) -> Op
 }
 
 /// A command's first line of output, given a couple of seconds.
+#[cfg(target_os = "linux")]
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
     let mut child = Command::new(cmd)
         .args(args)

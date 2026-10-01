@@ -46,17 +46,7 @@ pub fn load() -> Option<Enrollment> {
 }
 
 fn save(e: &Enrollment) -> Result<()> {
-    use std::io::Write as _;
-    use std::os::unix::fs::OpenOptionsExt as _;
-    std::fs::create_dir_all(access::dir())?;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path())?;
-    f.write_all(serde_json::to_string_pretty(e)?.as_bytes())?;
-    Ok(())
+    crate::os::write_private(&path(), serde_json::to_string_pretty(e)?.as_bytes())
 }
 
 /// Joins the server an install link belongs to ("https://host/join/TOKEN"),

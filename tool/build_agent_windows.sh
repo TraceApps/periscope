@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Builds the Windows Periscope Agent (x86_64) on Linux, in the MinGW
+# container tool/windows-builder.Dockerfile builds, with FFmpeg's Media
+# Foundation, AMD and NVIDIA encoders inside it.
+#   tool/build_agent_windows.sh [check]   -> build/periscope-agent-windows-x64.exe
+set -euo pipefail
+cd "$(dirname "$0")/.."
+MODE="${1:-build}"
+
+if [ -z "${IN_CONTAINER:-}" ]; then
+  docker build -q -t periscope-windows-builder -f tool/windows-builder.Dockerfile tool >/dev/null
+  exec docker run --rm -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MODE="$MODE" \
+    -v "$PWD":/src -w /src \
+    -v periscope-win-cargo:/root/.cargo \
+    -v periscope-win-rustup:/root/.rustup \
+    -v periscope-win-target:/target \
+    periscope-windows-builder tool/build_agent_windows.sh "$MODE"
+fi
+
+if [ ! -x /root/.cargo/bin/cargo ]; then
+  curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable >/dev/null
+fi
+export PATH="/root/.cargo/bin:$PATH"
+rustup target add x86_64-pc-windows-gnu >/dev/null 2>&1 || true
+
+export CARGO_TARGET_DIR=/target
+export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
+export CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc
+export CXX_x86_64_pc_windows_gnu=x86_64-w64-mingw32-g++
+export AR_x86_64_pc_windows_gnu=x86_64-w64-mingw32-ar
+export PKG_CONFIG_ALLOW_CROSS=1
+export PKG_CONFIG_PATH=/opt/ffmpeg/lib/pkgconfig
+export PKG_CONFIG_ALL_STATIC=1
+export FFMPEG_DIR=/opt/ffmpeg
+# The bundled C (libopus) is built by MinGW with the stack protector and
+# fortify on, whose helper symbols (__stack_chk_fail, __memcpy_chk) MinGW
+# doesn't link by default. FFmpeg is already built without them; build the
+# rest the same way so the final link resolves.
+export CFLAGS_x86_64_pc_windows_gnu="-fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+export CXXFLAGS_x86_64_pc_windows_gnu="-fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0"
+
+cd rust
+if [ "$MODE" = "check" ]; then
+  cargo check --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable
+  exit 0
+fi
+# Rebuild libopus with the flags above (its cached object predates them).
+rm -rf /target/x86_64-pc-windows-gnu/*/build/*opus* /target/x86_64-pc-windows-gnu/*/deps/*opus* 2>/dev/null || true
+# -lstrmiids again at the end: FFmpeg's Media Foundation encoder references
+# IID_ICodecAPI from it, and a single-pass linker needs it after avcodec.
+cargo rustc --release --target x86_64-pc-windows-gnu -p periscope-agent --features portable \
+  -- -C link-arg=-Wl,-Bstatic -C link-arg=-lssp -C link-arg=-Wl,-Bdynamic \
+     -C link-arg=-ladvapi32 -C link-arg=-lmingwex -C link-arg=-lmsvcrt \
+     -C link-arg=-lstrmiids -C link-arg=-lmfuuid -C link-arg=-lole32
+out=../build/periscope-agent-windows-x64.exe
+mkdir -p ../build
+cp /target/x86_64-pc-windows-gnu/release/periscope-agent.exe "$out"
+x86_64-w64-mingw32-strip "$out" || true
+chown "$HOST_UID:$HOST_GID" ../build "$out"
+ls -la "$out"

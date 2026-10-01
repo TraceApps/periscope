@@ -5,8 +5,6 @@
 //! it waits until nobody is.
 
 use std::io::Read as _;
-use std::os::unix::fs::PermissionsExt as _;
-use std::os::unix::process::CommandExt as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -69,7 +67,11 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     // Beside this program, so putting it in place is one rename.
     let new = exe.with_extension("new");
     std::fs::write(&new, &body).with_context(|| format!("can't write {}", new.display()))?;
-    std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
+    }
     // Nobody's session is cut short for it.
     let mut said = false;
     while status.lock().unwrap().viewer.is_some() {
@@ -79,8 +81,29 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         }
         std::thread::sleep(Duration::from_secs(5));
     }
+    // Windows won't write over a running program, but will rename it: the
+    // old one is moved aside (and cleared away by the next update).
+    #[cfg(windows)]
+    {
+        let old = exe.with_extension("old");
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
+    }
     std::fs::rename(&new, &exe).with_context(|| format!("can't replace {}", exe.display()))?;
     eprintln!("update: in place, starting again");
-    let err = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).exec();
-    bail!("couldn't start the new build: {err}")
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let err = std::process::Command::new(&exe).args(std::env::args_os().skip(1)).exec();
+        bail!("couldn't start the new build: {err}")
+    }
+    #[cfg(windows)]
+    {
+        // The new build started beside this one, which then ends.
+        std::process::Command::new(&exe)
+            .args(std::env::args_os().skip(1))
+            .spawn()
+            .context("couldn't start the new build")?;
+        std::process::exit(0)
+    }
 }
