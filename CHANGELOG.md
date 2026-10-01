@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Clearer Performance in the browser viewer:** each number is colored green, amber or red by whether it's fine, frames dropped are shown, and a line says in words what's slow (packet loss, the relay, a slow decoder, the network's limit). **Frame Pacing** (More) offers Lowest Latency, Balanced and Smoothest, for choosing delay against smoothness.
 - **Periscope Agent for Windows** (10 and 11, x64): the agent now runs on Windows, installed for the signed-in person with no administrator needed and started at sign-in. Screen capture through Desktop Duplication, H.264 on the graphics card (NVIDIA, AMD, or Media Foundation, with a software fallback), mouse, keyboard, sound and clipboard; game controllers through the ViGEmBus driver. Add a Windows computer with the install link (a PowerShell one-liner) or by hand.
 - **Periscope Agent (Linux):** Periscope's own way into a computer. The screen straight from the graphics card at up to the monitor's refresh rate, sound, every monitor, and a clipboard that carries text, pictures and files. Pair a device with a code shown on the computer, allow a connection once, or use a password or a one-time code. A tray icon and a settings page on the computer; uninstall from either.
 - **Wake a sleeping computer from the server:** its page shows **Wake** when it's off and has reported a network address. The server has an online computer on the same network send the Wake-on-LAN packet (and sends one itself when it shares the network), so one always-on computer per site wakes the rest.

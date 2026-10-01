@@ -25,8 +25,12 @@ app's, with the same icons:
 
 - **The signal icon:** the connection's quality, **green**, **amber** or
   **red**; tap it to show **Performance**: resolution, frame rate, bitrate,
-  decoding time, round trip, packet loss and whether the connection is
-  direct or relayed. The tab itself takes the same color.
+  decoding time, buffering, frames dropped, round trip, packet loss and
+  whether the connection is direct or relayed. Each number is colored
+  green, amber or red by whether it's fine, and a line at the bottom says
+  in words what's slow, if anything is ("The network is dropping packets",
+  "Going through the relay: a direct path would be faster"). The tab
+  itself takes the same color.
 - **Touch Mode** (on touch screens): **Trackpad**, where your finger moves
   the pointer as on a laptop's trackpad, or **Direct**, where you touch what
   you want to click.
@@ -37,7 +41,8 @@ app's, with the same icons:
   computer.
 - **More:** View Only or Take Control, Send Ctrl+Alt+Del, Type Clipboard
   Text, Send Files, Browse Files, Capture Mouse, Picture-in-Picture, Mute,
-  Save Screenshot, Show Performance, Session Info and Disconnect.
+  Save Screenshot, Frame Pacing, Show Performance, Session Info and
+  Disconnect.
 
 ## Touch and keyboard
 
@@ -105,6 +110,12 @@ computer's own monitors are all you need.
   [virtual display](#virtual-display) you're looking at becomes the
   primary display, where games open. It's remembered for each computer.
   Leave it off for desktop work, where sharp text matters more.
+- **Frame Pacing** (More) is how long a frame may wait before it's shown to
+  even out a bumpy network: **Lowest Latency** (the default) shows each
+  frame the moment it arrives, **Balanced** keeps a couple of frames of
+  cushion, and **Smoothest** keeps more, for a poor connection where
+  stutter is worse than delay. Game Mode always means the least delay.
+  It's remembered in this browser.
 
 ## Files
 

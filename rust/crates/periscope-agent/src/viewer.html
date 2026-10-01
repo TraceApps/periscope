@@ -21,6 +21,11 @@
   #stats { position: fixed; left: 8px; bottom: 8px; padding: 6px 10px; border-radius: 8px;
     background: rgba(13, 17, 23, 0.72); font-variant-numeric: tabular-nums;
     white-space: pre; pointer-events: none; }
+  /* The numbers, colored by whether they're fine: green, amber, red. */
+  #stats .ok { color: #3fb950; }
+  #stats .warn { color: #d29922; }
+  #stats .bad { color: #f85149; }
+  #stats .hint { color: #8b949e; }
   #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px;
     border-radius: 10px; background: rgba(13, 17, 23, 0.8); pointer-events: none; }
   #stats[hidden], #status[hidden], #bar[hidden] { display: none; }
@@ -483,11 +488,32 @@ function pickScreen(n) {
 const GAME_KEY = `periscope-game-mode:${OFFER}`;
 let gameMode = false;
 try { gameMode = localStorage.getItem(GAME_KEY) === '1'; } catch {}
+// Frame pacing: how long a frame may wait before it's shown, to even out a
+// bumpy network. Lowest Latency (as it has always been) shows each the moment
+// it's decoded; Balanced keeps a couple of frames' cushion; Smoothest keeps
+// a good deal more, for a poor connection where stutter is worse than delay.
+// Game Mode always means the least delay. Remembered in this browser.
+const PACING_KEY = 'periscope-pacing';
+const PACING = {
+  lowest: { label: 'Lowest Latency', ms: 0, about: 'Each frame shows the moment it arrives.' },
+  balanced: { label: 'Balanced', ms: 30, about: 'A couple of frames of cushion against a bumpy network.' },
+  smooth: { label: 'Smoothest', ms: 150, about: 'Smooth motion first, at the cost of delay.' },
+};
+let pacing = 'lowest';
+try { pacing = localStorage.getItem(PACING_KEY) || 'lowest'; } catch {}
+if (!PACING[pacing]) pacing = 'lowest';
+const pacingMs = () => (gameMode ? 0 : PACING[pacing].ms);
+function setPacing(next) {
+  pacing = next;
+  try { localStorage.setItem(PACING_KEY, next); } catch {}
+  playNow();
+  notice(`Frame Pacing: ${PACING[next].label}. ${PACING[next].about}`);
+}
 function playNow() {
   for (const r of conn?.pc.getReceivers() ?? []) {
     if (r.track?.kind !== 'video') continue;
-    if ('jitterBufferTarget' in r) r.jitterBufferTarget = gameMode ? 0 : null;
-    else if ('playoutDelayHint' in r) r.playoutDelayHint = gameMode ? 0 : null;
+    if ('jitterBufferTarget' in r) r.jitterBufferTarget = pacingMs();
+    else if ('playoutDelayHint' in r) r.playoutDelayHint = pacingMs() / 1000;
   }
 }
 function setGameMode(on, say) {
@@ -1514,6 +1540,10 @@ function wireMore(send, pcNow, files) {
       : { label: 'Mute', icon: 'volume_off_outlined', act: () => { video.muted = true; send('a 0'); } },
     { label: 'Save Screenshot', icon: 'photo_camera_outlined', act: screenshot },
     '-',
+    { label: `Frame Pacing: ${PACING[pacing].label}`, icon: 'speed_outlined', act: () => {
+      const order = Object.keys(PACING);
+      setPacing(order[(order.indexOf(pacing) + 1) % order.length]);
+    } },
     { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: 'insights_outlined',
       act: () => showStats(stats.hidden) },
     { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pcNow()) },
@@ -2474,12 +2504,9 @@ async function open(ready) {
   // The computer's sound, beside the picture.
   pc.addTransceiver('audio', { direction: 'recvonly' });
   const tr = pc.addTransceiver('video', { direction: 'recvonly' });
-  // In Game Mode, each frame plays as soon as it comes, on this connection
-  // too (made before the last one goes).
-  if (gameMode) {
-    if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = 0;
-    else if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = 0;
-  }
+  // Frame pacing, on this connection too (made before the last one goes).
+  if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = pacingMs();
+  else if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = pacingMs() / 1000;
   // H.264 first, since that's what the agent sends.
   const caps = RTCRtpReceiver.getCapabilities('video');
   if (caps && tr.setCodecPreferences) {
@@ -2487,9 +2514,6 @@ async function open(ready) {
     const rest = caps.codecs.filter(x => x.mimeType !== 'video/H264');
     tr.setCodecPreferences([...h264, ...rest]);
   }
-  // Show each frame as soon as it's decoded, with no buffer to smooth it.
-  if ('playoutDelayHint' in tr.receiver) tr.receiver.playoutDelayHint = 0;
-  if ('jitterBufferTarget' in tr.receiver) tr.receiver.jitterBufferTarget = 0;
   pc.ontrack = e => {
     c.media.addTrack(e.track);
     if (conn === c) video.srcObject = c.media;
@@ -2723,13 +2747,31 @@ setInterval(async () => {
       let codec = '';
       report.forEach(c => { if (c.id === s.codecId) codec = c.mimeType.split('/')[1]; });
       const q = quality;
-      stats.textContent =
-        `${s.frameWidth || 0}×${s.frameHeight || 0} ${codec}  ${(s.framesPerSecond || 0).toFixed(0)} fps  ` +
-        `${mbps.toFixed(1)} Mbit/s\n` +
-        `decode ${decode.toFixed(1)} ms  buffer ${jitter.toFixed(1)} ms  lost ${s.packetsLost}` +
-        (q ? `\nround trip ${ms(q.rtt)}  loss ${(q.loss / 10).toFixed(1)}%  ${PATHS[q.path] || ''}` +
-          (q.kbps < q.full_kbps ? `\nnetwork allows ${(q.kbps / 1000).toFixed(1)} of ${(q.full_kbps / 1000).toFixed(0)} Mbit/s` : '')
-          : '');
+      const dropped = s.framesDropped - p.framesDropped;
+      // Green, amber or red, as a 60 fps frame (16.7 ms) is the yardstick.
+      const grade = (v, good, warn) => (v <= good ? 'ok' : v <= warn ? 'warn' : 'bad');
+      const paint = (cls, text) => `<span class="${cls}">${text}</span>`;
+      const rows = [
+        `${s.frameWidth || 0}×${s.frameHeight || 0} ${codec}  ${(s.framesPerSecond || 0).toFixed(0)} fps  ${mbps.toFixed(1)} Mbit/s`,
+        `decode ${paint(grade(decode, 8, 16), decode.toFixed(1) + ' ms')}  buffer ${paint(grade(jitter, 17, 40), jitter.toFixed(1) + ' ms')}  ` +
+          `dropped ${paint(dropped ? 'bad' : 'ok', dropped + '/s')}  lost ${paint(s.packetsLost ? 'warn' : 'ok', s.packetsLost)}`,
+      ];
+      // What's slow, in words: the first thing that's wrong.
+      let why = '';
+      if (q) {
+        const loss = q.loss / 10;
+        rows.push(`round trip ${paint(grade(q.rtt ?? 0, 30, 80), ms(q.rtt))}  loss ${paint(grade(loss, 0.5, 2), loss.toFixed(1) + '%')}  ` +
+          paint(q.path === 'relay' ? 'warn' : 'ok', PATHS[q.path] || ''));
+        if (q.kbps < q.full_kbps) rows.push(`network allows ${(q.kbps / 1000).toFixed(1)} of ${(q.full_kbps / 1000).toFixed(0)} Mbit/s`);
+        if (loss > 2) why = 'The network is dropping packets: a closer or wired connection helps.';
+        else if (q.kbps < q.full_kbps * 0.6) why = 'The network can\'t carry the full picture, so it\'s held back to fit.';
+        else if (decode > 16) why = 'This device is slow to decode: try another browser, or the app.';
+        else if ((q.rtt ?? 0) > 80) why = 'High round trip: the picture is fine, but every click waits for it.';
+        else if (q.path === 'relay') why = 'Going through the relay: a direct path would be faster.';
+        else if (dropped > 2) why = 'Frames are being dropped by this device: close other tabs, or lower Frame Pacing.';
+      }
+      rows.push(paint('hint', why || 'Looks good.'));
+      stats.innerHTML = rows.join('\n');
     });
   }, 1000);
 
