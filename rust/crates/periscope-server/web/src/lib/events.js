@@ -95,6 +95,12 @@ export function describe(e) {
       return { icon: 'shield-off', text: `${who} turned off password sign-in` };
     case 'password_login_on':
       return { icon: 'key', text: `${who} turned password sign-in back on` };
+    case 'email_settings_changed':
+      return { icon: 'settings', text: `${who} changed the email settings` };
+    case 'email_test_sent':
+      return { icon: 'settings', text: `${who} sent a test email` };
+    case 'reset_link_emailed':
+      return { icon: 'key', text: `${who} asked for a password reset link by email` };
     case 'wake_sent':
       return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
     case 'diagnostics_on':

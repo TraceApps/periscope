@@ -108,6 +108,32 @@ fresh set (the old ones stop working); **Turn Off** asks for your password.
 An admin can turn it off for someone who's locked out (their phone lost,
 with their recovery codes): the shield button beside them in **People**.
 
+### Email
+
+Email is optional. With an SMTP server set up (Settings > **Email**: server,
+port, TLS, username, password and a From address), people can reset a
+forgotten password themselves (**Forgot password?** on the sign-in page
+sends a link to the address on their account), an admin's reset link also
+goes to the person's inbox, and an invite can be emailed as it's made.
+Without one, all of these are links an admin hands over, as before.
+
+Everyone adds their address under Account (Email). **Send Test** tries the
+form as it's typed, without saving it, so you can try a server before you
+commit to it. The password is never sent back out of the server: the form
+shows it hidden, with a **Change** button.
+
+Asking for a reset link says the same thing whether or not there's an
+account with that name or address (and sends nothing if there isn't), so it
+tells nobody who has an account. The link works once, for an hour, and
+signs the person out everywhere else when it's used. Someone who signs in
+only by a provider has no password to reset and gets nothing.
+
+To set it from the environment instead (a Docker compose file, say), use
+`PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
+`_PASS` (or `_PASS_FILE`, for a Docker secret) and `_FROM`. Settings then
+shows them locked. A local relay such as Mailpit works with no TLS and no
+login, for trying it out.
+
 ### Single sign-on
 
 Settings > **Single Sign-On** lets people sign in with an account they

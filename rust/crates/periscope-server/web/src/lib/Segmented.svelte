@@ -51,7 +51,7 @@
   }
 </script>
 
-<div class="segmented" class:fill class:small class:ready role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}
+<div class="segmented" class:fill class:small class:ready role="radiogroup" tabindex="-1" aria-label={label} aria-disabled={disabled || undefined}
   bind:this={group} onkeydown={key} style:--count={options.length}>
   {#if pill}
     <span class="pill" aria-hidden="true"

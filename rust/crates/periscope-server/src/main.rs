@@ -34,6 +34,7 @@ mod connect;
 mod db;
 mod deploy;
 mod devices;
+mod email;
 mod guard;
 mod oidc;
 mod people;
@@ -133,6 +134,9 @@ async fn main() -> Result<()> {
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .route("/auth/providers", get(oidc::providers_public))
+        .route("/forgot", post(email::forgot))
+        .route("/email", get(email::get).put(email::set))
+        .route("/email/test", post(email::test))
         .route("/me/sso", get(oidc::mine))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))
         .route("/me/email", axum::routing::put(oidc::set_email))

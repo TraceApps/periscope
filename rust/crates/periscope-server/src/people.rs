@@ -131,6 +131,9 @@ pub async fn directory(State(app): State<Arc<App>>, _user: User) -> ApiResult<Js
 #[derive(Deserialize)]
 pub struct NewInvite {
     role: String,
+    /// Sent the invite by email too, when there's an SMTP server set up.
+    #[serde(default)]
+    email: String,
 }
 
 /// An invite link for someone new, as a member or an admin.
@@ -153,11 +156,18 @@ pub async fn invite(
         )?;
         activity::record(&db, Actor::User(&user), "invite_made", None, json!({ "role": i.role }), &ip);
     }
+    let url = format!("{}/invite/{token}", base_url(&app, &headers));
+    let to = i.email.trim();
+    let emailed = !to.is_empty() && crate::email::enabled(&app);
+    if emailed {
+        crate::email::invite(&app, to, &user.name, &i.role, &url);
+    }
     Ok(Json(json!({
         "token": token,
-        "url": format!("{}/invite/{token}", base_url(&app, &headers)),
+        "url": url,
         "role": i.role,
         "expires": expires,
+        "emailed": emailed,
     })))
 }
 
@@ -189,10 +199,10 @@ pub async fn reset_link(
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     let db = app.db.lock().unwrap();
-    let person: Option<String> = db
-        .query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))
+    let person: Option<(String, Option<String>)> = db
+        .query_row("SELECT name, email FROM users WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
-    let Some(person) = person else {
+    let Some((person, address)) = person else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
     };
     activity::record(&db, Actor::User(&user), "reset_link_made", None, json!({ "person": person }), &ip);
@@ -204,9 +214,20 @@ pub async fn reset_link(
         "INSERT INTO invites (token, kind, user_id, created_by, created, expires) VALUES (?1, 'reset', ?2, ?3, ?4, ?5)",
         params![token, id, user.id, now(), expires],
     )?;
+    // The database let go before email asks it for its settings.
+    drop(db);
+    let url = format!("{}/reset/{token}", base_url(&app, &headers));
+    // To their inbox too, when they have an address and email is set up.
+    let emailed = address.as_deref().filter(|a| !a.is_empty()).is_some_and(|a| {
+        crate::email::enabled(&app) && {
+            crate::email::reset(&app, a, &url);
+            true
+        }
+    });
     Ok(Json(json!({
-        "url": format!("{}/reset/{token}", base_url(&app, &headers)),
+        "url": url,
         "expires": expires,
+        "emailed": emailed,
     })))
 }
 

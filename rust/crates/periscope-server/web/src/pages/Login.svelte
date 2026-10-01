@@ -20,6 +20,23 @@
   // whose provider is the thing that's broken.
   let providers = $state([]);
   let passwords = $state(true);
+  // Email is set up: "Forgot password?" asks for a link by email.
+  let canReset = $state(false);
+  let forgetting = $state(false);
+  let who = $state('');
+  let sent = $state('');
+  async function forgot(e) {
+    e.preventDefault();
+    error = '';
+    busy = true;
+    try {
+      sent = (await api('POST', '/forgot', { who })).message;
+    } catch (err) {
+      error = err.message;
+    } finally {
+      busy = false;
+    }
+  }
   const forced = new URLSearchParams(location.search).has('password');
 
   $effect(() => {
@@ -27,6 +44,7 @@
       .then((r) => {
         providers = r.providers;
         passwords = r.password_login;
+        canReset = r.can_reset;
       })
       .catch(() => {});
     // Back from a provider that said no.
@@ -74,7 +92,24 @@
   }
 </script>
 
-<AuthCard title={asking ? 'Two-Step Verification' : 'Sign In'}>
+<AuthCard title={forgetting ? 'Forgot Your Password?' : asking ? 'Two-Step Verification' : 'Sign In'}>
+  {#if forgetting}
+    <form onsubmit={forgot} style="display: flex; flex-direction: column; gap: 16px">
+      {#if sent}
+        <p class="muted" role="status">{sent}</p>
+        <button type="button" class="button" onclick={() => { forgetting = false; sent = ''; who = ''; }}>Back to Sign In</button>
+      {:else}
+        <p class="muted">Enter your username or email address, and a link to choose a new password is sent to the address on your account.</p>
+        <div class="field">
+          <label for="who">Username or Email</label>
+          <input id="who" bind:value={who} autocomplete="username" autocapitalize="off" required>
+        </div>
+        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        <button class="button primary" disabled={busy || !who.trim()}>Send Link</button>
+        <div class="links"><button type="button" class="link" onclick={() => { forgetting = false; error = ''; }}>Back</button></div>
+      {/if}
+    </form>
+  {:else}
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
     {#if asking}
       <p class="muted">
@@ -120,11 +155,13 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>Sign In</button>
+      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>Forgot password?</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>
       {/if}
     {/if}
   </form>
+  {/if}
 </AuthCard>
 
 <style>

@@ -13,6 +13,9 @@
   // What a dialog is up for: 'invite', or a person being reset or removed.
   let inviting = $state(false);
   let role = $state('member');
+  let inviteEmail = $state('');
+  // Email is set up, so an invite can go to an inbox.
+  let canEmail = $state(false);
   let made = $state(null);
   let resetFor = $state(null);
   // Two-step verification being turned off for someone locked out.
@@ -34,6 +37,7 @@
 
   $effect(() => {
     load();
+    api('GET', '/auth/providers').then((r) => (canEmail = r.can_reset)).catch(() => {});
   });
 
   // The last admin can't step down (the server refuses too): someone else
@@ -60,7 +64,7 @@
   }
 
   const makeInvite = () => act(async () => {
-    made = await api('POST', '/invites', { role });
+    made = await api('POST', '/invites', { role, email: inviteEmail });
     await load();
   });
 
@@ -174,7 +178,7 @@
   <Modal title="Invite Person" onClose={() => (inviting = false)}>
     {#snippet children()}
       {#if made}
-        <p class="muted">Send this link to them. They choose their own username and password.</p>
+        <p class="muted">{made.emailed ? `Sent to ${inviteEmail}. You can also send this link yourself.` : 'Send this link to them.'} They choose their own username and password.</p>
         <Copy label="Invite Link" value={made.url} />
         <p class="hint">Works once, {until(made.expires)}.</p>
       {:else}
@@ -189,6 +193,12 @@
             <span><strong>Admin</strong><span class="muted">Every computer and person, and the server's settings.</span></span>
           </label>
         </fieldset>
+        {#if canEmail}
+          <div class="field">
+            <label for="invite-email">Email It To (Optional)</label>
+            <input id="invite-email" type="email" bind:value={inviteEmail} autocomplete="off" placeholder="them@example.com">
+          </div>
+        {/if}
       {/if}
     {/snippet}
     {#snippet footer(close)}
@@ -208,7 +218,7 @@
     {#snippet children()}
       <p class="muted">
         Send this link to {resetFor.name}. They choose a new password with it, and are signed out everywhere else.
-        Their password works until then.
+        Their password works until then.{resetLink.emailed ? ' It has gone to their email address too.' : ''}
       </p>
       <Copy label="Reset Link" value={resetLink.url} />
       <p class="hint">Works once, {until(resetLink.expires)}. A newer link replaces it.</p>

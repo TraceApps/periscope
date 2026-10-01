@@ -172,7 +172,12 @@ pub async fn providers_public(State(app): State<Arc<App>>) -> ApiResult<Json<Val
             .query_map([], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)? })))?
             .collect::<Result<Vec<_>, _>>()?
     };
-    Ok(Json(json!({ "providers": list, "password_login": password_login(&app) })))
+    Ok(Json(json!({
+        "providers": list,
+        "password_login": password_login(&app),
+        // Email is set up, so "Forgot password?" can send a link.
+        "can_reset": crate::email::enabled(&app),
+    })))
 }
 
 fn redirect_url(app: &App, headers: &HeaderMap) -> String {

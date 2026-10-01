@@ -55,10 +55,12 @@
   const unlinked = $derived((info?.available ?? []).filter((a) => !info.links.some((l) => l.id === a.id)));
 </script>
 
-{#if info && (info.available.length || info.links.length)}
+{#if info}
   <section class="card" aria-labelledby="signin">
-    <h2 id="signin">Sign-In Methods</h2>
-    <p class="muted">Sign in with an account you have elsewhere. A provider finds you by your email address, once it says it's verified.</p>
+    <h2 id="signin">{info.available.length || info.links.length ? 'Email and Sign-In Methods' : 'Email'}</h2>
+    <p class="muted">
+      Your email address is where a forgotten password's reset link goes{info.available.length || info.links.length ? ", and how a sign-in provider finds you once it says the address is verified" : ''}. Only admins here see it.
+    </p>
     <form class="mail" onsubmit={saveEmail}>
       <div class="field">
         <label for="my-email">Email Address</label>

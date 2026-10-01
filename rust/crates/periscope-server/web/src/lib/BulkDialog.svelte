@@ -17,15 +17,20 @@
     tag_remove: 'Take a Tag Off',
     remove: 'Remove',
   };
+  // The dialog is made afresh for each action, so these are read once.
+  // svelte-ignore state_referenced_locally
   const n = devices.length;
   const noun = `${n} Computer${n === 1 ? '' : 's'}`;
+  // svelte-ignore state_referenced_locally
   const title = action === 'move' ? `Move ${noun} to a Group` : `${titles[action]} ${noun}`;
   // What each action needs asked first; wake and update just go.
+  // svelte-ignore state_referenced_locally
   const asks = ['move', 'tag_add', 'tag_remove', 'remove'].includes(action);
 
   let group = $state('');
   let tag = $state('');
   let uninstall = $state(true);
+  // svelte-ignore state_referenced_locally
   let phase = $state(asks ? 'ask' : 'run');
   let results = $state([]);
   let error = $state('');

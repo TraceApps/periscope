@@ -1,0 +1,393 @@
+//! Email, which is optional: with an SMTP server set up (Settings > Email),
+//! people can reset a forgotten password themselves, and an invite can go
+//! straight to someone's inbox. Without one, both fall back to links an
+//! admin hands over, as they always have.
+//!
+//! Sending never holds anything up or fails what it's part of: it's tried
+//! in the background, and a failure is only noted in the server's log.
+//!
+//! Set PERISCOPE_SMTP_HOST, _PORT, _SECURE, _USER, _PASS (or _PASS_FILE,
+//! for a Docker secret) and _FROM in the environment, and Settings shows
+//! them locked: the environment wins over anything saved.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use lettre::message::{Mailbox, MultiPart};
+use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::{Message, SmtpTransport, Transport};
+use rusqlite::{OptionalExtension, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::App;
+use crate::activity::{self, Actor, ClientIp};
+use crate::auth::{ApiError, ApiResult, User, now, token};
+use crate::devices::base_url;
+use crate::guard::Guess;
+
+/// What the settings form shows in place of a saved password: the real one
+/// is never sent back out.
+const REDACTED: &str = "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}";
+
+/// How long a reset link made by someone asking for one works.
+const RESET_HOURS: i64 = 1;
+
+#[derive(Clone, Default)]
+pub struct Config {
+    pub host: String,
+    pub port: u16,
+    /// Implicit TLS (port 465); off is STARTTLS where the server offers it.
+    pub secure: bool,
+    pub user: String,
+    pub pass: String,
+    pub from: String,
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+/// Whether the environment sets the SMTP server (so Settings only shows it).
+pub fn locked() -> bool {
+    env("PERISCOPE_SMTP_HOST").is_some()
+}
+
+fn saved(app: &App, key: &str) -> Option<String> {
+    app.db
+        .lock()
+        .unwrap()
+        .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .filter(|v| !v.is_empty())
+}
+
+/// The SMTP settings in use: the environment's, or what Settings saved.
+pub fn config(app: &App) -> Config {
+    if locked() {
+        let pass = env("PERISCOPE_SMTP_PASS").or_else(|| {
+            env("PERISCOPE_SMTP_PASS_FILE").and_then(|f| std::fs::read_to_string(f).ok()).map(|p| p.trim().to_owned())
+        });
+        return Config {
+            host: env("PERISCOPE_SMTP_HOST").unwrap_or_default(),
+            port: env("PERISCOPE_SMTP_PORT").and_then(|p| p.parse().ok()).unwrap_or(587),
+            secure: env("PERISCOPE_SMTP_SECURE").is_some_and(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes" | "on")),
+            user: env("PERISCOPE_SMTP_USER").unwrap_or_default(),
+            pass: pass.unwrap_or_default(),
+            from: env("PERISCOPE_SMTP_FROM").unwrap_or_default(),
+        };
+    }
+    Config {
+        host: saved(app, "smtp_host").unwrap_or_default(),
+        port: saved(app, "smtp_port").and_then(|p| p.parse().ok()).unwrap_or(587),
+        secure: saved(app, "smtp_secure").is_some_and(|v| v == "1"),
+        user: saved(app, "smtp_user").unwrap_or_default(),
+        pass: saved(app, "smtp_pass").unwrap_or_default(),
+        from: saved(app, "smtp_from").unwrap_or_default(),
+    }
+}
+
+/// Whether there's enough set up to send.
+pub fn enabled(app: &App) -> bool {
+    let c = config(app);
+    !c.host.is_empty() && !c.from.is_empty()
+}
+
+fn transport(c: &Config) -> anyhow::Result<SmtpTransport> {
+    let tls = TlsParameters::new(c.host.clone())?;
+    let mut builder = SmtpTransport::builder_dangerous(&c.host)
+        .port(c.port)
+        // Wrapped from the start (465), or upgraded where the server offers
+        // it (587): a local relay with no TLS at all still works.
+        .tls(if c.secure { Tls::Wrapper(tls) } else { Tls::Opportunistic(tls) })
+        .timeout(Some(Duration::from_secs(15)));
+    if !c.user.is_empty() {
+        builder = builder.credentials(Credentials::new(c.user.clone(), c.pass.clone()));
+    }
+    Ok(builder.build())
+}
+
+/// One message, sent now (the test; everything else goes through [send]).
+fn send_now(c: &Config, to: &str, subject: &str, text: &str, html: &str) -> anyhow::Result<()> {
+    let from: Mailbox = c.from.parse().map_err(|_| anyhow::anyhow!("the From address isn't one"))?;
+    let to: Mailbox = to.parse().map_err(|_| anyhow::anyhow!("that isn't an email address"))?;
+    let message = Message::builder()
+        .from(from)
+        .to(to)
+        .subject(subject)
+        .multipart(MultiPart::alternative_plain_html(text.to_owned(), html.to_owned()))?;
+    transport(c)?.send(&message)?;
+    Ok(())
+}
+
+/// Sends in the background; best effort. Nothing waits on it, and a failure
+/// only reaches the log.
+pub fn send(app: &App, to: &str, subject: &str, text: String, html: String) {
+    let c = config(app);
+    if c.host.is_empty() || c.from.is_empty() {
+        return;
+    }
+    let (to, subject) = (to.to_owned(), subject.to_owned());
+    std::thread::spawn(move || {
+        if let Err(e) = send_now(&c, &to, &subject, &text, &html) {
+            eprintln!("email: couldn't send \"{subject}\": {e:#}");
+        }
+    });
+}
+
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// A message in the server's own plain style: its name on top, a heading, a
+/// paragraph and (usually) a button, and a line saying why it came.
+fn message(server: &str, heading: &str, body: &str, button: Option<(&str, &str)>, why: &str) -> (String, String) {
+    let mut text = format!("{heading}\n\n{body}\n");
+    let mut action = String::new();
+    if let Some((label, url)) = button {
+        text.push_str(&format!("\n{label}: {url}\n"));
+        action = format!(
+            "<p style=\"margin:28px 0\"><a href=\"{}\" style=\"background:#2fbfb0;color:#06201d;padding:12px 22px;border-radius:9px;\
+             text-decoration:none;font-weight:600;display:inline-block\">{}</a></p>\
+             <p style=\"color:#6b7685;font-size:13px\">Or open this address: <br><span style=\"word-break:break-all\">{}</span></p>",
+            escape(url),
+            escape(label),
+            escape(url)
+        );
+    }
+    text.push_str(&format!("\n{why}\n"));
+    let html = format!(
+        "<!doctype html><html><body style=\"margin:0;padding:24px;background:#f4f6f8;font-family:-apple-system,Segoe UI,Roboto,sans-serif\">\
+         <div style=\"max-width:520px;margin:0 auto;background:#fff;border-radius:14px;padding:32px;color:#1b2430\">\
+         <p style=\"margin:0 0 20px;font-weight:700;font-size:18px;color:#16857a\">{}</p>\
+         <h1 style=\"margin:0 0 12px;font-size:21px\">{}</h1>\
+         <p style=\"margin:0;line-height:1.55;color:#3b4654\">{}</p>{action}\
+         <p style=\"margin:28px 0 0;color:#8a94a3;font-size:12.5px\">{}</p></div></body></html>",
+        escape(server),
+        escape(heading),
+        escape(body),
+        escape(why)
+    );
+    (text, html)
+}
+
+fn server_name(app: &App) -> String {
+    crate::settings::name(&app.db.lock().unwrap()).unwrap_or_else(|| "Periscope".to_owned())
+}
+
+/// An invite, to its address.
+pub fn invite(app: &App, to: &str, inviter: &str, role: &str, url: &str) {
+    let server = server_name(app);
+    let heading = format!("{inviter} invited you to {server}");
+    let body = format!(
+        "You can sign in to reach computers from anywhere{}. The link works for a few days.",
+        if role == "admin" { ", and help run the server" } else { "" }
+    );
+    let (text, html) = message(&server, &heading, &body, Some(("Accept the Invite", url)), "You got this because someone here entered your email address.");
+    send(app, to, &heading, text, html);
+}
+
+/// A reset link, to the address of whoever asked for it.
+pub fn reset(app: &App, to: &str, url: &str) {
+    let server = server_name(app);
+    let heading = "Reset your password";
+    let body = format!("Someone (we hope you) asked to reset the password for your account on {server}. The link works for an hour, and signs you out everywhere else.");
+    let (text, html) = message(&server, heading, &body, Some(("Choose a New Password", url)), "If you didn't ask for this, ignore it: nothing changes until the link is used.");
+    send(app, to, "Reset your password", text, html);
+}
+
+// What an admin sets up, in Settings.
+
+pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let c = config(&app);
+    Ok(Json(json!({
+        "host": c.host,
+        "port": c.port,
+        "secure": c.secure,
+        "user": c.user,
+        "pass": if c.pass.is_empty() { String::new() } else { REDACTED.to_owned() },
+        "from": c.from,
+        "locked": locked(),
+        "enabled": !c.host.is_empty() && !c.from.is_empty(),
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct Set {
+    host: String,
+    #[serde(default)]
+    port: Option<u16>,
+    #[serde(default)]
+    secure: bool,
+    #[serde(default)]
+    user: String,
+    /// The redacted placeholder (or nothing) keeps the saved one.
+    #[serde(default)]
+    pass: Option<String>,
+    from: String,
+}
+
+pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(s): Json<Set>) -> ApiResult<Json<Value>> {
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    if locked() {
+        return Err(ApiError::new(StatusCode::CONFLICT, "The server's environment sets these (PERISCOPE_SMTP_...), so they can't be changed here."));
+    }
+    let from = s.from.trim();
+    if !from.is_empty() && from.parse::<Mailbox>().is_err() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "The From address should look like noreply@example.com, or Name <noreply@example.com>."));
+    }
+    let db = app.db.lock().unwrap();
+    let put = |key: &str, value: &str| -> rusqlite::Result<usize> {
+        if value.is_empty() {
+            db.execute("DELETE FROM settings WHERE key = ?1", params![key])
+        } else {
+            db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)", params![key, value])
+        }
+    };
+    put("smtp_host", s.host.trim())?;
+    put("smtp_port", &s.port.map(|p| p.to_string()).unwrap_or_default())?;
+    put("smtp_secure", if s.secure { "1" } else { "" })?;
+    put("smtp_user", s.user.trim())?;
+    put("smtp_from", from)?;
+    if let Some(pass) = s.pass.as_deref().filter(|p| *p != REDACTED) {
+        put("smtp_pass", pass)?;
+    }
+    activity::record(&db, Actor::User(&user), "email_settings_changed", None, json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+pub struct Test {
+    to: String,
+    /// The form as typed, tried without saving it.
+    #[serde(flatten)]
+    form: Option<Set>,
+}
+
+pub async fn test(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(t): Json<Test>) -> ApiResult<Json<Value>> {
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let mut c = config(&app);
+    if !locked()
+        && let Some(f) = t.form
+    {
+        c.host = f.host.trim().to_owned();
+        c.port = f.port.unwrap_or(587);
+        c.secure = f.secure;
+        c.user = f.user.trim().to_owned();
+        c.from = f.from.trim().to_owned();
+        if let Some(pass) = f.pass.filter(|p| p != REDACTED) {
+            c.pass = pass;
+        }
+    }
+    if c.host.is_empty() || c.from.is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Fill in the server and the From address first."));
+    }
+    let server = server_name(&app);
+    let (text, html) = message(
+        &server,
+        "It works",
+        "This is a test from your Periscope server. If you're reading it, email is set up: people can reset their own passwords, and invites can go to their inbox.",
+        None,
+        "You got this because an admin pressed Send Test.",
+    );
+    let to = t.to.trim().to_owned();
+    // On a thread of its own: it waits on the network, up to its timeout.
+    let sent = tokio::task::spawn_blocking(move || send_now(&c, &to, "Periscope test email", &text, &html))
+        .await
+        .map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    match sent {
+        Ok(()) => {
+            activity::record(&app.db.lock().unwrap(), Actor::User(&user), "email_test_sent", None, json!({}), &ip);
+            Ok(Json(json!({ "ok": true })))
+        }
+        Err(e) => Err(ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            format!("The test failed: {e:#}. Check the server, port and whether TLS should be on (on for port 465)."),
+        )),
+    }
+}
+
+// What someone does when they've forgotten their password.
+
+#[derive(Deserialize)]
+pub struct Forgot {
+    /// Their username or their email address.
+    who: String,
+}
+
+/// Asks for a reset link by email. The answer is the same whoever is asked
+/// about, whether or not there's an account, an address or an SMTP server,
+/// so it says nothing about who has an account here.
+pub async fn forgot(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    ip: ClientIp,
+    Json(f): Json<Forgot>,
+) -> ApiResult<Json<Value>> {
+    app.limits.check(&ip, Guess::SignIn)?;
+    let said = Json(json!({ "ok": true, "message": "If there's an account with an email address, a link is on its way." }));
+    let who = f.who.trim().to_owned();
+    if who.is_empty() || who.chars().count() > 120 || !enabled(&app) {
+        return Ok(said);
+    }
+    // Counted like a wrong password, so it can't be used to flood inboxes.
+    app.limits.failed(&ip, Guess::SignIn);
+    let found: Option<(i64, String, String)> = {
+        let db = app.db.lock().unwrap();
+        db.query_row(
+            "SELECT id, name, email FROM users WHERE (username = ?1 COLLATE NOCASE OR email = ?1 COLLATE NOCASE)
+               AND email IS NOT NULL AND email != '' AND password != ''",
+            params![who],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?
+    };
+    let Some((id, name, email)) = found else { return Ok(said) };
+    let t = token(16);
+    {
+        let db = app.db.lock().unwrap();
+        // One link at a time: an older one stops working.
+        db.execute("DELETE FROM invites WHERE kind = 'reset' AND user_id = ?1", params![id])?;
+        db.execute(
+            "INSERT INTO invites (token, kind, user_id, created_by, created, expires) VALUES (?1, 'reset', ?2, ?2, ?3, ?4)",
+            params![t, id, now(), now() + RESET_HOURS * 3600],
+        )?;
+        activity::record(&db, Actor::Named(id, &name), "reset_link_emailed", None, json!({}), &ip);
+    }
+    reset(&app, &email, &format!("{}/reset/{t}", base_url(&app, &headers)));
+    Ok(said)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_message_has_both_forms_and_escapes_what_it_was_given() {
+        let (text, html) = message("My <Server>", "Hi", "Body & more", Some(("Go", "https://x.test/a?b=1&c=2")), "Why");
+        assert!(text.contains("Go: https://x.test/a?b=1&c=2"));
+        assert!(html.contains("My &lt;Server&gt;"));
+        assert!(html.contains("href=\"https://x.test/a?b=1&amp;c=2\""));
+        assert!(!html.contains("<Server>"));
+    }
+
+    #[test]
+    fn the_from_address_may_have_a_name() {
+        assert!("Periscope <noreply@example.com>".parse::<Mailbox>().is_ok());
+        assert!("noreply@example.com".parse::<Mailbox>().is_ok());
+        assert!("noreply".parse::<Mailbox>().is_err());
+    }
+}
