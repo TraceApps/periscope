@@ -86,7 +86,7 @@ pub fn start() -> Result<()> {
     anyhow::ensure!(exe.exists(), "Periscope Agent isn't installed yet (run `periscope-agent install`)");
     let running = already_running();
     if !running {
-        std::process::Command::new(&exe).arg("serve").spawn().context("couldn't start Periscope Agent")?;
+        spawn_serving(&exe).context("couldn't start Periscope Agent")?;
     }
     if let Ok(a) = approve::Approvals::start() {
         a.tell(
@@ -187,7 +187,7 @@ pub fn joined() {
         std::thread::sleep(Duration::from_millis(400));
         let exe = paths::installed_exe();
         if exe.exists() {
-            let _ = std::process::Command::new(&exe).arg("serve").spawn();
+            let _ = spawn_serving(&exe);
         }
     }
 }
@@ -205,10 +205,16 @@ pub fn remove(said: &str) {
         // Copy out and hand off, so the folder is free to delete.
         let tmp = std::env::temp_dir().join("periscope-agent-uninstall.exe");
         if std::fs::copy(&me, &tmp).is_ok() {
+            use std::os::windows::process::CommandExt as _;
+            const FLAGS: u32 = 0x0800_0000 | 0x0000_0008 | 0x0000_0200;
             let _ = std::process::Command::new(&tmp)
                 .arg("uninstall")
                 .env("PERISCOPE_UNINSTALL_TEMP", "1")
                 .args(std::env::args().skip(2))
+                .creation_flags(FLAGS)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .spawn();
             println!("{said}");
             return;
@@ -257,6 +263,23 @@ pub fn log_to_file() {
         }
         std::mem::forget(file);
     }
+}
+
+/// Starts the installed agent serving, detached: its own process group, no
+/// window, and no inherited console handles, so whatever started it (an
+/// installer, a terminal, the Start menu) doesn't wait on it.
+fn spawn_serving(exe: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt as _;
+    // CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP.
+    const FLAGS: u32 = 0x0800_0000 | 0x0000_0008 | 0x0000_0200;
+    std::process::Command::new(exe)
+        .arg("serve")
+        .creation_flags(FLAGS)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
 }
 
 /// Sets the Run value to [exe] with `serve`, or removes it (None).
