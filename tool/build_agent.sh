@@ -58,7 +58,7 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ]; then
       --disable-programs --disable-doc --disable-network --disable-autodetect \
       --disable-everything \
       --enable-vaapi --enable-libdrm \
-      --enable-encoder=h264_vaapi --enable-decoder=h264 --enable-parser=h264 \
+      --enable-encoder=h264_vaapi,hevc_vaapi --enable-decoder=h264 --enable-parser=h264 \
       --enable-muxer=h264 --enable-protocol=file \
       --enable-avcodec --enable-avformat --enable-avutil --enable-swscale >/dev/null
     make -j"$(nproc)" >/dev/null
