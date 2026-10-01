@@ -15,7 +15,7 @@ foldables and tablets as much as phones.
 
 It also comes with its own remote access platform, for computers behind
 someone else's router or when you want more than a protocol gives you:
-**[Periscope Agent](agent.md)** on the computer (Linux today, Windows next),
+**[Periscope Agent](agent.md)** on the computer (Linux and Windows; macOS next),
 **[Periscope Server](server.md)** on a machine of yours in Docker, and any
 **[browser](browser.md)** as the viewer.
 

@@ -843,6 +843,30 @@ chmod +x "$dir/periscope-agent"
     ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
 }
 
+/// The one-line Windows install (PowerShell): fetches the agent, joins it
+/// to the server with the link, and sets it to run at sign-in.
+pub async fn install_ps1(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> Response {
+    let base = base_url(&app, &headers);
+    let win = crate::deploy::WINDOWS_FILE;
+    let script = format!(
+        r#"# Periscope Agent: download it, join {base}, and run it at sign-in.
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:TEMP 'periscope-agent-setup'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$exe = Join-Path $dir 'periscope-agent.exe'
+Write-Host 'Downloading Periscope Agent...'
+Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}" -OutFile $exe
+& $exe join "{base}/join/{token}"
+& $exe install
+"#
+    );
+    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response()
+}
+
 /// Being helped, from a help link: the agent, fetched into a folder of its
 /// own that goes when it does, run for this session only. Nothing is
 /// installed, and nothing kept.
@@ -933,7 +957,8 @@ pub fn start_help_sweep(app: Arc<App>) {
 
 /// The agent's builds, from the folder they're kept in (PERISCOPE_AGENTS).
 pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> Response {
-    let allowed = crate::deploy::ARCHES.iter().any(|a| crate::deploy::build_file(a) == file);
+    let allowed = file == crate::deploy::WINDOWS_FILE
+        || crate::deploy::ARCHES.iter().any(|a| crate::deploy::build_file(a) == file);
     let path = app.agents_dir.join(&file);
     match std::fs::read(&path).ok().filter(|_| allowed) {
         Some(bytes) => (

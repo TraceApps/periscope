@@ -166,6 +166,7 @@ async fn main() -> Result<()> {
     let router = Router::new()
         .nest("/api", api)
         .route("/join/{token}/install.sh", get(devices::install_script))
+        .route("/join/{token}/install.ps1", get(devices::install_ps1))
         .route("/downloads/{file}", get(devices::download))
         .route("/connect/{id}", get(connect::page))
         .route("/help/{token}/run.sh", get(devices::help_script))

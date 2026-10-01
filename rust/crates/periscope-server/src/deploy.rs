@@ -32,6 +32,9 @@ pub fn build_file(arch: &str) -> String {
     format!("periscope-agent-linux-{arch}")
 }
 
+/// The Windows build (one file, x86-64).
+pub const WINDOWS_FILE: &str = "periscope-agent-windows-x64.exe";
+
 /// A build on the server.
 #[derive(Clone)]
 pub struct Build {

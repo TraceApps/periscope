@@ -12,7 +12,7 @@ Self-hosted, end-to-end encrypted, no accounts with anyone but you.</p>
 <p align="center">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Platform" src="https://img.shields.io/badge/app-Android%20%7C%20Linux%20%7C%20Windows-lightgrey">
-  <img alt="Agent" src="https://img.shields.io/badge/agent-Linux-lightgrey">
+  <img alt="Agent" src="https://img.shields.io/badge/agent-Linux%20%7C%20Windows-lightgrey">
   <img alt="Server" src="https://img.shields.io/badge/server-Docker-lightgrey">
 </p>
 
@@ -41,7 +41,7 @@ foldables and tablets as much as for a desk.
 **A self-hosted remote access platform**, for when a computer is behind
 someone else's router, or you want more than a protocol gives you:
 
-- **Periscope Agent** runs on the computer (Linux today, Windows next). It
+- **Periscope Agent** runs on the computer (Linux and Windows; macOS next). It
   streams the screen with the graphics card's own H.264 encoder, at up to
   the monitor's refresh rate, with sound, clipboard (text, pictures and
   files), file transfer and every monitor.
@@ -67,7 +67,7 @@ SSH host and go.
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** HEVC, an agent for Windows, and fleets of computers
+- **Coming later:** HEVC, and fleets of computers
   with single sign-on.
 
 ## Principles
@@ -92,7 +92,7 @@ flowchart LR
   end
   server["Periscope Server<br/>(Docker: web interface,<br/>accounts, relay)"]
   subgraph Computers
-    agent["Periscope Agent<br/>(Linux)"]
+    agent["Periscope Agent<br/>(Linux, Windows)"]
     rdp["RDP, VNC or SSH hosts"]
   end
   app -- "sign in, find computers" --> server
@@ -191,7 +191,7 @@ the agent and server are newer, working daily, and changing fast.
 | Game controllers as virtual Xbox controllers (browser, Android, Linux and Windows app) | Working |
 | Mouse capture for games | Working in the browser and on Android; Linux and Windows app next |
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
-| Agent on Windows | Next |
+| Agent on Windows (DXGI, Media Foundation/NVENC/AMF, per-user install) | Working |
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6) | Working |
 | Game Mode: smooth motion and the least delay first | Working |
 | Chat between the viewer and whoever's at the computer | Working |

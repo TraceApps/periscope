@@ -17,7 +17,18 @@ Use it instead of RDP or VNC when you want:
 
 ## What it runs on
 
-Linux for now; Windows is next.
+Linux and Windows (macOS is next).
+
+**Windows** (10 and 11, x64): installs for the signed-in person with no
+administrator needed, and starts at sign-in. It captures the screen with
+Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
+AMF, or Media Foundation, falling back to software where there's no
+hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
+clipboard. Game controllers need the ViGEmBus driver (the one game
+streaming uses); a virtual display isn't offered yet. It runs once someone
+is signed in, not at the login screen.
+
+**Linux** needs:
 
 - A desktop session with the **remote desktop portal** (Wayland). KDE
   Plasma 6 is what it's tested on; other desktops with the portal should

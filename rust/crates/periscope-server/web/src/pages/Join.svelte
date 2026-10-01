@@ -20,10 +20,13 @@
 
   const base = location.origin;
   const url = $derived(`${base}/join/${token}`);
-  const command = $derived(`curl -fsSL ${url}/install.sh | sh`);
   const ua = navigator.userAgent;
+  const windows = /Windows/.test(ua);
   const linux = /Linux|X11|CrOS/.test(ua) && !/Android/.test(ua);
   const arm = /aarch64|arm64/i.test(ua);
+  const known = windows || linux;
+  // Linux: curl into a shell. Windows: download and run with PowerShell.
+  const command = $derived(windows ? `irm ${url}/install.ps1 | iex` : `curl -fsSL ${url}/install.sh | sh`);
   const expires = $derived(info?.expires ? until(info.expires) : '');
 </script>
 
@@ -53,20 +56,28 @@
       <h1>Add This Computer</h1>
       <p class="muted">{info.inviter} invited this computer to their Periscope. Once it's in, they can reach it from anywhere.</p>
 
-      {#if linux}
+      {#if known}
         <div class="step">
           <span class="n">1</span>
-          <p>Open a terminal and paste this. It downloads the agent, joins, and starts it with your desktop.</p>
+          {#if windows}
+            <p>Open <b>Windows PowerShell</b> and paste this. It downloads the agent, joins, and runs it at sign-in.</p>
+          {:else}
+            <p>Open a terminal and paste this. It downloads the agent, joins, and starts it with your desktop.</p>
+          {/if}
         </div>
         <Copy label="Install Command" value={command} />
         <div class="step">
           <span class="n">2</span>
-          <p>When your desktop asks to share the screen, allow it. That's all.</p>
+          {#if windows}
+            <p>Its icon appears by the clock, and it's reachable from anywhere. That's all.</p>
+          {:else}
+            <p>When your desktop asks to share the screen, allow it. That's all.</p>
+          {/if}
         </div>
       {:else}
         <div class="note">
           <Icon name="terminal" />
-          <p>Periscope Agent runs on Linux for now; Windows and macOS are on the way. Open this link on the Linux computer you're adding.</p>
+          <p>Periscope Agent runs on Windows and Linux; macOS is on the way. Open this link on the computer you're adding.</p>
         </div>
         <Copy label="Install Link" value={url} />
       {/if}
@@ -74,17 +85,30 @@
       <details>
         <summary>Rather do it by hand?</summary>
         <div class="manual">
-          <p class="muted">Download the agent for the computer's processor:</p>
-          <div class="downloads">
-            <a class="button" class:primary={linux && !arm} href="/downloads/periscope-agent-linux-x86_64" download>
-              <Icon name="download" size={18} />Intel or AMD (x86_64)</a>
-            <a class="button" class:primary={linux && arm} href="/downloads/periscope-agent-linux-aarch64" download>
-              <Icon name="download" size={18} />ARM (aarch64)</a>
-          </div>
-          <p class="muted">Then, in the folder it's in, make it runnable, join and install:</p>
-          <pre>chmod +x periscope-agent-linux-*
+          {#if windows}
+            <p class="muted">Download the agent:</p>
+            <div class="downloads">
+              <a class="button primary" href="/downloads/periscope-agent-windows-x64.exe" download>
+                <Icon name="download" size={18} />Windows (x64)</a>
+            </div>
+            <p class="muted">Then, in the folder it's in, join and install (PowerShell):</p>
+            <pre>.\periscope-agent-windows-x64.exe join {url}
+.\periscope-agent-windows-x64.exe install</pre>
+          {:else}
+            <p class="muted">Download the agent for the computer's processor:</p>
+            <div class="downloads">
+              <a class="button" class:primary={linux && !arm} href="/downloads/periscope-agent-linux-x86_64" download>
+                <Icon name="download" size={18} />Intel or AMD (x86_64)</a>
+              <a class="button" class:primary={linux && arm} href="/downloads/periscope-agent-linux-aarch64" download>
+                <Icon name="download" size={18} />ARM (aarch64)</a>
+              <a class="button" href="/downloads/periscope-agent-windows-x64.exe" download>
+                <Icon name="download" size={18} />Windows (x64)</a>
+            </div>
+            <p class="muted">Then, in the folder it's in, make it runnable, join and install:</p>
+            <pre>chmod +x periscope-agent-linux-*
 ./periscope-agent-linux-* join {url}
 ./periscope-agent-linux-* install</pre>
+          {/if}
         </div>
       </details>
 
