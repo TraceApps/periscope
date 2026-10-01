@@ -4,6 +4,7 @@
 
 ### Added
 
+- **H.265 (HEVC) in the browser viewer** (Linux computers with an AMD or Intel graphics card that encodes it): the same picture in less bandwidth where the browser decodes H.265 in hardware (Chrome and Edge; Firefox has none). **Video** in the More menu picks Automatic, H.264 or H.265; Automatic uses H.265 where both sides can, and falls back to H.264 by itself if H.265 arrives but doesn't decode. The apps stay on H.264 for now.
 - **Your shortcuts reach the computer in full screen** (Chrome and Edge): Alt+Tab, the Windows key and Ctrl+W go to it, not the browser; hold Esc to leave full screen.
 - **Extra keys in the browser viewer on a touch screen:** a row above the keyboard with Esc, Tab, sticky Ctrl, Alt, Shift and Meta, the arrows, Home/End/paging, Del, Ins, F1 to F12 and Ctrl+Alt+Del, as the app's key bar.
 - **Connecting says where it is:** the browser viewer shows each step (getting ready, asking the computer, setting up the connection) and, if it takes a while, says why it might be slow (the computer asleep or offline, or a network blocking direct connections).

@@ -347,7 +347,7 @@ fn session(
     // The address this device reaches the agent from.
     let local_ip = route_ip(agent)?.to_string();
 
-    let mut peer = peer::Peer::new(&local_ip, me.identity.as_ref())?;
+    let mut peer = peer::Peer::viewer(&local_ip, me.identity.as_ref())?;
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
     if me.via_server {

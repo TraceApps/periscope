@@ -12,6 +12,25 @@ use std::time::Instant;
 use anyhow::{Result, bail};
 use ffmpeg_next::ffi::*;
 
+/// The video codec an encoder makes: H.264 everywhere; H.265 (HEVC) where the
+/// graphics card encodes it (Linux, through VA-API).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum VideoCodec {
+    #[default]
+    H264,
+    H265,
+}
+
+impl VideoCodec {
+    /// What the picture is, in words for the About page and the log.
+    pub fn label(self) -> &'static str {
+        match self {
+            VideoCodec::H264 => "H.264",
+            VideoCodec::H265 => "H.265",
+        }
+    }
+}
+
 /// What one frame cost.
 pub struct EncodeStats {
     /// Converting the captured BGRA to the encoder's NV12 and uploading it.
@@ -40,6 +59,7 @@ pub struct Encoder {
     vpp: Option<crate::gpu::Vpp>,
     /// FFmpeg's name for the encoder in use ("h264_vaapi", "h264_nvenc").
     name: &'static str,
+    codec: VideoCodec,
 }
 
 /// The largest picture sent, each way. Every monitor at once (3840×1080
@@ -78,14 +98,33 @@ impl Encoder {
 
     /// As [new], scaled down to fit [max] rather than [MAX_OUTPUT].
     pub fn fitting(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32)) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, "high", max, 2)
+        Self::build(width, height, fps, bitrate, "high", max, 2, VideoCodec::H264)
     }
 
     /// As [fitting], with the rate control's buffer [frames] frames' worth:
     /// one in Game Mode, so no frame waits behind a big one before it, at
     /// the cost of some sharpness when the picture changes all at once.
     pub fn fitting_buffered(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32), frames: i64) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, "high", max, frames)
+        Self::build(width, height, fps, bitrate, "high", max, frames, VideoCodec::H264)
+    }
+
+    /// As [fitting_buffered], in [codec] (H.265 Main when that's asked for).
+    pub fn fitting_codec(
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        max: (u32, u32),
+        frames: i64,
+        codec: VideoCodec,
+    ) -> Result<Self> {
+        let profile = if codec == VideoCodec::H265 { "main" } else { "high" };
+        Self::build(width, height, fps, bitrate, profile, max, frames, codec)
+    }
+
+    /// Which codec this makes.
+    pub fn codec(&self) -> VideoCodec {
+        self.codec
     }
 
     /// As [new], in an H.264 profile FFmpeg names: "high", "main" or
@@ -97,10 +136,11 @@ impl Encoder {
         bitrate: i64,
         profile: &str,
     ) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2)
+        Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2, VideoCodec::H264)
     }
 
     #[cfg(target_os = "linux")]
+    #[allow(clippy::too_many_arguments)]
     fn build(
         width: u32,
         height: u32,
@@ -109,6 +149,7 @@ impl Encoder {
         profile: &str,
         max: (u32, u32),
         buffered: i64,
+        codec: VideoCodec,
     ) -> Result<Self> {
         let (ow, oh) = fit(width, height, max);
         unsafe {
@@ -132,12 +173,13 @@ impl Encoder {
                 )?;
             }
 
-            let name = CString::new("h264_vaapi")?;
-            let codec = avcodec_find_encoder_by_name(name.as_ptr());
-            if codec.is_null() {
-                bail!("FFmpeg has no h264_vaapi encoder");
+            let encoder_name: &'static str = if codec == VideoCodec::H265 { "hevc_vaapi" } else { "h264_vaapi" };
+            let name = CString::new(encoder_name)?;
+            let av_codec = avcodec_find_encoder_by_name(name.as_ptr());
+            if av_codec.is_null() {
+                bail!("FFmpeg has no {encoder_name} encoder");
             }
-            let ctx = avcodec_alloc_context3(codec);
+            let ctx = avcodec_alloc_context3(av_codec);
             (*ctx).width = ow as i32;
             (*ctx).height = oh as i32;
             (*ctx).time_base = AVRational { num: 1, den: fps };
@@ -174,7 +216,7 @@ impl Encoder {
                 let (k, v) = (CString::new(k)?, CString::new(v)?);
                 av_dict_set(&mut opts, k.as_ptr(), v.as_ptr(), 0);
             }
-            let opened = avcodec_open2(ctx, codec, &mut opts);
+            let opened = avcodec_open2(ctx, av_codec, &mut opts);
             av_dict_free(&mut opts);
             check(opened, "open the encoder")?;
 
@@ -237,7 +279,8 @@ impl Encoder {
                 width,
                 out: (ow, oh),
                 vpp: None,
-                name: "h264_vaapi",
+                name: encoder_name,
+                codec,
             })
         }
     }
@@ -247,6 +290,7 @@ impl Encoder {
     /// time, so a computer without NVIDIA or AMD drivers doesn't try those
     /// on every new picture size.
     #[cfg(windows)]
+    #[allow(clippy::too_many_arguments)]
     fn build(
         width: u32,
         height: u32,
@@ -255,8 +299,12 @@ impl Encoder {
         profile: &str,
         max: (u32, u32),
         buffered: i64,
+        codec: VideoCodec,
     ) -> Result<Self> {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        if codec != VideoCodec::H264 {
+            bail!("no {} encoder on Windows yet", codec.label());
+        }
         static WORKED: AtomicUsize = AtomicUsize::new(usize::MAX);
         let (ow, oh) = fit(width, height, max);
         let first = WORKED.load(Ordering::Relaxed);
@@ -284,6 +332,7 @@ impl Encoder {
                         width,
                         out: (ow, oh),
                         name,
+                        codec,
                     });
                 }
                 Err(e) => tried.push(format!("{name}: {e}")),
@@ -609,4 +658,17 @@ mod tests {
         assert_eq!(fit(3840, 1080, MAX_OUTPUT), (2560, 720));
         assert_eq!(fit(3840, 2160, MAX_OUTPUT), (2560, 1440));
     }
+}
+
+/// Whether this computer's graphics card encodes H.265 (tried once, with a
+/// small picture, the first time it's asked): the agent offers H.265 only
+/// then.
+pub fn hevc_available() -> bool {
+    use std::sync::OnceLock;
+    static HEVC: OnceLock<bool> = OnceLock::new();
+    *HEVC.get_or_init(|| {
+        let ok = Encoder::fitting_codec(640, 360, 30, 1_000_000, (640, 360), 1, VideoCodec::H265).is_ok();
+        eprintln!("H.265 encoding: {}", if ok { "available" } else { "not available" });
+        ok
+    })
 }

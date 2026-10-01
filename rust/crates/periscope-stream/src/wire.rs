@@ -68,6 +68,9 @@ pub enum InputEvent {
     /// least delay, and a virtual display as the primary display, where
     /// games open.
     GameMode(bool),
+    /// Which video codec the viewer prefers ("C auto", "C h264" or "C h265"):
+    /// the agent uses H.265 where it can encode it and the viewer offered it.
+    CodecPref(String),
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
@@ -187,6 +190,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "f" {
         return Some(InputEvent::GameMode(a == "1"));
+    }
+    if kind == "C" {
+        return Some(InputEvent::CodecPref(a.to_ascii_lowercase()));
     }
     if kind == "c" {
         #[derive(serde::Deserialize)]

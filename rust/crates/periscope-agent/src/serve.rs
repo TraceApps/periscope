@@ -21,7 +21,7 @@ use crate::{about, access, approve, audio, clipboard, server, settings, tray};
 use crate::capture::{self, Frame, View};
 use crate::adapt::{self, Adapt};
 use crate::gamepad;
-use crate::encode::{Encoder, MAX_OUTPUT};
+use crate::encode::{Encoder, MAX_OUTPUT, VideoCodec};
 use crate::clipboard::Clip;
 use crate::files::{self, Files};
 use periscope_stream::wire::{self as input, InputEvent};
@@ -304,6 +304,8 @@ impl Viewer {
             pads: gamepad::Pads::default(),
             sent_size: None,
             other_format: false,
+            codec_pref: "auto".to_owned(),
+            codec: VideoCodec::H264,
         }
     }
 }
@@ -371,6 +373,11 @@ pub(crate) struct Viewer {
     /// of the viewer's H.264 formats.
     pub(crate) sent_size: Option<(u32, u32)>,
     pub(crate) other_format: bool,
+    /// Which video codec it prefers ("auto", "h264" or "h265"), and the one
+    /// it's being sent (H.265 only where this computer encodes it and the
+    /// viewer offered it).
+    pub(crate) codec_pref: String,
+    pub(crate) codec: VideoCodec,
     /// What to tell it of its virtual display: "v" and the screen it is,
     /// or "v" alone, none.
     pub(crate) virtual_say: Option<String>,
@@ -586,6 +593,7 @@ struct EncodeJob {
     bitrate: i64,
     max_out: (u32, u32),
     game: bool,
+    codec: VideoCodec,
 }
 
 /// How the picture's sent: its frame rate, bitrate and largest size, and
@@ -596,6 +604,7 @@ struct Quality {
     bitrate: i64,
     max_out: (u32, u32),
     game: bool,
+    codec: VideoCodec,
 }
 
 /// The bitrate for [rate] frames a second on a network with room for it,
@@ -632,7 +641,7 @@ fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
     if let Some(side) = max_side(bitrate) {
         max_out = (max_out.0.min(side), max_out.1.min(side));
     }
-    Quality { rate, bitrate, max_out, game: v.game }
+    Quality { rate, bitrate, max_out, game: v.game, codec: v.codec }
 }
 
 /// A frame, encoded.
@@ -643,6 +652,7 @@ struct Encoded {
     height: u32,
     keyframe: bool,
     took: Duration,
+    codec: VideoCodec,
 }
 
 /// The frame waiting for the encoder: one at most, the newest.
@@ -664,6 +674,7 @@ impl Encoding {
             bitrate: q.bitrate,
             max_out: q.max_out,
             game: q.game,
+            codec: q.codec,
         });
         self.ready.notify_one();
     }
@@ -672,6 +683,25 @@ impl Encoding {
         let guard = self.slot.lock().unwrap();
         let mut guard = self.ready.wait_while(guard, |j| j.is_none()).unwrap();
         guard.take().unwrap()
+    }
+}
+
+/// Set when an H.265 encoder that probed fine wouldn't open for a real
+/// picture: no viewer is sent H.265 after that.
+static HEVC_BROKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The codec to send [codec_pref]'s viewer: H.265 when it doesn't prefer
+/// H.264, this computer encodes it, and the viewer's offer has it; else H.264.
+fn pick_codec(pref: &str, offered: &[Codec]) -> VideoCodec {
+    let wants = pref != "h264";
+    if wants
+        && offered.contains(&Codec::H265)
+        && !HEVC_BROKEN.load(std::sync::atomic::Ordering::Relaxed)
+        && crate::encode::hevc_available()
+    {
+        VideoCodec::H265
+    } else {
+        VideoCodec::H264
     }
 }
 
@@ -699,6 +729,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     bitrate: job.bitrate,
                     max_out: job.max_out,
                     game: job.game,
+                    codec: job.codec,
                 };
                 if encoder.as_ref().is_none_or(|(_, w, h, was)| {
                     (*w, *h) != (f.width, f.height)
@@ -706,6 +737,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         || q.bitrate.abs_diff(was.bitrate) * 8 > was.bitrate.unsigned_abs()
                         || q.max_out != was.max_out
                         || q.game != was.game
+                        || q.codec != was.codec
                 }) {
                     eprintln!(
                         "encoding {}x{} at {} fps, {} kbit/s{}{}",
@@ -721,13 +753,18 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         if q.game { ", for games" } else { "" }
                     );
                     let buffered = if q.game { 1 } else { 2 };
-                    match Encoder::fitting_buffered(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered) {
+                    match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
                             eprintln!("encoder: {}", e.name());
                             encoder = Some((e, f.width, f.height, q));
                         }
                         Err(e) => {
-                            eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
+                            eprintln!("no {} encoder for {}x{}: {e:#}", q.codec.label(), f.width, f.height);
+                            // H.265 that won't open is given up for this run:
+                            // viewers go on H.264.
+                            if q.codec == VideoCodec::H265 {
+                                HEVC_BROKEN.store(true, std::sync::atomic::Ordering::Relaxed);
+                            }
                             continue;
                         }
                     }
@@ -748,6 +785,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         height: enc.output_size().1,
                         keyframe,
                         took: start.elapsed(),
+                        codec: enc.codec(),
                     },
                     Err(e) => {
                         eprintln!("encode failed: {e:#}");
@@ -1111,6 +1149,11 @@ fn stream(
                                     );
                                 }
                             }
+                        } else if let InputEvent::CodecPref(pref) = ev {
+                            if pref != v.codec_pref {
+                                eprintln!("the viewer prefers {pref}");
+                            }
+                            v.codec_pref = pref;
                         } else if let InputEvent::GameMode(on) = ev {
                             if on != v.game {
                                 eprintln!("game mode {}", if on { "on" } else { "off" });
@@ -1344,6 +1387,17 @@ fn stream(
         // with two, more than a phone can decode. Frames waiting meanwhile
         // are replaced by newer ones.
         v.aim = target_rate(v.max_rate, cap, view);
+        // The codec: H.265 where it can be, and a keyframe when it changes.
+        if let Some(writer) = v.peer.rtc.writer(mid) {
+            let offered: Vec<Codec> = writer.payload_params().map(|p| p.spec().codec).collect();
+            let codec = pick_codec(&v.codec_pref, &offered);
+            if codec != v.codec {
+                eprintln!("sending {} to this viewer", codec.label());
+                v.codec = codec;
+                v.keyframe = true;
+                v.started = false;
+            }
+        }
         let q = quality(v, v.aim, bitrate);
         let rate = q.rate;
         tally.rate = rate;
@@ -1428,15 +1482,29 @@ fn stream(
             // a decoder of its own, fresh: some phones' stop when the picture
             // gets smaller (one monitor after all of them), and a fresh one
             // shows it at once.
-            let mut formats: Vec<_> = writer
-                .payload_params()
-                .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
-                .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
-                .collect();
+            // The payload type for this frame's codec: H.265 as offered (Main
+            // profile first), or H.264 in packets of any size (mode 1), High
+            // profile first, and with two H.264 formats each new size on the
+            // other.
+            let mut formats: Vec<_> = if done.codec == VideoCodec::H265 {
+                writer
+                    .payload_params()
+                    .filter(|p| p.spec().codec == Codec::H265)
+                    .map(|p| (None, p.pt()))
+                    .collect()
+            } else {
+                writer
+                    .payload_params()
+                    .filter(|p| p.spec().codec == Codec::H264 && p.spec().format.packetization_mode != Some(0))
+                    .map(|p| (p.spec().format.profile_level_id.map(|id| id >> 16), p.pt()))
+                    .collect()
+            };
             formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
             let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
-                eprintln!("the browser didn't offer H.264");
-                break;
+                eprintln!("the browser didn't offer {}", done.codec.label());
+                // Back to H.264 for this viewer.
+                v.codec_pref = "h264".to_owned();
+                continue;
             };
             let rtp = (done.captured - start).as_micros() as u64 * 9 / 100;
             if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data) {
@@ -1527,5 +1595,17 @@ fn stream(
             }
             tally = Tally::default();
         }
+    }
+}
+
+#[cfg(test)]
+mod codec_tests {
+    use super::*;
+
+    #[test]
+    fn h264_is_sent_unless_h265_is_wanted_and_offered() {
+        // Not offered, or the viewer says H.264: H.264, whatever this card does.
+        assert_eq!(pick_codec("auto", &[Codec::H264]), VideoCodec::H264);
+        assert_eq!(pick_codec("h264", &[Codec::H264, Codec::H265]), VideoCodec::H264);
     }
 }

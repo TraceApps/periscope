@@ -57,7 +57,11 @@ fn system() -> About {
         }),
         gpu: crate::gpu::gpu().and_then(|g| g.name()),
         encoder: Some(if crate::gpu::gpu().is_some() {
-            "H.264 on the graphics card (VAAPI)".to_owned()
+            if crate::encode::hevc_available() {
+                "H.264 and H.265 on the graphics card (VAAPI)".to_owned()
+            } else {
+                "H.264 on the graphics card (VAAPI)".to_owned()
+            }
         } else {
             "H.264".to_owned()
         }),

@@ -258,7 +258,11 @@ fn main() -> Result<()> {
             // checking decoders against.
             let path = args.get(2).map(String::as_str).unwrap_or("agent.h264");
             let profile = args.get(3).map(String::as_str).unwrap_or("high");
-            let mut enc = encode::Encoder::with_profile(1920, 1080, 60, 15_000_000, profile)?;
+            let mut enc = if args.get(4).map(String::as_str) == Some("h265") {
+                encode::Encoder::fitting_codec(1920, 1080, 60, 15_000_000, encode::MAX_OUTPUT, 2, encode::VideoCodec::H265)?
+            } else {
+                encode::Encoder::with_profile(1920, 1080, 60, 15_000_000, profile)?
+            };
             let mut bgra = vec![0u8; 1920 * 1080 * 4];
             let mut out = Vec::new();
             for i in 0..120 {
