@@ -28,6 +28,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'connect_failed',
     'session_start',
     'session_end',
+    'session_ended',
     'help_link_made',
     'help_started',
     'help_ended',

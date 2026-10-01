@@ -2465,6 +2465,14 @@ async function open(ready) {
         say('');
         showEnded(`Another device connected to ${COMPUTER}.`);
       }
+      // Ended from the server (an admin, or the computer's owner): over, and
+      // not taken back by connecting again.
+      else if (line === 'e ended' && conn === c) {
+        leaving = true;
+        c.pc.close();
+        say('');
+        showEnded(`The session on ${COMPUTER} was ended from the server.`);
+      }
       // Where the computer's pointer is.
       else if (line === 'p' || line.startsWith('p ')) place(line);
       // Its virtual display, made or gone.

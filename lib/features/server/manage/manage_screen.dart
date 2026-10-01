@@ -14,6 +14,7 @@ import 'admin_screen.dart';
 import 'computers_screen.dart';
 import 'deploy_screen.dart';
 import 'people_screen.dart';
+import 'sessions_screen.dart';
 
 /// Everything the signed-in account can do on its Periscope Server, in one
 /// place: what an admin sees is what an admin sees on the web, and a member
@@ -60,6 +61,13 @@ class ManageServerScreen extends StatelessWidget {
                     subtitle: l.manageComputersBody,
                     onTap: () =>
                         unawaited(_go(context, const ComputersScreen())),
+                  ),
+                  SettingsLink(
+                    icon: Icons.show_chart_rounded,
+                    title: l.manageSessions,
+                    subtitle: l.manageSessionsBody,
+                    onTap: () =>
+                        unawaited(_go(context, const SessionsScreen())),
                   ),
                 ],
               ),

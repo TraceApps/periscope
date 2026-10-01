@@ -9759,6 +9759,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Windows service (for every account, and the sign-in screen)'**
   String get addComputerWindowsService;
+
+  /// No description provided for @evSessionEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} ended the session of {viewer} on {pc}'**
+  String evSessionEnded(String who, String viewer, String pc);
+
+  /// No description provided for @manageSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get manageSessions;
+
+  /// No description provided for @manageSessionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is connected right now, and ending a session.'**
+  String get manageSessionsBody;
+
+  /// No description provided for @sessionsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is connected to a computer right now.'**
+  String get sessionsNone;
+
+  /// No description provided for @sessionsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'on {device}'**
+  String sessionsOn(String device);
+
+  /// No description provided for @sessionsEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End Session'**
+  String get sessionsEnd;
+
+  /// No description provided for @sessionsEndTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End This Session?'**
+  String get sessionsEndTitle;
+
+  /// No description provided for @sessionsEndBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} is let go from {device}. They can connect again; this doesn\'t block them.'**
+  String sessionsEndBody(String viewer, String device);
+
+  /// No description provided for @sessionsEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Session ended.'**
+  String get sessionsEnded;
 }
 
 class _AppLocalizationsDelegate

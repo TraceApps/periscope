@@ -149,6 +149,21 @@ class _Fake {
             },
           ],
         });
+      case ('GET', '/api/sessions'):
+        return ok({
+          'sessions': [
+            {
+              'device_id': 1,
+              'device': 'Desk',
+              'owner': 'Jay',
+              'viewer': 'Pixel',
+              'since': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 125,
+              'os': 'arch',
+            },
+          ],
+        });
+      case ('POST', '/api/devices/1/disconnect'):
+        return ok({'ok': true});
       case ('GET', '/api/devices/1/shares'):
         return ok({
           'people': [2],
@@ -594,6 +609,19 @@ void main() {
       '/api/settings',
       '{"password_policy":"strong"}',
     ));
+  });
+
+  testWidgets('sessions: who is connected, and ending one', (tester) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Sessions'));
+    await settle(tester);
+    expect(find.text('Pixel'), findsOneWidget);
+    expect(find.textContaining('on Desk'), findsOneWidget);
+    await tester.tap(find.text('End Session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'End Session'));
+    await settle(tester);
+    expect(fake.changes.last.$2, '/api/devices/1/disconnect');
   });
 
   testWidgets('account shows what is set', (tester) async {

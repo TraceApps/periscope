@@ -988,6 +988,22 @@ fn stream(
             }
         };
         let mut gone = false;
+        // Told by the server to end this session (an admin or the owner, from
+        // the Sessions page): the viewer is let go like one who left.
+        if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
+            eprintln!("the server ended this session");
+            // Told, so it doesn't connect again by itself and undo it.
+            if let Some(old) = viewer.as_mut()
+                && let Some(id) = old.channel
+                && let Some(mut ch) = old.peer.rtc.channel(id)
+                && ch.write(false, input::ended_message("ended").as_bytes()).is_ok()
+            {
+                let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+            }
+            *status.lock().unwrap() = settings::Status { viewer: None, screen: true };
+            viewer = None;
+            continue;
+        }
         for e in events {
             if crate::diagnostics::on()
                 && !matches!(e, Event::ChannelData(_) | Event::MediaEgressStats(_))

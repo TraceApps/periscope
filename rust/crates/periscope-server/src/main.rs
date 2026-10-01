@@ -151,6 +151,8 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
+        .route("/devices/{id}/disconnect", post(devices::disconnect))
+        .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))
         .route("/devices/{id}/logs", get(devices::logs))
         .route("/people", get(people::list))

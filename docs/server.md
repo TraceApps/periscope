@@ -285,6 +285,16 @@ noted in Activity, since logs name people and addresses. From its row:
   it** (on by default) uninstalls the agent too: at once if it's online, or
   when it's next on.
 
+## Sessions
+
+**Sessions** (in the sidebar, and in the app under Manage Server) shows who is
+connected to which computer right now and for how long: every session for an
+admin, those on their own computers for anyone else. **End Session** lets the
+viewer go (the page, or the app, says it was ended from the server and
+doesn't connect again by itself). It isn't a ban: they can connect again.
+To stop someone for good, share the computer with fewer people or remove
+their account. Ending a session is recorded in Activity.
+
 ## Help Someone
 
 **Devices > Help Someone** gives you a nine-digit code for a one-off support

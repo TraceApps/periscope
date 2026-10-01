@@ -2467,5 +2467,17 @@
   "statsWhyHeld": "The network can't carry the full picture, so it's held back to fit.",
   "statsWhyRtt": "High round trip: the picture is fine, but every click waits for it.",
   "statsWhyRelay": "Going through the relay: a direct path would be faster.",
-  "addComputerWindowsService": "Windows service (for every account, and the sign-in screen)"
+  "addComputerWindowsService": "Windows service (for every account, and the sign-in screen)",
+  "evSessionEnded": "{who} ended the session of {viewer} on {pc}",
+  "@evSessionEnded": {"placeholders": {"who": {"type": "String"}, "viewer": {"type": "String"}, "pc": {"type": "String"}}},
+  "manageSessions": "Sessions",
+  "manageSessionsBody": "Who is connected right now, and ending a session.",
+  "sessionsNone": "Nobody is connected to a computer right now.",
+  "sessionsOn": "on {device}",
+  "@sessionsOn": {"placeholders": {"device": {"type": "String"}}},
+  "sessionsEnd": "End Session",
+  "sessionsEndTitle": "End This Session?",
+  "sessionsEndBody": "{viewer} is let go from {device}. They can connect again; this doesn't block them.",
+  "@sessionsEndBody": {"placeholders": {"viewer": {"type": "String"}, "device": {"type": "String"}}},
+  "sessionsEnded": "Session ended."
 }

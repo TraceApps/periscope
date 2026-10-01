@@ -593,6 +593,65 @@ pub async fn diagnostics(
     Ok(Json(json!({ "ok": true, "until": until })))
 }
 
+/// Who is connected to which computer right now, longest first: every one
+/// for an admin, those on their own computers for anyone else.
+pub async fn sessions(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let live: Vec<(i64, String, i64)> = app
+        .agents
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|(id, l)| l.viewer.clone().map(|v| (*id, v, l.since)))
+        .collect();
+    let db = app.db.lock().unwrap();
+    let mut rows = Vec::new();
+    for (id, viewer, since) in live {
+        let found: Option<(String, String, String, i64)> = db
+            .query_row(
+                "SELECT d.name, d.about, u.name, d.owner_id FROM devices d JOIN users u ON u.id = d.owner_id WHERE d.id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+        let Some((device, about, owner, owner_id)) = found else { continue };
+        if !user.admin() && owner_id != user.id {
+            continue;
+        }
+        let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
+        rows.push(json!({ "device_id": id, "device": device, "owner": owner, "viewer": viewer, "since": since, "os": about["id"] }));
+    }
+    rows.sort_by_key(|r| r["since"].as_i64().unwrap_or(0));
+    Ok(Json(json!({ "sessions": rows })))
+}
+
+/// Ends the session on a computer: the viewer is let go, and can connect
+/// again (this is not a ban).
+pub async fn disconnect(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let name: String = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?
+    };
+    let viewer = {
+        let agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
+        };
+        let Some(viewer) = live.viewer.clone() else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("Nobody is connected to {name}.")));
+        };
+        let _ = live.tx.send(json!({ "type": "disconnect" }).to_string());
+        viewer
+    };
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "session_ended", Some((id, &name)), json!({ "viewer": viewer }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
 /// Wakes a sleeping computer with a Wake-on-LAN magic packet: through an
 /// online agent that shares its network (the usual way, since the server
 /// rarely reaches that network), and straight from the server too when the

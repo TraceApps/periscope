@@ -71,6 +71,11 @@ EventLine describeEvent(
           _duration(l, (d['seconds'] as num?)?.toInt() ?? 0),
         ),
       );
+    case 'session_ended':
+      return EventLine(
+        Icons.show_chart_rounded,
+        l.evSessionEnded(who, s('viewer'), pc),
+      );
     case 'sign_in':
       final extra = StringBuffer();
       if (has('sso')) extra.write(l.evSignInWith(s('sso')));

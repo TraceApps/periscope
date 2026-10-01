@@ -5863,4 +5863,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get addComputerWindowsService =>
       'Windows service (for every account, and the sign-in screen)';
+
+  @override
+  String evSessionEnded(String who, String viewer, String pc) {
+    return '$who ended the session of $viewer on $pc';
+  }
+
+  @override
+  String get manageSessions => 'Sessions';
+
+  @override
+  String get manageSessionsBody =>
+      'Who is connected right now, and ending a session.';
+
+  @override
+  String get sessionsNone => 'Nobody is connected to a computer right now.';
+
+  @override
+  String sessionsOn(String device) {
+    return 'on $device';
+  }
+
+  @override
+  String get sessionsEnd => 'End Session';
+
+  @override
+  String get sessionsEndTitle => 'End This Session?';
+
+  @override
+  String sessionsEndBody(String viewer, String device) {
+    return '$viewer is let go from $device. They can connect again; this doesn\'t block them.';
+  }
+
+  @override
+  String get sessionsEnded => 'Session ended.';
 }

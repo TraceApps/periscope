@@ -11,6 +11,7 @@
   import People from './People.svelte';
   import Account from './Account.svelte';
   import Activity from './Activity.svelte';
+  import Sessions from './Sessions.svelte';
   import Deploy from './Deploy.svelte';
   import Settings from './Settings.svelte';
   import { server } from '../lib/server.svelte.js';
@@ -20,6 +21,7 @@
 
   const pages = [
     { path: '/devices', label: 'Devices', icon: 'devices' },
+    { path: '/sessions', label: 'Sessions', icon: 'sessions' },
     { path: '/people', label: 'People', icon: 'people', admin: true },
     { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
     { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
@@ -118,6 +120,8 @@
       {/key}
     {:else if current.path === '/devices'}
       <Devices {user} onOpen={(id) => go(null, `/devices/${id}`)} />
+    {:else if current.path === '/sessions'}
+      <Sessions {user} />
     {:else if current.path === '/people'}
       <People />
     {:else if current.path === '/activity'}

@@ -11,6 +11,8 @@
     <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" />
   {:else if name === 'deploy'}
     <path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  {:else if name === 'sessions'}
+    <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M10 8.5l4 2-4 2z" /><path d="M8 20h8M12 16v4" />
   {:else if name === 'activity'}
     <path d="M3 12h4l3-7 4 14 3-7h4" />
   {:else if name === 'settings'}

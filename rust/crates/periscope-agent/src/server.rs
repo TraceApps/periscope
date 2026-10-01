@@ -45,6 +45,10 @@ pub fn load() -> Option<Enrollment> {
     serde_json::from_str(&std::fs::read_to_string(path()).ok()?).ok()
 }
 
+/// Set when the server says to end the current session; the stream loop
+/// takes it (see serve.rs).
+pub static DISCONNECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn save(e: &Enrollment) -> Result<()> {
     crate::os::write_private(&path(), serde_json::to_string_pretty(e)?.as_bytes())
 }
@@ -232,6 +236,11 @@ fn handle(
             let path = m["path"].as_str()?;
             let url = format!("{}{path}", e.url);
             crate::update::start(url, m["sha256"].as_str()?.to_owned(), status.clone());
+            None
+        }
+        // End whoever is connected (the Sessions page on the server).
+        "disconnect" if !help => {
+            DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
             None
         }
         // Detailed logging on for a while, or off (from the computer's page
