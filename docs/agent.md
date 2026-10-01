@@ -140,6 +140,9 @@ In a session:
   mouse in the session and sends its movement as it comes, for games that
   turn the view with it. **Ctrl+Alt+Shift+Z** or **Release Mouse** lets it
   go.
+- **Game Mode** (the session menu) puts smooth motion and the least delay
+  first, for games; see [In a Browser](browser.md#games). It's
+  remembered for each computer.
 - **Chat** (the toolbar) talks to whoever's at the computer; see
   [At the computer](#at-the-computer) for their side.
 - **Sound** plays unless you mute it (the session menu, or **Settings >

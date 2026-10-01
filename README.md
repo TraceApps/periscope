@@ -67,8 +67,8 @@ SSH host and go.
   they read out and nothing left installed afterwards.
 - **Small teams:** one server, accounts with roles, computers shared with
   the people who need them, and an activity log of who connected where.
-- **Coming later:** a game mode, HEVC, and fleets of computers with single
-  sign-on.
+- **Coming later:** HEVC, an agent for Windows, and fleets of computers
+  with single sign-on.
 
 ## Principles
 
@@ -193,7 +193,9 @@ the agent and server are newer, working daily, and changing fast.
 | Direct connections across the internet (STUN), relay when there's no way | Working; direct across networks depends on the routers |
 | Agent on Windows | Next |
 | Virtual display at the viewer's size and refresh rate (KDE Plasma 6) | Working |
-| Gaming: game mode, HEVC | In progress |
+| Game Mode: smooth motion and the least delay first | Working |
+| Chat between the viewer and whoever's at the computer | Working |
+| HEVC where both ends support it | Planned |
 | Single sign-on, recording, fleets | Planned |
 
 ## Install

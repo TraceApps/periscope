@@ -384,6 +384,8 @@ pub enum BridgeEvent {
         virtual_display: bool,
         /// Chat with whoever's at it.
         chat: bool,
+        /// Game Mode there.
+        game_mode: bool,
     },
 }
 

@@ -279,6 +279,7 @@ impl Viewer {
             virtual_say: None,
             virtual_job: None,
             chat_acks: Vec::new(),
+            game: false,
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -372,6 +373,8 @@ pub(crate) struct Viewer {
     pub(crate) virtual_say: Option<String>,
     /// Its chat messages to acknowledge, by id.
     pub(crate) chat_acks: Vec<String>,
+    /// Game Mode (see InputEvent::GameMode).
+    pub(crate) game: bool,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
 }
@@ -579,14 +582,17 @@ struct EncodeJob {
     rate: u32,
     bitrate: i64,
     max_out: (u32, u32),
+    game: bool,
 }
 
-/// How the picture's sent: its frame rate, bitrate and largest size.
+/// How the picture's sent: its frame rate, bitrate and largest size, and
+/// whether for Game Mode (the encoder's buffer is one frame then).
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Quality {
     rate: u32,
     bitrate: i64,
     max_out: (u32, u32),
+    game: bool,
 }
 
 /// The bitrate for [rate] frames a second on a network with room for it,
@@ -603,7 +609,14 @@ const LARGEST: u32 = 4096;
 /// bitrate at 60 on a network with room for it: as many pixels as its
 /// screen shows, and as much as the network between carries.
 fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
-    let rate = rate.min(Adapt::max_rate(v.adapt.bitrate(wanted(base, rate)))).max(1);
+    // Game Mode keeps the frames and gives up pixels first; otherwise the
+    // other way round, for text that stays readable.
+    let (max_rate, max_side): (fn(i64) -> u32, fn(i64) -> Option<u32>) = if v.game {
+        (Adapt::max_rate_for_games, Adapt::max_side_for_games)
+    } else {
+        (Adapt::max_rate, Adapt::max_side)
+    };
+    let rate = rate.min(max_rate(v.adapt.bitrate(wanted(base, rate)))).max(1);
     let bitrate = v.adapt.bitrate(wanted(base, rate));
     // Its screen's longer side, either way up (a phone turned sideways).
     let mut max_out = match v.display {
@@ -613,10 +626,10 @@ fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
         }
         None => MAX_OUTPUT,
     };
-    if let Some(side) = Adapt::max_side(bitrate) {
+    if let Some(side) = max_side(bitrate) {
         max_out = (max_out.0.min(side), max_out.1.min(side));
     }
-    Quality { rate, bitrate, max_out }
+    Quality { rate, bitrate, max_out, game: v.game }
 }
 
 /// A frame, encoded.
@@ -647,6 +660,7 @@ impl Encoding {
             rate: q.rate,
             bitrate: q.bitrate,
             max_out: q.max_out,
+            game: q.game,
         });
         self.ready.notify_one();
     }
@@ -681,15 +695,17 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     rate: job.rate,
                     bitrate: job.bitrate,
                     max_out: job.max_out,
+                    game: job.game,
                 };
                 if encoder.as_ref().is_none_or(|(_, w, h, was)| {
                     (*w, *h) != (f.width, f.height)
                         || q.rate.abs_diff(was.rate) * 5 > was.rate
                         || q.bitrate.abs_diff(was.bitrate) * 8 > was.bitrate.unsigned_abs()
                         || q.max_out != was.max_out
+                        || q.game != was.game
                 }) {
                     eprintln!(
-                        "encoding {}x{} at {} fps, {} kbit/s{}",
+                        "encoding {}x{} at {} fps, {} kbit/s{}{}",
                         f.width,
                         f.height,
                         q.rate,
@@ -698,9 +714,11 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                             String::new()
                         } else {
                             format!(", within {}x{}", q.max_out.0, q.max_out.1)
-                        }
+                        },
+                        if q.game { ", for games" } else { "" }
                     );
-                    match Encoder::fitting(f.width, f.height, q.rate as i32, q.bitrate, q.max_out) {
+                    let buffered = if q.game { 1 } else { 2 };
+                    match Encoder::fitting_buffered(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered) {
                         Ok(e) => encoder = Some((e, f.width, f.height, q)),
                         Err(e) => {
                             eprintln!("no encoder for {}x{}: {e:#}", f.width, f.height);
@@ -795,6 +813,7 @@ fn stream(
     talk: Talk,
 ) -> Result<()> {
     about.chat = true;
+    about.game_mode = true;
     // A viewer being let in, beside the one watching (see crate::joining).
     let mut joining: Option<Joining> = None;
     let mut tally = Tally::default();
@@ -1064,6 +1083,11 @@ fn stream(
                                     );
                                 }
                             }
+                        } else if let InputEvent::GameMode(on) = ev {
+                            if on != v.game {
+                                eprintln!("game mode {}", if on { "on" } else { "off" });
+                            }
+                            v.game = on;
                         } else if let InputEvent::Leaving = ev {
                             // Gone on purpose: its virtual display isn't kept
                             // for it to come back to.
@@ -1194,10 +1218,12 @@ fn stream(
             *cap.view.lock().unwrap() = view;
             v.keyframe = true;
         }
-        // The virtual display is the primary display while it's shown, so
-        // games and new windows open on it (switched on its own thread).
+        // In Game Mode, the virtual display is the primary display while
+        // it's shown, so games open on it (switched on its own thread).
+        // Otherwise it's a display beside the others: the desktop's panels
+        // stay where they are (KDE moves them with the primary display).
         if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
-            d.set_primary(view == View::One(cap.monitors.len()));
+            d.set_primary(v.game && view == View::One(cap.monitors.len()));
         }
         // Chat: its messages acknowledged, and what's written here sent.
         if let Some(id) = v.channel
@@ -1285,7 +1311,7 @@ fn stream(
         // and every couple of seconds for the round trip.
         let full = wanted(bitrate, v.aim);
         let level = v.adapt.level(q.bitrate, full);
-        let side = Adapt::max_side(q.bitrate);
+        let side = if v.game { Adapt::max_side_for_games(q.bitrate) } else { Adapt::max_side(q.bitrate) };
         let due = v.told_quality.as_ref().is_none_or(|(was, at)| {
             at.elapsed() > Duration::from_secs(2) || (was.level.as_str(), was.fps, was.side) != (level, q.rate, side)
         });

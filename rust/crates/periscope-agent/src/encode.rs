@@ -73,7 +73,14 @@ impl Encoder {
 
     /// As [new], scaled down to fit [max] rather than [MAX_OUTPUT].
     pub fn fitting(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32)) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, "high", max)
+        Self::build(width, height, fps, bitrate, "high", max, 2)
+    }
+
+    /// As [fitting], with the rate control's buffer [frames] frames' worth:
+    /// one in Game Mode, so no frame waits behind a big one before it, at
+    /// the cost of some sharpness when the picture changes all at once.
+    pub fn fitting_buffered(width: u32, height: u32, fps: i32, bitrate: i64, max: (u32, u32), frames: i64) -> Result<Self> {
+        Self::build(width, height, fps, bitrate, "high", max, frames)
     }
 
     /// As [new], in an H.264 profile FFmpeg names: "high", "main" or
@@ -85,7 +92,7 @@ impl Encoder {
         bitrate: i64,
         profile: &str,
     ) -> Result<Self> {
-        Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT)
+        Self::build(width, height, fps, bitrate, profile, MAX_OUTPUT, 2)
     }
 
     fn build(
@@ -95,6 +102,7 @@ impl Encoder {
         bitrate: i64,
         profile: &str,
         max: (u32, u32),
+        buffered: i64,
     ) -> Result<Self> {
         let (ow, oh) = fit(width, height, max);
         unsafe {
@@ -131,9 +139,9 @@ impl Encoder {
             (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_VAAPI;
             (*ctx).bit_rate = bitrate;
             (*ctx).rc_max_rate = bitrate;
-            // About two frames' worth: a big frame is spread thin rather
-            // than held back.
-            (*ctx).rc_buffer_size = (bitrate / fps as i64 * 2) as i32;
+            // A couple of frames' worth (one in Game Mode): a big frame is
+            // spread thin rather than held back.
+            (*ctx).rc_buffer_size = (bitrate / fps as i64 * buffered.max(1)) as i32;
             (*ctx).max_b_frames = 0;
             // Long: keyframes are the big ones, and with the tight rate
             // control latency needs, each is blurry or starves the frames

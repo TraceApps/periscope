@@ -6496,6 +6496,24 @@ abstract class AppLocalizations {
   /// **'Mute'**
   String get sessionMute;
 
+  /// No description provided for @sessionGameMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Mode'**
+  String get sessionGameMode;
+
+  /// No description provided for @sessionGameModeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Mode: smooth motion first, and the least delay.'**
+  String get sessionGameModeOn;
+
+  /// No description provided for @sessionGameModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Mode off.'**
+  String get sessionGameModeOff;
+
   /// No description provided for @sessionChat.
   ///
   /// In en, this message translates to:

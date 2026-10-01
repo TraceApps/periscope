@@ -64,6 +64,10 @@ pub enum InputEvent {
     /// at its scale (device pixel ratio), shown alone; or None, it's done
     /// with ("V 0").
     VirtualDisplay(Option<(u32, u32, f64)>),
+    /// Game Mode on or off ("f 1"): smooth motion before sharp pictures, the
+    /// least delay, and a virtual display as the primary display, where
+    /// games open.
+    GameMode(bool),
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
@@ -180,6 +184,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "L" {
         return Some(InputEvent::Leaving);
+    }
+    if kind == "f" {
+        return Some(InputEvent::GameMode(a == "1"));
     }
     if kind == "c" {
         #[derive(serde::Deserialize)]
@@ -439,6 +446,8 @@ pub struct About {
     pub virtual_display: bool,
     /// Chat with whoever's at the computer ("c").
     pub chat: bool,
+    /// Game Mode ("f").
+    pub game_mode: bool,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -688,6 +697,8 @@ mod tests {
         assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
         assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
         assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
+        assert_eq!(parse("f 1"), Some(InputEvent::GameMode(true)));
+        assert_eq!(parse("f 0"), Some(InputEvent::GameMode(false)));
         assert_eq!(
             parse(&chat_from_viewer("a1", "hello\nthere")),
             Some(InputEvent::Chat { id: "a1".into(), text: "hello\nthere".into() })

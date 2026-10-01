@@ -93,6 +93,16 @@ fn connects_to_a_running_agent() {
             drop(control_tx);
             return;
         }
+        // GAME=1: Game Mode on, then off.
+        if std::env::var_os("GAME").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            println!("-> game mode on");
+            let _ = control_tx.send(periscope_stream::Control::GameMode(true));
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            println!("-> game mode off");
+            let _ = control_tx.send(periscope_stream::Control::GameMode(false));
+            return;
+        }
         // CHAT=1: a message to whoever's at the computer.
         if std::env::var_os("CHAT").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(2));

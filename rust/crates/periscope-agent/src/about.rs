@@ -46,6 +46,7 @@ pub fn about() -> About {
         virtual_display: crate::virtual_display::available(),
         // Said where there's someone to chat with (see serve.rs).
         chat: false,
+        game_mode: false,
     }
 }
 

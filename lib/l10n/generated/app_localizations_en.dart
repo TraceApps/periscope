@@ -3860,6 +3860,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionMute => 'Mute';
 
   @override
+  String get sessionGameMode => 'Game Mode';
+
+  @override
+  String get sessionGameModeOn =>
+      'Game Mode: smooth motion first, and the least delay.';
+
+  @override
+  String get sessionGameModeOff => 'Game Mode off.';
+
+  @override
   String get sessionChat => 'Chat';
 
   @override

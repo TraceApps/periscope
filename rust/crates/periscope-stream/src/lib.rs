@@ -121,6 +121,8 @@ pub enum Control {
     /// Disconnecting on purpose, just before the session's closed: the
     /// agent needn't keep anything for it to come back to.
     Leave,
+    /// Game Mode on or off (see wire::InputEvent::GameMode).
+    GameMode(bool),
     /// A chat message to whoever's at the computer: its id (the app's,
     /// unique) and text. Sent again after a reconnect until it's
     /// acknowledged ([StreamUpdate::ChatAck]).
@@ -228,6 +230,7 @@ pub fn run_session(
         virtual_display: None,
         pads: Default::default(),
         chat: Vec::new(),
+        game: false,
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -321,6 +324,8 @@ struct Asked {
     /// Chat messages sent and not yet acknowledged, in order: sent again on
     /// a connection made again (the agent takes each id once).
     chat: Vec<(String, String)>,
+    /// Game Mode, said again on a connection made again.
+    game: bool,
 }
 
 fn session(
@@ -490,6 +495,9 @@ fn session(
     let mut told_pads = false;
     let mut chat = carried.chat.clone();
     let mut told_chat = false;
+    let mut game = carried.game;
+    // Off is how a connection starts: only on needs saying.
+    let mut told_game = !game;
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -507,6 +515,7 @@ fn session(
             virtual_display,
             pads: pads.clone(),
             chat: chat.clone(),
+            game,
         };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
@@ -859,6 +868,11 @@ fn session(
                     format!("o {}", n.map_or(-1, i32::from))
                 }
                 Control::Leave => "L 1".to_owned(),
+                Control::GameMode(on) => {
+                    game = on;
+                    told_game = true;
+                    format!("f {}", u8::from(on))
+                }
                 // Kept until it's acknowledged.
                 Control::Chat { id, text } => {
                     let say = wire::chat_from_viewer(&id, &text);
@@ -947,6 +961,14 @@ fn session(
             && ch.write(false, format!("r {want}").as_bytes()).is_ok()
         {
             told_rate = Some(want);
+        }
+        // Game Mode, on a connection made again.
+        if !told_game
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+            && ch.write(false, format!("f {}", u8::from(game)).as_bytes()).is_ok()
+        {
+            told_game = true;
         }
         // Chat messages not yet acknowledged, on a connection made again.
         if !told_chat

@@ -714,6 +714,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::VirtualDisplay(_)
                 | InputEvent::Leaving
                 | InputEvent::Chat { .. }
+                | InputEvent::GameMode(_)
                 | InputEvent::Gamepad { .. }
                 | InputEvent::GamepadGone(_)
                 | InputEvent::Pair(_)

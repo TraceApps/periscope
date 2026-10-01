@@ -312,6 +312,36 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// messages, how many came while it was closed, and whether it's open
   /// (beside the picture on a wide screen, as a sheet on a phone).
   bool _agentChat = false;
+
+  /// Game Mode (the agent's computer has it): smooth motion before sharp
+  /// pictures, the least delay, and the virtual display as the primary
+  /// display while it's shown. Remembered per computer.
+  bool _agentGameMode = false;
+  bool _gameMode = false;
+
+  void _setGameMode(bool on, {bool quiet = false}) {
+    final id = _textureId;
+    if (id == null) return;
+    setState(() => _gameMode = on);
+    try {
+      agent.agentGameMode(textureId: id, enabled: on);
+    } catch (_) {
+      return;
+    }
+    if (_host.id.isNotEmpty) {
+      unawaited(AppScope.of(context).settings.setGameMode(_host.id, on));
+    }
+    if (quiet) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(on ? l.sessionGameModeOn : l.sessionGameModeOff),
+        ),
+      );
+  }
+
   final ValueNotifier<List<ChatEntry>> _chat = ValueNotifier<List<ChatEntry>>(
     <ChatEntry>[],
   );
@@ -1715,6 +1745,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final gamepads,
         :final virtualDisplay,
         :final chat,
+        :final gameMode,
       ):
         final shown = desktop == null
             ? null
@@ -1730,7 +1761,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentGamepads = gamepads;
           _agentVirtualDisplay = virtualDisplay;
           _agentChat = chat;
+          _agentGameMode = gameMode;
         });
+        // On again, as it was last time with this computer.
+        if (gameMode &&
+            !_gameMode &&
+            _host.id.isNotEmpty &&
+            AppScope.of(context).settings.gameModeFor(_host.id)) {
+          _setGameMode(true, quiet: true);
+        }
         // Not for a server's computer, whose address (the server's) other
         // saved hosts may share.
         if (osId != null && osName != null && !_host.fromServer) {
@@ -2651,6 +2690,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         await _enterPictureInPicture();
       case _SessionAction.viewOnly:
         _setViewOnly(!_viewOnly);
+      case _SessionAction.gameMode:
+        _setGameMode(!_gameMode);
       case _SessionAction.captureMouse:
         await _captureMouse(!_mouseCaptured);
       case _SessionAction.sound:
@@ -3675,6 +3716,12 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   Icons.picture_in_picture_alt_outlined,
                   l.sessionPictureInPicture,
                 ),
+              if (_isAgent && _agentGameMode && !_viewOnly)
+                CheckedPopupMenuItem<_SessionAction>(
+                  value: _SessionAction.gameMode,
+                  checked: _gameMode,
+                  child: Text(l.sessionGameMode),
+                ),
               if (_soundSwitchable)
                 item(
                   _SessionAction.sound,
@@ -4308,6 +4355,7 @@ enum _SessionAction {
   pictureInPicture,
   viewOnly,
   captureMouse,
+  gameMode,
   sound,
   ctrlAltDel,
   typeClipboard,

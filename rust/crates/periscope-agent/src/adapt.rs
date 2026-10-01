@@ -139,6 +139,29 @@ impl Adapt {
         }
     }
 
+    /// In Game Mode, the other way round: smooth motion before sharp
+    /// pictures. The frame rate holds (never under 30), and the picture
+    /// gets smaller first.
+    pub fn max_rate_for_games(bitrate: i64) -> u32 {
+        match bitrate {
+            ..700_000 => 30,
+            ..2_000_000 => 60,
+            _ => u32::MAX,
+        }
+    }
+
+    /// The longest side worth sending at [bitrate] in Game Mode: smaller
+    /// sooner, so each of the frames still looks like something.
+    pub fn max_side_for_games(bitrate: i64) -> Option<u32> {
+        match bitrate {
+            ..800_000 => Some(854),
+            ..1_500_000 => Some(1280),
+            ..3_000_000 => Some(1600),
+            ..6_000_000 => Some(1920),
+            _ => None,
+        }
+    }
+
     /// Takes in a report; [wanted] is what would be sent with room for it.
     /// Returns whether the limit changed.
     pub fn report(&mut self, r: Report, now: Instant, wanted: i64) -> bool {
@@ -328,6 +351,13 @@ mod tests {
         assert_eq!(Adapt::max_rate(3_000_000), 30);
         assert_eq!(Adapt::max_rate(500_000), 15);
         assert_eq!(Adapt::max_side(2_000_000), None);
+        // Game Mode: the frames stay, the picture shrinks.
+        assert_eq!(Adapt::max_rate_for_games(500_000), 30);
+        assert_eq!(Adapt::max_rate(500_000), 15);
+        assert_eq!(Adapt::max_rate_for_games(10_000_000), u32::MAX);
+        assert_eq!(Adapt::max_side_for_games(2_000_000), Some(1600));
+        assert_eq!(Adapt::max_side(2_000_000), None);
+        assert_eq!(Adapt::max_side_for_games(20_000_000), None);
         assert_eq!(Adapt::max_side(800_000), Some(1280));
     }
 }

@@ -352,6 +352,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// Chat with whoever's at it.
     required bool chat,
+
+    /// Game Mode there.
+    required bool gameMode,
   }) = BridgeEvent_AgentAbout;
 }
 

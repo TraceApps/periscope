@@ -128,6 +128,14 @@ pub fn agent_virtual_display(texture_id: i64, width: u32, height: u32, scale: f6
     control(texture_id, Control::VirtualDisplay(asked))
 }
 
+/// Game Mode on or off: smooth motion before sharp pictures, the least
+/// delay, and the virtual display (when it's shown) as the primary
+/// display, where games open.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_game_mode(texture_id: i64, enabled: bool) -> Result<(), String> {
+    control(texture_id, Control::GameMode(enabled))
+}
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.
@@ -374,6 +382,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             gamepads: a.gamepads,
             virtual_display: a.virtual_display,
             chat: a.chat,
+            game_mode: a.game_mode,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

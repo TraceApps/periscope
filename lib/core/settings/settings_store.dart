@@ -336,6 +336,19 @@ class SettingsStore extends ChangeNotifier {
     return path is String ? path : null;
   }
 
+  /// Computers with Periscope Agent last used in Game Mode, by host id:
+  /// it's on again the next time.
+  bool gameModeFor(String hostId) =>
+      (_values['gameModeHosts'] as List<Object?>?)?.contains(hostId) ?? false;
+
+  Future<void> setGameMode(String hostId, bool on) {
+    final hosts = <String>{
+      ...?(_values['gameModeHosts'] as List<Object?>?)?.whereType<String>(),
+    };
+    on ? hosts.add(hostId) : hosts.remove(hostId);
+    return _set('gameModeHosts', hosts.toList()..sort(), null);
+  }
+
   Future<void> setSendFolder(String hostId, String? path) {
     final map = <String, Object?>{
       ..._get<Map<String, Object?>>('sendFolders', const <String, Object?>{}),

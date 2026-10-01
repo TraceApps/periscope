@@ -123,6 +123,15 @@ void agentVirtualDisplay({
   scale: scale,
 );
 
+/// Game Mode on or off: smooth motion before sharp pictures, the least
+/// delay, and the virtual display (when it's shown) as the primary
+/// display, where games open.
+void agentGameMode({required PlatformInt64 textureId, required bool enabled}) =>
+    RustLib.instance.api.crateApiAgentAgentGameMode(
+      textureId: textureId,
+      enabled: enabled,
+    );
+
 /// A chat message to whoever's at the agent's computer, with an [id] made
 /// here (unique): it's sent again after a reconnect until it's
 /// acknowledged (BridgeEvent::AgentChatAck), and taken there once.

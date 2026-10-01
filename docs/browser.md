@@ -70,10 +70,12 @@ display the size and shape of your screen, at its refresh rate, and shows
 it alone: a phone gets a wide desktop that fills it, rather than a monitor
 squeezed to fit, and a game plays at your screen's own resolution.
 
-While you're looking at it, it's the computer's **primary display**, so
-games, Steam and new windows open on it; the monitor that was primary is
-again when you look at another monitor or disconnect. It's made at your
-screen's full resolution, at the scale your own apps use (never smaller
+It's a display beside the computer's own: new windows open where the
+pointer is, and the desktop's panels stay on its monitors. In **Game
+Mode** (below), while you're looking at it, it's the **primary display**
+too, so games and Steam open on it; the monitor that was primary is again
+when you look elsewhere or disconnect. It's made at your screen's full
+resolution, at the scale your own apps use (never smaller
 than a 1280x720 desktop). Turn your phone and the display turns with it,
 its windows staying put.
 
@@ -97,6 +99,12 @@ computer's own monitors are all you need.
 - **Game controllers** plugged into your device (USB or Bluetooth) play as
   Xbox controllers plugged into the computer: press a button on one and
   it's there, for games, Steam and the desktop.
+- **Game Mode** (More) puts smooth motion first: on a slow network the
+  picture gets smaller rather than choppier (never under 30 frames a
+  second), each frame is sent and shown with the least delay, and a
+  [virtual display](#virtual-display) you're looking at becomes the
+  primary display, where games open. It's remembered for each computer.
+  Leave it off for desktop work, where sharp text matters more.
 
 ## Files
 
