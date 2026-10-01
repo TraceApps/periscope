@@ -74,6 +74,12 @@ export function describe(e) {
       ].filter(Boolean);
       return { icon: 'settings', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
     }
+    case 'diagnostics_on':
+      return { icon: 'activity', text: `${who} turned on detailed logging on ${pc}, for an hour` };
+    case 'diagnostics_off':
+      return { icon: 'activity', text: `${who} turned off detailed logging on ${pc}` };
+    case 'logs_fetched':
+      return { icon: 'download', text: `${who} fetched the log of ${pc}` };
     case 'device_shared':
       return {
         icon: 'share',

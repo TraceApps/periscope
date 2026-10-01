@@ -1,7 +1,7 @@
 <!-- A help link, opened by the person being helped: no sign-in, nothing
      installed. They run one command, allow their helper in when their
      computer asks, and close it when they're done. At /help alone, they
-     type the six-digit code their helper read out, and it's the same. -->
+     type the nine-digit code their helper read out, and it's the same. -->
 <script>
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
@@ -21,15 +21,15 @@
       .catch((e) => (error = e.status === 404 ? 'missing' : e.message));
   });
 
-  // The code, as it's typed: digits only, in two threes.
+  // The code, as it's typed: digits only, in threes.
   let code = $state('');
   let codeError = $state('');
   let checking = $state(false);
-  const digits = $derived(code.replace(/\D/g, '').slice(0, 6));
+  const digits = $derived(code.replace(/\D/g, '').slice(0, 9));
   function typed(e) {
     codeError = '';
-    const d = e.target.value.replace(/\D/g, '').slice(0, 6);
-    code = d.length > 3 ? `${d.slice(0, 3)} ${d.slice(3)}` : d;
+    const d = e.target.value.replace(/\D/g, '').slice(0, 9);
+    code = d.match(/.{1,3}/g)?.join(' ') ?? '';
   }
   async function useCode(e) {
     e.preventDefault();
@@ -61,9 +61,9 @@
       <h1>Get Help</h1>
       <p class="muted">Type the code the person helping you gave you.</p>
       <form class="code" onsubmit={useCode}>
-        <input aria-label="Code" inputmode="numeric" autocomplete="one-time-code" placeholder="000 000" value={code}
+        <input aria-label="Code" inputmode="numeric" autocomplete="one-time-code" placeholder="000 000 000" value={code}
           oninput={typed}>
-        <button class="button primary" disabled={checking || digits.length < 6}>Continue</button>
+        <button class="button primary" disabled={checking || digits.length < 9}>Continue</button>
       </form>
       {#if codeError}<p class="error" role="alert">{codeError}</p>{/if}
     {:else if error === 'missing' || (info && !info.help)}
@@ -125,7 +125,7 @@
   .hint { font-size: 13px; color: var(--text-3); }
   .code { display: flex; gap: 12px; flex-wrap: wrap; }
   .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border-strong);
-    background: var(--canvas); color: var(--text); font-family: var(--mono); font-size: 28px; letter-spacing: 4px; text-align: center; }
+    background: var(--canvas); color: var(--text); font-family: var(--mono); font-size: clamp(20px, 6vw, 28px); letter-spacing: 3px; text-align: center; }
   .code .button { height: 56px; }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
 </style>

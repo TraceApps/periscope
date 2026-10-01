@@ -17,7 +17,7 @@
     {
       key: 'computers',
       label: 'Computers',
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
     },
     {
       key: 'people',

@@ -27,6 +27,29 @@ fn controls() -> &'static Mutex<HashMap<i64, UnboundedSender<Control>>> {
     CONTROLS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// Whether each session takes this computer's controllers now (its tab in
+/// front, not View Only), by texture; off until the app says. Linux's and
+/// Windows' (see gamepads.rs); Android's are the app's own.
+#[cfg(not(target_os = "android"))]
+fn pads_on() -> &'static Mutex<HashMap<i64, Arc<std::sync::atomic::AtomicBool>>> {
+    static ON: OnceLock<Mutex<HashMap<i64, Arc<std::sync::atomic::AtomicBool>>>> = OnceLock::new();
+    ON.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Whether the session takes this computer's controllers now: only while
+/// its tab is in front and it isn't View Only, so a controller plays on one
+/// computer at a time, and never while only watching. Off unplugs them
+/// there.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_gamepads_on(texture_id: i64, enabled: bool) {
+    #[cfg(not(target_os = "android"))]
+    if let Some(flag) = pads_on().lock().unwrap().get(&texture_id) {
+        flag.store(enabled, std::sync::atomic::Ordering::Relaxed);
+    }
+    #[cfg(target_os = "android")]
+    let _ = (texture_id, enabled);
+}
+
 /// Each session's files (see periscope_stream::files), by texture.
 fn links() -> &'static Mutex<HashMap<i64, Arc<FilesLink>>> {
     static LINKS: OnceLock<Mutex<HashMap<i64, Arc<FilesLink>>>> = OnceLock::new();
@@ -388,9 +411,13 @@ fn start(
     let (tx, rx) = unbounded_channel::<VncInput>();
     let (control_tx, control_rx) = unbounded_channel::<Control>();
     // This computer's game controllers, to the agent's (Android's come from
-    // the app, agent_gamepad).
+    // the app, agent_gamepad), while the app says so (agent_gamepads_on).
     #[cfg(not(target_os = "android"))]
-    super::gamepads::watch(control_tx.clone());
+    {
+        let on = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        pads_on().lock().unwrap().insert(texture_id, on.clone());
+        super::gamepads::watch(control_tx.clone(), on);
+    }
     controls().lock().unwrap().insert(texture_id, control_tx);
     sessions()
         .lock()
@@ -414,6 +441,8 @@ fn start(
             );
             sessions().lock().unwrap().remove(&texture_id);
             controls().lock().unwrap().remove(&texture_id);
+            #[cfg(not(target_os = "android"))]
+            pads_on().lock().unwrap().remove(&texture_id);
             links().lock().unwrap().remove(&texture_id);
         })
         .map_err(|e| format!("could not spawn session thread: {e}"))?;

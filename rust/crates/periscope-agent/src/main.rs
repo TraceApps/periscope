@@ -10,6 +10,7 @@ mod audio;
 mod capture;
 mod clipboard;
 mod decode;
+mod diagnostics;
 mod encode;
 mod files;
 mod gamepad;
@@ -284,7 +285,7 @@ fn bench_stream(
                 (None, _) => next,
             };
             for e in agent.run_until(until)? {
-                if std::env::var_os("AGENT_DEBUG").is_some() {
+                if crate::diagnostics::on() {
                     eprintln!("agent event {e:?}");
                 }
                 match e {
@@ -430,7 +431,7 @@ fn read_secret(prompt: &str) -> Result<String> {
     Ok(line.trim_end_matches(['\r', '\n']).to_owned())
 }
 
-const UNIT: &str = "periscope-agent.service";
+pub(crate) const UNIT: &str = "periscope-agent.service";
 
 fn home() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
@@ -468,7 +469,9 @@ fn install() -> Result<()> {
          \n\
          [Service]\n\
          ExecStart=%h/.local/bin/periscope-agent serve\n\
-         # AGENT_DEBUG=1 here logs each second's numbers to the journal.\n\
+         # AGENT_DEBUG=1 here logs each second's numbers to the journal, always\n\
+         # (Diagnostics in the settings page, or the computer's page on its\n\
+         # server, does it for an hour).\n\
          EnvironmentFile=-%h/.config/periscope-agent/environment\n\
          Restart=on-failure\n\
          RestartSec=3\n\

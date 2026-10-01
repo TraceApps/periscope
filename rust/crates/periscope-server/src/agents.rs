@@ -6,8 +6,13 @@
 //! Messages are JSON, one per WebSocket message:
 //! * agent → server: `{"type":"hello","about":{…},"agent":{…},
 //!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 11 Pro
-//!   Fold"}` (or `null`) as it changes, and `{"type":"machine",…}` every
-//!   so often (its hardware, disks and addresses, for its page);
+//!   Fold"}` (or `null`) as it changes, `{"type":"machine",…}` every so
+//!   often (its hardware, disks and addresses, for its page), and
+//!   `{"type":"diagnostics","minutes":N}` when detailed logging goes on or
+//!   off;
+//! * server → agent, for its page: `{"type":"diagnostics","minutes":N}`
+//!   (0: off), and `{"type":"logs","id":N}`, which it answers with
+//!   `{"type":"logs","id":N,"text":"…"}`;
 //! * server → agent: `{"type":"connect","id":N,"offer":"…","by":"Jay",
 //!   "ask":false,"relay":"203.0.113.1:28740","token":"…"}`, someone
 //!   connecting (connect.rs), which the agent answers with
@@ -195,10 +200,39 @@ fn handle(app: &App, id: i64, text: &str) {
             // Which build it runs (agents before this didn't say).
             let agent = message.get("agent").map_or_else(|| "{}".to_owned(), Value::to_string);
             let machine = message.get("machine").map_or_else(|| "{}".to_owned(), Value::to_string);
-            let _ = app.db.lock().unwrap().execute(
-                "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
-                params![about, agent, machine, now(), id],
-            );
+            let until: Option<i64> = {
+                let db = app.db.lock().unwrap();
+                let _ = db.execute(
+                    "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
+                    params![about, agent, machine, now(), id],
+                );
+                db.query_row("SELECT diagnostics_until FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+                    .unwrap_or(None)
+            };
+            // Diagnostics turned on from its page: on again after a restart,
+            // for what's left of it.
+            if let Some(until) = until.filter(|u| *u > now())
+                && let Some(live) = app.agents.lock().unwrap().get(&id)
+            {
+                let minutes = (until - now() + 59) / 60;
+                let _ = live.tx.send(serde_json::json!({ "type": "diagnostics", "minutes": minutes }).to_string());
+            }
+        }
+        Some("diagnostics") => {
+            let minutes = message["minutes"].as_i64().unwrap_or(0);
+            // Just back from a restart, it says it's off, then on again once
+            // it's heard so (sent above): it settles on what it is.
+            let until = (minutes > 0).then(|| now() + minutes * 60);
+            let _ = app
+                .db
+                .lock()
+                .unwrap()
+                .execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id]);
+        }
+        Some("logs") => {
+            let Some(id) = message["id"].as_u64() else { return };
+            let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
+            let _ = waiting.send(message["text"].as_str().map(str::to_owned).ok_or_else(|| "no log".to_owned()));
         }
         Some("machine") => {
             let machine = message["machine"].to_string();

@@ -69,6 +69,40 @@
     saving = false;
   }
 
+  // Detailed logging, for an hour, and the agent's log.
+  let diagnosing = $state(false);
+  async function setDiagnostics(on) {
+    diagnosing = true;
+    try {
+      const r = await api('POST', `/devices/${id}/diagnostics`, { on });
+      d.diagnostics_until = r.until;
+      load();
+    } catch (e) {
+      error = e.message;
+    }
+    diagnosing = false;
+  }
+  let fetchingLogs = $state(false);
+  async function getLogs() {
+    fetchingLogs = true;
+    error = '';
+    try {
+      const res = await fetch(`/api/devices/${id}/logs`, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `${d.name} didn't send its log.`);
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(await res.blob()),
+        download: `${d.name}-periscope-agent-${new Date().toLocaleDateString('sv')}.log`,
+      });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      load();
+    } catch (e) {
+      error = e.message;
+    }
+    fetchingLogs = false;
+  }
+  const until = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
   async function update() {
     updating = true;
     try {
@@ -303,6 +337,33 @@
         {:else}
           <p class="notes">{d.notes}</p>
         {/if}
+      </section>
+    {/if}
+
+    {#if d.manage && !d.temporary}
+      <section class="card">
+        <h2>Diagnostics</h2>
+        <dl>
+          <dt>Detailed Logging</dt>
+          <dd>
+            <div class="choice" role="group" aria-label="Detailed logging">
+              <button type="button" class:on={!d.diagnostics_until} aria-pressed={!d.diagnostics_until} disabled={diagnosing}
+                onclick={() => d.diagnostics_until && setDiagnostics(false)}>Off</button>
+              <button type="button" class:on={!!d.diagnostics_until} aria-pressed={!!d.diagnostics_until} disabled={diagnosing}
+                onclick={() => !d.diagnostics_until && setDiagnostics(true)}>On for an Hour</button>
+            </div>
+            <span class="muted small">{d.diagnostics_until
+              ? `On until ${until(d.diagnostics_until)}, then off by itself.`
+              : "Each second's numbers (picture, input, sound, network) in its log, for working out a problem."}</span>
+          </dd>
+          <dt>Log</dt>
+          <dd>
+            <button class="button small" type="button" disabled={!d.online || fetchingLogs} onclick={getLogs}>
+              <Icon name="download" size={16} />{fetchingLogs ? 'Getting…' : 'Get Log'}
+            </button>
+            <span class="muted small">{d.online ? 'Its log from the last day, as a file.' : 'It can be fetched when it\'s online.'}</span>
+          </dd>
+        </dl>
       </section>
     {/if}
 

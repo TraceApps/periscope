@@ -123,6 +123,9 @@ const STEPS: &[&str] = &[
     // rather than be sent a link, and when they opened it.
     "ALTER TABLE join_links ADD COLUMN code TEXT;
     ALTER TABLE join_links ADD COLUMN opened INTEGER;",
+    // 13: until when a computer's agent logs in detail (diagnostics, from
+    // its page or at the computer).
+    "ALTER TABLE devices ADD COLUMN diagnostics_until INTEGER;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

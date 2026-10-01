@@ -1,6 +1,6 @@
 //! The agent's settings, as a page in the browser on this computer only:
-//! who's connected, the paired devices, and the ways in (see
-//! crate::access). Opened from the tray icon.
+//! who's connected, the paired devices, the ways in (see crate::access),
+//! and diagnostics (crate::diagnostics). Opened from the tray icon.
 //!
 //! Only this computer gets it: the request must come from the loopback
 //! address and name it as its host (so another site in the browser can't
@@ -99,6 +99,19 @@ impl Settings {
                 let _ = access.set_password(None);
                 true
             }
+            (tiny_http::Method::Post, "/api/diagnostics") => {
+                crate::diagnostics::set(if body.trim() == "on" { crate::diagnostics::FOR_MINUTES } else { 0 });
+                false
+            }
+            // The log, to save as a file.
+            (tiny_http::Method::Get, "/api/logs") => {
+                return Some(
+                    tiny_http::Response::from_data(crate::diagnostics::logs().into_bytes())
+                        .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+                        .with_header(header("Content-Disposition", "attachment; filename=\"periscope-agent.log\""))
+                        .with_header(header("Cache-Control", "no-store")),
+                );
+            }
             (tiny_http::Method::Post, "/api/code") => {
                 access.new_one_time();
                 true
@@ -181,6 +194,7 @@ impl Settings {
             "fingerprint": self.fingerprint,
             "version": env!("CARGO_PKG_VERSION"),
             "server": crate::server::load().map(|e| e.url),
+            "diagnosticsMinutes": crate::diagnostics::minutes_left(),
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())
             .with_header(header("Content-Type", "application/json"))

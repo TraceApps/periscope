@@ -154,8 +154,10 @@ impl Joining {
             format!("Type {code} on it to pair it with this computer. The code works for a minute."),
         );
         eprintln!("pairing {name}: code shown at the computer");
-        // For testing from a script, which can't read the notification.
-        if std::env::var_os("AGENT_DEBUG").is_some() {
+        // For testing from a script, which can't read the notification;
+        // never with diagnostics turned on from the server, whose logs an
+        // admin can fetch (the code is for the person at the computer).
+        if crate::diagnostics::from_environment() {
             eprintln!("pairing code: {code}");
         }
         self.pairing = Some(Pairing {

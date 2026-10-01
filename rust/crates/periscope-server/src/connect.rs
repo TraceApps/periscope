@@ -32,7 +32,7 @@ const VIEWER: &str = include_str!("../../periscope-agent/src/viewer.html");
 /// How long the agent has to answer.
 const ANSWER_WITHIN: Duration = Duration::from_secs(20);
 
-static SESSIONS: AtomicU64 = AtomicU64::new(1);
+pub(crate) static SESSIONS: AtomicU64 = AtomicU64::new(1);
 
 /// The device [id], if [user] may reach it (an admin, its owner, or
 /// someone it's shared with): its name and access.

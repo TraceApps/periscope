@@ -146,8 +146,11 @@ pub struct CursorSlot {
     /// Where it is as a fraction across and down its monitor (by node), and
     /// a count that goes up as it moves: a viewer whose mouse is captured
     /// draws it there.
-    place: Mutex<(u64, Option<(u32, f64, f64)>)>,
+    place: Mutex<(u64, Option<Place>)>,
 }
+
+/// The pointer on a screen: its node, and fractions across and down it.
+pub type Place = (u32, f64, f64);
 
 impl Latest {
     /// Waits up to [timeout] for a frame newer than the last one taken.
@@ -199,7 +202,7 @@ impl CursorSlot {
     }
 
     /// Where the pointer is if it moved since [seen], with its new count.
-    pub fn place_since(&self, seen: u64) -> Option<(u64, Option<(u32, f64, f64)>)> {
+    pub fn place_since(&self, seen: u64) -> Option<(u64, Option<Place>)> {
         let p = self.place.lock().unwrap();
         (p.0 != seen).then_some(*p)
     }
@@ -327,13 +330,16 @@ impl Drop for Capture {
 }
 
 impl Capture {
-    /// What can be shown alone: the monitors, then the virtual display.
-    pub fn screens(&self) -> Vec<Monitor> {
-        let mut all = self.monitors.to_vec();
-        if let Some(v) = self.virtual_display.lock().unwrap().as_ref() {
-            all.push(v.monitor.clone());
-        }
-        all
+    /// The virtual display as a monitor, while there is one: shown alone
+    /// after the monitors (View::One of their count).
+    pub fn virtual_monitor(&self) -> Option<Monitor> {
+        self.virtual_display.lock().unwrap().as_ref().map(|v| v.monitor.clone())
+    }
+
+    /// How many screens can be shown alone: the monitors, and the virtual
+    /// display.
+    pub fn screen_count(&self) -> usize {
+        self.monitors.len() + usize::from(self.virtual_display.lock().unwrap().is_some())
     }
 
     pub fn alive(&self) -> bool {
@@ -498,12 +504,18 @@ fn point_virtual(
 
 /// The pointer's place on its screen ([node], fractions across and down)
 /// as fractions of what the viewer sees; None when it's on a screen not
-/// shown. [screens] are the monitors and then the virtual display, which
-/// isn't among All. [locate] the other way.
-pub fn place_in_view(screens: &[Monitor], monitors: usize, view: View, node: u32, x: f64, y: f64) -> Option<(f64, f64)> {
-    let monitors = &screens[..monitors.min(screens.len())];
+/// shown. The [monitors], then [virtual_display] alone, which isn't among
+/// All. [locate] the other way.
+pub fn place_in_view(
+    monitors: &[Monitor],
+    virtual_display: Option<&Monitor>,
+    view: View,
+    node: u32,
+    x: f64,
+    y: f64,
+) -> Option<(f64, f64)> {
     match view {
-        View::One(i) => (screens.get(i)?.node == node).then_some((x, y)),
+        View::One(i) => (monitors.get(i).or(virtual_display.filter(|_| i == monitors.len()))?.node == node).then_some((x, y)),
         View::All => {
             let (left, top, right, bottom) = bounds(monitors)?;
             let m = monitors.iter().find(|m| m.node == node)?;
@@ -1352,18 +1364,18 @@ mod tests {
         // Two side by side, the right one lower and smaller.
         let monitors = [monitor(40, 0, 0, 1920, 1080), monitor(41, 1920, 200, 1280, 720)];
         // A quarter across and halfway down the right one, among both.
-        let (x, y) = place_in_view(&monitors, 2, View::All, 41, 0.25, 0.5).unwrap();
+        let (x, y) = place_in_view(&monitors, None, View::All, 41, 0.25, 0.5).unwrap();
         assert!((x - 2240.0 / 3200.0).abs() < 1e-9 && (y - 560.0 / 1080.0).abs() < 1e-9);
         // Pointing there reaches the same spot.
         let (node, px, py) = locate(&monitors, View::All, x, y).unwrap();
         assert_eq!((node, px.round(), py.round()), (41, 320.0, 360.0));
         // Shown alone, its own fractions; on a monitor not shown, nowhere.
-        assert_eq!(place_in_view(&monitors, 2, View::One(1), 41, 0.25, 0.5), Some((0.25, 0.5)));
-        assert_eq!(place_in_view(&monitors, 2, View::One(0), 41, 0.25, 0.5), None);
+        assert_eq!(place_in_view(&monitors, None, View::One(1), 41, 0.25, 0.5), Some((0.25, 0.5)));
+        assert_eq!(place_in_view(&monitors, None, View::One(0), 41, 0.25, 0.5), None);
         // A virtual display, after the monitors: shown alone, but never
         // among All.
-        let screens = [monitors[0].clone(), monitors[1].clone(), monitor(90, 3200, 0, 1600, 720)];
-        assert_eq!(place_in_view(&screens, 2, View::One(2), 90, 0.5, 0.5), Some((0.5, 0.5)));
-        assert_eq!(place_in_view(&screens, 2, View::All, 90, 0.5, 0.5), None);
+        let shown = monitor(90, 3200, 0, 1600, 720);
+        assert_eq!(place_in_view(&monitors, Some(&shown), View::One(2), 90, 0.5, 0.5), Some((0.5, 0.5)));
+        assert_eq!(place_in_view(&monitors, Some(&shown), View::All, 90, 0.5, 0.5), None);
     }
 }

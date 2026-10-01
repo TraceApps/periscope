@@ -134,6 +134,8 @@ async fn main() -> Result<()> {
         .route("/devices", get(devices::list))
         .route("/devices/{id}", get(devices::detail).patch(devices::change).delete(devices::remove))
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
+        .route("/devices/{id}/diagnostics", post(devices::diagnostics))
+        .route("/devices/{id}/logs", get(devices::logs))
         .route("/people", get(people::list))
         .route("/people/directory", get(people::directory))
         .route("/people/{id}", axum::routing::patch(people::update).delete(people::remove))

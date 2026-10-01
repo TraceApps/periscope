@@ -136,24 +136,27 @@ pub async fn new_link(
     })))
 }
 
-/// Six digits, for someone to type at /help: a million, each out for an
-/// hour at most and used once, with wrong guesses held back (guard.rs).
+/// Nine digits, for someone to type at /help: a billion, each out for an
+/// hour at most and used once, with every try counted from where it comes
+/// and across the server (guard.rs), so none is guessed in its hour.
 fn help_code() -> String {
-    let mut b = [0u8; 4];
+    let mut b = [0u8; 8];
     getrandom::getrandom(&mut b).expect("the system has no randomness");
-    format!("{:06}", u32::from_le_bytes(b) % 1_000_000)
+    format!("{:09}", u64::from_le_bytes(b) % 1_000_000_000)
 }
 
 /// The help link a code is for, typed at /help by the person being helped.
+/// Every try counts against where it comes from (see guard.rs), right or
+/// wrong.
 #[derive(Deserialize)]
 pub struct HelpCode {
     code: String,
 }
 
 pub async fn help_code_link(State(app): State<Arc<App>>, ip: ClientIp, Json(c): Json<HelpCode>) -> ApiResult<Json<Value>> {
-    app.limits.check(&ip, crate::guard::Guess::Code)?;
+    app.limits.try_help_code(&ip)?;
     let code: String = c.code.chars().filter(char::is_ascii_digit).collect();
-    let token: Option<String> = if code.len() == 6 {
+    let token: Option<String> = if code.len() == 9 {
         app.db
             .lock()
             .unwrap()
@@ -167,7 +170,6 @@ pub async fn help_code_link(State(app): State<Arc<App>>, ip: ClientIp, Json(c): 
         None
     };
     let Some(token) = token else {
-        app.limits.failed(&ip, crate::guard::Guess::Code);
         return Err(ApiError::new(
             StatusCode::NOT_FOUND,
             "That code isn't right, or it has run out. Check it with the person helping you.",
@@ -508,10 +510,10 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
         .pop()
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))?;
     let db = app.db.lock().unwrap();
-    let (machine, address, notes): (String, Option<String>, String) = db.query_row(
-        "SELECT machine, address, notes FROM devices WHERE id = ?1",
+    let (machine, address, notes, diagnostics): (String, Option<String>, String, Option<i64>) = db.query_row(
+        "SELECT machine, address, notes, diagnostics_until FROM devices WHERE id = ?1",
         params![id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
     )?;
     let shared_with = db
         .prepare(
@@ -524,7 +526,8 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
         db.prepare(
             "SELECT at, actor_name, kind, detail FROM events WHERE device_id = ?1
              AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update',
-                          'device_shared', 'device_added', 'device_rejoined', 'device_changed')
+                          'device_shared', 'device_added', 'device_rejoined', 'device_changed',
+                          'diagnostics_on', 'diagnostics_off', 'logs_fetched')
              ORDER BY at DESC LIMIT 40",
         )?
         .query_map(params![id], |r| {
@@ -539,13 +542,87 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     } else {
         Vec::new()
     };
-    let mut out = serde_json::to_value(&device).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    let mut out = serde_json::to_value(&device).map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     out["machine"] = serde_json::from_str(&machine).unwrap_or(Value::Null);
     out["address"] = json!(address);
     out["notes"] = json!(notes);
+    out["diagnostics_until"] = json!(diagnostics.filter(|u| *u > now()));
     out["shared_names"] = json!(shared_with);
     out["history"] = json!(history);
     Ok(Json(out))
+}
+
+/// How long diagnostics stay on when turned on from a computer's page.
+const DIAGNOSTICS_MINUTES: i64 = 60;
+
+/// Detailed logging on a computer's agent, for an hour, or off: from its
+/// page, by whoever manages it.
+#[derive(Deserialize)]
+pub struct Diagnostics {
+    on: bool,
+}
+
+pub async fn diagnostics(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+    Json(d): Json<Diagnostics>,
+) -> ApiResult<Json<Value>> {
+    let until = d.on.then(|| now() + DIAGNOSTICS_MINUTES * 60);
+    {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id])?;
+        let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
+        let kind = if d.on { "diagnostics_on" } else { "diagnostics_off" };
+        activity::record(&db, Actor::User(&user), kind, Some((id, &name)), json!({}), &ip);
+    }
+    // Now, if it's online; when it's next on, otherwise (agents.rs).
+    if let Some(live) = app.agents.lock().unwrap().get(&id) {
+        let minutes = if d.on { DIAGNOSTICS_MINUTES } else { 0 };
+        let _ = live.tx.send(json!({ "type": "diagnostics", "minutes": minutes }).to_string());
+    }
+    Ok(Json(json!({ "ok": true, "until": until })))
+}
+
+/// A computer's agent's recent log (the last day's, up to 2 MB), fetched
+/// from it while it's online: by whoever manages it, and noted in Activity,
+/// since it names people and addresses.
+pub async fn logs(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Response> {
+    let name: String = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?
+    };
+    let agent = app
+        .agents
+        .lock()
+        .unwrap()
+        .get(&id)
+        .map(|a| a.tx.clone())
+        .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
+    let asked = crate::connect::SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.waiting.lock().unwrap().insert(asked, tx);
+    let _ = agent.send(json!({ "type": "logs", "id": asked }).to_string());
+    let answer = tokio::time::timeout(std::time::Duration::from_secs(20), rx).await;
+    app.waiting.lock().unwrap().remove(&asked);
+    let text = match answer {
+        Ok(Ok(Ok(text))) => text,
+        _ => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't send its log."))),
+    };
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "logs_fetched", Some((id, &name)), json!({}), &ip);
+    let file: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8".to_owned()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{file}-periscope-agent.log\"")),
+            (header::CACHE_CONTROL, "no-store".to_owned()),
+        ],
+        text,
+    )
+        .into_response())
 }
 
 /// Changes to a computer from its page: its name, group, notes, and

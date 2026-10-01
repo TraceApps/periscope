@@ -218,6 +218,7 @@ pub fn run_session(
         sound_on: config.play_audio,
         monitor: None,
         virtual_display: None,
+        pads: Default::default(),
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -303,6 +304,11 @@ struct Asked {
     monitor: Option<Option<u16>>,
     /// A virtual display asked for: the screen's pixels and scale.
     virtual_display: Option<(u32, u32, f64)>,
+    /// Each controller's latest state ("g …"), sent again whole after a
+    /// pause or a reconnect: the app sends only changes, and one made
+    /// while the session couldn't send (a button let go) would be lost,
+    /// holding it there.
+    pads: std::collections::BTreeMap<u8, String>,
 }
 
 fn session(
@@ -468,6 +474,8 @@ fn session(
     // for a minute.
     let mut virtual_display = carried.virtual_display;
     let mut told_virtual = false;
+    let mut pads = carried.pads.clone();
+    let mut told_pads = false;
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -476,7 +484,7 @@ fn session(
     let mut last_snapshot = Instant::now();
 
     loop {
-        *carried = Asked { display_rate, display_size, paused, sound_on, monitor, virtual_display };
+        *carried = Asked { display_rate, display_size, paused, sound_on, monitor, virtual_display, pads: pads.clone() };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
         }
@@ -842,23 +850,36 @@ fn session(
                     if p {
                         player = None;
                     }
-                    // Back: start again from the keyframe the agent sends.
+                    // Back: start again from the keyframe the agent sends,
+                    // and the controllers as they are now.
                     if !p {
                         skipping = true;
                         owe_keyframe = true;
+                        told_pads = false;
                     }
                     format!("p {}", u8::from(p))
                 }
                 Control::Paused(_) => continue,
                 // Out of sight, the mouse and controllers are someone else's
                 // business.
-                Control::MoveBy(..) | Control::Gamepad { .. } if paused => continue,
+                Control::MoveBy(..) if paused => continue,
                 Control::MoveBy(dx, dy) => format!("d {dx:.1} {dy:.1}"),
-                Control::Gamepad { pad, buttons, sticks, triggers } => format!(
-                    "g {pad} {buttons} {} {} {} {} {} {}",
-                    sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]
-                ),
-                Control::GamepadGone(pad) => format!("G {pad}"),
+                // Kept while paused, and sent on coming back.
+                Control::Gamepad { pad, buttons, sticks, triggers } => {
+                    let say = format!(
+                        "g {pad} {buttons} {} {} {} {} {} {}",
+                        sticks[0], sticks[1], sticks[2], sticks[3], triggers[0], triggers[1]
+                    );
+                    pads.insert(pad, say.clone());
+                    if paused {
+                        continue;
+                    }
+                    say
+                }
+                Control::GamepadGone(pad) => {
+                    pads.remove(&pad);
+                    format!("G {pad}")
+                }
                 Control::Sound(on) => {
                     sound_on = on;
                     if !on {
@@ -892,6 +913,15 @@ fn session(
             && ch.write(false, format!("r {want}").as_bytes()).is_ok()
         {
             told_rate = Some(want);
+        }
+        // The controllers, whole, on a connection made again or coming back
+        // from a pause.
+        if !told_pads
+            && !paused
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            told_pads = pads.values().all(|say| ch.write(false, say.as_bytes()).is_ok());
         }
         if !told_virtual
             && let Some(asked) = virtual_display

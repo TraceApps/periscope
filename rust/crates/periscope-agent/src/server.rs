@@ -155,6 +155,9 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         json!({ "type": "hello", "about": about, "agent": agent, "machine": crate::machine::machine() }).to_string(),
     ))?;
     let mut told: Option<Option<String>> = None;
+    // Detailed logging as last said, so the server's page shows it as it
+    // is (it may be turned on here, too).
+    let mut told_diagnostics: Option<u64> = None;
     // The computer's page on the server, kept current (the disks fill, the
     // addresses change): every ten minutes.
     let mut described = std::time::Instant::now();
@@ -169,6 +172,12 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ws.send(Message::text(json!({ "type": "status", "viewer": viewer }).to_string()))?;
             told = Some(viewer);
         }
+        let left = crate::diagnostics::minutes_left();
+        // Said when it goes on or off, or is turned on again for longer.
+        if told_diagnostics.is_none_or(|was| (was == 0) != (left == 0) || left > was) {
+            ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left }).to_string()))?;
+        }
+        told_diagnostics = Some(left);
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
@@ -233,6 +242,14 @@ fn handle(
             crate::update::start(url, m["sha256"].as_str()?.to_owned(), status.clone());
             None
         }
+        // Detailed logging on for a while, or off (from the computer's page
+        // on the server).
+        "diagnostics" => {
+            crate::diagnostics::set(m["minutes"].as_u64().unwrap_or(0));
+            None
+        }
+        // The agent's recent log, for the computer's page on the server.
+        "logs" => Some(json!({ "type": "logs", "id": m["id"], "text": crate::diagnostics::logs() })),
         _ => None,
     }
 }

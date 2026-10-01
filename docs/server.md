@@ -120,7 +120,12 @@ Wi-Fi, with their addresses and MAC addresses; its agent's version and
 what it can do; who can reach it and
 whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
-to another group or change how it's reached from there. From its row:
+to another group or change how it's reached from there.
+
+Whoever manages a computer also has **Diagnostics** on its page: turn on
+**Detailed Logging** for an hour (it turns itself off after), and **Get
+Log** downloads its agent's log from the last day, from anywhere. Both are
+noted in Activity, since logs name people and addresses. From its row:
 
 - **Connect** opens it in the browser.
 - **Share** lets other people on the server see and connect to it.
@@ -130,14 +135,16 @@ to another group or change how it's reached from there. From its row:
 
 ## Help Someone
 
-**Devices > Help Someone** gives you a six-digit code for a one-off support
+**Devices > Help Someone** gives you a nine-digit code for a one-off support
 session, good for an hour. Read it out: the person opens your server's
 **/help** page, types it, and follows what it shows (one command to run on
 Linux). Or send them the link instead. You see when they've opened the
 page, and when their computer is ready. Nothing is installed, and a code
 on their screen lets them check it's you. When you're done (or they close
-the window), the session ends and the computer leaves the list. Wrong codes
-are held back, like wrong passwords.
+the window), the session ends and the computer leaves the list. Each code
+works once, and tries are limited (from any one connection, and across
+the whole server), so a code can't be guessed in its hour; if someone tries
+too many, codes pause for a few minutes, and the link still works.
 
 ## Keeping agents up to date
 

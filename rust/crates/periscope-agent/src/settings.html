@@ -119,6 +119,21 @@
   </section>
 
   <section>
+    <h2>Diagnostics</h2>
+    <div class="row">
+      <div class="what"><b>Detailed Logging</b>
+        <span id="diagnosticsState">Each second's numbers (picture, input, sound, network), for working out a problem.
+          Turns itself off after an hour.</span></div>
+      <label class="switch"><input type="checkbox" id="diagnostics"><span></span></label>
+    </div>
+    <div class="row">
+      <div class="what"><b>Log</b>
+        <span>The agent's log from the last day, to send to whoever's helping you.</span></div>
+      <div class="buttons"><button id="saveLogs">Save Log</button></div>
+    </div>
+  </section>
+
+  <section>
     <h2>This Computer</h2>
     <dl id="about"></dl>
   </section>
@@ -208,6 +223,10 @@ function show(s) {
   }
 
   $('ask').checked = s.askEveryTime;
+  $('diagnostics').checked = s.diagnosticsMinutes > 0;
+  $('diagnosticsState').textContent = s.diagnosticsMinutes > 0
+    ? `On for ${s.diagnosticsMinutes} more min, then off by itself.`
+    : "Each second's numbers (picture, input, sound, network), for working out a problem. Turns itself off after an hour.";
   $('passwordState').textContent = s.password
     ? 'Set. A device that knows it gets in without anyone here, and can pair at the same time.'
     : 'Not set. Devices get in by pairing, or by being allowed here.';
@@ -252,6 +271,18 @@ async function refresh() {
 }
 
 $('ask').onchange = async e => show(await api('POST', '/api/ask-every-time', e.target.checked ? 'on' : 'off'));
+$('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.checked ? 'on' : 'off'));
+// The log as a file, named for this computer and the day.
+$('saveLogs').onclick = async () => {
+  const res = await fetch('/api/logs', { headers: { 'X-Periscope-Token': TOKEN } });
+  if (!res.ok) return;
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(await res.blob()),
+    download: `periscope-agent-${new Date().toLocaleDateString('sv')}.log`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $('setPassword').onclick = () => { $('passwordForm').hidden = false; $('password1').focus(); };
 $('cancelPassword').onclick = () => { $('passwordForm').hidden = true; $('passwordForm').reset(); $('passwordError').textContent = ''; };
 $('passwordForm').onsubmit = async e => {

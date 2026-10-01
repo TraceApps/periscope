@@ -40,6 +40,12 @@ on the server, or connect through SSH (Edit Host > Network).
 
 ## Periscope Agent
 
+**Something's wrong and you're not at the computer.** On your server, open
+the computer's page: turn on **Diagnostics > Detailed Logging**, try again,
+then **Get Log**. The log says what reached the computer (every few
+seconds: how much input, and where the pointer went) and how the picture
+and the network were doing.
+
 **The tray icon is blank.** Older agents drew a dark icon that disappears on
 a dark panel; update the agent (on the server, **Deploy > Update All**).
 

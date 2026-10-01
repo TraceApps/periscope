@@ -108,8 +108,13 @@ class MainActivity : FlutterFragmentActivity() {
                 return@setMethodCallHandler
             }
             padsOn = call.arguments == true
-            // Off: every controller unplugged there.
-            if (!padsOn) {
+            // Controllers unplugged here, unplugged there; while it's on.
+            val input = getSystemService(android.hardware.input.InputManager::class.java)
+            if (padsOn) {
+                input.registerInputDeviceListener(padListener, null)
+            } else {
+                input.unregisterInputDeviceListener(padListener)
+                // Off: every controller unplugged there.
                 for (pad in padsByDevice.values) pads?.invokeMethod("gone", pad.index)
                 padsByDevice.clear()
             }
@@ -670,6 +675,17 @@ class MainActivity : FlutterFragmentActivity() {
     // controller plugged into it.
     private var padsOn = false
     private var pads: MethodChannel? = null
+
+    /** A controller disconnected (Bluetooth off, out of range): gone there
+     * too, rather than left plugged in with what it last held. */
+    private val padListener = object : android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {}
+        override fun onInputDeviceChanged(deviceId: Int) {}
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            val pad = padsByDevice.remove(deviceId) ?: return
+            pads?.invokeMethod("gone", pad.index)
+        }
+    }
 
     /** A controller's state: its buttons, its D-pad from a hat, its axes. */
     private class Pad(val index: Int) {

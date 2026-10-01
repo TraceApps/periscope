@@ -32,8 +32,10 @@ const BUTTONS: [(Button, u32); 17] = [
     (Button::Mode, 16),
 ];
 
-/// Watches the controllers for as long as the session takes [controls].
-pub(crate) fn watch(controls: UnboundedSender<Control>) {
+/// Watches the controllers for as long as the session takes [controls],
+/// sending them while [on] (its tab in front, not View Only): off, they're
+/// unplugged there, and plugged in again, whole, when it's on again.
+pub(crate) fn watch(controls: UnboundedSender<Control>, on: std::sync::Arc<std::sync::atomic::AtomicBool>) {
     let _ = std::thread::Builder::new().name("gamepads".into()).spawn(move || {
         let mut gilrs = match Gilrs::new() {
             Ok(g) => g,
@@ -51,6 +53,12 @@ pub(crate) fn watch(controls: UnboundedSender<Control>) {
             // session's gone.
             let _ = gilrs.next_event_blocking(Some(Duration::from_millis(200)));
             while gilrs.next_event().is_some() {}
+            if !on.load(std::sync::atomic::Ordering::Relaxed) {
+                for (pad, _) in sent.drain() {
+                    let _ = controls.send(Control::GamepadGone(pad));
+                }
+                continue;
+            }
             let mut here = Vec::new();
             for (id, pad) in gilrs.gamepads() {
                 if !pad.is_connected() {

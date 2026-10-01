@@ -16,19 +16,28 @@ use crate::activity::ClientIp;
 use crate::auth::ApiError;
 
 /// What's being guessed at, and how many wrong tries an address gets in
-/// how long: sign-ins (across every username), and the codes in links
-/// (install, invite, reset, help, deploy, setup).
+/// how long: sign-ins (across every username), the codes in links
+/// (install, invite, reset, help, deploy, setup), and help codes typed at
+/// /help, which are short enough to read out, so every try counts and the
+/// whole server gets [HELP_CODES_EVERYWHERE] of them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Guess {
     SignIn,
     Code,
+    HelpCode,
 }
+
+/// Help codes tried across every address, in [Guess::HelpCode]'s window:
+/// past it, codes wait a while (help links still work), so no number of
+/// addresses guesses one in its hour.
+const HELP_CODES_EVERYWHERE: u32 = 2000;
 
 impl Guess {
     fn allowed(self) -> (u32, Duration) {
         match self {
             Guess::SignIn => (20, Duration::from_secs(600)),
             Guess::Code => (20, Duration::from_secs(600)),
+            Guess::HelpCode => (20, Duration::from_secs(600)),
         }
     }
 }
@@ -38,8 +47,42 @@ impl Guess {
 pub struct Limits(Mutex<HashMap<(String, Guess), (u32, Instant)>>);
 
 impl Limits {
+    /// Who's guessing: the address, or for IPv6 its /64, which one
+    /// connection usually has the whole of (counted as one, rather than as
+    /// as many addresses as it has).
     fn key(ip: &ClientIp, what: Guess) -> (String, Guess) {
-        (ip.0.clone().unwrap_or_default(), what)
+        let who = ip.0.clone().unwrap_or_default();
+        let who = match who.parse::<std::net::IpAddr>() {
+            Ok(std::net::IpAddr::V6(v6)) if v6.to_ipv4_mapped().is_none() => {
+                let s = v6.segments();
+                format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+            }
+            _ => who,
+        };
+        (who, what)
+    }
+
+    /// A help code tried: counted before it's looked at (so tries at once
+    /// can't all get in under the limit), from here and server-wide.
+    pub fn try_help_code(&self, ip: &ClientIp) -> Result<(), ApiError> {
+        self.check(ip, Guess::HelpCode)?;
+        let everywhere = ClientIp(Some("*".to_owned()));
+        let (_, window) = Guess::HelpCode.allowed();
+        {
+            let map = self.0.lock().unwrap();
+            if let Some((n, since)) = map.get(&Self::key(&everywhere, Guess::HelpCode))
+                && *n >= HELP_CODES_EVERYWHERE
+                && since.elapsed() < window
+            {
+                return Err(ApiError::new(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "Help codes are paused for a few minutes. Ask for a help link instead.",
+                ));
+            }
+        }
+        self.failed(ip, Guess::HelpCode);
+        self.failed(&everywhere, Guess::HelpCode);
+        Ok(())
     }
 
     /// Refused for now, after too many wrong tries.
@@ -125,6 +168,27 @@ fn same_site(req: &Request) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn help_codes_are_counted_by_try_by_connection_and_everywhere() {
+        let limits = Limits::default();
+        let ip = |s: &str| ClientIp(Some(s.to_owned()));
+        // Every try counts, right or wrong: the 21st from here is refused.
+        for _ in 0..20 {
+            assert!(limits.try_help_code(&ip("203.0.113.9")).is_ok());
+        }
+        assert!(limits.try_help_code(&ip("203.0.113.9")).is_err());
+        // Another address of the same IPv6 connection (its /64) is the same.
+        for n in 0..20 {
+            assert!(limits.try_help_code(&ip(&format!("2001:db8:1:2::{n:x}"))).is_ok());
+        }
+        assert!(limits.try_help_code(&ip("2001:db8:1:2:ffff::1")).is_err());
+        // Across the server, there's a ceiling too.
+        for n in 0..(HELP_CODES_EVERYWHERE - 40) {
+            assert!(limits.try_help_code(&ip(&format!("10.{}.{}.1", n / 250, n % 250))).is_ok());
+        }
+        assert!(limits.try_help_code(&ip("198.51.100.1")).is_err());
+    }
 
     #[test]
     fn wrong_tries_are_counted_per_address() {

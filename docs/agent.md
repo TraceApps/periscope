@@ -134,7 +134,8 @@ In a session:
   the card that appears (on a phone, or when they're big).
 - **Game controllers** held at your device (Android, Linux, Windows)
   play as Xbox controllers plugged into the computer, for games, Steam and
-  the desktop.
+  the desktop: on the session in front only, and not in View Only. A
+  controller unplugged at your device is unplugged there too.
 - **Capture Mouse** (the session menu, on Android with a mouse) keeps the
   mouse in the session and sends its movement as it comes, for games that
   turn the view with it. **Ctrl+Alt+Shift+Z** or **Release Mouse** lets it
@@ -173,6 +174,14 @@ The agent runs as a user service. Its log:
 journalctl --user -u periscope-agent
 ```
 
-For more detail (each second's numbers), put `AGENT_DEBUG=1` in
+For more detail (each second's numbers: the picture, input, sound and the
+network), turn on **Diagnostics > Detailed Logging** in the agent's
+settings page, or on the computer's page on your server. It stays on for an
+hour, then turns itself off; turned on from the server, it comes back on if
+the agent restarts within that hour. **Save Log** (on the settings page) and
+**Get Log** (on the server) give you the last day's log as a file, to send
+to whoever's helping.
+
+To keep detailed logging on for good, for testing, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
 `systemctl --user restart periscope-agent`.

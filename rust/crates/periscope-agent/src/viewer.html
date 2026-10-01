@@ -466,7 +466,10 @@ function virtualSaid(line) {
   const n = Number(line.slice(2));
   if (line.length > 2 && Number.isInteger(n)) {
     const first = virtualAt < 0;
-    virtualAt = shownScreen = n;
+    virtualAt = n;
+    // Shown once it's made, and again after a reconnect if it was being
+    // looked at (asked for again then, it leaves the view as it is).
+    if (first || shownScreen === n) pickScreen(n);
     if (first) notice('Virtual display added, sized to this screen. It goes when you disconnect.');
   } else {
     if (virtualWanted && virtualAt < 0) notice("The computer couldn't make a virtual display.");
@@ -1005,15 +1008,28 @@ function wireInput(send, backlog, files) {
   };
   // Touch goes as the app's touch does (wireTouch); a mouse or pen points.
   const touched = wireTouch(send);
+  // With the mouse captured, the buttons held as the browser has them
+  // (its bits: left, right, middle, back, forward), sent as they change.
+  let held = 0;
+  const heldButtons = now => {
+    if (now === held) return;
+    flush();
+    for (const [bit, n] of [[1, 0], [2, 2], [4, 1], [8, 3], [16, 4]]) {
+      if ((held ^ now) & bit) send(`b ${n} ${now & bit ? 1 : 0}`);
+    }
+    held = now;
+  };
   video.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch') { touched.move(e); return; }
     // The mouse points for itself; trackpad mode's drawn pointer goes
     // (captured, the drawn one is the computer's, and stays).
     if (pointerShown && !captured()) { pointerShown = false; drawPointer(); }
     if (captured()) {
-      // As the mouse moved, unscaled, as games want it.
+      // As the mouse moved, unscaled, as games want it; and a button
+      // pressed or let go while another's held, which comes as a move.
       relX += e.movementX;
       relY += e.movementY;
+      heldButtons(e.buttons);
     } else {
       const p = spot(e);
       if (!p) return;
@@ -1025,8 +1041,7 @@ function wireInput(send, backlog, files) {
     if (e.pointerType === 'touch') { e.preventDefault(); touched.down(e); return; }
     unmute();
     if (captured()) {
-      flush();
-      send(`b ${e.button} 1`);
+      heldButtons(e.buttons);
       e.preventDefault();
       return;
     }
@@ -1041,7 +1056,7 @@ function wireInput(send, backlog, files) {
   });
   const up = e => {
     if (e.pointerType === 'touch') { (e.type === 'pointercancel' ? touched.cancel : touched.up)(e); return; }
-    if (captured()) { flush(); send(`b ${e.button} 0`); return; }
+    if (captured()) { heldButtons(e.buttons); return; }
     const p = spot(e);
     move = null;
     if (p) send(`m ${p}`);
@@ -1049,6 +1064,8 @@ function wireInput(send, backlog, files) {
   };
   video.addEventListener('pointerup', up);
   video.addEventListener('pointercancel', up);
+  // Let go of the mouse with a button held: let go of the button too.
+  document.addEventListener('pointerlockchange', () => { if (!captured()) heldButtons(0); });
   video.addEventListener('contextmenu', e => e.preventDefault());
   // Scrolling in steps, as a wheel's notches: a touchpad's many small
   // movements add up to one step at a time rather than one each.
@@ -2293,6 +2310,9 @@ async function open(ready) {
     // virtual display (the same one, when the computer still has it).
     if (shownScreen >= 0) own(`o ${shownScreen}`);
     if (virtualWanted) own(`V ${virtualAsked}`);
+    // The controllers as they are now, whole: the computer's side of a new
+    // connection starts with none.
+    padsSent.clear();
   };
   // The computer's sound, beside the picture.
   pc.addTransceiver('audio', { direction: 'recvonly' });

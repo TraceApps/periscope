@@ -243,6 +243,7 @@ impl Viewer {
             cursor_sent: 0,
             place_sent: None,
             virtual_say: None,
+            virtual_job: None,
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -334,6 +335,8 @@ pub(crate) struct Viewer {
     /// What to tell it of its virtual display: "v" and the screen it is,
     /// or "v" alone, none.
     pub(crate) virtual_say: Option<String>,
+    /// Its virtual display being made or reshaped (see [virtual_job]).
+    pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
 }
 
 /// Frames for what the viewer is looking at: one monitor's as they come,
@@ -345,6 +348,8 @@ pub(crate) struct Viewer {
 struct Source {
     /// Each monitor's newest frame.
     lasts: Vec<Option<Arc<Frame>>>,
+    /// Which had a new one this time (kept, so asking makes no list).
+    fresh: Vec<bool>,
 }
 
 impl Source {
@@ -358,28 +363,30 @@ impl Source {
         again: bool,
     ) -> Option<Arc<Frame>> {
         // The monitors, then a virtual display, which All leaves out.
-        let screens = cap.screens();
+        let virtual_display = cap.virtual_monitor();
         let count = cap.monitors.len();
-        self.lasts.resize_with(screens.len(), || None);
-        let mut fresh = self.poll(&screens);
+        let total = count + usize::from(virtual_display.is_some());
+        self.lasts.resize_with(total, || None);
+        self.fresh.clear();
+        self.fresh.resize(total, false);
+        self.poll(&cap.monitors, virtual_display.as_ref());
         let shown = |fresh: &[bool]| match view {
             View::One(i) => fresh.get(i).copied().unwrap_or(false),
             View::All => fresh[..count.min(fresh.len())].iter().any(|f| *f),
         };
-        if !shown(&fresh) && !again {
+        if !shown(&self.fresh) && !again {
             let first = match view {
-                View::One(i) => i.min(screens.len().saturating_sub(1)),
+                View::One(i) => i.min(total.saturating_sub(1)),
                 View::All => 0,
             };
-            if let Some(f) = screens.get(first)?.latest.take(wait) {
+            let screen = cap.monitors.get(first).or(virtual_display.as_ref().filter(|_| first == count))?;
+            if let Some(f) = screen.latest.take(wait) {
                 self.lasts[first] = Some(Arc::new(f));
-                fresh[first] = true;
+                self.fresh[first] = true;
             }
-            for (i, f) in self.poll(&screens).into_iter().enumerate() {
-                fresh[i] |= f;
-            }
+            self.poll(&cap.monitors, virtual_display.as_ref());
         }
-        if !shown(&fresh) && !again {
+        if !shown(&self.fresh) && !again {
             return None;
         }
         match view {
@@ -389,19 +396,14 @@ impl Source {
         }
     }
 
-    /// Takes any new frames without waiting: which monitors had one.
-    fn poll(&mut self, monitors: &[capture::Monitor]) -> Vec<bool> {
-        monitors
-            .iter()
-            .enumerate()
-            .map(|(i, m)| match m.latest.take(Duration::ZERO) {
-                Some(f) => {
-                    self.lasts[i] = Some(Arc::new(f));
-                    true
-                }
-                None => false,
-            })
-            .collect()
+    /// Takes any new frames without waiting, and notes which had one.
+    fn poll(&mut self, monitors: &[capture::Monitor], virtual_display: Option<&capture::Monitor>) {
+        for (i, m) in monitors.iter().chain(virtual_display).enumerate() {
+            if let Some(f) = m.latest.take(Duration::ZERO) {
+                self.lasts[i] = Some(Arc::new(f));
+                self.fresh[i] = true;
+            }
+        }
     }
 
     /// Every monitor's last frame in one picture: on the GPU, each surface
@@ -459,6 +461,40 @@ impl Source {
     }
 }
 
+/// A virtual display for [asked] (the screen's width, height, scale and
+/// rate), made beside the stream: [old] as it is when it's asked for again
+/// (after a reconnect), turned or at another rate when that will do (its
+/// windows stay), or else made anew, the old one gone first (KWin names
+/// them alike). Its result: the display, and whether it's new.
+fn virtual_job(
+    old: Option<crate::virtual_display::VirtualDisplay>,
+    asked: (u32, u32, f64, u32),
+    cursor: Arc<capture::CursorSlot>,
+    owner: String,
+) -> Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let (width, height, scale, rate) = asked;
+        let result = match old {
+            Some(d) if d.asked == (width, height, rate) => Ok((d, false)),
+            Some(mut d) => {
+                if d.reshape(width, height, scale, rate) {
+                    Ok((d, false))
+                } else {
+                    drop(d);
+                    crate::virtual_display::VirtualDisplay::new(width, height, scale, rate, cursor).map(|d| (d, true))
+                }
+            }
+            None => crate::virtual_display::VirtualDisplay::new(width, height, scale, rate, cursor).map(|d| (d, true)),
+        };
+        let _ = tx.send(result.map(|(mut d, new)| {
+            d.owner = owner;
+            (d, new)
+        }));
+    });
+    rx
+}
+
 /// The monitors as the viewer is told them: in the every-monitor picture.
 fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
     let Some((left, top, _, _)) = capture::bounds(monitors) else {
@@ -482,7 +518,8 @@ fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
 /// several monitors together can't add up to more.
 fn target_rate(viewer: u32, cap: &capture::Capture, view: View) -> u32 {
     let shown = match view {
-        View::One(i) => cap.screens().get(i).map(|m| m.latest.rate()).unwrap_or(0),
+        View::One(i) if i < cap.monitors.len() => cap.monitors[i].latest.rate(),
+        View::One(_) => cap.virtual_monitor().map_or(0, |m| m.latest.rate()),
         View::All => cap.monitors.iter().map(|m| m.latest.rate()).max().unwrap_or(0),
     };
     // Unknown (the desktop hasn't said): the viewer's word goes.
@@ -804,9 +841,22 @@ fn stream(
                     viewer = j.map(|j| j.viewer);
                     if let Some(v) = viewer.as_mut() {
                         crate::joining::seen_now(&v.fingerprint);
-                        if let (Some(n), Some(cap)) = (v.show.take(), slot.as_ref()) {
-                            view = match n {
-                                Some(i) if usize::from(i) < cap.screens().len() => View::One(usize::from(i)),
+                        // A virtual display kept for a viewer that dropped
+                        // is theirs, not this one's: it goes.
+                        if let Some(cap) = slot.as_ref() {
+                            let mut kept = cap.virtual_display.lock().unwrap();
+                            if kept.as_ref().is_some_and(|d| d.owner != v.fingerprint)
+                                && let Some(old) = kept.take()
+                            {
+                                eprintln!("a different viewer: the virtual display goes");
+                                std::thread::spawn(move || drop(old));
+                            }
+                        }
+                        // What it asked to see, or every monitor: never what
+                        // the viewer before was looking at.
+                        if let Some(cap) = slot.as_ref() {
+                            view = match v.show.take().flatten() {
+                                Some(i) if usize::from(i) < cap.screen_count() => View::One(usize::from(i)),
                                 _ => View::All,
                             };
                             *cap.view.lock().unwrap() = view;
@@ -873,7 +923,7 @@ fn stream(
         };
         let mut gone = false;
         for e in events {
-            if std::env::var_os("AGENT_DEBUG").is_some()
+            if crate::diagnostics::on()
                 && !matches!(e, Event::ChannelData(_) | Event::MediaEgressStats(_))
             {
                 eprintln!("viewer event {e:?}");
@@ -956,50 +1006,41 @@ fn stream(
                         } else if let InputEvent::Leaving = ev {
                             // Gone on purpose: its virtual display isn't kept
                             // for it to come back to.
-                            if cap.virtual_display.lock().unwrap().take().is_some() {
+                            if let Some(old) = cap.virtual_display.lock().unwrap().take() {
                                 eprintln!("the viewer disconnected");
+                                std::thread::spawn(move || drop(old));
                             }
                             if view == View::One(cap.monitors.len()) {
                                 view = View::All;
                                 *cap.view.lock().unwrap() = view;
                             }
                         } else if let InputEvent::VirtualDisplay(asked) = ev {
-                            // Shown after the monitors, alone.
-                            let at = cap.monitors.len();
-                            let mut display = cap.virtual_display.lock().unwrap();
-                            if let Some((width, height, scale)) = asked {
-                                let rate = v.max_rate.max(60);
-                                if display.as_ref().is_none_or(|d| d.asked != (width, height, rate))
-                                    // A phone turned: the same display, reshaped,
-                                    // so its windows stay.
-                                    && !display.as_mut().is_some_and(|d| d.reshape(width, height, scale, rate))
-                                {
-                                    // The old one first: KWin names them alike.
-                                    *display = None;
-                                    match crate::virtual_display::VirtualDisplay::new(
-                                        width,
-                                        height,
-                                        scale,
-                                        rate,
+                            // Made, reshaped or taken away beside the stream
+                            // (kscreen-doctor and the desktop take a moment):
+                            // the result's picked up below.
+                            let old = cap.virtual_display.lock().unwrap().take();
+                            match asked {
+                                Some((width, height, scale)) => {
+                                    v.virtual_job = Some(virtual_job(
+                                        old,
+                                        (width, height, scale, v.max_rate.max(60)),
                                         cap.cursor.clone(),
-                                    ) {
-                                        Ok(d) => *display = Some(d),
-                                        Err(e) => eprintln!("no virtual display: {e:#}"),
+                                        v.fingerprint.clone(),
+                                    ));
+                                }
+                                None => {
+                                    if let Some(old) = old {
+                                        std::thread::spawn(move || drop(old));
                                     }
+                                    let at = cap.monitors.len();
+                                    if view == View::One(at) {
+                                        view = View::All;
+                                        *cap.view.lock().unwrap() = view;
+                                        v.keyframe = true;
+                                    }
+                                    v.virtual_say = Some("v".to_owned());
                                 }
-                                if display.is_some() {
-                                    view = View::One(at);
-                                }
-                            } else {
-                                *display = None;
                             }
-                            if view == View::One(at) && display.is_none() {
-                                view = View::All;
-                            }
-                            v.virtual_say = Some(if display.is_some() { format!("v {at}") } else { "v".to_owned() });
-                            drop(display);
-                            *cap.view.lock().unwrap() = view;
-                            v.keyframe = true;
                         } else if let InputEvent::Paused(paused) = ev {
                             eprintln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
@@ -1007,7 +1048,7 @@ fn stream(
                             v.keyframe |= !paused;
                         } else if let InputEvent::ShowMonitor(n) = ev {
                             view = match n {
-                                Some(i) if usize::from(i) < cap.screens().len() => {
+                                Some(i) if usize::from(i) < cap.screen_count() => {
                                     View::One(usize::from(i))
                                 }
                                 _ => View::All,
@@ -1066,8 +1107,34 @@ fn stream(
                 v.about_sent = true;
             }
         }
+        // A virtual display made or reshaped (see virtual_job): there now,
+        // and said; the viewer shows it ("o"), as it was or once it's new.
+        let finished = match v.virtual_job.as_ref().map(std::sync::mpsc::Receiver::try_recv) {
+            Some(Ok(result)) => Some(result),
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => Some(Err(anyhow::anyhow!("it stopped"))),
+            _ => None,
+        };
+        if let Some(result) = finished {
+            v.virtual_job = None;
+            let at = cap.monitors.len();
+            match result {
+                Ok((display, _)) => {
+                    *cap.virtual_display.lock().unwrap() = Some(display);
+                    v.virtual_say = Some(format!("v {at}"));
+                }
+                Err(e) => {
+                    eprintln!("no virtual display: {e:#}");
+                    if view == View::One(at) {
+                        view = View::All;
+                    }
+                    v.virtual_say = Some("v".to_owned());
+                }
+            }
+            *cap.view.lock().unwrap() = view;
+            v.keyframe = true;
+        }
         // The virtual display is the primary display while it's shown, so
-        // games and new windows open on it.
+        // games and new windows open on it (switched on its own thread).
         if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
             d.set_primary(view == View::One(cap.monitors.len()));
         }
@@ -1094,8 +1161,8 @@ fn stream(
                 cap.cursor.place_since(v.place_sent.filter(|(_, was)| *was == view).map_or(u64::MAX, |(n, _)| n))
             && let Some(mut ch) = v.peer.rtc.channel(id)
         {
-            let screens = cap.screens();
-            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&screens, cap.monitors.len(), view, node, x, y)) {
+            let shown = cap.virtual_monitor();
+            let say = match place.and_then(|(node, x, y)| capture::place_in_view(&cap.monitors, shown.as_ref(), view, node, x, y)) {
                 Some((x, y)) => format!("p {x:.4} {y:.4}"),
                 None => "p".to_owned(),
             };
@@ -1281,7 +1348,7 @@ fn stream(
         }
 
         if tally.since.elapsed() >= Duration::from_secs(1) {
-            if std::env::var_os("AGENT_DEBUG").is_some() {
+            if crate::diagnostics::on() {
                 let secs = tally.since.elapsed().as_secs_f64();
                 let captured: Vec<String> = cap
                     .monitors

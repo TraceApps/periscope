@@ -374,11 +374,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     final l = context.l10n;
     final first = _virtualScreen == null;
     String? say;
+    // Shown once it's made, and again after a reconnect if it was being
+    // looked at (asked for again then, it leaves the view as it is).
+    if (screen != null && (first || _monitorShown == screen)) {
+      _virtualScreen = screen;
+      _showMonitor(screen);
+    }
     setState(() {
       if (screen != null) {
         _virtualScreen = screen;
-        _monitorShown = screen;
-        _viewport.setZoom(1);
         if (first) say = l.sessionVirtualDisplayAdded;
       } else {
         if (_virtualWanted && _virtualScreen == null) {
@@ -417,7 +421,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   bool _padsOn = false;
 
   void _updateGamepads(bool want) {
-    if (!Platform.isAndroid || want == _padsOn) return;
+    if (want == _padsOn) return;
+    // Linux's and Windows': the bridge reads them, and sends them only
+    // while this says (so one session at a time, and never View Only).
+    if (!Platform.isAndroid) {
+      final id = _textureId;
+      if (id == null) return;
+      _padsOn = want;
+      agent.agentGamepadsOn(textureId: id, enabled: want);
+      return;
+    }
     _padsOn = want;
     unawaited(_padsChannel.invokeMethod<void>('enable', want));
     if (!want) return;

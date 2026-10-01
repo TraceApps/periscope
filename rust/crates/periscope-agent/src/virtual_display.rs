@@ -100,7 +100,12 @@ pub struct VirtualDisplay {
     /// Whether it's been made the primary display (None: not yet said;
     /// the desktop may have remembered it as that from before).
     primary: Option<bool>,
-    commands: Sender<Command>,
+    /// The viewer it was made for (its fingerprint): another viewer gets
+    /// one of its own.
+    pub owner: String,
+    commands: Option<Sender<Command>>,
+    /// The thread keeping it, which takes it away when it ends.
+    thread: Option<std::thread::JoinHandle<()>>,
     quit: Option<pipewire::channel::Sender<()>>,
 }
 
@@ -109,6 +114,10 @@ enum Command {
     Pointer(f64, f64),
     /// Where it is on the desktop now, and its size there.
     Place(Sender<Result<Named>>),
+    /// It's what the viewer's looking at, or not: the primary display then
+    /// (see [VirtualDisplay::set_primary]). Done there, in turn, as it
+    /// takes kscreen-doctor a moment.
+    Primary(bool),
 }
 
 impl VirtualDisplay {
@@ -119,7 +128,7 @@ impl VirtualDisplay {
         let (made_tx, made_rx) = channel::<Result<(u32, Named)>>();
         let (commands, commands_rx) = channel();
         let (w, h) = (shape.width, shape.height);
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("virtual display".into())
             .spawn(move || {
                 if let Err(e) = run(w, h, &made_tx, commands_rx) {
@@ -137,7 +146,9 @@ impl VirtualDisplay {
             shape,
             rate,
             primary: None,
-            commands,
+            owner: String::new(),
+            commands: Some(commands),
+            thread: Some(thread),
             quit: None,
         };
         // Set up as asked (the desktop brings back what it had last time),
@@ -182,7 +193,7 @@ impl VirtualDisplay {
         }
         doctor(&settings);
         let (tx, rx) = channel();
-        let _ = self.commands.send(Command::Place(tx));
+        self.send(Command::Place(tx));
         if let Ok(Ok(placed)) = rx.recv_timeout(Duration::from_secs(2))
             && placed.width > 0
             && placed.height > 0
@@ -223,18 +234,12 @@ impl VirtualDisplay {
             return;
         }
         self.primary = Some(shown);
-        let ours = format!("Virtual-{NAME}");
-        let order = display_order();
-        let first = order.first().map(String::as_str);
-        if shown {
-            if first != Some(ours.as_str()) && doctor(&[format!("output.{ours}.priority.1")]) {
-                eprintln!("virtual display is the primary display");
-            }
-        } else if first == Some(ours.as_str())
-            && let Some(next) = order.iter().find(|name| **name != ours)
-            && doctor(&[format!("output.{next}.priority.1")])
-        {
-            eprintln!("{next} is the primary display again");
+        self.send(Command::Primary(shown));
+    }
+
+    fn send(&self, command: Command) {
+        if let Some(commands) = &self.commands {
+            let _ = commands.send(command);
         }
     }
 
@@ -243,21 +248,48 @@ impl VirtualDisplay {
         let m = &self.monitor;
         let px = f64::from(m.x) + (x * f64::from(m.width)).clamp(0.0, f64::from(m.width) - 1.0);
         let py = f64::from(m.y) + (y * f64::from(m.height)).clamp(0.0, f64::from(m.height) - 1.0);
-        let _ = self.commands.send(Command::Pointer(px, py));
+        self.send(Command::Pointer(px, py));
     }
 }
 
 impl Drop for VirtualDisplay {
     fn drop(&mut self) {
         // The monitor that was primary is again, before the display goes (so
-        // the desktop remembers it that way).
+        // the desktop remembers it that way): the desktop may have it as the
+        // primary display from last time, so this is said even when it
+        // wasn't made that here.
+        self.primary = None;
         self.set_primary(false);
         if let Some(quit) = self.quit.take() {
             let _ = quit.send(());
         }
-        // The commands sender goes with it, which ends the display's thread,
-        // and KWin takes the display away.
+        // Without its commands its thread ends, taking the display away;
+        // waited for, so one made after never meets it (they're named
+        // alike).
+        self.commands = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
         eprintln!("virtual display removed");
+    }
+}
+
+/// Makes the display the primary one ([shown]), or gives that back to the
+/// monitor next in line (the one that had it: others keep their order when
+/// it's put first).
+fn primary(shown: bool) {
+    let ours = format!("Virtual-{NAME}");
+    let order = display_order();
+    let first = order.first().map(String::as_str);
+    if shown {
+        if first != Some(ours.as_str()) && doctor(&[format!("output.{ours}.priority.1")]) {
+            eprintln!("virtual display is the primary display");
+        }
+    } else if first == Some(ours.as_str())
+        && let Some(next) = order.iter().find(|name| **name != ours)
+        && doctor(&[format!("output.{next}.priority.1")])
+    {
+        eprintln!("{next} is the primary display again");
     }
 }
 
@@ -318,6 +350,7 @@ fn run(
                 Command::Place(reply) => {
                     let _ = reply.send(place(&conn, &mut queue, &mut state));
                 }
+                Command::Primary(shown) => primary(shown),
             }
         }
         if let Some((px, py)) = pointer {
@@ -331,7 +364,8 @@ fn run(
         }
     }
     stream.close();
-    conn.flush()?;
+    // Answered once KWin has taken it away.
+    queue.roundtrip(&mut state)?;
     Ok(())
 }
 

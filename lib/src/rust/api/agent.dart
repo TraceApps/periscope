@@ -9,7 +9,19 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `set_sound`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `pads_on`, `set_sound`, `start`, `to_bridge`
+
+/// Whether the session takes this computer's controllers now: only while
+/// its tab is in front and it isn't View Only, so a controller plays on one
+/// computer at a time, and never while only watching. Off unplugs them
+/// there.
+void agentGamepadsOn({
+  required PlatformInt64 textureId,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiAgentAgentGamepadsOn(
+  textureId: textureId,
+  enabled: enabled,
+);
 
 /// A request about the computer's files, in JSON (the agent's files.rs
 /// has them: home, list, mkdir, rename, delete); its answer, in JSON.

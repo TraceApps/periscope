@@ -54,7 +54,7 @@
       </div>
     {:else if link}
       <p class="muted">Ask them to open <strong class="page">{page}</strong> and type this code:</p>
-      <div class="code" aria-label="Code {link.code}">{link.code.slice(0, 3)}<span></span>{link.code.slice(3)}</div>
+      <div class="code" aria-label="Code {link.code}">{link.code.slice(0, 3)}<span></span>{link.code.slice(3, 6)}<span></span>{link.code.slice(6)}</div>
       <p class="hint">It works once, within the hour. Nothing is installed, and it ends when they close it.</p>
       <details>
         <summary>Or Send a Link</summary>
@@ -90,9 +90,9 @@
   .hint { font-size: 13px; color: var(--text-3); }
   .page { color: var(--text); overflow-wrap: anywhere; }
   .code { display: flex; justify-content: center; align-items: center; gap: 0; padding: 18px; border-radius: 14px;
-    background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: 40px; font-weight: 700;
-    letter-spacing: 6px; color: var(--accent); }
-  .code span { width: 18px; }
+    background: var(--surface); border: 1px solid var(--border); font-family: var(--mono); font-size: clamp(26px, 7vw, 38px); font-weight: 700;
+    letter-spacing: 4px; color: var(--accent); }
+  .code span { width: 14px; }
   details { display: flex; flex-direction: column; gap: 12px; }
   details[open] { padding-bottom: 4px; }
   summary { cursor: pointer; color: var(--text-2); font-weight: 500; font-size: 14px; margin-bottom: 10px; }
