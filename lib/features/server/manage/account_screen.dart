@@ -1,0 +1,582 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/password_field.dart';
+import '../../../core/widgets/settings_widgets.dart';
+import '../../../l10n/l10n.dart';
+import '../periscope_server.dart';
+import '../sso_flow.dart';
+import 'manage_common.dart';
+
+class _Account {
+  const _Account(this.me, this.sso);
+  final Map<String, Object?> me;
+  final Map<String, Object?> sso;
+}
+
+/// Your own account on the server: name, email, password, two-step
+/// verification and the single sign-on accounts you can sign in with.
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key});
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen>
+    with ServerLoader<AccountScreen, _Account> {
+  PeriscopeServer get _server => AppScope.of(context).server!;
+
+  @override
+  Future<_Account> fetch() async {
+    final me = await _server.api('GET', '/me') as Map;
+    final sso = await _server.api('GET', '/me/sso') as Map;
+    return _Account(me.cast<String, Object?>(), sso.cast<String, Object?>());
+  }
+
+  Future<void> _rename() async {
+    final l = context.l10n;
+    final name = await askText(
+      context,
+      title: l.accountNameTitle,
+      label: l.accountName,
+      initial: data!.me['name'] as String? ?? '',
+      maxLength: 80,
+    );
+    if (name == null || !mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api('PUT', '/me/name', body: {'name': name}),
+      done: l.manageSaved,
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _email() async {
+    final l = context.l10n;
+    final email = await askText(
+      context,
+      title: l.accountEmailTitle,
+      body: l.accountEmailBody,
+      label: l.accountEmailLabel,
+      initial: data!.sso['email'] as String? ?? '',
+      allowEmpty: true,
+      keyboard: TextInputType.emailAddress,
+    );
+    if (email == null || !mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api('PUT', '/me/email', body: {'email': email}),
+      done: l.manageSaved,
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _password() async {
+    final l = context.l10n;
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ChangePassword(_server),
+    );
+    if (changed == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.accountPasswordChanged)));
+    }
+  }
+
+  Future<void> _twoStepOn() async {
+    final codes = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _TwoStepSetup(_server),
+    );
+    if (codes == null || !mounted) return;
+    await reload();
+    if (mounted) await _showCodes(codes);
+  }
+
+  Future<void> _twoStepOff() async {
+    final l = context.l10n;
+    final password = await askPassword(
+      context,
+      title: l.accountTwoStep,
+      body: l.accountTurnOffAsk,
+      confirm: l.manageTurnOff,
+    );
+    if (password == null || !mounted) return;
+    if (await attempt(
+      context,
+      () =>
+          _server.api('POST', '/me/two-step/off', body: {'password': password}),
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _newCodes() async {
+    final l = context.l10n;
+    final password = await askPassword(
+      context,
+      title: l.accountRecoveryNew,
+      body: l.accountRecoveryAsk,
+      confirm: l.accountRecoveryNew,
+    );
+    if (password == null || !mounted) return;
+    List<String>? codes;
+    final ok = await attempt(context, () async {
+      final body = await _server.api(
+        'POST',
+        '/me/two-step/recovery-codes',
+        body: {'password': password},
+      ) as Map;
+      codes = (body['recovery_codes'] as List).cast<String>();
+    });
+    if (ok && codes != null && mounted) {
+      await reload();
+      if (mounted) await _showCodes(codes!);
+    }
+  }
+
+  Future<void> _showCodes(List<String> codes) => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.l10n.accountRecoveryTitle),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(ctx.l10n.accountRecoveryBody),
+            const SizedBox(height: Tk.s4),
+            SelectableText(
+              codes.join('\n'),
+              style: monoStyle(ctx, size: 15, weight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => unawaited(copyText(ctx, codes.join('\n'))),
+          child: Text(ctx.l10n.manageCopy),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(ctx.l10n.manageDone),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _addSignIn(Map<String, Object?> provider) async {
+    final l = context.l10n;
+    final name = provider['name'] as String;
+    final id = (provider['id'] as num).toInt();
+    final ok = await attempt(context, () async {
+      final ticket = await _server.ssoLinkTicket();
+      await SsoFlow.instance.link(_server.url!, SsoProvider(id, name), ticket);
+    }, done: l.accountSignInAdded(name));
+    if (ok) await reload();
+  }
+
+  Future<void> _removeSignIn(Map<String, Object?> link) async {
+    final l = context.l10n;
+    final name = link['name'] as String;
+    if (!await confirmAction(
+      context,
+      title: l.accountSignInRemoveTitle(name),
+      body: l.accountSignInRemoveBody,
+      action: l.manageRemove,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api('DELETE', '/me/sso/${link['id']}'),
+      done: l.accountSignInRemoved,
+    )) {
+      await reload();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(SsoFlow.instance.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final a = data;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.manageAccount)),
+      body: a == null
+          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
+          : AdaptivePage(children: _groups(l, a)),
+    );
+  }
+
+  List<Widget> _groups(AppLocalizations l, _Account a) {
+    final hasPassword = a.sso['has_password'] == true;
+    final email = a.sso['email'] as String?;
+    final twoStep = a.me['two_step'] == true;
+    final left = (a.me['recovery_codes_left'] as num?)?.toInt() ?? 0;
+    final links = (a.sso['links'] as List? ?? const <Object?>[])
+        .map((e) => (e as Map).cast<String, Object?>())
+        .toList();
+    final linkedIds = links.map((e) => e['id']).toSet();
+    final available = (a.sso['available'] as List? ?? const <Object?>[])
+        .map((e) => (e as Map).cast<String, Object?>())
+        .where((p) => !linkedIds.contains(p['id']))
+        .toList();
+    return <Widget>[
+      SettingsGroup(
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.badge_outlined,
+            title: l.accountName,
+            value: a.me['name'] as String? ?? '',
+            onTap: () => unawaited(_rename()),
+          ),
+          SettingsLink(
+            icon: Icons.alternate_email_rounded,
+            title: l.accountEmail,
+            value: email ?? l.manageNotSet,
+            onTap: () => unawaited(_email()),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.accountPassword,
+        children: <Widget>[
+          if (hasPassword)
+            SettingsLink(
+              icon: Icons.key_rounded,
+              title: l.accountPasswordChange,
+              subtitle: l.accountPasswordBody,
+              onTap: () => unawaited(_password()),
+            )
+          else
+            SettingsRow(
+              icon: Icons.key_off_outlined,
+              title: l.accountPassword,
+              subtitle: l.accountPasswordNone,
+            ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.accountTwoStep,
+        children: <Widget>[
+          SettingsRow(
+            icon: Icons.verified_user_outlined,
+            title: l.accountTwoStep,
+            subtitle: twoStep ? l.accountTwoStepOn(left) : l.accountTwoStepOff,
+            trailing: twoStep
+                ? null
+                : FilledButton.tonal(
+                    onPressed: () => unawaited(_twoStepOn()),
+                    child: Text(l.manageTurnOn),
+                  ),
+          ),
+          if (twoStep) ...<Widget>[
+            SettingsLink(
+              icon: Icons.password_rounded,
+              title: l.accountRecoveryNew,
+              onTap: hasPassword ? () => unawaited(_newCodes()) : () {},
+            ),
+            SettingsLink(
+              icon: Icons.block_rounded,
+              title: l.manageTurnOff,
+              onTap: hasPassword ? () => unawaited(_twoStepOff()) : () {},
+            ),
+          ],
+        ],
+      ),
+      if (links.isNotEmpty || available.isNotEmpty)
+        SettingsGroup(
+          title: l.accountSignIn,
+          children: <Widget>[
+            for (final link in links)
+              SettingsRow(
+                icon: Icons.login_rounded,
+                title: link['name'] as String,
+                subtitle: link['email'] as String?,
+                trailing: TextButton(
+                  onPressed: () => unawaited(_removeSignIn(link)),
+                  child: Text(l.manageRemove),
+                ),
+              ),
+            for (final p in available)
+              SettingsLink(
+                icon: Icons.add_rounded,
+                title: l.accountSignInAdd(p['name'] as String),
+                onTap: () => unawaited(_addSignIn(p)),
+              ),
+          ],
+        ),
+    ];
+  }
+}
+
+class _ChangePassword extends StatefulWidget {
+  const _ChangePassword(this.server);
+  final PeriscopeServer server;
+
+  @override
+  State<_ChangePassword> createState() => _ChangePasswordState();
+}
+
+class _ChangePasswordState extends State<_ChangePassword> {
+  final TextEditingController _current = TextEditingController();
+  final TextEditingController _next = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _current.addListener(() => setState(() {}));
+    _next.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    if (_busy || _current.text.isEmpty || _next.text.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.server.api(
+        'PUT',
+        '/me/password',
+        body: {'current': _current.text, 'password': _next.text},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(l.accountPasswordChange),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            PasswordField(
+              controller: _current,
+              labelText: l.accountPasswordCurrent,
+              autofocus: true,
+            ),
+            const SizedBox(height: Tk.s3),
+            PasswordField(
+              controller: _next,
+              labelText: l.accountPasswordNew,
+              onSubmitted: (_) => unawaited(_go()),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: Tk.s3),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _busy || _current.text.isEmpty || _next.text.isEmpty
+              ? null
+              : () => unawaited(_go()),
+          child: Text(l.manageSave),
+        ),
+      ],
+    );
+  }
+}
+
+/// Turning on two-step verification: the key to scan or type into an
+/// authenticator app, then a code from it to prove it works. Pops with the
+/// recovery codes.
+class _TwoStepSetup extends StatefulWidget {
+  const _TwoStepSetup(this.server);
+  final PeriscopeServer server;
+
+  @override
+  State<_TwoStepSetup> createState() => _TwoStepSetupState();
+}
+
+class _TwoStepSetupState extends State<_TwoStepSetup> {
+  final TextEditingController _code = TextEditingController();
+  Map<String, Object?>? _setup;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _code.addListener(() => setState(() {}));
+    unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    try {
+      final body = await widget.server.api('POST', '/me/two-step') as Map;
+      if (mounted) setState(() => _setup = body.cast<String, Object?>());
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _confirm() async {
+    if (_busy || _code.text.trim().isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final body = await widget.server.api(
+        'POST',
+        '/me/two-step/confirm',
+        body: {'code': _code.text.trim()},
+      ) as Map;
+      if (mounted) {
+        Navigator.of(context)
+            .pop((body['recovery_codes'] as List).cast<String>());
+      }
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final setup = _setup;
+    return AlertDialog(
+      title: Text(l.accountTwoStepSetup),
+      content: SizedBox(
+        width: 400,
+        child: setup == null
+            ? Padding(
+                padding: const EdgeInsets.all(Tk.s5),
+                child: _error == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(l.accountTwoStepScan),
+                    const SizedBox(height: Tk.s3),
+                    Center(
+                      child: Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(Tk.s2),
+                        child: SvgPicture.string(
+                          setup['qr'] as String,
+                          width: 180,
+                          height: 180,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: Tk.s3),
+                    Text(
+                      l.accountTwoStepKey,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    SelectableText(
+                      setup['secret'] as String,
+                      style: monoStyle(context, size: 14),
+                    ),
+                    const SizedBox(height: Tk.s3),
+                    TextField(
+                      controller: _code,
+                      autofocus: true,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.number,
+                      autofillHints: const <String>[AutofillHints.oneTimeCode],
+                      decoration: InputDecoration(
+                        labelText: l.serverTwoStepCode,
+                        hintText: '123456',
+                      ),
+                      onSubmitted: (_) => unawaited(_confirm()),
+                    ),
+                    if (_error != null) ...<Widget>[
+                      const SizedBox(height: Tk.s3),
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: setup == null || _busy || _code.text.trim().isEmpty
+              ? null
+              : () => unawaited(_confirm()),
+          child: Text(l.accountTwoStepConfirm),
+        ),
+      ],
+    );
+  }
+}

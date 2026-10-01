@@ -172,6 +172,7 @@ class SettingsRow extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onTap,
+    this.onLongPress,
     this.below,
     this.iconColor,
     super.key,
@@ -182,6 +183,7 @@ class SettingsRow extends StatelessWidget {
   final String? subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   /// For a row that reports a state: green for fine, red for a failure.
   final Color? iconColor;
@@ -201,6 +203,7 @@ class SettingsRow extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Tk.s4, vertical: Tk.s3),
         child: Column(

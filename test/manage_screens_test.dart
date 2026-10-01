@@ -1,0 +1,608 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/manage/manage_screen.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+/// A server as the real one answers (shapes from its API), recording what
+/// was changed.
+class _Fake {
+  _Fake({this.role = 'admin'});
+  final String role;
+  final List<(String, String, String)> changes = <(String, String, String)>[];
+
+  static const Map<String, Object?> desk = <String, Object?>{
+    'id': 1,
+    'name': 'Desk',
+    'owner': 'Jay',
+    'owner_id': 1,
+    'group': 'Home',
+    'tags': <String>['office'],
+    'access': 'unattended',
+    'about': <String, Object?>{
+      'id': 'arch',
+      'name': 'Arch Linux',
+      'version': '0.1.0',
+      'kernel': '7.2.7',
+      'gpu': 'AMD Radeon',
+      'encoder': 'h264 vaapi',
+      'files': true,
+      'gamepads': false,
+      'virtual_display': true,
+    },
+    'fingerprint': 'AB:CD',
+    'mine': true,
+    'manage': true,
+    'shared_with': 1,
+    'temporary': false,
+    'agent': 'behind',
+    'agent_version': '0.1.0',
+    'online': true,
+    'viewer': null,
+    'last_seen': 1790000000,
+    'can_wake': false,
+  };
+
+  static final Map<String, Object?> laptop = <String, Object?>{
+    ...desk,
+    'id': 2,
+    'name': 'Laptop',
+    'tags': <String>[],
+    'online': false,
+    'agent': 'current',
+    'can_wake': true,
+  };
+
+  late final MockClient client = MockClient((r) async {
+    final json = <String, String>{'content-type': 'application/json'};
+    http.Response ok(Object? body) =>
+        http.Response(jsonEncode(body), 200, headers: json);
+    if (r.method != 'GET') {
+      changes.add((
+        r.method,
+        r.url.path,
+        r.body.isEmpty ? '' : jsonEncode(jsonDecode(r.body)),
+      ));
+    }
+    switch ((r.method, r.url.path)) {
+      case ('GET', '/api/setup'):
+        return ok({'needed': false, 'name': 'Home Lab'});
+      case ('GET', '/api/me'):
+        return ok({
+          'id': 1,
+          'name': 'Jay',
+          'username': 'jay',
+          'role': role,
+          'two_step': true,
+          'recovery_codes_left': 7,
+        });
+      case ('GET', '/api/me/sso'):
+        return ok({
+          'email': 'jay@example.com',
+          'has_password': true,
+          'links': [
+            {'id': 1, 'name': 'Dex', 'email': 'jay@example.com'},
+          ],
+          'available': <Object>[],
+        });
+      case ('GET', '/api/devices'):
+        return ok({
+          'devices': [desk, laptop],
+        });
+      case ('GET', '/api/devices/1'):
+        return ok({
+          ...desk,
+          'machine': {
+            'model': 'Desktop PC',
+            'cpu': 'Ryzen 9',
+            'cores': 16,
+            'memory': 34359738368,
+            'memory_free': 17179869184,
+            'disks': [
+              {'path': '/', 'size': 1000000000000, 'free': 400000000000},
+            ],
+            'boot': 1789990000,
+            'user': 'jay',
+            'battery': {'level': 80, 'charging': true},
+            'addresses': [
+              {
+                'network': 'eno1',
+                'address': '192.168.1.5',
+                'kind': 'wired',
+                'mac': 'aa:bb:cc:dd:ee:ff',
+              },
+            ],
+          },
+          'address': '10.0.0.2',
+          'notes': 'Under the desk',
+          'diagnostics_until': null,
+          'shared_names': ['Vic'],
+          'history': [
+            {
+              'at': 1790000000,
+              'who': 'Jay',
+              'kind': 'device_changed',
+              'detail': {'name': 'Desk'},
+            },
+            {
+              'at': 1790000100,
+              'who': null,
+              'kind': 'connect',
+              'detail': {'from': 'Pixel', 'relay': true},
+            },
+          ],
+        });
+      case ('GET', '/api/devices/1/shares'):
+        return ok({
+          'people': [2],
+          'rights': {'2': 3},
+        });
+      case ('GET', '/api/people/directory'):
+        return ok({
+          'people': [
+            {'id': 1, 'name': 'Jay', 'username': 'jay'},
+            {'id': 2, 'name': 'Vic', 'username': 'vic'},
+            {'id': 3, 'name': 'Wes', 'username': 'wes'},
+          ],
+        });
+      case ('GET', '/api/people'):
+        return ok({
+          'people': [
+            {
+              'id': 1,
+              'name': 'Jay',
+              'username': 'jay',
+              'role': 'admin',
+              'created': 1,
+              'last_active': 1790000000,
+              'computers': 2,
+              'you': true,
+              'two_step': true,
+            },
+            {
+              'id': 2,
+              'name': 'Vic',
+              'username': 'vic',
+              'role': 'member',
+              'created': 1,
+              'last_active': null,
+              'computers': 0,
+              'you': false,
+              'two_step': false,
+            },
+          ],
+          'invites': [
+            {
+              'token': 'abc',
+              'url': 'http://srv/invite/abc',
+              'role': 'member',
+              'expires': 1790600000,
+              'by': 'Jay',
+            },
+          ],
+        });
+      case ('POST', '/api/invites'):
+        return ok({
+          'token': 'n',
+          'url': 'http://srv/invite/n',
+          'role': 'member',
+          'expires': 1,
+          'emailed': true,
+        });
+      case ('GET', '/api/deploy'):
+        return ok({
+          'builds': [
+            {
+              'arch': 'x86_64',
+              'label': 'Linux x86_64',
+              'file': 'a',
+              'sha256': 'x',
+              'size': 12000000,
+              'modified': 1790000000,
+            },
+            {
+              'arch': 'windows-x64',
+              'label': 'Windows x64',
+              'file': 'b',
+              'sha256': null,
+            },
+          ],
+          'devices': [
+            {
+              'id': 1,
+              'name': 'Desk',
+              'arch': 'x86_64',
+              'label': 'Linux x86_64',
+              'version': '0.1.0',
+              'state': 'behind',
+              'online': true,
+              'in_use': false,
+            },
+          ],
+          'keys': [
+            {
+              'token': 'k1',
+              'name': 'Office rollout',
+              'owner': 'Jay',
+              'group': 'Office',
+              'access': 'unattended',
+              'created': 1,
+              'expires': null,
+              'max_uses': 10,
+              'uses': 3,
+              'revoked': false,
+              'url': 'http://srv/join/k1',
+              'command': 'curl -fsSL http://srv/join/k1/install.sh | sh',
+            },
+          ],
+        });
+      case ('POST', '/api/devices/bulk'):
+        return ok({
+          'results': [
+            {'id': 2, 'name': 'Laptop', 'ok': true, 'message': 'Wake sent.'},
+          ],
+          'ok': 1,
+          'failed': 0,
+        });
+      case ('POST', '/api/deploy/update'):
+        return ok({'sent': 1});
+      case ('GET', '/api/activity'):
+        return ok({
+          'events': [
+            {
+              'id': 2,
+              'at': 1790000000,
+              'actor': 'Jay',
+              'kind': 'wake_sent',
+              'device_id': 2,
+              'device': 'Laptop',
+              'detail': {'relayed': 1, 'direct': false},
+              'ip': '10.0.0.9',
+            },
+            {
+              'id': 1,
+              'at': 1789999000,
+              'actor': null,
+              'kind': 'sign_in_failed',
+              'device_id': null,
+              'device': null,
+              'detail': {'username': 'root'},
+              'ip': '1.2.3.4',
+            },
+          ],
+          'more': false,
+        });
+      case ('GET', '/api/settings'):
+        return ok({
+          'name': null,
+          'password_policy': 'standard',
+          'version': '0.1.0',
+          'address': 'http://srv',
+          'public_url': null,
+          'relay': {
+            'port': 28740,
+            'address': 'home.example.com',
+            'only': false,
+          },
+          'data': {'folder': '/data', 'size': 1},
+          'agents_folder': '/opt/periscope/agents',
+          'people': 2,
+          'devices': 2,
+        });
+      case ('GET', '/api/email'):
+        return ok({
+          'host': 'smtp.example.com',
+          'port': 587,
+          'secure': false,
+          'user': 'me',
+          'pass': '••••••••',
+          'from': 'Periscope <noreply@example.com>',
+          'locked': false,
+          'enabled': true,
+        });
+      case ('GET', '/api/oidc/providers'):
+        return ok({
+          'providers': [
+            {
+              'id': 1,
+              'name': 'Dex',
+              'issuer': 'https://dex.example.com',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': true,
+              'auto_register': false,
+              'admin_claim': '',
+              'admin_value': '',
+              'enabled': true,
+              'locked': false,
+            },
+          ],
+          'redirect_url': 'http://srv/auth/oidc/callback',
+          'password_login': true,
+          'password_login_locked': false,
+        });
+    }
+    if (r.method != 'GET') return ok({'ok': true});
+    return http.Response('{"error":"Not found."}', 404, headers: json);
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('periscope-manage');
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'server.token': 't0k3n',
+    });
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  /// Lets the screen's requests be answered, then draws what they brought.
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<_Fake> open(
+    WidgetTester tester,
+    Widget screen, {
+    String role = 'admin',
+  }) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = _Fake(role: role);
+    final server = await tester.runAsync(() async {
+      final settings = SettingsStore(directoryOverride: dir);
+      await settings.load();
+      await settings.setServerAccount(
+        url: 'http://srv',
+        username: 'jay',
+        name: 'Jay',
+      );
+      final s = PeriscopeServer(
+        settings: settings,
+        vault: Vault(),
+        client: fake.client,
+      );
+      await s.load();
+      await s.signInWithToken('http://srv', 't0k3n');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return s;
+    });
+    final settings = server!.settings;
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: screen,
+        ),
+      ),
+    );
+    await settle(tester);
+    return fake;
+  }
+
+  testWidgets('the hub shows an admin everything, a member their own', (
+    tester,
+  ) async {
+    await open(tester, const ManageServerScreen());
+    for (final t in <String>[
+      'Account',
+      'Computers',
+      'People',
+      'Deploy',
+      'Activity',
+      'Server Settings',
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+  });
+
+  testWidgets('a member does not see the admin pages', (tester) async {
+    await open(tester, const ManageServerScreen(), role: 'member');
+    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Computers'), findsOneWidget);
+    expect(find.text('People'), findsNothing);
+    expect(find.text('Server Settings'), findsNothing);
+  });
+
+  testWidgets('computers: list, search, a computer, a tag, wake in bulk', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Computers'));
+    await settle(tester);
+    expect(find.text('Desk'), findsOneWidget);
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.textContaining('#office'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'office');
+    await tester.pump();
+    expect(find.text('Laptop'), findsNothing);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+
+    // A computer's page.
+    await tester.tap(find.text('Desk'));
+    await settle(tester);
+    expect(find.text('Under the desk'), findsOneWidget);
+    expect(find.text('Ryzen 9, 16 cores'), findsOneWidget);
+    expect(find.text('Update available'), findsOneWidget);
+    expect(find.text('Update Agent'), findsOneWidget);
+    expect(find.text('Vic'), findsOneWidget);
+    await tester.tap(find.text('Add a Tag'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'laptop');
+    await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'PATCH',
+      '/api/devices/1',
+      '{"tags":["office","laptop"]}',
+    ));
+    await tester.scrollUntilVisible(
+      find.textContaining('Jay changed Desk'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.textContaining('Pixel connected to Desk, through the server'),
+      findsOneWidget,
+    );
+
+    await tester.pageBack();
+    await settle(tester);
+
+    // Select both and wake.
+    await tester.longPress(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.byTooltip('Wake'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/bulk',
+      '{"ids":[2],"action":"wake"}',
+    ));
+  });
+
+  testWidgets('sharing a computer sends who and what each may do', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Computers'));
+    await settle(tester);
+    await tester.tap(find.text('Desk'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Shared With'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Shared With'));
+    await settle(tester);
+    expect(find.text('Share Desk'), findsOneWidget);
+    // Vic is on with Control and Files, Wes off; the owner isn't listed.
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Jay')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Wes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await settle(tester);
+    final put = fake.changes.last;
+    expect(put.$1, 'PUT');
+    expect(put.$2, '/api/devices/1/shares');
+    expect(jsonDecode(put.$3)['rights'], {'2': 3, '3': 7});
+  });
+
+  testWidgets('people: list, invite', (tester) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('People'));
+    await settle(tester);
+    expect(find.text('Jay (You)'), findsOneWidget);
+    expect(find.text('Invite for a member'), findsOneWidget);
+    await tester.tap(find.byTooltip('Invite Someone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make Invite'));
+    await settle(tester);
+    expect(fake.changes.last.$2, '/api/invites');
+    expect(find.text('http://srv/invite/n'), findsOneWidget);
+    expect(find.text('The link was emailed too.'), findsOneWidget);
+  });
+
+  testWidgets('deploy: builds, behind computers, keys, update all', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Deploy'));
+    await settle(tester);
+    expect(find.text('Linux x86_64'), findsWidgets);
+    expect(find.text('No build on this server'), findsOneWidget);
+    expect(find.text('Office rollout'), findsOneWidget);
+    expect(find.textContaining('3 of 10 uses'), findsOneWidget);
+    await tester.tap(find.text('Update All That Are Behind'));
+    await settle(tester);
+    expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));
+  });
+
+  testWidgets('activity words entries as the web console does', (tester) async {
+    await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Activity'));
+    await settle(tester);
+    expect(
+      find.text(
+        'Jay sent a wake-up to Laptop, through a computer on its network',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Wrong password for “root”'), findsOneWidget);
+  });
+
+  testWidgets('server settings: policy, email and providers shown', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Server Settings'));
+    await settle(tester);
+    expect(find.text('Periscope'), findsOneWidget);
+    expect(find.text('Dex'), findsOneWidget);
+    expect(find.textContaining('noreply@example.com'), findsOneWidget);
+    await tester.tap(find.text('Strong'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'PUT',
+      '/api/settings',
+      '{"password_policy":"strong"}',
+    ));
+  });
+
+  testWidgets('account shows what is set', (tester) async {
+    await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Account'));
+    await settle(tester);
+    expect(find.text('Jay'), findsWidgets);
+    expect(find.text('jay@example.com'), findsWidgets);
+    expect(find.text('On. 7 recovery codes left.'), findsOneWidget);
+    expect(find.text('Dex'), findsOneWidget);
+  });
+}

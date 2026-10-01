@@ -18,15 +18,16 @@ Future<Uint8List> _png() async {
     height: 2,
     pixelFormat: ui.PixelFormat.rgba8888,
   );
-  final image = (await (await descriptor.instantiateCodec()).getNextFrame())
-      .image;
+  final image =
+      (await (await descriptor.instantiateCodec()).getNextFrame()).image;
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
   return png!.buffer.asUint8List();
 }
 
 Future<List<int>> _rgba(Uint8List png) async {
-  final image = (await (await ui.instantiateImageCodec(png)).getNextFrame())
-      .image;
+  final image = (await (await ui.instantiateImageCodec(
+    png,
+  )).getNextFrame()).image;
   final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
   return data!.buffer.asUint8List();
 }

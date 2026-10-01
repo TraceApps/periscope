@@ -6967,7 +6967,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverSignedInFooter.
   ///
   /// In en, this message translates to:
-  /// **'Add computers, and people who may reach them, from the server in a browser.'**
+  /// **'Manage your account and computers here, or everything on the server in a browser.'**
   String get serverSignedInFooter;
 
   /// No description provided for @serverAccountOn.
@@ -7299,6 +7299,2412 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open this on the computer you need help with, and follow the steps: {url}'**
   String helpShareText(String url);
+
+  /// No description provided for @manageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Server'**
+  String get manageTitle;
+
+  /// No description provided for @manageSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, computers and people on {server}'**
+  String manageSummary(String server);
+
+  /// No description provided for @manageAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get manageAccount;
+
+  /// No description provided for @manageAccountBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, email, password, two-step verification and sign-in methods.'**
+  String get manageAccountBody;
+
+  /// No description provided for @manageComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers'**
+  String get manageComputers;
+
+  /// No description provided for @manageComputersBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename, tag, share, wake, update and remove.'**
+  String get manageComputersBody;
+
+  /// No description provided for @managePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get managePeople;
+
+  /// No description provided for @managePeopleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite, change roles, reset passwords.'**
+  String get managePeopleBody;
+
+  /// No description provided for @manageDeploy.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy'**
+  String get manageDeploy;
+
+  /// No description provided for @manageDeployBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent builds, updates and deploy keys.'**
+  String get manageDeployBody;
+
+  /// No description provided for @manageActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get manageActivity;
+
+  /// No description provided for @manageActivityBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Who connected, signed in or changed what.'**
+  String get manageActivityBody;
+
+  /// No description provided for @manageServerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Settings'**
+  String get manageServerSettings;
+
+  /// No description provided for @manageServerSettingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, password policy, email and single sign-on.'**
+  String get manageServerSettingsBody;
+
+  /// No description provided for @manageOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Browser'**
+  String get manageOpenInBrowser;
+
+  /// No description provided for @manageSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get manageSaved;
+
+  /// No description provided for @manageSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get manageSave;
+
+  /// No description provided for @manageDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get manageDone;
+
+  /// No description provided for @manageCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get manageCopy;
+
+  /// No description provided for @manageCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get manageCopied;
+
+  /// No description provided for @manageRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get manageRemove;
+
+  /// No description provided for @manageChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get manageChange;
+
+  /// No description provided for @manageAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get manageAdd;
+
+  /// No description provided for @manageTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On'**
+  String get manageTurnOn;
+
+  /// No description provided for @manageTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get manageTurnOff;
+
+  /// No description provided for @manageNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get manageNotSet;
+
+  /// No description provided for @manageLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this: {error}'**
+  String manageLoadFailed(String error);
+
+  /// No description provided for @manageTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Again'**
+  String get manageTryAgain;
+
+  /// No description provided for @manageNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get manageNever;
+
+  /// No description provided for @manageAdminsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only admins can see this.'**
+  String get manageAdminsOnly;
+
+  /// No description provided for @accountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get accountName;
+
+  /// No description provided for @accountNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Name'**
+  String get accountNameTitle;
+
+  /// No description provided for @accountEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get accountEmail;
+
+  /// No description provided for @accountEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Email'**
+  String get accountEmailTitle;
+
+  /// No description provided for @accountEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Used to reset a forgotten password and to match you to a single sign-on account.'**
+  String get accountEmailBody;
+
+  /// No description provided for @accountEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email Address'**
+  String get accountEmailLabel;
+
+  /// No description provided for @accountPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get accountPassword;
+
+  /// No description provided for @accountPasswordChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get accountPasswordChange;
+
+  /// No description provided for @accountPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing it signs you out everywhere else.'**
+  String get accountPasswordBody;
+
+  /// No description provided for @accountPasswordCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Password'**
+  String get accountPasswordCurrent;
+
+  /// No description provided for @accountPasswordNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get accountPasswordNew;
+
+  /// No description provided for @accountPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed. Other devices were signed out.'**
+  String get accountPasswordChanged;
+
+  /// No description provided for @accountPasswordNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No password. You sign in with a provider.'**
+  String get accountPasswordNone;
+
+  /// No description provided for @accountTwoStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-Step Verification'**
+  String get accountTwoStep;
+
+  /// No description provided for @accountTwoStepOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On. {left} recovery codes left.'**
+  String accountTwoStepOn(int left);
+
+  /// No description provided for @accountTwoStepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. Ask for a code from an authenticator app when you sign in.'**
+  String get accountTwoStepOff;
+
+  /// No description provided for @accountTwoStepSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up Two-Step Verification'**
+  String get accountTwoStepSetup;
+
+  /// No description provided for @accountTwoStepScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this with an authenticator app, or type the key in. Then enter the 6-digit code it shows.'**
+  String get accountTwoStepScan;
+
+  /// No description provided for @accountTwoStepKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get accountTwoStepKey;
+
+  /// No description provided for @accountTwoStepConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On'**
+  String get accountTwoStepConfirm;
+
+  /// No description provided for @accountRecoveryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery Codes'**
+  String get accountRecoveryTitle;
+
+  /// No description provided for @accountRecoveryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep these somewhere safe. Each works once if you lose your authenticator app. They are shown only now.'**
+  String get accountRecoveryBody;
+
+  /// No description provided for @accountRecoveryNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Recovery Codes'**
+  String get accountRecoveryNew;
+
+  /// No description provided for @accountRecoveryAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to make new codes. The old ones stop working.'**
+  String get accountRecoveryAsk;
+
+  /// No description provided for @accountTurnOffAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to turn off two-step verification.'**
+  String get accountTurnOffAsk;
+
+  /// No description provided for @accountSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In Methods'**
+  String get accountSignIn;
+
+  /// No description provided for @accountSignInLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}'**
+  String accountSignInLinked(String name);
+
+  /// No description provided for @accountSignInAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {provider}'**
+  String accountSignInAdd(String provider);
+
+  /// No description provided for @accountSignInAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} added.'**
+  String accountSignInAdded(String provider);
+
+  /// No description provided for @accountSignInRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed.'**
+  String get accountSignInRemoved;
+
+  /// No description provided for @accountSignInRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {provider}?'**
+  String accountSignInRemoveTitle(String provider);
+
+  /// No description provided for @accountSignInRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t be able to sign in with it any more.'**
+  String get accountSignInRemoveBody;
+
+  /// No description provided for @evConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} connected to {pc}'**
+  String evConnect(String from, String pc);
+
+  /// No description provided for @evConnectRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} connected to {pc}, through the server'**
+  String evConnectRelay(String from, String pc);
+
+  /// No description provided for @evConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} couldn\'t connect to {pc}: {reason}'**
+  String evConnectFailed(String from, String pc, String reason);
+
+  /// No description provided for @evSessionStart.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} in use by {viewer}'**
+  String evSessionStart(String pc, String viewer);
+
+  /// No description provided for @evSessionEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{viewer} stopped using {pc}, after {time}'**
+  String evSessionEnd(String viewer, String pc, String time);
+
+  /// No description provided for @evSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} signed in{extra}'**
+  String evSignIn(String who, String extra);
+
+  /// No description provided for @evSignInWith.
+  ///
+  /// In en, this message translates to:
+  /// **' with {sso}'**
+  String evSignInWith(String sso);
+
+  /// No description provided for @evSignInApp.
+  ///
+  /// In en, this message translates to:
+  /// **' from the app'**
+  String get evSignInApp;
+
+  /// No description provided for @evSignInRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **' with a recovery code'**
+  String get evSignInRecovery;
+
+  /// No description provided for @evSignInNew.
+  ///
+  /// In en, this message translates to:
+  /// **', a new person'**
+  String get evSignInNew;
+
+  /// No description provided for @evSignInEmail.
+  ///
+  /// In en, this message translates to:
+  /// **', found by email'**
+  String get evSignInEmail;
+
+  /// No description provided for @evSignInFailedSso.
+  ///
+  /// In en, this message translates to:
+  /// **'{sso} sign-in for “{username}” wasn\'t let in: nobody here is linked to it'**
+  String evSignInFailedSso(String sso, String username);
+
+  /// No description provided for @evWrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong two-step code for “{username}”'**
+  String evWrongCode(String username);
+
+  /// No description provided for @evWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password for “{username}”'**
+  String evWrongPassword(String username);
+
+  /// No description provided for @evTwoStepOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on two-step verification'**
+  String evTwoStepOn(String who);
+
+  /// No description provided for @evTwoStepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off two-step verification'**
+  String evTwoStepOff(String who);
+
+  /// No description provided for @evTwoStepReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off two-step verification for {person}'**
+  String evTwoStepReset(String who, String person);
+
+  /// No description provided for @evRecoveryCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made new recovery codes'**
+  String evRecoveryCodes(String who);
+
+  /// No description provided for @evSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} signed out'**
+  String evSignOut(String who);
+
+  /// No description provided for @evPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed their password'**
+  String evPasswordChanged(String who);
+
+  /// No description provided for @evPasswordReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set a new password with a reset link'**
+  String evPasswordReset(String who);
+
+  /// No description provided for @evResetLinkMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a password reset link for {person}'**
+  String evResetLinkMade(String who, String person);
+
+  /// No description provided for @evDeviceLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} uninstalled Periscope Agent, and left'**
+  String evDeviceLeft(String pc);
+
+  /// No description provided for @evDeviceAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} joined, for {who}{extra}'**
+  String evDeviceAdded(String pc, String who, String extra);
+
+  /// No description provided for @evInGroup.
+  ///
+  /// In en, this message translates to:
+  /// **', in {group}'**
+  String evInGroup(String group);
+
+  /// No description provided for @evWithKey.
+  ///
+  /// In en, this message translates to:
+  /// **', with the deploy key “{key}”'**
+  String evWithKey(String key);
+
+  /// No description provided for @evDeployKeyMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made the deploy key “{name}”{extra}'**
+  String evDeployKeyMade(String who, String name, String extra);
+
+  /// No description provided for @evForGroup.
+  ///
+  /// In en, this message translates to:
+  /// **' for {group}'**
+  String evForGroup(String group);
+
+  /// No description provided for @evDeployKeyRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off the deploy key “{name}”'**
+  String evDeployKeyRevoked(String who, String name);
+
+  /// No description provided for @evAgentUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} told {pc} to update its agent'**
+  String evAgentUpdate(String who, String pc);
+
+  /// No description provided for @evRejoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} joined again, for {who}'**
+  String evRejoined(String pc, String who);
+
+  /// No description provided for @evRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} removed {pc}{extra}'**
+  String evRemoved(String who, String pc, String extra);
+
+  /// No description provided for @evUninstalling.
+  ///
+  /// In en, this message translates to:
+  /// **', uninstalling its agent'**
+  String get evUninstalling;
+
+  /// No description provided for @evChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed {pc}: {what}'**
+  String evChanged(String who, String pc, String what);
+
+  /// No description provided for @evChgName.
+  ///
+  /// In en, this message translates to:
+  /// **'named it “{name}”'**
+  String evChgName(String name);
+
+  /// No description provided for @evChgGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'put it in {group}'**
+  String evChgGroup(String group);
+
+  /// No description provided for @evChgAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'set it to ask every time'**
+  String get evChgAsk;
+
+  /// No description provided for @evChgNow.
+  ///
+  /// In en, this message translates to:
+  /// **'set it to connect right away'**
+  String get evChgNow;
+
+  /// No description provided for @evChgNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'changed its notes'**
+  String get evChgNotes;
+
+  /// No description provided for @evChgTags.
+  ///
+  /// In en, this message translates to:
+  /// **'tagged it {tags}'**
+  String evChgTags(String tags);
+
+  /// No description provided for @evChgNoTags.
+  ///
+  /// In en, this message translates to:
+  /// **'took off its tags'**
+  String get evChgNoTags;
+
+  /// No description provided for @evChgNone.
+  ///
+  /// In en, this message translates to:
+  /// **'no change'**
+  String get evChgNone;
+
+  /// No description provided for @evSsoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added {sso} as a way to sign in'**
+  String evSsoAdded(String who, String sso);
+
+  /// No description provided for @evSsoChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed the {sso} sign-in'**
+  String evSsoChanged(String who, String sso);
+
+  /// No description provided for @evSsoRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} removed the {sso} sign-in'**
+  String evSsoRemoved(String who, String sso);
+
+  /// No description provided for @evSsoLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} added {sso} to their sign-ins'**
+  String evSsoLinked(String who, String sso);
+
+  /// No description provided for @evSsoUnlinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took a provider off their sign-ins'**
+  String evSsoUnlinked(String who);
+
+  /// No description provided for @evPasswordLoginOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off password sign-in'**
+  String evPasswordLoginOff(String who);
+
+  /// No description provided for @evPasswordLoginOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned password sign-in back on'**
+  String evPasswordLoginOn(String who);
+
+  /// No description provided for @evEmailChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed the email settings'**
+  String evEmailChanged(String who);
+
+  /// No description provided for @evEmailTest.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} sent a test email'**
+  String evEmailTest(String who);
+
+  /// No description provided for @evResetEmailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked for a password reset link by email'**
+  String evResetEmailed(String who);
+
+  /// No description provided for @evWake.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} sent a wake-up to {pc}{extra}'**
+  String evWake(String who, String pc, String extra);
+
+  /// No description provided for @evWakeRelayed.
+  ///
+  /// In en, this message translates to:
+  /// **', through a computer on its network'**
+  String get evWakeRelayed;
+
+  /// No description provided for @evWakeDirect.
+  ///
+  /// In en, this message translates to:
+  /// **', from the server'**
+  String get evWakeDirect;
+
+  /// No description provided for @evDiagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on detailed logging on {pc}, for an hour'**
+  String evDiagOn(String who, String pc);
+
+  /// No description provided for @evDiagOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off detailed logging on {pc}'**
+  String evDiagOff(String who, String pc);
+
+  /// No description provided for @evLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} fetched the log of {pc}'**
+  String evLogs(String who, String pc);
+
+  /// No description provided for @evShared.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} shared {pc} with {people}{extra}'**
+  String evShared(String who, String pc, String people, String extra);
+
+  /// No description provided for @evSharedLimited.
+  ///
+  /// In en, this message translates to:
+  /// **' ({people} with limits)'**
+  String evSharedLimited(String people);
+
+  /// No description provided for @evUnshared.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} stopped sharing {pc}'**
+  String evUnshared(String who, String pc);
+
+  /// No description provided for @evInstallLink.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made an install link{extra}'**
+  String evInstallLink(String who, String extra);
+
+  /// No description provided for @evPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set the password policy to {policy}'**
+  String evPolicy(String who, String policy);
+
+  /// No description provided for @evPolicyStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get evPolicyStrong;
+
+  /// No description provided for @evPolicyStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get evPolicyStandard;
+
+  /// No description provided for @evServerNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} named this server “{name}”'**
+  String evServerNamed(String who, String name);
+
+  /// No description provided for @evServerUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} took this server\'s name off'**
+  String evServerUnnamed(String who);
+
+  /// No description provided for @evHelpLink.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a help link'**
+  String evHelpLink(String who);
+
+  /// No description provided for @evHelpStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} is ready for {who} to help{extra}'**
+  String evHelpStarted(String pc, String who, String extra);
+
+  /// No description provided for @evHelpSystem.
+  ///
+  /// In en, this message translates to:
+  /// **' ({system})'**
+  String evHelpSystem(String system);
+
+  /// No description provided for @evHelpEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The help session with {pc} ended, after {time}'**
+  String evHelpEnded(String pc, String time);
+
+  /// No description provided for @evSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set up this server'**
+  String evSetup(String who);
+
+  /// No description provided for @evInviteMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made an invite for {role}'**
+  String evInviteMade(String who, String role);
+
+  /// No description provided for @evInviteCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} canceled an invite'**
+  String evInviteCanceled(String who);
+
+  /// No description provided for @evJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} joined, as {role}'**
+  String evJoined(String who, String role);
+
+  /// No description provided for @evPersonRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} removed {person}{extra}'**
+  String evPersonRemoved(String who, String person, String extra);
+
+  /// No description provided for @evMovedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'; their computer is {who}\'s now'**
+  String evMovedOne(String who);
+
+  /// No description provided for @evMovedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'; their {count} computers are {who}\'s now'**
+  String evMovedMany(int count, String who);
+
+  /// No description provided for @evRoleChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made {person} {role}'**
+  String evRoleChanged(String who, String person, String role);
+
+  /// No description provided for @evRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} is {name} now'**
+  String evRenamed(String who, String name);
+
+  /// No description provided for @evOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{who}: {kind}'**
+  String evOther(String who, String kind);
+
+  /// No description provided for @evSomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone'**
+  String get evSomeone;
+
+  /// No description provided for @evAComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'a computer'**
+  String get evAComputer;
+
+  /// No description provided for @evRoleAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'an admin'**
+  String get evRoleAdmin;
+
+  /// No description provided for @evRoleMember.
+  ///
+  /// In en, this message translates to:
+  /// **'a member'**
+  String get evRoleMember;
+
+  /// No description provided for @evSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} s'**
+  String evSeconds(int n);
+
+  /// No description provided for @evMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String evMinutes(int n);
+
+  /// No description provided for @evHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h'**
+  String evHours(int h);
+
+  /// No description provided for @evHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h {m} min'**
+  String evHoursMinutes(int h, int m);
+
+  /// No description provided for @computersSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search computers, tags, people'**
+  String get computersSearch;
+
+  /// No description provided for @computersNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No computers yet'**
+  String get computersNone;
+
+  /// No description provided for @computersNoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Add one with an install link, then run its command on the computer.'**
+  String get computersNoneBody;
+
+  /// No description provided for @computersNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No computers match'**
+  String get computersNoMatch;
+
+  /// No description provided for @computersAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Computer'**
+  String get computersAdd;
+
+  /// No description provided for @computerOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get computerOnline;
+
+  /// No description provided for @computerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get computerOffline;
+
+  /// No description provided for @computerInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use by {who}'**
+  String computerInUse(String who);
+
+  /// No description provided for @computerLastSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen {when}'**
+  String computerLastSeen(String when);
+
+  /// No description provided for @computerHelpSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Help session'**
+  String get computerHelpSession;
+
+  /// No description provided for @computerSharedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with you by {owner}'**
+  String computerSharedBy(String owner);
+
+  /// No description provided for @computersSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String computersSelected(int count);
+
+  /// No description provided for @computersSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get computersSelect;
+
+  /// No description provided for @bulkWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake'**
+  String get bulkWake;
+
+  /// No description provided for @bulkMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get bulkMove;
+
+  /// No description provided for @bulkTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get bulkTag;
+
+  /// No description provided for @bulkUntag.
+  ///
+  /// In en, this message translates to:
+  /// **'Untag'**
+  String get bulkUntag;
+
+  /// No description provided for @bulkUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Agent'**
+  String get bulkUpdate;
+
+  /// No description provided for @bulkRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get bulkRemove;
+
+  /// No description provided for @bulkMoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Group'**
+  String get bulkMoveTitle;
+
+  /// No description provided for @bulkTagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Tag'**
+  String get bulkTagTitle;
+
+  /// No description provided for @bulkUntagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Off a Tag'**
+  String get bulkUntagTitle;
+
+  /// No description provided for @bulkRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {count} Computers?'**
+  String bulkRemoveTitle(int count);
+
+  /// No description provided for @bulkRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They leave the server and everyone they\'re shared with.'**
+  String get bulkRemoveBody;
+
+  /// No description provided for @bulkUninstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall their agents too'**
+  String get bulkUninstall;
+
+  /// No description provided for @bulkResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{ok} done, {failed} failed'**
+  String bulkResultTitle(int ok, int failed);
+
+  /// No description provided for @bulkAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done for all {count}.'**
+  String bulkAllDone(int count);
+
+  /// No description provided for @addComputerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the command on the computer, and it joins your list.'**
+  String get addComputerBody;
+
+  /// No description provided for @addComputerGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get addComputerGroup;
+
+  /// No description provided for @addComputerMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Link'**
+  String get addComputerMake;
+
+  /// No description provided for @addComputerLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux'**
+  String get addComputerLinux;
+
+  /// No description provided for @addComputerWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows (PowerShell)'**
+  String get addComputerWindows;
+
+  /// No description provided for @addComputerLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get addComputerLink;
+
+  /// No description provided for @addComputerWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for it to join…'**
+  String get addComputerWaiting;
+
+  /// No description provided for @addComputerJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} joined.'**
+  String addComputerJoined(String name);
+
+  /// No description provided for @addComputerExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'The link works for 24 hours.'**
+  String get addComputerExpires;
+
+  /// No description provided for @deviceStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get deviceStatus;
+
+  /// No description provided for @deviceDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get deviceDetails;
+
+  /// No description provided for @deviceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get deviceName;
+
+  /// No description provided for @deviceNameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer Name'**
+  String get deviceNameTitle;
+
+  /// No description provided for @deviceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get deviceGroup;
+
+  /// No description provided for @deviceGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get deviceGroupTitle;
+
+  /// No description provided for @deviceTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get deviceTags;
+
+  /// No description provided for @deviceTagsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags'**
+  String get deviceTagsNone;
+
+  /// No description provided for @deviceTagAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Tag'**
+  String get deviceTagAdd;
+
+  /// No description provided for @deviceTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'office, laptop'**
+  String get deviceTagHint;
+
+  /// No description provided for @deviceTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get deviceTagLabel;
+
+  /// No description provided for @deviceConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get deviceConnecting;
+
+  /// No description provided for @deviceAccessNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Right Away'**
+  String get deviceAccessNow;
+
+  /// No description provided for @deviceAccessAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask Every Time'**
+  String get deviceAccessAsk;
+
+  /// No description provided for @deviceNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get deviceNotes;
+
+  /// No description provided for @deviceNotesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Notes'**
+  String get deviceNotesEdit;
+
+  /// No description provided for @deviceNotesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it is, what it\'s for, what to know before connecting.'**
+  String get deviceNotesNone;
+
+  /// No description provided for @deviceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get deviceSystem;
+
+  /// No description provided for @deviceHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware'**
+  String get deviceHardware;
+
+  /// No description provided for @deviceNetworks.
+  ///
+  /// In en, this message translates to:
+  /// **'Networks'**
+  String get deviceNetworks;
+
+  /// No description provided for @deviceKernel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel'**
+  String get deviceKernel;
+
+  /// No description provided for @deviceDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get deviceDesktop;
+
+  /// No description provided for @deviceGraphics.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphics'**
+  String get deviceGraphics;
+
+  /// No description provided for @devicePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture'**
+  String get devicePicture;
+
+  /// No description provided for @deviceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get deviceModel;
+
+  /// No description provided for @deviceProcessor.
+  ///
+  /// In en, this message translates to:
+  /// **'Processor'**
+  String get deviceProcessor;
+
+  /// No description provided for @deviceCores.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cores'**
+  String deviceCores(int count);
+
+  /// No description provided for @deviceMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get deviceMemory;
+
+  /// No description provided for @deviceMemoryUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}'**
+  String deviceMemoryUsed(String free, String total);
+
+  /// No description provided for @deviceDisks.
+  ///
+  /// In en, this message translates to:
+  /// **'Disks'**
+  String get deviceDisks;
+
+  /// No description provided for @deviceUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'Up for'**
+  String get deviceUptime;
+
+  /// No description provided for @deviceSignedInUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get deviceSignedInUser;
+
+  /// No description provided for @deviceBattery.
+  ///
+  /// In en, this message translates to:
+  /// **'Battery'**
+  String get deviceBattery;
+
+  /// No description provided for @deviceBatteryCharging.
+  ///
+  /// In en, this message translates to:
+  /// **'{level}%, charging'**
+  String deviceBatteryCharging(String level);
+
+  /// No description provided for @deviceBatteryLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'{level}%'**
+  String deviceBatteryLevel(String level);
+
+  /// No description provided for @deviceAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Connects from'**
+  String get deviceAddress;
+
+  /// No description provided for @deviceAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Agent'**
+  String get deviceAgent;
+
+  /// No description provided for @deviceAgentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get deviceAgentVersion;
+
+  /// No description provided for @deviceAgentBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build'**
+  String get deviceAgentBuild;
+
+  /// No description provided for @agentCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get agentCurrent;
+
+  /// No description provided for @agentBehind.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get agentBehind;
+
+  /// No description provided for @agentUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Not known yet'**
+  String get agentUnknown;
+
+  /// No description provided for @agentNoBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'No build on this server'**
+  String get agentNoBuild;
+
+  /// No description provided for @deviceUpdateAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Agent'**
+  String get deviceUpdateAgent;
+
+  /// No description provided for @deviceUpdateSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Told to update when nobody\'s connected.'**
+  String get deviceUpdateSent;
+
+  /// No description provided for @deviceCanFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get deviceCanFiles;
+
+  /// No description provided for @deviceCanGamepads.
+  ///
+  /// In en, this message translates to:
+  /// **'Game controllers'**
+  String get deviceCanGamepads;
+
+  /// No description provided for @deviceCanVirtualDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual display'**
+  String get deviceCanVirtualDisplay;
+
+  /// No description provided for @deviceAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get deviceAccess;
+
+  /// No description provided for @deviceOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get deviceOwner;
+
+  /// No description provided for @deviceSharedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared With'**
+  String get deviceSharedWith;
+
+  /// No description provided for @deviceNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody'**
+  String get deviceNobody;
+
+  /// No description provided for @deviceShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get deviceShare;
+
+  /// No description provided for @shareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share {name}'**
+  String shareTitle(String name);
+
+  /// No description provided for @shareBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who can reach it, and what each person may do.'**
+  String get shareBody;
+
+  /// No description provided for @shareNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s nobody else on this server to share with.'**
+  String get shareNobody;
+
+  /// No description provided for @rightControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Control'**
+  String get rightControl;
+
+  /// No description provided for @rightFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get rightFiles;
+
+  /// No description provided for @rightClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipboard'**
+  String get rightClipboard;
+
+  /// No description provided for @shareViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get shareViewOnly;
+
+  /// No description provided for @deviceActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get deviceActions;
+
+  /// No description provided for @deviceWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake'**
+  String get deviceWake;
+
+  /// No description provided for @deviceWakeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake sent.'**
+  String get deviceWakeSent;
+
+  /// No description provided for @deviceDiag.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed Logging'**
+  String get deviceDiag;
+
+  /// No description provided for @deviceDiagOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get deviceDiagOff;
+
+  /// No description provided for @deviceDiagOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On for an Hour'**
+  String get deviceDiagOn;
+
+  /// No description provided for @deviceDiagUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'On until {when}, then off by itself.'**
+  String deviceDiagUntil(String when);
+
+  /// No description provided for @deviceDiagBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Each second\'s numbers (picture, input, sound, network) in its log, for working out a problem.'**
+  String get deviceDiagBody;
+
+  /// No description provided for @deviceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Log'**
+  String get deviceLog;
+
+  /// No description provided for @deviceLogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its log from the last day, as a file.'**
+  String get deviceLogBody;
+
+  /// No description provided for @deviceLogOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'It can be fetched when it\'s online.'**
+  String get deviceLogOffline;
+
+  /// No description provided for @deviceLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {name}.'**
+  String deviceLogSaved(String name);
+
+  /// No description provided for @deviceLogFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get deviceLogFileType;
+
+  /// No description provided for @deviceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Computer'**
+  String get deviceRemove;
+
+  /// No description provided for @deviceRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String deviceRemoveTitle(String name);
+
+  /// No description provided for @deviceRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves the server and everyone it\'s shared with.'**
+  String get deviceRemoveBody;
+
+  /// No description provided for @deviceRemoveUninstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall its agent too'**
+  String get deviceRemoveUninstall;
+
+  /// No description provided for @deviceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get deviceHistory;
+
+  /// No description provided for @deviceHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet: connections, updates and changes show here.'**
+  String get deviceHistoryEmpty;
+
+  /// No description provided for @deviceShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All ({count})'**
+  String deviceShowAll(int count);
+
+  /// No description provided for @peopleInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite Someone'**
+  String get peopleInvite;
+
+  /// No description provided for @peopleInvites.
+  ///
+  /// In en, this message translates to:
+  /// **'Invites'**
+  String get peopleInvites;
+
+  /// No description provided for @peopleInviteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They open the link, choose a name and a password, and join. It works for 7 days.'**
+  String get peopleInviteBody;
+
+  /// No description provided for @peopleRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get peopleRole;
+
+  /// No description provided for @peopleRoleAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get peopleRoleAdmin;
+
+  /// No description provided for @peopleRoleMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Member'**
+  String get peopleRoleMember;
+
+  /// No description provided for @peopleRoleAdminBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Manages people, computers and settings.'**
+  String get peopleRoleAdminBody;
+
+  /// No description provided for @peopleRoleMemberBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Their own computers, and what\'s shared with them.'**
+  String get peopleRoleMemberBody;
+
+  /// No description provided for @peopleInviteEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email (optional)'**
+  String get peopleInviteEmail;
+
+  /// No description provided for @peopleInviteEmailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Emails them the link if the server can send email'**
+  String get peopleInviteEmailHint;
+
+  /// No description provided for @peopleInviteMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Invite'**
+  String get peopleInviteMake;
+
+  /// No description provided for @peopleInviteEmailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link was emailed too.'**
+  String get peopleInviteEmailed;
+
+  /// No description provided for @peopleInviteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite Link'**
+  String get peopleInviteLink;
+
+  /// No description provided for @peopleInviteFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite for {role}'**
+  String peopleInviteFor(String role);
+
+  /// No description provided for @peopleInviteExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'By {by}. Expires {when}.'**
+  String peopleInviteExpires(String by, String when);
+
+  /// No description provided for @peopleInviteCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Invite'**
+  String get peopleInviteCancel;
+
+  /// No description provided for @peopleYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get peopleYou;
+
+  /// No description provided for @peopleComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No computers} =1{1 computer} other{{count} computers}}'**
+  String peopleComputers(int count);
+
+  /// No description provided for @peopleLastActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Last active {when}'**
+  String peopleLastActive(String when);
+
+  /// No description provided for @peopleTwoStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step on'**
+  String get peopleTwoStep;
+
+  /// No description provided for @peopleMakeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Admin'**
+  String get peopleMakeAdmin;
+
+  /// No description provided for @peopleMakeMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Member'**
+  String get peopleMakeMember;
+
+  /// No description provided for @peopleRoleChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Role changed.'**
+  String get peopleRoleChanged;
+
+  /// No description provided for @peopleResetLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Reset Link'**
+  String get peopleResetLink;
+
+  /// No description provided for @peopleResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Reset Link'**
+  String get peopleResetTitle;
+
+  /// No description provided for @peopleResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {name} this link to set a new password. It works for 24 hours, and replaces any older one.'**
+  String peopleResetBody(String name);
+
+  /// No description provided for @peopleResetEmailed.
+  ///
+  /// In en, this message translates to:
+  /// **'It was also emailed to them.'**
+  String get peopleResetEmailed;
+
+  /// No description provided for @peopleTwoStepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off Two-Step'**
+  String get peopleTwoStepOff;
+
+  /// No description provided for @peopleTwoStepOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off two-step for {name}?'**
+  String peopleTwoStepOffTitle(String name);
+
+  /// No description provided for @peopleTwoStepOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They sign in with just their password until they set it up again. Use this when they\'ve lost their authenticator app and recovery codes.'**
+  String get peopleTwoStepOffBody;
+
+  /// No description provided for @peopleTwoStepTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step verification turned off.'**
+  String get peopleTwoStepTurnedOff;
+
+  /// No description provided for @peopleRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Person'**
+  String get peopleRemove;
+
+  /// No description provided for @peopleRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String peopleRemoveTitle(String name);
+
+  /// No description provided for @peopleRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They\'re signed out and deleted. Their computers become yours.'**
+  String get peopleRemoveBody;
+
+  /// No description provided for @peopleRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Removed.} =1{Removed. 1 computer is yours now.} other{Removed. {count} computers are yours now.}}'**
+  String peopleRemoved(int count);
+
+  /// No description provided for @peopleInviteCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite canceled.'**
+  String get peopleInviteCanceled;
+
+  /// No description provided for @deployBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Builds'**
+  String get deployBuilds;
+
+  /// No description provided for @deployBuildsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server hands to computers that join or update.'**
+  String get deployBuildsBody;
+
+  /// No description provided for @deployNoBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'No build on this server'**
+  String get deployNoBuild;
+
+  /// No description provided for @deployBuildInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{size}, built {when}'**
+  String deployBuildInfo(String size, String when);
+
+  /// No description provided for @deployUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Updates'**
+  String get deployUpdates;
+
+  /// No description provided for @deployUpdateAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Update All That Are Behind'**
+  String get deployUpdateAll;
+
+  /// No description provided for @deployUpdateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Every computer is up to date.'**
+  String get deployUpdateNone;
+
+  /// No description provided for @deployUpdateSent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing to update.} =1{1 computer told to update when nobody\'s connected.} other{{count} computers told to update when nobody\'s connected.}}'**
+  String deployUpdateSent(int count);
+
+  /// No description provided for @deployComputerInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, version {version}'**
+  String deployComputerInfo(String label, String version);
+
+  /// No description provided for @deployKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy Keys'**
+  String get deployKeys;
+
+  /// No description provided for @deployKeysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A key lets a script add computers without a person at each one.'**
+  String get deployKeysBody;
+
+  /// No description provided for @deployKeyNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Key'**
+  String get deployKeyNew;
+
+  /// No description provided for @deployKeyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get deployKeyName;
+
+  /// No description provided for @deployKeyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get deployKeyGroup;
+
+  /// No description provided for @deployKeyMaxUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses (blank for no limit)'**
+  String get deployKeyMaxUses;
+
+  /// No description provided for @deployKeyDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days it works (blank for no end)'**
+  String get deployKeyDays;
+
+  /// No description provided for @deployKeyMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Key'**
+  String get deployKeyMake;
+
+  /// No description provided for @deployKeyReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Deploy Key'**
+  String get deployKeyReady;
+
+  /// No description provided for @deployKeyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get deployKeyCommand;
+
+  /// No description provided for @deployKeyUsesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{uses} of {max} uses'**
+  String deployKeyUsesOf(int uses, int max);
+
+  /// No description provided for @deployKeyUses.
+  ///
+  /// In en, this message translates to:
+  /// **'{uses} uses'**
+  String deployKeyUses(int uses);
+
+  /// No description provided for @deployKeyExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {when}'**
+  String deployKeyExpires(String when);
+
+  /// No description provided for @deployKeyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off'**
+  String get deployKeyOff;
+
+  /// No description provided for @deployKeyCopyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Command'**
+  String get deployKeyCopyCommand;
+
+  /// No description provided for @deployKeyRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get deployKeyRevoke;
+
+  /// No description provided for @deployKeyRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off {name}?'**
+  String deployKeyRevokeTitle(String name);
+
+  /// No description provided for @deployKeyRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It stops working. Computers already added stay.'**
+  String get deployKeyRevokeBody;
+
+  /// No description provided for @deployKeysNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No keys yet.'**
+  String get deployKeysNone;
+
+  /// No description provided for @activityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get activityTitle;
+
+  /// No description provided for @activitySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search names, computers, addresses'**
+  String get activitySearch;
+
+  /// No description provided for @activityAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get activityAll;
+
+  /// No description provided for @activityConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'Connections'**
+  String get activityConnections;
+
+  /// No description provided for @activitySignIns.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-Ins'**
+  String get activitySignIns;
+
+  /// No description provided for @activityComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers'**
+  String get activityComputers;
+
+  /// No description provided for @activityPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get activityPeople;
+
+  /// No description provided for @activityNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet.'**
+  String get activityNone;
+
+  /// No description provided for @activityMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load More'**
+  String get activityMore;
+
+  /// No description provided for @activityFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'from {ip}'**
+  String activityFrom(String ip);
+
+  /// No description provided for @adminServerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Name'**
+  String get adminServerName;
+
+  /// No description provided for @adminServerNameBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown on the sign-in page and at the top of the list.'**
+  String get adminServerNameBody;
+
+  /// No description provided for @adminServerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get adminServerNameLabel;
+
+  /// No description provided for @adminPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Policy'**
+  String get adminPolicy;
+
+  /// No description provided for @adminPolicyStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get adminPolicyStandard;
+
+  /// No description provided for @adminPolicyStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong'**
+  String get adminPolicyStrong;
+
+  /// No description provided for @adminPolicyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard asks for 10 characters. Strong also turns away guessable passwords and ones built from a person\'s name.'**
+  String get adminPolicyBody;
+
+  /// No description provided for @adminAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'This Server'**
+  String get adminAbout;
+
+  /// No description provided for @adminAboutVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get adminAboutVersion;
+
+  /// No description provided for @adminAboutAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get adminAboutAddress;
+
+  /// No description provided for @adminAboutRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay'**
+  String get adminAboutRelay;
+
+  /// No description provided for @adminAboutRelayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay only, port {port}'**
+  String adminAboutRelayOnly(int port);
+
+  /// No description provided for @adminAboutRelayAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{address}, port {port}'**
+  String adminAboutRelayAt(String address, int port);
+
+  /// No description provided for @adminAboutRelayOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get adminAboutRelayOff;
+
+  /// No description provided for @adminAboutPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get adminAboutPeople;
+
+  /// No description provided for @adminAboutComputers.
+  ///
+  /// In en, this message translates to:
+  /// **'Computers'**
+  String get adminAboutComputers;
+
+  /// No description provided for @adminEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get adminEmail;
+
+  /// No description provided for @adminEmailBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets people reset a forgotten password themselves, and emails invites.'**
+  String get adminEmailBody;
+
+  /// No description provided for @adminEmailLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by the server\'s environment (PERISCOPE_SMTP_...), so it can\'t be changed here.'**
+  String get adminEmailLocked;
+
+  /// No description provided for @adminEmailHost.
+  ///
+  /// In en, this message translates to:
+  /// **'SMTP Server'**
+  String get adminEmailHost;
+
+  /// No description provided for @adminEmailPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get adminEmailPort;
+
+  /// No description provided for @adminEmailSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Use TLS from the start (port 465)'**
+  String get adminEmailSecure;
+
+  /// No description provided for @adminEmailUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get adminEmailUser;
+
+  /// No description provided for @adminEmailPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get adminEmailPass;
+
+  /// No description provided for @adminEmailPassChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get adminEmailPassChange;
+
+  /// No description provided for @adminEmailFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From Address'**
+  String get adminEmailFrom;
+
+  /// No description provided for @adminEmailFromHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope <noreply@example.com>'**
+  String get adminEmailFromHint;
+
+  /// No description provided for @adminEmailTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Test'**
+  String get adminEmailTest;
+
+  /// No description provided for @adminEmailTestTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the test to'**
+  String get adminEmailTestTo;
+
+  /// No description provided for @adminEmailTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test sent.'**
+  String get adminEmailTestSent;
+
+  /// No description provided for @adminEmailSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Email settings saved.'**
+  String get adminEmailSaved;
+
+  /// No description provided for @adminEmailOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On, sending from {from}'**
+  String adminEmailOn(String from);
+
+  /// No description provided for @adminEmailOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set up'**
+  String get adminEmailOff;
+
+  /// No description provided for @adminEmailEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get adminEmailEdit;
+
+  /// No description provided for @adminSso.
+  ///
+  /// In en, this message translates to:
+  /// **'Single Sign-On'**
+  String get adminSso;
+
+  /// No description provided for @adminSsoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let people sign in with an account they already have. Register {redirect} with the provider.'**
+  String adminSsoBody(String redirect);
+
+  /// No description provided for @adminSsoNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No providers yet.'**
+  String get adminSsoNone;
+
+  /// No description provided for @adminSsoAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Provider'**
+  String get adminSsoAdd;
+
+  /// No description provided for @adminSsoEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Provider'**
+  String get adminSsoEdit;
+
+  /// No description provided for @adminSsoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (on the button)'**
+  String get adminSsoName;
+
+  /// No description provided for @adminSsoIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer address'**
+  String get adminSsoIssuer;
+
+  /// No description provided for @adminSsoClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Client ID'**
+  String get adminSsoClientId;
+
+  /// No description provided for @adminSsoClientSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Client secret'**
+  String get adminSsoClientSecret;
+
+  /// No description provided for @adminSsoSecretKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to keep the saved secret'**
+  String get adminSsoSecretKeep;
+
+  /// No description provided for @adminSsoScopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scopes'**
+  String get adminSsoScopes;
+
+  /// No description provided for @adminSsoLinkByEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Link people by verified email'**
+  String get adminSsoLinkByEmail;
+
+  /// No description provided for @adminSsoAutoRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Add new people'**
+  String get adminSsoAutoRegister;
+
+  /// No description provided for @adminSsoAdminClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin claim'**
+  String get adminSsoAdminClaim;
+
+  /// No description provided for @adminSsoAdminValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin value'**
+  String get adminSsoAdminValue;
+
+  /// No description provided for @adminSsoAdminHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make people admins when this claim has this value (promotions only). Both or neither.'**
+  String get adminSsoAdminHint;
+
+  /// No description provided for @adminSsoEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get adminSsoEnabled;
+
+  /// No description provided for @adminSsoLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by the environment'**
+  String get adminSsoLocked;
+
+  /// No description provided for @adminSsoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider saved.'**
+  String get adminSsoSaved;
+
+  /// No description provided for @adminSsoRemoveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}?'**
+  String adminSsoRemoveTitle(String name);
+
+  /// No description provided for @adminSsoRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'People who sign in with it can\'t any more. Their accounts stay.'**
+  String get adminSsoRemoveBody;
+
+  /// No description provided for @adminSsoRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider removed.'**
+  String get adminSsoRemoved;
+
+  /// No description provided for @adminSsoChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the provider…'**
+  String get adminSsoChecking;
+
+  /// No description provided for @adminPasswordLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Sign-In'**
+  String get adminPasswordLogin;
+
+  /// No description provided for @adminPasswordLoginBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it off to make a provider the only way in. An admin has to have signed in by a provider first.'**
+  String get adminPasswordLoginBody;
+
+  /// No description provided for @adminPasswordLoginLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).'**
+  String get adminPasswordLoginLocked;
 }
 
 class _AppLocalizationsDelegate

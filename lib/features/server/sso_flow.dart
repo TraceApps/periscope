@@ -50,6 +50,31 @@ class SsoFlow {
   /// the session token it brings back; throws [ServerException] with why
   /// not (declined, ran out, closed).
   Future<String> run(String address, SsoProvider provider) async {
+    final done = await _go(address, provider, const <String, String>{});
+    final token = done.queryParameters['token'];
+    if (token == null || token.isEmpty) {
+      throw ServerException(tr.serverSsoFailed);
+    }
+    return token;
+  }
+
+  /// Adds [provider]'s account to the person signed in ([ticket] is the
+  /// server's one-time permission for it, see [PeriscopeServer.ssoLinkTicket]).
+  Future<void> link(String address, SsoProvider provider, String ticket) async {
+    final done = await _go(address, provider, <String, String>{
+      'link': '1',
+      'ticket': ticket,
+    });
+    if (done.queryParameters['linked'] != '1') {
+      throw ServerException(tr.serverSsoFailed);
+    }
+  }
+
+  Future<Uri> _go(
+    String address,
+    SsoProvider provider,
+    Map<String, String> extra,
+  ) async {
     await cancel();
     final base = PeriscopeServer.normalize(address);
     final Future<Uri> back;
@@ -67,12 +92,14 @@ class SsoFlow {
       back = _listen(server);
     }
     final start = Uri.parse('$base/auth/oidc/${provider.id}/start').replace(
-      queryParameters: <String, String>{'app': '1', 'return': ?returnTo},
+      queryParameters: <String, String>{
+        'app': '1',
+        'return': ?returnTo,
+        ...extra,
+      },
     );
     try {
-      if (!await open(start)) {
-        throw ServerException(tr.serverSsoNoBrowser);
-      }
+      if (!await open(start)) throw ServerException(tr.serverSsoNoBrowser);
       final Uri done;
       try {
         done = await back.timeout(_wait);
@@ -81,11 +108,7 @@ class SsoFlow {
       }
       final error = done.queryParameters['error'];
       if (error != null && error.isNotEmpty) throw ServerException(error);
-      final token = done.queryParameters['token'];
-      if (token == null || token.isEmpty) {
-        throw ServerException(tr.serverSsoFailed);
-      }
-      return token;
+      return done;
     } finally {
       await cancel();
     }
@@ -113,6 +136,7 @@ class SsoFlow {
           request.method == 'GET' &&
           uri.path == '/done' &&
           (uri.queryParameters.containsKey('token') ||
+              uri.queryParameters.containsKey('linked') ||
               uri.queryParameters.containsKey('error'));
       request.response.headers
         ..contentType = ContentType.html

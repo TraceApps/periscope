@@ -1,0 +1,798 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/platform/save_file.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/settings_widgets.dart';
+import '../../../l10n/l10n.dart';
+import '../../files/downloads.dart' show formatBytes;
+import '../periscope_server.dart';
+import 'events.dart';
+import 'manage_common.dart';
+
+/// One computer: what it is, who can reach it and how, and what its owner
+/// or an admin can do (rename, tag, share, wake, update, log, remove).
+class ComputerScreen extends StatefulWidget {
+  const ComputerScreen(this.id, {super.key});
+  final int id;
+
+  @override
+  State<ComputerScreen> createState() => _ComputerScreenState();
+}
+
+class _ComputerScreenState extends State<ComputerScreen>
+    with ServerLoader<ComputerScreen, Map<String, Object?>> {
+  bool _allHistory = false;
+  bool _busy = false;
+
+  PeriscopeServer get _server => AppScope.of(context).server!;
+
+  @override
+  Future<Map<String, Object?>> fetch() async =>
+      ((await _server.api('GET', '/devices/${widget.id}')) as Map)
+          .cast<String, Object?>();
+
+  Future<bool> _patch(Map<String, Object> change) async {
+    final ok = await attempt(
+      context,
+      () => _server.api('PATCH', '/devices/${widget.id}', body: change),
+      done: context.l10n.manageSaved,
+    );
+    if (ok) await reload();
+    return ok;
+  }
+
+  Future<void> _rename() async {
+    final l = context.l10n;
+    final name = await askText(
+      context,
+      title: l.deviceNameTitle,
+      label: l.deviceName,
+      initial: data!['name'] as String,
+      maxLength: 64,
+    );
+    if (name != null) await _patch({'name': name});
+  }
+
+  Future<void> _regroup() async {
+    final l = context.l10n;
+    final group = await askText(
+      context,
+      title: l.deviceGroupTitle,
+      label: l.deviceGroup,
+      initial: data!['group'] as String? ?? '',
+      maxLength: 40,
+    );
+    if (group != null) await _patch({'group': group});
+  }
+
+  List<String> get _tags =>
+      (data!['tags'] as List? ?? const <Object?>[]).cast<String>();
+
+  Future<void> _addTag() async {
+    final l = context.l10n;
+    final tag = await askText(
+      context,
+      title: l.deviceTagAdd,
+      label: l.deviceTagLabel,
+      maxLength: 24,
+    );
+    if (tag == null) return;
+    await _patch({
+      'tags': <String>[..._tags, tag],
+    });
+  }
+
+  Future<void> _dropTag(String tag) =>
+      _patch({'tags': _tags.where((t) => t != tag).toList()});
+
+  Future<void> _notes() async {
+    final l = context.l10n;
+    final notes = await askText(
+      context,
+      title: l.deviceNotesEdit,
+      label: l.deviceNotes,
+      initial: data!['notes'] as String? ?? '',
+      maxLength: 4000,
+      maxLines: 6,
+      allowEmpty: true,
+    );
+    if (notes != null) await _patch({'notes': notes});
+  }
+
+  Future<void> _wake() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    await attempt(
+      context,
+      () => _server.api('POST', '/devices/${widget.id}/wake'),
+      done: l.deviceWakeSent,
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _update() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    await attempt(
+      context,
+      () => _server.api(
+        'POST',
+        '/deploy/update',
+        body: <String, Object>{
+          'devices': <int>[widget.id],
+        },
+      ),
+      done: l.deviceUpdateSent,
+    );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _diagnostics(bool on) async {
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api(
+        'POST',
+        '/devices/${widget.id}/diagnostics',
+        body: <String, Object>{'on': on},
+      ),
+    );
+    if (ok) await reload();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _log() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    String? saved;
+    await attempt(context, () async {
+      final bytes = await _server.apiBytes('/devices/${widget.id}/logs');
+      saved = await saveFileAs(
+        Uint8List.fromList(bytes),
+        '${data!['name']}-periscope-agent.log',
+        mime: 'text/plain',
+        typeLabel: l.deviceLogFileType,
+        extension: 'log',
+      );
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (saved != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.deviceLogSaved(saved!))));
+    }
+  }
+
+  Future<void> _share() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ShareDialog(_server, data!),
+    );
+    if (saved == true) await reload();
+  }
+
+  Future<void> _remove() async {
+    final l = context.l10n;
+    final uninstall = ValueNotifier<bool>(false);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.deviceRemoveTitle(data!['name'] as String)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(l.deviceRemoveBody),
+            ValueListenableBuilder<bool>(
+              valueListenable: uninstall,
+              builder: (_, on, _) => CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: on,
+                onChanged: (v) => uninstall.value = v ?? false,
+                title: Text(l.deviceRemoveUninstall),
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.manageRemove),
+          ),
+        ],
+      ),
+    );
+    final wantUninstall = uninstall.value;
+    uninstall.dispose();
+    if (go != true || !mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api(
+        'DELETE',
+        '/devices/${widget.id}',
+        query: <String, String>{'uninstall': '$wantUninstall'},
+      ),
+    )) {
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final d = data;
+    return Scaffold(
+      appBar: AppBar(title: Text(d?['name'] as String? ?? l.manageComputers)),
+      body: d == null
+          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
+          : AdaptivePage(children: _groups(context, l, d)),
+    );
+  }
+
+  String _agentLabel(AppLocalizations l, String? state) => switch (state) {
+    'current' => l.agentCurrent,
+    'behind' => l.agentBehind,
+    'no-build' => l.agentNoBuild,
+    _ => l.agentUnknown,
+  };
+
+  String _uptime(int boot) {
+    final s = DateTime.now().millisecondsSinceEpoch ~/ 1000 - boot;
+    final days = s ~/ 86400;
+    final h = s % 86400 ~/ 3600;
+    final min = s % 3600 ~/ 60;
+    if (days > 0) return '$days d $h h';
+    if (h > 0) return '$h h $min min';
+    return '$min min';
+  }
+
+  List<Widget> _groups(
+    BuildContext context,
+    AppLocalizations l,
+    Map<String, Object?> d,
+  ) {
+    final colors = PsColors.of(context);
+    final manage = d['manage'] == true;
+    final admin = _server.role == 'admin';
+    final temporary = d['temporary'] == true;
+    final online = d['online'] == true;
+    final viewer = d['viewer'] as String?;
+    final about = (d['about'] as Map?)?.cast<String, Object?>() ?? const {};
+    final machine = (d['machine'] as Map?)?.cast<String, Object?>();
+    final tags = _tags;
+    final shared = (d['shared_names'] as List? ?? const <Object?>[])
+        .cast<String>();
+
+    String? aboutText(String key) {
+      final v = about[key];
+      return v is String && v.isNotEmpty ? v : null;
+    }
+
+    Widget fact(IconData icon, String title, String? value) => value == null
+        ? const SizedBox.shrink()
+        : SettingsRow(icon: icon, title: title, subtitle: value);
+
+    final memory = (machine?['memory'] as num?)?.toInt();
+    final memoryFree = (machine?['memory_free'] as num?)?.toInt();
+    final battery = (machine?['battery'] as Map?)?.cast<String, Object?>();
+    final disks = (machine?['disks'] as List? ?? const <Object?>[]);
+    final addresses = (machine?['addresses'] as List? ?? const <Object?>[]);
+    final boot = (machine?['boot'] as num?)?.toInt();
+    final system = <String>[
+      ?aboutText('name'),
+      ?aboutText('version'),
+    ].join(' ');
+    final history = (d['history'] as List? ?? const <Object?>[]);
+
+    return <Widget>[
+      SettingsGroup(
+        title: l.deviceStatus,
+        children: <Widget>[
+          SettingsRow(
+            icon: Icons.circle,
+            iconColor: online ? colors.reachable : colors.textFaint,
+            title: online
+                ? (viewer != null ? l.computerInUse(viewer) : l.computerOnline)
+                : l.computerOffline,
+            subtitle: online
+                ? null
+                : l.computerLastSeen(
+                    whenText(context, (d['last_seen'] as num?)?.toInt()),
+                  ),
+            trailing: !online && d['can_wake'] == true && manage
+                ? FilledButton.tonal(
+                    onPressed: _busy ? null : () => unawaited(_wake()),
+                    child: Text(l.deviceWake),
+                  )
+                : null,
+          ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.deviceDetails,
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.badge_outlined,
+            title: l.deviceName,
+            value: d['name'] as String,
+            onTap: manage ? () => unawaited(_rename()) : () {},
+          ),
+          if (!temporary) ...<Widget>[
+            SettingsLink(
+              icon: Icons.folder_outlined,
+              title: l.deviceGroup,
+              value: d['group'] as String? ?? '',
+              onTap: manage ? () => unawaited(_regroup()) : () {},
+            ),
+            SettingsRow(
+              icon: Icons.sell_outlined,
+              title: l.deviceTags,
+              subtitle: tags.isEmpty ? l.deviceTagsNone : null,
+              below: Wrap(
+                spacing: Tk.s2,
+                runSpacing: Tk.s1,
+                children: <Widget>[
+                  for (final t in tags)
+                    InputChip(
+                      label: Text(t),
+                      onDeleted: manage ? () => unawaited(_dropTag(t)) : null,
+                    ),
+                  if (manage)
+                    ActionChip(
+                      avatar: const Icon(Icons.add_rounded, size: 16),
+                      label: Text(l.deviceTagAdd),
+                      onPressed: () => unawaited(_addTag()),
+                    ),
+                ],
+              ),
+            ),
+            SettingsRow(
+              icon: Icons.lock_open_rounded,
+              title: l.deviceConnecting,
+              below: SegmentedButton<String>(
+                segments: <ButtonSegment<String>>[
+                  ButtonSegment<String>(
+                    value: 'unattended',
+                    label: Text(l.deviceAccessNow),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'ask',
+                    label: Text(l.deviceAccessAsk),
+                  ),
+                ],
+                selected: <String>{d['access'] as String? ?? 'unattended'},
+                onSelectionChanged: manage
+                    ? (v) => unawaited(_patch({'access': v.first}))
+                    : null,
+              ),
+            ),
+            SettingsLink(
+              icon: Icons.notes_rounded,
+              title: l.deviceNotes,
+              subtitle: (d['notes'] as String?)?.isNotEmpty == true
+                  ? d['notes'] as String
+                  : (manage ? l.deviceNotesNone : null),
+              onTap: manage ? () => unawaited(_notes()) : () {},
+            ),
+          ],
+        ],
+      ),
+      if (about.isNotEmpty || machine != null)
+        SettingsGroup(
+          title: l.deviceSystem,
+          children: <Widget>[
+            fact(
+              Icons.computer_outlined,
+              l.deviceSystem,
+              system.isEmpty ? null : system,
+            ),
+            fact(Icons.memory_rounded, l.deviceKernel, aboutText('kernel')),
+            fact(
+              Icons.desktop_windows_outlined,
+              l.deviceDesktop,
+              aboutText('desktop'),
+            ),
+            fact(
+              Icons.developer_board_rounded,
+              l.deviceGraphics,
+              aboutText('gpu'),
+            ),
+            fact(Icons.movie_outlined, l.devicePicture, aboutText('encoder')),
+            fact(
+              Icons.devices_other_rounded,
+              l.deviceModel,
+              machine?['model'] as String?,
+            ),
+            fact(
+              Icons.speed_rounded,
+              l.deviceProcessor,
+              machine?['cpu'] == null
+                  ? null
+                  : '${machine!['cpu']}'
+                        '${machine['cores'] == null ? '' : ', ${l.deviceCores((machine['cores'] as num).toInt())}'}',
+            ),
+            fact(
+              Icons.storage_rounded,
+              l.deviceMemory,
+              memory == null
+                  ? null
+                  : memoryFree == null
+                  ? formatBytes(memory)
+                  : l.deviceMemoryUsed(
+                      formatBytes(memoryFree),
+                      formatBytes(memory),
+                    ),
+            ),
+            for (final disk in disks)
+              fact(
+                Icons.album_outlined,
+                (disk as Map)['path'] as String? ?? l.deviceDisks,
+                l.deviceMemoryUsed(
+                  formatBytes((disk['free'] as num?)?.toInt() ?? 0),
+                  formatBytes((disk['size'] as num?)?.toInt() ?? 0),
+                ),
+              ),
+            if (battery != null)
+              fact(
+                Icons.battery_std_rounded,
+                l.deviceBattery,
+                battery['charging'] == true
+                    ? l.deviceBatteryCharging('${battery['level']}')
+                    : l.deviceBatteryLevel('${battery['level']}'),
+              ),
+            if (boot != null && online)
+              fact(Icons.timer_outlined, l.deviceUptime, _uptime(boot)),
+            fact(
+              Icons.person_outline_rounded,
+              l.deviceSignedInUser,
+              machine?['user'] as String?,
+            ),
+          ],
+        ),
+      if (addresses.isNotEmpty)
+        SettingsGroup(
+          title: l.deviceNetworks,
+          children: <Widget>[
+            for (final a in addresses)
+              SettingsRow(
+                icon: switch ((a as Map)['kind']) {
+                  'wifi' => Icons.wifi_rounded,
+                  'vpn' => Icons.vpn_lock_rounded,
+                  _ => Icons.lan_outlined,
+                },
+                title: '${a['network']}',
+                subtitle: <String>[
+                  '${a['address']}',
+                  if (a['mac'] != null) '${a['mac']}',
+                ].join(' · '),
+              ),
+          ],
+        ),
+      if (!temporary)
+        SettingsGroup(
+          title: l.deviceAgent,
+          children: <Widget>[
+            if (d['agent_version'] != null)
+              SettingsRow(
+                icon: Icons.tag_rounded,
+                title: l.deviceAgentVersion,
+                subtitle: '${d['agent_version']}',
+              ),
+            SettingsRow(
+              icon: d['agent'] == 'behind'
+                  ? Icons.upgrade_rounded
+                  : Icons.check_circle_outline_rounded,
+              iconColor: d['agent'] == 'behind' ? colors.sleeping : null,
+              title: l.deviceAgentBuild,
+              subtitle: _agentLabel(l, d['agent'] as String?),
+              trailing: d['agent'] == 'behind' && admin && online
+                  ? FilledButton.tonal(
+                      onPressed: _busy ? null : () => unawaited(_update()),
+                      child: Text(l.deviceUpdateAgent),
+                    )
+                  : null,
+            ),
+            SettingsRow(
+              icon: Icons.extension_outlined,
+              title: '',
+              below: Wrap(
+                spacing: Tk.s2,
+                children: <Widget>[
+                  for (final (key, label) in <(String, String)>[
+                    ('files', l.deviceCanFiles),
+                    ('gamepads', l.deviceCanGamepads),
+                    ('virtual_display', l.deviceCanVirtualDisplay),
+                  ])
+                    Chip(
+                      avatar: Icon(
+                        about[key] == true
+                            ? Icons.check_rounded
+                            : Icons.close_rounded,
+                        size: 16,
+                      ),
+                      label: Text(label),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      if (!temporary)
+        SettingsGroup(
+          title: l.deviceAccess,
+          children: <Widget>[
+            SettingsRow(
+              icon: Icons.person_outline_rounded,
+              title: l.deviceOwner,
+              subtitle: d['owner'] as String? ?? '',
+            ),
+            SettingsLink(
+              icon: Icons.share_outlined,
+              title: l.deviceSharedWith,
+              subtitle: shared.isEmpty ? l.deviceNobody : shared.join(', '),
+              onTap: manage ? () => unawaited(_share()) : () {},
+            ),
+          ],
+        ),
+      if (manage && !temporary)
+        SettingsGroup(
+          title: l.deviceActions,
+          children: <Widget>[
+            SettingsRow(
+              icon: Icons.bug_report_outlined,
+              title: l.deviceDiag,
+              subtitle: d['diagnostics_until'] != null
+                  ? l.deviceDiagUntil(
+                      whenText(
+                        context,
+                        (d['diagnostics_until'] as num).toInt(),
+                      ),
+                    )
+                  : l.deviceDiagBody,
+              trailing: Switch(
+                value: d['diagnostics_until'] != null,
+                onChanged: _busy ? null : (v) => unawaited(_diagnostics(v)),
+              ),
+            ),
+            SettingsLink(
+              icon: Icons.download_rounded,
+              title: l.deviceLog,
+              subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
+              onTap: online && !_busy ? () => unawaited(_log()) : () {},
+            ),
+            SettingsLink(
+              icon: Icons.delete_outline_rounded,
+              title: l.deviceRemove,
+              onTap: () => unawaited(_remove()),
+            ),
+          ],
+        ),
+      if (manage)
+        SettingsGroup(
+          title: l.deviceHistory,
+          children: <Widget>[
+            if (history.isEmpty)
+              SettingsRow(
+                icon: Icons.history_rounded,
+                title: l.deviceHistoryEmpty,
+              )
+            else
+              for (final e in (_allHistory ? history : history.take(8)))
+                _historyRow(context, l, (e as Map).cast<String, Object?>(), d),
+            if (history.length > 8 && !_allHistory)
+              SettingsLink(
+                icon: Icons.expand_more_rounded,
+                title: l.deviceShowAll(history.length),
+                onTap: () => setState(() => _allHistory = true),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  Widget _historyRow(
+    BuildContext context,
+    AppLocalizations l,
+    Map<String, Object?> e,
+    Map<String, Object?> d,
+  ) {
+    final line = describeEvent(l, <String, Object?>{
+      ...e,
+      'actor': e['who'],
+    }, device: d['name'] as String?);
+    return SettingsRow(
+      icon: line.icon,
+      iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
+      title: line.text,
+      subtitle: whenText(context, (e['at'] as num?)?.toInt()),
+    );
+  }
+}
+
+/// Who a computer is shared with, and what each may do with it.
+class _ShareDialog extends StatefulWidget {
+  const _ShareDialog(this.server, this.device);
+  final PeriscopeServer server;
+  final Map<String, Object?> device;
+
+  @override
+  State<_ShareDialog> createState() => _ShareDialogState();
+}
+
+class _ShareDialogState extends State<_ShareDialog> {
+  static const int control = 1, files = 2, clipboard = 4;
+
+  List<Map<String, Object?>>? _people;
+  final Map<int, int> _rights = <int, int>{};
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final id = widget.device['id'];
+      final directory =
+          await widget.server.api('GET', '/people/directory') as Map;
+      final shares =
+          await widget.server.api('GET', '/devices/$id/shares') as Map;
+      final owner = (widget.device['owner_id'] as num?)?.toInt();
+      final rights = (shares['rights'] as Map? ?? const {})
+          .cast<String, Object?>();
+      if (!mounted) return;
+      setState(() {
+        _people = <Map<String, Object?>>[
+          for (final p in directory['people'] as List)
+            if ((p as Map)['id'] != owner) p.cast<String, Object?>(),
+        ];
+        for (final who in (shares['people'] as List).cast<num>()) {
+          _rights[who.toInt()] = (rights['$who'] as num?)?.toInt() ?? 7;
+        }
+      });
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.server.api(
+        'PUT',
+        '/devices/${widget.device['id']}/shares',
+        body: <String, Object>{
+          'people': _rights.keys.toList(),
+          'rights': <String, int>{
+            for (final e in _rights.entries) '${e.key}': e.value,
+          },
+        },
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  Widget _person(AppLocalizations l, Map<String, Object?> p) {
+    final id = (p['id'] as num).toInt();
+    final on = _rights.containsKey(id);
+    final bits = _rights[id] ?? 7;
+    FilterChip chip(String label, int bit) => FilterChip(
+      label: Text(label),
+      selected: bits & bit != 0,
+      onSelected: !on || _busy
+          ? null
+          : (v) => setState(() => _rights[id] = v ? bits | bit : bits & ~bit),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: on,
+          onChanged: _busy
+              ? null
+              : (v) => setState(() {
+                  if (v == true) {
+                    _rights[id] = 7;
+                  } else {
+                    _rights.remove(id);
+                  }
+                }),
+          title: Text(p['name'] as String),
+          subtitle: Text('${p['username']}'),
+        ),
+        if (on)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Tk.s2),
+            child: Wrap(
+              spacing: Tk.s2,
+              children: <Widget>[
+                chip(l.rightControl, control),
+                chip(l.rightFiles, files),
+                chip(l.rightClipboard, clipboard),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final people = _people;
+    return AlertDialog(
+      title: Text(l.shareTitle(widget.device['name'] as String)),
+      content: SizedBox(
+        width: 420,
+        child: people == null
+            ? Padding(
+                padding: const EdgeInsets.all(Tk.s5),
+                child: _error == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(l.shareBody),
+                    const SizedBox(height: Tk.s3),
+                    if (people.isEmpty) Text(l.shareNobody),
+                    for (final p in people) _person(l, p),
+                    if (_error != null)
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: people == null || _busy ? null : () => unawaited(_save()),
+          child: Text(l.manageSave),
+        ),
+      ],
+    );
+  }
+}

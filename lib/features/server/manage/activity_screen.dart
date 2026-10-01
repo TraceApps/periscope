@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/settings_widgets.dart';
+import '../../../l10n/l10n.dart';
+import '../periscope_server.dart';
+import 'events.dart';
+import 'manage_common.dart';
+
+/// What happened on the server, newest first, narrowed to a kind of thing or
+/// to a name. Admins only. The same entries, worded the same, as the web
+/// console's Activity page.
+class ActivityScreen extends StatefulWidget {
+  const ActivityScreen({super.key});
+
+  @override
+  State<ActivityScreen> createState() => _ActivityScreenState();
+}
+
+const Map<String, List<String>> _filters = <String, List<String>>{
+  'all': <String>[],
+  'connections': <String>[
+    'connect',
+    'connect_failed',
+    'session_start',
+    'session_end',
+    'help_link_made',
+    'help_started',
+    'help_ended',
+  ],
+  'sign-ins': <String>[
+    'sign_in',
+    'sign_in_failed',
+    'sign_out',
+    'password_changed',
+    'password_reset',
+    'two_step_on',
+    'two_step_off',
+    'two_step_reset',
+    'recovery_codes',
+    'sso_provider_added',
+    'sso_provider_changed',
+    'sso_provider_removed',
+    'sso_linked',
+    'sso_unlinked',
+    'password_login_on',
+    'password_login_off',
+    'reset_link_emailed',
+  ],
+  'computers': <String>[
+    'device_added',
+    'device_rejoined',
+    'device_removed',
+    'device_left',
+    'device_shared',
+    'device_changed',
+    'wake_sent',
+    'diagnostics_on',
+    'diagnostics_off',
+    'logs_fetched',
+    'install_link_made',
+    'deploy_key_made',
+    'deploy_key_revoked',
+    'agent_update',
+  ],
+  'people': <String>[
+    'setup',
+    'server_renamed',
+    'password_policy',
+    'email_settings_changed',
+    'email_test_sent',
+    'invite_made',
+    'invite_canceled',
+    'person_joined',
+    'person_removed',
+    'role_changed',
+    'reset_link_made',
+    'renamed',
+  ],
+};
+
+class _ActivityScreenState extends State<ActivityScreen> {
+  final TextEditingController _query = TextEditingController();
+  List<Map<String, Object?>>? _events;
+  bool _more = false;
+  bool _loading = false;
+  String? _error;
+  String _filter = 'all';
+  Timer? _typing;
+
+  PeriscopeServer get _server => AppScope.of(context).server!;
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool append = false}) async {
+    setState(() => _loading = true);
+    try {
+      final kinds = _filters[_filter]!;
+      final q = _query.text.trim();
+      final body = await _server.api(
+        'GET',
+        '/activity',
+        query: <String, String>{
+          if (kinds.isNotEmpty) 'kinds': kinds.join(','),
+          if (q.isNotEmpty) 'q': q,
+          if (append && (_events?.isNotEmpty ?? false))
+            'before': '${_events!.last['id']}',
+        },
+      ) as Map;
+      final got = <Map<String, Object?>>[
+        for (final e in body['events'] as List)
+          (e as Map).cast<String, Object?>(),
+      ];
+      if (!mounted) return;
+      setState(() {
+        _events = append ? <Map<String, Object?>>[...?_events, ...got] : got;
+        _more = body['more'] == true;
+        _error = null;
+        _loading = false;
+      });
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  String _label(AppLocalizations l, String key) => switch (key) {
+    'connections' => l.activityConnections,
+    'sign-ins' => l.activitySignIns,
+    'computers' => l.activityComputers,
+    'people' => l.activityPeople,
+    _ => l.activityAll,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final events = _events;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.manageActivity)),
+      body: events == null
+          ? LoadState(error: _error, onRetry: () => unawaited(_load()))
+          : AdaptivePage(
+              intro: Padding(
+                padding: const EdgeInsets.only(bottom: Tk.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    TextField(
+                      controller: _query,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: l.activitySearch,
+                      ),
+                      onChanged: (_) {
+                        _typing?.cancel();
+                        _typing = Timer(
+                          const Duration(milliseconds: 400),
+                          () => unawaited(_load()),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: Tk.s3),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          for (final key in _filters.keys)
+                            Padding(
+                              padding: const EdgeInsets.only(right: Tk.s2),
+                              child: ChoiceChip(
+                                label: Text(_label(l, key)),
+                                selected: _filter == key,
+                                onSelected: (_) {
+                                  setState(() => _filter = key);
+                                  unawaited(_load());
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              children: <Widget>[
+                if (events.isEmpty)
+                  SettingsGroup(
+                    children: <Widget>[
+                      SettingsRow(
+                        icon: Icons.history_rounded,
+                        title: l.activityNone,
+                      ),
+                    ],
+                  )
+                else
+                  SettingsGroup(
+                    children: <Widget>[
+                      for (final e in events) _row(context, l, e),
+                      if (_more)
+                        SettingsLink(
+                          icon: Icons.expand_more_rounded,
+                          title: l.activityMore,
+                          onTap: _loading
+                              ? () {}
+                              : () => unawaited(_load(append: true)),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    AppLocalizations l,
+    Map<String, Object?> e,
+  ) {
+    final line = describeEvent(l, e);
+    final ip = e['ip'] as String?;
+    return SettingsRow(
+      icon: line.icon,
+      iconColor: line.warn ? Theme.of(context).colorScheme.error : null,
+      title: line.text,
+      subtitle: <String>[
+        whenText(context, (e['at'] as num?)?.toInt()),
+        if (ip != null && ip.isNotEmpty) l.activityFrom(ip),
+      ].join(' · '),
+    );
+  }
+}

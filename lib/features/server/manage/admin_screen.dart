@@ -1,0 +1,723 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/password_field.dart';
+import '../../../core/widgets/settings_widgets.dart';
+import '../../../l10n/l10n.dart';
+import '../periscope_server.dart';
+import 'manage_common.dart';
+
+class _Admin {
+  const _Admin(this.settings, this.email, this.sso);
+  final Map<String, Object?> settings;
+  final Map<String, Object?> email;
+  final Map<String, Object?> sso;
+}
+
+/// The server's own settings: its name, the password policy, email for
+/// resets and invites, and the single sign-on providers. Admins only.
+class ServerAdminScreen extends StatefulWidget {
+  const ServerAdminScreen({super.key});
+
+  @override
+  State<ServerAdminScreen> createState() => _ServerAdminScreenState();
+}
+
+class _ServerAdminScreenState extends State<ServerAdminScreen>
+    with ServerLoader<ServerAdminScreen, _Admin> {
+  PeriscopeServer get _server => AppScope.of(context).server!;
+
+  Future<Map<String, Object?>> _get(String path) async =>
+      ((await _server.api('GET', path)) as Map).cast<String, Object?>();
+
+  @override
+  Future<_Admin> fetch() async => _Admin(
+    await _get('/settings'),
+    await _get('/email'),
+    await _get('/oidc/providers'),
+  );
+
+  Future<void> _put(Map<String, Object> change, {String? done}) async {
+    if (await attempt(
+      context,
+      () => _server.api('PUT', '/settings', body: change),
+      done: done ?? context.l10n.manageSaved,
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _rename() async {
+    final l = context.l10n;
+    final name = await askText(
+      context,
+      title: l.adminServerName,
+      body: l.adminServerNameBody,
+      label: l.adminServerNameLabel,
+      initial: data!.settings['name'] as String? ?? '',
+      maxLength: 60,
+      allowEmpty: true,
+    );
+    if (name != null) await _put({'name': name});
+  }
+
+  Future<void> _editEmail() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _EmailDialog(_server, data!.email),
+    );
+    if (saved == true) await reload();
+  }
+
+  Future<void> _editProvider([Map<String, Object?>? provider]) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ProviderDialog(
+        _server,
+        provider,
+        redirect: data!.sso['redirect_url'] as String? ?? '',
+      ),
+    );
+    if (saved == true) await reload();
+  }
+
+  Future<void> _removeProvider(Map<String, Object?> p) async {
+    final l = context.l10n;
+    if (!await confirmAction(
+      context,
+      title: l.adminSsoRemoveTitle('${p['name']}'),
+      body: l.adminSsoRemoveBody,
+      action: l.manageRemove,
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (await attempt(
+      context,
+      () => _server.api('DELETE', '/oidc/providers/${p['id']}'),
+      done: l.adminSsoRemoved,
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _passwordLogin(bool on) async {
+    if (await attempt(
+      context,
+      () => _server.api('PUT', '/oidc/password-login', body: {'on': on}),
+    )) {
+      await reload();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final a = data;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.manageServerSettings)),
+      body: a == null
+          ? LoadState(error: loadError, onRetry: () => unawaited(reload()))
+          : AdaptivePage(children: _groups(l, a)),
+    );
+  }
+
+  List<Widget> _groups(AppLocalizations l, _Admin a) {
+    final s = a.settings;
+    final relay = (s['relay'] as Map?)?.cast<String, Object?>();
+    final email = a.email;
+    final providers = <Map<String, Object?>>[
+      for (final p in (a.sso['providers'] as List? ?? const <Object?>[]))
+        (p as Map).cast<String, Object?>(),
+    ];
+    final policy = s['password_policy'] as String? ?? 'standard';
+    final loginLocked = a.sso['password_login_locked'] == true;
+    return <Widget>[
+      SettingsGroup(
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.dns_outlined,
+            title: l.adminServerName,
+            value: (s['name'] as String?) ?? 'Periscope',
+            onTap: () => unawaited(_rename()),
+          ),
+          SettingsRow(
+            icon: Icons.shield_outlined,
+            title: l.adminPolicy,
+            subtitle: l.adminPolicyBody,
+            below: SegmentedButton<String>(
+              segments: <ButtonSegment<String>>[
+                ButtonSegment<String>(
+                  value: 'standard',
+                  label: Text(l.adminPolicyStandard),
+                ),
+                ButtonSegment<String>(
+                  value: 'strong',
+                  label: Text(l.adminPolicyStrong),
+                ),
+              ],
+              selected: <String>{policy},
+              onSelectionChanged: (v) =>
+                  unawaited(_put({'password_policy': v.first})),
+            ),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.adminEmail,
+        footer: email['locked'] == true ? l.adminEmailLocked : l.adminEmailBody,
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.mail_outline_rounded,
+            title: l.adminEmail,
+            subtitle: email['enabled'] == true
+                ? l.adminEmailOn('${email['from']}')
+                : l.adminEmailOff,
+            onTap: () => unawaited(_editEmail()),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.adminSso,
+        footer: l.adminSsoBody(a.sso['redirect_url'] as String? ?? ''),
+        children: <Widget>[
+          if (providers.isEmpty)
+            SettingsRow(icon: Icons.login_rounded, title: l.adminSsoNone),
+          for (final p in providers)
+            SettingsRow(
+              icon: Icons.login_rounded,
+              title: '${p['name']}',
+              subtitle: p['locked'] == true
+                  ? '${p['issuer']} · ${l.adminSsoLocked}'
+                  : '${p['issuer']}',
+              onTap: p['locked'] == true
+                  ? null
+                  : () => unawaited(_editProvider(p)),
+              trailing: p['locked'] == true
+                  ? null
+                  : IconButton(
+                      tooltip: l.manageRemove,
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      onPressed: () => unawaited(_removeProvider(p)),
+                    ),
+            ),
+          SettingsLink(
+            icon: Icons.add_rounded,
+            title: l.adminSsoAdd,
+            onTap: () => unawaited(_editProvider()),
+          ),
+          if (providers.isNotEmpty)
+            SettingsRow(
+              icon: Icons.password_rounded,
+              title: l.adminPasswordLogin,
+              subtitle: loginLocked
+                  ? l.adminPasswordLoginLocked
+                  : l.adminPasswordLoginBody,
+              trailing: Switch(
+                value: a.sso['password_login'] != false,
+                onChanged: loginLocked
+                    ? null
+                    : (v) => unawaited(_passwordLogin(v)),
+              ),
+            ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.adminAbout,
+        children: <Widget>[
+          SettingsRow(
+            icon: Icons.tag_rounded,
+            title: l.adminAboutVersion,
+            subtitle: '${s['version']}',
+          ),
+          SettingsRow(
+            icon: Icons.link_rounded,
+            title: l.adminAboutAddress,
+            subtitle: '${s['address']}',
+          ),
+          SettingsRow(
+            icon: Icons.swap_horiz_rounded,
+            title: l.adminAboutRelay,
+            subtitle: relay == null
+                ? l.adminAboutRelayOff
+                : relay['address'] == null
+                ? l.adminAboutRelayOnly((relay['port'] as num).toInt())
+                : l.adminAboutRelayAt(
+                    '${relay['address']}',
+                    (relay['port'] as num).toInt(),
+                  ),
+          ),
+          SettingsRow(
+            icon: Icons.people_outline_rounded,
+            title: l.adminAboutPeople,
+            subtitle: '${s['people']}',
+          ),
+          SettingsRow(
+            icon: Icons.desktop_windows_outlined,
+            title: l.adminAboutComputers,
+            subtitle: '${s['devices']}',
+          ),
+        ],
+      ),
+    ];
+  }
+}
+
+/// The SMTP settings; saving, or trying them without saving.
+class _EmailDialog extends StatefulWidget {
+  const _EmailDialog(this.server, this.email);
+  final PeriscopeServer server;
+  final Map<String, Object?> email;
+
+  @override
+  State<_EmailDialog> createState() => _EmailDialogState();
+}
+
+class _EmailDialogState extends State<_EmailDialog> {
+  late final TextEditingController _host = TextEditingController(
+    text: widget.email['host'] as String? ?? '',
+  );
+  late final TextEditingController _port = TextEditingController(
+    text: '${widget.email['port'] ?? 587}',
+  );
+  late final TextEditingController _user = TextEditingController(
+    text: widget.email['user'] as String? ?? '',
+  );
+  late final TextEditingController _from = TextEditingController(
+    text: widget.email['from'] as String? ?? '',
+  );
+  final TextEditingController _pass = TextEditingController();
+  final TextEditingController _to = TextEditingController();
+  late bool _secure = widget.email['secure'] == true;
+  late bool _changingPass = (widget.email['pass'] as String? ?? '').isEmpty;
+  String? _error;
+  String? _note;
+  bool _busy = false;
+
+  bool get _locked => widget.email['locked'] == true;
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[
+      _host,
+      _port,
+      _user,
+      _from,
+      _pass,
+      _to,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Map<String, Object?> get _form => <String, Object?>{
+    'host': _host.text.trim(),
+    'from': _from.text.trim(),
+    'port': int.tryParse(_port.text.trim()),
+    'secure': _secure,
+    'user': _user.text.trim(),
+    // Untouched keeps the saved one.
+    'pass': _changingPass ? _pass.text : null,
+  };
+
+  Future<void> _run(Future<void> Function() go, {String? note}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _note = null;
+    });
+    try {
+      await go();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _note = note;
+        });
+      }
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _save() async {
+    final l = context.l10n;
+    await _run(() async {
+      await widget.server.api('PUT', '/email', body: _form);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.adminEmailSaved)));
+        Navigator.of(context).pop(true);
+      }
+    });
+  }
+
+  Future<void> _test() async {
+    final l = context.l10n;
+    await _run(
+      () => widget.server.api(
+        'POST',
+        '/email/test',
+        body: <String, Object?>{..._form, 'to': _to.text.trim()},
+      ),
+      note: l.adminEmailTestSent,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(l.adminEmail),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (_locked) ...<Widget>[
+                Text(l.adminEmailLocked),
+                const SizedBox(height: Tk.s3),
+              ],
+              TextField(
+                controller: _host,
+                enabled: !_locked,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminEmailHost),
+              ),
+              TextField(
+                controller: _port,
+                enabled: !_locked,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l.adminEmailPort),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _secure,
+                onChanged: _locked ? null : (v) => setState(() => _secure = v),
+                title: Text(l.adminEmailSecure),
+              ),
+              TextField(
+                controller: _user,
+                enabled: !_locked,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminEmailUser),
+              ),
+              const SizedBox(height: Tk.s2),
+              if (_changingPass)
+                PasswordField(controller: _pass, labelText: l.adminEmailPass)
+              else
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Text('${l.adminEmailPass}: ••••••••')),
+                    if (!_locked)
+                      TextButton(
+                        onPressed: () => setState(() => _changingPass = true),
+                        child: Text(l.adminEmailPassChange),
+                      ),
+                  ],
+                ),
+              TextField(
+                controller: _from,
+                enabled: !_locked,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: l.adminEmailFrom,
+                  hintText: l.adminEmailFromHint,
+                ),
+              ),
+              if (!_locked) ...<Widget>[
+                const SizedBox(height: Tk.s4),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        controller: _to,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: InputDecoration(
+                          labelText: l.adminEmailTestTo,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    OutlinedButton(
+                      onPressed: _busy || _to.text.trim().isEmpty
+                          ? null
+                          : () => unawaited(_test()),
+                      child: Text(l.adminEmailTest),
+                    ),
+                  ],
+                ),
+              ],
+              if (_note != null) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Text(_note!),
+              ],
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(_locked ? l.manageDone : l.commonCancel),
+        ),
+        if (!_locked)
+          FilledButton(
+            onPressed: _busy ? null : () => unawaited(_save()),
+            child: Text(l.manageSave),
+          ),
+      ],
+    );
+  }
+}
+
+/// Adds or edits a single sign-on provider; the server checks the
+/// provider's address as it saves, which can take a moment.
+class _ProviderDialog extends StatefulWidget {
+  const _ProviderDialog(this.server, this.provider, {required this.redirect});
+  final PeriscopeServer server;
+  final Map<String, Object?>? provider;
+  final String redirect;
+
+  @override
+  State<_ProviderDialog> createState() => _ProviderDialogState();
+}
+
+class _ProviderDialogState extends State<_ProviderDialog> {
+  late final Map<String, Object?> _p = widget.provider ?? const {};
+  late final TextEditingController _name = TextEditingController(
+    text: _p['name'] as String? ?? '',
+  );
+  late final TextEditingController _issuer = TextEditingController(
+    text: _p['issuer'] as String? ?? '',
+  );
+  late final TextEditingController _clientId = TextEditingController(
+    text: _p['client_id'] as String? ?? '',
+  );
+  final TextEditingController _secret = TextEditingController();
+  late final TextEditingController _scopes = TextEditingController(
+    text: _p['scopes'] as String? ?? 'openid profile email',
+  );
+  late final TextEditingController _claim = TextEditingController(
+    text: _p['admin_claim'] as String? ?? '',
+  );
+  late final TextEditingController _value = TextEditingController(
+    text: _p['admin_value'] as String? ?? '',
+  );
+  late bool _linkByEmail = _p['link_by_email'] != false;
+  late bool _autoRegister = _p['auto_register'] == true;
+  late bool _enabled = _p['enabled'] != false;
+  String? _error;
+  bool _busy = false;
+
+  bool get _adding => widget.provider == null;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in <TextEditingController>[
+      _name,
+      _issuer,
+      _clientId,
+      _secret,
+    ]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[
+      _name,
+      _issuer,
+      _clientId,
+      _secret,
+      _scopes,
+      _claim,
+      _value,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _ready =>
+      _name.text.trim().isNotEmpty &&
+      _issuer.text.trim().isNotEmpty &&
+      _clientId.text.trim().isNotEmpty &&
+      (!_adding || _secret.text.isNotEmpty);
+
+  Future<void> _save() async {
+    final l = context.l10n;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final body = <String, Object>{
+        'name': _name.text.trim(),
+        'issuer': _issuer.text.trim(),
+        'client_id': _clientId.text.trim(),
+        'client_secret': _secret.text,
+        'scopes': _scopes.text.trim(),
+        'link_by_email': _linkByEmail,
+        'auto_register': _autoRegister,
+        'admin_claim': _claim.text.trim(),
+        'admin_value': _value.text.trim(),
+        'enabled': _enabled,
+      };
+      await widget.server.api(
+        _adding ? 'POST' : 'PUT',
+        _adding ? '/oidc/providers' : '/oidc/providers/${_p['id']}',
+        body: body,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.adminSsoSaved)));
+        Navigator.of(context).pop(true);
+      }
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(_adding ? l.adminSsoAdd : l.adminSsoEdit),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (widget.redirect.isNotEmpty) ...<Widget>[
+                SelectableText(
+                  widget.redirect,
+                  style: monoStyle(context, size: 12),
+                ),
+                const SizedBox(height: Tk.s3),
+              ],
+              TextField(
+                controller: _name,
+                maxLength: 40,
+                decoration: InputDecoration(labelText: l.adminSsoName),
+              ),
+              TextField(
+                controller: _issuer,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminSsoIssuer),
+              ),
+              TextField(
+                controller: _clientId,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminSsoClientId),
+              ),
+              PasswordField(
+                controller: _secret,
+                labelText: l.adminSsoClientSecret,
+                helperText: _adding ? null : l.adminSsoSecretKeep,
+              ),
+              TextField(
+                controller: _scopes,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminSsoScopes),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _linkByEmail,
+                onChanged: (v) => setState(() => _linkByEmail = v),
+                title: Text(l.adminSsoLinkByEmail),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _autoRegister,
+                onChanged: (v) => setState(() => _autoRegister = v),
+                title: Text(l.adminSsoAutoRegister),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _enabled,
+                onChanged: (v) => setState(() => _enabled = v),
+                title: Text(l.adminSsoEnabled),
+              ),
+              TextField(
+                controller: _claim,
+                autocorrect: false,
+                decoration: InputDecoration(
+                  labelText: l.adminSsoAdminClaim,
+                  helperText: l.adminSsoAdminHint,
+                  helperMaxLines: 3,
+                ),
+              ),
+              TextField(
+                controller: _value,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l.adminSsoAdminValue),
+              ),
+              if (_busy) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Row(
+                  children: <Widget>[
+                    const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: Tk.s2),
+                    Text(l.adminSsoChecking),
+                  ],
+                ),
+              ],
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _busy || !_ready ? null : () => unawaited(_save()),
+          child: Text(l.manageSave),
+        ),
+      ],
+    );
+  }
+}

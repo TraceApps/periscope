@@ -1,0 +1,292 @@
+import 'package:flutter/material.dart';
+
+import '../../../l10n/l10n.dart';
+
+/// What an activity entry says, its icon, and whether it's a warning.
+class EventLine {
+  const EventLine(this.icon, this.text, {this.warn = false});
+  final IconData icon;
+  final String text;
+  final bool warn;
+}
+
+String _duration(AppLocalizations l, int s) {
+  if (s < 60) return l.evSeconds(s);
+  if (s < 3600) return l.evMinutes((s / 60).round());
+  final h = s ~/ 3600;
+  final m = ((s % 3600) / 60).round();
+  return m > 0 ? l.evHoursMinutes(h, m) : l.evHours(h);
+}
+
+String _role(AppLocalizations l, Object? r) =>
+    r == 'admin' ? l.evRoleAdmin : l.evRoleMember;
+
+/// Words for an entry of the server's activity log (the same entries the
+/// web console words), from [e] as the server sends it. [device] stands in
+/// for the computer's name where the entry doesn't carry one (a computer's
+/// own history).
+EventLine describeEvent(
+  AppLocalizations l,
+  Map<String, Object?> e, {
+  String? device,
+}) {
+  final who = (e['actor'] as String?) ?? l.evSomeone;
+  final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
+  final pc = (e['device'] as String?) ?? device ?? l.evAComputer;
+  String s(String key, [String fallback = '']) {
+    final v = d[key];
+    return v == null ? fallback : '$v';
+  }
+
+  bool has(String key) {
+    final v = d[key];
+    return v != null && v != false && v != '' && v != 0;
+  }
+
+  final kind = e['kind'] as String? ?? '';
+  switch (kind) {
+    case 'connect':
+      final from = d['from'] as String? ?? who;
+      return EventLine(
+        Icons.devices_rounded,
+        d['relay'] == true ? l.evConnectRelay(from, pc) : l.evConnect(from, pc),
+      );
+    case 'connect_failed':
+      return EventLine(
+        Icons.devices_rounded,
+        l.evConnectFailed(d['from'] as String? ?? who, pc, s('reason')),
+        warn: true,
+      );
+    case 'session_start':
+      return EventLine(
+        Icons.show_chart_rounded,
+        l.evSessionStart(pc, s('viewer')),
+      );
+    case 'session_end':
+      return EventLine(
+        Icons.show_chart_rounded,
+        l.evSessionEnd(
+          pc,
+          s('viewer'),
+          _duration(l, (d['seconds'] as num?)?.toInt() ?? 0),
+        ),
+      );
+    case 'sign_in':
+      final extra = StringBuffer();
+      if (has('sso')) extra.write(l.evSignInWith(s('sso')));
+      if (d['app'] == true) extra.write(l.evSignInApp);
+      if (d['recovery_code'] == true) extra.write(l.evSignInRecovery);
+      if (d['how'] == 'new') extra.write(l.evSignInNew);
+      if (d['how'] == 'email') extra.write(l.evSignInEmail);
+      return EventLine(
+        Icons.person_outline_rounded,
+        l.evSignIn(who, extra.toString()),
+        warn: d['recovery_code'] == true,
+      );
+    case 'sign_in_failed':
+      return EventLine(
+        Icons.key_rounded,
+        has('sso')
+            ? l.evSignInFailedSso(s('sso'), s('username'))
+            : has('code')
+            ? l.evWrongCode(s('username'))
+            : l.evWrongPassword(s('username')),
+        warn: true,
+      );
+    case 'two_step_on':
+      return EventLine(Icons.key_rounded, l.evTwoStepOn(who));
+    case 'two_step_off':
+      return EventLine(Icons.key_rounded, l.evTwoStepOff(who), warn: true);
+    case 'two_step_reset':
+      return EventLine(
+        Icons.key_rounded,
+        l.evTwoStepReset(who, s('for')),
+        warn: true,
+      );
+    case 'recovery_codes':
+      return EventLine(Icons.key_rounded, l.evRecoveryCodes(who));
+    case 'sign_out':
+      return EventLine(Icons.logout_rounded, l.evSignOut(who));
+    case 'password_changed':
+      return EventLine(Icons.key_rounded, l.evPasswordChanged(who));
+    case 'password_reset':
+      return EventLine(Icons.key_rounded, l.evPasswordReset(who));
+    case 'reset_link_made':
+      return EventLine(Icons.key_rounded, l.evResetLinkMade(who, s('person')));
+    case 'device_left':
+      return EventLine(Icons.devices_rounded, l.evDeviceLeft(pc));
+    case 'device_added':
+      return EventLine(
+        Icons.add_rounded,
+        l.evDeviceAdded(
+          pc,
+          who,
+          '${has('group') ? l.evInGroup(s('group')) : ''}'
+          '${has('key') ? l.evWithKey(s('key')) : ''}',
+        ),
+      );
+    case 'deploy_key_made':
+      return EventLine(
+        Icons.upload_rounded,
+        l.evDeployKeyMade(
+          who,
+          s('name'),
+          has('group') ? l.evForGroup(s('group')) : '',
+        ),
+      );
+    case 'deploy_key_revoked':
+      return EventLine(
+        Icons.upload_rounded,
+        l.evDeployKeyRevoked(who, s('name')),
+      );
+    case 'agent_update':
+      return EventLine(Icons.upload_rounded, l.evAgentUpdate(who, pc));
+    case 'device_rejoined':
+      return EventLine(Icons.add_rounded, l.evRejoined(pc, who));
+    case 'device_removed':
+      return EventLine(
+        Icons.delete_outline_rounded,
+        l.evRemoved(who, pc, has('uninstall') ? l.evUninstalling : ''),
+      );
+    case 'device_changed':
+      final what = <String>[
+        if (has('name')) l.evChgName(s('name')),
+        if (has('group')) l.evChgGroup(s('group')),
+        if (has('access')) d['access'] == 'ask' ? l.evChgAsk : l.evChgNow,
+        if (has('notes')) l.evChgNotes,
+        if (d['tags'] is List)
+          (d['tags'] as List).isEmpty
+              ? l.evChgNoTags
+              : l.evChgTags((d['tags'] as List).join(', ')),
+      ];
+      return EventLine(
+        Icons.settings_outlined,
+        l.evChanged(who, pc, what.isEmpty ? l.evChgNone : what.join(', ')),
+      );
+    case 'sso_provider_added':
+      return EventLine(Icons.key_rounded, l.evSsoAdded(who, s('sso')));
+    case 'sso_provider_changed':
+      return EventLine(Icons.key_rounded, l.evSsoChanged(who, s('sso')));
+    case 'sso_provider_removed':
+      return EventLine(Icons.key_rounded, l.evSsoRemoved(who, s('sso')));
+    case 'sso_linked':
+      return EventLine(Icons.key_rounded, l.evSsoLinked(who, s('sso')));
+    case 'sso_unlinked':
+      return EventLine(Icons.key_rounded, l.evSsoUnlinked(who));
+    case 'password_login_off':
+      return EventLine(Icons.gpp_bad_outlined, l.evPasswordLoginOff(who));
+    case 'password_login_on':
+      return EventLine(Icons.key_rounded, l.evPasswordLoginOn(who));
+    case 'email_settings_changed':
+      return EventLine(Icons.settings_outlined, l.evEmailChanged(who));
+    case 'email_test_sent':
+      return EventLine(Icons.settings_outlined, l.evEmailTest(who));
+    case 'reset_link_emailed':
+      return EventLine(Icons.key_rounded, l.evResetEmailed(who));
+    case 'wake_sent':
+      return EventLine(
+        Icons.power_settings_new_rounded,
+        l.evWake(
+          who,
+          pc,
+          has('relayed')
+              ? l.evWakeRelayed
+              : d['direct'] == true
+              ? l.evWakeDirect
+              : '',
+        ),
+      );
+    case 'diagnostics_on':
+      return EventLine(Icons.show_chart_rounded, l.evDiagOn(who, pc));
+    case 'diagnostics_off':
+      return EventLine(Icons.show_chart_rounded, l.evDiagOff(who, pc));
+    case 'logs_fetched':
+      return EventLine(Icons.download_rounded, l.evLogs(who, pc));
+    case 'device_shared':
+      final with_ = (d['with'] as List?)?.cast<Object?>() ?? const <Object?>[];
+      final limited =
+          (d['limited'] as List?)?.cast<Object?>() ?? const <Object?>[];
+      return EventLine(
+        Icons.share_outlined,
+        with_.isEmpty
+            ? l.evUnshared(who, pc)
+            : l.evShared(
+                who,
+                pc,
+                with_.join(', '),
+                limited.isEmpty ? '' : l.evSharedLimited(limited.join(', ')),
+              ),
+      );
+    case 'install_link_made':
+      return EventLine(
+        Icons.add_rounded,
+        l.evInstallLink(who, has('group') ? l.evForGroup(s('group')) : ''),
+      );
+    case 'password_policy':
+      return EventLine(
+        Icons.key_rounded,
+        l.evPolicy(
+          who,
+          d['policy'] == 'strong' ? l.evPolicyStrong : l.evPolicyStandard,
+        ),
+      );
+    case 'server_renamed':
+      return EventLine(
+        Icons.settings_outlined,
+        has('to') ? l.evServerNamed(who, s('to')) : l.evServerUnnamed(who),
+      );
+    case 'help_link_made':
+      return EventLine(Icons.people_outline_rounded, l.evHelpLink(who));
+    case 'help_started':
+      return EventLine(
+        Icons.people_outline_rounded,
+        l.evHelpStarted(
+          pc,
+          who,
+          has('system') ? l.evHelpSystem(s('system')) : '',
+        ),
+      );
+    case 'help_ended':
+      return EventLine(
+        Icons.people_outline_rounded,
+        l.evHelpEnded(pc, _duration(l, (d['seconds'] as num?)?.toInt() ?? 0)),
+      );
+    case 'setup':
+      return EventLine(Icons.settings_outlined, l.evSetup(who));
+    case 'invite_made':
+      return EventLine(
+        Icons.people_outline_rounded,
+        l.evInviteMade(who, _role(l, d['role'])),
+      );
+    case 'invite_canceled':
+      return EventLine(Icons.people_outline_rounded, l.evInviteCanceled(who));
+    case 'person_joined':
+      return EventLine(
+        Icons.people_outline_rounded,
+        l.evJoined(who, _role(l, d['role'])),
+      );
+    case 'person_removed':
+      final moved = (d['moved'] as num?)?.toInt() ?? 0;
+      return EventLine(
+        Icons.delete_outline_rounded,
+        l.evPersonRemoved(
+          who,
+          s('person'),
+          moved == 0
+              ? ''
+              : moved == 1
+              ? l.evMovedOne(who)
+              : l.evMovedMany(moved, who),
+        ),
+      );
+    case 'role_changed':
+      return EventLine(
+        Icons.people_outline_rounded,
+        l.evRoleChanged(who, s('person'), _role(l, d['role'])),
+      );
+    case 'renamed':
+      return EventLine(Icons.person_outline_rounded, l.evRenamed(who, s('to')));
+    default:
+      return EventLine(Icons.show_chart_rounded, l.evOther(who, kind));
+  }
+}

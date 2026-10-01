@@ -321,6 +321,13 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// A one-time permission to add a sign-in method to this account through
+  /// the browser (see [SsoFlow.link]).
+  Future<String> ssoLinkTicket() async {
+    final body = await api('POST', '/me/sso/link-ticket') as Map;
+    return body['ticket'] as String;
+  }
+
   /// Asks the server at [address] to email a reset link to [who] (a
   /// username or email address). It answers the same whoever that is.
   Future<String> forgotPassword(String address, String who) async {
@@ -453,6 +460,59 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     );
     if (r.statusCode != 200) throw ServerException(_why(r));
     return r.body;
+  }
+
+  /// Calls the server's API as this account: [method] [path] (under /api),
+  /// with [body] as JSON and [query] parameters. Returns the decoded JSON
+  /// (null for an empty answer); throws [ServerException] with the server's
+  /// own sentence when it says no. A 401 means the session ended, so the
+  /// device is signed out as the list would be.
+  Future<Object?> api(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+  }) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    var uri = Uri.parse('$base/api$path');
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: query);
+    }
+    final headers = <String, String>{
+      ..._auth,
+      if (body != null) 'Content-Type': 'application/json',
+    };
+    final r = await _send(() async {
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      return http.Response.fromStream(await _client.send(request));
+    });
+    if (r.statusCode == 401 && !_asksTwoStep(r)) {
+      _error = tr.serverSignedOut;
+      _devices = const <ServerDevice>[];
+      notifyListeners();
+    }
+    if (r.statusCode < 200 || r.statusCode > 299) {
+      throw ServerException(_why(r));
+    }
+    if (r.body.isEmpty) return null;
+    try {
+      return jsonDecode(r.body);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// A file the server answers with (a computer's log), as its bytes.
+  Future<List<int>> apiBytes(String path) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.get(Uri.parse('$base/api$path'), headers: _auth),
+    );
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    return r.bodyBytes;
   }
 
   /// A help link, for someone who isn't on the server: they run the one

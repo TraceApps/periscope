@@ -4137,7 +4137,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverSignedInFooter =>
-      'Add computers, and people who may reach them, from the server in a browser.';
+      'Manage your account and computers here, or everything on the server in a browser.';
 
   @override
   String serverAccountOn(String username, String server) {
@@ -4336,4 +4336,1497 @@ class AppLocalizationsEn extends AppLocalizations {
   String helpShareText(String url) {
     return 'Open this on the computer you need help with, and follow the steps: $url';
   }
+
+  @override
+  String get manageTitle => 'Manage Server';
+
+  @override
+  String manageSummary(String server) {
+    return 'Your account, computers and people on $server';
+  }
+
+  @override
+  String get manageAccount => 'Account';
+
+  @override
+  String get manageAccountBody =>
+      'Name, email, password, two-step verification and sign-in methods.';
+
+  @override
+  String get manageComputers => 'Computers';
+
+  @override
+  String get manageComputersBody =>
+      'Rename, tag, share, wake, update and remove.';
+
+  @override
+  String get managePeople => 'People';
+
+  @override
+  String get managePeopleBody => 'Invite, change roles, reset passwords.';
+
+  @override
+  String get manageDeploy => 'Deploy';
+
+  @override
+  String get manageDeployBody => 'Agent builds, updates and deploy keys.';
+
+  @override
+  String get manageActivity => 'Activity';
+
+  @override
+  String get manageActivityBody => 'Who connected, signed in or changed what.';
+
+  @override
+  String get manageServerSettings => 'Server Settings';
+
+  @override
+  String get manageServerSettingsBody =>
+      'Name, password policy, email and single sign-on.';
+
+  @override
+  String get manageOpenInBrowser => 'Open in Browser';
+
+  @override
+  String get manageSaved => 'Saved.';
+
+  @override
+  String get manageSave => 'Save';
+
+  @override
+  String get manageDone => 'Done';
+
+  @override
+  String get manageCopy => 'Copy';
+
+  @override
+  String get manageCopied => 'Copied.';
+
+  @override
+  String get manageRemove => 'Remove';
+
+  @override
+  String get manageChange => 'Change';
+
+  @override
+  String get manageAdd => 'Add';
+
+  @override
+  String get manageTurnOn => 'Turn On';
+
+  @override
+  String get manageTurnOff => 'Turn Off';
+
+  @override
+  String get manageNotSet => 'Not set';
+
+  @override
+  String manageLoadFailed(String error) {
+    return 'Couldn\'t load this: $error';
+  }
+
+  @override
+  String get manageTryAgain => 'Try Again';
+
+  @override
+  String get manageNever => 'Never';
+
+  @override
+  String get manageAdminsOnly => 'Only admins can see this.';
+
+  @override
+  String get accountName => 'Name';
+
+  @override
+  String get accountNameTitle => 'Your Name';
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get accountEmailTitle => 'Your Email';
+
+  @override
+  String get accountEmailBody =>
+      'Used to reset a forgotten password and to match you to a single sign-on account.';
+
+  @override
+  String get accountEmailLabel => 'Email Address';
+
+  @override
+  String get accountPassword => 'Password';
+
+  @override
+  String get accountPasswordChange => 'Change Password';
+
+  @override
+  String get accountPasswordBody =>
+      'Changing it signs you out everywhere else.';
+
+  @override
+  String get accountPasswordCurrent => 'Current Password';
+
+  @override
+  String get accountPasswordNew => 'New Password';
+
+  @override
+  String get accountPasswordChanged =>
+      'Password changed. Other devices were signed out.';
+
+  @override
+  String get accountPasswordNone => 'No password. You sign in with a provider.';
+
+  @override
+  String get accountTwoStep => 'Two-Step Verification';
+
+  @override
+  String accountTwoStepOn(int left) {
+    return 'On. $left recovery codes left.';
+  }
+
+  @override
+  String get accountTwoStepOff =>
+      'Off. Ask for a code from an authenticator app when you sign in.';
+
+  @override
+  String get accountTwoStepSetup => 'Set Up Two-Step Verification';
+
+  @override
+  String get accountTwoStepScan =>
+      'Scan this with an authenticator app, or type the key in. Then enter the 6-digit code it shows.';
+
+  @override
+  String get accountTwoStepKey => 'Key';
+
+  @override
+  String get accountTwoStepConfirm => 'Turn On';
+
+  @override
+  String get accountRecoveryTitle => 'Recovery Codes';
+
+  @override
+  String get accountRecoveryBody =>
+      'Keep these somewhere safe. Each works once if you lose your authenticator app. They are shown only now.';
+
+  @override
+  String get accountRecoveryNew => 'New Recovery Codes';
+
+  @override
+  String get accountRecoveryAsk =>
+      'Enter your password to make new codes. The old ones stop working.';
+
+  @override
+  String get accountTurnOffAsk =>
+      'Enter your password to turn off two-step verification.';
+
+  @override
+  String get accountSignIn => 'Sign-In Methods';
+
+  @override
+  String accountSignInLinked(String name) {
+    return '$name';
+  }
+
+  @override
+  String accountSignInAdd(String provider) {
+    return 'Add $provider';
+  }
+
+  @override
+  String accountSignInAdded(String provider) {
+    return '$provider added.';
+  }
+
+  @override
+  String get accountSignInRemoved => 'Removed.';
+
+  @override
+  String accountSignInRemoveTitle(String provider) {
+    return 'Remove $provider?';
+  }
+
+  @override
+  String get accountSignInRemoveBody =>
+      'You won\'t be able to sign in with it any more.';
+
+  @override
+  String evConnect(String from, String pc) {
+    return '$from connected to $pc';
+  }
+
+  @override
+  String evConnectRelay(String from, String pc) {
+    return '$from connected to $pc, through the server';
+  }
+
+  @override
+  String evConnectFailed(String from, String pc, String reason) {
+    return '$from couldn\'t connect to $pc: $reason';
+  }
+
+  @override
+  String evSessionStart(String pc, String viewer) {
+    return '$pc in use by $viewer';
+  }
+
+  @override
+  String evSessionEnd(String viewer, String pc, String time) {
+    return '$viewer stopped using $pc, after $time';
+  }
+
+  @override
+  String evSignIn(String who, String extra) {
+    return '$who signed in$extra';
+  }
+
+  @override
+  String evSignInWith(String sso) {
+    return ' with $sso';
+  }
+
+  @override
+  String get evSignInApp => ' from the app';
+
+  @override
+  String get evSignInRecovery => ' with a recovery code';
+
+  @override
+  String get evSignInNew => ', a new person';
+
+  @override
+  String get evSignInEmail => ', found by email';
+
+  @override
+  String evSignInFailedSso(String sso, String username) {
+    return '$sso sign-in for “$username” wasn\'t let in: nobody here is linked to it';
+  }
+
+  @override
+  String evWrongCode(String username) {
+    return 'Wrong two-step code for “$username”';
+  }
+
+  @override
+  String evWrongPassword(String username) {
+    return 'Wrong password for “$username”';
+  }
+
+  @override
+  String evTwoStepOn(String who) {
+    return '$who turned on two-step verification';
+  }
+
+  @override
+  String evTwoStepOff(String who) {
+    return '$who turned off two-step verification';
+  }
+
+  @override
+  String evTwoStepReset(String who, String person) {
+    return '$who turned off two-step verification for $person';
+  }
+
+  @override
+  String evRecoveryCodes(String who) {
+    return '$who made new recovery codes';
+  }
+
+  @override
+  String evSignOut(String who) {
+    return '$who signed out';
+  }
+
+  @override
+  String evPasswordChanged(String who) {
+    return '$who changed their password';
+  }
+
+  @override
+  String evPasswordReset(String who) {
+    return '$who set a new password with a reset link';
+  }
+
+  @override
+  String evResetLinkMade(String who, String person) {
+    return '$who made a password reset link for $person';
+  }
+
+  @override
+  String evDeviceLeft(String pc) {
+    return '$pc uninstalled Periscope Agent, and left';
+  }
+
+  @override
+  String evDeviceAdded(String pc, String who, String extra) {
+    return '$pc joined, for $who$extra';
+  }
+
+  @override
+  String evInGroup(String group) {
+    return ', in $group';
+  }
+
+  @override
+  String evWithKey(String key) {
+    return ', with the deploy key “$key”';
+  }
+
+  @override
+  String evDeployKeyMade(String who, String name, String extra) {
+    return '$who made the deploy key “$name”$extra';
+  }
+
+  @override
+  String evForGroup(String group) {
+    return ' for $group';
+  }
+
+  @override
+  String evDeployKeyRevoked(String who, String name) {
+    return '$who turned off the deploy key “$name”';
+  }
+
+  @override
+  String evAgentUpdate(String who, String pc) {
+    return '$who told $pc to update its agent';
+  }
+
+  @override
+  String evRejoined(String pc, String who) {
+    return '$pc joined again, for $who';
+  }
+
+  @override
+  String evRemoved(String who, String pc, String extra) {
+    return '$who removed $pc$extra';
+  }
+
+  @override
+  String get evUninstalling => ', uninstalling its agent';
+
+  @override
+  String evChanged(String who, String pc, String what) {
+    return '$who changed $pc: $what';
+  }
+
+  @override
+  String evChgName(String name) {
+    return 'named it “$name”';
+  }
+
+  @override
+  String evChgGroup(String group) {
+    return 'put it in $group';
+  }
+
+  @override
+  String get evChgAsk => 'set it to ask every time';
+
+  @override
+  String get evChgNow => 'set it to connect right away';
+
+  @override
+  String get evChgNotes => 'changed its notes';
+
+  @override
+  String evChgTags(String tags) {
+    return 'tagged it $tags';
+  }
+
+  @override
+  String get evChgNoTags => 'took off its tags';
+
+  @override
+  String get evChgNone => 'no change';
+
+  @override
+  String evSsoAdded(String who, String sso) {
+    return '$who added $sso as a way to sign in';
+  }
+
+  @override
+  String evSsoChanged(String who, String sso) {
+    return '$who changed the $sso sign-in';
+  }
+
+  @override
+  String evSsoRemoved(String who, String sso) {
+    return '$who removed the $sso sign-in';
+  }
+
+  @override
+  String evSsoLinked(String who, String sso) {
+    return '$who added $sso to their sign-ins';
+  }
+
+  @override
+  String evSsoUnlinked(String who) {
+    return '$who took a provider off their sign-ins';
+  }
+
+  @override
+  String evPasswordLoginOff(String who) {
+    return '$who turned off password sign-in';
+  }
+
+  @override
+  String evPasswordLoginOn(String who) {
+    return '$who turned password sign-in back on';
+  }
+
+  @override
+  String evEmailChanged(String who) {
+    return '$who changed the email settings';
+  }
+
+  @override
+  String evEmailTest(String who) {
+    return '$who sent a test email';
+  }
+
+  @override
+  String evResetEmailed(String who) {
+    return '$who asked for a password reset link by email';
+  }
+
+  @override
+  String evWake(String who, String pc, String extra) {
+    return '$who sent a wake-up to $pc$extra';
+  }
+
+  @override
+  String get evWakeRelayed => ', through a computer on its network';
+
+  @override
+  String get evWakeDirect => ', from the server';
+
+  @override
+  String evDiagOn(String who, String pc) {
+    return '$who turned on detailed logging on $pc, for an hour';
+  }
+
+  @override
+  String evDiagOff(String who, String pc) {
+    return '$who turned off detailed logging on $pc';
+  }
+
+  @override
+  String evLogs(String who, String pc) {
+    return '$who fetched the log of $pc';
+  }
+
+  @override
+  String evShared(String who, String pc, String people, String extra) {
+    return '$who shared $pc with $people$extra';
+  }
+
+  @override
+  String evSharedLimited(String people) {
+    return ' ($people with limits)';
+  }
+
+  @override
+  String evUnshared(String who, String pc) {
+    return '$who stopped sharing $pc';
+  }
+
+  @override
+  String evInstallLink(String who, String extra) {
+    return '$who made an install link$extra';
+  }
+
+  @override
+  String evPolicy(String who, String policy) {
+    return '$who set the password policy to $policy';
+  }
+
+  @override
+  String get evPolicyStrong => 'Strong';
+
+  @override
+  String get evPolicyStandard => 'Standard';
+
+  @override
+  String evServerNamed(String who, String name) {
+    return '$who named this server “$name”';
+  }
+
+  @override
+  String evServerUnnamed(String who) {
+    return '$who took this server\'s name off';
+  }
+
+  @override
+  String evHelpLink(String who) {
+    return '$who made a help link';
+  }
+
+  @override
+  String evHelpStarted(String pc, String who, String extra) {
+    return '$pc is ready for $who to help$extra';
+  }
+
+  @override
+  String evHelpSystem(String system) {
+    return ' ($system)';
+  }
+
+  @override
+  String evHelpEnded(String pc, String time) {
+    return 'The help session with $pc ended, after $time';
+  }
+
+  @override
+  String evSetup(String who) {
+    return '$who set up this server';
+  }
+
+  @override
+  String evInviteMade(String who, String role) {
+    return '$who made an invite for $role';
+  }
+
+  @override
+  String evInviteCanceled(String who) {
+    return '$who canceled an invite';
+  }
+
+  @override
+  String evJoined(String who, String role) {
+    return '$who joined, as $role';
+  }
+
+  @override
+  String evPersonRemoved(String who, String person, String extra) {
+    return '$who removed $person$extra';
+  }
+
+  @override
+  String evMovedOne(String who) {
+    return '; their computer is $who\'s now';
+  }
+
+  @override
+  String evMovedMany(int count, String who) {
+    return '; their $count computers are $who\'s now';
+  }
+
+  @override
+  String evRoleChanged(String who, String person, String role) {
+    return '$who made $person $role';
+  }
+
+  @override
+  String evRenamed(String who, String name) {
+    return '$who is $name now';
+  }
+
+  @override
+  String evOther(String who, String kind) {
+    return '$who: $kind';
+  }
+
+  @override
+  String get evSomeone => 'Someone';
+
+  @override
+  String get evAComputer => 'a computer';
+
+  @override
+  String get evRoleAdmin => 'an admin';
+
+  @override
+  String get evRoleMember => 'a member';
+
+  @override
+  String evSeconds(int n) {
+    return '$n s';
+  }
+
+  @override
+  String evMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String evHours(int h) {
+    return '$h h';
+  }
+
+  @override
+  String evHoursMinutes(int h, int m) {
+    return '$h h $m min';
+  }
+
+  @override
+  String get computersSearch => 'Search computers, tags, people';
+
+  @override
+  String get computersNone => 'No computers yet';
+
+  @override
+  String get computersNoneBody =>
+      'Add one with an install link, then run its command on the computer.';
+
+  @override
+  String get computersNoMatch => 'No computers match';
+
+  @override
+  String get computersAdd => 'Add a Computer';
+
+  @override
+  String get computerOnline => 'Online';
+
+  @override
+  String get computerOffline => 'Offline';
+
+  @override
+  String computerInUse(String who) {
+    return 'In use by $who';
+  }
+
+  @override
+  String computerLastSeen(String when) {
+    return 'Last seen $when';
+  }
+
+  @override
+  String get computerHelpSession => 'Help session';
+
+  @override
+  String computerSharedBy(String owner) {
+    return 'Shared with you by $owner';
+  }
+
+  @override
+  String computersSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get computersSelect => 'Select';
+
+  @override
+  String get bulkWake => 'Wake';
+
+  @override
+  String get bulkMove => 'Move';
+
+  @override
+  String get bulkTag => 'Tag';
+
+  @override
+  String get bulkUntag => 'Untag';
+
+  @override
+  String get bulkUpdate => 'Update Agent';
+
+  @override
+  String get bulkRemove => 'Remove';
+
+  @override
+  String get bulkMoveTitle => 'Move to Group';
+
+  @override
+  String get bulkTagTitle => 'Add a Tag';
+
+  @override
+  String get bulkUntagTitle => 'Take Off a Tag';
+
+  @override
+  String bulkRemoveTitle(int count) {
+    return 'Remove $count Computers?';
+  }
+
+  @override
+  String get bulkRemoveBody =>
+      'They leave the server and everyone they\'re shared with.';
+
+  @override
+  String get bulkUninstall => 'Uninstall their agents too';
+
+  @override
+  String bulkResultTitle(int ok, int failed) {
+    return '$ok done, $failed failed';
+  }
+
+  @override
+  String bulkAllDone(int count) {
+    return 'Done for all $count.';
+  }
+
+  @override
+  String get addComputerBody =>
+      'Run the command on the computer, and it joins your list.';
+
+  @override
+  String get addComputerGroup => 'Group';
+
+  @override
+  String get addComputerMake => 'Make Link';
+
+  @override
+  String get addComputerLinux => 'Linux';
+
+  @override
+  String get addComputerWindows => 'Windows (PowerShell)';
+
+  @override
+  String get addComputerLink => 'Link';
+
+  @override
+  String get addComputerWaiting => 'Waiting for it to join…';
+
+  @override
+  String addComputerJoined(String name) {
+    return '$name joined.';
+  }
+
+  @override
+  String get addComputerExpires => 'The link works for 24 hours.';
+
+  @override
+  String get deviceStatus => 'Status';
+
+  @override
+  String get deviceDetails => 'Details';
+
+  @override
+  String get deviceName => 'Name';
+
+  @override
+  String get deviceNameTitle => 'Computer Name';
+
+  @override
+  String get deviceGroup => 'Group';
+
+  @override
+  String get deviceGroupTitle => 'Group';
+
+  @override
+  String get deviceTags => 'Tags';
+
+  @override
+  String get deviceTagsNone => 'No tags';
+
+  @override
+  String get deviceTagAdd => 'Add a Tag';
+
+  @override
+  String get deviceTagHint => 'office, laptop';
+
+  @override
+  String get deviceTagLabel => 'Tag';
+
+  @override
+  String get deviceConnecting => 'Connecting';
+
+  @override
+  String get deviceAccessNow => 'Connect Right Away';
+
+  @override
+  String get deviceAccessAsk => 'Ask Every Time';
+
+  @override
+  String get deviceNotes => 'Notes';
+
+  @override
+  String get deviceNotesEdit => 'Edit Notes';
+
+  @override
+  String get deviceNotesNone =>
+      'Where it is, what it\'s for, what to know before connecting.';
+
+  @override
+  String get deviceSystem => 'System';
+
+  @override
+  String get deviceHardware => 'Hardware';
+
+  @override
+  String get deviceNetworks => 'Networks';
+
+  @override
+  String get deviceKernel => 'Kernel';
+
+  @override
+  String get deviceDesktop => 'Desktop';
+
+  @override
+  String get deviceGraphics => 'Graphics';
+
+  @override
+  String get devicePicture => 'Picture';
+
+  @override
+  String get deviceModel => 'Model';
+
+  @override
+  String get deviceProcessor => 'Processor';
+
+  @override
+  String deviceCores(int count) {
+    return '$count cores';
+  }
+
+  @override
+  String get deviceMemory => 'Memory';
+
+  @override
+  String deviceMemoryUsed(String free, String total) {
+    return '$free free of $total';
+  }
+
+  @override
+  String get deviceDisks => 'Disks';
+
+  @override
+  String get deviceUptime => 'Up for';
+
+  @override
+  String get deviceSignedInUser => 'Signed in';
+
+  @override
+  String get deviceBattery => 'Battery';
+
+  @override
+  String deviceBatteryCharging(String level) {
+    return '$level%, charging';
+  }
+
+  @override
+  String deviceBatteryLevel(String level) {
+    return '$level%';
+  }
+
+  @override
+  String get deviceAddress => 'Connects from';
+
+  @override
+  String get deviceAgent => 'Periscope Agent';
+
+  @override
+  String get deviceAgentVersion => 'Version';
+
+  @override
+  String get deviceAgentBuild => 'Build';
+
+  @override
+  String get agentCurrent => 'Up to date';
+
+  @override
+  String get agentBehind => 'Update available';
+
+  @override
+  String get agentUnknown => 'Not known yet';
+
+  @override
+  String get agentNoBuild => 'No build on this server';
+
+  @override
+  String get deviceUpdateAgent => 'Update Agent';
+
+  @override
+  String get deviceUpdateSent => 'Told to update when nobody\'s connected.';
+
+  @override
+  String get deviceCanFiles => 'Files';
+
+  @override
+  String get deviceCanGamepads => 'Game controllers';
+
+  @override
+  String get deviceCanVirtualDisplay => 'Virtual display';
+
+  @override
+  String get deviceAccess => 'Access';
+
+  @override
+  String get deviceOwner => 'Owner';
+
+  @override
+  String get deviceSharedWith => 'Shared With';
+
+  @override
+  String get deviceNobody => 'Nobody';
+
+  @override
+  String get deviceShare => 'Share';
+
+  @override
+  String shareTitle(String name) {
+    return 'Share $name';
+  }
+
+  @override
+  String get shareBody =>
+      'Choose who can reach it, and what each person may do.';
+
+  @override
+  String get shareNobody =>
+      'There\'s nobody else on this server to share with.';
+
+  @override
+  String get rightControl => 'Control';
+
+  @override
+  String get rightFiles => 'Files';
+
+  @override
+  String get rightClipboard => 'Clipboard';
+
+  @override
+  String get shareViewOnly => 'View only';
+
+  @override
+  String get deviceActions => 'Actions';
+
+  @override
+  String get deviceWake => 'Wake';
+
+  @override
+  String get deviceWakeSent => 'Wake sent.';
+
+  @override
+  String get deviceDiag => 'Detailed Logging';
+
+  @override
+  String get deviceDiagOff => 'Off';
+
+  @override
+  String get deviceDiagOn => 'On for an Hour';
+
+  @override
+  String deviceDiagUntil(String when) {
+    return 'On until $when, then off by itself.';
+  }
+
+  @override
+  String get deviceDiagBody =>
+      'Each second\'s numbers (picture, input, sound, network) in its log, for working out a problem.';
+
+  @override
+  String get deviceLog => 'Get Log';
+
+  @override
+  String get deviceLogBody => 'Its log from the last day, as a file.';
+
+  @override
+  String get deviceLogOffline => 'It can be fetched when it\'s online.';
+
+  @override
+  String deviceLogSaved(String name) {
+    return 'Saved as $name.';
+  }
+
+  @override
+  String get deviceLogFileType => 'Log';
+
+  @override
+  String get deviceRemove => 'Remove Computer';
+
+  @override
+  String deviceRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get deviceRemoveBody =>
+      'It leaves the server and everyone it\'s shared with.';
+
+  @override
+  String get deviceRemoveUninstall => 'Uninstall its agent too';
+
+  @override
+  String get deviceHistory => 'History';
+
+  @override
+  String get deviceHistoryEmpty =>
+      'Nothing yet: connections, updates and changes show here.';
+
+  @override
+  String deviceShowAll(int count) {
+    return 'Show All ($count)';
+  }
+
+  @override
+  String get peopleInvite => 'Invite Someone';
+
+  @override
+  String get peopleInvites => 'Invites';
+
+  @override
+  String get peopleInviteBody =>
+      'They open the link, choose a name and a password, and join. It works for 7 days.';
+
+  @override
+  String get peopleRole => 'Role';
+
+  @override
+  String get peopleRoleAdmin => 'Admin';
+
+  @override
+  String get peopleRoleMember => 'Member';
+
+  @override
+  String get peopleRoleAdminBody => 'Manages people, computers and settings.';
+
+  @override
+  String get peopleRoleMemberBody =>
+      'Their own computers, and what\'s shared with them.';
+
+  @override
+  String get peopleInviteEmail => 'Email (optional)';
+
+  @override
+  String get peopleInviteEmailHint =>
+      'Emails them the link if the server can send email';
+
+  @override
+  String get peopleInviteMake => 'Make Invite';
+
+  @override
+  String get peopleInviteEmailed => 'The link was emailed too.';
+
+  @override
+  String get peopleInviteLink => 'Invite Link';
+
+  @override
+  String peopleInviteFor(String role) {
+    return 'Invite for $role';
+  }
+
+  @override
+  String peopleInviteExpires(String by, String when) {
+    return 'By $by. Expires $when.';
+  }
+
+  @override
+  String get peopleInviteCancel => 'Cancel Invite';
+
+  @override
+  String get peopleYou => 'You';
+
+  @override
+  String peopleComputers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count computers',
+      one: '1 computer',
+      zero: 'No computers',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String peopleLastActive(String when) {
+    return 'Last active $when';
+  }
+
+  @override
+  String get peopleTwoStep => 'Two-step on';
+
+  @override
+  String get peopleMakeAdmin => 'Make Admin';
+
+  @override
+  String get peopleMakeMember => 'Make Member';
+
+  @override
+  String get peopleRoleChanged => 'Role changed.';
+
+  @override
+  String get peopleResetLink => 'Make Reset Link';
+
+  @override
+  String get peopleResetTitle => 'Password Reset Link';
+
+  @override
+  String peopleResetBody(String name) {
+    return 'Give $name this link to set a new password. It works for 24 hours, and replaces any older one.';
+  }
+
+  @override
+  String get peopleResetEmailed => 'It was also emailed to them.';
+
+  @override
+  String get peopleTwoStepOff => 'Turn Off Two-Step';
+
+  @override
+  String peopleTwoStepOffTitle(String name) {
+    return 'Turn off two-step for $name?';
+  }
+
+  @override
+  String get peopleTwoStepOffBody =>
+      'They sign in with just their password until they set it up again. Use this when they\'ve lost their authenticator app and recovery codes.';
+
+  @override
+  String get peopleTwoStepTurnedOff => 'Two-step verification turned off.';
+
+  @override
+  String get peopleRemove => 'Remove Person';
+
+  @override
+  String peopleRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get peopleRemoveBody =>
+      'They\'re signed out and deleted. Their computers become yours.';
+
+  @override
+  String peopleRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Removed. $count computers are yours now.',
+      one: 'Removed. 1 computer is yours now.',
+      zero: 'Removed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get peopleInviteCanceled => 'Invite canceled.';
+
+  @override
+  String get deployBuilds => 'Agent Builds';
+
+  @override
+  String get deployBuildsBody =>
+      'What the server hands to computers that join or update.';
+
+  @override
+  String get deployNoBuild => 'No build on this server';
+
+  @override
+  String deployBuildInfo(String size, String when) {
+    return '$size, built $when';
+  }
+
+  @override
+  String get deployUpdates => 'Agent Updates';
+
+  @override
+  String get deployUpdateAll => 'Update All That Are Behind';
+
+  @override
+  String get deployUpdateNone => 'Every computer is up to date.';
+
+  @override
+  String deployUpdateSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count computers told to update when nobody\'s connected.',
+      one: '1 computer told to update when nobody\'s connected.',
+      zero: 'Nothing to update.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deployComputerInfo(String label, String version) {
+    return '$label, version $version';
+  }
+
+  @override
+  String get deployKeys => 'Deploy Keys';
+
+  @override
+  String get deployKeysBody =>
+      'A key lets a script add computers without a person at each one.';
+
+  @override
+  String get deployKeyNew => 'New Key';
+
+  @override
+  String get deployKeyName => 'Name';
+
+  @override
+  String get deployKeyGroup => 'Group';
+
+  @override
+  String get deployKeyMaxUses => 'Uses (blank for no limit)';
+
+  @override
+  String get deployKeyDays => 'Days it works (blank for no end)';
+
+  @override
+  String get deployKeyMake => 'Make Key';
+
+  @override
+  String get deployKeyReady => 'Deploy Key';
+
+  @override
+  String get deployKeyCommand => 'Command';
+
+  @override
+  String deployKeyUsesOf(int uses, int max) {
+    return '$uses of $max uses';
+  }
+
+  @override
+  String deployKeyUses(int uses) {
+    return '$uses uses';
+  }
+
+  @override
+  String deployKeyExpires(String when) {
+    return 'Expires $when';
+  }
+
+  @override
+  String get deployKeyOff => 'Turned off';
+
+  @override
+  String get deployKeyCopyCommand => 'Copy Command';
+
+  @override
+  String get deployKeyRevoke => 'Turn Off';
+
+  @override
+  String deployKeyRevokeTitle(String name) {
+    return 'Turn off $name?';
+  }
+
+  @override
+  String get deployKeyRevokeBody =>
+      'It stops working. Computers already added stay.';
+
+  @override
+  String get deployKeysNone => 'No keys yet.';
+
+  @override
+  String get activityTitle => 'Activity';
+
+  @override
+  String get activitySearch => 'Search names, computers, addresses';
+
+  @override
+  String get activityAll => 'All';
+
+  @override
+  String get activityConnections => 'Connections';
+
+  @override
+  String get activitySignIns => 'Sign-Ins';
+
+  @override
+  String get activityComputers => 'Computers';
+
+  @override
+  String get activityPeople => 'People';
+
+  @override
+  String get activityNone => 'Nothing here yet.';
+
+  @override
+  String get activityMore => 'Load More';
+
+  @override
+  String activityFrom(String ip) {
+    return 'from $ip';
+  }
+
+  @override
+  String get adminServerName => 'Server Name';
+
+  @override
+  String get adminServerNameBody =>
+      'Shown on the sign-in page and at the top of the list.';
+
+  @override
+  String get adminServerNameLabel => 'Name';
+
+  @override
+  String get adminPolicy => 'Password Policy';
+
+  @override
+  String get adminPolicyStandard => 'Standard';
+
+  @override
+  String get adminPolicyStrong => 'Strong';
+
+  @override
+  String get adminPolicyBody =>
+      'Standard asks for 10 characters. Strong also turns away guessable passwords and ones built from a person\'s name.';
+
+  @override
+  String get adminAbout => 'This Server';
+
+  @override
+  String get adminAboutVersion => 'Version';
+
+  @override
+  String get adminAboutAddress => 'Address';
+
+  @override
+  String get adminAboutRelay => 'Relay';
+
+  @override
+  String adminAboutRelayOnly(int port) {
+    return 'Relay only, port $port';
+  }
+
+  @override
+  String adminAboutRelayAt(String address, int port) {
+    return '$address, port $port';
+  }
+
+  @override
+  String get adminAboutRelayOff => 'Off';
+
+  @override
+  String get adminAboutPeople => 'People';
+
+  @override
+  String get adminAboutComputers => 'Computers';
+
+  @override
+  String get adminEmail => 'Email';
+
+  @override
+  String get adminEmailBody =>
+      'Lets people reset a forgotten password themselves, and emails invites.';
+
+  @override
+  String get adminEmailLocked =>
+      'Set by the server\'s environment (PERISCOPE_SMTP_...), so it can\'t be changed here.';
+
+  @override
+  String get adminEmailHost => 'SMTP Server';
+
+  @override
+  String get adminEmailPort => 'Port';
+
+  @override
+  String get adminEmailSecure => 'Use TLS from the start (port 465)';
+
+  @override
+  String get adminEmailUser => 'Username';
+
+  @override
+  String get adminEmailPass => 'Password';
+
+  @override
+  String get adminEmailPassChange => 'Change';
+
+  @override
+  String get adminEmailFrom => 'From Address';
+
+  @override
+  String get adminEmailFromHint => 'Periscope <noreply@example.com>';
+
+  @override
+  String get adminEmailTest => 'Send Test';
+
+  @override
+  String get adminEmailTestTo => 'Send the test to';
+
+  @override
+  String get adminEmailTestSent => 'Test sent.';
+
+  @override
+  String get adminEmailSaved => 'Email settings saved.';
+
+  @override
+  String adminEmailOn(String from) {
+    return 'On, sending from $from';
+  }
+
+  @override
+  String get adminEmailOff => 'Not set up';
+
+  @override
+  String get adminEmailEdit => 'Edit';
+
+  @override
+  String get adminSso => 'Single Sign-On';
+
+  @override
+  String adminSsoBody(String redirect) {
+    return 'Let people sign in with an account they already have. Register $redirect with the provider.';
+  }
+
+  @override
+  String get adminSsoNone => 'No providers yet.';
+
+  @override
+  String get adminSsoAdd => 'Add Provider';
+
+  @override
+  String get adminSsoEdit => 'Edit Provider';
+
+  @override
+  String get adminSsoName => 'Name (on the button)';
+
+  @override
+  String get adminSsoIssuer => 'Issuer address';
+
+  @override
+  String get adminSsoClientId => 'Client ID';
+
+  @override
+  String get adminSsoClientSecret => 'Client secret';
+
+  @override
+  String get adminSsoSecretKeep => 'Leave blank to keep the saved secret';
+
+  @override
+  String get adminSsoScopes => 'Scopes';
+
+  @override
+  String get adminSsoLinkByEmail => 'Link people by verified email';
+
+  @override
+  String get adminSsoAutoRegister => 'Add new people';
+
+  @override
+  String get adminSsoAdminClaim => 'Admin claim';
+
+  @override
+  String get adminSsoAdminValue => 'Admin value';
+
+  @override
+  String get adminSsoAdminHint =>
+      'Make people admins when this claim has this value (promotions only). Both or neither.';
+
+  @override
+  String get adminSsoEnabled => 'On';
+
+  @override
+  String get adminSsoLocked => 'Set by the environment';
+
+  @override
+  String get adminSsoSaved => 'Provider saved.';
+
+  @override
+  String adminSsoRemoveTitle(String name) {
+    return 'Remove $name?';
+  }
+
+  @override
+  String get adminSsoRemoveBody =>
+      'People who sign in with it can\'t any more. Their accounts stay.';
+
+  @override
+  String get adminSsoRemoved => 'Provider removed.';
+
+  @override
+  String get adminSsoChecking => 'Checking the provider…';
+
+  @override
+  String get adminPasswordLogin => 'Password Sign-In';
+
+  @override
+  String get adminPasswordLoginBody =>
+      'Turn it off to make a provider the only way in. An admin has to have signed in by a provider first.';
+
+  @override
+  String get adminPasswordLoginLocked =>
+      'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).';
 }

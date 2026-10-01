@@ -80,19 +80,25 @@ void main() {
     test('falls back to the size without a published checksum', () async {
       final file = File('${dir.path}/periscope-1.0.0.apk')
         ..writeAsBytesSync(bytes);
-      expect(await fileMatchesAsset(file, apk(bytes, withDigest: false)),
-          isTrue);
-      expect(await fileMatchesAsset(File('${dir.path}/none.apk'), apk(bytes)),
-          isFalse);
+      expect(
+        await fileMatchesAsset(file, apk(bytes, withDigest: false)),
+        isTrue,
+      );
+      expect(
+        await fileMatchesAsset(File('${dir.path}/none.apk'), apk(bytes)),
+        isFalse,
+      );
     });
   });
 
   group('cleanup at launch', () {
     final now = DateTime(2026, 9, 28);
-    bool spent(String name, {int ageDays = 0}) => stagedApkIsSpent(name,
-        currentVersion: '1.0.0-dev04',
-        modified: now.subtract(Duration(days: ageDays)),
-        now: now);
+    bool spent(String name, {int ageDays = 0}) => stagedApkIsSpent(
+      name,
+      currentVersion: '1.0.0-dev04',
+      modified: now.subtract(Duration(days: ageDays)),
+      now: now,
+    );
 
     test('keeps a newer download that was never installed', () {
       expect(spent('periscope-1.0.0-dev05.apk'), isFalse);

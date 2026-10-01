@@ -330,7 +330,33 @@ address, and whether it's on.
 **Settings > Periscope Server > Sign In** in the Periscope app, with the
 server's address, your username and password (and your two-step code, if
 it's on). The server's computers then appear in the host list in a
-section of their own, named after the server.
+section of their own, named after the server. If the server has single
+sign-on, its providers are buttons in the same dialog; **Forgot password?**
+appears when the server can send email.
+
+### Managing the server from the app
+
+Once signed in, **Settings > Periscope Server > Manage Server** is the
+server's web console in the app (Android, Linux and Windows), with what your
+role can do on the web:
+
+- **Everyone:** **Account** (name, email, password, two-step verification with
+  its QR code and recovery codes, and the single sign-on accounts you can
+  sign in with, added through the browser) and **Computers** (search, add a
+  computer with an install link, and open one to rename it, change its group,
+  tags, notes and whether it asks first, share it with Control, Files and
+  Clipboard rights, wake it, turn on detailed logging, save its log, see its
+  history and remove it; long-press to select several and Wake, Move, Tag,
+  Untag, Update Agent or Remove them together).
+- **Admins also:** **People** (invite, with an email if the server can send
+  one, make admin or member, reset a password, turn off someone's two-step,
+  remove), **Deploy** (agent builds, which computers are behind, update them,
+  deploy keys), **Activity** (the same entries and wording as the web page,
+  searchable and filtered) and **Server Settings** (name, password policy,
+  email with a test, single sign-on providers, password sign-in on or off).
+
+The app asks the server as you, so it can never do more than the web page
+would let you.
 
 ## Backups and updates
 

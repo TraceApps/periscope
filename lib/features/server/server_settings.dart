@@ -9,6 +9,7 @@ import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
+import 'manage/manage_screen.dart';
 import 'periscope_server.dart';
 import 'sso_flow.dart';
 
@@ -107,6 +108,12 @@ class _SignedIn extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: () => unawaited(server.refresh()),
           ),
+        ),
+        SettingsLink(
+          icon: Icons.tune_rounded,
+          title: l.manageTitle,
+          subtitle: l.manageSummary(server.title),
+          onTap: () => unawaited(ManageServerScreen.open(context)),
         ),
         SettingsLink(
           icon: Icons.support_agent_rounded,

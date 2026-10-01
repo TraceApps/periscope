@@ -1,0 +1,339 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/theme/tokens.dart';
+import '../../../core/widgets/password_field.dart';
+import '../../../l10n/l10n.dart';
+import '../periscope_server.dart';
+
+/// Runs [action] and says what happened: [done] as a note when it worked, the
+/// server's own sentence when it didn't. True when it worked.
+Future<bool> attempt(
+  BuildContext context,
+  Future<void> Function() action, {
+  String? done,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    await action();
+    if (done != null) {
+      messenger?.showSnackBar(SnackBar(content: Text(done)));
+    }
+    return true;
+  } on ServerException catch (e) {
+    messenger?.showSnackBar(SnackBar(content: Text(e.message)));
+    return false;
+  }
+}
+
+/// A short question with one text field; the answer, or null if canceled.
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  required String label,
+  String initial = '',
+  String? body,
+  String? confirm,
+  int? maxLength,
+  int maxLines = 1,
+  bool allowEmpty = false,
+  TextInputType? keyboard,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _AskText(
+    title: title,
+    label: label,
+    initial: initial,
+    body: body,
+    confirm: confirm,
+    maxLength: maxLength,
+    maxLines: maxLines,
+    allowEmpty: allowEmpty,
+    keyboard: keyboard,
+  ),
+);
+
+class _AskText extends StatefulWidget {
+  const _AskText({
+    required this.title,
+    required this.label,
+    required this.initial,
+    required this.body,
+    required this.confirm,
+    required this.maxLength,
+    required this.maxLines,
+    required this.allowEmpty,
+    required this.keyboard,
+  });
+  final String title;
+  final String label;
+  final String initial;
+  final String? body;
+  final String? confirm;
+  final int? maxLength;
+  final int maxLines;
+  final bool allowEmpty;
+  final TextInputType? keyboard;
+
+  @override
+  State<_AskText> createState() => _AskTextState();
+}
+
+class _AskTextState extends State<_AskText> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  bool get _ok => widget.allowEmpty || _text.text.trim().isNotEmpty;
+
+  void _submit() {
+    if (_ok) Navigator.of(context).pop(_text.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (widget.body != null) ...<Widget>[
+              Text(widget.body!),
+              const SizedBox(height: Tk.s4),
+            ],
+            TextField(
+              controller: _text,
+              autofocus: true,
+              autocorrect: false,
+              maxLength: widget.maxLength,
+              maxLines: widget.maxLines,
+              keyboardType: widget.keyboard,
+              decoration: InputDecoration(labelText: widget.label),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: widget.maxLines == 1 ? (_) => _submit() : null,
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _ok ? _submit : null,
+          child: Text(widget.confirm ?? l.manageSave),
+        ),
+      ],
+    );
+  }
+}
+
+/// A password asked for before something sensitive; null if canceled.
+Future<String?> askPassword(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String confirm,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _AskPassword(title: title, body: body, confirm: confirm),
+);
+
+class _AskPassword extends StatefulWidget {
+  const _AskPassword({
+    required this.title,
+    required this.body,
+    required this.confirm,
+  });
+  final String title;
+  final String body;
+  final String confirm;
+
+  @override
+  State<_AskPassword> createState() => _AskPasswordState();
+}
+
+class _AskPasswordState extends State<_AskPassword> {
+  final TextEditingController _password = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _password.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(widget.body),
+            const SizedBox(height: Tk.s4),
+            PasswordField(
+              controller: _password,
+              autofocus: true,
+              onSubmitted: (v) {
+                if (v.isNotEmpty) Navigator.of(context).pop(v);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _password.text.isEmpty
+              ? null
+              : () => Navigator.of(context).pop(_password.text),
+          child: Text(widget.confirm),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks before doing something that can't be undone; true to go ahead.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+  bool danger = true,
+}) async {
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(ctx.l10n.commonCancel),
+        ),
+        FilledButton(
+          style: danger
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError,
+                )
+              : null,
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return go ?? false;
+}
+
+/// Puts [text] on the clipboard and says so.
+Future<void> copyText(BuildContext context, String text) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.manageCopied)));
+  }
+}
+
+/// A moment the server reported (Unix seconds), for a person.
+String whenText(BuildContext context, int? unix) {
+  if (unix == null || unix == 0) return context.l10n.manageNever;
+  final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+  final locale = Localizations.localeOf(context).toString();
+  return '${DateFormat.yMMMd(locale).format(at)} ${DateFormat.jm(locale).format(at)}';
+}
+
+/// A list's state while it loads: a spinner, or the reason it didn't with a
+/// way to try again.
+class LoadState extends StatelessWidget {
+  const LoadState({required this.error, required this.onRetry, super.key});
+  final String? error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    if (error == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Tk.s5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l.manageLoadFailed(error!),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            const SizedBox(height: Tk.s3),
+            OutlinedButton(onPressed: onRetry, child: Text(l.manageTryAgain)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Loads something from the server for a screen and keeps it, with the
+/// reason it failed; [reload] asks again.
+mixin ServerLoader<T extends StatefulWidget, V> on State<T> {
+  V? data;
+  String? loadError;
+
+  Future<V> fetch();
+
+  Future<void> reload() async {
+    try {
+      final got = await fetch();
+      if (mounted) {
+        setState(() {
+          data = got;
+          loadError = null;
+        });
+      }
+    } on ServerException catch (e) {
+      if (mounted) setState(() => loadError = e.message);
+    }
+  }
+
+  bool _started = false;
+
+  // The first load needs the app's scope, which isn't readable in initState.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    unawaited(reload());
+  }
+}
