@@ -68,10 +68,12 @@ struct Provider {
     admin_claim: String,
     admin_value: String,
     enabled: bool,
+    /// Described by the environment, so Settings only shows it.
+    from_env: bool,
 }
 
 const COLS: &str =
-    "id, name, issuer, client_id, client_secret, scopes, link_by_email, auto_register, admin_claim, admin_value, enabled";
+    "id, name, issuer, client_id, client_secret, scopes, link_by_email, auto_register, admin_claim, admin_value, enabled, from_env";
 
 fn read(r: &Row) -> rusqlite::Result<Provider> {
     Ok(Provider {
@@ -86,6 +88,7 @@ fn read(r: &Row) -> rusqlite::Result<Provider> {
         admin_claim: r.get(8)?,
         admin_value: r.get(9)?,
         enabled: r.get(10)?,
+        from_env: r.get(11)?,
     })
 }
 
@@ -147,20 +150,109 @@ fn admin_only(user: &User) -> ApiResult<()> {
     }
 }
 
-/// Whether passwords may be used to sign in: on unless an admin turned
-/// them off, or PERISCOPE_PASSWORD_LOGIN says on.
-pub fn password_login(app: &App) -> bool {
-    if std::env::var("PERISCOPE_PASSWORD_LOGIN").is_ok_and(|v| v.eq_ignore_ascii_case("on")) {
-        return true;
+/// What PERISCOPE_PASSWORD_LOGIN says: Some(true) for on, Some(false) for
+/// off, None when it doesn't.
+fn password_env() -> Option<bool> {
+    match std::env::var("PERISCOPE_PASSWORD_LOGIN").ok()?.trim().to_lowercase().as_str() {
+        "on" | "true" | "1" | "yes" => Some(true),
+        "off" | "false" | "0" | "no" => Some(false),
+        _ => None,
     }
-    app.db
-        .lock()
-        .unwrap()
-        .query_row("SELECT value FROM settings WHERE key = 'password_login'", [], |r| r.get::<_, String>(0))
+}
+
+/// Whether passwords may be used to sign in: on unless an admin turned
+/// them off, or PERISCOPE_PASSWORD_LOGIN says. The environment wins, but
+/// "off" only counts once an admin has linked a provider to sign in by: it
+/// can't lock everyone out.
+pub fn password_login(app: &App) -> bool {
+    let db = app.db.lock().unwrap();
+    let providers: i64 = db
+        .query_row("SELECT COUNT(*) FROM oidc_providers WHERE enabled = 1", [], |r| r.get(0))
+        .unwrap_or(0);
+    // An admin who can get in by a provider: without one, turning
+    // passwords off would lock everyone out.
+    let admin_linked: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM oidc_links l JOIN users u ON u.id = l.user_id JOIN oidc_providers p ON p.id = l.provider_id
+             WHERE u.role = 'admin' AND p.enabled = 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    match password_env() {
+        Some(true) => return true,
+        Some(false) => return providers == 0 || admin_linked == 0,
+        None => {}
+    }
+    db.query_row("SELECT value FROM settings WHERE key = 'password_login'", [], |r| r.get::<_, String>(0))
         .optional()
         .ok()
         .flatten()
         .is_none_or(|v| v != "off")
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+}
+
+fn env_flag(name: &str, default: bool) -> bool {
+    match env(name).map(|v| v.to_lowercase()).as_deref() {
+        Some("1" | "true" | "yes" | "on") => true,
+        Some("0" | "false" | "no" | "off") => false,
+        _ => default,
+    }
+}
+
+/// The provider the environment describes: PERISCOPE_OIDC_ISSUER,
+/// _CLIENT_ID and _CLIENT_SECRET (or _CLIENT_SECRET_FILE, for a Docker
+/// secret) are all it needs; _NAME, _SCOPES, _LINK_BY_EMAIL (on),
+/// _AUTO_REGISTER (off), _ADMIN_CLAIM and _ADMIN_VALUE are optional.
+fn env_provider() -> Option<Provider> {
+    let secret = env("PERISCOPE_OIDC_CLIENT_SECRET").or_else(|| {
+        env("PERISCOPE_OIDC_CLIENT_SECRET_FILE").and_then(|f| std::fs::read_to_string(f).ok()).map(|s| s.trim().to_owned())
+    })?;
+    Some(Provider {
+        id: 0,
+        name: env("PERISCOPE_OIDC_NAME").unwrap_or_else(|| "Single Sign-On".to_owned()).chars().take(40).collect(),
+        issuer: env("PERISCOPE_OIDC_ISSUER")?.trim_end_matches('/').to_owned(),
+        client_id: env("PERISCOPE_OIDC_CLIENT_ID")?,
+        client_secret: secret,
+        scopes: env("PERISCOPE_OIDC_SCOPES").unwrap_or_else(default_scopes),
+        link_by_email: env_flag("PERISCOPE_OIDC_LINK_BY_EMAIL", true),
+        auto_register: env_flag("PERISCOPE_OIDC_AUTO_REGISTER", false),
+        admin_claim: env("PERISCOPE_OIDC_ADMIN_CLAIM").unwrap_or_default(),
+        admin_value: env("PERISCOPE_OIDC_ADMIN_VALUE").unwrap_or_default(),
+        enabled: true,
+        from_env: true,
+    })
+}
+
+/// On every start: the environment's provider is written as it describes
+/// (people already linked to it stay linked). With the variables gone, it
+/// stays as an ordinary provider an admin can change.
+pub fn seed_from_env(db: &rusqlite::Connection) {
+    let Some(p) = env_provider() else {
+        let _ = db.execute("UPDATE oidc_providers SET from_env = 0 WHERE from_env = 1", []);
+        return;
+    };
+    let existing: Option<i64> =
+        db.query_row("SELECT id FROM oidc_providers WHERE from_env = 1", [], |r| r.get(0)).optional().ok().flatten();
+    let done = match existing {
+        Some(id) => db.execute(
+            "UPDATE oidc_providers SET name = ?1, issuer = ?2, client_id = ?3, client_secret = ?4, scopes = ?5, link_by_email = ?6,
+                 auto_register = ?7, admin_claim = ?8, admin_value = ?9, enabled = 1 WHERE id = ?10",
+            params![p.name, p.issuer, p.client_id, p.client_secret, p.scopes, p.link_by_email, p.auto_register, p.admin_claim, p.admin_value, id],
+        ),
+        None => db.execute(
+            "INSERT INTO oidc_providers (name, issuer, client_id, client_secret, scopes, link_by_email, auto_register, admin_claim, admin_value, enabled, from_env, created)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, 1, ?10)",
+            params![p.name, p.issuer, p.client_id, p.client_secret, p.scopes, p.link_by_email, p.auto_register, p.admin_claim, p.admin_value, now()],
+        ),
+    };
+    match done {
+        Ok(_) => println!("Single sign-on: {} ({}), from the environment", p.name, p.issuer),
+        Err(e) => eprintln!("Single sign-on from the environment didn't save: {e}"),
+    }
 }
 
 /// What the sign-in page needs, before anyone is signed in: the buttons,
@@ -508,8 +600,16 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
             return Ok((*id, name.clone(), "email"));
         }
     }
-    // 3. A new person, if this provider is let add them.
+    // 3. A new person, if this provider is let add them: never the first
+    // account, which is the admin's, made at setup with the code in the log
+    // (or whoever the provider's door was open to would own the server).
     if p.auto_register {
+        let admins: i64 = db
+            .query_row("SELECT COUNT(*) FROM users WHERE role = 'admin'", [], |r| r.get(0))
+            .map_err(sql_err)?;
+        if admins == 0 {
+            return Err("This server isn't set up yet. Open it, and finish setup with the code in its log, before anyone signs in by a provider.".to_owned());
+        }
         let name = who
             .name
             .clone()
@@ -589,6 +689,7 @@ fn shown(p: &Provider) -> Value {
         "admin_claim": p.admin_claim,
         "admin_value": p.admin_value,
         "enabled": p.enabled,
+        "locked": p.from_env,
     })
 }
 
@@ -608,6 +709,8 @@ pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -
         // What each provider is told to send people back to.
         "redirect_url": redirect_url(&app, &headers),
         "password_login": password_login(&app),
+        // The environment says, so the switch only shows it.
+        "password_login_locked": password_env().is_some(),
     })))
 }
 
@@ -670,6 +773,7 @@ async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64
         admin_claim: e.admin_claim.trim().to_owned(),
         admin_value: e.admin_value.trim().to_owned(),
         enabled: e.enabled,
+        from_env: false,
     };
     // It answers, and says what it should.
     let redirect = redirect_url(app, headers);
@@ -719,6 +823,9 @@ pub async fn edit(
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
     let current = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    if current.from_env {
+        return Err(locked_error());
+    }
     let secret = if e.client_secret.trim().is_empty() { current.client_secret.clone() } else { e.client_secret.trim().to_owned() };
     let p = checked(&app, &headers, &e, &secret, id).await?;
     let db = app.db.lock().unwrap();
@@ -741,11 +848,22 @@ pub async fn remove(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
-    let name = load(&app, id).map(|p| p.name).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    let found = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    if found.from_env {
+        return Err(locked_error());
+    }
+    let name = found.name;
     app.db.lock().unwrap().execute("DELETE FROM oidc_providers WHERE id = ?1", params![id])?;
     keep_a_way_in(&app);
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "sso_provider_removed", None, json!({ "sso": name }), &ip);
     Ok(Json(json!({ "ok": true })))
+}
+
+fn locked_error() -> ApiError {
+    ApiError::new(
+        StatusCode::CONFLICT,
+        "The server's environment sets this provider (PERISCOPE_OIDC_...), so it can't be changed here. Remove those variables to manage it here instead.",
+    )
 }
 
 /// With no provider left to sign in by, passwords are back on.
@@ -769,6 +887,9 @@ pub async fn set_password_login(
     Json(b): Json<PasswordLogin>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
+    if password_env().is_some() {
+        return Err(ApiError::new(StatusCode::CONFLICT, "The server's environment sets this (PERISCOPE_PASSWORD_LOGIN), so it can't be changed here."));
+    }
     let db = app.db.lock().unwrap();
     if !b.on {
         let linked: i64 = db.query_row(

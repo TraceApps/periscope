@@ -53,6 +53,32 @@ PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
 The step-by-step guide, with the tunnel, the router and every setting, is
 [Running Periscope Server](https://github.com/thebigjoe1/periscope/blob/dev/rust/crates/periscope-server/DEPLOY.md).
 
+## Settings from the environment
+
+Everything here is optional except the first two, and works from a `.env`
+beside the compose file (`rust/crates/periscope-server/.env.example` has
+them all). Anything set in the environment wins over the web page's
+Settings, which then shows it locked; take the variable away and the
+setting is yours to change again.
+
+| Variable | What it does |
+|---|---|
+| `PERISCOPE_PUBLIC_URL` | The address people open. |
+| `PERISCOPE_RELAY_ADDRESS` | The relay's address and UDP port from outside, or `off`. |
+| `PERISCOPE_PORT`, `PERISCOPE_DATA`, `PERISCOPE_AGENTS` | The port (28740), the data folder, and the folder of agent builds. |
+| `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. |
+| `PERISCOPE_OIDC_ISSUER` `_CLIENT_ID` `_CLIENT_SECRET` | A [single sign-on](#single-sign-on) provider (all three make it). `_CLIENT_SECRET_FILE` reads the secret from a file. |
+| `PERISCOPE_OIDC_NAME` | What its button says (default Single Sign-On). |
+| `PERISCOPE_OIDC_SCOPES` | Default `openid profile email`. |
+| `PERISCOPE_OIDC_LINK_BY_EMAIL` | On by default: a verified email that's one person's signs them in. |
+| `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
+| `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
+| `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
+
+A provider set this way is written to the database on each start, shown
+read-only in Settings (Set by the environment), and keeps the people linked
+to it. Without the variables it's an ordinary provider you can change.
+
 ## Setting it up
 
 On its first start, the server writes a setup code to its log:
@@ -128,8 +154,8 @@ tells nobody who has an account. The link works once, for an hour, and
 signs the person out everywhere else when it's used. Someone who signs in
 only by a provider has no password to reset and gets nothing.
 
-To set it from the environment instead (a Docker compose file, say), use
-`PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
+To set it from the environment instead (see [the table above](#settings-from-the-environment)),
+use `PERISCOPE_SMTP_HOST`, `_PORT`, `_SECURE` (on for port 465), `_USER`,
 `_PASS` (or `_PASS_FILE`, for a Docker secret) and `_FROM`. Settings then
 shows them locked. A local relay such as Mailpit works with no TLS and no
 login, for trying it out.
@@ -165,7 +191,10 @@ provider's to ask for. Once an admin has signed in by a provider, **Turn
 off password sign-in** makes the provider the only way in. If the provider
 is ever the thing that's broken, start the server with
 `PERISCOPE_PASSWORD_LOGIN=on` to bring passwords back, or open the sign-in
-page as `/?password=1` to show its form. Client secrets are kept in the
+page as `/?password=1` to show its form. (From the environment,
+`PERISCOPE_PASSWORD_LOGIN=off` waits until an admin has signed in by the
+provider, so it can't lock everyone out.) A provider can also come from the
+environment: see [the table above](#settings-from-the-environment). Client secrets are kept in the
 server's database (as the computers' secrets are) and never sent back out.
 
 ## Adding computers

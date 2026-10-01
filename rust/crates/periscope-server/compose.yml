@@ -26,6 +26,29 @@ services:
       # UDP port forwarded to this machine, e.g. yourname.asuscomm.com:28740;
       # or off, until a port is forwarded
       PERISCOPE_RELAY_ADDRESS: ${PERISCOPE_RELAY_ADDRESS}
+
+      # Optional: email, for password resets and emailed invites. Anything
+      # set here shows locked in Settings. Leave them out of .env to set
+      # email there instead.
+      PERISCOPE_SMTP_HOST: ${PERISCOPE_SMTP_HOST:-}
+      PERISCOPE_SMTP_PORT: ${PERISCOPE_SMTP_PORT:-}
+      PERISCOPE_SMTP_SECURE: ${PERISCOPE_SMTP_SECURE:-}
+      PERISCOPE_SMTP_USER: ${PERISCOPE_SMTP_USER:-}
+      PERISCOPE_SMTP_PASS: ${PERISCOPE_SMTP_PASS:-}
+      PERISCOPE_SMTP_FROM: ${PERISCOPE_SMTP_FROM:-}
+
+      # Optional: single sign-on (OpenID Connect), one provider. Register
+      # https://<your address>/auth/oidc/callback with it.
+      PERISCOPE_OIDC_NAME: ${PERISCOPE_OIDC_NAME:-}
+      PERISCOPE_OIDC_ISSUER: ${PERISCOPE_OIDC_ISSUER:-}
+      PERISCOPE_OIDC_CLIENT_ID: ${PERISCOPE_OIDC_CLIENT_ID:-}
+      PERISCOPE_OIDC_CLIENT_SECRET: ${PERISCOPE_OIDC_CLIENT_SECRET:-}
+      PERISCOPE_OIDC_AUTO_REGISTER: ${PERISCOPE_OIDC_AUTO_REGISTER:-}
+      PERISCOPE_OIDC_LINK_BY_EMAIL: ${PERISCOPE_OIDC_LINK_BY_EMAIL:-}
+      PERISCOPE_OIDC_ADMIN_CLAIM: ${PERISCOPE_OIDC_ADMIN_CLAIM:-}
+      PERISCOPE_OIDC_ADMIN_VALUE: ${PERISCOPE_OIDC_ADMIN_VALUE:-}
+      # on, or off once an admin has signed in by the provider
+      PERISCOPE_PASSWORD_LOGIN: ${PERISCOPE_PASSWORD_LOGIN:-}
     volumes:
       - periscope-data:/data
 

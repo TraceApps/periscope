@@ -121,6 +121,8 @@ async fn main() -> Result<()> {
         setup_code: Mutex::default(),
         two_step: two_step::Pending::default(),
     });
+    // A sign-in provider the environment describes, as it says.
+    oidc::seed_from_env(&app.db.lock().unwrap());
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
     if users == 0 {
         let code = devices::readable_token(3);

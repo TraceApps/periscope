@@ -44,6 +44,11 @@ PERISCOPE_RELAY_ADDRESS=yourname.asuscomm.com:28740
   have one free (WAN → DDNS, `yourname.asuscomm.com`). It's looked up at
   each connection, so a changed IP is picked up by itself.
 
+Email and single sign-on can go in the same `.env` (see `.env.example`, and
+[the table of settings](https://github.com/thebigjoe1/periscope/blob/dev/docs/server.md#settings-from-the-environment)).
+Whatever is set there shows locked in Settings, and takes the setting away
+from the web page until you remove it.
+
 (Without a registry: `tool/deploy_server.sh user@server` from your PC
 copies the image straight across over SSH and does this step too.)
 
@@ -75,7 +80,7 @@ passwords (**Settings**) before inviting anyone.
 ## 5. Your computers and the app
 
 - **Add Device** on the web page gives a one-line install command for each
-  computer (Linux for now). It runs the agent with the desktop from then on.
+  computer (Linux or Windows). It runs the agent with the desktop from then on.
 - In the Periscope app: **Settings → Periscope Server → Sign In** with
   `https://periscope.example.com`. The server's computers appear in your
   host list.
