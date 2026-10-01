@@ -75,7 +75,10 @@ pub fn config_dir() -> PathBuf {
 
 pub fn cache_dir() -> PathBuf {
     if service_mode() {
-        return program_data().join("cache");
+        // Files sent to be pasted are the person's, so in their profile.
+        return super::session::person_folder(&windows::Win32::UI::Shell::FOLDERID_LocalAppData)
+            .map(|p| p.join("Periscope Agent").join("cache"))
+            .unwrap_or_else(|| program_data().join("cache"));
     }
     local_data().join("Periscope Agent").join("cache")
 }
@@ -90,11 +93,21 @@ pub fn log_file() -> PathBuf {
 
 /// Their profile folder (C:\Users\them).
 pub fn home() -> PathBuf {
+    if service_mode()
+        && let Some(p) = super::session::person_folder(&windows::Win32::UI::Shell::FOLDERID_Profile)
+    {
+        return p;
+    }
     std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\"))
 }
 
 /// Their Downloads folder, wherever they've moved it.
 pub fn downloads() -> PathBuf {
+    if service_mode()
+        && let Some(p) = super::session::person_folder(&FOLDERID_Downloads)
+    {
+        return p;
+    }
     // SAFETY: the path Windows allocates is copied, then freed.
     let found = unsafe {
         SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None).ok().map(|p| {

@@ -169,6 +169,8 @@ fn work(
     images: &AtomicBool,
     copied: &AtomicBool,
 ) {
+    // Files are the person's at the computer, never SYSTEM's (see os.rs).
+    let person = crate::os::act_as_person();
     let mut writing: HashMap<u32, Writing> = HashMap::new();
     // Pictures copied at the viewer, as they come.
     let mut clipping: HashMap<u32, Vec<u8>> = HashMap::new();
@@ -241,6 +243,10 @@ fn work(
                 let Ok(r) = serde_json::from_str::<Request>(&text) else { continue };
                 reading.retain(|_, stop| Arc::strong_count(stop) > 1);
                 let id = r.id;
+                if let Err(why) = &person {
+                    answer(id, json!({ "error": why }));
+                    continue;
+                }
                 let reply = match r.op.as_str() {
                     "home" => Ok(json!({
                         "path": home().display().to_string(),

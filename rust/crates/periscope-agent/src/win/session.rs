@@ -30,3 +30,152 @@ pub fn open_url(url: &str) {
         ShellExecuteW(Some(HWND::default()), PCWSTR(verb.as_ptr()), PCWSTR(target.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
     }
 }
+
+/// The person signed in at the console, as a token, if anyone is (nobody is
+/// at the sign-in screen). For the SYSTEM service only: it's allowed to ask.
+pub struct PersonToken(pub(crate) windows::Win32::Foundation::HANDLE);
+
+// SAFETY: a token handle can be used from any thread.
+unsafe impl Send for PersonToken {}
+
+impl Drop for PersonToken {
+    fn drop(&mut self) {
+        // SAFETY: a handle this owns.
+        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
+    }
+}
+
+pub fn console_person() -> Option<PersonToken> {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::RemoteDesktop::{WTSGetActiveConsoleSessionId, WTSQueryUserToken};
+    // SAFETY: plain queries; the token is owned by the result.
+    unsafe {
+        let session = WTSGetActiveConsoleSessionId();
+        if session == u32::MAX {
+            return None;
+        }
+        let mut token = HANDLE::default();
+        WTSQueryUserToken(session, &mut token).ok()?;
+        Some(PersonToken(token))
+    }
+}
+
+/// While held, this thread acts as that person: what it opens is what they
+/// could open, and what it makes is theirs. Ended when dropped.
+pub struct Impersonating;
+
+impl Impersonating {
+    pub fn person(token: &PersonToken) -> Option<Self> {
+        // SAFETY: the token is a valid primary token.
+        unsafe { windows::Win32::Security::ImpersonateLoggedOnUser(token.0).ok()? };
+        Some(Self)
+    }
+}
+
+impl Drop for Impersonating {
+    fn drop(&mut self) {
+        // SAFETY: ends this thread's impersonation.
+        let _ = unsafe { windows::Win32::Security::RevertToSelf() };
+    }
+}
+
+/// A known folder of the person signed in at the console (their Downloads,
+/// their profile), for the service, whose own are SYSTEM's.
+///
+/// Asked for the token needs the service's own privileges, which a thread
+/// acting as the person doesn't have, so what was found is kept: a worker
+/// belongs to one console session, and with it one person.
+pub fn person_folder(id: &windows::core::GUID) -> Option<std::path::PathBuf> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    static KEPT: OnceLock<Mutex<HashMap<u128, std::path::PathBuf>>> = OnceLock::new();
+    let kept = KEPT.get_or_init(Mutex::default);
+    let key = id.to_u128();
+    let found = console_person().and_then(|token| {
+        // SAFETY: the path Windows allocates is copied, then freed.
+        unsafe {
+            SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, Some(token.0)).ok().and_then(|p| {
+                let path = p.to_string().ok().map(std::path::PathBuf::from);
+                CoTaskMemFree(Some(p.0.cast()));
+                path
+            })
+        }
+    });
+    match found {
+        Some(path) => {
+            kept.lock().unwrap().insert(key, path.clone());
+            Some(path)
+        }
+        None => kept.lock().unwrap().get(&key).cloned(),
+    }
+}
+
+/// Whether the program on the other end of a loopback connection to
+/// [server_port], from [peer_port], is run by an administrator (elevated,
+/// or a member of Administrators whose token UAC has filtered). The
+/// service's settings answer to nobody else: the page changes who may take
+/// over this computer. IPv4 only; anything not found is a no.
+pub fn loopback_peer_is_admin(peer_port: u16, server_port: u16) -> bool {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPTABLE_OWNER_PID, TCP_TABLE_OWNER_PID_ALL};
+    use windows::Win32::Networking::WinSock::AF_INET;
+    use windows::Win32::Security::{
+        CheckTokenMembership, CreateWellKnownSid, GetTokenInformation, PSID, TOKEN_ELEVATION, TOKEN_LINKED_TOKEN, TOKEN_QUERY,
+        TokenElevation, TokenLinkedToken, WinBuiltinAdministratorsSid,
+    };
+    use windows::Win32::System::Threading::{OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION};
+    // SAFETY: the table is read within the size Windows reported; handles
+    // opened here are closed here.
+    unsafe {
+        let mut size = 0u32;
+        let _ = GetExtendedTcpTable(None, &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0);
+        let mut buf = vec![0u8; size as usize + 4096];
+        size = buf.len() as u32;
+        if GetExtendedTcpTable(Some(buf.as_mut_ptr().cast()), &mut size, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_ALL, 0) != 0 {
+            return false;
+        }
+        let table = &*(buf.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
+        let rows = std::slice::from_raw_parts(table.table.as_ptr(), table.dwNumEntries as usize);
+        // The client's end: its local port is the peer's, its remote the server's.
+        let pid = rows.iter().find_map(|r| {
+            let (local, remote) = (u16::from_be(r.dwLocalPort as u16), u16::from_be(r.dwRemotePort as u16));
+            (local == peer_port && remote == server_port && r.dwLocalAddr == u32::from_le_bytes([127, 0, 0, 1]))
+                .then_some(r.dwOwningPid)
+        });
+        let Some(pid) = pid else { return false };
+        let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return false };
+        let mut token = HANDLE::default();
+        let opened = OpenProcessToken(process, TOKEN_QUERY, &mut token).is_ok();
+        let _ = CloseHandle(process);
+        if !opened {
+            return false;
+        }
+        let mut admin = false;
+        let mut elevation = TOKEN_ELEVATION::default();
+        let mut len = 0u32;
+        if GetTokenInformation(token, TokenElevation, Some((&mut elevation as *mut TOKEN_ELEVATION).cast()), size_of::<TOKEN_ELEVATION>() as u32, &mut len).is_ok()
+            && elevation.TokenIsElevated != 0
+        {
+            admin = true;
+        } else {
+            // Not elevated: an administrator's filtered token has the
+            // elevated one linked to it.
+            let mut linked = TOKEN_LINKED_TOKEN::default();
+            if GetTokenInformation(token, TokenLinkedToken, Some((&mut linked as *mut TOKEN_LINKED_TOKEN).cast()), size_of::<TOKEN_LINKED_TOKEN>() as u32, &mut len).is_ok() {
+                let mut sid = [0u8; 68];
+                let mut sid_len = sid.len() as u32;
+                if CreateWellKnownSid(WinBuiltinAdministratorsSid, None, Some(PSID(sid.as_mut_ptr().cast())), &mut sid_len).is_ok() {
+                    let mut member = windows::core::BOOL(0);
+                    if CheckTokenMembership(Some(linked.LinkedToken), PSID(sid.as_mut_ptr().cast()), &mut member).is_ok() {
+                        admin = member.as_bool();
+                    }
+                }
+                let _ = CloseHandle(linked.LinkedToken);
+            }
+        }
+        let _ = CloseHandle(token);
+        admin
+    }
+}

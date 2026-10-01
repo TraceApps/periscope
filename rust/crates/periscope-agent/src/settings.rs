@@ -65,6 +65,19 @@ impl Settings {
         if !self.local(req) {
             return Some(text(403, "Only on this computer."));
         }
+        // The service's settings change who may take over this computer, so
+        // only an administrator on it may open them.
+        #[cfg(windows)]
+        if crate::win::paths::service_mode()
+            && !req
+                .remote_addr()
+                .is_some_and(|a| crate::win::session::loopback_peer_is_admin(a.port(), self.port))
+        {
+            return Some(text(
+                403,
+                "Only an administrator on this computer can change Periscope Agent's settings. Open http://127.0.0.1:8740/settings from an administrator's account.",
+            ));
+        }
         if url == "/settings" {
             let page = PAGE.replace("{{TOKEN}}", &self.token);
             return Some(
@@ -137,6 +150,11 @@ impl Settings {
                 let forget = body.trim() == "forget";
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(800));
+                    #[cfg(windows)]
+                    if crate::win::paths::service_mode() {
+                        let _ = crate::win::system::uninstall_detached(forget);
+                        return;
+                    }
                     crate::uninstall::uninstall(forget, crate::uninstall::By::Here);
                     std::process::exit(0);
                 });

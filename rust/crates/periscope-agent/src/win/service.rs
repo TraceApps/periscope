@@ -43,6 +43,10 @@ const QUIT_EVENT: &str = r"Local\PeriscopeAgentQuit";
 /// start when they sign in. Run again after an update: it replaces the copy
 /// and starts it.
 pub fn install() -> Result<()> {
+    anyhow::ensure!(
+        !super::system::installed(),
+        "Periscope Agent already runs as a service on this computer, for everyone. Remove that first (`uninstall-service`) to use a per-user install."
+    );
     let exe = paths::installed_exe();
     let dir = paths::install_dir();
     std::fs::create_dir_all(&dir)?;
@@ -77,6 +81,14 @@ pub fn install() -> Result<()> {
         paths::log_file().display()
     );
     Ok(())
+}
+
+/// Installing the service replaces this person's own copy: it's not started
+/// at sign-in any more, and the running one is told to quit (it would
+/// otherwise hold the one-agent lock the service's worker needs).
+pub fn stand_down() {
+    let _ = set_run(None);
+    signal_quit();
 }
 
 /// On again (the Start menu's Periscope Agent, or `start`): the installed

@@ -145,6 +145,9 @@ pub fn install() -> Result<()> {
         std::fs::rename(&tmp, &exe)?;
     }
     lock_down(&paths::program_data())?;
+    // This person's own copy gives way to the service's.
+    super::service::stand_down();
+    std::thread::sleep(Duration::from_millis(600));
     create_or_update(&exe)?;
     start_service()?;
     println!(
@@ -312,6 +315,23 @@ pub fn uninstall(forget: bool) -> Result<()> {
         let _ = std::fs::remove_dir_all(paths::program_data());
     }
     println!("Periscope Agent's service is gone.");
+    Ok(())
+}
+
+/// For the worker (which the service's stopping ends): the uninstall run
+/// by a copy of this program in a temp folder, detached, so it outlives the
+/// worker and can remove the program's own folder.
+pub fn uninstall_detached(forget: bool) -> Result<()> {
+    use std::os::windows::process::CommandExt as _;
+    let copy = std::env::temp_dir().join("periscope-agent-uninstall.exe");
+    std::fs::copy(std::env::current_exe()?, &copy)?;
+    let mut cmd = std::process::Command::new(&copy);
+    cmd.arg("uninstall-service");
+    if forget {
+        cmd.arg("--forget");
+    }
+    // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+    cmd.creation_flags(0x0000_0008 | 0x0000_0200 | 0x0800_0000).spawn().context("couldn't start the uninstall")?;
     Ok(())
 }
 
@@ -520,8 +540,17 @@ pub fn prepare_worker() -> Result<()> {
     paths::set_service_mode();
     lock_down(&paths::program_data())?;
     super::service::log_to_file();
-    if super::service::single_instance().is_none() {
-        bail!("another Periscope Agent worker is already running");
+    // One worker per computer. A Global name: standard users can't create
+    // objects there, so none can squat on it to keep the worker from starting.
+    let name = wide(r"Global\PeriscopeAgentSystemWorker");
+    // SAFETY: a named mutex, held (leaked) for the life of the process.
+    unsafe {
+        let mutex = windows::Win32::System::Threading::CreateMutexW(None, true, PCWSTR(name.as_ptr()))
+            .context("couldn't take the worker lock")?;
+        if windows::Win32::Foundation::GetLastError() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS {
+            let _ = CloseHandle(mutex);
+            bail!("another Periscope Agent worker is already running");
+        }
     }
     Ok(())
 }

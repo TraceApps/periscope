@@ -224,3 +224,24 @@ impl Drop for Quiet {
         }
     }
 }
+
+/// While held, file work acts as the person at the computer rather than as
+/// the agent (the Windows service runs as SYSTEM, which must never be what
+/// reads or writes a viewer's files). Elsewhere the agent already is them.
+pub struct Person(#[allow(dead_code)] Option<Box<dyn std::any::Any>>);
+
+/// Takes the person's identity for the calling thread; Err says why not
+/// (nobody is signed in), in words for the viewer.
+pub fn act_as_person() -> Result<Person, String> {
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        let token = crate::win::session::console_person()
+            .ok_or("Nobody is signed in on this computer, so there are no files to reach yet.")?;
+        // Their folders found now, while this is still the service: they
+        // can't be asked for once acting as them.
+        let _ = (home(), downloads(), cache_dir());
+        let guard = crate::win::session::Impersonating::person(&token).ok_or("Couldn't act as the person signed in.")?;
+        return Ok(Person(Some(Box::new((guard, token)))));
+    }
+    Ok(Person(None))
+}

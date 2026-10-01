@@ -119,7 +119,6 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("serve-system") => {
             win::system::prepare_worker()?;
-            service::watch_for_quit();
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }
         Some("uninstall") => {
@@ -213,6 +212,12 @@ fn main() -> Result<()> {
             // cleanly when told to (an update, or uninstall).
             #[cfg(windows)]
             let _instance = {
+                // With the service installed, it's the agent: a person's copy
+                // (started at sign-in by an older install) stands aside.
+                if win::system::installed() && !win::paths::service_mode() {
+                    println!("Periscope Agent runs as a service on this computer; nothing to start here.");
+                    return Ok(());
+                }
                 let installed = win::paths::is_installed_copy();
                 if installed {
                     service::log_to_file();
