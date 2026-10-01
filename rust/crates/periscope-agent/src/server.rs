@@ -240,6 +240,18 @@ fn handle(
         }
         // The agent's recent log, for the computer's page on the server.
         "logs" => Some(json!({ "type": "logs", "id": m["id"], "text": crate::diagnostics::logs() })),
+        // Wake a sleeping computer on this one's network: the server asks an
+        // online agent that shares the LAN to send the magic packet, since
+        // the server itself usually can't reach that network.
+        "wake" => {
+            if let Some(mac) = m["mac"].as_str() {
+                match crate::wol::wake(mac) {
+                    Ok(()) => eprintln!("sent a wake packet to {mac}"),
+                    Err(e) => eprintln!("couldn't wake {mac}: {e:#}"),
+                }
+            }
+            None
+        }
         _ => None,
     }
 }

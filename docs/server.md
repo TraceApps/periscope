@@ -131,6 +131,13 @@ whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
 to another group or change how it's reached from there.
 
+When a computer is off, its page offers **Wake** (for one that reported a
+network address and was left set to wake from the network). The server asks
+an online computer on the same network to send the wake-up packet, since the
+server itself usually can't reach that network; it also sends one straight
+out when it's on the network itself. So one always-on computer per site is
+enough to wake the rest.
+
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** for an hour (it turns itself off after), and **Get
 Log** downloads its agent's log from the last day, from anywhere. Both are

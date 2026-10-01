@@ -17,6 +17,7 @@ mod server;
 mod settings;
 mod uninstall;
 mod update;
+mod wol;
 
 // Each system's own: Linux's here, Windows' in win/ under the same names.
 #[cfg(target_os = "linux")]

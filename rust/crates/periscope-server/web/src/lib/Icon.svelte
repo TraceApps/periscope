@@ -54,5 +54,7 @@
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   {:else if name === 'download'}
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+  {:else if name === 'power'}
+    <path d="M12 3v9M7.5 6.5a7 7 0 1 0 9 0" />
   {/if}
 </svg>

@@ -72,6 +72,25 @@
 
   // Detailed logging, for an hour, and the agent's log.
   let diagnosing = $state(false);
+  let waking = $state(false);
+  let wakeMsg = $state('');
+  const canWake = $derived(!d?.online && d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
+
+  async function wake() {
+    waking = true;
+    wakeMsg = '';
+    try {
+      const r = await api('POST', `/devices/${id}/wake`);
+      wakeMsg = r.relayed
+        ? 'Wake sent over its network. It should come on shortly.'
+        : 'Wake sent from the server. If it is on the server\'s network, it should come on shortly.';
+    } catch (e) {
+      wakeMsg = e.message;
+    } finally {
+      waking = false;
+    }
+  }
+
   async function setDiagnostics(on) {
     diagnosing = true;
     try {
@@ -202,9 +221,13 @@
       {#if d.online}
         <a class="button primary" href="/connect/{d.id}" target="_blank" rel="noopener"><Icon name="devices" size={18} />Connect</a>
       {:else}
+        {#if canWake}
+          <button class="button" type="button" disabled={waking} onclick={wake}><Icon name="power" size={18} />{waking ? 'Waking…' : 'Wake'}</button>
+        {/if}
         <button class="button primary" type="button" disabled><Icon name="devices" size={18} />Connect</button>
       {/if}
     </div>
+    {#if wakeMsg}<p class="wake-msg muted small">{wakeMsg}</p>{/if}
   </div>
 
   <div class="cards">

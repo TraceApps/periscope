@@ -586,6 +586,126 @@ pub async fn diagnostics(
     Ok(Json(json!({ "ok": true, "until": until })))
 }
 
+/// Wakes a sleeping computer with a Wake-on-LAN magic packet: through an
+/// online agent that shares its network (the usual way, since the server
+/// rarely reaches that network), and straight from the server too when the
+/// server is on the same network. Needs a MAC address the computer reported
+/// while it was on, and that it was left set to wake from the network.
+pub async fn wake(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let (name, machine): (String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, machine FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+    };
+    if app.agents.lock().unwrap().contains_key(&id) {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is already on.")));
+    }
+    let nets = networks(&machine);
+    if nets.iter().all(|n| n.mac.is_none()) {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            format!("{name} hasn't reported a network address to wake from. Connect to it once while it's on."),
+        ));
+    }
+    // Ask every online agent that shares one of this computer's networks to
+    // send the packet, and send it straight from the server too.
+    let online: Vec<(Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
+        let agents = app.agents.lock().unwrap();
+        let db = app.db.lock().unwrap();
+        agents
+            .iter()
+            .filter_map(|(aid, live)| {
+                let m: String = db.query_row("SELECT machine FROM devices WHERE id = ?1", params![aid], |r| r.get(0)).ok()?;
+                Some((networks(&m), live.tx.clone()))
+            })
+            .collect()
+    };
+    let mut relayed = 0;
+    for mac in nets.iter().filter_map(|n| n.mac.as_deref()) {
+        for (agent_nets, tx) in &online {
+            if agent_nets.iter().any(|a| shares_lan(a, &nets)) && tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() {
+                relayed += 1;
+            }
+        }
+    }
+    let direct = nets.iter().filter_map(|n| n.mac.as_deref()).filter(|mac| send_magic(mac)).count();
+    {
+        let db = app.db.lock().unwrap();
+        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct > 0 }), &ip);
+    }
+    if relayed == 0 && direct == 0 {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            format!("No computer on {name}'s network is online to pass the wake on, and the server isn't on it."),
+        ));
+    }
+    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct > 0 })))
+}
+
+/// A network a computer is on: its IPv4 (for matching a LAN) and MAC (to
+/// wake it).
+struct Net {
+    v4: Option<std::net::Ipv4Addr>,
+    mac: Option<String>,
+}
+
+/// The networks from a machine report, wired and Wi-Fi only (not VPNs,
+/// which can't carry a wake packet).
+fn networks(machine: &str) -> Vec<Net> {
+    let parsed: Value = serde_json::from_str(machine).unwrap_or_default();
+    parsed["addresses"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter(|n| matches!(n["kind"].as_str(), Some("wired" | "wifi")))
+                .map(|n| Net {
+                    v4: n["address"].as_str().and_then(|s| s.parse().ok()),
+                    mac: n["mac"].as_str().map(str::to_owned),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether network [a] is on the same LAN as any of [nets]: same IPv4 /24,
+/// the common home and office case.
+fn shares_lan(a: &Net, nets: &[Net]) -> bool {
+    let Some(a4) = a.v4 else { return false };
+    nets.iter().filter_map(|n| n.v4).any(|b| a4.octets()[..3] == b.octets()[..3])
+}
+
+/// Sends a magic packet for [mac] straight from the server (for a computer
+/// on the server's own network).
+fn send_magic(mac: &str) -> bool {
+    use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+    let Ok(bytes) = parse_mac(mac) else { return false };
+    let mut packet = [0xffu8; 102];
+    for i in 0..16 {
+        packet[6 + i * 6..6 + i * 6 + 6].copy_from_slice(&bytes);
+    }
+    let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else { return false };
+    let _ = socket.set_broadcast(true);
+    [9u16, 7].iter().any(|port| socket.send_to(&packet, SocketAddr::from((Ipv4Addr::BROADCAST, *port))).is_ok())
+}
+
+/// A MAC address's six bytes.
+fn parse_mac(mac: &str) -> Result<[u8; 6], ()> {
+    let parts: Vec<&str> = mac.split([':', '-']).collect();
+    if parts.len() != 6 {
+        return Err(());
+    }
+    let mut bytes = [0u8; 6];
+    for (i, p) in parts.iter().enumerate() {
+        bytes[i] = u8::from_str_radix(p, 16).map_err(|_| ())?;
+    }
+    Ok(bytes)
+}
+
 /// A computer's agent's recent log (the last day's, up to 2 MB), fetched
 /// from it while it's online: by whoever manages it, and noted in Activity,
 /// since it names people and addresses.
