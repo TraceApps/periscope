@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- **A bad agent update puts the old build back:** a freshly updated agent is on trial, and one that keeps failing to stay up is replaced by the build before it, so an update can't leave a computer unreachable.
 - **An agent no longer installs an update that isn't a program for its computer:** it checks the download is a Windows x64 program (or a Linux one for its processor) before replacing itself, so a server that names the wrong build can't leave it unable to start.
 
 ### Security

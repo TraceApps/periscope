@@ -122,6 +122,7 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("serve-system") => {
             win::system::prepare_worker()?;
+            update::startup_check();
             serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
         }
         Some("uninstall") => {
@@ -209,6 +210,7 @@ fn main() -> Result<()> {
             bench_stream(w, h, 600, Some(cap.monitors[0].latest.clone()))?;
         }
         Some("serve") => {
+            update::startup_check();
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
             // The installed Windows copy has no terminal: its output goes to
             // a log file, one serving copy runs at a time, and it stops

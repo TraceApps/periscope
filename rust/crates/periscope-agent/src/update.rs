@@ -108,14 +108,16 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         }
         std::thread::sleep(Duration::from_secs(5));
     }
-    // Windows won't write over a running program, but will rename it: the
-    // old one is moved aside (and cleared away by the next update).
+    // The one before is kept (as `.old`), with a marker saying a new build
+    // is on trial: if it keeps failing to stay up, startup_check puts the old
+    // one back. Windows won't write over a running program, but will rename it.
+    let old = exe.with_extension("old");
+    let _ = std::fs::remove_file(&old);
     #[cfg(windows)]
-    {
-        let old = exe.with_extension("old");
-        let _ = std::fs::remove_file(&old);
-        std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
-    }
+    std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
+    #[cfg(unix)]
+    std::fs::copy(&exe, &old).with_context(|| format!("can't keep {}", old.display()))?;
+    let _ = std::fs::write(trial_marker(&exe), "0");
     std::fs::rename(&new, &exe).with_context(|| format!("can't replace {}", exe.display()))?;
     eprintln!("update: in place, starting again");
     #[cfg(unix)]
@@ -126,18 +128,114 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     }
     #[cfg(windows)]
     {
-        // The new build started beside this one, which then ends.
-        std::process::Command::new(&exe)
+        // The service's worker just ends: the service starts the new build
+        // (and puts the old one back if that keeps failing).
+        if crate::win::paths::service_mode() {
+            std::process::exit(0);
+        }
+        // Otherwise the new build is started beside this one, which watches it
+        // for a moment: one that dies at once is put right back.
+        let mut child = std::process::Command::new(&exe)
             .args(std::env::args_os().skip(1))
             .spawn()
             .context("couldn't start the new build")?;
+        for _ in 0..20 {
+            std::thread::sleep(Duration::from_secs(1));
+            if let Ok(Some(code)) = child.try_wait() {
+                eprintln!("update: the new build ended at once ({code}); going back to the one before");
+                let bad = exe.with_extension("bad");
+                let _ = std::fs::remove_file(&bad);
+                std::fs::rename(&exe, &bad)?;
+                std::fs::rename(&old, &exe)?;
+                let _ = std::fs::remove_file(trial_marker(&exe));
+                std::process::Command::new(&exe)
+                    .args(std::env::args_os().skip(1))
+                    .spawn()
+                    .context("couldn't start the old build again")?;
+                std::process::exit(0);
+            }
+        }
         std::process::exit(0)
+    }
+}
+
+/// Present while a new build is on trial: how many times it has started.
+fn trial_marker(exe: &std::path::Path) -> std::path::PathBuf {
+    exe.with_extension("trial")
+}
+
+/// What a start does about a build on trial: [tries] is how many starts it
+/// has had, this one included.
+#[derive(Debug, PartialEq)]
+enum Trial {
+    /// Keep going, and call it good once it has stayed up.
+    Continue,
+    /// It keeps failing: put the build before it back.
+    GoBack,
+}
+
+fn judge(tries: u32, have_old: bool) -> Trial {
+    if tries > 3 && have_old { Trial::GoBack } else { Trial::Continue }
+}
+
+/// Run first by anything that serves. A build that has just replaced the
+/// one before is on trial: if it is started four times without staying up
+/// for a minute and a half (it crashes, or can't run here), the build
+/// before it is put back and started, so an update can't strand a computer.
+pub fn startup_check() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let marker = trial_marker(&exe);
+    let Ok(text) = std::fs::read_to_string(&marker) else { return };
+    let tries = text.trim().parse::<u32>().unwrap_or(0) + 1;
+    let old = exe.with_extension("old");
+    if judge(tries, old.exists()) == Trial::GoBack {
+        eprintln!("update: this build failed to stay up {tries} times; going back to the one before");
+        let _ = std::fs::remove_file(&marker);
+        let bad = exe.with_extension("bad");
+        let _ = std::fs::remove_file(&bad);
+        if std::fs::rename(&exe, &bad).is_ok() && std::fs::rename(&old, &exe).is_ok() {
+            relaunch(&exe);
+        }
+        return;
+    }
+    let _ = std::fs::write(&marker, tries.to_string());
+    // Stayed up: no longer on trial.
+    let _ = std::thread::Builder::new().name("trial".into()).spawn(move || {
+        std::thread::sleep(Duration::from_secs(90));
+        if std::fs::remove_file(&marker).is_ok() {
+            eprintln!("update: this build has stayed up; it's kept");
+        }
+    });
+}
+
+/// Starts [exe] in this one's place: the same process on Unix; beside it,
+/// with this one ending, on Windows.
+fn relaunch(exe: &std::path::Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        let err = std::process::Command::new(exe).args(std::env::args_os().skip(1)).exec();
+        eprintln!("update: couldn't start the build before: {err}");
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn();
+        std::process::exit(0);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_build_that_keeps_failing_is_taken_back() {
+        assert_eq!(judge(1, true), Trial::Continue);
+        assert_eq!(judge(3, true), Trial::Continue);
+        assert_eq!(judge(4, true), Trial::GoBack);
+        // Nothing to go back to: carry on.
+        assert_eq!(judge(9, false), Trial::Continue);
+    }
 
     #[test]
     fn only_a_program_for_this_platform_is_taken() {

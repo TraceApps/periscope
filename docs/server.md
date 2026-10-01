@@ -325,6 +325,12 @@ too many, codes pause for a few minutes, and the link still works.
 
 ## Keeping agents up to date
 
+An agent that has just been updated is **on trial**: if the new build fails
+to stay up (it crashes, or won't run), it's started up to four times, and
+then the build before it is put back and started, so an update can't strand
+a computer that nobody is at. (A build that stays up for a minute and a half
+is kept.)
+
 **Deploy** shows each computer's agent version. After you update the
 server's image, **Update All** sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
