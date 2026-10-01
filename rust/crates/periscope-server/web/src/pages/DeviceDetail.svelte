@@ -501,7 +501,7 @@
   .tag:not(:has(button)) { padding-right: 10px; }
   .tag button { display: inline-flex; padding: 3px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
   .tag button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-  .tag-add input { height: 28px; width: 140px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
+  .tag-add input { height: 28px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
     background: transparent; color: var(--text); font: inherit; font-size: 13px; }
   .tag-add input:focus { border-style: solid; outline: 0; border-color: var(--accent); }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

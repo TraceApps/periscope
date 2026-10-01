@@ -149,7 +149,9 @@
 
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 20px; align-items: start; max-width: 1100px; }
+  .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
+  /* Cards of different heights flow down their column, with no gaps between rows. */
+  .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
     background: var(--surface); }
   .card h2 { font-size: 17px; }
