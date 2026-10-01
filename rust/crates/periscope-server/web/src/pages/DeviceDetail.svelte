@@ -10,6 +10,7 @@
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
+  import Segmented from '../lib/Segmented.svelte';
 
   let { id, user, onBack } = $props();
   let d = $state(null);
@@ -307,12 +308,8 @@
           <dt>Connecting</dt>
           <dd>
             {#if d.manage}
-              <div class="choice" role="group" aria-label="Connecting">
-                <button type="button" class:on={d.access === 'unattended'} aria-pressed={d.access === 'unattended'}
-                  onclick={() => d.access !== 'unattended' && save('access', 'unattended')}>Connect Right Away</button>
-                <button type="button" class:on={d.access === 'ask'} aria-pressed={d.access === 'ask'}
-                  onclick={() => d.access !== 'ask' && save('access', 'ask')}>Ask Every Time</button>
-              </div>
+              <Segmented small label="Connecting" value={d.access} onchange={(v) => save('access', v)}
+                options={[{ value: 'unattended', label: 'Connect Right Away' }, { value: 'ask', label: 'Ask Every Time' }]} />
               <span class="muted small">{d.access === 'ask' ? 'Someone at the computer lets each connection in.' : 'Nobody needs to be there.'}</span>
             {:else}
               {d.access === 'ask' ? 'Ask every time' : 'Right away'}
@@ -346,12 +343,8 @@
         <dl>
           <dt>Detailed Logging</dt>
           <dd>
-            <div class="choice" role="group" aria-label="Detailed logging">
-              <button type="button" class:on={!d.diagnostics_until} aria-pressed={!d.diagnostics_until} disabled={diagnosing}
-                onclick={() => d.diagnostics_until && setDiagnostics(false)}>Off</button>
-              <button type="button" class:on={!!d.diagnostics_until} aria-pressed={!!d.diagnostics_until} disabled={diagnosing}
-                onclick={() => !d.diagnostics_until && setDiagnostics(true)}>On for an Hour</button>
-            </div>
+            <Segmented small label="Detailed logging" value={!!d.diagnostics_until} disabled={diagnosing} onchange={setDiagnostics}
+              options={[{ value: false, label: 'Off' }, { value: true, label: 'On for an Hour' }]} />
             <span class="muted small">{d.diagnostics_until
               ? `On until ${until(d.diagnostics_until)}, then off by itself.`
               : "Each second's numbers (picture, input, sound, network) in its log, for working out a problem."}</span>
@@ -420,7 +413,7 @@
   dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: 14px; }
   dt { color: var(--text-2); max-width: 150px; overflow-wrap: anywhere; }
   dd { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
-  dd > .bar, dd > .choice, dd > .muted, dd > .inline { flex-basis: 100%; }
+  dd > .bar, dd > .muted, dd > .inline { flex-basis: 100%; }
   .mono { font-family: var(--mono); font-size: 13px; }
   .kind { display: block; font-size: 12px; color: var(--text-3); }
   dd.net { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -435,10 +428,6 @@
     background: var(--raised); color: var(--text-3); }
   .chip.on { color: var(--text); }
   .chip.on :global(svg) { color: var(--online); }
-  .choice { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border); }
-  .choice button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; padding: 6px 10px;
-    border-radius: 7px; cursor: pointer; white-space: nowrap; }
-  .choice button.on { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .inline input { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--canvas);
     color: var(--text); font: inherit; min-width: 0; }

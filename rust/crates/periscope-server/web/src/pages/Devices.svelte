@@ -10,6 +10,7 @@
   import HelpSomeone from './HelpSomeone.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
+  import Segmented from '../lib/Segmented.svelte';
 
   let { user, onOpen } = $props();
   let devices = $state(null);
@@ -107,11 +108,8 @@
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search by name, system or person" bind:value={query}>
     </label>
-    <div class="filters" role="group" aria-label="Show">
-      {#each [['all', 'All'], ['online', 'Online'], ['in-use', 'In Use'], ['offline', 'Offline']] as [key, label] (key)}
-        <button type="button" class:on={show === key} aria-pressed={show === key} onclick={() => (show = key)}>{label}</button>
-      {/each}
-    </div>
+    <Segmented label="Show" value={show} onchange={(v) => (show = v)}
+      options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'offline', label: 'Offline' }]} />
   </div>
 
   <div class="table" role="table" aria-label="Devices">
@@ -215,10 +213,6 @@
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .filters { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
-  .filters button { height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent; color: var(--text-2);
-    font-size: 14px; font-weight: 500; cursor: pointer; }
-  .filters button.on { background: var(--high); color: var(--text); font-weight: 600; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 200px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }

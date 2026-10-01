@@ -1,0 +1,94 @@
+<!-- One of a few choices, side by side, the chosen one under a pill that
+     slides to whichever is picked. Arrow keys move between them, as a
+     radio group's do.
+
+     options: [{ value, label, disabled?, note? }] (note: a small tag under
+     the label, as "Admins" on one only admins can pick). fill: the
+     choices share the whole width equally. -->
+<script>
+  let { options, value, onchange, label, disabled = false, fill = false, small = false } = $props();
+
+  let group;
+  let pill = $state(null);
+  // The first placing doesn't slide (from nowhere); after it, each does.
+  let ready = $state(false);
+
+  function place() {
+    const on = group?.querySelector('[aria-checked="true"]');
+    pill = on ? { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight } : null;
+  }
+
+  $effect(() => {
+    value;
+    options;
+    place();
+    if (!ready) requestAnimationFrame(() => (ready = true));
+  });
+
+  // Text size, a narrower window, wrapping: placed again.
+  $effect(() => {
+    const seen = new ResizeObserver(place);
+    seen.observe(group);
+    return () => seen.disconnect();
+  });
+
+  function pick(option) {
+    if (disabled || option.disabled || option.value === value) return;
+    onchange(option.value);
+  }
+
+  function key(e) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const open = options.filter((o) => !o.disabled);
+    const at = open.findIndex((o) => o.value === value);
+    const next = open[(at + step + open.length) % open.length];
+    if (!next) return;
+    pick(next);
+    // Focus follows the choice, as in a radio group.
+    requestAnimationFrame(() => group.querySelector('[aria-checked="true"]')?.focus());
+  }
+</script>
+
+<div class="segmented" class:fill class:small class:ready role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}
+  bind:this={group} onkeydown={key} style:--count={options.length}>
+  {#if pill}
+    <span class="pill" aria-hidden="true"
+      style:transform="translate({pill.x}px, {pill.y}px)" style:width="{pill.w}px" style:height="{pill.h}px"></span>
+  {/if}
+  {#each options as option (option.value)}
+    {@const on = option.value === value}
+    <button type="button" role="radio" aria-checked={on} class:on class:noted={option.note}
+      tabindex={on ? 0 : -1} disabled={disabled || option.disabled} onclick={() => pick(option)}>
+      <span>{option.label}</span>
+      {#if option.note}<span class="note">{option.note}</span>{/if}
+    </button>
+  {/each}
+</div>
+
+<style>
+  .segmented { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border); max-width: 100%; }
+  .segmented.fill { display: grid; grid-template-columns: repeat(var(--count), 1fr); width: 100%; }
+  .pill { position: absolute; top: 0; left: 0; border-radius: 8px; background: var(--accent-muted);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
+  .ready .pill { transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), width 0.25s cubic-bezier(0.2, 0, 0, 1),
+    height 0.25s cubic-bezier(0.2, 0, 0, 1); }
+  button { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2);
+    font-size: 14px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; transition: color 0.2s; }
+  .fill button { min-height: 40px; padding: 0 8px; }
+  .small button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  button:hover:not(:disabled):not(.on) { color: var(--text); }
+  button.on { color: var(--accent); font-weight: 600; }
+  button:disabled { cursor: default; }
+  button:disabled:not(.on) { color: var(--text-3); }
+  .segmented[aria-disabled] { opacity: 0.6; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .note { margin-top: 2px; font-size: 10.5px; line-height: 1.5; font-weight: 600; padding: 1px 6px; border-radius: 6px;
+    background: var(--border); color: var(--text-2); }
+  @media (prefers-reduced-motion: reduce) {
+    .ready .pill { transition: none; }
+  }
+</style>

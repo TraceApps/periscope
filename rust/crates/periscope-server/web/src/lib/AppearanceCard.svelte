@@ -1,13 +1,28 @@
 <!-- Account > Appearance: how this page looks in this browser, as the
      app's Appearance settings. Each change shows at once. -->
 <script>
+  import CustomColorDialog from './CustomColorDialog.svelte';
+  import Icon from './Icon.svelte';
+  import Segmented from './Segmented.svelte';
   import { ACCENTS, appearance, resolvedTheme, save } from './appearance.svelte.js';
 
-  const themes = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+  const themes = [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
   // Periscope's own accent is the first; none chosen is it too.
   const accent = $derived(appearance.accent ?? ACCENTS[0][0]);
   const custom = $derived(!ACCENTS.some(([hex]) => hex === accent));
   const dark = $derived(appearance.theme === 'system' ? resolvedTheme() === 'dark' : appearance.theme === 'dark');
+
+  let picking = $state(false);
+
+  // Dark or white, whichever reads on [hex] (the check on a swatch).
+  function onSwatch(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? 'rgb(0 0 0 / 0.87)' : '#fff';
+  }
 
   function set(key, value) {
     appearance[key] = value;
@@ -20,13 +35,8 @@
   <p class="muted">How this page looks, in this browser.</p>
 
   <div class="setting">
-    <span class="label" id="theme-label">Theme</span>
-    <div class="choice" role="radiogroup" aria-labelledby="theme-label">
-      {#each themes as [value, label] (value)}
-        <button type="button" role="radio" aria-checked={appearance.theme === value} class:on={appearance.theme === value}
-          onclick={() => set('theme', value)}>{label}</button>
-      {/each}
-    </div>
+    <span class="label">Theme</span>
+    <Segmented label="Theme" options={themes} value={appearance.theme} onchange={(v) => set('theme', v)} />
   </div>
 
   <div class="setting column">
@@ -34,14 +44,17 @@
     <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
       {#each ACCENTS as [hex, name], i (hex)}
         <button type="button" role="radio" class="swatch" class:on={accent === hex} aria-checked={accent === hex}
-          title={name} aria-label={name} style="--swatch: {hex}"
-          onclick={() => set('accent', i === 0 ? null : hex)}></button>
+          title={name} aria-label={name} style:--swatch={hex} style:--mark={onSwatch(hex)}
+          onclick={() => set('accent', i === 0 ? null : hex)}>{#if accent === hex}<Icon name="check" size={18} />{/if}</button>
       {/each}
-      <!-- Any color, from the browser's picker. -->
-      <label class="swatch rainbow" class:on={custom} title="Custom Color">
-        <span class="visually-hidden">Custom Color</span>
-        <input type="color" value={accent} onchange={(e) => set('accent', e.currentTarget.value)}>
-      </label>
+      {#if custom}
+        <button type="button" role="radio" class="swatch on" aria-checked="true" title="Custom Color ({accent.toUpperCase()})"
+          aria-label="Custom Color" style:--swatch={accent} style:--mark={onSwatch(accent)}
+          onclick={() => (picking = true)}><Icon name="check" size={18} /></button>
+      {/if}
+      <!-- Any color, by hue, saturation and brightness. -->
+      <button type="button" class="swatch rainbow" title="Custom Color" aria-label="Custom Color" aria-haspopup="dialog"
+        onclick={() => (picking = true)}><Icon name="plus" size={18} /></button>
     </div>
     <span class="hint">Buttons, links and what's selected take it, as in the app.</span>
   </div>
@@ -75,6 +88,10 @@
   </label>
 </section>
 
+{#if picking}
+  <CustomColorDialog initial={accent} onPick={(hex) => { picking = false; if (hex) set('accent', hex === ACCENTS[0][0] ? null : hex); }} />
+{/if}
+
 <style>
   .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
     background: var(--surface); }
@@ -83,16 +100,13 @@
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .label { font-weight: 600; }
   .hint { font-size: 13px; color: var(--text-3); }
-  .choice { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border); }
-  .choice button { border: 0; background: transparent; color: var(--text-2); font-size: 14px; padding: 6px 14px; border-radius: 7px;
-    cursor: pointer; }
-  .choice button.on { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
-  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-  .swatch { position: relative; width: 34px; height: 34px; padding: 0; border-radius: 50%; cursor: pointer;
-    border: 2px solid transparent; background: var(--swatch) content-box; padding: 3px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+  .swatch { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 3px;
+    border-radius: 50%; border: 2px solid transparent; background: var(--swatch) content-box; color: var(--mark);
+    cursor: pointer; transition: border-color 0.15s; }
   .swatch.on { border-color: var(--text); }
-  .rainbow { background: conic-gradient(#ff5e5e, #ffd447, #5ee07a, #45d6c6, #5a8cff, #d55eff, #ff5e5e) content-box; overflow: hidden; }
-  .rainbow input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .swatch :global(svg) { stroke-width: 2.4; }
+  .rainbow { color: #fff; background: conic-gradient(from 90deg, #ff5e5e, #ffd447, #5ee07a, #45d6c6, #5a8cff, #d55eff, #ff5e5e) content-box; }
   .slider { display: flex; align-items: center; gap: 12px; }
   .slider input { width: 180px; accent-color: var(--accent); }
   .value { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-2); }
@@ -103,6 +117,5 @@
   .switch:checked { background: var(--accent); }
   .switch:checked::before { transform: translateX(18px); }
   .switch:disabled { opacity: 0.4; cursor: default; }
-  .switch:focus-visible, .swatch:focus-visible, .choice button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .rainbow:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .switch:focus-visible, .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

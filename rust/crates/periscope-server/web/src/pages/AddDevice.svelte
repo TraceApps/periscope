@@ -4,6 +4,7 @@
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
+  import Segmented from '../lib/Segmented.svelte';
   import { until } from '../lib/time.js';
 
   let { user, onClose } = $props();
@@ -88,15 +89,13 @@
     <footer><button class="button" type="button" onclick={() => dialog.close()}>Close</button></footer>
   {:else}
     <form class="body" onsubmit={make}>
-      <div class="tabs" role="radiogroup" aria-label="Which computer">
-        <label class:on={where === 'this'}><input type="radio" bind:group={where} value="this">This Computer</label>
-        <label class:on={where === 'other'}><input type="radio" bind:group={where} value="other">Another Computer</label>
-        {#if user?.role === 'admin'}
-          <label class:on={where === 'many'}><input type="radio" bind:group={where} value="many">Many Computers</label>
-        {:else}
-          <label class="later" title="An admin adds many at once"><input type="radio" disabled><span>Many Computers</span><span class="soon">Admins</span></label>
-        {/if}
-      </div>
+      <Segmented fill label="Which computer" value={where} onchange={(v) => (where = v)} options={[
+        { value: 'this', label: 'This Computer' },
+        { value: 'other', label: 'Another Computer' },
+        user?.role === 'admin'
+          ? { value: 'many', label: 'Many Computers' }
+          : { value: 'many', label: 'Many Computers', note: 'Admins', disabled: true },
+      ]} />
 
       {#if where === 'many'}
         <p class="muted">
@@ -137,7 +136,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(560px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
+  dialog { width: min(560px, calc(100vw / var(--zoom, 1) - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
     background: var(--raised); color: var(--text); }
   dialog::backdrop { background: rgb(3 5 8 / 0.7); }
   header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px 0; }
@@ -147,15 +146,7 @@
   .body { display: flex; flex-direction: column; gap: 20px; padding: 20px 24px 0; }
   footer { display: flex; justify-content: flex-end; gap: 10px; padding: 24px; }
   form footer { padding: 4px 0 24px; }
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 12px;
-    background: var(--surface); border: 1px solid var(--border); }
-  .tabs label { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px;
-    padding: 0 8px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; text-align: center; }
-  .tabs label.on { background: var(--high); color: var(--text); font-weight: 600; }
-  .tabs label.later { flex-direction: column; gap: 2px; cursor: default; color: var(--text-3); line-height: 1.2; }
-  .tabs label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .tabs input, .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .soon { font-size: 10.5px; line-height: 1.5; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: var(--border); color: var(--text-2); }
+  .choice input { position: absolute; opacity: 0; pointer-events: none; }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
   .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);

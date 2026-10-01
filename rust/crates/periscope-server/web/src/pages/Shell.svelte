@@ -139,7 +139,7 @@
   /* Its width eases between slim and opened out; names are clipped rather
      than wrapped, so they show as it widens. */
   nav { width: 248px; flex-shrink: 0; padding: 24px 16px; background: var(--surface); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
     overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;

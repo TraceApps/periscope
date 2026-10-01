@@ -89,7 +89,8 @@ it's typed.
 
 **Account > Appearance** sets how the web page looks in your browser, as
 the app's Appearance settings do: **System**, **Light** or **Dark**, an
-accent color (Periscope's teal, nine others, or any color), **Pure Black**
+accent color (Periscope's teal, nine others, or any color, picked by hue,
+saturation and brightness as in the app), **Pure Black**
 for the dark theme on OLED screens, **Text Size**, **Compact** spacing, and
 **Reduce Motion**. Each browser keeps its own.
 

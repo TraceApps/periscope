@@ -24,7 +24,7 @@
 </dialog>
 
 <style>
-  dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
+  dialog { width: min(520px, calc(100vw / var(--zoom, 1) - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
     background: var(--raised); color: var(--text); }
   dialog::backdrop { background: rgb(3 5 8 / 0.7); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 0; }

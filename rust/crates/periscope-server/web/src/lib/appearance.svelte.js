@@ -65,6 +65,9 @@ export function apply() {
   root.toggleAttribute('data-compact', appearance.compact);
   root.toggleAttribute('data-calm', appearance.calm);
   root.style.zoom = appearance.scale === 1 ? '' : String(appearance.scale);
+  // What's sized to the window (the sidebar's height, a dialog's most
+  // width) is divided by it, or it would be zoomed past the window's edge.
+  root.style.setProperty('--zoom', String(appearance.scale));
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
   for (const name of ['--accent', '--accent-hover', '--accent-muted', '--on-accent', '--alt']) root.style.removeProperty(name);
   if (appearance.accent) {
@@ -126,4 +129,24 @@ function luminance(hex) {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** [hex] as hue (0 to 360), saturation and value (0 to 1), as the app's
+ *  custom color dialog works in. */
+export function toHsv(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const h = d === 0 ? 0 : max === r ? ((g - b) / d + (g < b ? 6 : 0)) * 60 : max === g ? ((b - r) / d + 2) * 60 : ((r - g) / d + 4) * 60;
+  return { h, s: max === 0 ? 0 : d / max, v: max };
+}
+
+/** Back from toHsv's, as #rrggbb. */
+export function fromHsv({ h, s, v }) {
+  const f = (k) => {
+    const at = (k + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(at, 4 - at, 1));
+  };
+  return `#${[f(5), f(3), f(1)].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
 }
