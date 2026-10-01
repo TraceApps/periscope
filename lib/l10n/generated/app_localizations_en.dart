@@ -4207,6 +4207,63 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your Periscope Server\'s address, and your account there.';
 
   @override
+  String serverSsoContinue(String provider) {
+    return 'Continue with $provider';
+  }
+
+  @override
+  String get serverSsoWaiting =>
+      'Finish signing in in your browser, then come back here.';
+
+  @override
+  String get serverSsoOr => 'or';
+
+  @override
+  String get serverSsoNoBrowser => 'Couldn\'t open the browser.';
+
+  @override
+  String get serverSsoTimedOut => 'Single sign-on ran out of time. Try again.';
+
+  @override
+  String get serverSsoFailed => 'Single sign-on didn\'t finish. Try again.';
+
+  @override
+  String get serverSsoCanceled => 'Single sign-on was canceled.';
+
+  @override
+  String get serverSsoPageDone => 'You\'re signed in';
+
+  @override
+  String get serverSsoPageDoneBody =>
+      'You can close this tab and go back to Periscope.';
+
+  @override
+  String get serverSsoPageFailed => 'Couldn\'t sign you in';
+
+  @override
+  String get serverSsoPageFailedBody => 'Go back to Periscope to see why.';
+
+  @override
+  String get serverForgotPassword => 'Forgot Password?';
+
+  @override
+  String get serverForgotTitle => 'Reset Your Password';
+
+  @override
+  String get serverForgotBody =>
+      'Enter your username or email address. If there\'s an account with an email address, the server sends a link.';
+
+  @override
+  String get serverForgotWho => 'Username or Email';
+
+  @override
+  String get serverForgotSend => 'Send Link';
+
+  @override
+  String get serverResetSent =>
+      'If there\'s an account with an email address, a link is on its way.';
+
+  @override
   String get serverAddress => 'Server Address';
 
   @override

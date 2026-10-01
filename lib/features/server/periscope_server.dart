@@ -65,6 +65,27 @@ class HelpLink {
   final String url;
 }
 
+/// A single sign-on provider an admin set up on the server.
+@immutable
+class SsoProvider {
+  const SsoProvider(this.id, this.name);
+  final int id;
+  final String name;
+}
+
+/// What the sign-in page of a server offers.
+@immutable
+class SignInOptions {
+  const SignInOptions({
+    required this.providers,
+    required this.passwordLogin,
+    required this.canReset,
+  });
+  final List<SsoProvider> providers;
+  final bool passwordLogin;
+  final bool canReset;
+}
+
 /// Something the server said no to, in words for a person.
 class ServerException implements Exception {
   const ServerException(this.message, {this.twoStep = false});
@@ -103,6 +124,9 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   String? _token;
 
+  /// The account's role on the server ("admin", "member"...).
+  String? _role;
+
   /// The name an admin gave the server, if any.
   String? _name;
   List<ServerDevice> _devices = const <ServerDevice>[];
@@ -115,6 +139,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// The server's address ("https://remote.example.com"), when signed in.
   String? get url => _token == null ? null : settings.serverUrl;
   bool get signedIn => url != null;
+
+  String? get role => _role;
 
   /// Who this device is signed in as: their name, and username.
   String? get accountName => settings.serverAccountName;
@@ -223,26 +249,44 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
     final token = body is Map ? body['token'] : null;
     if (token is! String) throw ServerException(tr.serverNotPeriscope);
+    await _adopt(base, token, user.trim());
+  }
+
+  /// Signs in with a session token the server issued after a single
+  /// sign-on (see [SsoFlow]); the account's username is the server's.
+  Future<void> signInWithToken(String address, String token) async {
+    final base = normalize(address);
+    await _adopt(base, token, null);
+  }
+
+  /// Keeps [token] as this device's session on [base] and loads the account
+  /// and its computers. [username] is what the person typed, if they did.
+  Future<void> _adopt(String base, String token, String? username) async {
     _token = token;
     await vault.setSecret(_tokenSecret, token);
     await settings.setServerAccount(
       url: base,
-      username: user.trim(),
+      username: username ?? '',
       name: null,
     );
-    // The account's own name, for Settings.
+    // The account's own name and username, for Settings.
     final me = await _send(
       () => _client.get(Uri.parse('$base/api/me'), headers: _auth),
     );
-    if (me.statusCode == 200) {
-      final m = jsonDecode(me.body);
-      if (m is Map && m['name'] is String) {
-        await settings.setServerAccount(
-          url: base,
-          username: user.trim(),
-          name: m['name'] as String,
-        );
-      }
+    if (me.statusCode != 200) {
+      _token = null;
+      await vault.setSecret(_tokenSecret, null);
+      await settings.setServerAccount(url: null, username: null, name: null);
+      throw ServerException(_why(me));
+    }
+    final m = jsonDecode(me.body);
+    if (m is Map) {
+      await settings.setServerAccount(
+        url: base,
+        username: m['username'] as String? ?? username ?? '',
+        name: m['name'] as String?,
+      );
+      _role = m['role'] as String?;
     }
     _devices = const <ServerDevice>[];
     _loaded = false;
@@ -251,12 +295,56 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _schedule();
   }
 
+  /// How people can sign in at [address]: its single sign-on providers,
+  /// whether the password form applies, and whether "Forgot password?"
+  /// can send a link. Null when it can't be asked (not a server, or not
+  /// reachable); the password form then shows as it always did.
+  Future<SignInOptions?> signInOptions(String address) async {
+    final uri = Uri.tryParse('${normalize(address)}/api/auth/providers');
+    if (uri == null || uri.host.isEmpty) return null;
+    try {
+      final r = await _client.get(uri).timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return null;
+      final body = jsonDecode(r.body);
+      if (body is! Map) return null;
+      return SignInOptions(
+        providers: <SsoProvider>[
+          for (final p in (body['providers'] as List? ?? const <Object?>[]))
+            if (p is Map && p['id'] is num && p['name'] is String)
+              SsoProvider((p['id'] as num).toInt(), p['name'] as String),
+        ],
+        passwordLogin: body['password_login'] != false,
+        canReset: body['can_reset'] == true,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Asks the server at [address] to email a reset link to [who] (a
+  /// username or email address). It answers the same whoever that is.
+  Future<String> forgotPassword(String address, String who) async {
+    final r = await _send(
+      () => _client.post(
+        Uri.parse('${normalize(address)}/api/forgot'),
+        headers: const <String, String>{'Content-Type': 'application/json'},
+        body: jsonEncode(<String, String>{'who': who.trim()}),
+      ),
+    );
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    final body = jsonDecode(r.body);
+    return body is Map && body['message'] is String
+        ? body['message'] as String
+        : tr.serverResetSent;
+  }
+
   /// Signs out, here and on the server.
   Future<void> signOut() async {
     final base = settings.serverUrl;
     final auth = _auth;
     _token = null;
     _name = null;
+    _role = null;
     _devices = const <ServerDevice>[];
     _error = null;
     _loaded = false;
@@ -291,6 +379,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         _error = _why(r);
       } else {
         unawaited(_fetchName(base));
+        unawaited(_fetchRole(base));
         final list = (jsonDecode(r.body) as Map)['devices'] as List;
         _devices = <ServerDevice>[
           for (final d in list)
@@ -305,6 +394,25 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
     _loaded = true;
     notifyListeners();
+  }
+
+  /// The account's role, which decides what the app offers to manage.
+  Future<void> _fetchRole(String base) async {
+    try {
+      final r = await _client
+          .get(Uri.parse('$base/api/me'), headers: _auth)
+          .timeout(const Duration(seconds: 10));
+      final body = jsonDecode(r.body);
+      final role = r.statusCode == 200 && body is Map
+          ? body['role'] as String?
+          : null;
+      if (role != _role) {
+        _role = role;
+        notifyListeners();
+      }
+    } on Object {
+      // Kept as it was.
+    }
   }
 
   /// The server's name, from the check its sign-in page makes (nobody

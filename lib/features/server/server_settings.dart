@@ -10,6 +10,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import 'help_someone.dart';
 import 'periscope_server.dart';
+import 'sso_flow.dart';
 
 /// Settings > Periscope Server: signing in to one, and who's signed in.
 class ServerSettings extends StatelessWidget {
@@ -167,16 +168,78 @@ class _SignInDialogState extends State<_SignInDialog> {
   bool _asking = false;
   bool _recovery = false;
 
+  /// What the server offers ([PeriscopeServer.signInOptions]), asked once
+  /// the address looks complete; null until then (the password form shows).
+  SignInOptions? _options;
+  Timer? _ask;
+
+  /// Waiting on the browser, for a single sign-on.
+  bool _browsing = false;
+
+  /// What the server said to a reset request.
+  String? _notice;
+
   @override
   void initState() {
     super.initState();
     // Sign In waits for all three.
     _password.addListener(() => setState(() {}));
     _code.addListener(() => setState(() {}));
+    if (_address.text.trim().isNotEmpty) _askOptions(at: Duration.zero);
+  }
+
+  /// Asks the address what it offers, a moment after typing stops.
+  void _askOptions({Duration at = const Duration(milliseconds: 600)}) {
+    _ask?.cancel();
+    final address = _address.text.trim();
+    if (address.length < 4 ||
+        !address.contains('.') && !address.contains(':')) {
+      if (_options != null) setState(() => _options = null);
+      return;
+    }
+    _ask = Timer(at, () async {
+      final found = await widget.server.signInOptions(address);
+      if (mounted && _address.text.trim() == address) {
+        setState(() => _options = found);
+      }
+    });
+  }
+
+  Future<void> _sso(SsoProvider provider) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _browsing = true;
+      _error = null;
+    });
+    try {
+      final token = await SsoFlow.instance.run(_address.text, provider);
+      await widget.server.signInWithToken(_address.text, token);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _browsing = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _forgot() async {
+    final sent = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _ForgotDialog(widget.server, _address.text, initial: _user.text),
+    );
+    if (sent != null && mounted) setState(() => _notice = sent);
   }
 
   @override
   void dispose() {
+    _ask?.cancel();
+    unawaited(SsoFlow.instance.cancel());
     _address.dispose();
     _user.dispose();
     _password.dispose();
@@ -184,7 +247,10 @@ class _SignInDialogState extends State<_SignInDialog> {
     super.dispose();
   }
 
+  bool get _passwordForm => _options?.passwordLogin ?? true;
+
   bool get _ready =>
+      _passwordForm &&
       _address.text.trim().isNotEmpty &&
       _user.text.trim().isNotEmpty &&
       _password.text.isNotEmpty &&
@@ -285,24 +351,63 @@ class _SignInDialogState extends State<_SignInDialog> {
                     labelText: l.serverAddress,
                     hintText: 'remote.example.com',
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) {
+                    setState(() {});
+                    _askOptions();
+                  },
                 ),
+                if (_options case final options?
+                    when options.providers.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: Tk.s4),
+                  for (final provider in options.providers) ...<Widget>[
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.login_rounded, size: 18),
+                      label: Text(l.serverSsoContinue(provider.name)),
+                      onPressed: _busy ? null : () => unawaited(_sso(provider)),
+                    ),
+                    const SizedBox(height: Tk.s2),
+                  ],
+                  if (_browsing)
+                    Text(
+                      l.serverSsoWaiting,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  if (options.passwordLogin) ...<Widget>[
+                    const SizedBox(height: Tk.s2),
+                    Center(child: Text(l.serverSsoOr)),
+                  ],
+                ],
+                if (_passwordForm) ...<Widget>[
+                  const SizedBox(height: Tk.s3),
+                  TextField(
+                    controller: _user,
+                    autofocus: _address.text.isNotEmpty && _user.text.isEmpty,
+                    autocorrect: false,
+                    enabled: !_busy,
+                    autofillHints: const <String>[AutofillHints.username],
+                    decoration: InputDecoration(labelText: l.serverUsername),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: Tk.s3),
+                  PasswordField(
+                    controller: _password,
+                    autofocus:
+                        _address.text.isNotEmpty && _user.text.isNotEmpty,
+                    onSubmitted: (_) => unawaited(_submit()),
+                  ),
+                  if (_options?.canReset ?? false)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: _busy ? null : () => unawaited(_forgot()),
+                        child: Text(l.serverForgotPassword),
+                      ),
+                    ),
+                ],
+              ],
+              if (_notice != null && _error == null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
-                TextField(
-                  controller: _user,
-                  autofocus: _address.text.isNotEmpty && _user.text.isEmpty,
-                  autocorrect: false,
-                  enabled: !_busy,
-                  autofillHints: const <String>[AutofillHints.username],
-                  decoration: InputDecoration(labelText: l.serverUsername),
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: Tk.s3),
-                PasswordField(
-                  controller: _password,
-                  autofocus: _address.text.isNotEmpty && _user.text.isNotEmpty,
-                  onSubmitted: (_) => unawaited(_submit()),
-                ),
+                Text(_notice!),
               ],
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
@@ -328,14 +433,110 @@ class _SignInDialogState extends State<_SignInDialog> {
               : () => Navigator.of(context).pop(false),
           child: Text(_asking ? l.commonBack : l.commonCancel),
         ),
+        if (_passwordForm)
+          FilledButton(
+            onPressed: _ready && !_busy ? () => unawaited(_submit()) : null,
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(_asking ? l.serverVerify : l.serverSignIn),
+          ),
+      ],
+    );
+  }
+}
+
+/// Asks the server to email a reset link.
+class _ForgotDialog extends StatefulWidget {
+  const _ForgotDialog(this.server, this.address, {required this.initial});
+  final PeriscopeServer server;
+  final String address;
+  final String initial;
+
+  @override
+  State<_ForgotDialog> createState() => _ForgotDialogState();
+}
+
+class _ForgotDialogState extends State<_ForgotDialog> {
+  late final TextEditingController _who = TextEditingController(
+    text: widget.initial,
+  );
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _who.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_who.text.trim().isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final said = await widget.server.forgotPassword(
+        widget.address,
+        _who.text,
+      );
+      if (mounted) Navigator.of(context).pop(said);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      title: Text(l.serverForgotTitle),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(l.serverForgotBody),
+            const SizedBox(height: Tk.s4),
+            TextField(
+              controller: _who,
+              autofocus: true,
+              autocorrect: false,
+              enabled: !_busy,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: l.serverForgotWho),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => unawaited(_send()),
+            ),
+            if (_error != null) ...<Widget>[
+              const SizedBox(height: Tk.s3),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
         FilledButton(
-          onPressed: _ready && !_busy ? () => unawaited(_submit()) : null,
-          child: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_asking ? l.serverVerify : l.serverSignIn),
+          onPressed: _who.text.trim().isEmpty || _busy
+              ? null
+              : () => unawaited(_send()),
+          child: Text(l.serverForgotSend),
         ),
       ],
     );

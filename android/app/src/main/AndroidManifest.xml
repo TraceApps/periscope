@@ -71,6 +71,14 @@
                 <data android:scheme="vnc"/>
                 <data android:scheme="rdp"/>
             </intent-filter>
+            <!-- Where a Periscope Server's single sign-on brings the browser
+                 back to the app (lib/features/server/sso_flow.dart). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="periscope" android:host="oidc-callback"/>
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

@@ -109,8 +109,11 @@ struct Pending {
     provider: i64,
     verifier: String,
     nonce: String,
-    /// For an app, back to its own address with a token.
+    /// For an app, back to its own address with a one-time code: its
+    /// periscope:// link, or a port on this computer's own loopback (a
+    /// desktop app listening for it). Nowhere else.
     app: bool,
+    ret: Option<String>,
     /// Adding this provider to someone already signed in.
     link: Option<i64>,
     at: Instant,
@@ -277,9 +280,9 @@ fn redirect_url(app: &App, headers: &HeaderMap) -> String {
 }
 
 /// Back to the sign-in page (or the app) saying what went wrong.
-fn failed(app: bool, message: &str) -> Response {
+fn failed(app: bool, ret: Option<&str>, message: &str) -> Response {
     let to = if app {
-        format!("{APP_RETURN}?error={}", encode(message))
+        format!("{}{}error={}", ret.unwrap_or(APP_RETURN), if ret.is_some_and(|r| r.contains('?')) { "&" } else { "?" }, encode(message))
     } else {
         format!("/?sso_error={}", encode(message))
     };
@@ -302,6 +305,9 @@ fn encode(s: &str) -> String {
 pub struct StartQuery {
     #[serde(default)]
     app: Option<String>,
+    /// Where an app asks to be sent back (see [return_ok]).
+    #[serde(default, rename = "return")]
+    ret: Option<String>,
     #[serde(default)]
     link: Option<String>,
 }
@@ -318,30 +324,49 @@ pub async fn start(
 ) -> Response {
     let for_app = q.app.as_deref() == Some("1");
     if app.limits.check(&ip, Guess::SignIn).is_err() {
-        return failed(for_app, "Too many tries. Wait a minute, then try again.");
+        return failed(for_app, None, "Too many tries. Wait a minute, then try again.");
     }
     let Some(p) = load(&app, id).filter(|p| p.enabled) else {
-        return failed(for_app, "That sign-in isn't set up.");
+        return failed(for_app, None, "That sign-in isn't set up.");
     };
     let link = if q.link.as_deref() == Some("1") {
         match &user {
             Ok(u) => Some(u.id),
-            Err(_) => return failed(for_app, "Sign in first, to add another way to."),
+            Err(_) => return failed(for_app, None, "Sign in first, to add another way to."),
         }
     } else {
         None
     };
+    let ret = q.ret.clone().filter(|r| for_app && return_ok(r));
+    if for_app && q.ret.is_some() && ret.is_none() {
+        return failed(for_app, None, "That isn't somewhere the app can be sent back to.");
+    }
     let redirect = redirect_url(&app, &headers);
-    match begin(&p, &redirect, for_app, link).await {
+    match begin(&p, &redirect, for_app, ret.clone(), link).await {
         Ok(url) => Redirect::to(&url).into_response(),
         Err(e) => {
             eprintln!("sso: couldn't start {}: {e:#}", p.name);
-            failed(for_app, &format!("{} didn't answer. Check its address in Settings.", p.name))
+            failed(for_app, ret.as_deref(), &format!("{} didn't answer. Check its address in Settings.", p.name))
         }
     }
 }
 
-async fn begin(p: &Provider, redirect: &String, app: bool, link: Option<i64>) -> anyhow::Result<String> {
+/// Where an app may be sent back to: its own link, or a loopback address
+/// (this computer's own, so a code can't be sent anywhere else).
+fn return_ok(ret: &str) -> bool {
+    if ret.starts_with(APP_RETURN) {
+        return true;
+    }
+    let Some(rest) = ret.strip_prefix("http://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let (name, port) = match host.rsplit_once(':') {
+        Some((n, p)) => (n, p),
+        None => return false,
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "[::1]") && port.parse::<u16>().is_ok_and(|p| p >= 1024)
+}
+
+async fn begin(p: &Provider, redirect: &String, app: bool, ret: Option<String>, link: Option<i64>) -> anyhow::Result<String> {
     let http = http()?;
     let client = client!(p, redirect, &http);
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
@@ -362,6 +387,7 @@ async fn begin(p: &Provider, redirect: &String, app: bool, link: Option<i64>) ->
             verifier: verifier.secret().clone(),
             nonce: nonce.secret().clone(),
             app,
+            ret,
             link,
             at: Instant::now(),
         },
@@ -400,22 +426,23 @@ pub async fn callback(
     ip: ClientIp,
 ) -> Response {
     let Some(state) = q.state.clone() else {
-        return failed(false, "That sign-in didn't come from here.");
+        return failed(false, None, "That sign-in didn't come from here.");
     };
     // Used once, whatever happens.
     let Some(wait) = pending().lock().unwrap().remove(&state).filter(|w| w.at.elapsed() < PENDING_FOR) else {
-        return failed(false, "That sign-in ran out. Try again.");
+        return failed(false, None, "That sign-in ran out. Try again.");
     };
     let for_app = wait.app;
+    let ret = wait.ret.as_deref();
     if app.limits.check(&ip, Guess::SignIn).is_err() {
-        return failed(for_app, "Too many tries. Wait a minute, then try again.");
+        return failed(for_app, ret, "Too many tries. Wait a minute, then try again.");
     }
     if let Some(error) = &q.error {
         let why = q.error_description.clone().unwrap_or_else(|| error.clone());
-        return failed(for_app, &format!("The provider said no: {why}"));
+        return failed(for_app, ret, &format!("The provider said no: {why}"));
     }
     let (Some(code), Some(p)) = (q.code.clone(), load(&app, wait.provider).filter(|p| p.enabled)) else {
-        return failed(for_app, "That sign-in isn't set up.");
+        return failed(for_app, ret, "That sign-in isn't set up.");
     };
     let redirect = redirect_url(&app, &headers);
     let who = match exchange(&p, &redirect, code, &wait).await {
@@ -423,7 +450,7 @@ pub async fn callback(
         Err(e) => {
             eprintln!("sso: {} sign-in failed: {e:#}", p.name);
             app.limits.failed(&ip, Guess::SignIn);
-            return failed(for_app, &format!("{} sign-in didn't check out.", p.name));
+            return failed(for_app, ret, &format!("{} sign-in didn't check out.", p.name));
         }
     };
 
@@ -442,14 +469,14 @@ pub async fn callback(
                 json!({ "sso": p.name, "username": who.username.clone().or(who.email.clone()).unwrap_or_default().chars().take(60).collect::<String>() }),
                 &ip,
             );
-            return failed(for_app, &message);
+            return failed(for_app, ret, &message);
         }
     };
     let token = match start_session(&app, uid) {
         Ok(t) => t,
         Err(e) => {
             eprintln!("sso: no session: {e:#}");
-            return failed(for_app, "Couldn't sign you in.");
+            return failed(for_app, ret, "Couldn't sign you in.");
         }
     };
     activity::record(
@@ -461,7 +488,9 @@ pub async fn callback(
         &ip,
     );
     if for_app {
-        return Redirect::to(&format!("{APP_RETURN}?token={token}")).into_response();
+        let back = ret.unwrap_or(APP_RETURN);
+        let join = if back.contains('?') { '&' } else { '?' };
+        return Redirect::to(&format!("{back}{join}token={token}")).into_response();
     }
     let mut response = Redirect::to("/").into_response();
     response
@@ -984,6 +1013,21 @@ pub async fn unlink(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_app_is_only_sent_back_to_itself() {
+        assert!(return_ok("periscope://oidc-callback/"));
+        assert!(return_ok("http://127.0.0.1:41234/cb"));
+        assert!(return_ok("http://localhost:41234/"));
+        assert!(return_ok("http://[::1]:41234/cb"));
+        assert!(!return_ok("http://127.0.0.1/cb"));
+        assert!(!return_ok("http://127.0.0.1:80/cb"));
+        assert!(!return_ok("http://evil.example:41234/cb"));
+        assert!(!return_ok("http://127.0.0.1.evil.example:41234/cb"));
+        assert!(!return_ok("http://127.0.0.1@evil.example:41234/cb"));
+        assert!(!return_ok("https://example.com/"));
+        assert!(!return_ok("periscope://other/"));
+    }
 
     #[test]
     fn a_tokens_claims_are_read_from_its_middle() {

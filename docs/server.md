@@ -170,7 +170,12 @@ server's address + `/auth/oidc/callback`), then **Add Provider** with its
 issuer address, client ID and client secret. The server asks the provider
 for the rest when you save, so a wrong address is refused with a message.
 Each provider gets a **Sign in with ...** button on the sign-in page, and
-the apps use the same buttons.
+the apps use the same buttons: the provider's page opens in the device's
+browser (so a password manager or passkey is there), and the server hands the
+session back to the app. Android is brought back by a `periscope://` link;
+Linux and Windows listen for a moment on the computer's own loopback
+address, which is the only other place the server will send a session.
+The apps also show **Forgot password?** when the server can send email.
 
 How someone is found when they come back from the provider, in order:
 

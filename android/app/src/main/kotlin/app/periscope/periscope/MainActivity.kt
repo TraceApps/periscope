@@ -817,7 +817,7 @@ class MainActivity : FlutterFragmentActivity() {
         val link = intent?.data
         val scheme = link?.scheme?.lowercase()
         if (intent?.action == Intent.ACTION_VIEW && link != null &&
-            (scheme == "ssh" || scheme == "vnc" || scheme == "rdp")
+            (scheme == "ssh" || scheme == "vnc" || scheme == "rdp" || scheme == "periscope")
         ) {
             return mapOf("link" to link.toString())
         }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../server/sso_flow.dart';
 import '../shortcuts/launcher_shortcuts.dart';
 import 'import_flow.dart';
 
@@ -45,6 +46,11 @@ class IncomingFiles {
     }
     final link = file['link'];
     if (link is String) {
+      // A server's single sign-on coming back, not a machine.
+      if (SsoFlow.isCallback(link)) {
+        SsoFlow.instance.deliver(Uri.parse(link));
+        return;
+      }
       HostRequests.instance.add(HostRequestKind.link, link);
       return;
     }

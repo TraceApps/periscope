@@ -7072,6 +7072,108 @@ abstract class AppLocalizations {
   /// **'Your Periscope Server\'s address, and your account there.'**
   String get serverSignInBody;
 
+  /// No description provided for @serverSsoContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with {provider}'**
+  String serverSsoContinue(String provider);
+
+  /// No description provided for @serverSsoWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in in your browser, then come back here.'**
+  String get serverSsoWaiting;
+
+  /// No description provided for @serverSsoOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get serverSsoOr;
+
+  /// No description provided for @serverSsoNoBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the browser.'**
+  String get serverSsoNoBrowser;
+
+  /// No description provided for @serverSsoTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Single sign-on ran out of time. Try again.'**
+  String get serverSsoTimedOut;
+
+  /// No description provided for @serverSsoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Single sign-on didn\'t finish. Try again.'**
+  String get serverSsoFailed;
+
+  /// No description provided for @serverSsoCanceled.
+  ///
+  /// In en, this message translates to:
+  /// **'Single sign-on was canceled.'**
+  String get serverSsoCanceled;
+
+  /// No description provided for @serverSsoPageDone.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re signed in'**
+  String get serverSsoPageDone;
+
+  /// No description provided for @serverSsoPageDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can close this tab and go back to Periscope.'**
+  String get serverSsoPageDoneBody;
+
+  /// No description provided for @serverSsoPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign you in'**
+  String get serverSsoPageFailed;
+
+  /// No description provided for @serverSsoPageFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to Periscope to see why.'**
+  String get serverSsoPageFailedBody;
+
+  /// No description provided for @serverForgotPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot Password?'**
+  String get serverForgotPassword;
+
+  /// No description provided for @serverForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Your Password'**
+  String get serverForgotTitle;
+
+  /// No description provided for @serverForgotBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your username or email address. If there\'s an account with an email address, the server sends a link.'**
+  String get serverForgotBody;
+
+  /// No description provided for @serverForgotWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or Email'**
+  String get serverForgotWho;
+
+  /// No description provided for @serverForgotSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Link'**
+  String get serverForgotSend;
+
+  /// No description provided for @serverResetSent.
+  ///
+  /// In en, this message translates to:
+  /// **'If there\'s an account with an email address, a link is on its way.'**
+  String get serverResetSent;
+
   /// No description provided for @serverAddress.
   ///
   /// In en, this message translates to:
