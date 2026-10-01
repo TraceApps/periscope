@@ -3,6 +3,7 @@
 <script>
   import { api } from '../lib/api.js';
   import { server } from '../lib/server.svelte.js';
+  import SsoCard from '../lib/SsoCard.svelte';
 
   let info = $state(null);
   let name = $state('');
@@ -102,6 +103,8 @@
       </fieldset>
       {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
     </section>
+
+    <SsoCard />
 
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>

@@ -1,0 +1,895 @@
+//! Signing in with a single sign-on provider (OpenID Connect): Authentik,
+//! Authelia, Keycloak, Pocket ID, Google, Auth0, or any other that speaks
+//! it. An admin adds providers (Settings), people see a button for each on
+//! the sign-in page, and the apps use the same flow through the system
+//! browser (periscope://oidc-callback/).
+//!
+//! How someone is found when they come back from the provider (a provider
+//! being asked for who they are, never trusted for what they may do):
+//!
+//! 1. The provider's account was linked to a person before (from Account,
+//!    or the first time through): that person.
+//! 2. The provider says the address is verified, the provider is set to
+//!    link by email, and exactly one person here has that address: they're
+//!    linked, and in.
+//! 3. The provider is set to add new people (off unless it's asked for):
+//!    a new member (or an admin, see below) with no password, signing in
+//!    by this provider only.
+//!
+//! Otherwise nobody gets in. A provider can promote to admin by a claim
+//! (groups contains periscope-admins, say) but never demotes: the last
+//! admin can't be locked out by the provider changing its mind.
+//!
+//! Two-step verification here is for passwords; with a provider, it's the
+//! provider's to ask for. Password sign-in can be turned off once a
+//! provider is working (PERISCOPE_PASSWORD_LOGIN=on turns it back on, for
+//! when the provider is the thing that's broken).
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use openidconnect::core::{CoreClient, CoreProviderMetadata, CoreResponseType};
+use openidconnect::{
+    AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken, IssuerUrl, Nonce,
+    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+};
+use rusqlite::{OptionalExtension, Row, params};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::App;
+use crate::activity::{self, Actor, ClientIp};
+use crate::auth::{ApiError, ApiResult, SESSION_DAYS, User, now, session_cookie, start_session};
+use crate::devices::base_url;
+use crate::guard::Guess;
+
+/// Where the apps are sent back to, with the session's token.
+const APP_RETURN: &str = "periscope://oidc-callback/";
+
+/// How long someone has at the provider to sign in.
+const PENDING_FOR: Duration = Duration::from_secs(600);
+
+/// A provider an admin added.
+#[derive(Clone)]
+struct Provider {
+    id: i64,
+    name: String,
+    issuer: String,
+    client_id: String,
+    client_secret: String,
+    scopes: String,
+    link_by_email: bool,
+    auto_register: bool,
+    admin_claim: String,
+    admin_value: String,
+    enabled: bool,
+}
+
+const COLS: &str =
+    "id, name, issuer, client_id, client_secret, scopes, link_by_email, auto_register, admin_claim, admin_value, enabled";
+
+fn read(r: &Row) -> rusqlite::Result<Provider> {
+    Ok(Provider {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        issuer: r.get(2)?,
+        client_id: r.get(3)?,
+        client_secret: r.get(4)?,
+        scopes: r.get(5)?,
+        link_by_email: r.get(6)?,
+        auto_register: r.get(7)?,
+        admin_claim: r.get(8)?,
+        admin_value: r.get(9)?,
+        enabled: r.get(10)?,
+    })
+}
+
+fn load(app: &App, id: i64) -> Option<Provider> {
+    app.db
+        .lock()
+        .unwrap()
+        .query_row(&format!("SELECT {COLS} FROM oidc_providers WHERE id = ?1"), params![id], read)
+        .optional()
+        .ok()
+        .flatten()
+}
+
+/// A sign-in under way at a provider: who it's for, and what the callback
+/// must prove (the PKCE verifier and the nonce are secrets; only this
+/// server knows them).
+struct Pending {
+    provider: i64,
+    verifier: String,
+    nonce: String,
+    /// For an app, back to its own address with a token.
+    app: bool,
+    /// Adding this provider to someone already signed in.
+    link: Option<i64>,
+    at: Instant,
+}
+
+fn pending() -> &'static Mutex<HashMap<String, Pending>> {
+    static PENDING: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
+    PENDING.get_or_init(Mutex::default)
+}
+
+fn http() -> anyhow::Result<openidconnect::reqwest::Client> {
+    Ok(openidconnect::reqwest::ClientBuilder::new()
+        // A provider that redirects its token endpoint is an attack, not a setup.
+        .redirect(openidconnect::reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(15))
+        .build()?)
+}
+
+/// The client for [provider]: its details found by asking it (discovery).
+macro_rules! client {
+    ($p:expr, $redirect:expr, $http:expr) => {{
+        let metadata = CoreProviderMetadata::discover_async(IssuerUrl::new($p.issuer.clone())?, $http).await?;
+        CoreClient::from_provider_metadata(
+            metadata,
+            ClientId::new($p.client_id.clone()),
+            Some(ClientSecret::new($p.client_secret.clone())),
+        )
+        .set_redirect_uri(RedirectUrl::new($redirect.clone())?)
+    }};
+}
+
+fn admin_only(user: &User) -> ApiResult<()> {
+    if user.admin() {
+        Ok(())
+    } else {
+        Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."))
+    }
+}
+
+/// Whether passwords may be used to sign in: on unless an admin turned
+/// them off, or PERISCOPE_PASSWORD_LOGIN says on.
+pub fn password_login(app: &App) -> bool {
+    if std::env::var("PERISCOPE_PASSWORD_LOGIN").is_ok_and(|v| v.eq_ignore_ascii_case("on")) {
+        return true;
+    }
+    app.db
+        .lock()
+        .unwrap()
+        .query_row("SELECT value FROM settings WHERE key = 'password_login'", [], |r| r.get::<_, String>(0))
+        .optional()
+        .ok()
+        .flatten()
+        .is_none_or(|v| v != "off")
+}
+
+/// What the sign-in page needs, before anyone is signed in: the buttons,
+/// and whether the password form shows.
+pub async fn providers_public(State(app): State<Arc<App>>) -> ApiResult<Json<Value>> {
+    let list: Vec<Value> = {
+        let db = app.db.lock().unwrap();
+        db.prepare("SELECT id, name FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
+            .query_map([], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)? })))?
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    Ok(Json(json!({ "providers": list, "password_login": password_login(&app) })))
+}
+
+fn redirect_url(app: &App, headers: &HeaderMap) -> String {
+    format!("{}/auth/oidc/callback", base_url(app, headers))
+}
+
+/// Back to the sign-in page (or the app) saying what went wrong.
+fn failed(app: bool, message: &str) -> Response {
+    let to = if app {
+        format!("{APP_RETURN}?error={}", encode(message))
+    } else {
+        format!("/?sso_error={}", encode(message))
+    };
+    Redirect::to(&to).into_response()
+}
+
+/// Percent-encoded, for a query.
+fn encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+#[derive(Deserialize)]
+pub struct StartQuery {
+    #[serde(default)]
+    app: Option<String>,
+    #[serde(default)]
+    link: Option<String>,
+}
+
+/// Sends the browser to the provider to sign in (or, with ?link=1 and a
+/// signed-in person, to add it to them).
+pub async fn start(
+    State(app): State<Arc<App>>,
+    Path(id): Path<i64>,
+    Query(q): Query<StartQuery>,
+    user: Result<User, ApiError>,
+    headers: HeaderMap,
+    ip: ClientIp,
+) -> Response {
+    let for_app = q.app.as_deref() == Some("1");
+    if app.limits.check(&ip, Guess::SignIn).is_err() {
+        return failed(for_app, "Too many tries. Wait a minute, then try again.");
+    }
+    let Some(p) = load(&app, id).filter(|p| p.enabled) else {
+        return failed(for_app, "That sign-in isn't set up.");
+    };
+    let link = if q.link.as_deref() == Some("1") {
+        match &user {
+            Ok(u) => Some(u.id),
+            Err(_) => return failed(for_app, "Sign in first, to add another way to."),
+        }
+    } else {
+        None
+    };
+    let redirect = redirect_url(&app, &headers);
+    match begin(&p, &redirect, for_app, link).await {
+        Ok(url) => Redirect::to(&url).into_response(),
+        Err(e) => {
+            eprintln!("sso: couldn't start {}: {e:#}", p.name);
+            failed(for_app, &format!("{} didn't answer. Check its address in Settings.", p.name))
+        }
+    }
+}
+
+async fn begin(p: &Provider, redirect: &String, app: bool, link: Option<i64>) -> anyhow::Result<String> {
+    let http = http()?;
+    let client = client!(p, redirect, &http);
+    let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
+    let mut request = client
+        .authorize_url(AuthenticationFlow::<CoreResponseType>::AuthorizationCode, CsrfToken::new_random, Nonce::new_random)
+        .set_pkce_challenge(challenge);
+    for scope in p.scopes.split_whitespace().filter(|s| *s != "openid") {
+        request = request.add_scope(Scope::new(scope.to_owned()));
+    }
+    let (url, state, nonce) = request.url();
+    let mut waiting = pending().lock().unwrap();
+    // The ones nobody came back from, gone.
+    waiting.retain(|_, w| w.at.elapsed() < PENDING_FOR);
+    waiting.insert(
+        state.secret().clone(),
+        Pending {
+            provider: p.id,
+            verifier: verifier.secret().clone(),
+            nonce: nonce.secret().clone(),
+            app,
+            link,
+            at: Instant::now(),
+        },
+    );
+    Ok(url.to_string())
+}
+
+#[derive(Deserialize)]
+pub struct CallbackQuery {
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    error_description: Option<String>,
+}
+
+/// What the provider said about whoever signed in there.
+struct Who {
+    subject: String,
+    email: Option<String>,
+    email_verified: bool,
+    name: Option<String>,
+    username: Option<String>,
+    /// The ID token's claims as sent, for the admin claim (it's been
+    /// verified by then).
+    claims: Value,
+}
+
+pub async fn callback(
+    State(app): State<Arc<App>>,
+    Query(q): Query<CallbackQuery>,
+    headers: HeaderMap,
+    ip: ClientIp,
+) -> Response {
+    let Some(state) = q.state.clone() else {
+        return failed(false, "That sign-in didn't come from here.");
+    };
+    // Used once, whatever happens.
+    let Some(wait) = pending().lock().unwrap().remove(&state).filter(|w| w.at.elapsed() < PENDING_FOR) else {
+        return failed(false, "That sign-in ran out. Try again.");
+    };
+    let for_app = wait.app;
+    if app.limits.check(&ip, Guess::SignIn).is_err() {
+        return failed(for_app, "Too many tries. Wait a minute, then try again.");
+    }
+    if let Some(error) = &q.error {
+        let why = q.error_description.clone().unwrap_or_else(|| error.clone());
+        return failed(for_app, &format!("The provider said no: {why}"));
+    }
+    let (Some(code), Some(p)) = (q.code.clone(), load(&app, wait.provider).filter(|p| p.enabled)) else {
+        return failed(for_app, "That sign-in isn't set up.");
+    };
+    let redirect = redirect_url(&app, &headers);
+    let who = match exchange(&p, &redirect, code, &wait).await {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("sso: {} sign-in failed: {e:#}", p.name);
+            app.limits.failed(&ip, Guess::SignIn);
+            return failed(for_app, &format!("{} sign-in didn't check out.", p.name));
+        }
+    };
+
+    // Adding it to someone signed in already.
+    if let Some(uid) = wait.link {
+        return link_to(&app, &p, uid, &who, &ip);
+    }
+    let (uid, name, how) = match resolve(&app, &p, &who) {
+        Ok(found) => found,
+        Err(message) => {
+            activity::record(
+                &app.db.lock().unwrap(),
+                Actor::Nobody,
+                "sign_in_failed",
+                None,
+                json!({ "sso": p.name, "username": who.username.clone().or(who.email.clone()).unwrap_or_default().chars().take(60).collect::<String>() }),
+                &ip,
+            );
+            return failed(for_app, &message);
+        }
+    };
+    let token = match start_session(&app, uid) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("sso: no session: {e:#}");
+            return failed(for_app, "Couldn't sign you in.");
+        }
+    };
+    activity::record(
+        &app.db.lock().unwrap(),
+        Actor::Named(uid, &name),
+        "sign_in",
+        None,
+        json!({ "app": for_app, "sso": p.name, "how": how }),
+        &ip,
+    );
+    if for_app {
+        return Redirect::to(&format!("{APP_RETURN}?token={token}")).into_response();
+    }
+    let mut response = Redirect::to("/").into_response();
+    response
+        .headers_mut()
+        .insert(header::SET_COOKIE, session_cookie(&app, &token, SESSION_DAYS * 86_400));
+    response
+}
+
+/// The code traded for a signed ID token, which the library checks (its
+/// signature against the provider's keys, who it's for, that it's not
+/// expired, and the nonce this server made).
+async fn exchange(p: &Provider, redirect: &String, code: String, wait: &Pending) -> anyhow::Result<Who> {
+    let http = http()?;
+    let client = client!(p, redirect, &http);
+    let tokens = client
+        .exchange_code(AuthorizationCode::new(code))?
+        .set_pkce_verifier(PkceCodeVerifier::new(wait.verifier.clone()))
+        .request_async(&http)
+        .await?;
+    let id_token = tokens.id_token().ok_or_else(|| anyhow::anyhow!("no ID token"))?;
+    let nonce = Nonce::new(wait.nonce.clone());
+    let claims = id_token.claims(&client.id_token_verifier(), &nonce)?;
+    Ok(Who {
+        subject: claims.subject().as_str().to_owned(),
+        email: claims.email().map(|e| e.as_str().to_owned()).filter(|e| !e.is_empty()),
+        email_verified: claims.email_verified().unwrap_or(false),
+        name: claims.name().and_then(|n| n.get(None)).map(|n| n.as_str().to_owned()),
+        username: claims.preferred_username().map(|u| u.as_str().to_owned()),
+        claims: payload(&id_token.to_string()),
+    })
+}
+
+/// A JWT's claims, read (not checked: the library already did).
+fn payload(jwt: &str) -> Value {
+    jwt.split('.')
+        .nth(1)
+        .and_then(b64url)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or(Value::Null)
+}
+
+fn b64url(s: &str) -> Option<Vec<u8>> {
+    let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'-' | b'+' => 62,
+            b'_' | b'/' => 63,
+            b'=' => continue,
+            _ => return None,
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// Whether claim [name] is [want], or a list with it in.
+fn has_claim(claims: &Value, name: &str, want: &str) -> bool {
+    match &claims[name] {
+        Value::String(s) => s == want,
+        Value::Array(list) => list.iter().any(|v| v.as_str() == Some(want)),
+        _ => false,
+    }
+}
+
+/// A username from what the provider gave: letters, digits, dots, dashes
+/// and underscores, lowercase.
+fn username_from(who: &Who) -> String {
+    let raw = who
+        .username
+        .clone()
+        .or_else(|| who.email.as_ref().map(|e| e.split('@').next().unwrap_or(e).to_owned()))
+        .unwrap_or_else(|| format!("user-{}", who.subject.chars().take(8).collect::<String>()));
+    let clean: String = raw
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '-' })
+        .take(32)
+        .collect();
+    if clean.trim_matches('-').is_empty() { "user".to_owned() } else { clean }
+}
+
+/// Who signed in here: the person, their name, and how they were found.
+fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
+    let db = app.db.lock().unwrap();
+    let sql_err = |e: rusqlite::Error| {
+        eprintln!("sso: {e}");
+        "Couldn't sign you in.".to_owned()
+    };
+    // Promote by a claim, never demote.
+    let promote = |id: i64| {
+        if !p.admin_claim.is_empty() && has_claim(&who.claims, &p.admin_claim, &p.admin_value) {
+            let _ = db.execute("UPDATE users SET role = 'admin' WHERE id = ?1", params![id]);
+        }
+    };
+    // 1. Linked before.
+    let linked: Option<(i64, String)> = db
+        .query_row(
+            "SELECT u.id, u.name FROM oidc_links l JOIN users u ON u.id = l.user_id WHERE l.provider_id = ?1 AND l.subject = ?2",
+            params![p.id, who.subject],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(sql_err)?;
+    if let Some((id, name)) = linked {
+        promote(id);
+        return Ok((id, name, "linked"));
+    }
+    // 2. A verified address that's one person's here.
+    if p.link_by_email
+        && who.email_verified
+        && let Some(email) = &who.email
+    {
+        let matching: Vec<(i64, String)> = db
+            .prepare("SELECT id, name FROM users WHERE email = ?1 COLLATE NOCASE")
+            .map_err(sql_err)?
+            .query_map(params![email], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(sql_err)?
+            .collect::<Result<_, _>>()
+            .map_err(sql_err)?;
+        if let [(id, name)] = matching.as_slice() {
+            db.execute(
+                "INSERT OR IGNORE INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
+                params![p.id, who.subject, id, email],
+            )
+            .map_err(sql_err)?;
+            promote(*id);
+            return Ok((*id, name.clone(), "email"));
+        }
+    }
+    // 3. A new person, if this provider is let add them.
+    if p.auto_register {
+        let name = who
+            .name
+            .clone()
+            .or_else(|| who.username.clone())
+            .or_else(|| who.email.clone())
+            .unwrap_or_else(|| "New Person".to_owned())
+            .chars()
+            .take(60)
+            .collect::<String>();
+        let base = username_from(who);
+        let mut username = base.clone();
+        let mut n = 2;
+        while db
+            .query_row("SELECT COUNT(*) FROM users WHERE username = ?1", params![username], |r| r.get::<_, i64>(0))
+            .map_err(sql_err)?
+            > 0
+        {
+            username = format!("{base}-{n}");
+            n += 1;
+        }
+        let admin = !p.admin_claim.is_empty() && has_claim(&who.claims, &p.admin_claim, &p.admin_value);
+        db.execute(
+            "INSERT INTO users (name, username, password, role, created, email) VALUES (?1, ?2, '', ?3, ?4, ?5)",
+            params![name, username, if admin { "admin" } else { "member" }, now(), who.email],
+        )
+        .map_err(sql_err)?;
+        let id = db.last_insert_rowid();
+        db.execute(
+            "INSERT INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
+            params![p.id, who.subject, id, who.email],
+        )
+        .map_err(sql_err)?;
+        return Ok((id, name, "new"));
+    }
+    Err(format!(
+        "{} knows you, but nobody here is linked to that account. Ask an admin, or add it from Account after signing in another way.",
+        p.name
+    ))
+}
+
+/// Adds the provider's account to someone signed in.
+fn link_to(app: &App, p: &Provider, uid: i64, who: &Who, ip: &ClientIp) -> Response {
+    let db = app.db.lock().unwrap();
+    let owner: Option<i64> = db
+        .query_row(
+            "SELECT user_id FROM oidc_links WHERE provider_id = ?1 AND subject = ?2",
+            params![p.id, who.subject],
+            |r| r.get(0),
+        )
+        .optional()
+        .ok()
+        .flatten();
+    if owner.is_some_and(|o| o != uid) {
+        return Redirect::to(&format!("/account?sso_error={}", encode("That account is linked to someone else here."))).into_response();
+    }
+    let _ = db.execute(
+        "INSERT OR REPLACE INTO oidc_links (provider_id, subject, user_id, email) VALUES (?1, ?2, ?3, ?4)",
+        params![p.id, who.subject, uid, who.email],
+    );
+    let name: String = db.query_row("SELECT name FROM users WHERE id = ?1", params![uid], |r| r.get(0)).unwrap_or_default();
+    activity::record(&db, Actor::Named(uid, &name), "sso_linked", None, json!({ "sso": p.name }), ip);
+    Redirect::to("/account?linked=1").into_response()
+}
+
+// What an admin sets up, in Settings.
+
+fn shown(p: &Provider) -> Value {
+    json!({
+        "id": p.id,
+        "name": p.name,
+        "issuer": p.issuer,
+        "client_id": p.client_id,
+        "secret_set": !p.client_secret.is_empty(),
+        "scopes": p.scopes,
+        "link_by_email": p.link_by_email,
+        "auto_register": p.auto_register,
+        "admin_claim": p.admin_claim,
+        "admin_value": p.admin_value,
+        "enabled": p.enabled,
+    })
+}
+
+pub async fn list(State(app): State<Arc<App>>, user: User, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let providers: Vec<Value> = {
+        let db = app.db.lock().unwrap();
+        db.prepare(&format!("SELECT {COLS} FROM oidc_providers ORDER BY name COLLATE NOCASE"))?
+            .query_map([], read)?
+            .collect::<Result<Vec<_>, _>>()?
+            .iter()
+            .map(shown)
+            .collect()
+    };
+    Ok(Json(json!({
+        "providers": providers,
+        // What each provider is told to send people back to.
+        "redirect_url": redirect_url(&app, &headers),
+        "password_login": password_login(&app),
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct Edit {
+    name: String,
+    issuer: String,
+    client_id: String,
+    /// Empty on an edit: keep the one it has.
+    #[serde(default)]
+    client_secret: String,
+    #[serde(default = "default_scopes")]
+    scopes: String,
+    #[serde(default = "yes")]
+    link_by_email: bool,
+    #[serde(default)]
+    auto_register: bool,
+    #[serde(default)]
+    admin_claim: String,
+    #[serde(default)]
+    admin_value: String,
+    #[serde(default = "yes")]
+    enabled: bool,
+}
+
+fn default_scopes() -> String {
+    "openid profile email".to_owned()
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Checks and tidies what an admin typed, and that the provider answers.
+async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64) -> ApiResult<Provider> {
+    let bad = |m: &str| Err(ApiError::new(StatusCode::BAD_REQUEST, m));
+    let name = e.name.trim().to_owned();
+    let issuer = e.issuer.trim().trim_end_matches('/').to_owned();
+    if name.is_empty() || name.chars().count() > 40 {
+        return bad("A name is 1 to 40 characters: it's on the sign-in button.");
+    }
+    if !(issuer.starts_with("https://") || issuer.starts_with("http://")) {
+        return bad("The issuer is the provider's address, starting with https://.");
+    }
+    if e.client_id.trim().is_empty() || secret.is_empty() {
+        return bad("A provider needs a client ID and a client secret.");
+    }
+    if e.admin_claim.trim().is_empty() != e.admin_value.trim().is_empty() {
+        return bad("Make people admins by a claim needs both the claim and the value, or neither.");
+    }
+    let p = Provider {
+        id,
+        name,
+        issuer,
+        client_id: e.client_id.trim().to_owned(),
+        client_secret: secret.to_owned(),
+        scopes: e.scopes.trim().to_owned(),
+        link_by_email: e.link_by_email,
+        auto_register: e.auto_register,
+        admin_claim: e.admin_claim.trim().to_owned(),
+        admin_value: e.admin_value.trim().to_owned(),
+        enabled: e.enabled,
+    };
+    // It answers, and says what it should.
+    let redirect = redirect_url(app, headers);
+    let tried: anyhow::Result<()> = async {
+        let http = http()?;
+        let _ = client!(p, redirect, &http);
+        Ok(())
+    }
+    .await;
+    if let Err(err) = tried {
+        eprintln!("sso: {} didn't check out: {err:#}", p.name);
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "The server couldn't reach that issuer's discovery document (its address + /.well-known/openid-configuration). Check the address, and that this server can reach it.",
+        ));
+    }
+    Ok(p)
+}
+
+pub async fn add(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    headers: HeaderMap,
+    Json(e): Json<Edit>,
+) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let p = checked(&app, &headers, &e, e.client_secret.trim(), 0).await?;
+    let db = app.db.lock().unwrap();
+    db.execute(
+        "INSERT INTO oidc_providers (name, issuer, client_id, client_secret, scopes, link_by_email, auto_register, admin_claim, admin_value, enabled, created)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        params![p.name, p.issuer, p.client_id, p.client_secret, p.scopes, p.link_by_email, p.auto_register, p.admin_claim, p.admin_value, p.enabled, now()],
+    )?;
+    let id = db.last_insert_rowid();
+    activity::record(&db, Actor::User(&user), "sso_provider_added", None, json!({ "sso": p.name }), &ip);
+    Ok(Json(json!({ "ok": true, "id": id })))
+}
+
+pub async fn edit(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(e): Json<Edit>,
+) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let current = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    let secret = if e.client_secret.trim().is_empty() { current.client_secret.clone() } else { e.client_secret.trim().to_owned() };
+    let p = checked(&app, &headers, &e, &secret, id).await?;
+    let db = app.db.lock().unwrap();
+    db.execute(
+        "UPDATE oidc_providers SET name = ?1, issuer = ?2, client_id = ?3, client_secret = ?4, scopes = ?5, link_by_email = ?6,
+             auto_register = ?7, admin_claim = ?8, admin_value = ?9, enabled = ?10 WHERE id = ?11",
+        params![p.name, p.issuer, p.client_id, p.client_secret, p.scopes, p.link_by_email, p.auto_register, p.admin_claim, p.admin_value, p.enabled, id],
+    )?;
+    // Password sign-in can't stay off with no provider to use instead.
+    drop(db);
+    keep_a_way_in(&app);
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "sso_provider_changed", None, json!({ "sso": p.name }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+pub async fn remove(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let name = load(&app, id).map(|p| p.name).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    app.db.lock().unwrap().execute("DELETE FROM oidc_providers WHERE id = ?1", params![id])?;
+    keep_a_way_in(&app);
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "sso_provider_removed", None, json!({ "sso": name }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// With no provider left to sign in by, passwords are back on.
+fn keep_a_way_in(app: &App) {
+    let db = app.db.lock().unwrap();
+    let any: i64 = db.query_row("SELECT COUNT(*) FROM oidc_providers WHERE enabled = 1", [], |r| r.get(0)).unwrap_or(0);
+    if any == 0 {
+        let _ = db.execute("DELETE FROM settings WHERE key = 'password_login'", []);
+    }
+}
+
+#[derive(Deserialize)]
+pub struct PasswordLogin {
+    on: bool,
+}
+
+pub async fn set_password_login(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Json(b): Json<PasswordLogin>,
+) -> ApiResult<Json<Value>> {
+    admin_only(&user)?;
+    let db = app.db.lock().unwrap();
+    if !b.on {
+        let linked: i64 = db.query_row(
+            "SELECT COUNT(*) FROM oidc_links l JOIN users u ON u.id = l.user_id WHERE u.role = 'admin'",
+            [],
+            |r| r.get(0),
+        )?;
+        if linked == 0 {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "Sign in by a provider as an admin first (Account, Add Sign-In), so there's a way in with passwords off.",
+            ));
+        }
+        db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('password_login', 'off')", [])?;
+    } else {
+        db.execute("DELETE FROM settings WHERE key = 'password_login'", [])?;
+    }
+    activity::record(&db, Actor::User(&user), if b.on { "password_login_on" } else { "password_login_off" }, None, json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+// What each person sees of it, in Account.
+
+pub async fn mine(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let email: Option<String> = db.query_row("SELECT email FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
+    let has_password: bool = db.query_row("SELECT password != '' FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
+    let links: Vec<Value> = db
+        .prepare(
+            "SELECT p.id, p.name, l.email FROM oidc_links l JOIN oidc_providers p ON p.id = l.provider_id
+             WHERE l.user_id = ?1 ORDER BY p.name COLLATE NOCASE",
+        )?
+        .query_map(params![user.id], |r| {
+            Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "email": r.get::<_, Option<String>>(2)? }))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let available: Vec<Value> = db
+        .prepare("SELECT id, name FROM oidc_providers WHERE enabled = 1 ORDER BY name COLLATE NOCASE")?
+        .query_map([], |r| Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)? })))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Json(json!({ "email": email, "has_password": has_password, "links": links, "available": available })))
+}
+
+#[derive(Deserialize)]
+pub struct EmailBody {
+    email: String,
+}
+
+pub async fn set_email(State(app): State<Arc<App>>, user: User, Json(b): Json<EmailBody>) -> ApiResult<Json<Value>> {
+    let email = b.email.trim().to_owned();
+    if !email.is_empty() && (!email.contains('@') || email.chars().count() > 120 || email.contains(char::is_whitespace)) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That doesn't look like an email address."));
+    }
+    let db = app.db.lock().unwrap();
+    if !email.is_empty() {
+        let taken: i64 = db.query_row(
+            "SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE AND id != ?2",
+            params![email, user.id],
+            |r| r.get(0),
+        )?;
+        if taken > 0 {
+            return Err(ApiError::new(StatusCode::CONFLICT, "Somebody else here has that address."));
+        }
+    }
+    db.execute(
+        "UPDATE users SET email = ?1 WHERE id = ?2",
+        params![if email.is_empty() { None } else { Some(email) }, user.id],
+    )?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+pub async fn unlink(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(provider): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let has_password: bool = db.query_row("SELECT password != '' FROM users WHERE id = ?1", params![user.id], |r| r.get(0))?;
+    let links: i64 = db.query_row("SELECT COUNT(*) FROM oidc_links WHERE user_id = ?1", params![user.id], |r| r.get(0))?;
+    if !has_password && links <= 1 {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "It's the only way you can sign in. Set a password first, or add another.",
+        ));
+    }
+    db.execute("DELETE FROM oidc_links WHERE user_id = ?1 AND provider_id = ?2", params![user.id, provider])?;
+    activity::record(&db, Actor::User(&user), "sso_unlinked", None, json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tokens_claims_are_read_from_its_middle() {
+        // {"groups":["a","periscope-admins"],"sub":"x"}
+        let body = "eyJncm91cHMiOlsiYSIsInBlcmlzY29wZS1hZG1pbnMiXSwic3ViIjoieCJ9";
+        let claims = payload(&format!("h.{body}.s"));
+        assert_eq!(claims["sub"], "x");
+        assert!(has_claim(&claims, "groups", "periscope-admins"));
+        assert!(!has_claim(&claims, "groups", "other"));
+        assert!(!has_claim(&claims, "nothing", "x"));
+        assert!(has_claim(&json!({ "role": "admin" }), "role", "admin"));
+    }
+
+    #[test]
+    fn usernames_are_made_safe_and_never_empty() {
+        let who = |username: Option<&str>, email: Option<&str>| Who {
+            subject: "abcdef123456".into(),
+            email: email.map(str::to_owned),
+            email_verified: true,
+            name: None,
+            username: username.map(str::to_owned),
+            claims: Value::Null,
+        };
+        assert_eq!(username_from(&who(Some("Jay Smith"), None)), "jay-smith");
+        assert_eq!(username_from(&who(None, Some("Ann.Lee@example.com"))), "ann.lee");
+        assert_eq!(username_from(&who(None, None)), "user-abcdef12");
+        assert_eq!(username_from(&who(Some("***"), None)), "user");
+    }
+
+    #[test]
+    fn messages_are_encoded_for_a_query() {
+        assert_eq!(encode("a b&c"), "a%20b%26c");
+        assert_eq!(encode("Fine-1.x"), "Fine-1.x");
+    }
+}

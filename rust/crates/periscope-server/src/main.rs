@@ -35,6 +35,7 @@ mod db;
 mod deploy;
 mod devices;
 mod guard;
+mod oidc;
 mod people;
 mod relay;
 mod settings;
@@ -131,6 +132,13 @@ async fn main() -> Result<()> {
         .route("/login", post(auth::login))
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
+        .route("/auth/providers", get(oidc::providers_public))
+        .route("/me/sso", get(oidc::mine))
+        .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))
+        .route("/me/email", axum::routing::put(oidc::set_email))
+        .route("/oidc/providers", get(oidc::list).post(oidc::add))
+        .route("/oidc/providers/{id}", axum::routing::put(oidc::edit).delete(oidc::remove))
+        .route("/oidc/password-login", axum::routing::put(oidc::set_password_login))
         .route("/devices", get(devices::list))
         .route("/devices/{id}", get(devices::detail).patch(devices::change).delete(devices::remove))
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
@@ -167,6 +175,8 @@ async fn main() -> Result<()> {
         .route("/agent", get(agents::connect).delete(agents::leave));
     let router = Router::new()
         .nest("/api", api)
+        .route("/auth/oidc/{id}/start", get(oidc::start))
+        .route("/auth/oidc/callback", get(oidc::callback))
         .route("/join/{token}/install.sh", get(devices::install_script))
         .route("/join/{token}/install.ps1", get(devices::install_ps1))
         .route("/downloads/{file}", get(devices::download))

@@ -15,6 +15,27 @@
   let recovery = $state(false);
   let code = $state('');
   let codeInput = $state();
+  // Single sign-on: a button for each provider, and whether passwords still
+  // work beside them. ?password=1 shows the form regardless, for an admin
+  // whose provider is the thing that's broken.
+  let providers = $state([]);
+  let passwords = $state(true);
+  const forced = new URLSearchParams(location.search).has('password');
+
+  $effect(() => {
+    api('GET', '/auth/providers')
+      .then((r) => {
+        providers = r.providers;
+        passwords = r.password_login;
+      })
+      .catch(() => {});
+    // Back from a provider that said no.
+    const q = new URLSearchParams(location.search);
+    if (q.has('sso_error')) {
+      error = q.get('sso_error');
+      history.replaceState(null, '', location.pathname);
+    }
+  });
 
   async function submit(e) {
     e.preventDefault();
@@ -80,6 +101,15 @@
         <button type="button" class="link" onclick={back}>Back</button>
       </div>
     {:else}
+      {#if providers.length}
+        <div class="sso">
+          {#each providers as p (p.id)}
+            <a class="button" href="/auth/oidc/{p.id}/start">Sign in with {p.name}</a>
+          {/each}
+        </div>
+        {#if passwords || forced}<div class="or"><span>or with a password</span></div>{/if}
+      {/if}
+      {#if passwords || forced || !providers.length}
       <div class="field">
         <label for="username">Username</label>
         <input id="username" bind:value={username} autocomplete="username" autocapitalize="off" required>
@@ -90,6 +120,9 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>Sign In</button>
+      {:else if error}
+        <p class="error" role="alert">{error}</p>
+      {/if}
     {/if}
   </form>
 </AuthCard>
@@ -99,4 +132,7 @@
   .link { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .muted { margin: 0; }
+  .sso { display: flex; flex-direction: column; gap: 10px; }
+  .or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; }
+  .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 </style>

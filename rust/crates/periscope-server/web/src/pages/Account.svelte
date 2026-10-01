@@ -7,6 +7,7 @@
   import Modal from '../lib/Modal.svelte';
   import Copy from '../lib/Copy.svelte';
   import AppearanceCard from '../lib/AppearanceCard.svelte';
+  import SignInMethods from '../lib/SignInMethods.svelte';
 
   let { user, onRenamed } = $props();
 
@@ -159,6 +160,8 @@
       <button class="button primary" disabled={busy || !name.trim() || name.trim() === user.name}>Save Name</button>
     </div>
   </form>
+
+  <SignInMethods />
 
   <form class="card" onsubmit={savePassword}>
     <h2>Password</h2>

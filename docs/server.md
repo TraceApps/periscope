@@ -108,6 +108,40 @@ fresh set (the old ones stop working); **Turn Off** asks for your password.
 An admin can turn it off for someone who's locked out (their phone lost,
 with their recovery codes): the shield button beside them in **People**.
 
+### Single sign-on
+
+Settings > **Single Sign-On** lets people sign in with an account they
+already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any
+provider that speaks OpenID Connect. Register Periscope with the provider
+first (the dialog shows the redirect address to give it, which is your
+server's address + `/auth/oidc/callback`), then **Add Provider** with its
+issuer address, client ID and client secret. The server asks the provider
+for the rest when you save, so a wrong address is refused with a message.
+Each provider gets a **Sign in with ...** button on the sign-in page, and
+the apps use the same buttons.
+
+How someone is found when they come back from the provider, in order:
+
+1. **Linked before:** they added it from Account, or came in by it already.
+2. **By email:** with **Link people by email** on (it is by default), the
+   provider says their address is verified and exactly one person here has
+   that address (Account > Sign-In Methods).
+3. **Added as new:** with **Add new people** on (off by default), anyone
+   the provider lets in gets a member account with no password.
+
+Nobody else gets in, and the page says why. Under **More**, a provider can
+make people admins by a claim (`groups` contains `periscope-admins`, say).
+It only ever promotes: the provider changing its mind can't lock the last
+admin out.
+
+Two-step verification here is for passwords; with a provider, it's the
+provider's to ask for. Once an admin has signed in by a provider, **Turn
+off password sign-in** makes the provider the only way in. If the provider
+is ever the thing that's broken, start the server with
+`PERISCOPE_PASSWORD_LOGIN=on` to bring passwords back, or open the sign-in
+page as `/?password=1` to show its form. Client secrets are kept in the
+server's database (as the computers' secrets are) and never sent back out.
+
 ## Adding computers
 
 **Devices > Add Device** makes an install link:

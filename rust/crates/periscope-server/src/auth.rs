@@ -315,6 +315,13 @@ pub struct Login {
 }
 
 pub async fn login(State(app): State<Arc<App>>, ip: ClientIp, Json(l): Json<Login>) -> ApiResult<Response> {
+    // An admin may have turned passwords off, once a provider is working.
+    if !crate::oidc::password_login(&app) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "Passwords are turned off here. Sign in with one of the buttons.",
+        ));
+    }
     let key = l.username.trim().to_lowercase();
     let held = {
         let failures = app.failures.lock().unwrap();

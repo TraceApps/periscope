@@ -28,3 +28,4 @@ zxcvbn = "3.1.1"
 hmac = "0.12"
 sha1 = "0.10"
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }

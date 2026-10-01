@@ -28,10 +28,16 @@ export function describe(e) {
       return {
         icon: 'user',
         warn: !!d.recovery_code,
-        text: `${who} signed in${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}`,
+        text: `${who} signed in${d.sso ? ` with ${d.sso}` : ''}${d.app ? ' from the app' : ''}${d.recovery_code ? ' with a recovery code' : ''}${d.how === 'new' ? ', a new person' : d.how === 'email' ? ', found by email' : ''}`,
       };
     case 'sign_in_failed':
-      return { icon: 'key', warn: true, text: d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”` };
+      return {
+        icon: 'key',
+        warn: true,
+        text: d.sso
+          ? `${d.sso} sign-in for “${d.username}” wasn't let in: nobody here is linked to it`
+          : d.code ? `Wrong two-step code for “${d.username}”` : `Wrong password for “${d.username}”`,
+      };
     case 'two_step_on':
       return { icon: 'key', text: `${who} turned on two-step verification` };
     case 'two_step_off':
@@ -75,6 +81,20 @@ export function describe(e) {
       ].filter(Boolean);
       return { icon: 'settings', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
     }
+    case 'sso_provider_added':
+      return { icon: 'key', text: `${who} added ${d.sso} as a way to sign in` };
+    case 'sso_provider_changed':
+      return { icon: 'key', text: `${who} changed the ${d.sso} sign-in` };
+    case 'sso_provider_removed':
+      return { icon: 'key', text: `${who} removed the ${d.sso} sign-in` };
+    case 'sso_linked':
+      return { icon: 'key', text: `${who} added ${d.sso} to their sign-ins` };
+    case 'sso_unlinked':
+      return { icon: 'key', text: `${who} took a provider off their sign-ins` };
+    case 'password_login_off':
+      return { icon: 'shield-off', text: `${who} turned off password sign-in` };
+    case 'password_login_on':
+      return { icon: 'key', text: `${who} turned password sign-in back on` };
     case 'wake_sent':
       return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
     case 'diagnostics_on':

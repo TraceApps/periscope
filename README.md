@@ -183,6 +183,7 @@ the agent and server are newer, working daily, and changing fast.
 | Uninstall from the computer, or by an admin from the server | Working |
 | Server in Docker: accounts, roles, invites, password policy | Working |
 | Two-step verification (authenticator codes, recovery codes) | Working |
+| Single sign-on (OpenID Connect: Authentik, Authelia, Keycloak, Pocket ID, Google; tested against Dex) | Working |
 | Adding computers: install links, deploy keys for many, shared computers | Working |
 | Pushed agent updates (Deploy, Update All) | Working |
 | Help Someone: a one-off link, nothing left installed | Working |

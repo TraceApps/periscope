@@ -133,6 +133,31 @@ const STEPS: &[&str] = &[
     // bits for control (1), files (2) and the clipboard (4), everything by
     // default, as sharing has always been.
     "ALTER TABLE device_shares ADD COLUMN rights INTEGER NOT NULL DEFAULT 7;",
+    // 16: signing in with a single sign-on provider (oidc.rs): people's
+    // email addresses (to find them by, when a provider says it's verified),
+    // the providers an admin added, and which of their accounts is whose.
+    "ALTER TABLE users ADD COLUMN email TEXT;
+    CREATE TABLE oidc_providers (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        issuer TEXT NOT NULL,
+        client_id TEXT NOT NULL,
+        client_secret TEXT NOT NULL,
+        scopes TEXT NOT NULL DEFAULT 'openid profile email',
+        link_by_email INTEGER NOT NULL DEFAULT 1,
+        auto_register INTEGER NOT NULL DEFAULT 0,
+        admin_claim TEXT NOT NULL DEFAULT '',
+        admin_value TEXT NOT NULL DEFAULT '',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created INTEGER NOT NULL
+    );
+    CREATE TABLE oidc_links (
+        provider_id INTEGER NOT NULL REFERENCES oidc_providers(id) ON DELETE CASCADE,
+        subject TEXT NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        email TEXT,
+        PRIMARY KEY (provider_id, subject)
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {
