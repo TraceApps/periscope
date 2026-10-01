@@ -33,14 +33,39 @@ pub struct Packet {
 pub fn start() -> Result<Receiver<Packet>> {
     // A second or so: when nobody takes them, newer ones are dropped.
     let (tx, rx) = sync_channel(100);
-    let mut encoder = opus2::Encoder::new(RATE, opus2::Channels::Stereo, opus2::Application::LowDelay)
-        .context("no Opus encoder")?;
-    encoder.set_bitrate(opus2::Bitrate::Bits(BITRATE))?;
+    let make = || -> Result<opus2::Encoder> {
+        let mut encoder = opus2::Encoder::new(RATE, opus2::Channels::Stereo, opus2::Application::LowDelay)
+            .context("no Opus encoder")?;
+        encoder.set_bitrate(opus2::Bitrate::Bits(BITRATE))?;
+        Ok(encoder)
+    };
+    let first = make()?;
     std::thread::Builder::new()
         .name("sound".into())
         .spawn(move || {
-            if let Err(e) = run(tx, encoder) {
-                eprintln!("no sound: {e:#}");
+            if !crate::hostd::system_mode() {
+                if let Err(e) = run(tx, first) {
+                    eprintln!("no sound: {e:#}");
+                }
+                return;
+            }
+            // The service starts before anyone signs in, and the person at the
+            // console changes: sound is tried again, for whoever is there now.
+            let mut encoder = Some(first);
+            let mut said = String::new();
+            loop {
+                let enc = match encoder.take().map(Ok).unwrap_or_else(make) {
+                    Ok(e) => e,
+                    Err(_) => return,
+                };
+                if let Err(e) = run(tx.clone(), enc) {
+                    let e = format!("{e:#}");
+                    if e != said {
+                        eprintln!("no sound: {e}");
+                        said = e;
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_secs(5));
             }
         })?;
     Ok(rx)
@@ -60,7 +85,20 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
     pw::init();
     let mainloop = pw::main_loop::MainLoopRc::new(None)?;
     let context = pw::context::ContextRc::new(&mainloop, None)?;
-    let core = context.connect_rc(None)?;
+    // The system service is root, with no sound server of its own: it connects to
+    // the signed-in person's, by the path of its socket (PipeWire's native
+    // protocol doesn't ask whose process is connecting).
+    let remote = crate::hostd::system_mode()
+        .then(crate::hostd::console_uid)
+        .flatten()
+        .map(|uid| format!("/run/user/{uid}/pipewire-0"));
+    let core = match remote {
+        Some(path) => {
+            eprintln!("sound: through {path}");
+            context.connect_rc(Some(pw::properties::properties! { *pw::keys::REMOTE_NAME => path.as_str() }))?
+        }
+        None => context.connect_rc(None)?,
+    };
     let stream = pw::stream::StreamBox::new(
         &core,
         "periscope-agent-sound",

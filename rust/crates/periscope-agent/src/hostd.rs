@@ -441,6 +441,12 @@ pub fn console_home() -> Option<PathBuf> {
     home
 }
 
+/// The user id of the person at the console (not a greeter's); None at the
+/// sign-in screen.
+pub fn console_uid() -> Option<u32> {
+    active_session().filter(|s| !s.is_greeter() && s.uid != 0).map(|s| s.uid)
+}
+
 /// The settings commands that change who may connect (password, code, pair...):
 /// with the service installed they act on the service's own settings.
 pub fn is_admin_command() -> bool {

@@ -73,8 +73,8 @@ which isn't built yet; until then a Wayland session keeps using the per-user
 service's portal. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
-`sudo periscope-agent uninstall-service`. Sound and the clipboard aren't carried
-by the service yet.
+`sudo periscope-agent uninstall-service`. Sound is taken from the signed-in person's PipeWire (tried again as people come
+and go; none at the sign-in screen). The clipboard isn't carried by the service yet.
 
 **Linux** needs:
 
