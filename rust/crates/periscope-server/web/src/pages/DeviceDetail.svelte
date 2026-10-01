@@ -34,11 +34,13 @@
     }
   }
 
+  // Quicker while an update is under way, so each step shows.
+  const updateRunning = $derived(!!d?.update && d.update.state !== 'failed');
   $effect(() => {
     load();
     const every = setInterval(() => {
       if (!document.hidden) load();
-    }, 5000);
+    }, updateRunning ? 1000 : 5000);
     return () => clearInterval(every);
   });
 
