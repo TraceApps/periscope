@@ -48,7 +48,7 @@ libc = "0.2"
 # The screen and input of an X11 session, for the system service at a
 # sign-in screen (src/capture/x11.rs): shared-memory grabs, the pointer's
 # image, damage, and XTEST for input.
-x11rb = { version = "0.13", features = ["shm", "xtest", "randr", "xfixes", "damage", "composite", "allow-unsafe-code"] }
+x11rb = { version = "0.13", features = ["shm", "xtest", "randr", "xfixes", "damage", "composite"] }
 # Asking at the computer (src/approve.rs), with the notifications service.
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 # The tray icon (src/tray.rs), for KDE and the other freedesktop desktops.
