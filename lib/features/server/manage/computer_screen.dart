@@ -620,7 +620,7 @@ class _ComputerScreenState extends State<ComputerScreen>
     final percent = (u['percent'] as num?)?.toInt();
     final failed = u['state'] == 'failed';
     final text = switch (u['state']) {
-      'sent' => l.updSent,
+      'sent' => u['silent'] == true ? l.updSentSilent : l.updSent,
       'downloading' =>
         percent == null ? l.updDownloadingNow : l.updDownloading(percent),
       'verifying' => l.updVerifying,

@@ -84,6 +84,7 @@ static UNDER_WAY: AtomicBool = AtomicBool::new(false);
 pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     if sha256.eq_ignore_ascii_case(build()) {
         eprintln!("update: this is that build already");
+        report("failed", None, "It already runs the build the server has, so there was nothing to install.");
         return;
     }
     if UNDER_WAY.swap(true, Ordering::SeqCst) {

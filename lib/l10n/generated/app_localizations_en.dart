@@ -6030,4 +6030,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String evUndidDevice(String who, String pc) {
     return '$who undid a change to $pc';
   }
+
+  @override
+  String get updSentSilent =>
+      'Update sent. This agent is too old to report progress; it restarts by itself when done.';
 }

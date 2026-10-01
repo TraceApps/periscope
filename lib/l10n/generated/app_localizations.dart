@@ -10035,6 +10035,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} undid a change to {pc}'**
   String evUndidDevice(String who, String pc);
+
+  /// No description provided for @updSentSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Update sent. This agent is too old to report progress; it restarts by itself when done.'**
+  String get updSentSilent;
 }
 
 class _AppLocalizationsDelegate

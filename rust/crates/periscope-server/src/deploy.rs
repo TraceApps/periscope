@@ -303,7 +303,7 @@ pub async fn update(
             .is_some_and(|a| a.tx.send(message.to_string()).is_ok());
         if told {
             if let Some(a) = app.agents.lock().unwrap().get_mut(&id) {
-                a.update = Some(json!({ "state": "sent" }));
+                a.sent_update();
             }
             sent.push((id, name));
         }
@@ -339,7 +339,7 @@ pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> 
     }
     let message = json!({ "type": "update", "path": format!("/downloads/{}", build_file(arch)), "sha256": build.sha256 });
     let told = app.agents.lock().unwrap().get_mut(&id).is_some_and(|a| {
-        a.update = Some(json!({ "state": "sent" }));
+        a.sent_update();
         a.tx.send(message.to_string()).is_ok()
     });
     if !told {

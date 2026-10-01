@@ -49,8 +49,23 @@ pub struct Live {
     /// `{state, percent?, detail?}` (state: sent, downloading, waiting,
     /// installing, failed). Gone when it reconnects (the new build is up).
     pub update: Option<serde_json::Value>,
+    /// Whether it says how an update is going (builds before the progress
+    /// reports don't, so all anyone can know is that it was told).
+    pub reports_update: bool,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
+}
+
+impl Live {
+    /// It was just told to update. An agent too old to report progress is
+    /// marked, so its page can say so instead of sitting on "sent".
+    pub fn sent_update(&mut self) {
+        self.update = Some(if self.reports_update {
+            serde_json::json!({ "state": "sent" })
+        } else {
+            serde_json::json!({ "state": "sent", "silent": true })
+        });
+    }
 }
 
 static CONNECTIONS: AtomicU64 = AtomicU64::new(1);
@@ -148,6 +163,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             connection,
             viewer: None,
             update: None,
+            reports_update: false,
             since: now(),
             tx,
         },
@@ -205,6 +221,9 @@ fn handle(app: &App, id: i64, text: &str) {
             // Which build it runs (agents before this didn't say).
             let agent = message.get("agent").map_or_else(|| "{}".to_owned(), Value::to_string);
             let machine = message.get("machine").map_or_else(|| "{}".to_owned(), Value::to_string);
+            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+                live.reports_update = message["agent"]["reports_update"].as_bool() == Some(true);
+            }
             let until: Option<i64> = {
                 let db = app.db.lock().unwrap();
                 let _ = db.execute(

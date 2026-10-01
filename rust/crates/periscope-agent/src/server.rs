@@ -144,7 +144,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     })?;
     eprintln!("connected to {}", e.url);
     read_timeout(&mut ws, Duration::from_secs(1));
-    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build() });
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true });
     ws.send(Message::text(
         json!({ "type": "hello", "about": about, "agent": agent, "machine": crate::machine::machine() }).to_string(),
     ))?;

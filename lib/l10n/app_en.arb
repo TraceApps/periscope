@@ -2525,5 +2525,6 @@
   "evUndid": "{who} undid a change",
   "@evUndid": {"placeholders": {"who": {"type": "String"}}},
   "evUndidDevice": "{who} undid a change to {pc}",
-  "@evUndidDevice": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}}
+  "@evUndidDevice": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
+  "updSentSilent": "Update sent. This agent is too old to report progress; it restarts by itself when done."
 }

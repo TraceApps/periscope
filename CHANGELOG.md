@@ -11,7 +11,7 @@
 - **Connecting says where it is:** the browser viewer shows each step (getting ready, asking the computer, setting up the connection) and, if it takes a while, says why it might be slow (the computer asleep or offline, or a network blocking direct connections).
 - **Activity shows what changed, and can undo it:** changes to a computer (name, group, access, tags, offline alerts), someone's role, the server's name and the password policy show *was → now*, with **Undo** (web and app). It refuses when something has changed again since.
 - **Sign-in provider logos:** Authentik, Authelia, Keycloak, Pocket ID, Auth0 and Google show their logo on the sign-in button, in Account and in the admin list (web and app). Other providers keep the plain button.
-- **Agent update progress:** a computer's page and the Devices list show where an update has got to (sent, downloading with a percentage, waiting until nobody is connected, installing) and, when it fails, why, with Try Again. A failure is recorded in Activity. The Add a Computer commands print numbered steps and a final line.
+- **Agent update progress:** a computer's page and the Devices list show where an update has got to (sent, downloading with a percentage, waiting until nobody is connected, installing) and, when it fails, why, with Try Again. A failure is recorded in Activity. The Add a Computer commands print numbered steps and a final line. An agent too old to report progress says so, instead of sitting on "sent".
 
 ### Fixed
 
