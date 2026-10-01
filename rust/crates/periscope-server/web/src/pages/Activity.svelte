@@ -3,6 +3,7 @@
 <script>
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
+  import Segmented from '../lib/Segmented.svelte';
   import { describe } from '../lib/events.js';
 
   const FILTERS = [
@@ -17,7 +18,7 @@
     {
       key: 'computers',
       label: 'Computers',
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
     },
     {
       key: 'people',
@@ -95,11 +96,7 @@
     <Icon name="search" size={18} />
     <input type="search" placeholder="Search by person, computer or address" bind:value={query}>
   </label>
-  <div class="filters" role="group" aria-label="Show">
-    {#each FILTERS as f (f.key)}
-      <button type="button" class:on={filter === f.key} aria-pressed={filter === f.key} onclick={() => (filter = f.key)}>{f.label}</button>
-    {/each}
-  </div>
+  <Segmented label="Show" value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -137,11 +134,6 @@
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .filters { display: flex; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
-    overflow-x: auto; max-width: 100%; }
-  .filters button { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: transparent;
-    color: var(--text-2); font-size: 14px; font-weight: 500; cursor: pointer; }
-  .filters button.on { background: var(--high); color: var(--text); font-weight: 600; }
   .day { margin-bottom: 24px; }
   .day h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
   ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }

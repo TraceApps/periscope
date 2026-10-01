@@ -444,6 +444,9 @@ struct Listed {
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
+    /// It's off, but has told this server a wired or Wi-Fi network address
+    /// to wake it by (see [wake]).
+    can_wake: bool,
 }
 
 /// Who may reach device `d`, in SQL: an admin, its owner, or someone
@@ -465,7 +468,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
@@ -477,7 +480,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
             let about: Value = serde_json::from_str(&r.get::<_, String>(5)?).unwrap_or(Value::Null);
             let agent: Value = serde_json::from_str(&r.get::<_, String>(11)?).unwrap_or(Value::Null);
             let temporary: bool = r.get(10)?;
-            let build = builds.get(about["arch"].as_str().unwrap_or("")).and_then(Option::as_ref);
+            let build = builds.get(crate::deploy::platform(&about).as_str()).and_then(Option::as_ref);
             let running = agent["build"].as_str().filter(|b| !b.is_empty());
             Ok(Listed {
                 id,
@@ -498,6 +501,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
+                can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;

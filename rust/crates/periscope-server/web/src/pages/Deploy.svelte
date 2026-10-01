@@ -146,7 +146,7 @@
     <div class="builds">
       {#each data.builds as b (b.arch)}
         <div class="build">
-          <span class="arch">{b.arch}</span>
+          <span class="arch">{b.label ?? b.arch}</span>
           {#if b.sha256}
             <span class="sub">Build {short(b.sha256)} · {mb(b.size)} · {date(b.modified)}</span>
           {:else}
@@ -164,7 +164,7 @@
               <OsBadge id={d.os} size={34} />
               <div class="stack">
                 <span class="name">{d.name}</span>
-                <span class="sub">{d.arch || 'Unknown'}{d.build ? ` · build ${short(d.build)}` : ''}</span>
+                <span class="sub">{d.label || d.arch || 'Unknown'}{d.build ? ` · build ${short(d.build)}` : ''}</span>
               </div>
             </div>
             <div class="state {d.state}" role="cell">

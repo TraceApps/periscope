@@ -71,9 +71,12 @@ export function describe(e) {
         d.group && `put it in ${d.group}`,
         d.access && (d.access === 'ask' ? 'set it to ask every time' : 'set it to connect right away'),
         d.notes && 'changed its notes',
+        Array.isArray(d.tags) && (d.tags.length ? `tagged it ${d.tags.join(', ')}` : 'took off its tags'),
       ].filter(Boolean);
       return { icon: 'settings', text: `${who} changed ${pc}: ${what.join(', ') || 'no change'}` };
     }
+    case 'wake_sent':
+      return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
     case 'diagnostics_on':
       return { icon: 'activity', text: `${who} turned on detailed logging on ${pc}, for an hour` };
     case 'diagnostics_off':

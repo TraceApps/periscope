@@ -35,9 +35,23 @@ echo "==> Web interface"
 
 echo "==> Server and agent"
 WITH_SERVER=1 tool/build_agent.sh
+
+# The Windows agent too, so a Windows computer's install link has something
+# to download (and its agent something to update from). Cross-built here in
+# its own container (tool/build_agent_windows.sh), and only again when the
+# agent's code is newer than the one built; SKIP_WINDOWS=1 leaves it out.
+if [ -z "${SKIP_WINDOWS:-}" ]; then
+  win=build/periscope-agent-windows-x64.exe
+  if [ ! -f "$win" ] || [ -n "$(find rust/crates/periscope-agent rust/crates/periscope-stream -newer "$win" \( -name '*.rs' -o -name '*.html' -o -name Cargo.toml \) -print -quit)" ]; then
+    echo "==> Windows agent"
+    tool/build_agent_windows.sh
+  fi
+fi
+
 rm -rf build/server-agents
 mkdir -p build/server-agents
 cp build/periscope-agent-linux-* build/server-agents/
+[ -f build/periscope-agent-windows-x64.exe ] && cp build/periscope-agent-windows-x64.exe build/server-agents/ || true
 
 echo "==> Image"
 docker build \

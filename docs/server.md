@@ -131,6 +131,17 @@ whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
 to another group or change how it's reached from there.
 
+### Agent builds
+
+The server hands out and updates agents from the files in its agents
+folder (`/opt/periscope/agents` in the image, or `PERISCOPE_AGENTS`):
+`periscope-agent-linux-x86_64`, `periscope-agent-linux-aarch64` and
+`periscope-agent-windows-x64.exe`. Deploy lists each with its build, and
+matches every computer to its own: a Windows computer is never offered a
+Linux build. The image from `tool/build_server_image.sh` has all three; a
+build missing from the folder just means that kind of computer can't be
+added or updated from this server.
+
 ### Finding and acting on many computers
 
 Give a computer **tags** on its page (office, laptop, kiosk) and they show

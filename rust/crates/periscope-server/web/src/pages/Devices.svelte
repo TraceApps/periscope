@@ -37,6 +37,19 @@
   }
 
   let show = $state('all');
+  // Computers just sent a wake-up, by when: "Waking…" until they answer, or
+  // a minute and a half pass.
+  let woke = $state({});
+  async function wake(d) {
+    woke = { ...woke, [d.id]: Date.now() };
+    try {
+      await api('POST', `/devices/${d.id}/wake`);
+    } catch (e) {
+      error = e.message;
+      woke = { ...woke, [d.id]: 0 };
+    }
+  }
+  const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
   // Computers ticked, for doing one thing to all of them (the bar below).
   let picked = $state({});
   let bulk = $state(null);
@@ -193,8 +206,11 @@
             <span class="sub">by {d.viewer}</span>
           {:else if d.online}
             <span class="dot" style="background: var(--online)"></span><span style="color: var(--online)">Online</span>
+          {:else if waking(d)}
+            <span class="dot pulse" style="background: var(--asleep)"></span><span style="color: var(--asleep)">Waking…</span>
           {:else}
             <span class="dot" style="background: var(--offline)"></span><span class="sub">Offline</span>
+            {#if d.can_wake}<span class="sub can">can wake</span>{/if}
           {/if}
         </div>
         <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
@@ -202,8 +218,10 @@
           {#if d.online}
             <!-- In a tab of its own, so the devices stay here. -->
             <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
+          {:else if d.can_wake && d.manage && !waking(d)}
+            <button class="button small" type="button" title="Send a wake-up over its network" onclick={() => wake(d)}><Icon name="power" size={16} />Wake</button>
           {:else}
-            <button class="button small" type="button" disabled>Connect</button>
+            <button class="button small" type="button" disabled>{waking(d) ? 'Waking…' : 'Connect'}</button>
           {/if}
           {#if d.manage && d.temporary}
             <button class="icon danger" type="button" aria-label="End help session with {d.name}" title="End help session"
@@ -276,17 +294,20 @@
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 28px 2.1fr 1.9fr 0.9fr 1.8fr 0.9fr 200px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 28px minmax(210px, 2.6fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 0.9fr) 190px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
   .device { display: flex; align-items: center; gap: 14px; min-width: 0; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
+  .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
   .name:hover { color: var(--accent); }
   .sub { font-size: 13px; color: var(--text-2); }
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
   .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .can { font-size: 12px; padding: 0 7px; border-radius: 6px; background: var(--raised); color: var(--text-3); }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
   .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent;
     color: var(--text-3); cursor: pointer; }
@@ -316,10 +337,14 @@
 
   @media (max-width: 900px) {
     .row.header { display: none; }
-    .row { grid-template-columns: 24px 1fr auto; padding: 14px 16px; gap: 8px 12px; }
+    /* A card: the pick box beside the name, then the status and the
+       buttons each on a line of their own, so a name has the room it needs. */
+    .row { grid-template-columns: 24px minmax(0, 1fr); grid-template-areas: 'pick device' 'pick status' 'pick actions';
+      align-items: start; padding: 14px 16px; gap: 8px 12px; }
     .row > :nth-child(3), .row > :nth-child(4), .row > :nth-child(6) { display: none; }
-    .pick { grid-row: 1 / span 2; }
-    .status { grid-column: 2; }
-    .actions { grid-row: 1 / span 2; grid-column: 3; }
+    .pick { grid-area: pick; padding-top: 4px; }
+    .device { grid-area: device; }
+    .status { grid-area: status; }
+    .actions { grid-area: actions; justify-content: flex-start; flex-wrap: wrap; }
   }
 </style>

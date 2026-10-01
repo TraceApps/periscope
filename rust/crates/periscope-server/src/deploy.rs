@@ -25,15 +25,45 @@ use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now};
 use crate::devices::{base_url, readable_token};
 
-/// The architectures there are builds for, and each one's file.
-pub const ARCHES: [&str; 2] = ["x86_64", "aarch64"];
+/// The platforms there are builds for: a Linux processor, or Windows. Each
+/// is a key a computer's agent is matched to (see [platform]) and has its
+/// own file.
+pub const ARCHES: [&str; 3] = ["x86_64", "aarch64", "windows-x64"];
 
-pub fn build_file(arch: &str) -> String {
-    format!("periscope-agent-linux-{arch}")
-}
+/// The Windows build's platform key.
+pub const WINDOWS: &str = "windows-x64";
 
 /// The Windows build (one file, x86-64).
 pub const WINDOWS_FILE: &str = "periscope-agent-windows-x64.exe";
+
+pub fn build_file(platform: &str) -> String {
+    if platform == WINDOWS {
+        WINDOWS_FILE.to_owned()
+    } else {
+        format!("periscope-agent-linux-{platform}")
+    }
+}
+
+/// Which build a computer's agent is for, from what it says it is (its
+/// About): Windows has its own, and the rest go by processor. Windows
+/// reports x86_64 just as Linux does, so the processor alone isn't enough.
+pub fn platform(about: &Value) -> String {
+    if about["id"].as_str() == Some("windows") {
+        WINDOWS.to_owned()
+    } else {
+        about["arch"].as_str().unwrap_or("").to_owned()
+    }
+}
+
+/// How a platform reads on the Deploy page.
+pub fn platform_label(platform: &str) -> &'static str {
+    match platform {
+        "x86_64" => "Linux x86_64",
+        "aarch64" => "Linux aarch64",
+        WINDOWS => "Windows x64",
+        _ => "Unknown",
+    }
+}
 
 /// A build on the server.
 #[derive(Clone)]
@@ -110,13 +140,14 @@ pub async fn overview(State(app): State<Arc<App>>, user: User, headers: HeaderMa
             let id: i64 = r.get(0)?;
             let about: Value = serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or(Value::Null);
             let agent: Value = serde_json::from_str(&r.get::<_, String>(3)?).unwrap_or(Value::Null);
-            let arch = about["arch"].as_str().unwrap_or("").to_owned();
+            let arch = platform(&about);
             let running = agent["build"].as_str().filter(|b| !b.is_empty()).map(str::to_owned);
             let build = builds.get(arch.as_str()).and_then(Option::as_ref);
             Ok(json!({
                 "id": id,
                 "name": r.get::<_, String>(1)?,
                 "arch": arch,
+                "label": platform_label(&arch),
                 "system": about["name"],
                 "os": about["id"],
                 "version": agent["version"],
@@ -153,8 +184,8 @@ pub async fn overview(State(app): State<Arc<App>>, user: User, headers: HeaderMa
     let builds: Vec<Value> = ARCHES
         .iter()
         .map(|a| match &builds[a] {
-            Some(b) => json!({ "arch": a, "file": build_file(a), "sha256": b.sha256, "size": b.size, "modified": b.modified }),
-            None => json!({ "arch": a, "file": build_file(a), "sha256": null }),
+            Some(b) => json!({ "arch": a, "label": platform_label(a), "file": build_file(a), "sha256": b.sha256, "size": b.size, "modified": b.modified }),
+            None => json!({ "arch": a, "label": platform_label(a), "file": build_file(a), "sha256": null }),
         })
         .collect();
     Ok(Json(json!({ "builds": builds, "devices": devices, "keys": keys })))
@@ -257,7 +288,8 @@ pub async fn update(
         }
         let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
         let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
-        let arch = about["arch"].as_str().unwrap_or("");
+        let arch = platform(&about);
+        let arch = arch.as_str();
         let Some(build) = app.builds.get(&app, arch) else { continue };
         if agent_state(Some(&build), agent["build"].as_str()) != "behind" {
             continue;
@@ -294,7 +326,8 @@ pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> 
         })?;
     let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
     let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
-    let arch = about["arch"].as_str().unwrap_or("");
+    let arch = platform(&about);
+    let arch = arch.as_str();
     let Some(build) = app.builds.get(app, arch) else {
         return Err(ApiError::new(StatusCode::CONFLICT, "The server has no build for this computer."));
     };
@@ -308,4 +341,19 @@ pub async fn update_one(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64) -> 
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(user), "agent_update", Some((id, &name)), json!({}), ip);
     Ok("Told to update when nobody's connected.".to_owned())
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::*;
+
+    #[test]
+    fn windows_is_its_own_platform_even_though_it_says_x86_64() {
+        assert_eq!(platform(&json!({ "id": "windows", "arch": "x86_64" })), WINDOWS);
+        assert_eq!(platform(&json!({ "id": "arch", "arch": "x86_64" })), "x86_64");
+        assert_eq!(platform(&json!({ "id": "debian", "arch": "aarch64" })), "aarch64");
+        assert_eq!(build_file(WINDOWS), "periscope-agent-windows-x64.exe");
+        assert_eq!(build_file("aarch64"), "periscope-agent-linux-aarch64");
+        assert!(ARCHES.iter().all(|a| build_file(a) != "periscope-agent-linux-windows-x64"));
+    }
 }
