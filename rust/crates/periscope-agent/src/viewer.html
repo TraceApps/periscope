@@ -26,7 +26,7 @@
   #stats .warn { color: #d29922; }
   #stats .bad { color: #f85149; }
   #stats .hint { color: #8b949e; }
-  #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px;
+  #status { white-space: pre-line; text-align: center; max-width: min(80vw, 420px); position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 10px 16px;
     border-radius: 10px; background: rgba(13, 17, 23, 0.8); pointer-events: none; }
   #stats[hidden], #status[hidden], #bar[hidden] { display: none; }
   /* Everything of the page's own over the picture. */
@@ -2423,7 +2423,11 @@ document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 
 
 // One connection: made, offered through the server (or to the agent), and
 // signed in. [ready] is called once the agent lets it in.
+// How far connecting has got, said while there's no picture yet (not on a
+// reconnect, which says its own).
+const stage = text => { if (!conn && !reconnecting) say(text); };
 async function open(ready) {
+  stage('Getting ready…');
   // Through a server, its public address services, to connect straight
   // across the internet where the routers allow it.
   const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
@@ -2541,6 +2545,7 @@ async function open(ready) {
     pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && done();
     setTimeout(done, 1500);
   });
+  stage('Asking the computer to connect…');
   const res = await fetch(OFFER, {
     method: 'POST',
     body: pc.localDescription.sdp,
@@ -2793,9 +2798,18 @@ setInterval(async () => {
   }, 1000);
 
 async function connect() {
+  // Taking a while: said in words, so a stuck connection doesn't look like a
+  // frozen page.
+  const slow = setTimeout(() => {
+    if (!status.hidden && /…$/.test(status.textContent) && !/Reconnecting/.test(status.textContent)) {
+      say(`${status.textContent}\nStill working. If this goes on, ${COMPUTER} may be asleep or offline, or this network may be blocking a direct connection.`);
+    }
+  }, 9000);
+  video.addEventListener('playing', () => clearTimeout(slow), { once: true });
   conn = await new Promise((resolve, reject) => {
     open(c => { if (!conn) resolve(c); }).catch(reject);
   });
+  stage('Setting up the connection…');
   video.srcObject = conn.media;
   video.addEventListener('playing', () => say(''), { once: true });
 }
