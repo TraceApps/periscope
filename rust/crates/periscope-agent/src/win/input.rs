@@ -32,9 +32,15 @@ pub fn start(
         let mut heard = InputTally::default();
         let mut keys = Keys::default();
         let mut moved = (0.0f64, 0.0f64);
+        let mut desktop_checked = std::time::Instant::now() - std::time::Duration::from_secs(1);
         while let Some(ev) = rx.blocking_recv() {
             if !alive.load(Ordering::Relaxed) {
                 break;
+            }
+            // Input goes to the desktop that has it (UAC, the lock screen).
+            if desktop_checked.elapsed() > std::time::Duration::from_millis(100) {
+                desktop_checked = std::time::Instant::now();
+                super::desktop::follow_input();
             }
             match ev {
                 InputEvent::Move { x, y } => {

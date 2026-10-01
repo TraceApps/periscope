@@ -3,6 +3,7 @@
 //! their home and Downloads folders.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
@@ -25,12 +26,47 @@ pub fn is_installed_copy() -> bool {
     })
 }
 
+/// Set in the SYSTEM service's worker: everything it keeps is in
+/// ProgramData rather than a person's profile (it has none that's theirs).
+static SERVICE_MODE: AtomicBool = AtomicBool::new(false);
+
+pub fn set_service_mode() {
+    SERVICE_MODE.store(true, Ordering::SeqCst);
+}
+
+pub fn service_mode() -> bool {
+    SERVICE_MODE.load(Ordering::SeqCst)
+}
+
+/// The service's data: %ProgramData%\Periscope Agent, readable by SYSTEM and
+/// Administrators only (see system.rs).
+pub fn program_data() -> PathBuf {
+    std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData")).join("Periscope Agent")
+}
+
+/// Where the service's program is: %ProgramFiles%\Periscope Agent, which
+/// standard users can run but not change.
+pub fn system_dir() -> PathBuf {
+    std::env::var_os("ProgramW6432")
+        .or_else(|| std::env::var_os("ProgramFiles"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Program Files"))
+        .join("Periscope Agent")
+}
+
+pub fn system_exe() -> PathBuf {
+    system_dir().join("periscope-agent.exe")
+}
+
 fn local_data() -> PathBuf {
     std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Local"))
 }
 
 /// Settings: %APPDATA%\Periscope Agent, which only they can read.
 pub fn config_dir() -> PathBuf {
+    if service_mode() {
+        return program_data();
+    }
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join("AppData").join("Roaming"))
@@ -38,11 +74,17 @@ pub fn config_dir() -> PathBuf {
 }
 
 pub fn cache_dir() -> PathBuf {
+    if service_mode() {
+        return program_data().join("cache");
+    }
     local_data().join("Periscope Agent").join("cache")
 }
 
 /// The log the installed agent writes, for Diagnostics.
 pub fn log_file() -> PathBuf {
+    if service_mode() {
+        return program_data().join("agent.log");
+    }
     local_data().join("Periscope Agent").join("agent.log")
 }
 

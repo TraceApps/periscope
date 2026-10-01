@@ -172,6 +172,9 @@ fn duplicate(
 ) {
     let mut said = String::new();
     while alive.load(Ordering::Relaxed) {
+        // On the desktop that has the input (UAC and the lock screen have
+        // their own, which only a SYSTEM agent can reach).
+        super::desktop::follow_input();
         match Duplication::new(&o) {
             Ok(mut d) => {
                 said.clear();
@@ -254,7 +257,16 @@ impl Duplication {
 
     fn run(&mut self, node: u32, rect: (i32, i32, i32, i32), latest: &Latest, cursor: &CursorSlot, pointer: &Pointer, alive: &AtomicBool) -> Result<()> {
         let mut last_frame = Instant::now();
+        let mut desktop_checked = Instant::now();
         while alive.load(Ordering::Relaxed) {
+            // The input moved to another desktop: this duplication is of the
+            // old one, so it ends and is made again there.
+            if desktop_checked.elapsed() > Duration::from_millis(150) {
+                desktop_checked = Instant::now();
+                if super::desktop::follow_input() {
+                    return Err(anyhow::anyhow!("the input desktop changed"));
+                }
+            }
             let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
             let mut resource: Option<IDXGIResource> = None;
             // SAFETY: each frame acquired is released before the next.

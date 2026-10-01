@@ -10,6 +10,7 @@ pub mod approve;
 pub mod audio;
 pub mod capture;
 pub mod clipboard;
+pub mod desktop;
 pub mod gamepad;
 pub mod gpu;
 pub mod input;
@@ -17,6 +18,7 @@ pub mod machine;
 pub mod paths;
 pub mod service;
 pub mod session;
+pub mod system;
 pub mod tray;
 pub mod virtual_display;
 

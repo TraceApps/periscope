@@ -61,11 +61,24 @@ fn main() -> Result<()> {
     // more than one is linked in.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let args: Vec<String> = std::env::args().collect();
+    // With the service installed, the commands that change who may connect
+    // act on the service's own settings (in ProgramData, so they need an
+    // administrator), not on a person's.
+    #[cfg(windows)]
+    if matches!(
+        args.get(1).map(String::as_str),
+        Some("password" | "code" | "devices" | "unpair" | "ask-every-time" | "join")
+    ) && win::system::installed()
+    {
+        win::paths::set_service_mode();
+    }
     match args.get(1).map(String::as_str) {
         None | Some("help" | "--help" | "-h") => println!(
             "Periscope Agent: remote access to this computer, for the Periscope app.\n\n\
              periscope-agent install           run always, starting with the desktop session\n\
-             periscope-agent uninstall         take it off this computer (--forget: its settings too)\n\
+             periscope-agent uninstall         take it off this computer (--forget: its settings too)
+             periscope-agent install-service   Windows: run as a service for the whole computer (needs an administrator)
+             periscope-agent uninstall-service Windows: take the service off (--forget: its settings too)\n\
              periscope-agent start             on again, after quitting it\n\
              periscope-agent serve [port]      run now, in this terminal (port 8740)\n\
              periscope-agent join LINK         join a Periscope Server with its install link\n\
@@ -94,6 +107,21 @@ fn main() -> Result<()> {
         Some("install") => service::install()?,
         // From the app menu's Periscope Agent: on again, if it was turned off.
         Some("start") => service::start()?,
+        // As a Windows service for the whole computer (needs an administrator;
+        // Windows asks): see win/system.rs.
+        #[cfg(windows)]
+        Some("install-service") => win::system::install()?,
+        #[cfg(windows)]
+        Some("uninstall-service") => win::system::uninstall(args.iter().any(|a| a == "--forget"))?,
+        // Run by the service manager, and by the service for its worker.
+        #[cfg(windows)]
+        Some("service-run") => win::system::run_service()?,
+        #[cfg(windows)]
+        Some("serve-system") => {
+            win::system::prepare_worker()?;
+            service::watch_for_quit();
+            serve::run(serve::Mode::Service { port: 8740 }, 15_000_000)?;
+        }
         Some("uninstall") => {
             uninstall::uninstall(args.iter().any(|a| a == "--forget"), uninstall::By::Here);
         }
