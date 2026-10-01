@@ -130,6 +130,29 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     if (hook != null) await _saveAlerts({'webhook': hook});
   }
 
+  Future<void> _alertTopic(bool ntfy) async {
+    final l = context.l10n;
+    final topic = await askText(
+      context,
+      title: ntfy ? l.adminAlertsTopic : l.adminAlertsTag,
+      label: ntfy ? l.adminAlertsTopic : l.adminAlertsTag,
+      initial: '${data!.alerts['topic'] ?? ''}',
+      allowEmpty: !ntfy,
+    );
+    if (topic != null) await _saveAlerts({'topic': topic});
+  }
+
+  Future<void> _alertToken() async {
+    final l = context.l10n;
+    final token = await askText(
+      context,
+      title: l.adminAlertsAppToken,
+      label: l.adminAlertsAppToken,
+      allowEmpty: true,
+    );
+    if (token != null) await _saveAlerts({'token': token});
+  }
+
   Future<void> _alertGrace() async {
     final l = context.l10n;
     final minutes = await askText(
@@ -254,19 +277,51 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
           SettingsRow(
             icon: Icons.tune_rounded,
             title: l.adminAlertsFormat,
-            below: SegmentedButton<String>(
-              segments: const <ButtonSegment<String>>[
-                ButtonSegment<String>(value: 'generic', label: Text('JSON')),
-                ButtonSegment<String>(value: 'ntfy', label: Text('ntfy')),
-                ButtonSegment<String>(value: 'discord', label: Text('Discord')),
-                ButtonSegment<String>(value: 'slack', label: Text('Slack')),
+            below: Wrap(
+              spacing: Tk.s2,
+              children: <Widget>[
+                for (final (value, label) in const <(String, String)>[
+                  ('ntfy', 'ntfy'),
+                  ('gotify', 'Gotify'),
+                  ('apprise', 'Apprise'),
+                  ('discord', 'Discord'),
+                  ('slack', 'Slack'),
+                  ('generic', 'JSON'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: (a.alerts['format'] ?? 'generic') == value,
+                    onSelected: a.alerts['locked'] == true
+                        ? null
+                        : (_) => unawaited(_saveAlerts({'format': value})),
+                  ),
               ],
-              selected: <String>{a.alerts['format'] as String? ?? 'generic'},
-              onSelectionChanged: a.alerts['locked'] == true
-                  ? null
-                  : (v) => unawaited(_saveAlerts({'format': v.first})),
             ),
           ),
+          if (const <String>['ntfy', 'apprise'].contains(a.alerts['format']))
+            SettingsLink(
+              icon: Icons.tag_rounded,
+              title: a.alerts['format'] == 'ntfy'
+                  ? l.adminAlertsTopic
+                  : l.adminAlertsTag,
+              value: '${a.alerts['topic'] ?? ''}',
+              onTap: a.alerts['locked'] == true
+                  ? () {}
+                  : () => unawaited(_alertTopic(a.alerts['format'] == 'ntfy')),
+            ),
+          if (const <String>['ntfy', 'gotify'].contains(a.alerts['format']))
+            SettingsLink(
+              icon: Icons.key_rounded,
+              title: a.alerts['format'] == 'gotify'
+                  ? l.adminAlertsAppToken
+                  : l.adminAlertsAccessToken,
+              value: a.alerts['token_set'] == true
+                  ? '\u2022\u2022\u2022\u2022\u2022\u2022'
+                  : l.adminAlertsWebhookNone,
+              onTap: a.alerts['locked'] == true
+                  ? () {}
+                  : () => unawaited(_alertToken()),
+            ),
           SettingsRow(
             icon: Icons.mail_outline_rounded,
             title: l.adminAlertsEmail,

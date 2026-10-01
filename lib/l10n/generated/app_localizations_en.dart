@@ -5964,4 +5964,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String evAlertTest(String who) {
     return '$who sent a test alert';
   }
+
+  @override
+  String get adminAlertsTopic => 'Topic';
+
+  @override
+  String get adminAlertsTag => 'Tag (Optional)';
+
+  @override
+  String get adminAlertsAppToken => 'Application Token';
+
+  @override
+  String get adminAlertsAccessToken => 'Access Token (Optional)';
 }

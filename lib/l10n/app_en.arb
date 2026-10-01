@@ -2502,5 +2502,9 @@
   "evAlertSettings": "{who} changed the alert settings",
   "@evAlertSettings": {"placeholders": {"who": {"type": "String"}}},
   "evAlertTest": "{who} sent a test alert",
-  "@evAlertTest": {"placeholders": {"who": {"type": "String"}}}
+  "@evAlertTest": {"placeholders": {"who": {"type": "String"}}},
+  "adminAlertsTopic": "Topic",
+  "adminAlertsTag": "Tag (Optional)",
+  "adminAlertsAppToken": "Application Token",
+  "adminAlertsAccessToken": "Access Token (Optional)"
 }

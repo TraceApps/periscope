@@ -28,12 +28,16 @@ use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now};
 
-const FORMATS: [&str; 4] = ["generic", "discord", "slack", "ntfy"];
+const FORMATS: [&str; 6] = ["generic", "ntfy", "gotify", "apprise", "discord", "slack"];
 
 #[derive(Clone)]
 pub struct Config {
     pub webhook: String,
     pub format: String,
+    /// Gotify's application token, or ntfy's access token.
+    pub token: String,
+    /// ntfy's topic, or the tag an Apprise API sends to.
+    pub topic: String,
     /// Also email the admins that have an address.
     pub email: bool,
     pub grace_minutes: u64,
@@ -69,6 +73,10 @@ pub fn config(app: &App) -> Config {
         return Config {
             webhook: env("PERISCOPE_ALERT_WEBHOOK").unwrap_or_default(),
             format: env("PERISCOPE_ALERT_FORMAT").filter(|f| FORMATS.contains(&f.as_str())).unwrap_or_else(|| "generic".into()),
+            token: env("PERISCOPE_ALERT_TOKEN")
+                .or_else(|| env("PERISCOPE_ALERT_TOKEN_FILE").and_then(|f| std::fs::read_to_string(f).ok()).map(|t| t.trim().to_owned()))
+                .unwrap_or_default(),
+            topic: env("PERISCOPE_ALERT_TOPIC").unwrap_or_default(),
             email: env("PERISCOPE_ALERT_EMAIL").is_some_and(|v| truthy(&v)),
             grace_minutes: grace(env("PERISCOPE_ALERT_GRACE_MINUTES")),
         };
@@ -76,6 +84,8 @@ pub fn config(app: &App) -> Config {
     Config {
         webhook: saved(app, "alert_webhook").unwrap_or_default(),
         format: saved(app, "alert_format").filter(|f| FORMATS.contains(&f.as_str())).unwrap_or_else(|| "generic".into()),
+        token: saved(app, "alert_token").unwrap_or_default(),
+        topic: saved(app, "alert_topic").unwrap_or_default(),
         email: saved(app, "alert_email").is_some_and(|v| v == "1"),
         grace_minutes: grace(saved(app, "alert_grace")),
     }
@@ -104,6 +114,8 @@ pub async fn get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Valu
         "webhook_set": !c.webhook.is_empty(),
         "webhook_hint": if c.webhook.is_empty() { Value::Null } else { json!(hint(&c.webhook)) },
         "format": c.format,
+        "token_set": !c.token.is_empty(),
+        "topic": c.topic,
         "email": c.email,
         "grace_minutes": c.grace_minutes,
         "locked": locked(),
@@ -118,6 +130,11 @@ pub struct Set {
     webhook: Option<String>,
     #[serde(default)]
     format: Option<String>,
+    /// Absent keeps what's saved; "" clears it.
+    #[serde(default)]
+    token: Option<String>,
+    #[serde(default)]
+    topic: Option<String>,
     #[serde(default)]
     email: Option<bool>,
     #[serde(default)]
@@ -138,7 +155,7 @@ pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(s):
     if let Some(f) = s.format.as_deref()
         && !FORMATS.contains(&f)
     {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "The format is generic, discord, slack or ntfy."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "The format is generic, ntfy, gotify, apprise, discord or slack."));
     }
     if let Some(g) = s.grace_minutes
         && !(1..=1440).contains(&g)
@@ -158,6 +175,12 @@ pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(s):
     }
     if let Some(f) = s.format.as_deref() {
         put("alert_format", f)?;
+    }
+    if let Some(t) = s.token.as_deref() {
+        put("alert_token", t.trim())?;
+    }
+    if let Some(t) = s.topic.as_deref() {
+        put("alert_topic", t.trim())?;
     }
     if let Some(e) = s.email {
         put("alert_email", if e { "1" } else { "" })?;
@@ -198,21 +221,49 @@ async fn post_webhook(c: &Config, event: &str, title: &str, text: &str, computer
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
-    let request = client.post(&c.webhook);
+    let base = c.webhook.trim_end_matches('/');
+    let level = if event == "offline" { "warning" } else if event == "online" { "success" } else { "info" };
     let request = match c.format.as_str() {
-        "discord" => request.header("Content-Type", "application/json").body(json!({ "content": text }).to_string()),
-        "slack" => request.header("Content-Type", "application/json").body(json!({ "text": text }).to_string()),
+        "discord" => client.post(&c.webhook).header("Content-Type", "application/json").body(json!({ "content": text }).to_string()),
+        "slack" => client.post(&c.webhook).header("Content-Type", "application/json").body(json!({ "text": text }).to_string()),
         "ntfy" => {
+            // The server's address and a topic, as ntfy's own apps ask; or the
+            // whole address when it has the topic in it already.
+            let url = if c.topic.is_empty() { base.to_owned() } else { format!("{base}/{}", c.topic.trim_matches('/')) };
             let priority = if event == "offline" { "high" } else { "default" };
             let tag = if event == "offline" { "warning" } else { "white_check_mark" };
-            request
+            let mut r = client
+                .post(url)
                 .header("Title", title)
                 .header("Priority", priority)
                 .header("Tags", tag)
-                .header("Content-Type", "text/plain; charset=utf-8")
-                .body(text.to_owned())
+                .header("Content-Type", "text/plain; charset=utf-8");
+            if !c.token.is_empty() {
+                r = r.header("Authorization", format!("Bearer {}", c.token));
+            }
+            r.body(text.to_owned())
         }
-        _ => request.header("Content-Type", "application/json").body(
+        "gotify" => {
+            if c.token.is_empty() {
+                return Err("Gotify needs its application token".to_owned());
+            }
+            let url = if base.contains("/message") { base.to_owned() } else { format!("{base}/message") };
+            client
+                .post(url)
+                .header("X-Gotify-Key", &c.token)
+                .header("Content-Type", "application/json")
+                .body(json!({ "title": title, "message": text, "priority": if event == "offline" { 8 } else { 5 } }).to_string())
+        }
+        "apprise" => {
+            // The Apprise API's address (the /notify is added), and an optional tag.
+            let url = if base.contains("/notify") { base.to_owned() } else { format!("{base}/notify") };
+            let mut body = json!({ "title": title, "body": text, "type": level });
+            if !c.topic.is_empty() {
+                body["tag"] = json!(c.topic);
+            }
+            client.post(url).header("Content-Type", "application/json").body(body.to_string())
+        }
+        _ => client.post(&c.webhook).header("Content-Type", "application/json").body(
             json!({ "event": event, "computer": computer, "title": title, "text": text, "time": now() }).to_string(),
         ),
     };

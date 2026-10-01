@@ -9921,6 +9921,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} sent a test alert'**
   String evAlertTest(String who);
+
+  /// No description provided for @adminAlertsTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get adminAlertsTopic;
+
+  /// No description provided for @adminAlertsTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag (Optional)'**
+  String get adminAlertsTag;
+
+  /// No description provided for @adminAlertsAppToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Application Token'**
+  String get adminAlertsAppToken;
+
+  /// No description provided for @adminAlertsAccessToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Access Token (Optional)'**
+  String get adminAlertsAccessToken;
 }
 
 class _AppLocalizationsDelegate
