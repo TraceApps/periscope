@@ -50,5 +50,5 @@
   .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; cursor: pointer; }
   .uninstall input { margin-top: 4px; accent-color: var(--accent); }
   .uninstall .sub { display: block; font-size: 13px; color: var(--text-3); }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: #2a0708; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 </style>

@@ -281,7 +281,7 @@
   .icon.danger:hover { color: var(--danger); }
   .icon:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .button.small { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: #2a0708; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
   .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);

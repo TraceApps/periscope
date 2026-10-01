@@ -85,6 +85,14 @@ when they were last active.
 patterns, the person's own name). A meter shows how strong a password is as
 it's typed.
 
+### Appearance
+
+**Account > Appearance** sets how the web page looks in your browser, as
+the app's Appearance settings do: **System**, **Light** or **Dark**, an
+accent color (Periscope's teal, nine others, or any color), **Pure Black**
+for the dark theme on OLED screens, **Text Size**, **Compact** spacing, and
+**Reduce Motion**. Each browser keeps its own.
+
 ### Two-step verification
 
 Anyone can turn it on for their own account in **Account > Two-Step

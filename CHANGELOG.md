@@ -20,6 +20,7 @@
 - **Diagnostics:** detailed logging on an agent for an hour (it turns itself off), from the computer's page on the server or the agent's settings page, and its log fetched from either, without being at the computer.
 - **Out-of-date agents** show in Devices, with Update Agent for admins to update just that computer.
 - **Help codes:** Help Someone gives a nine-digit code to read out; the person types it at the server's /help page, with no link to send. The helper sees when they've opened it.
+- **Appearance on the server's web page** (Account), as in the app: light, dark or the system's theme, an accent color, pure black, text size, compact spacing and less motion.
 - **A collapsible sidebar** on the server's web page (Ctrl+B), as in the app.
 - **Files Folder** in Settings, on computers and phones: where every file you save goes. **Choose Where to Send** and **Choose Where to Save** ask for a folder each time instead, and **Send Files Here by Default** picks one per computer.
 

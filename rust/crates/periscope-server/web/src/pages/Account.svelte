@@ -1,4 +1,4 @@
-<!-- Your own account: your name, and your password. -->
+<!-- Your own account: how the page looks, your name, and your password. -->
 <script>
   import { api } from '../lib/api.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -6,6 +6,7 @@
   import { server } from '../lib/server.svelte.js';
   import Modal from '../lib/Modal.svelte';
   import Copy from '../lib/Copy.svelte';
+  import AppearanceCard from '../lib/AppearanceCard.svelte';
 
   let { user, onRenamed } = $props();
 
@@ -143,6 +144,8 @@
 </div>
 
 <div class="cards">
+  <AppearanceCard />
+
   <form class="card" onsubmit={saveName}>
     <h2>Name</h2>
     <p class="muted">How you show up to others here, and at a computer you connect to.</p>
@@ -282,6 +285,6 @@
   .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 0; padding: 16px 16px 16px 40px;
     border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
     font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: #1a0b0b; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   a.button { align-self: center; text-decoration: none; }
 </style>

@@ -1,5 +1,6 @@
-/* Periscope's own look, the app's dark theme: the same colours, type and
-   shapes as the Flutter app (lib/core/theme/tokens.dart). */
+/* Periscope's own look, the app's: the same colors, type and shapes as
+   the Flutter app (lib/core/theme/tokens.dart), dark or light, with the
+   accent and the rest chosen in Account > Appearance (lib/appearance). */
 
 @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url('/fonts/Inter-Regular.ttf') format('truetype'); }
 @font-face { font-family: Inter; font-weight: 500; font-display: swap; src: url('/fonts/Inter-Medium.ttf') format('truetype'); }
@@ -26,10 +27,65 @@
   --offline: #4f5968;
   --danger: #ff6b6b;
   --danger-muted: #3a1719;
+  --on-danger: #2a0708;
+  --accent-hover: #7fe6da;
+  --border-hover: #3a4656;
   --radius: 10px;
   --font: Inter, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: dark;
+}
+
+/* Light, as the app's light theme. */
+:root[data-theme='light'] {
+  --canvas: #f5f7fa;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --high: #eef2f6;
+  --border: #e1e6ed;
+  --border-strong: #c7cfda;
+  --text: #0f151d;
+  --text-2: #526071;
+  --text-3: #66717f;
+  --accent: #0b9484;
+  --accent-muted: #d5f3ef;
+  --on-accent: #ffffff;
+  --alt: #1d6fe0;
+  --online: #16803c;
+  --asleep: #b45309;
+  --offline: #8a95a5;
+  --danger: #d92d2d;
+  --danger-muted: #fde4e4;
+  --on-danger: #ffffff;
+  --accent-hover: #087a6d;
+  --border-hover: #a9b4c2;
+  color-scheme: light;
+}
+
+/* Pure black, in the dark: true black behind it all, for OLED screens. */
+:root[data-black] {
+  --canvas: #000000;
+  --surface: #07090c;
+  --raised: #0e1217;
+  --high: #161b22;
+  --border: #191f27;
+}
+
+/* Compact: tighter spacing, more on screen (the phone layout keeps room
+   for its tab bar). */
+:root[data-compact] .row:not(.header) { min-height: 56px; }
+:root[data-compact] .card { padding: 16px 18px; gap: 12px; }
+:root[data-compact] .head { margin-bottom: 16px; }
+:root[data-compact] .button { height: 38px; }
+:root[data-compact] nav .items a { height: 36px; }
+@media (min-width: 761px) {
+  :root[data-compact] main { padding: 24px 28px; }
+}
+
+/* Less motion: nothing slides, fades or pulses. */
+:root[data-calm] *, :root[data-calm] *::before, :root[data-calm] *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
 * { box-sizing: border-box; }
@@ -44,7 +100,7 @@ body {
 }
 
 a { color: var(--accent); }
-a:hover { color: #7fe6da; }
+a:hover { color: var(--accent-hover); }
 
 h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2; }
 h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
@@ -58,9 +114,9 @@ button, input, select { font: inherit; color: inherit; }
   border: 1px solid var(--border-strong); background: var(--raised);
   color: var(--text); font-weight: 600; font-size: 15px; text-decoration: none; cursor: pointer;
 }
-.button:hover { border-color: #3a4656; color: var(--text); }
+.button:hover { border-color: var(--border-hover); color: var(--text); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.button.primary:hover { background: #5fe0d2; color: var(--on-accent); }
+.button.primary:hover { background: var(--accent-hover); color: var(--on-accent); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
