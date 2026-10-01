@@ -17,6 +17,10 @@ class SessionStats {
     this.codec,
     this.width = 0,
     this.height = 0,
+    this.lossPermille,
+    this.path,
+    this.allowedKbps,
+    this.fullKbps,
   });
 
   final double fps;
@@ -25,6 +29,32 @@ class SessionStats {
   final String? codec;
   final int width;
   final int height;
+
+  /// Agent sessions only: packets lost, in tenths of a percent, and the way
+  /// the session goes ("lan", "internet" or "relay"), and what the network
+  /// allows of what the picture would take.
+  final int? lossPermille;
+  final String? path;
+  final int? allowedKbps;
+  final int? fullKbps;
+
+  double? get lossPercent => lossPermille == null ? null : lossPermille! / 10;
+
+  /// What's wrong, in the first words that fit (null: nothing is). Only
+  /// said when the session reports its network.
+  String? why(AppLocalizations l) {
+    final loss = lossPercent;
+    if (loss == null) return null;
+    final allowed = allowedKbps;
+    final full = fullKbps;
+    if (loss > 2) return l.statsWhyLoss;
+    if (allowed != null && full != null && allowed < full * 0.6) {
+      return l.statsWhyHeld;
+    }
+    if ((rttMs ?? 0) > 80) return l.statsWhyRtt;
+    if (path == 'relay') return l.statsWhyRelay;
+    return null;
+  }
 }
 
 /// The last half minute of measurements, newest last.
@@ -167,6 +197,53 @@ class StatsOverlay extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (now?.lossPercent case final loss?) ...<Widget>[
+                      const SizedBox(height: Tk.s2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          cell(
+                            l.statsLoss,
+                            '${loss.toStringAsFixed(1)}%',
+                            dot: loss > 2
+                                ? c.danger
+                                : loss > 0.5
+                                ? c.sleeping
+                                : c.reachable,
+                          ),
+                          const SizedBox(width: Tk.s3),
+                          cell(
+                            l.statsPath,
+                            switch (now!.path) {
+                              'lan' => l.sessionPathLan,
+                              'relay' => l.sessionPathRelay,
+                              _ => l.sessionPathInternet,
+                            },
+                            dot: now.path == 'relay' ? c.sleeping : c.reachable,
+                          ),
+                        ],
+                      ),
+                      if (now.allowedKbps != null &&
+                          now.fullKbps != null &&
+                          now.allowedKbps! < now.fullKbps!)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Tk.s2),
+                          child: Text(
+                            l.statsAllowed(
+                              formatKbps(now.allowedKbps!),
+                              formatKbps(now.fullKbps!),
+                            ),
+                            style: label,
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: Tk.s2),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 220),
+                          child: Text(now.why(l) ?? l.statsGood, style: label),
+                        ),
+                      ),
+                    ],
                     if (now != null && (now.codec != null || now.width > 0))
                       Padding(
                         padding: const EdgeInsets.only(top: Tk.s2),

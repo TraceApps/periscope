@@ -9705,6 +9705,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).'**
   String get adminPasswordLoginLocked;
+
+  /// No description provided for @statsLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'Loss'**
+  String get statsLoss;
+
+  /// No description provided for @statsPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get statsPath;
+
+  /// No description provided for @statsAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'The network allows {kbps} of {full}'**
+  String statsAllowed(String kbps, String full);
+
+  /// No description provided for @statsGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks good.'**
+  String get statsGood;
+
+  /// No description provided for @statsWhyLoss.
+  ///
+  /// In en, this message translates to:
+  /// **'The network is dropping packets: a closer or wired connection helps.'**
+  String get statsWhyLoss;
+
+  /// No description provided for @statsWhyHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'The network can\'t carry the full picture, so it\'s held back to fit.'**
+  String get statsWhyHeld;
+
+  /// No description provided for @statsWhyRtt.
+  ///
+  /// In en, this message translates to:
+  /// **'High round trip: the picture is fine, but every click waits for it.'**
+  String get statsWhyRtt;
+
+  /// No description provided for @statsWhyRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Going through the relay: a direct path would be faster.'**
+  String get statsWhyRelay;
 }
 
 class _AppLocalizationsDelegate

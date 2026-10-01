@@ -5829,4 +5829,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adminPasswordLoginLocked =>
       'Set by the server\'s environment (PERISCOPE_PASSWORD_LOGIN).';
+
+  @override
+  String get statsLoss => 'Loss';
+
+  @override
+  String get statsPath => 'Path';
+
+  @override
+  String statsAllowed(String kbps, String full) {
+    return 'The network allows $kbps of $full';
+  }
+
+  @override
+  String get statsGood => 'Looks good.';
+
+  @override
+  String get statsWhyLoss =>
+      'The network is dropping packets: a closer or wired connection helps.';
+
+  @override
+  String get statsWhyHeld =>
+      'The network can\'t carry the full picture, so it\'s held back to fit.';
+
+  @override
+  String get statsWhyRtt =>
+      'High round trip: the picture is fine, but every click waits for it.';
+
+  @override
+  String get statsWhyRelay =>
+      'Going through the relay: a direct path would be faster.';
 }

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The app's Performance overlay** for Periscope Agent sessions also shows packet loss and the path (LAN, internet or relay), what the network allows when the picture is held back, and a plain-language line on what's slow.
 - **Manage the server from the app** (Android, Linux and Windows): Settings > Periscope Server > Manage Server has your account (name, email, password, two-step with its QR code and recovery codes, sign-in methods), your computers (search, add, rename, tag, share with Control, Files and Clipboard rights, wake, logging and its log, history, remove, and select several to act on together) and, for admins, People, Deploy, Activity and Server Settings (name, password policy, email, single sign-on providers). What your role can do on the web, in one place.
 - **Add a single sign-on account from the app:** the server gives the app a one-time permission for it, so a provider can be added to your account without signing in again in a browser.
 - **Single sign-on and Forgot password in the apps:** signing in to a Periscope Server from the Android, Linux and Windows apps lists its providers as **Continue with ...** buttons (the password form goes away when passwords are off), and **Forgot password?** sends the reset email. The provider's page opens in the browser, and the server hands the session back to the app (a `periscope://` link on Android, this computer's own loopback address on Linux and Windows; it refuses any other return address).
@@ -40,6 +41,10 @@
 ### Changed
 
 - Files saved from RDP sessions follow the Files Folder and Choose Where to Save.
+
+### Fixed
+
+- **An agent no longer installs an update that isn't a program for its computer:** it checks the download is a Windows x64 program (or a Linux one for its processor) before replacing itself, so a server that names the wrong build can't leave it unable to start.
 
 ### Security
 

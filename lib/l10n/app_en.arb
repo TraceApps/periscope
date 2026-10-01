@@ -2457,5 +2457,14 @@
   "adminSsoChecking": "Checking the provider…",
   "adminPasswordLogin": "Password Sign-In",
   "adminPasswordLoginBody": "Turn it off to make a provider the only way in. An admin has to have signed in by a provider first.",
-  "adminPasswordLoginLocked": "Set by the server's environment (PERISCOPE_PASSWORD_LOGIN)."
+  "adminPasswordLoginLocked": "Set by the server's environment (PERISCOPE_PASSWORD_LOGIN).",
+  "statsLoss": "Loss",
+  "statsPath": "Path",
+  "statsAllowed": "The network allows {kbps} of {full}",
+  "@statsAllowed": {"placeholders": {"kbps": {"type": "String"}, "full": {"type": "String"}}},
+  "statsGood": "Looks good.",
+  "statsWhyLoss": "The network is dropping packets: a closer or wired connection helps.",
+  "statsWhyHeld": "The network can't carry the full picture, so it's held back to fit.",
+  "statsWhyRtt": "High round trip: the picture is fine, but every click waits for it.",
+  "statsWhyRelay": "Going through the relay: a direct path would be faster."
 }

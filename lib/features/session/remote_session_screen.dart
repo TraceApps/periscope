@@ -2021,6 +2021,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             codec: codec,
             width: width,
             height: height,
+            lossPermille: _quality?.loss,
+            path: _quality?.path,
+            allowedKbps: _quality?.kbps,
+            fullKbps: _quality?.fullKbps,
           ),
         );
       case rust.BridgeEvent_Bell():
