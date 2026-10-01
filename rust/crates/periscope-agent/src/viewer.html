@@ -35,6 +35,14 @@
   #auth { z-index: 3; }
   /* The toolbar, as the app's: a tab at the top (out of the way of the
      remote screen's own buttons) that opens into it, its icons the app's. */
+  /* Keys a phone keyboard doesn't have, above it while it's up (as the app's key bar). */
+  #keybar { position: fixed; left: 0; right: 0; z-index: 3; display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto;
+    background: rgba(16, 21, 28, 0.94); border-top: 1px solid #1f2732; -webkit-overflow-scrolling: touch; }
+  #keybar[hidden] { display: none; }
+  #keybar button { flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 1px solid #2d3745; border-radius: 8px;
+    background: #151b24; color: #e8edf3; font: 600 13px system-ui, sans-serif; touch-action: manipulation; }
+  #keybar button.on { background: #1d6f66; border-color: #45d6c6; color: #fff; }
+  #keybar .sep { flex: none; width: 1px; background: #2d3745; margin: 4px 2px; }
   #tab { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0;
     border: 0; border-radius: 0 0 10px 10px; background: rgba(69, 214, 198, 0.55); cursor: pointer; }
   #tab:hover, #tab:focus-visible { background: #45d6c6; }
@@ -196,6 +204,7 @@
   aria-label="Keyboard for the computer"></textarea>
 <div id="stats" hidden></div>
 <div id="status" role="status">Connecting…</div>
+<div id="keybar" role="toolbar" aria-label="Extra keys" hidden></div>
 <div id="notice" role="status" hidden></div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
 <div id="bar" role="toolbar" aria-label="Session" hidden>
@@ -983,10 +992,70 @@ function updateTouchButtons() {
   keyboardBtn.innerHTML = svg(up ? 'keyboard_hide_outlined' : 'keyboard_outlined');
   keyboardBtn.title = up ? 'Hide Keyboard' : 'Show Keyboard';
   keyboardBtn.setAttribute('aria-label', keyboardBtn.title);
+  // The extra keys come with the keyboard.
+  document.getElementById('keybar').hidden = !up;
+  if (up) placeKeyBar();
+}
+
+// The keys a phone keyboard lacks, in a row above it while it's up: Esc,
+// Tab, the arrows and paging keys, F1-F12, Ctrl+Alt+Del, and sticky Ctrl,
+// Alt, Shift and Meta (a tap holds one down for the next key, and again lets
+// it go).
+const KEYBAR = [
+  ['Esc', 'Escape'], ['Tab', 'Tab'], '|',
+  ['Ctrl', 'ControlLeft', true], ['Alt', 'AltLeft', true], ['Shift', 'ShiftLeft', true], ['Meta', 'MetaLeft', true], '|',
+  ['\u2190', 'ArrowLeft'], ['\u2193', 'ArrowDown'], ['\u2191', 'ArrowUp'], ['\u2192', 'ArrowRight'], '|',
+  ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'], ['Del', 'Delete'], ['Ins', 'Insert'], '|',
+  ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`]), '|',
+  ['Ctrl+Alt+Del', 'cad'],
+];
+const heldMods = new Set();
+function buildKeyBar(send) {
+  const bar = document.getElementById('keybar');
+  bar.replaceChildren();
+  const releaseMods = () => { for (const m of heldMods) send(`k ${m} 0`); heldMods.clear(); bar.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
+  for (const item of KEYBAR) {
+    if (item === '|') { const d = document.createElement('span'); d.className = 'sep'; bar.append(d); continue; }
+    const [label, code, mod] = item;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    // Not taking focus from the keyboard's field, which would close it.
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    b.addEventListener('click', () => {
+      if (viewOnly) return;
+      if (mod) {
+        if (heldMods.has(code)) { heldMods.delete(code); send(`k ${code} 0`); b.classList.remove('on'); }
+        else { heldMods.add(code); send(`k ${code} 1`); b.classList.add('on'); }
+        return;
+      }
+      if (code === 'cad') {
+        for (const c of ['ControlLeft', 'AltLeft', 'Delete']) send(`k ${c} 1`);
+        for (const c of ['Delete', 'AltLeft', 'ControlLeft']) send(`k ${c} 0`);
+      } else {
+        send(`k ${code} 1`);
+        send(`k ${code} 0`);
+      }
+      releaseMods();
+    });
+    bar.append(b);
+  }
+}
+// Above the keyboard: at the bottom of what's visible, which the keyboard
+// shrinks.
+function placeKeyBar() {
+  const bar = document.getElementById('keybar');
+  const vv = window.visualViewport;
+  bar.style.bottom = vv ? `${Math.max(0, innerHeight - vv.offsetTop - vv.height)}px` : '0';
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', placeKeyBar);
+  visualViewport.addEventListener('scroll', placeKeyBar);
 }
 
 function wireTouch(send) {
   keyboardSend = send;
+  buildKeyBar(send);
   // Scrolling as the app: two fingers' movement over 40 pixels a notch,
   // content following the fingers.
   let wx = 0, wy = 0;
