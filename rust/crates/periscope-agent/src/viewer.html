@@ -372,6 +372,16 @@ video.addEventListener('pointerup', () => {
 });
 document.addEventListener('fullscreenchange', () => {
   const on = !!document.fullscreenElement;
+  // In full screen the browser can hand over keys it keeps for itself (Alt+Tab,
+  // the Windows key, Ctrl+W, Esc): they go to the computer. Holding Esc
+  // still leaves full screen. Where the browser has no such thing, nothing.
+  if (navigator.keyboard?.lock) {
+    if (on) {
+      navigator.keyboard.lock().then(() => notice('Your shortcuts (Alt+Tab, the Windows key) now go to the computer. Hold Esc to leave full screen.')).catch(() => {});
+    } else {
+      navigator.keyboard.unlock?.();
+    }
+  }
   full.innerHTML = svg(on ? 'fullscreen_exit' : 'fullscreen');
   full.title = on ? 'Exit Full Screen' : 'Full Screen';
   full.setAttribute('aria-label', full.title);

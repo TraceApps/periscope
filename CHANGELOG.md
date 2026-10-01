@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Your shortcuts reach the computer in full screen** (Chrome and Edge): Alt+Tab, the Windows key and Ctrl+W go to it, not the browser; hold Esc to leave full screen.
 - **Extra keys in the browser viewer on a touch screen:** a row above the keyboard with Esc, Tab, sticky Ctrl, Alt, Shift and Meta, the arrows, Home/End/paging, Del, Ins, F1 to F12 and Ctrl+Alt+Del, as the app's key bar.
 - **Connecting says where it is:** the browser viewer shows each step (getting ready, asking the computer, setting up the connection) and, if it takes a while, says why it might be slow (the computer asleep or offline, or a network blocking direct connections).
 - **Activity shows what changed, and can undo it:** changes to a computer (name, group, access, tags, offline alerts), someone's role, the server's name and the password policy show *was → now*, with **Undo** (web and app). It refuses when something has changed again since.

@@ -36,9 +36,11 @@ app's, with the same icons:
   you want to click.
 - **Monitors:** all of them, one at a time, or a **Virtual Display** (see
   below).
-- **Full Screen.**
+- **Full Screen.** In Chrome and Edge it also sends your shortcuts (Alt+Tab,
+  the Windows key, Ctrl+W) to the computer; hold Esc to leave.
 - **Keyboard** (on touch screens): brings up your keyboard to type on the
-  computer.
+  computer, with a row above it for Esc, Tab, Ctrl, Alt, Shift, Meta, the
+  arrows, paging keys, F1 to F12 and Ctrl+Alt+Del.
 - **More:** View Only or Take Control, Send Ctrl+Alt+Del, Type Clipboard
   Text, Send Files, Browse Files, Capture Mouse, Picture-in-Picture, Mute,
   Save Screenshot, Frame Pacing, Show Performance, Session Info and
