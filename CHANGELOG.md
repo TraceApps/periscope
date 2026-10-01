@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev07] - 2026-10-01
+
 ### Added
 
 - **Offline alerts:** turn on Offline Alerts on a computer's page and the server messages you when it's been offline a while (5 minutes by default) and when it's back, through ntfy, Gotify, Apprise, Discord, Slack or a JSON webhook and/or email to the admins. Settings > Alerts, with Send Test, or `PERISCOPE_ALERT_...` in the environment.
@@ -55,6 +57,10 @@
 - Agent connections are encrypted end to end (WebRTC), with each side's identity pinned; a relayed connection can't be read by the server.
 - Pairing codes are used for a key exchange (SPAKE2) and never cross the network.
 - The server keeps passwords as Argon2 hashes and sign-in sessions as hashes, holds back repeated wrong tries, offers two-step verification, and serves its pages with a strict content security policy.
+- Single sign-on returns an app only to its own `periscope://` link or this computer's loopback address, never anywhere else; adding a sign-in method from an app uses a one-time ticket good for two minutes.
+- The Windows service keeps its program in Program Files and its data in ProgramData, closed to everyone but administrators; files are handled as the person signed in, never as SYSTEM; its settings page opens only for an administrator.
+- An agent refuses an update that isn't a program for its own computer, and puts the build before it back if a new one keeps failing.
+- An alert webhook address and its token are secrets: shown only as their last characters and never sent back out.
 
 ## [1.0.0-dev06] - 2026-09-28
 
