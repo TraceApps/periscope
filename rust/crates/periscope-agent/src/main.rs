@@ -110,7 +110,10 @@ fn main() -> Result<()> {
         // As a Windows service for the whole computer (needs an administrator;
         // Windows asks): see win/system.rs.
         #[cfg(windows)]
-        Some("install-service") => win::system::install()?,
+        Some("install-service") => {
+            let join = args.iter().position(|a| a == "--join").and_then(|i| args.get(i + 1)).map(String::as_str);
+            win::system::install(join)?
+        }
         #[cfg(windows)]
         Some("uninstall-service") => win::system::uninstall(args.iter().any(|a| a == "--forget"))?,
         // Run by the service manager, and by the service for its worker.

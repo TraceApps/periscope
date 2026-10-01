@@ -1,7 +1,13 @@
 # Windows: running as a SYSTEM service
 
-Status: design, 2026-10-01. Written before any code, as agreed: a threat model
-first, then the build.
+Status: built and proven on the Windows 11 VM, 2026-10-01 (written as a design
+first, as agreed). Proven: service starts at boot and supervises a SYSTEM worker
+in the console session; the worker follows the session across sign-out (1 -> 2);
+UAC's secure desktop and the sign-in screen are captured and drivable from a
+browser viewer; files list the signed-in person's home, not SYSTEM's; the
+settings page refuses a standard user and admits an administrator; the
+one-liner joins a server. Not yet done: tray as a client of the service,
+files on the clipboard from the service, DPAPI machine-scope hardening.
 
 ## Why
 
@@ -117,3 +123,11 @@ elevated install: an elevated scheduled task as before. Reboots tested with
 the libvirt domain. Secure-desktop capture is verified by triggering UAC
 (`Start-Process -Verb RunAs`) in the interactive session while a viewer is
 connected.
+
+## Linux, later
+
+The user service can't reach the sign-in screen or a rebooted computer. A
+system service doing DRM/KMS capture (independent of the compositor and the
+greeter) plus uinput input would, with the same ACL and threat model; and it
+hands over to the portal path once someone is signed in. To design after the
+Windows service has been lived with.

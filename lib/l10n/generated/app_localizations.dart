@@ -9753,6 +9753,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Going through the relay: a direct path would be faster.'**
   String get statsWhyRelay;
+
+  /// No description provided for @addComputerWindowsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows service (for every account, and the sign-in screen)'**
+  String get addComputerWindowsService;
 }
 
 class _AppLocalizationsDelegate

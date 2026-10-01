@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Windows service for the whole computer:** `install-service` (or the Add a Computer page's service command) runs Periscope Agent as SYSTEM from before anyone signs in. You reach the sign-in and lock screens and UAC prompts, and it survives people signing in and out. Files are handled as the person signed in, never as SYSTEM; the settings page and command-line settings are for administrators; the program lives in Program Files and its data in ProgramData with administrator-only access. The per-user install stays the default, with no administrator needed.
 - **The app's Performance overlay** for Periscope Agent sessions also shows packet loss and the path (LAN, internet or relay), what the network allows when the picture is held back, and a plain-language line on what's slow.
 - **Manage the server from the app** (Android, Linux and Windows): Settings > Periscope Server > Manage Server has your account (name, email, password, two-step with its QR code and recovery codes, sign-in methods), your computers (search, add, rename, tag, share with Control, Files and Clipboard rights, wake, logging and its log, history, remove, and select several to act on together) and, for admins, People, Deploy, Activity and Server Settings (name, password policy, email, single sign-on providers). What your role can do on the web, in one place.
 - **Add a single sign-on account from the app:** the server gives the app a one-time permission for it, so a provider can be added to your account without signing in again in a browser.

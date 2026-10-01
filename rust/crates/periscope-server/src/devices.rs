@@ -1142,8 +1142,37 @@ pub async fn install_ps1(
     headers: HeaderMap,
     Path(token): Path<String>,
 ) -> Response {
-    let base = base_url(&app, &headers);
+    windows_script(&app, &headers, &token, false)
+}
+
+/// The same, as a Windows service for the whole computer: it runs before
+/// anyone signs in, at the sign-in screen and through UAC. Asks for an
+/// administrator's approval, once.
+pub async fn install_service_ps1(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> Response {
+    windows_script(&app, &headers, &token, true)
+}
+
+fn windows_script(app: &App, headers: &HeaderMap, token: &str, service: bool) -> Response {
+    let base = base_url(app, headers);
     let win = crate::deploy::WINDOWS_FILE;
+    if service {
+        let script = format!(
+            r#"# Periscope Agent as a service: download it, join {base}, and run it for the whole computer.
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:TEMP 'periscope-agent-setup'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$exe = Join-Path $dir 'periscope-agent.exe'
+Write-Host 'Downloading Periscope Agent...'
+Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}" -OutFile $exe
+& $exe install-service --join "{base}/join/{token}"
+"#
+        );
+        return ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response();
+    }
     let script = format!(
         r#"# Periscope Agent: download it, join {base}, and run it at sign-in.
 $ErrorActionPreference = 'Stop'

@@ -118,10 +118,15 @@ fn relaunch_elevated(args: &str) -> Result<u32> {
 /// Installs the service: the program into Program Files, the data folder with
 /// its access list, the service itself, and starts it. Asks Windows for
 /// administrator approval when this isn't elevated.
-pub fn install() -> Result<()> {
+pub fn install(join: Option<&str>) -> Result<()> {
     if !elevated() {
         println!("Installing the service needs an administrator's approval; Windows will ask.");
-        let code = relaunch_elevated("install-service")?;
+        let args = match join {
+            // Quoted for the command line it goes on.
+            Some(link) => format!("install-service --join \"{}\"", link.replace('"', "")),
+            None => "install-service".to_owned(),
+        };
+        let code = relaunch_elevated(&args)?;
         anyhow::ensure!(code == 0, "the elevated install didn't finish (exit {code}); see its window");
         println!("Periscope Agent now runs as a service, from before anyone signs in.");
         return Ok(());
@@ -145,6 +150,14 @@ pub fn install() -> Result<()> {
         std::fs::rename(&tmp, &exe)?;
     }
     lock_down(&paths::program_data())?;
+    // Joining a Periscope Server, as the service (its settings are the
+    // service's, in ProgramData).
+    if let Some(link) = join {
+        paths::set_service_mode();
+        let identity = crate::access::identity()?;
+        let e = crate::server::join(link, &identity, &crate::about::about())?;
+        println!("This computer joined {} (as device {}).", e.url, e.device);
+    }
     // This person's own copy gives way to the service's.
     super::service::stand_down();
     std::thread::sleep(Duration::from_millis(600));

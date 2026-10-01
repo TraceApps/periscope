@@ -11,9 +11,8 @@
 //! - its log in a file, since Windows has no journal.
 //!
 //! It runs as the person, in their session, and is gone when they sign out,
-//! like the Linux user service. It doesn't run for other accounts or before
-//! anyone signs in; that would need a Windows service, which is a separate,
-//! bigger thing.
+//! like the Linux user service. For running before anyone signs in, at the
+//! sign-in screen and through UAC, see system.rs (a Windows service).
 
 use std::time::Duration;
 

@@ -525,6 +525,11 @@ class _AddComputerState extends State<_AddComputer> {
                   l.addComputerWindows,
                   'irm $url/install.ps1 | iex',
                 ),
+                _command(
+                  context,
+                  l.addComputerWindowsService,
+                  'irm $url/install-service.ps1 | iex',
+                ),
                 _command(context, l.addComputerLink, url!),
                 Text(
                   l.addComputerExpires,

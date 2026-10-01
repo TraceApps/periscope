@@ -74,6 +74,18 @@
             <p>When your desktop asks to share the screen, allow it. That's all.</p>
           {/if}
         </div>
+        {#if windows}
+          <details>
+            <summary>Needed before anyone signs in, or at the lock screen?</summary>
+            <div class="manual">
+              <p class="muted">
+                This installs it as a Windows service for the whole computer: reachable at the sign-in screen and
+                through administrator prompts (UAC), for every account. It needs an administrator's approval once.
+              </p>
+              <Copy label="Service Install Command" value={`irm ${url}/install-service.ps1 | iex`} />
+            </div>
+          </details>
+        {/if}
       {:else}
         <div class="note">
           <Icon name="terminal" />

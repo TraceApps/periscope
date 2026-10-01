@@ -5859,4 +5859,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statsWhyRelay =>
       'Going through the relay: a direct path would be faster.';
+
+  @override
+  String get addComputerWindowsService =>
+      'Windows service (for every account, and the sign-in screen)';
 }

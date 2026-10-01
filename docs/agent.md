@@ -25,8 +25,40 @@ Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
 AMF, or Media Foundation, falling back to software where there's no
 hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
 clipboard. Game controllers need the ViGEmBus driver (the one game
-streaming uses); a virtual display isn't offered yet. It runs once someone
-is signed in, not at the login screen.
+streaming uses); a virtual display isn't offered yet.
+
+The per-user install runs once someone is signed in. For a computer you
+need to reach at any time, install it as a **Windows service** instead:
+
+```
+irm https://<your server>/join/<link>/install-service.ps1 | iex
+```
+
+(the Add a Computer page and the app show it beside the usual command). It
+asks for an administrator's approval once, then runs as SYSTEM, started with
+the computer. You can reach the computer **before anyone signs in, at the
+sign-in and lock screens, through UAC prompts**, and across people signing
+in and out. What it does and doesn't do as SYSTEM:
+
+- It's two parts: a small service that only keeps the agent running in the
+  console session, and the agent itself. The program is in Program Files and
+  its settings and the computer's identity in `C:\ProgramData\Periscope
+  Agent`, readable by administrators only.
+- **Files** are read and written as the person signed in, never as SYSTEM:
+  a viewer sees what that person could open, and files it sends are theirs.
+  With nobody signed in, file transfer says so instead.
+- The agent's **settings page** (`http://127.0.0.1:8740/settings`) opens for
+  an administrator only; from a standard account it refuses. The
+  command-line settings (`periscope-agent password`, `code`, `devices`,
+  `join`) act on the service's settings when it's installed, and need an
+  administrator's prompt.
+- The service replaces a per-user install of the same computer: installing
+  it stops that copy and its start at sign-in.
+- Remove it with `periscope-agent uninstall-service` (`--forget` to drop its
+  identity too), or from the agent's settings page.
+
+It follows the console session only: remote desktop (RDP) sessions to the
+same computer aren't captured.
 
 **Linux** needs:
 
