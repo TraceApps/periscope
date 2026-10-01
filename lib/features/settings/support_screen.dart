@@ -14,7 +14,7 @@ class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
 
   static const _kofi = 'https://ko-fi.com/traceapps';
-  static const _sponsors = 'https://github.com/sponsors/TraceApps';
+  static const _sponsors = 'https://github.com/sponsors/TraceApps?metadata_app=periscope&metadata_from=app';
   static const _repo = 'https://github.com/thebigjoe1/periscope';
   static const _newIssue = 'https://github.com/thebigjoe1/periscope/issues/new';
   static const _translate =
