@@ -123,6 +123,19 @@ void agentVirtualDisplay({
   scale: scale,
 );
 
+/// A chat message to whoever's at the agent's computer, with an [id] made
+/// here (unique): it's sent again after a reconnect until it's
+/// acknowledged (BridgeEvent::AgentChatAck), and taken there once.
+void agentChat({
+  required PlatformInt64 textureId,
+  required String id,
+  required String text,
+}) => RustLib.instance.api.crateApiAgentAgentChat(
+  textureId: textureId,
+  id: id,
+  text: text,
+);
+
 /// Disconnecting on purpose, just before the session's closed (see
 /// [Control::Leave]).
 void agentLeave({required PlatformInt64 textureId}) =>

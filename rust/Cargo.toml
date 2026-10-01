@@ -29,6 +29,16 @@ lto = true
 codegen-units = 1
 strip = true
 
+# For trying changes here: optimized, so a test agent streams as a real one
+# does, but without release's whole-program pass, which takes minutes on
+# any change. What's shipped (the server image, APKs, releases) is release.
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 64
+incremental = true
+strip = false
+
 # vnc-rs with Tight JPEG quality levels and Apple's sign-in added; see
 # third_party/README.md.
 [patch.crates-io]

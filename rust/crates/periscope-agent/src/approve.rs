@@ -1,6 +1,10 @@
 //! Asking whoever is at the computer: a desktop notification with Allow and
 //! Deny, through the freedesktop notification service that KDE, GNOME and
 //! the rest provide. Nobody answering within a minute is a no.
+//!
+//! Chat messages come the same way (see crate::chat): with a reply box in
+//! the notification where the desktop has one (KDE Plasma's inline reply),
+//! and Open Chat for the conversation.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -20,7 +24,20 @@ struct Question {
     code: Option<String>,
     /// None for a notice with nothing to answer.
     answer: Option<Sender<bool>>,
+    /// A chat message, to reply to.
+    chat: Option<ChatNote>,
 }
+
+/// A chat message shown at the computer: a reply typed in its notification
+/// goes to [reply]; Open Chat opens [open], the conversation.
+struct ChatNote {
+    reply: Box<dyn Fn(String) + Send + Sync>,
+    open: Option<String>,
+}
+
+/// The last chat message's notification, replaced by the next, so they
+/// don't pile up.
+static LAST_CHAT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Where questions go; each is answered on its own receiver.
 #[derive(Clone)]
@@ -54,6 +71,12 @@ impl Approvals {
                     while let Some(q) = rx.recv().await {
                         let conn = conn.clone();
                         tokio::spawn(async move {
+                            if let Some(note) = q.chat {
+                                if let Err(e) = chat(&conn, &q.title, &q.body, note).await {
+                                    eprintln!("couldn't show a chat message: {e:#}");
+                                }
+                                return;
+                            }
                             let Some(answer) = q.answer else {
                                 if let Err(e) = tell(&conn, &q.title, &q.body).await {
                                     eprintln!("couldn't tell the computer: {e:#}");
@@ -82,8 +105,21 @@ impl Approvals {
             body,
             code,
             answer: Some(answer),
+            chat: None,
         });
         rx
+    }
+
+    /// A chat message from [from] at the computer: a reply typed in its
+    /// notification goes to [reply]; its Open Chat opens [open].
+    pub fn chat(&self, from: &str, text: &str, reply: Box<dyn Fn(String) + Send + Sync>, open: Option<String>) {
+        let _ = self.questions.send(Question {
+            title: format!("Message from {from}"),
+            body: text.to_owned(),
+            code: None,
+            answer: None,
+            chat: Some(ChatNote { reply, open }),
+        });
     }
 
     /// Shows a notice at the computer, for [WAIT].
@@ -93,6 +129,7 @@ impl Approvals {
             body,
             code: None,
             answer: None,
+            chat: None,
         });
     }
 }
@@ -150,6 +187,88 @@ async fn tell(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
         .await
         .context("the desktop has no notifications")?;
     Ok(())
+}
+
+/// A chat message as a notification, in place of the last one: a reply box
+/// in it where the desktop has one, Open Chat where there's a page for the
+/// conversation. Listened to until it's closed, or for ten minutes.
+async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) -> Result<()> {
+    use std::sync::atomic::Ordering;
+    let proxy = zbus::Proxy::new(
+        conn,
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await?;
+    let caps: Vec<String> = proxy.call("GetCapabilities", &()).await.unwrap_or_default();
+    let inline = caps.iter().any(|c| c == "inline-reply");
+    let mut replies = proxy.receive_signal("NotificationReplied").await?;
+    let mut actions = proxy.receive_signal("ActionInvoked").await?;
+    let mut closed = proxy.receive_signal("NotificationClosed").await?;
+    let mut hints: HashMap<&str, Value> = HashMap::new();
+    hints.insert("urgency", Value::U8(1));
+    hints.insert("x-kde-reply-placeholder-text", Value::from("Reply"));
+    hints.insert("x-kde-reply-submit-button-text", Value::from("Send"));
+    let mut buttons = Vec::new();
+    if inline {
+        buttons.extend(["inline-reply", "Reply"]);
+    }
+    if note.open.is_some() {
+        buttons.extend(["open", "Open Chat"]);
+    }
+    let markup = caps.iter().any(|c| c == "body-markup");
+    let body = if markup {
+        body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    } else {
+        body.to_owned()
+    };
+    let id: u32 = proxy
+        .call(
+            "Notify",
+            &(
+                "Periscope Agent",
+                LAST_CHAT.load(Ordering::Relaxed),
+                "dialog-messages",
+                title,
+                body,
+                buttons,
+                hints,
+                -1i32,
+            ),
+        )
+        .await
+        .context("the desktop has no notifications")?;
+    LAST_CHAT.store(id, Ordering::Relaxed);
+    let deadline = tokio::time::sleep(Duration::from_secs(600));
+    tokio::pin!(deadline);
+    loop {
+        tokio::select! {
+            Some(m) = replies.next() => {
+                let (n, text): (u32, String) = m.body().deserialize()?;
+                if n == id {
+                    (note.reply)(text);
+                    return Ok(());
+                }
+            }
+            Some(m) = actions.next() => {
+                let (n, key): (u32, String) = m.body().deserialize()?;
+                if n == id && key == "open" {
+                    if let Some(url) = &note.open {
+                        crate::tray::open(url);
+                    }
+                    return Ok(());
+                }
+            }
+            Some(m) = closed.next() => {
+                let (n, _reason): (u32, u32) = m.body().deserialize()?;
+                if n == id {
+                    return Ok(());
+                }
+            }
+            () = &mut deadline => return Ok(()),
+        }
+    }
 }
 
 async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<bool> {

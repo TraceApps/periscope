@@ -353,6 +353,11 @@ pub enum BridgeEvent {
     /// The virtual display asked for is made, and is this screen (after the
     /// monitors); or it's gone, or couldn't be made (None).
     AgentVirtualDisplay { screen: Option<u16> },
+    /// A chat message from whoever's at the agent's computer: its id, their
+    /// name, the text, and when (seconds since 1970).
+    AgentChat { id: String, from: String, text: String, at: i64 },
+    /// A chat message sent from here got there (its id).
+    AgentChatAck { id: String },
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save
@@ -377,6 +382,8 @@ pub enum BridgeEvent {
         gamepads: bool,
         /// A virtual display can be made there for this screen.
         virtual_display: bool,
+        /// Chat with whoever's at it.
+        chat: bool,
     },
 }
 

@@ -93,6 +93,14 @@ fn connects_to_a_running_agent() {
             drop(control_tx);
             return;
         }
+        // CHAT=1: a message to whoever's at the computer.
+        if std::env::var_os("CHAT").is_some() {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            println!("-> chat");
+            let _ = control_tx.send(periscope_stream::Control::Chat { id: "live1".into(), text: "Hello from the test".into() });
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            return;
+        }
         // VIRTUAL=1: a virtual display for a phone's screen, then done with it.
         if std::env::var_os("VIRTUAL").is_some() {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -156,6 +164,8 @@ fn connects_to_a_running_agent() {
             StreamUpdate::Stats { fps, width, height, .. } => println!("stats: {fps:.0} fps {width}x{height}"),
             StreamUpdate::Pointer(at) => println!("pointer: {at:?}"),
             StreamUpdate::VirtualDisplay(at) => println!("virtual display: {at:?}"),
+            StreamUpdate::Chat(m) => println!("chat from {}: {}", m.from, m.text),
+            StreamUpdate::ChatAck(id) => println!("chat got there: {id}"),
             StreamUpdate::ClipboardImage(png) => println!("update: clipboard picture {} bytes", png.len()),
             StreamUpdate::Offer(sdp) => {
                 let answer = post_via(via.as_deref().unwrap(), &std::env::var("TOKEN").unwrap(), &sdp);

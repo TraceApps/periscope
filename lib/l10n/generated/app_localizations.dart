@@ -6496,6 +6496,66 @@ abstract class AppLocalizations {
   /// **'Mute'**
   String get sessionMute;
 
+  /// No description provided for @sessionChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get sessionChat;
+
+  /// No description provided for @sessionChatWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with {name}'**
+  String sessionChatWith(String name);
+
+  /// No description provided for @sessionChatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages go to whoever\'s at {name}, as a notification they can answer.'**
+  String sessionChatEmpty(String name);
+
+  /// No description provided for @sessionChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get sessionChatHint;
+
+  /// No description provided for @sessionChatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get sessionChatSend;
+
+  /// No description provided for @sessionChatSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get sessionChatSending;
+
+  /// No description provided for @sessionChatYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get sessionChatYou;
+
+  /// No description provided for @sessionChatClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Chat'**
+  String get sessionChatClose;
+
+  /// No description provided for @sessionChatOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get sessionChatOpen;
+
+  /// No description provided for @sessionChatMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {text}'**
+  String sessionChatMessage(String name, String text);
+
   /// No description provided for @sessionCaptureMouse.
   ///
   /// In en, this message translates to:

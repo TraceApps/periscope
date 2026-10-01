@@ -42,6 +42,7 @@ import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
 import 'keysym.dart';
 import 'view/desktop_view.dart';
+import 'widgets/chat_panel.dart';
 import 'widgets/file_clip_card.dart';
 import 'widgets/key_bar.dart';
 import 'widgets/remote_cursor.dart';
@@ -306,6 +307,123 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// The agent's computer takes game controllers held here.
   bool _agentGamepads = false;
+
+  /// Chat with whoever's at the agent's computer (see ChatPanel): the
+  /// messages, how many came while it was closed, and whether it's open
+  /// (beside the picture on a wide screen, as a sheet on a phone).
+  bool _agentChat = false;
+  final ValueNotifier<List<ChatEntry>> _chat = ValueNotifier<List<ChatEntry>>(
+    <ChatEntry>[],
+  );
+  int _chatUnread = 0;
+  bool _chatBeside = false;
+  bool _chatSheet = false;
+
+  bool get _chatShown => _chatBeside || _chatSheet;
+
+  void _openChat() {
+    setState(() => _chatUnread = 0);
+    if (MediaQuery.sizeOf(context).width >= 720) {
+      setState(() => _chatBeside = true);
+      return;
+    }
+    _chatSheet = true;
+    unawaited(
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (sheet) => Padding(
+          // Above the keyboard.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+          ),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheet).height * 0.6,
+            child: _chatPanel(onClose: () => Navigator.of(sheet).pop()),
+          ),
+        ),
+      ).whenComplete(() => _chatSheet = false),
+    );
+  }
+
+  Widget _chatPanel({required VoidCallback onClose}) {
+    final l = context.l10n;
+    return ChatPanel(
+      title: l.sessionChatWith(_host.label),
+      empty: l.sessionChatEmpty(_host.label),
+      entries: _chat,
+      onSend: _sendChat,
+      onClose: onClose,
+    );
+  }
+
+  void _sendChat(String text) {
+    final id = _textureId;
+    if (id == null) return;
+    final random = math.Random.secure();
+    final key = List<String>.generate(
+      12,
+      (_) => random.nextInt(16).toRadixString(16),
+    ).join();
+    _chat.value = <ChatEntry>[
+      ..._chat.value,
+      ChatEntry(
+        id: key,
+        mine: true,
+        from: '',
+        text: text,
+        at: DateTime.now(),
+        pending: true,
+      ),
+    ];
+    try {
+      agent.agentChat(textureId: id, id: key, text: text);
+    } catch (_) {
+      // The session's over.
+    }
+  }
+
+  void _chatHeard(String id, String from, String text, int at) {
+    if (_chat.value.any((e) => !e.mine && e.id == id)) return;
+    _chat.value = <ChatEntry>[
+      ..._chat.value,
+      ChatEntry(
+        id: id,
+        mine: false,
+        from: from,
+        text: text,
+        at: DateTime.fromMillisecondsSinceEpoch(at * 1000),
+      ),
+    ];
+    if (_chatShown) return;
+    setState(() => _chatUnread++);
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            l.sessionChatMessage(
+              from,
+              text.length > 140 ? '${text.substring(0, 140)}…' : text,
+            ),
+          ),
+          action: SnackBarAction(
+            label: l.sessionChatOpen,
+            onPressed: _openChat,
+          ),
+        ),
+      );
+  }
+
+  void _chatAcked(String id) {
+    final entries = _chat.value;
+    for (final e in entries) {
+      if (e.mine && e.id == id) e.pending = false;
+    }
+    _chat.value = List<ChatEntry>.of(entries);
+  }
 
   /// The agent's computer can make a virtual display for this screen: one
   /// its size and refresh rate, shown alone after the monitors. It stays
@@ -848,6 +966,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
     _updateGamepads(false);
     _virtualResize?.cancel();
+    _chat.dispose();
     if (_mouseCaptured) {
       unawaited(_mouseChannel.invokeMethod<bool>('capture', false));
     }
@@ -1595,6 +1714,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final files,
         :final gamepads,
         :final virtualDisplay,
+        :final chat,
       ):
         final shown = desktop == null
             ? null
@@ -1609,6 +1729,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentFiles = files;
           _agentGamepads = gamepads;
           _agentVirtualDisplay = virtualDisplay;
+          _agentChat = chat;
         });
         // Not for a server's computer, whose address (the server's) other
         // saved hosts may share.
@@ -1828,6 +1949,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (_mouseCaptured) _drawAgentPointer();
       case rust.BridgeEvent_AgentVirtualDisplay(:final screen):
         _virtualSaid(screen);
+      case rust.BridgeEvent_AgentChat(
+        :final id,
+        :final from,
+        :final text,
+        :final at,
+      ):
+        _chatHeard(id, from, text, at);
+      case rust.BridgeEvent_AgentChatAck(:final id):
+        _chatAcked(id);
       case rust.BridgeEvent_AgentReconnecting():
         setState(() => _resuming = true);
       case final rust.BridgeEvent_AgentQuality q:
@@ -3349,6 +3479,24 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             unawaited(settings.setShowStats(!settings.showStats));
           },
         ),
+      // Whoever's at the computer, a message away.
+      if (_isAgent && _agentChat)
+        IconButton(
+          tooltip: l.sessionChat,
+          isSelected: _chatShown,
+          icon: Badge(
+            isLabelVisible: _chatUnread > 0,
+            label: Text('$_chatUnread'),
+            child: const Icon(Icons.chat_bubble_outline_rounded),
+          ),
+          onPressed: () {
+            if (_chatBeside) {
+              setState(() => _chatBeside = false);
+            } else {
+              _openChat();
+            }
+          },
+        ),
       // Always in sight while only watching, and one tap from control.
       if (_viewOnly)
         IconButton(
@@ -3622,6 +3770,26 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 children: <Widget>[
                   if (id != null)
                     Positioned.fill(child: _desktop(context, id, touchMode)),
+                  // The chat, beside the picture on a wide screen.
+                  if (_chatBeside)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      width: 380,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: PsColors.of(context).border,
+                            ),
+                          ),
+                        ),
+                        child: _chatPanel(
+                          onClose: () => setState(() => _chatBeside = false),
+                        ),
+                      ),
+                    ),
                   if (AppScope.of(context).settings.showInputLog)
                     Positioned(
                       left: Tk.s2,

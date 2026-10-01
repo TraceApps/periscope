@@ -53,6 +53,16 @@ On a touch screen it behaves like the app:
 A hardware keyboard sends every key to the computer, shortcuts included,
 except while you're typing in the page's own fields.
 
+## Chat
+
+**Chat** in the toolbar talks to whoever's at the computer: say you're
+about to take over, or ask them to click something. Each message reaches
+them as a notification they can answer right there (on KDE Plasma; on other
+desktops, its **Open Chat** shows the conversation). A message from them
+while the panel's closed shows briefly at the top, with a count on the Chat
+button and a dot on the toolbar's tab. A message sent as the connection
+drops goes when it's back, once. Nothing's kept after you disconnect.
+
 ## Virtual display
 
 On KDE Plasma 6, **Monitors > Virtual Display** has the computer add a

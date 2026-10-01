@@ -67,6 +67,10 @@ pub enum InputEvent {
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
+    /// A chat message from the viewer ("c" and {"id","text"}), answered with
+    /// its id ("c" and {"ack"}); one sent again after a reconnect has the
+    /// same id.
+    Chat { id: String, text: String },
     /// Asks to pair this device, by this name: someone at the computer
     /// allows it once, and it's let in on its own from then on.
     Pair(String),
@@ -176,6 +180,15 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "L" {
         return Some(InputEvent::Leaving);
+    }
+    if kind == "c" {
+        #[derive(serde::Deserialize)]
+        struct In {
+            id: String,
+            text: String,
+        }
+        let m: In = serde_json::from_str(msg.get(2..)?).ok()?;
+        return Some(InputEvent::Chat { id: m.id, text: m.text });
     }
     if kind == "V" {
         if a == "0" {
@@ -326,6 +339,37 @@ pub enum AgentMessage {
     /// The viewer's virtual display is made, and is this screen (after the
     /// monitors); or it's gone ("v" alone).
     VirtualDisplay(Option<u16>),
+    /// A chat message from whoever's at the computer.
+    Chat(ChatMessage),
+    /// A chat message from the viewer got there (its id).
+    ChatAck(String),
+}
+
+/// A chat message, as the agent sends it to the viewer ("c" and this).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ChatMessage {
+    pub id: String,
+    /// Who wrote it, by name.
+    pub from: String,
+    pub text: String,
+    /// When (seconds since 1970).
+    pub at: u64,
+}
+
+/// A chat message for the viewer.
+pub fn chat_message(m: &ChatMessage) -> String {
+    format!("c {}", serde_json::to_string(m).unwrap_or_default())
+}
+
+/// A chat message from the viewer got here.
+pub fn chat_ack(id: &str) -> String {
+    format!("c {}", serde_json::json!({ "ack": id }))
+}
+
+/// A chat message from the viewer ([id] made by the viewer, the same when
+/// it's sent again).
+pub fn chat_from_viewer(id: &str, text: &str) -> String {
+    format!("c {}", serde_json::json!({ "id": id, "text": text }))
 }
 
 pub fn ended_message(why: &str) -> String {
@@ -393,6 +437,8 @@ pub struct About {
     pub gamepads: bool,
     /// A virtual display can be made here for the viewer's screen ("V").
     pub virtual_display: bool,
+    /// Chat with whoever's at the computer ("c").
+    pub chat: bool,
 }
 
 pub fn about_message(about: &About) -> String {
@@ -417,6 +463,13 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
         "i" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::About),
         "q" => serde_json::from_str(msg.get(2..)?).ok().map(AgentMessage::Quality),
         "e" => Some(AgentMessage::Ended(parts.next()?.to_owned())),
+        "c" => {
+            let v: serde_json::Value = serde_json::from_str(msg.get(2..)?).ok()?;
+            match v["ack"].as_str() {
+                Some(id) => Some(AgentMessage::ChatAck(id.to_owned())),
+                None => serde_json::from_value(v).ok().map(AgentMessage::Chat),
+            }
+        }
         "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
             Some(n) => Some(n.parse().ok()?),
             None => None,
@@ -635,6 +688,10 @@ mod tests {
         assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
         assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
         assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
+        assert_eq!(
+            parse(&chat_from_viewer("a1", "hello\nthere")),
+            Some(InputEvent::Chat { id: "a1".into(), text: "hello\nthere".into() })
+        );
         assert_eq!(parse("V 2400"), None);
         assert_eq!(parse("a 0"), Some(InputEvent::Sound(false)));
     }
@@ -709,6 +766,9 @@ mod tests {
         assert_eq!(parse_agent("p"), Some(AgentMessage::Pointer(None)));
         assert_eq!(parse_agent("v 2"), Some(AgentMessage::VirtualDisplay(Some(2))));
         assert_eq!(parse_agent("v"), Some(AgentMessage::VirtualDisplay(None)));
+        let m = ChatMessage { id: "b2".into(), from: "Ann".into(), text: "hi\nyou".into(), at: 5 };
+        assert_eq!(parse_agent(&chat_message(&m)), Some(AgentMessage::Chat(m)));
+        assert_eq!(parse_agent(&chat_ack("a1")), Some(AgentMessage::ChatAck("a1".into())));
         assert_eq!(parse_agent("p x 1"), None);
         let monitors = vec![
             MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },

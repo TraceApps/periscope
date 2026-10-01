@@ -3860,6 +3860,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionMute => 'Mute';
 
   @override
+  String get sessionChat => 'Chat';
+
+  @override
+  String sessionChatWith(String name) {
+    return 'Chat with $name';
+  }
+
+  @override
+  String sessionChatEmpty(String name) {
+    return 'Messages go to whoever\'s at $name, as a notification they can answer.';
+  }
+
+  @override
+  String get sessionChatHint => 'Message';
+
+  @override
+  String get sessionChatSend => 'Send';
+
+  @override
+  String get sessionChatSending => 'Sending…';
+
+  @override
+  String get sessionChatYou => 'You';
+
+  @override
+  String get sessionChatClose => 'Close Chat';
+
+  @override
+  String get sessionChatOpen => 'Open';
+
+  @override
+  String sessionChatMessage(String name, String text) {
+    return '$name: $text';
+  }
+
+  @override
   String get sessionCaptureMouse => 'Capture Mouse';
 
   @override

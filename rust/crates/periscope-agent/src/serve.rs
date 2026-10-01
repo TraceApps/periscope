@@ -77,7 +77,9 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         Mode::Service { port } => *port,
         Mode::Help { .. } => 0,
     };
-    let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint()));
+    // Chat with whoever's connected (see crate::chat).
+    let chat: crate::chat::Chat = Arc::default();
+    let settings = Arc::new(settings::Settings::new(port, about.clone(), identity.fingerprint(), chat.clone()));
     let status = settings.status.clone();
     let (tx, rx) = channel();
     let door = Door {
@@ -125,8 +127,18 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             server::start(enrollment, about.clone(), status.clone(), door.clone(), true);
             println!(
                 "Ready. {helper} can connect now: your computer asks you first, and they see \
-                 nothing until you allow it.\nClose this window, or press Ctrl+C, to stop."
+                 nothing until you allow it.\nClose this window, or press Ctrl+C, to stop.\n\
+                 Messages from {helper} show here: to answer, type and press Enter."
             );
+            // A reply typed in this window.
+            let typed = chat.clone();
+            std::thread::Builder::new().name("chat".into()).spawn(move || {
+                for line in std::io::stdin().lines().map_while(Result::ok) {
+                    if typed.lock().unwrap().from_here(&line).is_none() {
+                        continue;
+                    }
+                }
+            })?;
         }
     }
     eprintln!(
@@ -134,7 +146,29 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         about.name.as_deref().unwrap_or("?"),
         about.gpu.as_deref().unwrap_or("no graphics card found")
     );
-    stream(pattern, rx, bitrate, sound, clipboard, identity.fingerprint(), approvals, about, status)
+    let page = (port != 0).then(|| format!("{}#chat", settings.url()));
+    let terminal = port == 0;
+    stream(
+        pattern,
+        rx,
+        bitrate,
+        sound,
+        clipboard,
+        identity.fingerprint(),
+        approvals,
+        about,
+        status,
+        Talk { chat, page, terminal },
+    )
+}
+
+/// Chat (see crate::chat) as the stream loop has it: the conversation, the
+/// page it's on at the computer (a service's settings page), and whether
+/// it's shown in a terminal (a help session's).
+struct Talk {
+    chat: crate::chat::Chat,
+    page: Option<String>,
+    terminal: bool,
 }
 
 fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
@@ -244,6 +278,7 @@ impl Viewer {
             place_sent: None,
             virtual_say: None,
             virtual_job: None,
+            chat_acks: Vec::new(),
             monitors_sent: false,
             about_sent: false,
             last_keyframe: None,
@@ -335,6 +370,8 @@ pub(crate) struct Viewer {
     /// What to tell it of its virtual display: "v" and the screen it is,
     /// or "v" alone, none.
     pub(crate) virtual_say: Option<String>,
+    /// Its chat messages to acknowledge, by id.
+    pub(crate) chat_acks: Vec<String>,
     /// Its virtual display being made or reshaped (see [virtual_job]).
     pub(crate) virtual_job: Option<Receiver<Result<(crate::virtual_display::VirtualDisplay, bool)>>>,
 }
@@ -755,7 +792,9 @@ fn stream(
     approvals: Option<approve::Approvals>,
     mut about: input::About,
     status: Arc<Mutex<settings::Status>>,
+    talk: Talk,
 ) -> Result<()> {
+    about.chat = true;
     // A viewer being let in, beside the one watching (see crate::joining).
     let mut joining: Option<Joining> = None;
     let mut tally = Tally::default();
@@ -834,13 +873,14 @@ fn stream(
                             let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
                         }
                     }
-                    *status.lock().unwrap() = settings::Status {
-                        viewer: j.as_ref().map(Joining::who),
-                        screen: true,
-                    };
+                    let who = j.as_ref().map(Joining::who);
+                    *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
                     viewer = j.map(|j| j.viewer);
                     if let Some(v) = viewer.as_mut() {
                         crate::joining::seen_now(&v.fingerprint);
+                        // Its conversation: the one before, if it's the same
+                        // viewer back; a new one otherwise.
+                        talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
                         // A virtual display kept for a viewer that dropped
                         // is theirs, not this one's: it goes.
                         if let Some(cap) = slot.as_ref() {
@@ -891,6 +931,7 @@ fn stream(
                     if idle_since.get_or_insert_with(Instant::now).elapsed() > after {
                         eprintln!("letting the screen go: nobody's watching");
                         status.lock().unwrap().screen = false;
+                        talk.chat.lock().unwrap().end();
                         input = None;
                         slot = None;
                         source = Source::default();
@@ -1003,6 +1044,26 @@ fn stream(
                             v.pads.update(pad, gamepad::State { buttons, sticks, triggers });
                         } else if let InputEvent::GamepadGone(pad) = ev {
                             v.pads.unplug(pad);
+                        } else if let InputEvent::Chat { id, text } = ev {
+                            // Answered by its id, new or sent again.
+                            let new = talk.chat.lock().unwrap().from_viewer(&id, &text);
+                            v.chat_acks.push(id);
+                            if let Some(m) = new {
+                                if talk.terminal {
+                                    println!("\n{}: {}", m.from, m.text);
+                                }
+                                if let Some(a) = &approvals {
+                                    let replies = talk.chat.clone();
+                                    a.chat(
+                                        &m.from,
+                                        &m.text,
+                                        Box::new(move |reply| {
+                                            replies.lock().unwrap().from_here(&reply);
+                                        }),
+                                        talk.page.clone(),
+                                    );
+                                }
+                            }
                         } else if let InputEvent::Leaving = ev {
                             // Gone on purpose: its virtual display isn't kept
                             // for it to come back to.
@@ -1137,6 +1198,22 @@ fn stream(
         // games and new windows open on it (switched on its own thread).
         if let Some(d) = cap.virtual_display.lock().unwrap().as_mut() {
             d.set_primary(view == View::One(cap.monitors.len()));
+        }
+        // Chat: its messages acknowledged, and what's written here sent.
+        if let Some(id) = v.channel
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+        {
+            for ack in v.chat_acks.drain(..) {
+                let _ = ch.write(false, input::chat_ack(&ack).as_bytes());
+            }
+            let mut chat = talk.chat.lock().unwrap();
+            while let Some(m) = chat.to_send.pop_front() {
+                let out = input::ChatMessage { id: m.id.clone(), from: m.from.clone(), text: m.text.clone(), at: m.at };
+                if !matches!(ch.write(false, input::chat_message(&out).as_bytes()), Ok(true)) {
+                    chat.to_send.push_front(m);
+                    break;
+                }
+            }
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()

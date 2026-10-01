@@ -128,6 +128,18 @@ pub fn agent_virtual_display(texture_id: i64, width: u32, height: u32, scale: f6
     control(texture_id, Control::VirtualDisplay(asked))
 }
 
+/// A chat message to whoever's at the agent's computer, with an [id] made
+/// here (unique): it's sent again after a reconnect until it's
+/// acknowledged (BridgeEvent::AgentChatAck), and taken there once.
+#[flutter_rust_bridge::frb(sync)]
+pub fn agent_chat(texture_id: i64, id: String, text: String) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(());
+    }
+    control(texture_id, Control::Chat { id, text: text.chars().take(2000).collect() })
+}
+
 /// Disconnecting on purpose, just before the session's closed (see
 /// [Control::Leave]).
 #[flutter_rust_bridge::frb(sync)]
@@ -285,6 +297,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             height,
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
+        StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
+        StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
         StreamUpdate::Pointer(at) => {
             let (x, y) = at.unwrap_or_default();
             BridgeEvent::AgentPointer { x: f64::from(x), y: f64::from(y), shown: at.is_some() }
@@ -359,6 +373,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             files: a.files,
             gamepads: a.gamepads,
             virtual_display: a.virtual_display,
+            chat: a.chat,
         },
         StreamUpdate::Disconnected(reason) => BridgeEvent::Disconnected { reason },
         StreamUpdate::Error(message) => BridgeEvent::Error { message },

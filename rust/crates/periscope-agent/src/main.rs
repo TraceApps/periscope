@@ -8,6 +8,7 @@ mod adapt;
 mod approve;
 mod audio;
 mod capture;
+mod chat;
 mod clipboard;
 mod decode;
 mod diagnostics;

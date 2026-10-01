@@ -304,6 +304,19 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentVirtualDisplay({int? screen}) =
       BridgeEvent_AgentVirtualDisplay;
 
+  /// A chat message from whoever's at the agent's computer: its id, their
+  /// name, the text, and when (seconds since 1970).
+  const factory BridgeEvent.agentChat({
+    required String id,
+    required String from,
+    required String text,
+    required PlatformInt64 at,
+  }) = BridgeEvent_AgentChat;
+
+  /// A chat message sent from here got there (its id).
+  const factory BridgeEvent.agentChatAck({required String id}) =
+      BridgeEvent_AgentChatAck;
+
   /// A picture copied on the agent's computer, as PNG, for this clipboard.
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =
       BridgeEvent_AgentClipboardImage;
@@ -336,6 +349,9 @@ sealed class BridgeEvent with _$BridgeEvent {
 
     /// A virtual display can be made there for this screen.
     required bool virtualDisplay,
+
+    /// Chat with whoever's at it.
+    required bool chat,
   }) = BridgeEvent_AgentAbout;
 }
 

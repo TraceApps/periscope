@@ -1,6 +1,7 @@
 //! The agent's settings, as a page in the browser on this computer only:
-//! who's connected, the paired devices, the ways in (see crate::access),
-//! and diagnostics (crate::diagnostics). Opened from the tray icon.
+//! who's connected, a chat with them (crate::chat), the paired devices, the
+//! ways in (see crate::access), and diagnostics (crate::diagnostics).
+//! Opened from the tray icon.
 //!
 //! Only this computer gets it: the request must come from the loopback
 //! address and name it as its host (so another site in the browser can't
@@ -32,12 +33,13 @@ pub struct Settings {
     pub status: Arc<Mutex<Status>>,
     about: About,
     fingerprint: String,
+    chat: crate::chat::Chat,
 }
 
 type Response = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
 impl Settings {
-    pub fn new(port: u16, about: About, fingerprint: String) -> Self {
+    pub fn new(port: u16, about: About, fingerprint: String, chat: crate::chat::Chat) -> Self {
         let mut bytes = [0u8; 24];
         getrandom::getrandom(&mut bytes).expect("the system has no randomness");
         Self {
@@ -46,6 +48,7 @@ impl Settings {
             status: Arc::default(),
             about,
             fingerprint,
+            chat,
         }
     }
 
@@ -78,7 +81,7 @@ impl Settings {
             return Some(text(403, "Open the settings from the agent's tray icon."));
         }
         let mut body = String::new();
-        let _ = req.as_reader().take(4096).read_to_string(&mut body);
+        let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
         let mut access = Access::load();
         let changed = match (req.method(), url.as_str()) {
             (tiny_http::Method::Get, "/api/state") => false,
@@ -98,6 +101,15 @@ impl Settings {
             (tiny_http::Method::Delete, "/api/password") => {
                 let _ = access.set_password(None);
                 true
+            }
+            // The conversation with whoever's connected, and a message to them.
+            (tiny_http::Method::Get, "/api/chat") => return Some(self.chat_state()),
+            (tiny_http::Method::Post, "/api/chat") => {
+                if self.status.lock().unwrap().viewer.is_none() {
+                    return Some(text(409, "Nobody's connected to chat with."));
+                }
+                self.chat.lock().unwrap().from_here(&body);
+                return Some(self.chat_state());
             }
             (tiny_http::Method::Post, "/api/diagnostics") => {
                 crate::diagnostics::set(if body.trim() == "on" { crate::diagnostics::FOR_MINUTES } else { 0 });
@@ -144,6 +156,19 @@ impl Settings {
             return Some(text(500, "The settings couldn't be kept."));
         }
         Some(self.state(&access))
+    }
+
+    fn chat_state(&self) -> Response {
+        let chat = self.chat.lock().unwrap();
+        let body = json!({
+            "with": chat.viewer_name,
+            "connected": self.status.lock().unwrap().viewer.is_some(),
+            "messages": chat.messages,
+            "revision": chat.revision,
+        });
+        tiny_http::Response::from_data(body.to_string().into_bytes())
+            .with_header(header("Content-Type", "application/json"))
+            .with_header(header("Cache-Control", "no-store"))
     }
 
     /// Whether [req] comes from this computer, by an address of its own.
@@ -195,6 +220,7 @@ impl Settings {
             "version": env!("CARGO_PKG_VERSION"),
             "server": crate::server::load().map(|e| e.url),
             "diagnosticsMinutes": crate::diagnostics::minutes_left(),
+            "chatRevision": self.chat.lock().unwrap().revision,
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())
             .with_header(header("Content-Type", "application/json"))

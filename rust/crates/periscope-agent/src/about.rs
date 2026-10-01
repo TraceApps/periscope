@@ -44,6 +44,8 @@ pub fn about() -> About {
         files: true,
         gamepads: crate::gamepad::available(),
         virtual_display: crate::virtual_display::available(),
+        // Said where there's someone to chat with (see serve.rs).
+        chat: false,
     }
 }
 

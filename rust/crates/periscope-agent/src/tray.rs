@@ -89,6 +89,15 @@ impl ksni::Tray for Tray {
             }
             .into(),
             MenuItem::Separator,
+            // Someone's connected: a word with them.
+            StandardItem {
+                label: "Chat…".into(),
+                icon_name: "dialog-messages".into(),
+                visible: self.status.viewer.is_some(),
+                activate: Box::new(|t: &mut Self| open(&format!("{}#chat", t.url))),
+                ..Default::default()
+            }
+            .into(),
             StandardItem {
                 label: "Settings…".into(),
                 icon_name: "configure".into(),
@@ -159,7 +168,7 @@ impl Tray {
 }
 
 /// Opens [url] in the desktop's browser.
-fn open(url: &str) {
+pub(crate) fn open(url: &str) {
     let _ = std::process::Command::new("xdg-open")
         .arg(url)
         .stdout(std::process::Stdio::null())

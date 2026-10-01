@@ -140,6 +140,8 @@ In a session:
   mouse in the session and sends its movement as it comes, for games that
   turn the view with it. **Ctrl+Alt+Shift+Z** or **Release Mouse** lets it
   go.
+- **Chat** (the toolbar) talks to whoever's at the computer; see
+  [At the computer](#at-the-computer) for their side.
 - **Sound** plays unless you mute it (the session menu, or **Settings >
   Remote Desktop > Play Remote Audio**).
 - **Changing networks** (Wi-Fi to mobile data and back) doesn't end the
@@ -147,6 +149,15 @@ In a session:
   a small **Reconnecting** note, and comes back on the monitor you were on.
   If another of your devices connects to the same computer, this one says
   so and stays off, rather than taking it back.
+
+## At the computer
+
+Someone connected can send a **chat message**: it shows as a notification
+with a reply box in it (KDE Plasma), and **Open Chat** shows the
+conversation in the agent's settings page, where you can also write first
+(the tray icon's **Chat**, while someone's connected). A help session's
+agent shows messages in its terminal window, and takes a reply typed there.
+The conversation goes when they disconnect; it's never logged.
 
 ## In a browser
 

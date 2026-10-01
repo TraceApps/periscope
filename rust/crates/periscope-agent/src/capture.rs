@@ -713,6 +713,7 @@ pub fn start_remote() -> Result<Capture> {
                 | InputEvent::DisplaySize { .. }
                 | InputEvent::VirtualDisplay(_)
                 | InputEvent::Leaving
+                | InputEvent::Chat { .. }
                 | InputEvent::Gamepad { .. }
                 | InputEvent::GamepadGone(_)
                 | InputEvent::Pair(_)

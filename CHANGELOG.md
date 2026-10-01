@@ -15,6 +15,7 @@
 - **Game controllers in agent sessions:** controllers held at your phone, computer or browser play as Xbox controllers on the computer. The browser and the Android app can also capture the mouse for games (Capture Mouse), with the computer's pointer drawn where it is.
 - **Virtual Display** (Monitors menu, KDE Plasma 6): the computer adds a display the size and refresh rate of your screen and shows it alone, so a phone gets a desktop that fills it. It's the primary display while you look at it, turns with your phone, and goes when you disconnect.
 - **A page for each computer** on the server: its system, model, hardware, disks, battery, networks (with MAC addresses) and agent, who can reach it and how, notes, and its history. Rename it, change its group or whether someone at it is asked first.
+- **Chat** between whoever's connected (app or browser) and whoever's at the computer: messages arrive there as notifications with a reply box, and in the agent's settings page and a help session's terminal; nothing is lost when the connection drops.
 - **Diagnostics:** detailed logging on an agent for an hour (it turns itself off), from the computer's page on the server or the agent's settings page, and its log fetched from either, without being at the computer.
 - **Out-of-date agents** show in Devices, with Update Agent for admins to update just that computer.
 - **Help codes:** Help Someone gives a nine-digit code to read out; the person types it at the server's /help page, with no link to send. The helper sees when they've opened it.

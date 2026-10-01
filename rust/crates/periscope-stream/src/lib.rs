@@ -51,6 +51,10 @@ pub enum StreamUpdate {
     /// The virtual display is made, and which screen it is (after the
     /// monitors); or it's gone, or couldn't be made (None).
     VirtualDisplay(Option<u16>),
+    /// A chat message from whoever's at the computer.
+    Chat(wire::ChatMessage),
+    /// A chat message sent from here got there (its id).
+    ChatAck(String),
     /// Once a second: frames shown, bitrate, the picture's size, and how
     /// it's being decoded ("H.264, hardware, 4 ms").
     Stats {
@@ -117,6 +121,10 @@ pub enum Control {
     /// Disconnecting on purpose, just before the session's closed: the
     /// agent needn't keep anything for it to come back to.
     Leave,
+    /// A chat message to whoever's at the computer: its id (the app's,
+    /// unique) and text. Sent again after a reconnect until it's
+    /// acknowledged ([StreamUpdate::ChatAck]).
+    Chat { id: String, text: String },
     /// The refresh rate of the screen the session is on: the most frames a
     /// second worth having.
     DisplayRate(u32),
@@ -219,6 +227,7 @@ pub fn run_session(
         monitor: None,
         virtual_display: None,
         pads: Default::default(),
+        chat: Vec::new(),
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -309,6 +318,9 @@ struct Asked {
     /// while the session couldn't send (a button let go) would be lost,
     /// holding it there.
     pads: std::collections::BTreeMap<u8, String>,
+    /// Chat messages sent and not yet acknowledged, in order: sent again on
+    /// a connection made again (the agent takes each id once).
+    chat: Vec<(String, String)>,
 }
 
 fn session(
@@ -476,6 +488,8 @@ fn session(
     let mut told_virtual = false;
     let mut pads = carried.pads.clone();
     let mut told_pads = false;
+    let mut chat = carried.chat.clone();
+    let mut told_chat = false;
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -484,7 +498,16 @@ fn session(
     let mut last_snapshot = Instant::now();
 
     loop {
-        *carried = Asked { display_rate, display_size, paused, sound_on, monitor, virtual_display, pads: pads.clone() };
+        *carried = Asked {
+            display_rate,
+            display_size,
+            paused,
+            sound_on,
+            monitor,
+            virtual_display,
+            pads: pads.clone(),
+            chat: chat.clone(),
+        };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
         }
@@ -574,6 +597,11 @@ fn session(
                             }
                             wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
+                            wire::AgentMessage::Chat(m) => on_update(StreamUpdate::Chat(m)),
+                            wire::AgentMessage::ChatAck(id) => {
+                                chat.retain(|(sent, _)| *sent != id);
+                                on_update(StreamUpdate::ChatAck(id));
+                            }
                             wire::AgentMessage::Quality(q) => {
                                 beats = true;
                                 on_update(StreamUpdate::Quality(q));
@@ -831,6 +859,12 @@ fn session(
                     format!("o {}", n.map_or(-1, i32::from))
                 }
                 Control::Leave => "L 1".to_owned(),
+                // Kept until it's acknowledged.
+                Control::Chat { id, text } => {
+                    let say = wire::chat_from_viewer(&id, &text);
+                    chat.push((id, text));
+                    say
+                }
                 Control::VirtualDisplay(asked) => {
                     virtual_display = asked;
                     told_virtual = true;
@@ -913,6 +947,15 @@ fn session(
             && ch.write(false, format!("r {want}").as_bytes()).is_ok()
         {
             told_rate = Some(want);
+        }
+        // Chat messages not yet acknowledged, on a connection made again.
+        if !told_chat
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            told_chat = chat
+                .iter()
+                .all(|(id, text)| ch.write(false, wire::chat_from_viewer(id, text).as_bytes()).is_ok());
         }
         // The controllers, whole, on a connection made again or coming back
         // from a pause.
