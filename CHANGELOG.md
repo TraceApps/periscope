@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Offline alerts:** turn on Offline Alerts on a computer's page and the server messages you when it's been offline a while (5 minutes by default) and when it's back, by webhook (ntfy, Discord, Slack or JSON) and/or email to the admins. Settings > Alerts, with Send Test, or `PERISCOPE_ALERT_...` in the environment.
 - **Sessions:** a page (and an app screen) of who is connected to which computer right now and for how long, with **End Session**. The viewer is told it was ended from the server and doesn't reconnect by itself. Recorded in Activity.
 - **Windows service for the whole computer:** `install-service` (or the Add a Computer page's service command) runs Periscope Agent as SYSTEM from before anyone signs in. You reach the sign-in and lock screens and UAC prompts, and it survives people signing in and out. Files are handled as the person signed in, never as SYSTEM; the settings page and command-line settings are for administrators; the program lives in Program Files and its data in ProgramData with administrator-only access. The per-user install stays the default, with no administrator needed.
 - **The app's Performance overlay** for Periscope Agent sessions also shows packet loss and the path (LAN, internet or relay), what the network allows when the picture is held back, and a plain-language line on what's slow.

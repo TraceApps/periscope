@@ -332,6 +332,16 @@ class _Fake {
           'locked': false,
           'enabled': true,
         });
+      case ('GET', '/api/alerts'):
+        return ok({
+          'webhook_set': true,
+          'webhook_hint': '…ab12cd',
+          'format': 'ntfy',
+          'email': false,
+          'email_possible': false,
+          'grace_minutes': 5,
+          'locked': false,
+        });
       case ('GET', '/api/oidc/providers'):
         return ok({
           'providers': [
@@ -602,6 +612,7 @@ void main() {
     expect(find.text('Periscope'), findsOneWidget);
     expect(find.text('Dex'), findsOneWidget);
     expect(find.textContaining('noreply@example.com'), findsOneWidget);
+    expect(find.text('…ab12cd'), findsOneWidget);
     await tester.tap(find.text('Strong'));
     await settle(tester);
     expect(fake.changes.last, (

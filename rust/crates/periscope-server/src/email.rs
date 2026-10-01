@@ -177,7 +177,7 @@ fn message(server: &str, heading: &str, body: &str, button: Option<(&str, &str)>
     (text, html)
 }
 
-fn server_name(app: &App) -> String {
+pub fn server_name(app: &App) -> String {
     crate::settings::name(&app.db.lock().unwrap()).unwrap_or_else(|| "Periscope".to_owned())
 }
 

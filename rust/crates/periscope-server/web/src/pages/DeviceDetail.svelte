@@ -352,6 +352,14 @@
               None
             {/if}
           </dd>
+          {#if d.manage}
+            <dt>Offline Alerts</dt>
+            <dd>
+              <Segmented small label="Offline alerts" value={!!d.watch} onchange={(v) => save('watch', v)}
+                options={[{ value: false, label: 'Off' }, { value: true, label: 'Alert Me' }]} />
+              <span class="muted small">{d.watch ? 'A message goes out if it stays offline for a while, and when it\'s back (Settings > Alerts).' : 'No message if it goes offline.'}</span>
+            </dd>
+          {/if}
           <dt>Connecting</dt>
           <dd>
             {#if d.manage}

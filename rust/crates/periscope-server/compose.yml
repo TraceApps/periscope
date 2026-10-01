@@ -48,6 +48,11 @@ services:
       PERISCOPE_OIDC_ADMIN_CLAIM: ${PERISCOPE_OIDC_ADMIN_CLAIM:-}
       PERISCOPE_OIDC_ADMIN_VALUE: ${PERISCOPE_OIDC_ADMIN_VALUE:-}
       # on, or off once an admin has signed in by the provider
+      # Optional: alerts when a watched computer goes offline (a webhook).
+      PERISCOPE_ALERT_WEBHOOK: ${PERISCOPE_ALERT_WEBHOOK:-}
+      PERISCOPE_ALERT_FORMAT: ${PERISCOPE_ALERT_FORMAT:-}
+      PERISCOPE_ALERT_EMAIL: ${PERISCOPE_ALERT_EMAIL:-}
+      PERISCOPE_ALERT_GRACE_MINUTES: ${PERISCOPE_ALERT_GRACE_MINUTES:-}
       PERISCOPE_PASSWORD_LOGIN: ${PERISCOPE_PASSWORD_LOGIN:-}
     volumes:
       - periscope-data:/data

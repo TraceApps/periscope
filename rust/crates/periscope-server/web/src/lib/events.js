@@ -24,6 +24,12 @@ export function describe(e) {
       return { icon: 'activity', text: `${pc} in use by ${d.viewer}` };
     case 'session_end':
       return { icon: 'activity', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
+    case 'alert_sent':
+      return { icon: 'activity', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
+    case 'alert_settings_changed':
+      return { icon: 'settings', text: `${who} changed the alert settings` };
+    case 'alert_test_sent':
+      return { icon: 'settings', text: `${who} sent a test alert` };
     case 'session_ended':
       return { icon: 'activity', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
     case 'sign_in':

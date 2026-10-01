@@ -71,6 +71,16 @@ EventLine describeEvent(
           _duration(l, (d['seconds'] as num?)?.toInt() ?? 0),
         ),
       );
+    case 'alert_sent':
+      return EventLine(
+        Icons.notifications_active_outlined,
+        d['event'] == 'offline' ? l.evAlertOffline(pc) : l.evAlertOnline(pc),
+        warn: d['event'] == 'offline',
+      );
+    case 'alert_settings_changed':
+      return EventLine(Icons.settings_outlined, l.evAlertSettings(who));
+    case 'alert_test_sent':
+      return EventLine(Icons.settings_outlined, l.evAlertTest(who));
     case 'session_ended':
       return EventLine(
         Icons.show_chart_rounded,

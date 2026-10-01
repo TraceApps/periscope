@@ -9813,6 +9813,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Session ended.'**
   String get sessionsEnded;
+
+  /// No description provided for @adminAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get adminAlerts;
+
+  /// No description provided for @adminAlertsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A message when a computer you watch has been offline a while, and when it\'s back. Turn on Offline Alerts on a computer\'s page.'**
+  String get adminAlertsBody;
+
+  /// No description provided for @adminAlertsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by the server\'s environment (PERISCOPE_ALERT_...), so it can\'t be changed here.'**
+  String get adminAlertsLocked;
+
+  /// No description provided for @adminAlertsWebhook.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook'**
+  String get adminAlertsWebhook;
+
+  /// No description provided for @adminAlertsWebhookNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get adminAlertsWebhookNone;
+
+  /// No description provided for @adminAlertsFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get adminAlertsFormat;
+
+  /// No description provided for @adminAlertsEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email the admins'**
+  String get adminAlertsEmail;
+
+  /// No description provided for @adminAlertsEmailNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Email first.'**
+  String get adminAlertsEmailNeeds;
+
+  /// No description provided for @adminAlertsGrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait Before Alerting (Minutes)'**
+  String get adminAlertsGrace;
+
+  /// No description provided for @adminAlertsTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Test'**
+  String get adminAlertsTest;
+
+  /// No description provided for @adminAlertsTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test sent.'**
+  String get adminAlertsTestSent;
+
+  /// No description provided for @adminAlertsTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook: {why}'**
+  String adminAlertsTestFailed(String why);
+
+  /// No description provided for @deviceWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Alerts'**
+  String get deviceWatch;
+
+  /// No description provided for @deviceWatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A message goes out if it stays offline for a while, and when it\'s back.'**
+  String get deviceWatchBody;
+
+  /// No description provided for @evAlertOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: {pc} has been offline a while'**
+  String evAlertOffline(String pc);
+
+  /// No description provided for @evAlertOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert went out: {pc} is back online'**
+  String evAlertOnline(String pc);
+
+  /// No description provided for @evAlertSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} changed the alert settings'**
+  String evAlertSettings(String who);
+
+  /// No description provided for @evAlertTest.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} sent a test alert'**
+  String evAlertTest(String who);
 }
 
 class _AppLocalizationsDelegate

@@ -5897,4 +5897,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionsEnded => 'Session ended.';
+
+  @override
+  String get adminAlerts => 'Alerts';
+
+  @override
+  String get adminAlertsBody =>
+      'A message when a computer you watch has been offline a while, and when it\'s back. Turn on Offline Alerts on a computer\'s page.';
+
+  @override
+  String get adminAlertsLocked =>
+      'Set by the server\'s environment (PERISCOPE_ALERT_...), so it can\'t be changed here.';
+
+  @override
+  String get adminAlertsWebhook => 'Webhook';
+
+  @override
+  String get adminAlertsWebhookNone => 'Not set';
+
+  @override
+  String get adminAlertsFormat => 'Format';
+
+  @override
+  String get adminAlertsEmail => 'Email the admins';
+
+  @override
+  String get adminAlertsEmailNeeds => 'Set up Email first.';
+
+  @override
+  String get adminAlertsGrace => 'Wait Before Alerting (Minutes)';
+
+  @override
+  String get adminAlertsTest => 'Send Test';
+
+  @override
+  String get adminAlertsTestSent => 'Test sent.';
+
+  @override
+  String adminAlertsTestFailed(String why) {
+    return 'Webhook: $why';
+  }
+
+  @override
+  String get deviceWatch => 'Offline Alerts';
+
+  @override
+  String get deviceWatchBody =>
+      'A message goes out if it stays offline for a while, and when it\'s back.';
+
+  @override
+  String evAlertOffline(String pc) {
+    return 'An alert went out: $pc has been offline a while';
+  }
+
+  @override
+  String evAlertOnline(String pc) {
+    return 'An alert went out: $pc is back online';
+  }
+
+  @override
+  String evAlertSettings(String who) {
+    return '$who changed the alert settings';
+  }
+
+  @override
+  String evAlertTest(String who) {
+    return '$who sent a test alert';
+  }
 }

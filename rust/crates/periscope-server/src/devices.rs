@@ -424,6 +424,8 @@ struct Listed {
     /// Words it's tagged with, for finding and acting on computers together.
     tags: Vec<String>,
     access: String,
+    /// An alert goes out when it's been offline a while (see alerts.rs).
+    watch: bool,
     about: Value,
     /// Its certificate's, which the app checks the computer answering by.
     fingerprint: String,
@@ -468,7 +470,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
@@ -502,6 +504,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
                 can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
+                watch: r.get(14)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -821,6 +824,8 @@ pub struct Change {
     access: Option<String>,
     /// All of its tags, replacing what it has.
     tags: Option<Vec<String>>,
+    /// Alert when it's been offline a while.
+    watch: Option<bool>,
 }
 
 /// Tags as stored: lowercase letters, digits, dashes and dots, each up to 24
@@ -885,6 +890,10 @@ pub async fn change(
         let tags = clean_tags(tags);
         tx.execute("UPDATE devices SET tags = ?1 WHERE id = ?2", params![tags.join(","), id])?;
         changed.insert("tags".into(), json!(tags));
+    }
+    if let Some(watch) = c.watch {
+        tx.execute("UPDATE devices SET watch = ?1 WHERE id = ?2", params![watch, id])?;
+        changed.insert("watch".into(), json!(watch));
     }
     if let Some(notes) = c.notes.as_deref() {
         if notes.chars().count() > 4000 {
@@ -1044,7 +1053,7 @@ pub async fn bulk(
                     user.clone(),
                     ip.clone(),
                     Path(id),
-                    Json(Change { name: None, group: Some(group.clone()), notes: None, access: None, tags: None }),
+                    Json(Change { name: None, group: Some(group.clone()), notes: None, access: None, tags: None, watch: None }),
                 )
                 .await
                 .map(|_| format!("Moved to {}.", group.trim()))
@@ -1071,7 +1080,7 @@ pub async fn bulk(
                             user.clone(),
                             ip.clone(),
                             Path(id),
-                            Json(Change { name: None, group: None, notes: None, access: None, tags: Some(tags) }),
+                            Json(Change { name: None, group: None, notes: None, access: None, tags: Some(tags), watch: None }),
                         )
                         .await
                         .map(|_| if b.action == "tag_add" { format!("Tagged {tag}.") } else { format!("{tag} taken off.") })

@@ -28,6 +28,7 @@
 //!   through the relay is slowed to that, as over a slow network.
 
 mod activity;
+mod alerts;
 mod agents;
 mod auth;
 mod connect;
@@ -121,6 +122,7 @@ async fn main() -> Result<()> {
         setup_code: Mutex::default(),
         two_step: two_step::Pending::default(),
     });
+    alerts::start(app.clone());
     // A sign-in provider the environment describes, as it says.
     oidc::seed_from_env(&app.db.lock().unwrap());
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
@@ -139,6 +141,8 @@ async fn main() -> Result<()> {
         .route("/forgot", post(email::forgot))
         .route("/email", get(email::get).put(email::set))
         .route("/email/test", post(email::test))
+        .route("/alerts", get(alerts::get).put(alerts::set))
+        .route("/alerts/test", post(alerts::test))
         .route("/me/sso", get(oidc::mine))
         .route("/me/sso/link-ticket", post(oidc::link_ticket))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))

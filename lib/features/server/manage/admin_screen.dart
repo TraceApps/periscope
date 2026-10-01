@@ -13,10 +13,11 @@ import '../periscope_server.dart';
 import 'manage_common.dart';
 
 class _Admin {
-  const _Admin(this.settings, this.email, this.sso);
+  const _Admin(this.settings, this.email, this.sso, this.alerts);
   final Map<String, Object?> settings;
   final Map<String, Object?> email;
   final Map<String, Object?> sso;
+  final Map<String, Object?> alerts;
 }
 
 /// The server's own settings: its name, the password policy, email for
@@ -40,6 +41,7 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     await _get('/settings'),
     await _get('/email'),
     await _get('/oidc/providers'),
+    await _get('/alerts'),
   );
 
   Future<void> _put(Map<String, Object> change, {String? done}) async {
@@ -104,6 +106,57 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
     )) {
       await reload();
     }
+  }
+
+  Future<void> _saveAlerts(Map<String, Object> change) async {
+    if (await attempt(
+      context,
+      () => _server.api('PUT', '/alerts', body: change),
+      done: context.l10n.manageSaved,
+    )) {
+      await reload();
+    }
+  }
+
+  Future<void> _alertWebhook() async {
+    final l = context.l10n;
+    final hook = await askText(
+      context,
+      title: l.adminAlertsWebhook,
+      label: l.adminAlertsWebhook,
+      allowEmpty: true,
+      keyboard: TextInputType.url,
+    );
+    if (hook != null) await _saveAlerts({'webhook': hook});
+  }
+
+  Future<void> _alertGrace() async {
+    final l = context.l10n;
+    final minutes = await askText(
+      context,
+      title: l.adminAlertsGrace,
+      label: l.adminAlertsGrace,
+      initial: '${data!.alerts['grace_minutes']}',
+      keyboard: TextInputType.number,
+    );
+    final n = int.tryParse(minutes ?? '');
+    if (n != null) await _saveAlerts({'grace_minutes': n});
+  }
+
+  Future<void> _alertTest() async {
+    final l = context.l10n;
+    Map? result;
+    if (!await attempt(context, () async {
+      result = await _server.api('POST', '/alerts/test') as Map;
+    })) {
+      return;
+    }
+    if (!mounted) return;
+    final hook = (result?['results'] as Map?)?['webhook'];
+    final text = hook == null || hook == 'ok'
+        ? l.adminAlertsTestSent
+        : l.adminAlertsTestFailed('$hook');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _passwordLogin(bool on) async {
@@ -179,6 +232,68 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                 ? l.adminEmailOn('${email['from']}')
                 : l.adminEmailOff,
             onTap: () => unawaited(_editEmail()),
+          ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.adminAlerts,
+        footer: a.alerts['locked'] == true
+            ? l.adminAlertsLocked
+            : l.adminAlertsBody,
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.notifications_active_outlined,
+            title: l.adminAlertsWebhook,
+            value: a.alerts['webhook_set'] == true
+                ? '${a.alerts['webhook_hint']}'
+                : l.adminAlertsWebhookNone,
+            onTap: a.alerts['locked'] == true
+                ? () {}
+                : () => unawaited(_alertWebhook()),
+          ),
+          SettingsRow(
+            icon: Icons.tune_rounded,
+            title: l.adminAlertsFormat,
+            below: SegmentedButton<String>(
+              segments: const <ButtonSegment<String>>[
+                ButtonSegment<String>(value: 'generic', label: Text('JSON')),
+                ButtonSegment<String>(value: 'ntfy', label: Text('ntfy')),
+                ButtonSegment<String>(value: 'discord', label: Text('Discord')),
+                ButtonSegment<String>(value: 'slack', label: Text('Slack')),
+              ],
+              selected: <String>{a.alerts['format'] as String? ?? 'generic'},
+              onSelectionChanged: a.alerts['locked'] == true
+                  ? null
+                  : (v) => unawaited(_saveAlerts({'format': v.first})),
+            ),
+          ),
+          SettingsRow(
+            icon: Icons.mail_outline_rounded,
+            title: l.adminAlertsEmail,
+            subtitle: a.alerts['email_possible'] == true
+                ? null
+                : l.adminAlertsEmailNeeds,
+            trailing: Switch(
+              value: a.alerts['email'] == true,
+              onChanged:
+                  a.alerts['locked'] == true ||
+                      a.alerts['email_possible'] != true
+                  ? null
+                  : (v) => unawaited(_saveAlerts({'email': v})),
+            ),
+          ),
+          SettingsLink(
+            icon: Icons.timer_outlined,
+            title: l.adminAlertsGrace,
+            value: '${a.alerts['grace_minutes']}',
+            onTap: a.alerts['locked'] == true
+                ? () {}
+                : () => unawaited(_alertGrace()),
+          ),
+          SettingsLink(
+            icon: Icons.send_rounded,
+            title: l.adminAlertsTest,
+            onTap: () => unawaited(_alertTest()),
           ),
         ],
       ),

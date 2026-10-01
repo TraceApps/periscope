@@ -5,6 +5,7 @@
   import { server } from '../lib/server.svelte.js';
   import SsoCard from '../lib/SsoCard.svelte';
   import EmailSettings from '../lib/EmailSettings.svelte';
+  import AlertSettings from '../lib/AlertSettings.svelte';
 
   let info = $state(null);
   let name = $state('');
@@ -108,6 +109,7 @@
     <SsoCard />
 
     <EmailSettings />
+    <AlertSettings />
 
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>

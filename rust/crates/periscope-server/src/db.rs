@@ -161,6 +161,8 @@ const STEPS: &[&str] = &[
     // 17: a provider the environment describes (PERISCOPE_OIDC_...), kept
     // as it says on every start and shown locked in Settings.
     "ALTER TABLE oidc_providers ADD COLUMN from_env INTEGER NOT NULL DEFAULT 0;",
+    // Computers watched for going offline (see alerts.rs).
+    "ALTER TABLE devices ADD COLUMN watch INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

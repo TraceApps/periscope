@@ -73,6 +73,7 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_LINK_BY_EMAIL` | On by default: a verified email that's one person's signs them in. |
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
+| `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `generic` (JSON), `ntfy`, `discord` or `slack`; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
 
 A provider set this way is written to the database on each start, shown
@@ -284,6 +285,19 @@ noted in Activity, since logs name people and addresses. From its row:
 - **Remove** takes it off the list. **Also uninstall Periscope Agent from
   it** (on by default) uninstalls the agent too: at once if it's online, or
   when it's next on.
+
+## Alerts
+
+Settings > **Alerts** sends a message when a computer you watch has been
+offline for a while, and another when it's back: to a **webhook** (ntfy,
+Discord, Slack, or any service that takes a JSON POST) and/or **by email to
+the admins**. A computer is watched when you turn on **Offline Alerts** on
+its page (off by default, so laptops that sleep at night stay quiet). It's
+reported once it's been offline for the wait you set (5 minutes by default,
+so a restart or a network blip isn't one). After the server itself restarts
+the wait starts again, since the agents take a moment to reconnect. **Send
+Test** tries what's set. The webhook address is a secret: it's shown only as
+its last few characters, and sent nowhere. Each alert is noted in Activity.
 
 ## Sessions
 

@@ -359,6 +359,16 @@ class _ComputerScreenState extends State<ComputerScreen>
                 ],
               ),
             ),
+            if (manage)
+              SettingsRow(
+                icon: Icons.notifications_active_outlined,
+                title: l.deviceWatch,
+                subtitle: l.deviceWatchBody,
+                trailing: Switch(
+                  value: d['watch'] == true,
+                  onChanged: (v) => unawaited(_patch({'watch': v})),
+                ),
+              ),
             SettingsRow(
               icon: Icons.lock_open_rounded,
               title: l.deviceConnecting,
