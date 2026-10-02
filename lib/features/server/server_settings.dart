@@ -207,8 +207,12 @@ class _SignInDialogState extends State<_SignInDialog> {
     }
     _ask = Timer(at, () async {
       final found = await widget.server.signInOptions(address);
+      final fresh = found != null && await widget.server.setupNeeded(address);
       if (mounted && _address.text.trim() == address) {
-        setState(() => _options = found);
+        setState(() {
+          _options = found;
+          _newServer = fresh;
+        });
       }
     });
   }
@@ -233,6 +237,18 @@ class _SignInDialogState extends State<_SignInDialog> {
         });
       }
     }
+  }
+
+  /// Where the address is a new server: a first account, with its setup code.
+  bool _newServer = false;
+
+  Future<void> _join({bool setup = false}) async {
+    final signedIn = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          _JoinDialog(widget.server, address: setup ? _address.text : null),
+    );
+    if (signedIn == true && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _forgot() async {
@@ -415,6 +431,24 @@ class _SignInDialogState extends State<_SignInDialog> {
                     ),
                 ],
               ],
+              if (_newServer)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(_join(setup: true)),
+                    child: Text(l.serverSetupThis),
+                  ),
+                )
+              else
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _busy ? null : () => unawaited(_join()),
+                    child: Text(l.serverHaveLink),
+                  ),
+                ),
               if (_notice != null && _error == null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
                 Text(_notice!),
@@ -453,6 +487,242 @@ class _SignInDialogState extends State<_SignInDialog> {
                   )
                 : Text(_asking ? l.serverVerify : l.serverSignIn),
           ),
+      ],
+    );
+  }
+}
+
+/// Uses an invite or reset link pasted in, or makes a new server's first
+/// account: one form with the fields each needs. Pops true once signed in.
+class _JoinDialog extends StatefulWidget {
+  const _JoinDialog(this.server, {this.address});
+  final PeriscopeServer server;
+
+  /// Set: the server at this address is new, and this makes its first
+  /// account. Null: an invite or reset link is pasted.
+  final String? address;
+
+  @override
+  State<_JoinDialog> createState() => _JoinDialogState();
+}
+
+class _JoinDialogState extends State<_JoinDialog> {
+  final TextEditingController _link = TextEditingController();
+  final TextEditingController _code = TextEditingController();
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _username = TextEditingController();
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _again = TextEditingController();
+  InviteLink? _found;
+  bool _busy = false;
+  String? _error;
+
+  bool get _setup => widget.address != null;
+  bool get _reset => _found?.kind == 'reset';
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in <TextEditingController>[
+      _link,
+      _code,
+      _name,
+      _username,
+      _password,
+      _again,
+    ]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[
+      _link,
+      _code,
+      _name,
+      _username,
+      _password,
+      _again,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _formReady =>
+      _password.text.length >= 10 &&
+      _password.text == _again.text &&
+      (_reset ||
+          (_name.text.trim().isNotEmpty && _username.text.trim().isNotEmpty)) &&
+      (!_setup || _code.text.trim().isNotEmpty);
+
+  Future<void> _look() async {
+    if (_busy || _link.text.trim().isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final found = await widget.server.inviteInfo(_link.text);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _found = found;
+        if (found.used || !found.usable) {
+          _error = found.used
+              ? context.l10n.serverLinkUsed(found.by)
+              : context.l10n.serverLinkExpired(found.by);
+          _found = null;
+        }
+      });
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formReady || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (_setup) {
+        await widget.server.setUp(
+          widget.address!,
+          code: _code.text,
+          name: _name.text,
+          username: _username.text,
+          password: _password.text,
+        );
+      } else {
+        await widget.server.acceptInvite(
+          _found!,
+          name: _name.text,
+          username: _username.text,
+          password: _password.text,
+        );
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } on ServerException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    bool secret = false,
+    bool autofocus = false,
+    TextInputType? type,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: Tk.s3),
+    child: secret
+        ? PasswordField(controller: c, labelText: label)
+        : TextField(
+            controller: c,
+            autofocus: autofocus,
+            autocorrect: false,
+            enabled: !_busy,
+            keyboardType: type,
+            decoration: InputDecoration(labelText: label),
+          ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final asking = !_setup && _found == null;
+    return AlertDialog(
+      title: Text(
+        _setup
+            ? l.serverSetupTitle
+            : _reset
+            ? l.serverLinkResetTitle
+            : l.serverLinkTitle,
+      ),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (asking) ...<Widget>[
+                Text(l.serverLinkBody),
+                _field(
+                  _link,
+                  l.serverLinkField,
+                  autofocus: true,
+                  type: TextInputType.url,
+                ),
+              ] else ...<Widget>[
+                Text(
+                  _setup
+                      ? l.serverSetupBody
+                      : _reset
+                      ? l.serverLinkResetBody(_found!.person)
+                      : l.serverLinkInvitedBody(_found!.by),
+                ),
+                if (_setup) _field(_code, l.serverSetupCode, autofocus: true),
+                if (!_reset) ...<Widget>[
+                  _field(_name, l.serverYourName),
+                  _field(_username, l.serverUsername),
+                ],
+                _field(
+                  _password,
+                  _reset ? l.serverNewPassword : l.serverPasswordLabel,
+                  secret: true,
+                ),
+                _field(_again, l.serverPasswordAgain, secret: true),
+                Padding(
+                  padding: const EdgeInsets.only(top: Tk.s2),
+                  child: Text(
+                    l.serverPasswordHint,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: _busy
+              ? null
+              : asking
+              ? (_link.text.trim().isEmpty ? null : () => unawaited(_look()))
+              : (_formReady ? () => unawaited(_submit()) : null),
+          child: _busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(asking ? l.commonContinue : l.serverLinkJoin),
+        ),
       ],
     );
   }

@@ -204,6 +204,9 @@ pub struct Setup {
     /// The code in the server's log (see App::setup_code).
     #[serde(default)]
     code: String,
+    /// From the Periscope app: the session comes back as a token.
+    #[serde(default)]
+    app: bool,
 }
 
 /// The strength a Strong policy asks for: zxcvbn's 3, "safely unguessable"
@@ -296,6 +299,9 @@ pub async fn setup(State(app): State<Arc<App>>, ip: ClientIp, Json(s): Json<Setu
     // Set up: the code is done with.
     *app.setup_code.lock().unwrap() = None;
     let token = start_session(&app, id)?;
+    if s.app {
+        return Ok(Json(json!({ "ok": true, "token": token })).into_response());
+    }
     let cookie = session_cookie(&app, &token, SESSION_DAYS * 86_400);
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }

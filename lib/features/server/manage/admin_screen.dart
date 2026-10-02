@@ -243,6 +243,13 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
                   unawaited(_put({'password_policy': v.first})),
             ),
           ),
+          SettingsSwitch(
+            icon: Icons.photo_outlined,
+            title: l.adminPictures,
+            subtitle: l.adminPicturesBody,
+            value: s['computer_pictures'] != false,
+            onChanged: (v) => unawaited(_put({'computer_pictures': v})),
+          ),
         ],
       ),
       SettingsGroup(
@@ -434,11 +441,30 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             title: l.adminAboutComputers,
             subtitle: '${s['devices']}',
           ),
+          if (s['data'] case final Map data)
+            SettingsRow(
+              icon: Icons.storage_outlined,
+              title: l.adminAboutData,
+              subtitle: l.adminAboutDataValue(
+                '${data['folder']}',
+                _size((data['size'] as num?)?.toInt() ?? 0),
+              ),
+            ),
+          if (s['agents_folder'] is String)
+            SettingsRow(
+              icon: Icons.folder_outlined,
+              title: l.adminAboutBuilds,
+              subtitle: '${s['agents_folder']}',
+            ),
         ],
       ),
     ];
   }
 }
+
+String _size(int bytes) => bytes > 1000000000
+    ? '${(bytes / 1e9).toStringAsFixed(1)} GB'
+    : '${(bytes / 1e6).toStringAsFixed(1)} MB';
 
 /// The SMTP settings; saving, or trying them without saving.
 class _EmailDialog extends StatefulWidget {

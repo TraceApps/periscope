@@ -10077,6 +10077,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.'**
   String get sessionSlowHint;
+
+  /// No description provided for @serverHaveLink.
+  ///
+  /// In en, this message translates to:
+  /// **'I Have an Invite or Reset Link'**
+  String get serverHaveLink;
+
+  /// No description provided for @serverSetupThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up This New Server'**
+  String get serverSetupThis;
+
+  /// No description provided for @serverSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up This Server'**
+  String get serverSetupTitle;
+
+  /// No description provided for @serverSetupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no accounts yet. The setup code is in its log; the account you make is its first admin.'**
+  String get serverSetupBody;
+
+  /// No description provided for @serverSetupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup Code'**
+  String get serverSetupCode;
+
+  /// No description provided for @serverLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an Invite or Reset Link'**
+  String get serverLinkTitle;
+
+  /// No description provided for @serverLinkResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a New Password'**
+  String get serverLinkResetTitle;
+
+  /// No description provided for @serverLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link you were sent. It looks like https://your-server/invite/…'**
+  String get serverLinkBody;
+
+  /// No description provided for @serverLinkField.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get serverLinkField;
+
+  /// No description provided for @serverLinkBad.
+  ///
+  /// In en, this message translates to:
+  /// **'That isn\'t an invite link from a Periscope server. Paste the whole link.'**
+  String get serverLinkBad;
+
+  /// No description provided for @serverLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This link was used already. Ask {by} for a new one.'**
+  String serverLinkUsed(String by);
+
+  /// No description provided for @serverLinkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has run out. Ask {by} for a new one.'**
+  String serverLinkExpired(String by);
+
+  /// No description provided for @serverLinkInvitedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{by} invited you. Choose how you\'ll sign in.'**
+  String serverLinkInvitedBody(String by);
+
+  /// No description provided for @serverLinkResetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For {person}. You\'re signed out everywhere else once it\'s set.'**
+  String serverLinkResetBody(String person);
+
+  /// No description provided for @serverLinkJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to Sign In'**
+  String get serverLinkJoin;
+
+  /// No description provided for @serverYourName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Name'**
+  String get serverYourName;
+
+  /// No description provided for @serverNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New Password'**
+  String get serverNewPassword;
+
+  /// No description provided for @serverPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get serverPasswordLabel;
+
+  /// No description provided for @serverPasswordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Again'**
+  String get serverPasswordAgain;
+
+  /// No description provided for @serverPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 10 characters. The two must match.'**
+  String get serverPasswordHint;
+
+  /// No description provided for @commonContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get commonContinue;
+
+  /// No description provided for @adminPictures.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer Pictures'**
+  String get adminPictures;
+
+  /// No description provided for @adminPicturesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.'**
+  String get adminPicturesBody;
+
+  /// No description provided for @adminAboutData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get adminAboutData;
+
+  /// No description provided for @adminAboutDataValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{folder} ({size})'**
+  String adminAboutDataValue(String folder, String size);
+
+  /// No description provided for @adminAboutBuilds.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Builds'**
+  String get adminAboutBuilds;
 }
 
 class _AppLocalizationsDelegate

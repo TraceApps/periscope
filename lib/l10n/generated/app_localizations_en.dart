@@ -6056,4 +6056,97 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sessionSlowHint =>
       'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.';
+
+  @override
+  String get serverHaveLink => 'I Have an Invite or Reset Link';
+
+  @override
+  String get serverSetupThis => 'Set Up This New Server';
+
+  @override
+  String get serverSetupTitle => 'Set Up This Server';
+
+  @override
+  String get serverSetupBody =>
+      'This server has no accounts yet. The setup code is in its log; the account you make is its first admin.';
+
+  @override
+  String get serverSetupCode => 'Setup Code';
+
+  @override
+  String get serverLinkTitle => 'Use an Invite or Reset Link';
+
+  @override
+  String get serverLinkResetTitle => 'Choose a New Password';
+
+  @override
+  String get serverLinkBody =>
+      'Paste the link you were sent. It looks like https://your-server/invite/…';
+
+  @override
+  String get serverLinkField => 'Link';
+
+  @override
+  String get serverLinkBad =>
+      'That isn\'t an invite link from a Periscope server. Paste the whole link.';
+
+  @override
+  String serverLinkUsed(String by) {
+    return 'This link was used already. Ask $by for a new one.';
+  }
+
+  @override
+  String serverLinkExpired(String by) {
+    return 'This link has run out. Ask $by for a new one.';
+  }
+
+  @override
+  String serverLinkInvitedBody(String by) {
+    return '$by invited you. Choose how you\'ll sign in.';
+  }
+
+  @override
+  String serverLinkResetBody(String person) {
+    return 'For $person. You\'re signed out everywhere else once it\'s set.';
+  }
+
+  @override
+  String get serverLinkJoin => 'Continue to Sign In';
+
+  @override
+  String get serverYourName => 'Your Name';
+
+  @override
+  String get serverNewPassword => 'New Password';
+
+  @override
+  String get serverPasswordLabel => 'Password';
+
+  @override
+  String get serverPasswordAgain => 'Password Again';
+
+  @override
+  String get serverPasswordHint =>
+      'At least 10 characters. The two must match.';
+
+  @override
+  String get commonContinue => 'Continue';
+
+  @override
+  String get adminPictures => 'Computer Pictures';
+
+  @override
+  String get adminPicturesBody =>
+      'Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.';
+
+  @override
+  String get adminAboutData => 'Data';
+
+  @override
+  String adminAboutDataValue(String folder, String size) {
+    return '$folder ($size)';
+  }
+
+  @override
+  String get adminAboutBuilds => 'Agent Builds';
 }

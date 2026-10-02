@@ -76,6 +76,39 @@ class SsoProvider {
   final String? logo;
 }
 
+/// An invite or reset link, taken apart: the server it's for, its token, and
+/// (once the server was asked) what it says.
+@immutable
+class InviteLink {
+  const InviteLink(
+    this.base,
+    this.token, [
+    this.info = const <String, Object?>{},
+  ]);
+  final String base;
+  final String token;
+  final Map<String, Object?> info;
+
+  /// "invite" or "reset", once the server has said.
+  String get kind => (info['kind'] as String?) ?? 'invite';
+  bool get usable => info['usable'] == true;
+  bool get used => info['used'] == true;
+  String get by => (info['by'] as String?) ?? '';
+  String get person => (info['person'] as String?) ?? '';
+  bool get asAdmin => info['role'] == 'admin';
+
+  InviteLink withInfo(Map<String, Object?> info) =>
+      InviteLink(base, token, info);
+
+  /// `https://server/invite/TOKEN`, as pasted (extra text around it is fine).
+  static InviteLink? parse(String text) {
+    final m = RegExp(r'(https?://[^\s/]+)/invite/([A-Za-z0-9_\-]+)')
+        .firstMatch(text);
+    if (m == null) return null;
+    return InviteLink(m.group(1)!, m.group(2)!);
+  }
+}
+
 /// What the sign-in page of a server offers.
 @immutable
 class SignInOptions {
@@ -350,6 +383,108 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     return body is Map && body['message'] is String
         ? body['message'] as String
         : tr.serverResetSent;
+  }
+
+  /// Whether the server at [address] is new and still needs its first
+  /// account (set up with the code in its log). False when it can't be
+  /// asked.
+  Future<bool> setupNeeded(String address) async {
+    final uri = Uri.tryParse('${normalize(address)}/api/setup');
+    if (uri == null || uri.host.isEmpty) return false;
+    try {
+      final r = await _client.get(uri).timeout(const Duration(seconds: 8));
+      if (r.statusCode != 200) return false;
+      final body = jsonDecode(r.body);
+      return body is Map && body['needed'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Makes the first account on a new server (an admin) and signs in.
+  Future<void> setUp(
+    String address, {
+    required String code,
+    required String name,
+    required String username,
+    required String password,
+  }) async {
+    final base = normalize(address);
+    final r = await _send(
+      () => _client.post(
+        Uri.parse('$base/api/setup'),
+        headers: const <String, String>{'Content-Type': 'application/json'},
+        body: jsonEncode(<String, Object>{
+          'code': code.trim(),
+          'name': name.trim(),
+          'username': username.trim(),
+          'password': password,
+          'app': true,
+        }),
+      ),
+    );
+    if (r.statusCode == 404) throw ServerException(tr.serverNotPeriscope);
+    await _adoptFrom(r, base, username.trim());
+  }
+
+  /// What an invite or reset link says: [InviteLink.kind] is "invite" (a
+  /// new account) or "reset" (a new password).
+  Future<InviteLink> inviteInfo(String link) async {
+    final parsed = InviteLink.parse(link);
+    if (parsed == null) throw ServerException(tr.serverLinkBad);
+    final r = await _send(
+      () => _client.get(Uri.parse('${parsed.base}/api/invite/${parsed.token}')),
+    );
+    if (r.statusCode == 404) throw ServerException(tr.serverLinkBad);
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    final body = jsonDecode(r.body);
+    if (body is! Map) throw ServerException(tr.serverNotPeriscope);
+    return parsed.withInfo(body.cast<String, Object?>());
+  }
+
+  /// Uses [link]: makes the account ([name], [username]) or sets the new
+  /// password, and signs in.
+  Future<void> acceptInvite(
+    InviteLink link, {
+    String name = '',
+    String username = '',
+    required String password,
+  }) async {
+    final r = await _send(
+      () => _client.post(
+        Uri.parse('${link.base}/api/invite/${link.token}'),
+        headers: const <String, String>{'Content-Type': 'application/json'},
+        body: jsonEncode(<String, Object>{
+          if (link.kind == 'invite') 'name': name.trim(),
+          if (link.kind == 'invite') 'username': username.trim(),
+          'password': password,
+          'app': true,
+        }),
+      ),
+    );
+    await _adoptFrom(
+      r,
+      link.base,
+      link.kind == 'invite' ? username.trim() : null,
+    );
+  }
+
+  /// Signs in from a response that carries the session [token].
+  Future<void> _adoptFrom(
+    http.Response r,
+    String base,
+    String? username,
+  ) async {
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    final Object? body;
+    try {
+      body = jsonDecode(r.body);
+    } on FormatException {
+      throw ServerException(tr.serverNotPeriscope);
+    }
+    final token = body is Map ? body['token'] : null;
+    if (token is! String) throw ServerException(tr.serverNotPeriscope);
+    await _adopt(base, token, username);
   }
 
   /// Signs out, here and on the server.

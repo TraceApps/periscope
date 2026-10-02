@@ -265,6 +265,9 @@ pub struct Accept {
     #[serde(default)]
     username: String,
     password: String,
+    /// From the Periscope app: the session comes back as a token.
+    #[serde(default)]
+    app: bool,
 }
 
 /// An invite taken up (a new account) or a reset link used (a new
@@ -333,6 +336,9 @@ pub async fn accept(
         id
     };
     let session = start_session(&app, id)?;
+    if a.app {
+        return Ok(Json(json!({ "ok": true, "token": session })).into_response());
+    }
     let cookie = session_cookie(&app, &session, SESSION_DAYS * 86_400);
     Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }
