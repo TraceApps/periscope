@@ -45,6 +45,36 @@ fn back_again(fingerprint: &str) -> bool {
     recent().lock().unwrap().get(fingerprint).is_some_and(|at| at.elapsed() < BACK_WITHIN)
 }
 
+/// What someone at the computer said to a connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    No,
+    /// Let in, with everything it may do.
+    Yes,
+    /// Let in to watch: no pointer, keyboard, files or clipboard.
+    #[cfg_attr(windows, allow(dead_code))] // Windows' box has two buttons.
+    ViewOnly,
+    /// Let in, and again for ten minutes without asking.
+    #[cfg_attr(windows, allow(dead_code))]
+    TenMinutes,
+}
+
+/// How long "Allow for 10 Minutes" lasts.
+const ACCEPTED_FOR: Duration = Duration::from_secs(600);
+
+/// Who was told "10 minutes" lately (as the computer shows them), until when.
+fn accepted() -> &'static std::sync::Mutex<std::collections::HashMap<String, Instant>> {
+    static ACCEPTED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, Instant>>> =
+        std::sync::OnceLock::new();
+    ACCEPTED.get_or_init(Default::default)
+}
+
+fn accepted_now(who: &str) -> bool {
+    let mut map = accepted().lock().unwrap();
+    map.retain(|_, until| Instant::now() < *until);
+    map.contains_key(who)
+}
+
 /// Wrong passwords or codes a viewer may try before it's turned away.
 const TRIES: u32 = 5;
 
@@ -111,7 +141,7 @@ pub struct Joining {
     fingerprint: String,
     /// This computer's, for the pairing code.
     agent: String,
-    asked: Option<(Receiver<bool>, Asked)>,
+    asked: Option<(Receiver<Answer>, Asked)>,
     pairing: Option<Pairing>,
     tries: u32,
     since: Instant,
@@ -247,13 +277,23 @@ impl Joining {
         // Someone at the computer answered.
         if let Some((rx, _)) = &self.asked {
             match rx.try_recv() {
-                Ok(true) => {
+                Ok(answer @ (Answer::Yes | Answer::ViewOnly | Answer::TenMinutes)) => {
                     let (_, Asked::Once(name) | Asked::Server(name)) = self.asked.take().unwrap();
-                    eprintln!("viewer let in this once: {name}");
+                    match answer {
+                        Answer::ViewOnly => {
+                            eprintln!("viewer let in to watch only: {name}");
+                            self.viewer.rights = 0;
+                        }
+                        Answer::TenMinutes => {
+                            eprintln!("viewer let in, and for ten minutes: {name}");
+                            accepted().lock().unwrap().insert(self.who(), Instant::now() + ACCEPTED_FOR);
+                        }
+                        _ => eprintln!("viewer let in this once: {name}"),
+                    }
                     self.say(&Hello::Ok);
                     return Step::In;
                 }
-                Ok(false) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Ok(Answer::No) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.asked = None;
                     self.turn_away("not allowed at the computer");
                 }
@@ -285,6 +325,12 @@ impl Joining {
                 // network, say): in again, as it was.
                 if back_again(&self.fingerprint) {
                     eprintln!("viewer back: {}", self.who());
+                    self.say(&Hello::Ok);
+                    return Some(Step::In);
+                }
+                // Told "10 minutes" a moment ago: in again without asking.
+                if self.vouched.is_some() && accepted_now(&self.who()) {
+                    eprintln!("viewer let in: {} (accepted for ten minutes)", self.who());
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }

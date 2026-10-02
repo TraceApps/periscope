@@ -18,12 +18,13 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::PCWSTR;
 
 use super::wide;
+use crate::joining::Answer;
 
 /// How long a question waits for an answer, in seconds.
 const WAIT: u32 = 60;
 
 enum Question {
-    Ask { title: String, body: String, answer: Sender<bool> },
+    Ask { title: String, body: String, answer: Sender<Answer> },
     Tell { title: String, body: String, open: Option<String> },
 }
 
@@ -44,7 +45,7 @@ impl Approvals {
                     Question::Ask { title, body, answer } => {
                         std::thread::spawn(move || {
                             let yes = message(&title, &body, MB_YESNO | MB_ICONQUESTION, WAIT, true) == IDYES;
-                            let _ = answer.send(yes);
+                            let _ = answer.send(if yes { Answer::Yes } else { Answer::No });
                         });
                     }
                     Question::Tell { title, body, open } => {
@@ -61,8 +62,8 @@ impl Approvals {
     }
 
     /// Asks, with a [code] to check against the other end's: the answer
-    /// arrives on the receiver (false for no answer).
-    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<bool> {
+    /// arrives on the receiver (No for no answer).
+    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<Answer> {
         let (answer, rx) = channel();
         let body = match code {
             Some(code) => format!("Code: {code}\n\n{body}"),

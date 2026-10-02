@@ -140,7 +140,11 @@ The app offers whichever of these the computer allows:
 Connections through a [Periscope Server](server.md) are vouched for by the
 server: a computer added with **Connect Right Away** lets its owner and the
 people it's shared with straight in; one added with **Ask Every Time**
-shows a notification with a code to check.
+shows a notification with a code to check. On Linux the notification has
+four buttons: **Allow** (this connection), **Allow 10 Min** (that person's
+connections for ten minutes, without asking again), **View Only** (they watch,
+with no pointer, keyboard, files or clipboard) and **Deny**. The Windows box
+is Allow or Deny.
 
 Every connection also shows a **matching code** on both ends when someone
 at the computer is asked, so they can see it's really you.

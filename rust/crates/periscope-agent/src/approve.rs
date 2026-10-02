@@ -14,6 +14,8 @@ use anyhow::{Context, Result};
 use futures_util::StreamExt as _;
 use zbus::zvariant::Value;
 
+use crate::joining::Answer;
+
 /// How long a question waits for an answer.
 const WAIT: Duration = Duration::from_secs(60);
 
@@ -23,7 +25,7 @@ struct Question {
     /// A code to check, shown first and in bold where the desktop can.
     code: Option<String>,
     /// None for a notice with nothing to answer.
-    answer: Option<Sender<bool>>,
+    answer: Option<Sender<Answer>>,
     /// A chat message, to reply to.
     chat: Option<ChatNote>,
 }
@@ -62,7 +64,7 @@ impl Approvals {
                             // Every question is a no.
                             while let Some(q) = rx.recv().await {
                                 if let Some(a) = q.answer {
-                                    let _ = a.send(false);
+                                    let _ = a.send(Answer::No);
                                 }
                             }
                             return;
@@ -84,11 +86,11 @@ impl Approvals {
                                 return;
                             };
                             let body = with_code(&conn, &q.body, q.code.as_deref()).await;
-                            let yes = ask(&conn, &q.title, &body).await.unwrap_or_else(|e| {
+                            let said = ask(&conn, &q.title, &body).await.unwrap_or_else(|e| {
                                 eprintln!("couldn't ask at the computer: {e:#}");
-                                false
+                                Answer::No
                             });
-                            let _ = answer.send(yes);
+                            let _ = answer.send(said);
                         });
                     }
                 });
@@ -97,8 +99,8 @@ impl Approvals {
     }
 
     /// Asks, with a [code] to check against the other end's: the answer
-    /// arrives on the receiver (false for no answer).
-    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<bool> {
+    /// arrives on the receiver (No for no answer).
+    pub fn ask(&self, title: String, body: String, code: Option<String>) -> Receiver<Answer> {
         let (answer, rx) = channel();
         let _ = self.questions.send(Question {
             title,
@@ -271,7 +273,7 @@ async fn chat(conn: &zbus::Connection, title: &str, body: &str, note: ChatNote) 
     }
 }
 
-async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<bool> {
+async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<Answer> {
     let proxy = zbus::Proxy::new(
         conn,
         "org.freedesktop.Notifications",
@@ -294,7 +296,7 @@ async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<bool> {
                 "preferences-desktop-remote-desktop",
                 title,
                 body,
-                vec!["allow", "Allow", "deny", "Deny"],
+                vec!["allow", "Allow", "ten", "Allow 10 Min", "view", "View Only", "deny", "Deny"],
                 hints,
                 0i32,
             ),
@@ -309,18 +311,23 @@ async fn ask(conn: &zbus::Connection, title: &str, body: &str) -> Result<bool> {
                 let (n, key): (u32, String) = m.body().deserialize()?;
                 if n == id {
                     let _: Result<(), _> = proxy.call("CloseNotification", &(id,)).await;
-                    return Ok(key == "allow");
+                    return Ok(match key.as_str() {
+                        "allow" => Answer::Yes,
+                        "ten" => Answer::TenMinutes,
+                        "view" => Answer::ViewOnly,
+                        _ => Answer::No,
+                    });
                 }
             }
             Some(m) = closed.next() => {
                 let (n, _reason): (u32, u32) = m.body().deserialize()?;
                 if n == id {
-                    return Ok(false);
+                    return Ok(Answer::No);
                 }
             }
             () = &mut deadline => {
                 let _: Result<(), _> = proxy.call("CloseNotification", &(id,)).await;
-                return Ok(false);
+                return Ok(Answer::No);
             }
         }
     }
