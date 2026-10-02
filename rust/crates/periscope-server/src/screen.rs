@@ -384,6 +384,9 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     // A folder for this session, if asked for (RDP): a drive on the remote and
     // files on the page, gone when the session ends.
     let drive = if rdp && start.drive { crate::drive::open(&app, user.id) } else { None };
+    // Closes the folder however this function is left.
+    let _drive_guard = drive.as_ref().map(|d| crate::drive::Guard::new(&app, &d.token));
+    let drive_path = drive.as_ref().map(|d| d.path.clone());
     let pin = start.trust.clone().or_else(|| saved.trusted.clone());
     let config = ConnectionConfig {
         host: saved.address.clone(),
@@ -538,8 +541,16 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
 
     let mut buttons = 0u64;
     let mut size = (u32::from(w), u32::from(h));
+    let mut quota = tokio::time::interval(std::time::Duration::from_secs(3));
     loop {
         tokio::select! {
+            _ = quota.tick(), if drive_path.is_some() => {
+                if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
+                    let full = json!({ "type": "error", "error": "The remote computer filled the session's folder, so the session ended." });
+                    let _ = socket.send(Message::Text(full.to_string().into())).await;
+                    break;
+                }
+            }
             incoming = socket.recv() => {
                 let Some(Ok(message)) = incoming else { break };
                 match message {
@@ -567,9 +578,6 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     }
     sink.stop.store(true, Ordering::Relaxed);
     drop(input);
-    if let Some(d) = drive {
-        crate::drive::close(&app, &d.token);
-    }
     Ok(())
 }
 

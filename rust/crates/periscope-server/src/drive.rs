@@ -59,6 +59,31 @@ pub fn close(app: &App, token: &str) {
     }
 }
 
+/// Closes the folder when dropped, so every way out of a session (an early
+/// error included) deletes it.
+pub struct Guard {
+    app: Arc<App>,
+    token: String,
+}
+
+impl Guard {
+    pub fn new(app: &Arc<App>, token: &str) -> Self {
+        Self { app: app.clone(), token: token.to_owned() }
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        close(&self.app, &self.token);
+    }
+}
+
+/// Whether the folder holds more than a session may: the page's uploads are
+/// counted as they come, but the remote writes into the same folder freely.
+pub fn over_quota(path: &std::path::Path) -> bool {
+    size_of(path) > DRIVE_MAX + FILE_MAX
+}
+
 fn folder(app: &App, user: &User, token: &str) -> ApiResult<PathBuf> {
     match app.drives.lock().unwrap().get(token) {
         Some((owner, path)) if *owner == user.id => Ok(path.clone()),
@@ -76,15 +101,27 @@ pub fn clean_name(name: &str) -> Option<&str> {
     ok.then_some(name)
 }
 
+/// A file still being uploaded.
+fn is_part(name: &str) -> bool {
+    name.starts_with('.') && name.ends_with(".part")
+}
+
+/// Everything in the folder, subfolders too (the remote can make them, and
+/// the quota is about what is on the disk).
 fn size_of(dir: &std::path::Path) -> u64 {
-    std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.metadata().ok())
-        .filter(|m| m.is_file())
-        .map(|m| m.len())
-        .sum()
+    fn walk(dir: &std::path::Path, depth: u32) -> u64 {
+        if depth > 8 {
+            return 0;
+        }
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| Some((e.path(), e.metadata().ok()?)))
+            .map(|(path, m)| if m.is_dir() { walk(&path, depth + 1) } else { m.len() })
+            .sum()
+    }
+    walk(dir, 0)
 }
 
 /// The files in the folder.
@@ -95,7 +132,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<Str
         .flatten()
         .filter_map(|e| {
             let m = e.metadata().ok()?;
-            m.is_file().then(|| {
+            (m.is_file() && !is_part(&e.file_name().to_string_lossy())).then(|| {
                 let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
                 json!({ "name": e.file_name().to_string_lossy(), "size": m.len(), "modified": modified })
             })
@@ -148,12 +185,26 @@ fn tokio_util_stream(file: tokio::fs::File) -> impl futures_util::Stream<Item = 
     })
 }
 
+/// Removes an upload's part file unless it was finished.
+struct Cleanup(Option<PathBuf>);
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        if let Some(p) = self.0.take() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
 /// A file from the page, into the folder (the remote sees it at once).
 pub async fn upload(State(app): State<Arc<App>>, user: User, Path(token): Path<String>, Query(n): Query<Named>, body: Body) -> ApiResult<Json<Value>> {
     let dir = folder(&app, &user, &token)?;
     let name = clean_name(&n.name).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a file name."))?;
-    let part = dir.join(format!(".{name}.part"));
+    // Its own name while it comes (two uploads of one name don't share it) and
+    // removed on any way out but the last step.
+    let part = dir.join(format!(".{}.part", crate::auth::token(8)));
     let mut file = tokio::fs::File::create(&part).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't make the file."))?;
+    let mut cleanup = Cleanup(Some(part.clone()));
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
     let held = size_of(&dir);
@@ -161,8 +212,6 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, Path(token): Path<S
         let chunk = chunk.map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The upload broke off."))?;
         total += chunk.len() as u64;
         if total > FILE_MAX || held + total > DRIVE_MAX {
-            drop(file);
-            let _ = tokio::fs::remove_file(&part).await;
             return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "That's more than this session's folder holds."));
         }
         file.write_all(&chunk).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't write the file."))?;
@@ -170,6 +219,7 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, Path(token): Path<S
     file.flush().await.ok();
     drop(file);
     tokio::fs::rename(&part, dir.join(name)).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't finish the file."))?;
+    cleanup.0 = None;
     Ok(Json(json!({ "ok": true, "size": total })))
 }
 
@@ -187,6 +237,7 @@ mod tests {
 
     #[test]
     fn names_stay_in_the_folder() {
+        assert!(is_part(".k3j.part") && !is_part("report.part") && !is_part("a.pdf"));
         assert_eq!(clean_name("report.pdf"), Some("report.pdf"));
         assert_eq!(clean_name("a b (1).txt"), Some("a b (1).txt"));
         for bad in ["", ".", "..", "../etc/passwd", "a/b", "a\\b", "x\ny"] {
