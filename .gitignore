@@ -68,3 +68,4 @@ test_visual/failures/
 # Periscope Server's web interface: its packages and its build
 rust/crates/periscope-server/web/node_modules/
 rust/crates/periscope-server/web/dist/
+screen.ppm

@@ -76,9 +76,11 @@ pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
 display framebuffers (DRM/KMS: the GPU converts the scanned-out buffer and
 nothing passes through the processor; 8-bit RGB scanout for now), with input
 through uinput. The pointer's own image isn't in that picture, so the viewer
-shows its own. That backend is new and has only been tried as far as finding the
-screens: `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on a
-computer. Files are handled as the person signed in (never as root),
+shows its own. That backend has been tried on KDE Plasma (Wayland) on an AMD card with two
+screens, one 8-bit and one 10-bit: both import, a frame converts, and a browser
+session shows and drives the desktop. Real sign-in screens (SDDM, GDM) are
+not tried yet. `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on
+a computer. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
 `sudo periscope-agent uninstall-service`. Sound is taken from the signed-in person's PipeWire (tried again as people come
