@@ -9,6 +9,7 @@
 
 ### Changed
 
+- **A desktop host's display choices are the same in the app and the web console:** quality, keyboard layout, desktop size and the desktop effects set on the host in either place reach the other (the web's text size stays on the web). They go with Show My Hosts in the Web Console.
 - **Display options for web desktops, as the app's host settings have them:** Quality, Desktop Size (follow the window or a fixed size that stays), Text Size on the computer, Keyboard Layout and the desktop effects (wallpaper, animations, visual styles, font smoothing), on the host (Edit) and on the connect form for one session. They live in a Display Options section.
 - **The web RDP and VNC desktop matches the app's session screen:** a full-window viewer with the same floating toolbar the agent's browser viewer has (a tab at the top that folds the bar away), full screen that sends Alt+Tab and the Windows key to the computer, sound, a keys row for touch screens (sticky Ctrl, Alt, Shift and Win, arrows, Esc, Tab, F1 to F12, Ctrl+Alt+Del), touch as a trackpad (drag to move, tap to click, two fingers to right-click or scroll) or direct, View Only, Send My Clipboard and Copy the Computer's Clipboard, Session Files, Save Screenshot and Session Info with live numbers.
 - **Sign-In Security for RDP hosts on the web** (Automatic, TLS only, NLA), the same setting as the app's Authentication, saved on the host and kept the same between the app and the web console. KDE's remote desktop needs TLS only.

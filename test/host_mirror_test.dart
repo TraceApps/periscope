@@ -9,6 +9,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/backup/host_mirror.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/session/keyboard_layouts.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/vault/vault.dart';
 
@@ -322,5 +323,42 @@ void main() {
       await app.run();
     }
     expect(app.hosts.hosts.single.authMode, AuthMode.tlsOnly);
+  });
+
+  test('display options go both ways, and the web\'s own stay', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+    );
+    await app.hosts.update(
+      h.copyWith(quality: QualityPreset.best, wallpaper: false),
+    );
+    await app.run();
+    expect(web.hosts[h.id]!['options'], {
+      'quality': 'best',
+      'wallpaper': false,
+    });
+
+    // Changed on the web: it reaches the app.
+    web.hosts[h.id] = {
+      ...web.hosts[h.id]!,
+      'options': {
+        'quality': 'bandwidth',
+        'layout': 0x0407,
+        'size': '1920x1080',
+      },
+    };
+    await app.run();
+    final mine = app.hosts.hosts.single;
+    expect(mine.quality, QualityPreset.bandwidth);
+    expect(mine.keyboardLayout, RemoteLayout.german);
+    expect(mine.resolution?.width, 1920);
+    expect(mine.wallpaper, isNull);
   });
 }
