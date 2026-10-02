@@ -20,7 +20,7 @@ Backup mergeBackups(
   required bool withSecrets,
   DateTime? now,
 }) {
-  final hosts = _merge<Host>(
+  final hosts = mergeById<Host>(
     {for (final h in base.hosts) h.id: h},
     {for (final h in local.hosts) h.id: h},
     {for (final h in remote.hosts) h.id: h},
@@ -32,7 +32,7 @@ Backup mergeBackups(
         ? l
         : r,
   );
-  final snippets = _merge<Snippet>(
+  final snippets = mergeById<Snippet>(
     {for (final s in base.snippets) s.id: s},
     {for (final s in local.snippets) s.id: s},
     {for (final s in remote.snippets) s.id: s},
@@ -58,7 +58,7 @@ Backup mergeBackups(
   var passphrases = const <String, String>{};
   var gateways = const <String, String>{};
   if (withSecrets) {
-    final k = _merge<SshKey>(
+    final k = mergeById<SshKey>(
       {for (final k in base.keys) k.id: k},
       {for (final k in local.keys) k.id: k},
       {for (final k in remote.keys) k.id: k},
@@ -161,8 +161,8 @@ bool differs(Backup a, Backup b, {required bool withSecrets}) {
   return view(a) != view(b);
 }
 
-class _Merged<T> {
-  _Merged(this.items, this.fromLocal, this.conflicts);
+class Merged<T> {
+  Merged(this.items, this.fromLocal, this.conflicts);
 
   /// The result, by id.
   final Map<String, T> items;
@@ -174,7 +174,7 @@ class _Merged<T> {
   final List<String> conflicts;
 }
 
-_Merged<T> _merge<T>(
+Merged<T> mergeById<T>(
   Map<String, T> base,
   Map<String, T> local,
   Map<String, T> remote, {
@@ -228,5 +228,5 @@ _Merged<T> _merge<T>(
       conflicts.add(id);
     }
   }
-  return _Merged<T>(items, fromLocal, conflicts);
+  return Merged<T>(items, fromLocal, conflicts);
 }

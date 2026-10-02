@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The app's hosts in the web console** (Settings > Backup and Restore > On the Server, off by default): your SSH, VNC and RDP hosts and the ones saved in the web console become one list, both ways; the server sees where each host is and its user name, never passwords or keys.
 - **VNC and RDP desktops in the browser, and shared hosts:** a saved host can be opened as a VNC or RDP desktop (the server runs the app's own client and sends the picture, pointer, keys, clipboard text and Ctrl+Alt+Del), and a host can be shared with everyone or chosen people, who open it with their own password. Tried against TigerVNC and an RDP test server.
 - **Hosts and a web terminal** (off by default; an admin turns it on in Settings > Security or with `PERISCOPE_WEB_TERMINAL`): each person saves machines on the server and opens an SSH terminal to one from the browser, with the host's key confirmed the first time and refused if it changes. Passwords and keys are typed each time and never kept.
 - **Files in the browser:** a computer's page can browse its folders, download, upload (up to 100 MB), make folders, rename and delete without a screen session, for computers that let people in right away and people with the files right. Everything is in Activity.

@@ -175,6 +175,20 @@ class BackupSettings extends StatelessWidget {
                     onChanged: (on) => unawaited(_serverAuto(context, on)),
                   ),
                 ),
+              if (AppScope.of(context).sync case final sync?)
+                ListenableBuilder(
+                  listenable: AppScope.of(context).settings,
+                  builder: (context, _) => SettingsSwitch(
+                    icon: Icons.language_rounded,
+                    title: l.syncWeb,
+                    subtitle: l.syncWebBody,
+                    value: AppScope.of(context).settings.syncWeb,
+                    onChanged: (on) async {
+                      await AppScope.of(context).settings.setSyncWeb(on);
+                      if (on) unawaited(sync.syncNow());
+                    },
+                  ),
+                ),
               SettingsLink(
                 icon: Icons.cloud_download_outlined,
                 title: l.syncRestore,

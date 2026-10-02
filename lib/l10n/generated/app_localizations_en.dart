@@ -6399,4 +6399,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String evRemoteDesktopOpened(String who, String host) {
     return '$who opened the remote desktop $host';
   }
+
+  @override
+  String get syncWeb => 'Show My Hosts in the Web Console';
+
+  @override
+  String get syncWebBody =>
+      'Keeps your SSH, VNC and RDP hosts and the ones saved in the server\'s web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.';
 }

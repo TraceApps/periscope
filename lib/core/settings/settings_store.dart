@@ -436,6 +436,11 @@ class SettingsStore extends ChangeNotifier {
   bool get syncAuto => _get('syncAuto', false);
   Future<void> setSyncAuto(bool v) => _set('syncAuto', v, syncAuto);
 
+  /// Mirrors this device's SSH, VNC and RDP hosts (no secrets) with the
+  /// server's web console, both ways.
+  bool get syncWeb => _get('syncWeb', false);
+  Future<void> setSyncWeb(bool v) => _set('syncWeb', v, syncWeb);
+
   /// The server the sync state (version, base copy) belongs to.
   String get syncFor => _get('syncFor', '');
   Future<void> setSyncFor(String v) => _set('syncFor', v, syncFor);

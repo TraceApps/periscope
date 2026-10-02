@@ -14,6 +14,7 @@ import '../terminal/known_hosts.dart';
 import '../terminal/snippets.dart';
 import '../vault/vault.dart';
 import 'backup.dart';
+import 'host_mirror.dart';
 import 'sync_merge.dart';
 
 /// Where the sync passphrase is kept on this device (its vault).
@@ -67,7 +68,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   String? _error;
 
   /// Whether it's on and has somewhere to sync to.
-  bool get enabled => settings.syncAuto && server.signedIn;
+  bool get enabled =>
+      (settings.syncAuto || settings.syncWeb) && server.signedIn;
   bool get busy => _running;
   DateTime? get lastSynced => _lastSynced;
 
@@ -121,8 +123,9 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _wasOn = false;
   void _settingsChanged() {
-    if (settings.syncAuto && !_wasOn) syncSoon(after: Duration.zero);
-    _wasOn = settings.syncAuto;
+    final on = settings.syncAuto || settings.syncWeb;
+    if (on && !_wasOn) syncSoon(after: Duration.zero);
+    _wasOn = on;
   }
 
   void _changed() {
@@ -154,7 +157,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     _running = true;
     notifyListeners();
     try {
-      await _pass();
+      if (settings.syncAuto) await _pass();
+      if (settings.syncWeb) await _mirror();
       _error = null;
       _lastSynced = DateTime.now();
     } on ServerException catch (e) {
@@ -176,6 +180,23 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     if (_again) {
       _again = false;
       unawaited(syncNow());
+    }
+  }
+
+  /// This device's hosts and the web console's, matched.
+  Future<void> _mirror() async {
+    final base = await _baseFile();
+    _applying = true;
+    try {
+      await mirrorHosts(
+        server: server,
+        hosts: hosts,
+        baseFile: File(
+          '${base.parent.path}${Platform.pathSeparator}mirror_base.json',
+        ),
+      );
+    } finally {
+      _applying = false;
     }
   }
 

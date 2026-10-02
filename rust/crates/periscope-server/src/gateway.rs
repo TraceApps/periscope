@@ -433,3 +433,75 @@ pub async fn share(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>,
     }
     Ok(Json(json!({ "ok": true })))
 }
+
+/// One of the apps' hosts, as mirrored here (no passwords or keys, ever):
+/// [client_id] is the app's own id for it, so the two lists can be matched.
+#[derive(Deserialize, serde::Serialize)]
+pub struct Mirrored {
+    client_id: String,
+    label: String,
+    protocol: String,
+    address: String,
+    port: i64,
+    #[serde(default)]
+    username: String,
+}
+
+fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<Mirrored>> {
+    // Hosts made on the web get an id the app can adopt.
+    db.execute(
+        "UPDATE saved_hosts SET client_id = lower(hex(randomblob(16))) WHERE user_id = ?1 AND client_id IS NULL",
+        params![user],
+    )?;
+    db.prepare("SELECT client_id, label, protocol, address, port, username FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
+        .query_map(params![user], |r| {
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)? })
+        })?
+        .collect()
+}
+
+/// This person's saved hosts for an app to match against its own.
+pub async fn mirror_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let list = mirrored_list(&app.db.lock().unwrap(), user.id)?;
+    Ok(Json(json!({ "hosts": list })))
+}
+
+#[derive(Deserialize)]
+pub struct MirrorPut {
+    #[serde(default)]
+    hosts: Vec<Mirrored>,
+    #[serde(default)]
+    deleted: Vec<String>,
+}
+
+/// An app's version of the hosts it mirrors: added or changed ones, and ones it
+/// removed. What the app doesn't mention stays.
+pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<MirrorPut>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    if m.hosts.len() > 500 || m.deleted.len() > 500 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That's more hosts than this keeps."));
+    }
+    let db = app.db.lock().unwrap();
+    let tx = db.unchecked_transaction()?;
+    for h in &m.hosts {
+        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone() };
+        if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
+            continue;
+        }
+        tx.execute(
+            "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE SET
+                label = excluded.label, username = excluded.username,
+                host_key = CASE WHEN saved_hosts.address = excluded.address AND saved_hosts.port = excluded.port AND saved_hosts.protocol = excluded.protocol THEN saved_hosts.host_key ELSE NULL END,
+                address = excluded.address, port = excluded.port, protocol = excluded.protocol",
+            params![user.id, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now()],
+        )?;
+    }
+    for id in &m.deleted {
+        tx.execute("DELETE FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2", params![user.id, id])?;
+    }
+    tx.commit()?;
+    let list = mirrored_list(&db, user.id)?;
+    Ok(Json(json!({ "hosts": list })))
+}

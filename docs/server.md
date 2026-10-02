@@ -348,6 +348,13 @@ the server allows. Sound, files and drives aren't carried here (the app has
 them). A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
+**The app's hosts in the web console:** in the app, **Settings > Backup and
+Restore > On the Server > Show My Hosts in the Web Console** keeps your SSH, VNC
+and RDP hosts and the ones saved here the same list, both ways (an add, edit or
+delete on either side reaches the other; edited on both keeps the server's). The
+server sees where each host is and its user name, never passwords or keys, so this
+is separate from the encrypted sync and is off until you turn it on.
+
 **Sharing hosts:** the person who saved a host can share it with everyone on
 the server or with chosen people. Those people see it in their Hosts, marked
 shared, and open it with their own password; only the owner can change or remove

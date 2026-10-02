@@ -10629,6 +10629,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} opened the remote desktop {host}'**
   String evRemoteDesktopOpened(String who, String host);
+
+  /// No description provided for @syncWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Show My Hosts in the Web Console'**
+  String get syncWeb;
+
+  /// No description provided for @syncWebBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps your SSH, VNC and RDP hosts and the ones saved in the server\'s web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.'**
+  String get syncWebBody;
 }
 
 class _AppLocalizationsDelegate

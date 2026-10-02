@@ -168,6 +168,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
+        .route("/hosts/mirror", get(gateway::mirror_get).put(gateway::mirror_put))
         .route("/hosts", get(gateway::list).post(gateway::add))
         .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
