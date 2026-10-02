@@ -29,6 +29,7 @@
 
 mod activity;
 mod alerts;
+mod browse;
 mod agents;
 mod auth;
 mod connect;
@@ -87,6 +88,8 @@ pub struct App {
     pub setup_code: Mutex<Option<String>>,
     /// Two-step verification being set up (two_step.rs).
     pub two_step: two_step::Pending,
+    /// File requests waiting on a computer's answer (browse.rs).
+    pub files: browse::Pending,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -124,6 +127,7 @@ async fn main() -> Result<()> {
         limits: guard::Limits::default(),
         setup_code: Mutex::default(),
         two_step: two_step::Pending::default(),
+        files: Default::default(),
     });
     alerts::start(app.clone());
     share::resume(&app);
@@ -162,6 +166,10 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
+        .route("/devices/{id}/browse", get(browse::list))
+        .route("/devices/{id}/browse/download", get(browse::download))
+        .route("/devices/{id}/browse/upload", axum::routing::put(browse::upload).layer(axum::extract::DefaultBodyLimit::max(101_000_000)))
+        .route("/devices/{id}/browse/op", post(browse::change))
         .route("/share-links/{token}", axum::routing::delete(share::revoke))
         .route("/share/{token}/connect", post(share::connect))
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))

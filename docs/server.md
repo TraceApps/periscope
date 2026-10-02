@@ -326,6 +326,17 @@ works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
 
+## Files in the browser
+
+A computer's page has **Files** (for a computer that lets people in right
+away): browse its folders, download, upload (up to 100 MB at a time), make
+folders, rename and delete, without opening its screen. The server asks the
+computer's agent, which reads and writes as the person signed in there (never
+as root or SYSTEM). It needs the files right on a share (view-only people
+don't have it), and is not offered for a computer set to ask someone there
+first, since it would skip that question. Each download, upload and change is
+in Activity.
+
 ## Share links
 
 A computer's page (and the app's) has **Share Link**: a link for someone with

@@ -161,6 +161,32 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'file_downloaded':
+      return EventLine(
+        Icons.download_rounded,
+        l.evFileDownloaded(who, s('path'), pc),
+      );
+    case 'file_uploaded':
+      return EventLine(
+        Icons.upload_file_rounded,
+        l.evFileUploaded(who, s('path'), pc),
+      );
+    case 'folder_made':
+      return EventLine(
+        Icons.create_new_folder_outlined,
+        l.evFolderMade(who, s('path'), pc),
+      );
+    case 'file_renamed':
+      return EventLine(
+        Icons.drive_file_rename_outline_rounded,
+        l.evFileRenamed(who, s('from'), s('to'), pc),
+      );
+    case 'file_deleted':
+      return EventLine(
+        Icons.delete_outline_rounded,
+        l.evFileDeleted(who, s('path'), pc),
+        warn: true,
+      );
     case 'share_link_made':
       return EventLine(Icons.link_rounded, l.evShareLinkMade(who, pc));
     case 'share_link_revoked':

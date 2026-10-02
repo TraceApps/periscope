@@ -134,6 +134,16 @@ export function describe(e) {
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+    case 'file_downloaded':
+      return { icon: 'deploy', text: `${who} downloaded ${d.path} from ${pc}` };
+    case 'file_uploaded':
+      return { icon: 'deploy', text: `${who} sent a file to ${d.path} on ${pc}` };
+    case 'folder_made':
+      return { icon: 'deploy', text: `${who} made the folder ${d.path} on ${pc}` };
+    case 'file_renamed':
+      return { icon: 'deploy', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
+    case 'file_deleted':
+      return { icon: 'deploy', text: `${who} deleted ${d.path} on ${pc}`, warn: true };
     case 'share_link_made':
       return { icon: 'share', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
     case 'share_link_revoked':

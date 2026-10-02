@@ -69,6 +69,13 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'agent_update',
     'agent_updated',
     'agent_update_failed',
+    'share_link_made',
+    'share_link_revoked',
+    'file_downloaded',
+    'file_uploaded',
+    'folder_made',
+    'file_renamed',
+    'file_deleted',
   ],
   'people': <String>[
     'setup',

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Files in the browser:** a computer's page can browse its folders, download, upload (up to 100 MB), make folders, rename and delete without a screen session, for computers that let people in right away and people with the files right. Everything is in Activity.
 - **Windows service tray icon:** the service now has a tray icon for whoever signs in (who's connected, notices as notifications, a way to the settings page); installed to start at sign-in.
 - **Share links:** make a link to watch one computer for 15 minutes to 7 days (and optionally a number of opens), for someone with no account: watch only, asked at the computer first unless you turn that off, ending when the link does. On a computer's page and in the app; recorded in Activity.
 - **Linux service on Wayland (first stage, not yet tried on a real greeter):** the system service now reads Wayland sign-in screens, lock screens and sessions from the kernel's display framebuffers (DRM/KMS, through the GPU's video processor) with input through uinput. `sudo tool/drm_test.sh info|grab|serve` tries it; `periscope-agent drm-info` lists what each display scans out.

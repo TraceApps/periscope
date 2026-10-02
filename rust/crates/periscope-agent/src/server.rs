@@ -181,6 +181,22 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left }).to_string()))?;
         }
         told_diagnostics = Some(left);
+        // Files the server asked for (its web file browser): what the worker
+        // has ready goes up, and while one is under way the loop turns quickly.
+        let browsing = files_active();
+        if browsing {
+            read_timeout(&mut ws, Duration::from_millis(15));
+            while let Some(out) = FILES.get().and_then(|f| f.lock().unwrap().next()) {
+                use base64::Engine as _;
+                let msg = match out {
+                    crate::files::Out::Text(t) => json!({ "type": "files_out", "msg": serde_json::from_str::<serde_json::Value>(&t).unwrap_or_default() }),
+                    crate::files::Out::Binary(b) => json!({ "type": "files_out", "bin": base64::engine::general_purpose::STANDARD.encode(b) }),
+                };
+                ws.send(Message::text(msg.to_string()))?;
+            }
+        } else {
+            read_timeout(&mut ws, Duration::from_secs(1));
+        }
         match ws.read() {
             Ok(Message::Close(_)) => return Ok(()),
             Ok(Message::Text(text)) => {
@@ -194,6 +210,23 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             Err(err) => return Err(err.into()),
         }
     }
+}
+
+/// The file worker behind the server's web file browser, made when first asked.
+static FILES: std::sync::OnceLock<Mutex<crate::files::Files>> = std::sync::OnceLock::new();
+
+/// When a file request last came, in seconds since the epoch.
+static FILES_LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Whether a file request came lately (the loop then turns quickly, so a
+/// file moves as fast as the connection allows).
+fn files_active() -> bool {
+    let last = FILES_LAST.load(std::sync::atomic::Ordering::Relaxed);
+    last != 0 && crate::access::now().saturating_sub(last) < 90
+}
+
+fn files() -> &'static Mutex<crate::files::Files> {
+    FILES.get_or_init(|| Mutex::new(crate::files::Files::start(None)))
 }
 
 /// What the server asks, and the answer to send back.
@@ -245,6 +278,21 @@ fn handle(
             let path = m["path"].as_str()?;
             let url = format!("{}{path}", e.url);
             crate::update::start(url, m["sha256"].as_str()?.to_owned(), status.clone());
+            None
+        }
+        // The server's web file browser: a request for the file worker (the
+        // protocol of files.rs), and file bytes for a write.
+        "files" if !help => {
+            FILES_LAST.store(crate::access::now(), std::sync::atomic::Ordering::Relaxed);
+            files().lock().unwrap().text(&m["req"].to_string());
+            None
+        }
+        "files_bin" if !help => {
+            use base64::Engine as _;
+            FILES_LAST.store(crate::access::now(), std::sync::atomic::Ordering::Relaxed);
+            if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(m["b64"].as_str()?) {
+                files().lock().unwrap().binary(&bytes);
+            }
             None
         }
         // End whoever is connected (the Sessions page on the server).

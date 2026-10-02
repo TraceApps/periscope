@@ -9,6 +9,7 @@
   import Icon from '../lib/Icon.svelte';
   import { updateStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
+  import FileBrowser from '../lib/FileBrowser.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
@@ -256,6 +257,7 @@
   </div>
 
   <div class="cards">
+    {#if d.online && d.access === 'unattended' && !d.temporary}<FileBrowser id={d.id} name={d.name} />{/if}
     {#if d.picture}
       <section class="card picture">
         <h2>Latest Picture</h2>

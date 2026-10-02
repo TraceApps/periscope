@@ -36,6 +36,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tiny_http = "0.12"
 futures-util = { version = "0.3", default-features = false }
+base64 = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.13", default-features = false, features = ["tokio", "screencast", "remote_desktop"] }

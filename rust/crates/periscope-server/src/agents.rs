@@ -272,6 +272,7 @@ fn handle(app: &App, id: i64, text: &str) {
                 .unwrap()
                 .execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id]);
         }
+        Some("files_out") => crate::browse::route(app, &message),
         Some("logs") => {
             let Some(id) = message["id"].as_u64() else { return };
             let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };

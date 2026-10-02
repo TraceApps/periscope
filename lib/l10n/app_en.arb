@@ -2632,5 +2632,15 @@
   "evShareLinkMade": "{who} made a link to watch {pc}",
   "@evShareLinkMade": { "placeholders": { "who": { "type": "String" }, "pc": { "type": "String" } } },
   "evShareLinkOff": "{who} turned off a link to {pc}",
-  "@evShareLinkOff": { "placeholders": { "who": { "type": "String" }, "pc": { "type": "String" } } }
+  "@evShareLinkOff": { "placeholders": { "who": { "type": "String" }, "pc": { "type": "String" } } },
+  "evFileDownloaded": "{who} downloaded {path} from {pc}",
+  "@evFileDownloaded": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } },
+  "evFileUploaded": "{who} sent a file to {path} on {pc}",
+  "@evFileUploaded": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } },
+  "evFolderMade": "{who} made the folder {path} on {pc}",
+  "@evFolderMade": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } },
+  "evFileRenamed": "{who} renamed {from} to {to} on {pc}",
+  "@evFileRenamed": { "placeholders": { "who": { "type": "String" }, "from": { "type": "String" }, "to": { "type": "String" }, "pc": { "type": "String" } } },
+  "evFileDeleted": "{who} deleted {path} on {pc}",
+  "@evFileDeleted": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } }
 }

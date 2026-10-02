@@ -10575,6 +10575,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off a link to {pc}'**
   String evShareLinkOff(String who, String pc);
+
+  /// No description provided for @evFileDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} downloaded {path} from {pc}'**
+  String evFileDownloaded(String who, String path, String pc);
+
+  /// No description provided for @evFileUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} sent a file to {path} on {pc}'**
+  String evFileUploaded(String who, String path, String pc);
+
+  /// No description provided for @evFolderMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made the folder {path} on {pc}'**
+  String evFolderMade(String who, String path, String pc);
+
+  /// No description provided for @evFileRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} renamed {from} to {to} on {pc}'**
+  String evFileRenamed(String who, String from, String to, String pc);
+
+  /// No description provided for @evFileDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted {path} on {pc}'**
+  String evFileDeleted(String who, String path, String pc);
 }
 
 class _AppLocalizationsDelegate

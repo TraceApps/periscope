@@ -6354,4 +6354,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String evShareLinkOff(String who, String pc) {
     return '$who turned off a link to $pc';
   }
+
+  @override
+  String evFileDownloaded(String who, String path, String pc) {
+    return '$who downloaded $path from $pc';
+  }
+
+  @override
+  String evFileUploaded(String who, String path, String pc) {
+    return '$who sent a file to $path on $pc';
+  }
+
+  @override
+  String evFolderMade(String who, String path, String pc) {
+    return '$who made the folder $path on $pc';
+  }
+
+  @override
+  String evFileRenamed(String who, String from, String to, String pc) {
+    return '$who renamed $from to $to on $pc';
+  }
+
+  @override
+  String evFileDeleted(String who, String path, String pc) {
+    return '$who deleted $path on $pc';
+  }
 }

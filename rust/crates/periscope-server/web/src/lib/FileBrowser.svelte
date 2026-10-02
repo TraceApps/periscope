@@ -1,0 +1,211 @@
+<!-- A computer's files, with no screen session: list, download, upload, new
+     folder, rename and delete, through the server and the computer's agent.
+     Only for a computer that lets people in right away. -->
+<script>
+  import { api } from './api.js';
+  import { ago } from './time.js';
+
+  let { id, name } = $props();
+  let open = $state(false);
+  let path = $state('');
+  let entries = $state([]);
+  let error = $state('');
+  let busy = $state(false);
+  let progress = $state(null);
+  let renaming = $state(null);
+  let newName = $state('');
+  let confirming = $state(null);
+  let fileInput = $state(null);
+
+  const windows = $derived(/^[A-Za-z]:|\\/.test(path));
+  const sep = $derived(windows ? '\\' : '/');
+  const join = (dir, leaf) => (dir.endsWith(sep) ? dir + leaf : dir + sep + leaf);
+  const parent = $derived.by(() => {
+    const trimmed = path.length > 1 ? path.replace(/[\\/]+$/, '') : path;
+    const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+    if (cut < 0) return null;
+    if (cut === 0) return trimmed.length > 1 ? '/' : null;
+    if (windows && cut === 2 && trimmed[1] === ':') return trimmed.slice(0, 3);
+    return trimmed.slice(0, cut);
+  });
+  const crumbs = $derived.by(() => {
+    const parts = path.split(/[\\/]+/).filter(Boolean);
+    const out = [];
+    let acc = windows ? '' : '/';
+    for (const [i, p] of parts.entries()) {
+      acc = i === 0 && windows ? `${p}\\` : join(acc, p);
+      out.push({ label: p, to: acc });
+    }
+    return out;
+  });
+
+  async function load(to) {
+    busy = true;
+    error = '';
+    try {
+      const r = await api('GET', `/devices/${id}/browse${to ? `?path=${encodeURIComponent(to)}` : ''}`);
+      path = r.path;
+      entries = r.entries;
+    } catch (e) {
+      error = e.message;
+    }
+    busy = false;
+  }
+
+  function start() {
+    open = true;
+    load('');
+  }
+
+  const size = (n) => {
+    if (n == null) return '';
+    if (n < 1e3) return `${n} B`;
+    if (n < 1e6) return `${Math.round(n / 1e3)} KB`;
+    if (n < 1e9) return `${(n / 1e6).toFixed(1)} MB`;
+    return `${(n / 1e9).toFixed(2)} GB`;
+  };
+
+  // The name of a new folder is asked in a row of its own.
+  let making = $state(false);
+  let madeName = $state('');
+  async function makeFolder(e) {
+    e.preventDefault();
+    const leaf = madeName.trim();
+    if (!leaf) return;
+    await change({ op: 'mkdir', path: join(path, leaf) });
+    making = false;
+    madeName = '';
+  }
+
+  async function change(body) {
+    busy = true;
+    error = '';
+    try {
+      await api('POST', `/devices/${id}/browse/op`, body);
+      await load(path);
+    } catch (e) {
+      error = e.message;
+      busy = false;
+    }
+  }
+
+  async function rename(e) {
+    e.preventDefault();
+    const leaf = newName.trim();
+    if (!leaf || leaf === renaming.name) {
+      renaming = null;
+      return;
+    }
+    await change({ op: 'rename', from: join(path, renaming.name), to: join(path, leaf) });
+    renaming = null;
+  }
+
+  async function remove(entry) {
+    confirming = null;
+    await change({ op: 'delete', path: join(path, entry.name) });
+  }
+
+  function upload(files) {
+    for (const file of files) {
+      progress = { name: file.name, done: 0, total: file.size };
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', `/api/devices/${id}/browse/upload?path=${encodeURIComponent(join(path, file.name))}`);
+      xhr.upload.onprogress = (e) => { progress = { ...progress, done: e.loaded }; };
+      xhr.onload = async () => {
+        progress = null;
+        if (xhr.status !== 200) {
+          try { error = JSON.parse(xhr.responseText).error; } catch { error = `The upload failed (${xhr.status}).`; }
+        }
+        await load(path);
+      };
+      xhr.onerror = () => { progress = null; error = 'The upload broke off.'; };
+      xhr.send(file);
+      break;
+    }
+  }
+</script>
+
+<section class="card" aria-labelledby="files-title">
+  <h2 id="files-title">Files</h2>
+  {#if !open}
+    <p class="muted small">Browse, download and send files on {name} without opening its screen.</p>
+    <div><button class="button small" type="button" onclick={start}>Browse Files</button></div>
+  {:else}
+    <nav class="crumbs" aria-label="Folder">
+      <button type="button" class="link" onclick={() => load('')}>Home</button>
+      {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
+    </nav>
+    <div class="bar">
+      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}>Up</button>{/if}
+      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}>New Folder</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}>Upload</button>
+      <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
+    </div>
+    {#if making}
+      <form class="inline" onsubmit={makeFolder}>
+        <input aria-label="Folder name" placeholder="Folder name" bind:value={madeName} maxlength="200" required>
+        <button class="button primary small">Make</button>
+      </form>
+    {/if}
+    {#if progress}
+      <p class="small">Sending {progress.name}: {size(progress.done)} of {size(progress.total)}</p>
+      <div class="meter" aria-hidden="true"><span style="width: {progress.total ? (progress.done / progress.total) * 100 : 0}%"></span></div>
+    {/if}
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <ul class="list">
+      {#each entries as e (e.name)}
+        <li>
+          {#if renaming?.name === e.name}
+            <form class="inline grow" onsubmit={rename}>
+              <input aria-label="New name" bind:value={newName} maxlength="200" required>
+              <button class="button primary small">Rename</button>
+              <button class="button small" type="button" onclick={() => (renaming = null)}>Cancel</button>
+            </form>
+          {:else}
+            {#if e.dir}
+              <button type="button" class="name dir" onclick={() => load(join(path, e.name))}>{e.name}</button>
+            {:else}
+              <a class="name" href="/api/devices/{id}/browse/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}>{e.name}</a>
+            {/if}
+            <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
+            <span class="acts">
+              {#if confirming === e.name}
+                <button class="button small danger" type="button" onclick={() => remove(e)}>Delete</button>
+                <button class="button small" type="button" onclick={() => (confirming = null)}>Keep</button>
+              {:else}
+                <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}>Rename</button>
+                <button class="button small" type="button" onclick={() => (confirming = e.name)}>Delete</button>
+              {/if}
+            </span>
+          {/if}
+        </li>
+      {:else}
+        <li class="muted">{busy ? 'Loading…' : 'This folder is empty.'}</li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+<style>
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); min-width: 0; }
+  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--text-3); }
+  .link { background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .inline.grow { flex: 1; min-width: 0; }
+  .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; }
+  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); max-height: 460px; overflow: auto; }
+  .list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0; flex-wrap: wrap; }
+  .list li:last-child { border-bottom: 0; }
+  .name { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; font-size: 14px; text-align: left; }
+  a.name:hover, .dir:hover { color: var(--accent); }
+  .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
+  .dir::before { content: '▸ '; color: var(--text-3); }
+  .meta { white-space: nowrap; }
+  .acts { display: flex; gap: 6px; }
+  .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--accent); }
+  .small { font-size: 13px; }
+  .button.small { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+</style>
