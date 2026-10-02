@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -616,8 +617,8 @@ class SettingsStore extends ChangeNotifier {
   static const _changedKey = '_changed';
 
   /// The settings that follow a person between their devices: tastes and
-  /// behavior, not what depends on a device's screen, hardware, folders or
-  /// the account signed in here.
+  /// behavior, not what depends on a device's screen, input, hardware,
+  /// folders or the account signed in here (a font size, the touch aids).
   static const Set<String> synced = <String>{
     'themeMode',
     'accent',
@@ -639,13 +640,9 @@ class SettingsStore extends ChangeNotifier {
     'scaling',
     'quality',
     'showStats',
-    'magnifier',
-    'naturalScroll',
     'typeTextAsKeys',
     'showInputLog',
-    'showKeyBar',
     'terminalTheme',
-    'terminalFontSize',
   };
 
   /// The settings a backup carries.
@@ -653,6 +650,13 @@ class SettingsStore extends ChangeNotifier {
     for (final e in _values.entries)
       if (!_deviceOnly.contains(e.key) && e.key != _changedKey) e.key: e.value,
   };
+
+  /// The [synced] settings' values alone: what a change here shows in,
+  /// without the times a sync keeps up to date by itself.
+  String syncedValues() => jsonEncode(<String, Object?>{
+    for (final k in synced)
+      if (_values.containsKey(k)) k: _values[k],
+  });
 
   /// What a sync carries: the [synced] settings that were ever chosen, with
   /// when, under `_changed`.

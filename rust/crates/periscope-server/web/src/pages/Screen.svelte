@@ -147,6 +147,9 @@
     const now = audio.currentTime;
     // Behind (a pause, a slow link): start again with a short cushion.
     if (playAt < now + 0.02) playAt = now + 0.12;
+    // Far ahead (a stall, a throttled tab, then a burst): drop the late sound
+    // rather than play it seconds after the picture.
+    if (playAt > now + 0.6) return;
     src.start(playAt);
     playAt += block.duration;
   }

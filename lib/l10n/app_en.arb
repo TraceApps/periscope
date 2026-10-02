@@ -2668,7 +2668,7 @@
   "syncKeepServer": "Use the Server's",
   "syncKeepBoth": "Keep Both",
   "syncAppSettings": "Sync App Settings",
-  "syncAppSettingsBody": "Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.",
+  "syncAppSettingsBody": "Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.",
   "hostsGroupShare": "Share Folder",
   "shareFolderTitle": "Share {name}",
   "@shareFolderTitle": {"placeholders": {"name": {"type": "String"}}},

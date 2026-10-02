@@ -38,6 +38,11 @@
 
 ### Fixed
 
+- **Hosts shown in the web console no longer vanish from the app:** a host with a very long name or folder, or one an older server won't keep, is cut or left alone instead of being read as deleted on the next sync, and folders aren't cleared by a server from before folders.
+- **A shared folder's sharing ends with the folder:** moving or deleting the last host in a shared folder forgets who it was shared with, so a new folder of the same name starts private.
+- **Session folders (RDP in the browser):** closed however the session ends, unfinished uploads no longer linger, and a session ends if the remote computer fills the folder past its limit.
+- **Computer pictures from the app** fit the server's size limit for tall or busy screens, and web sound that falls behind is dropped instead of playing late.
+- **Sync App Settings** leaves the terminal font size and touch aids on each device.
 - **Notices at the computer go away by themselves** (Linux): "Periscope Agent Is On" and the like were sent as critical notifications, which KDE keeps on screen until closed. They now show for about 10 seconds (a pairing code for a minute); only the question that needs an answer stays.
 - **Updating the Windows agent (per-user install) works:** the new build was refused as "already running" because the old one still held the lock, so it went back to the old build every time, and it opened a visible terminal window. The new build now waits for the old one to end and starts without a window, and "Updating…" goes back to the button if the agent never reports.
 - **A computer no longer stays "in use" after its viewer is gone:** when the screen had already been let go (or capture ended under a viewer), the agent kept reporting someone connected, which held an update back forever. Restart the agent once (or connect and leave) on a computer stuck like this.

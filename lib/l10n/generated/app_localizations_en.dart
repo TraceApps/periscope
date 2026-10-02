@@ -6462,7 +6462,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncAppSettingsBody =>
-      'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.';
+      'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.';
 
   @override
   String get hostsGroupShare => 'Share Folder';

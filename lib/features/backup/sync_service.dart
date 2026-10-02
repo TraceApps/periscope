@@ -90,7 +90,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     snippets.addListener(_changed);
     server.addListener(_serverChanged);
     settings.addListener(_settingsChanged);
-    _settingsSeen = jsonEncode(settings.syncExport());
+    _settingsSeen = settings.syncedValues();
     WidgetsBinding.instance.addObserver(this);
     _every = Timer.periodic(const Duration(minutes: 10), (_) => syncSoon());
     unawaited(loadConflicts());
@@ -135,7 +135,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     if (on && !_wasOn) syncSoon(after: Duration.zero);
     _wasOn = on;
     // A setting that syncs was changed here (not by a pass applying one).
-    final now = jsonEncode(settings.syncExport());
+    final now = settings.syncedValues();
     final before = _settingsSeen;
     _settingsSeen = now;
     if (before != null && before != now && !_applying && on) syncSoon();

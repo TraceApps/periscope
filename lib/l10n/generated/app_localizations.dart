@@ -10729,7 +10729,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAppSettingsBody.
   ///
   /// In en, this message translates to:
-  /// **'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.'**
+  /// **'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.'**
   String get syncAppSettingsBody;
 
   /// No description provided for @hostsGroupShare.
