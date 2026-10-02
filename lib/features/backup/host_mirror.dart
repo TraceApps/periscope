@@ -35,14 +35,25 @@ class MirrorHost {
       h.protocol == Protocol.vnc ||
       h.protocol == Protocol.rdp;
 
+  /// Cut to what the server keeps (it refuses a host with more, and a host it
+  /// refused would read as deleted there): no control characters, a name up
+  /// to 60 characters, a user name up to 64.
+  static String _clip(String v, int max) {
+    final clean = v.replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), '');
+    // Code points, as the server counts them.
+    return clean.runes.length <= max
+        ? clean
+        : String.fromCharCodes(clean.runes.take(max));
+  }
+
   factory MirrorHost.of(Host h) => MirrorHost(
     id: h.id,
-    label: h.label,
+    label: _clip(h.label, 60),
     protocol: h.protocol.name,
     address: h.address,
     port: h.port,
-    username: h.username ?? '',
-    group: h.group ?? '',
+    username: _clip(h.username ?? '', 64),
+    group: _clip(h.group ?? '', 60),
   );
 
   factory MirrorHost.fromJson(Map<String, Object?> j) => MirrorHost(
@@ -65,6 +76,16 @@ class MirrorHost {
     'group': group,
   };
 
+  MirrorHost inFolder(String folder) => MirrorHost(
+    id: id,
+    label: label,
+    protocol: protocol,
+    address: address,
+    port: port,
+    username: username,
+    group: folder,
+  );
+
   bool sameAs(MirrorHost o) =>
       label == o.label &&
       protocol == o.protocol &&
@@ -73,6 +94,11 @@ class MirrorHost {
       username == o.username &&
       group == o.group;
 }
+
+/// Whether the server's [hosts] come from before folders existed: some, none
+/// with a `group` (a newer server always sends one, even empty).
+bool noFolderServer(List<Object?> hosts) =>
+    hosts.isNotEmpty && hosts.every((h) => h is Map && !h.containsKey('group'));
 
 /// Keeps this device's SSH, VNC and RDP hosts and the ones saved in the
 /// server's web console the same list, by what changed since they were last
@@ -91,7 +117,18 @@ Future<void> mirrorHosts({
         ),
   };
   final remoteAnswer = await server.api('GET', '/hosts/mirror') as Map;
-  final remote = read(remoteAnswer['hosts']);
+  var remote = read(remoteAnswer['hosts']);
+  if (noFolderServer(remoteAnswer['hosts'] as List? ?? const <Object?>[])) {
+    // A server from before folders says nothing of them: they stay as they
+    // are here, not cleared on every host.
+    final here = <String, String>{
+      for (final h in hosts.hosts) h.id: h.group ?? '',
+    };
+    remote = <String, MirrorHost>{
+      for (final e in remote.entries)
+        e.key: e.value.inFolder(here[e.key] ?? ''),
+    };
+  }
   var base = <String, MirrorHost>{};
   if (baseFile.existsSync()) {
     try {
@@ -156,17 +193,31 @@ Future<void> mirrorHosts({
     for (final id in remote.keys)
       if (!merged.containsKey(id)) id,
   ];
+  // What the two sides agree on is what the server holds after this, not
+  // what was asked of it: a host it refused, or a field it doesn't keep
+  // (an older server has no folders), must not read as deleted or cleared
+  // there the next time.
+  var agreed = merged;
   if (up.isNotEmpty || gone.isNotEmpty) {
-    await server.api(
+    final answer = await server.api(
       'PUT',
       '/hosts/mirror',
       body: <String, Object?>{
         'hosts': <Object?>[for (final h in up) h.toJson()],
         'deleted': gone,
       },
-    );
+    ) as Map?;
+    final held = read(answer?['hosts']);
+    if (answer?['hosts'] is List) {
+      agreed = noFolderServer(answer!['hosts'] as List)
+          ? <String, MirrorHost>{
+              for (final e in held.entries)
+                e.key: e.value.inFolder(merged[e.key]?.group ?? ''),
+            }
+          : held;
+    }
   }
   await baseFile.writeAsString(
-    jsonEncode(<Object?>[for (final h in merged.values) h.toJson()]),
+    jsonEncode(<Object?>[for (final h in agreed.values) h.toJson()]),
   );
 }

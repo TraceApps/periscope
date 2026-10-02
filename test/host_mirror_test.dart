@@ -16,6 +16,12 @@ import 'package:periscope/features/vault/vault.dart';
 class _Web {
   final Map<String, Map<String, Object?>> hosts = {};
 
+  /// Hosts it refuses to keep, as the real one does for a bad address.
+  bool Function(Map<String, Object?>) refuses = (_) => false;
+
+  /// A server from before folders: it keeps and says nothing of them.
+  bool noFolders = false;
+
   http.Response answer(http.Request r) {
     if (r.url.path == '/api/me') {
       return http.Response(
@@ -27,20 +33,62 @@ class _Web {
       return http.Response(jsonEncode({'devices': []}), 200);
     }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'GET') {
-      return http.Response(jsonEncode({'hosts': hosts.values.toList()}), 200);
+      return http.Response(jsonEncode({'hosts': _out()}), 200);
     }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'PUT') {
       final body = jsonDecode(r.body) as Map;
       for (final h in body['hosts'] as List) {
-        hosts[(h as Map)['client_id'] as String] = h.cast<String, Object?>();
+        final host = (h as Map).cast<String, Object?>();
+        if (refuses(host)) continue;
+        hosts[host['client_id'] as String] = host;
       }
       for (final id in body['deleted'] as List) {
         hosts.remove(id);
       }
-      return http.Response(jsonEncode({'hosts': hosts.values.toList()}), 200);
+      return http.Response(jsonEncode({'hosts': _out()}), 200);
     }
     return http.Response('{}', 404);
   }
+
+  List<Map<String, Object?>> _out() => [
+    for (final h in hosts.values)
+      if (noFolders) {...h}..remove('group') else h,
+  ];
+}
+
+/// The app side of a mirror, over [web].
+class _App {
+  _App(this.web, this.dir);
+  final _Web web;
+  final Directory dir;
+  late final SettingsStore settings;
+  late final PeriscopeServer server;
+  late final HostStore hosts;
+  late final File base = File('${dir.path}/mirror_base.json');
+
+  Future<void> start() async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'app.server.token': 't',
+    });
+    settings = SettingsStore(directoryOverride: dir);
+    await settings.load();
+    await settings.setServerAccount(
+      url: 'https://s.example.com',
+      username: 'jay',
+      name: 'Jay',
+    );
+    server = PeriscopeServer(
+      settings: settings,
+      vault: Vault(),
+      client: MockClient((r) async => web.answer(r)),
+    );
+    await server.load();
+    hosts = HostStore(directoryOverride: dir);
+    await hosts.load();
+  }
+
+  Future<void> run() =>
+      mirrorHosts(server: server, hosts: hosts, baseFile: base);
 }
 
 void main() {
@@ -137,5 +185,64 @@ void main() {
     await quiet.load();
     await mirrorHosts(server: quiet, hosts: hosts, baseFile: base);
     expect(puts, 0);
+  });
+
+  test(
+    'a host the server refuses stays here, and is not read as deleted',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final web = _Web()..refuses = (h) => '${h['address']}'.contains(' ');
+      final app = _App(web, dir);
+      await app.start();
+      await app.hosts.add(
+        label: 'Odd',
+        address: 'not a host',
+        protocol: Protocol.ssh,
+      );
+      for (var i = 0; i < 3; i++) {
+        await app.run();
+      }
+      expect(web.hosts, isEmpty);
+      expect(app.hosts.hosts.map((h) => h.label), ['Odd']);
+    },
+  );
+
+  test('a long folder or name is cut to what the server keeps', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h0 = await app.hosts.add(
+      label: 'L' * 70,
+      address: '10.0.0.5',
+      protocol: Protocol.ssh,
+    );
+    await app.hosts.update(h0.copyWith(group: 'G' * 70));
+    for (var i = 0; i < 3; i++) {
+      await app.run();
+    }
+    final h = h0;
+    expect((web.hosts[h.id]!['group'] as String).length, 60);
+    expect(app.hosts.hosts.single.label.length, 70);
+  });
+
+  test('a server from before folders does not clear them', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web()..noFolders = true;
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Home',
+      address: '10.0.0.5',
+      protocol: Protocol.ssh,
+    );
+    await app.hosts.update(h.copyWith(group: 'Lab'));
+    for (var i = 0; i < 3; i++) {
+      await app.run();
+    }
+    expect(app.hosts.hosts.firstWhere((x) => x.id == h.id).group, 'Lab');
   });
 }
