@@ -38,6 +38,36 @@ pub struct Settings {
 
 type Response = tiny_http::Response<std::io::Cursor<Vec<u8>>>;
 
+/// A notice for the tray client of the signed-in person: the service can't
+/// show one in a person's session itself, so the client asks for them.
+#[derive(Debug, Clone)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct Notice {
+    pub title: String,
+    pub body: String,
+    pub open: Option<String>,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+static NOTICES: Mutex<std::collections::VecDeque<Notice>> = Mutex::new(std::collections::VecDeque::new());
+static CLIENT_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Queues [notice] for the tray client, when one has asked lately; false
+/// when none is there (the caller shows it another way).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn queue_notice(notice: Notice) -> bool {
+    let seen = CLIENT_SEEN.load(std::sync::atomic::Ordering::Relaxed);
+    if seen == 0 || now().saturating_sub(seen) > 6 {
+        return false;
+    }
+    let mut q = NOTICES.lock().unwrap();
+    if q.len() >= 20 {
+        q.pop_front();
+    }
+    q.push_back(notice);
+    true
+}
+
 impl Settings {
     pub fn new(port: u16, about: About, fingerprint: String, chat: crate::chat::Chat) -> Self {
         let mut bytes = [0u8; 24];
@@ -64,6 +94,25 @@ impl Settings {
         }
         if !self.local(req) {
             return Some(text(403, "Only on this computer."));
+        }
+        // Who's connected and what to tell whoever sits here: for the tray
+        // client, which any person on this computer may run. Nothing in it
+        // changes anything.
+        if url == "/api/status" {
+            CLIENT_SEEN.store(now(), std::sync::atomic::Ordering::Relaxed);
+            let status = self.status.lock().unwrap().clone();
+            let notes: Vec<_> = NOTICES
+                .lock()
+                .unwrap()
+                .drain(..)
+                .map(|n| json!({ "title": n.title, "body": n.body, "open": n.open }))
+                .collect();
+            let body = json!({ "viewer": status.viewer, "screen": status.screen, "version": env!("CARGO_PKG_VERSION"), "notes": notes });
+            return Some(
+                tiny_http::Response::from_data(body.to_string().into_bytes())
+                    .with_header(header("Content-Type", "application/json"))
+                    .with_header(header("Cache-Control", "no-store")),
+            );
         }
         // The service's settings change who may take over this computer, so
         // only an administrator on it may open them.

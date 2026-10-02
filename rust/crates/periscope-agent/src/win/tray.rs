@@ -60,6 +60,62 @@ struct Shared {
 
 static TRAY: OnceLock<Shared> = OnceLock::new();
 
+/// This tray is the service's client (no agent of its own in this process):
+/// no one-time code or uninstall here, and Quit only closes the icon.
+static CLIENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The tray of the signed-in person for a Periscope Agent running as a
+/// service (`periscope-agent tray`, started at sign-in): the icon follows who is
+/// connected, notices appear as its notifications, Settings opens the
+/// service's page (administrators only, as always). Runs until Quit.
+pub fn run_client(port: u16) -> windows::core::Result<()> {
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::System::Threading::CreateMutexW;
+    // One per person.
+    // SAFETY: a named mutex held for this process's life.
+    unsafe {
+        let name = wide("Local\\PeriscopeAgentTray");
+        let _held = CreateMutexW(None, true, PCWSTR(name.as_ptr()))?;
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return Ok(());
+        }
+    }
+    CLIENT.store(true, std::sync::atomic::Ordering::Relaxed);
+    let status = Arc::new(Mutex::new(Status::default()));
+    start(status.clone(), format!("http://127.0.0.1:{port}/settings"), None);
+    let url = format!("http://127.0.0.1:{port}/api/status");
+    let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(3))).build().new_agent();
+    let mut said = false;
+    loop {
+        match agent.get(&url).header("Host", &format!("127.0.0.1:{port}")).call() {
+            Ok(mut r) => {
+                said = false;
+                if let Ok(body) = r.body_mut().read_json::<serde_json::Value>() {
+                    *status.lock().unwrap() = Status {
+                        viewer: body["viewer"].as_str().map(str::to_owned),
+                        screen: body["screen"].as_bool().unwrap_or(false),
+                    };
+                    for n in body["notes"].as_array().into_iter().flatten() {
+                        notify(
+                            n["title"].as_str().unwrap_or("Periscope Agent"),
+                            n["body"].as_str().unwrap_or(""),
+                            n["open"].as_str().map(str::to_owned),
+                        );
+                    }
+                }
+            }
+            Err(_) => {
+                if !said {
+                    eprintln!("the service isn't answering on port {port}");
+                    said = true;
+                }
+                *status.lock().unwrap() = Status::default();
+            }
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+}
+
 /// Opens [url] in the browser of whoever is at the computer.
 pub(crate) fn open(url: &str) {
     crate::os::open_url(url);
@@ -256,8 +312,10 @@ fn menu(hwnd: HWND) {
             item(MF_STRING, ID_CHAT, "Chat…");
         }
         item(MF_STRING, ID_SETTINGS, "Settings…");
-        item(MF_STRING, ID_CODE, "One-Time Code…");
-        item(MF_STRING, ID_UNINSTALL, "Uninstall…");
+        if !CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
+            item(MF_STRING, ID_CODE, "One-Time Code…");
+            item(MF_STRING, ID_UNINSTALL, "Uninstall…");
+        }
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null());
         item(MF_STRING, ID_QUIT, "Quit");
         let mut at = POINT::default();
@@ -293,6 +351,10 @@ fn command(id: usize) {
             }
         }
         ID_QUIT => {
+            if CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
+                remove();
+                std::process::exit(0)
+            }
             if let Some(a) = &tray.approvals {
                 a.tell(
                     "Periscope Agent Is Off".into(),

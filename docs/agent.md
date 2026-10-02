@@ -52,6 +52,10 @@ in and out. What it does and doesn't do as SYSTEM:
   command-line settings (`periscope-agent password`, `code`, `devices`,
   `join`) act on the service's settings when it's installed, and need an
   administrator's prompt.
+- **A tray icon** for whoever signs in (the installer sets it to start at
+  sign-in, `periscope-agent tray`): it shows who's connected, the agent's
+  notices appear as its notifications, and **Settings** opens the service's
+  page (administrators only). Without it, notices are message boxes.
 - The service replaces a per-user install of the same computer: installing
   it stops that copy and its start at sign-in.
 - Remove it with `periscope-agent uninstall-service` (`--forget` to drop its

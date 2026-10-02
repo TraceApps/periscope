@@ -339,6 +339,31 @@ fn spawn_serving(exe: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// Sets the Run value to [exe] with `serve`, or removes it (None).
+/// The tray client's start for everyone who signs in (the machine-wide
+/// startup list): `periscope-agent tray`; None takes it out. Needs an
+/// administrator, as the service's install has.
+pub(super) fn set_tray_run(exe: Option<&std::path::Path>) -> Result<()> {
+    const NAME: &str = "PeriscopeAgentTray";
+    // SAFETY: the key is opened and closed here; the value's bytes outlive the call.
+    unsafe {
+        let mut key = HKEY::default();
+        let path = wide(RUN_KEY);
+        RegOpenKeyExW(windows::Win32::System::Registry::HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), None, KEY_SET_VALUE, &mut key)
+            .ok()
+            .context("couldn't open the machine's startup list")?;
+        let result = match exe {
+            Some(exe) => set_string(key, NAME, &format!("\"{}\" tray", exe.display())),
+            None => {
+                let name = wide(NAME);
+                let _ = RegDeleteValueW(key, PCWSTR(name.as_ptr()));
+                Ok(())
+            }
+        };
+        let _ = RegCloseKey(key);
+        result
+    }
+}
+
 fn set_run(exe: Option<&std::path::Path>) -> Result<()> {
     let name = wide(RUN_NAME);
     // SAFETY: the key is opened and closed here; the value's bytes outlive

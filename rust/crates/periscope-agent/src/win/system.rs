@@ -163,6 +163,10 @@ pub fn install(join: Option<&str>) -> Result<()> {
     std::thread::sleep(Duration::from_millis(600));
     create_or_update(&exe)?;
     start_service()?;
+    // The tray icon for whoever signs in (it follows the service).
+    if let Err(e) = super::service::set_tray_run(Some(&exe)) {
+        eprintln!("the tray icon won't start at sign-in: {e:#}");
+    }
     println!(
         "Periscope Agent runs as a service now: it starts with the computer.\n\
          Its data: {}\nIts log: {}",
@@ -318,6 +322,7 @@ pub fn uninstall(forget: bool) -> Result<()> {
             unsafe { DeleteService(h) }.context("couldn't delete the service")
         })?;
     }
+    let _ = super::service::set_tray_run(None);
     // Its program: this process may be running from there, so a leftover
     // is cleared when the next one starts. Best effort.
     let dir = paths::system_dir();

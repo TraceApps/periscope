@@ -49,7 +49,11 @@ impl Approvals {
                         });
                     }
                     Question::Tell { title, body, open } => {
-                        if !super::tray::notify(&title, &body, open) {
+                        // The tray icon's, or the tray client's (the service has
+                        // none of its own), or a box that needn't be answered.
+                        if !super::tray::notify(&title, &body, open.clone())
+                            && !crate::settings::queue_notice(crate::settings::Notice { title: title.clone(), body: body.clone(), open })
+                        {
                             std::thread::spawn(move || {
                                 message(&title, &body, MB_OK | MB_ICONINFORMATION, WAIT, false);
                             });

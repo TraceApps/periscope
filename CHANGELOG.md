@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Windows service tray icon:** the service now has a tray icon for whoever signs in (who's connected, notices as notifications, a way to the settings page); installed to start at sign-in.
 - **Share links:** make a link to watch one computer for 15 minutes to 7 days (and optionally a number of opens), for someone with no account: watch only, asked at the computer first unless you turn that off, ending when the link does. On a computer's page and in the app; recorded in Activity.
 - **Linux service on Wayland (first stage, not yet tried on a real greeter):** the system service now reads Wayland sign-in screens, lock screens and sessions from the kernel's display framebuffers (DRM/KMS, through the GPU's video processor) with input through uinput. `sudo tool/drm_test.sh info|grab|serve` tries it; `periscope-agent drm-info` lists what each display scans out.
 - **Linux service for the whole computer (first stage):** `sudo periscope-agent install-service` runs the agent as root from systemd, so a computer is reachable at an X11 sign-in screen (LightDM, SDDM's default, GDM on Xorg) and in any X11 session, with the screen, pointer, mouse and keyboard. Files are handled as the person signed in, the settings page is for administrators, and the program and data are root's. Wayland greeters and sessions come next.

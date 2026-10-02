@@ -307,6 +307,12 @@ fn main() -> Result<()> {
         // .ppm picture (as root).
         #[cfg(target_os = "linux")]
         Some("drm-grab") => capture::drm::grab_one(args.get(2).map(String::as_str).unwrap_or("screen.ppm"))?,
+        // Windows, for the service: the signed-in person's tray icon.
+        #[cfg(windows)]
+        Some("tray") => {
+            let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
+            win::tray::run_client(port)?;
+        }
         Some("dump") => {
             // A few seconds of the test pattern as an H.264 file, for
             // checking decoders against.
