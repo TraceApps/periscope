@@ -75,6 +75,7 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
+| `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Settings switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
 
 A provider set this way is written to the database on each start, shown
@@ -325,6 +326,19 @@ the window), the session ends and the computer leaves the list. Each code
 works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
+
+## Hosts and the web terminal
+
+Off by default. An admin turns it on under Settings > Security > **Web Terminal**
+(or `PERISCOPE_WEB_TERMINAL=on`); **Hosts** then appears for everyone. Each
+person saves machines there (name, address, port, user) and opens an **SSH
+terminal** to one in the browser. The server makes the SSH connection, so it
+reaches whatever the server can: turn it on only if everyone who signs in may
+do that. The password or private key is typed each time and goes to the server
+only to sign in; nothing is kept. The host's key is remembered the first time
+it's trusted (with its fingerprint shown), and a changed key is refused until
+the person trusts it again. Opening a terminal is recorded in Activity (the
+commands typed are not). RDP and VNC in the browser aren't built yet.
 
 ## Files in the browser
 

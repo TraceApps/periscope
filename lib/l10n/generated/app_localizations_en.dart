@@ -6379,4 +6379,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String evFileDeleted(String who, String path, String pc) {
     return '$who deleted $path on $pc';
   }
+
+  @override
+  String evTerminalOpened(String who, String host, String as, String address) {
+    return '$who opened a terminal to $host ($as@$address)';
+  }
+
+  @override
+  String evWebTerminalOn(String who) {
+    return '$who turned on the web terminal';
+  }
+
+  @override
+  String evWebTerminalOff(String who) {
+    return '$who turned off the web terminal';
+  }
 }

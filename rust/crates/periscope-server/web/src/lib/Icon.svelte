@@ -17,6 +17,8 @@
     <path d="M3 12h4l3-7 4 14 3-7h4" />
   {:else if name === 'settings'}
     <circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+  {:else if name === 'terminal'}
+    <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M13 15h4" />
   {:else if name === 'menu'}
     <path d="M4 6h16M4 12h16M4 18h16" />
   {:else if name === 'menu-open'}

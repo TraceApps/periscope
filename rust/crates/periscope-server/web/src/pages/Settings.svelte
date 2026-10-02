@@ -15,6 +15,7 @@
   let policy = $state('standard');
   let policySaved = $state('');
   let pictures = $state(true);
+  let terminal = $state(false);
 
   $effect(() => {
     api('GET', '/settings')
@@ -23,6 +24,7 @@
         name = s.name ?? '';
         policy = s.password_policy;
         pictures = s.computer_pictures !== false;
+        terminal = s.web_terminal === true;
       })
       .catch((e) => (error = e.message));
   });
@@ -65,6 +67,17 @@
     } catch (err) {
       error = err.message;
       pictures = info.computer_pictures !== false;
+    }
+  }
+
+  async function saveTerminal() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { web_terminal: terminal });
+      info.web_terminal = terminal;
+    } catch (err) {
+      error = err.message;
+      terminal = info.web_terminal === true;
     }
   }
 
@@ -120,6 +133,10 @@
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
         <span><b>Computer Pictures</b><span class="muted">Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
+        <span><b>Web Terminal</b><span class="muted">Lets people open an SSH terminal to saved hosts from the browser (Hosts). The server makes the connection, so it can reach whatever the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
       </label>
     </section>
 

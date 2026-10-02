@@ -37,6 +37,7 @@ mod db;
 mod deploy;
 mod devices;
 mod email;
+mod gateway;
 mod guard;
 mod oidc;
 mod people;
@@ -166,6 +167,9 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
+        .route("/hosts", get(gateway::list).post(gateway::add))
+        .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
+        .route("/hosts/{id}/terminal", get(gateway::terminal))
         .route("/devices/{id}/browse", get(browse::list))
         .route("/devices/{id}/browse/download", get(browse::download))
         .route("/devices/{id}/browse/upload", axum::routing::put(browse::upload).layer(axum::extract::DefaultBodyLimit::max(101_000_000)))

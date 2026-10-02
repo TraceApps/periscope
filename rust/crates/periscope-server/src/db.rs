@@ -190,6 +190,17 @@ const STEPS: &[&str] = &[
         uses_left INTEGER,
         ask INTEGER NOT NULL DEFAULT 1
     );",
+    // Machines people open a terminal to from the web (see gateway.rs).
+    "CREATE TABLE saved_hosts (
+        id INTEGER PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        address TEXT NOT NULL,
+        port INTEGER NOT NULL DEFAULT 22,
+        username TEXT NOT NULL DEFAULT '',
+        host_key TEXT,
+        created INTEGER NOT NULL
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

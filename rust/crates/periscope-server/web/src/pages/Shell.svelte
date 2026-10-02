@@ -14,6 +14,8 @@
   import Sessions from './Sessions.svelte';
   import Deploy from './Deploy.svelte';
   import Settings from './Settings.svelte';
+  import Hosts from './Hosts.svelte';
+  import Terminal from './Terminal.svelte';
   import { server } from '../lib/server.svelte.js';
   import Soon from './Soon.svelte';
 
@@ -22,12 +24,19 @@
   const pages = [
     { path: '/devices', label: 'Devices', icon: 'devices' },
     { path: '/sessions', label: 'Sessions', icon: 'sessions' },
+    { path: '/hosts', label: 'Hosts', icon: 'terminal', gateway: true },
     { path: '/people', label: 'People', icon: 'people', admin: true },
     { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
     { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
     { path: '/settings', label: 'Settings', icon: 'settings', admin: true },
   ];
-  const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
+  // Hosts (a terminal from the browser) when the server has it on, and always
+  // for an admin, who can turn it on.
+  let gateway = $state(false);
+  $effect(() => {
+    api('GET', '/hosts').then((r) => (gateway = r.enabled)).catch(() => {});
+  });
+  const shown = $derived(pages.filter((p) => (!p.admin || user.role === 'admin') && (!p.gateway || gateway || user.role === 'admin')));
 
   let path = $state(location.pathname);
 
@@ -52,8 +61,9 @@
   const account = { path: '/account', label: 'Account' };
   // A computer's own page is under Devices.
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
+  const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const current = $derived(
-    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : path)) ?? shown[0]),
+    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : terminalId ? '/hosts' : path)) ?? shown[0]),
   );
 
   function go(e, to) {
@@ -120,6 +130,10 @@
       {/key}
     {:else if current.path === '/devices'}
       <Devices {user} onOpen={(id) => go(null, `/devices/${id}`)} />
+    {:else if current.path === '/hosts' && terminalId}
+      <Terminal id={terminalId} onBack={() => go(null, '/hosts')} />
+    {:else if current.path === '/hosts'}
+      <Hosts {user} onOpen={(id) => go(null, `/hosts/${id}/terminal`)} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}

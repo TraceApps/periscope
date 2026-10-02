@@ -2642,5 +2642,11 @@
   "evFileRenamed": "{who} renamed {from} to {to} on {pc}",
   "@evFileRenamed": { "placeholders": { "who": { "type": "String" }, "from": { "type": "String" }, "to": { "type": "String" }, "pc": { "type": "String" } } },
   "evFileDeleted": "{who} deleted {path} on {pc}",
-  "@evFileDeleted": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } }
+  "@evFileDeleted": { "placeholders": { "who": { "type": "String" }, "path": { "type": "String" }, "pc": { "type": "String" } } },
+  "evTerminalOpened": "{who} opened a terminal to {host} ({as}@{address})",
+  "@evTerminalOpened": { "placeholders": { "who": { "type": "String" }, "host": { "type": "String" }, "as": { "type": "String" }, "address": { "type": "String" } } },
+  "evWebTerminalOn": "{who} turned on the web terminal",
+  "@evWebTerminalOn": { "placeholders": { "who": { "type": "String" } } },
+  "evWebTerminalOff": "{who} turned off the web terminal",
+  "@evWebTerminalOff": { "placeholders": { "who": { "type": "String" } } }
 }

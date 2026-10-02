@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Hosts and a web terminal** (off by default; an admin turns it on in Settings > Security or with `PERISCOPE_WEB_TERMINAL`): each person saves machines on the server and opens an SSH terminal to one from the browser, with the host's key confirmed the first time and refused if it changes. Passwords and keys are typed each time and never kept.
 - **Files in the browser:** a computer's page can browse its folders, download, upload (up to 100 MB), make folders, rename and delete without a screen session, for computers that let people in right away and people with the files right. Everything is in Activity.
 - **Windows service tray icon:** the service now has a tray icon for whoever signs in (who's connected, notices as notifications, a way to the settings page); installed to start at sign-in.
 - **Share links:** make a link to watch one computer for 15 minutes to 7 days (and optionally a number of opens), for someone with no account: watch only, asked at the computer first unless you turn that off, ending when the link does. On a computer's page and in the app; recorded in Activity.

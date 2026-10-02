@@ -10605,6 +10605,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} deleted {path} on {pc}'**
   String evFileDeleted(String who, String path, String pc);
+
+  /// No description provided for @evTerminalOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} opened a terminal to {host} ({as}@{address})'**
+  String evTerminalOpened(String who, String host, String as, String address);
+
+  /// No description provided for @evWebTerminalOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on the web terminal'**
+  String evWebTerminalOn(String who);
+
+  /// No description provided for @evWebTerminalOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off the web terminal'**
+  String evWebTerminalOff(String who);
 }
 
 class _AppLocalizationsDelegate

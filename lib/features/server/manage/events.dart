@@ -161,6 +161,15 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'terminal_opened':
+      return EventLine(
+        Icons.terminal_rounded,
+        l.evTerminalOpened(who, s('host'), s('as'), s('address')),
+      );
+    case 'web_terminal_on':
+      return EventLine(Icons.terminal_rounded, l.evWebTerminalOn(who));
+    case 'web_terminal_off':
+      return EventLine(Icons.terminal_rounded, l.evWebTerminalOff(who));
     case 'file_downloaded':
       return EventLine(
         Icons.download_rounded,

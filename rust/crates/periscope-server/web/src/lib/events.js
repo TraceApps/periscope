@@ -134,6 +134,12 @@ export function describe(e) {
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+    case 'terminal_opened':
+      return { icon: 'activity', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
+    case 'web_terminal_on':
+      return { icon: 'settings', text: `${who} turned on the web terminal` };
+    case 'web_terminal_off':
+      return { icon: 'settings', text: `${who} turned off the web terminal` };
     case 'file_downloaded':
       return { icon: 'deploy', text: `${who} downloaded ${d.path} from ${pc}` };
     case 'file_uploaded':

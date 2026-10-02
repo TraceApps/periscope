@@ -52,6 +52,8 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
         "name": name,
         "password_policy": if strong { "strong" } else { "standard" },
         "computer_pictures": pictures,
+        "web_terminal": crate::gateway::enabled(&app),
+        "web_terminal_locked": crate::gateway::env_choice().is_some(),
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -72,6 +74,7 @@ pub struct Change {
     name: Option<String>,
     password_policy: Option<String>,
     computer_pictures: Option<bool>,
+    web_terminal: Option<bool>,
 }
 
 pub async fn set(
@@ -112,6 +115,16 @@ pub async fn set(
             params![policy],
         )?;
         activity::record(&db, Actor::User(&user), "password_policy", None, json!({ "policy": policy, "from": policy_before }), &ip);
+    }
+    if let Some(on) = c.web_terminal {
+        if crate::gateway::env_choice().is_some() {
+            return Err(ApiError::new(StatusCode::CONFLICT, "PERISCOPE_WEB_TERMINAL sets this; change it there."));
+        }
+        db.execute(
+            "INSERT INTO settings (key, value) VALUES ('web_terminal', ?1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![if on { "on" } else { "off" }],
+        )?;
+        activity::record(&db, Actor::User(&user), if on { "web_terminal_on" } else { "web_terminal_off" }, None, json!({}), &ip);
     }
     if let Some(on) = c.computer_pictures {
         let before = crate::pictures::enabled(&db);
