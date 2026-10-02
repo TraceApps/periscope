@@ -1030,6 +1030,15 @@ fn stream(
             }
         };
         let mut gone = false;
+        // Nothing from it for a long while: it went without saying so, and
+        // the computer must not stay "in use" (and held back from an update)
+        // by one that isn't there.
+        if v.connected && viewer_silent(v.peer.silent_for()) {
+            eprintln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
+            *status.lock().unwrap() = settings::Status { viewer: None, screen: true };
+            viewer = None;
+            continue;
+        }
         // Told by the server to end this session (an admin or the owner, from
         // the Sessions page): the viewer is let go like one who left.
         if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
@@ -1625,5 +1634,24 @@ mod codec_tests {
         // Not offered, or the viewer says H.264: H.264, whatever this card does.
         assert_eq!(pick_codec("auto", &[Codec::H264]), VideoCodec::H264);
         assert_eq!(pick_codec("h264", &[Codec::H264, Codec::H265]), VideoCodec::H264);
+    }
+}
+
+/// How long a connected viewer may send nothing before it is taken to be gone.
+const VIEWER_SILENT_AFTER: Duration = Duration::from_secs(30);
+
+fn viewer_silent(quiet: Duration) -> bool {
+    quiet > VIEWER_SILENT_AFTER
+}
+
+#[cfg(test)]
+mod silence_tests {
+    use super::*;
+
+    #[test]
+    fn a_viewer_quiet_for_long_is_gone_and_one_heard_lately_is_not() {
+        assert!(!viewer_silent(Duration::from_secs(5)));
+        assert!(!viewer_silent(Duration::from_secs(30)));
+        assert!(viewer_silent(Duration::from_secs(31)));
     }
 }

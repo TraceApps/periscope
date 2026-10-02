@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- **A computer no longer stays "in use" by a viewer that vanished** (agent): a phone put away or a tab killed left the agent waiting for a goodbye that never came, so it kept saying someone was connected (and held updates back) for hours. A connected viewer that sends nothing for 30 seconds is now let go.
 - **Signed out of the server is no longer a dead end in the app:** when the server says this device's session is over, Settings > Periscope Server shows "Signed Out" with the address that said so and a **Sign In Again** button, and the Manage Server screens offer the same instead of only Try Again. Your hosts and settings stay.
 
 ## [1.0.0-dev08] - 2026-10-02

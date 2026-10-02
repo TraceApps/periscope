@@ -17,6 +17,8 @@ pub struct Peer {
     /// Datagrams sent and received, for saying where a connection stalled.
     pub sent: u64,
     pub received: u64,
+    /// When a datagram last arrived.
+    heard: Instant,
     relay: Option<Relay>,
     /// Where the other end's packets last came from.
     from: Option<SocketAddr>,
@@ -100,9 +102,18 @@ impl Peer {
             buf: vec![0; 2000],
             sent: 0,
             received: 0,
+            heard: Instant::now(),
             relay: None,
             from: None,
         })
+    }
+
+    /// How long nothing at all has come from the other end. A live viewer
+    /// is never quiet for long (it reports on the picture and checks the
+    /// connection every few seconds), so a long silence is one that went
+    /// without saying so: a phone put away, a tab closed, a network lost.
+    pub fn silent_for(&self) -> Duration {
+        self.heard.elapsed()
     }
 
     /// How the other end is reached: "relay" through a Periscope Server,
@@ -211,6 +222,7 @@ impl Peer {
             let input = match self.socket.recv_from(&mut self.buf) {
                 Ok((n, source)) => {
                     self.received += 1;
+                    self.heard = Instant::now();
                     self.from = Some(source);
                     self.buf.truncate(n);
                     // Anything that isn't WebRTC (a stray datagram) is
@@ -269,6 +281,7 @@ impl Peer {
                 Ok((n, source)) => {
                     any = true;
                     self.received += 1;
+                    self.heard = Instant::now();
                     self.from = Some(source);
                     self.buf.truncate(n);
                     let destination = self.socket.local_addr()?;
