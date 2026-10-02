@@ -6034,4 +6034,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updSentSilent =>
       'Update sent. This agent is too old to report progress; it restarts by itself when done.';
+
+  @override
+  String get settingsVideoCodec => 'Video Codec';
+
+  @override
+  String get settingsVideoCodecBody =>
+      'For Periscope computers. H.265 sends the same picture in less bandwidth where this phone and the computer both support it; if it won\'t decode here, H.264 takes over by itself.';
+
+  @override
+  String get settingsVideoCodecH264 => 'H.264';
+
+  @override
+  String get settingsVideoCodecAuto => 'Automatic (H.265 where possible)';
+
+  @override
+  String evAgentUpdated(String computer, String build) {
+    return '$computer updated its agent (build $build)';
+  }
 }

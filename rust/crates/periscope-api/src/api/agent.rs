@@ -36,6 +36,13 @@ fn pads_on() -> &'static Mutex<HashMap<i64, Arc<std::sync::atomic::AtomicBool>>>
     ON.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+/// The video codec to ask for in the next sessions: "h264", or "auto" for
+/// H.265 where this device decodes it in hardware and the computer encodes it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_video_codec(pref: String) {
+    periscope_stream::set_video_codec(&pref);
+}
+
 /// Whether the session takes this computer's controllers now: only while
 /// its tab is in front and it isn't View Only, so a controller plays on one
 /// computer at a time, and never while only watching. Off unplugs them

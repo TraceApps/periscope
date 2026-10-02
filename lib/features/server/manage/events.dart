@@ -161,6 +161,8 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'agent_updated':
+      return EventLine(Icons.upload_rounded, l.evAgentUpdated(pc, s('build')));
     case 'agent_update_failed':
       return EventLine(
         Icons.upload_rounded,

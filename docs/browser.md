@@ -145,6 +145,16 @@ as browsers allow clipboard access only there.
   copied (text, a picture, or files where the browser passes them on) goes
   to the computer and is pasted there.
 
+## Video Codec
+
+**Video** in the More menu picks the codec: **Automatic**, **H.264** or
+**H.265**. H.265 sends the same picture in less bandwidth (or a sharper one
+in the same), and Automatic uses it where both sides can: the computer is
+Linux with an AMD or Intel graphics card that encodes H.265, and the browser
+decodes it in hardware (Chrome and Edge do; Firefox has no H.265 in WebRTC).
+If H.265 arrives but doesn't show, the viewer says so and goes back to H.264
+by itself. The stats line shows which codec is in use.
+
 ## Sound
 
 Sound plays from the start, but browsers hold back sound until you touch

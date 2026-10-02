@@ -39,6 +39,7 @@ mod email;
 mod guard;
 mod oidc;
 mod people;
+mod pictures;
 mod relay;
 mod settings;
 mod two_step;
@@ -155,6 +156,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
+        .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))

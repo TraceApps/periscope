@@ -1408,6 +1408,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       }
       final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
       final settings = scope.settings;
+      if (_isAgent) agent.setVideoCodec(pref: settings.videoCodec);
       input.unicodeText = () => !settings.typeTextAsKeys;
       input.layout = () => _host.keyboardLayout ?? settings.remoteLayout;
       input.viewOnly = _viewOnly;

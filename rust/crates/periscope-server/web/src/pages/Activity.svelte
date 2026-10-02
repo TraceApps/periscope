@@ -18,12 +18,12 @@
     {
       key: 'computers',
       label: 'Computers',
-      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update'],
+      kinds: ['device_added', 'device_rejoined', 'device_removed', 'device_left', 'device_shared', 'device_changed', 'wake_sent', 'diagnostics_on', 'diagnostics_off', 'logs_fetched', 'install_link_made', 'deploy_key_made', 'deploy_key_revoked', 'agent_update', 'agent_updated', 'agent_update_failed'],
     },
     {
       key: 'people',
       label: 'People',
-      kinds: ['setup', 'server_renamed', 'password_policy', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
+      kinds: ['setup', 'server_renamed', 'password_policy', 'pictures_on', 'pictures_off', 'email_settings_changed', 'email_test_sent', 'invite_made', 'invite_canceled', 'person_joined', 'person_removed', 'role_changed', 'reset_link_made', 'renamed'],
     },
   ];
 

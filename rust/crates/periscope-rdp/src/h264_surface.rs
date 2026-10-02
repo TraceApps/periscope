@@ -1,5 +1,5 @@
-//! The phone's hardware H.264 decoder drawing straight into the screen's
-//! surface, for Periscope's own agent.
+//! The phone's hardware H.264 (or H.265) decoder drawing straight into the
+//! screen's surface, for Periscope's own agent.
 //!
 //! [crate::h264]'s decoder copies each picture out, converts it to RGBA and
 //! hands it on, which at 1080p60 is most of a phone's time. Here the picture
@@ -41,6 +41,11 @@ pub struct Shown {
     pub latency: Duration,
 }
 
+/// Whether this phone has an H.265 decoder to draw to the screen with.
+pub fn hevc_available() -> bool {
+    MediaCodec::from_decoder_type("video/hevc").is_some()
+}
+
 /// What the caller's thread and the output thread share.
 struct Inner {
     codec: MediaCodec,
@@ -66,19 +71,22 @@ pub struct SurfaceDecoder {
 }
 
 impl SurfaceDecoder {
-    /// A decoder drawing into [window], an `ANativeWindow`, telling
-    /// [on_shown] of each picture it puts there (on a thread of its own).
+    /// A decoder (H.265 when [h265], else H.264) drawing into [window], an
+    /// `ANativeWindow`, telling [on_shown] of each picture it puts there (on
+    /// a thread of its own).
     pub fn new(
         window: NonNull<c_void>,
+        h265: bool,
         on_shown: impl FnMut(Shown) + Send + 'static,
     ) -> Result<Self, String> {
+        let (mime, name) = if h265 { ("video/hevc", "H.265") } else { ("video/avc", "H.264") };
         // SAFETY: the caller's window is live; this takes a reference of its own.
         let window = unsafe { NativeWindow::clone_from_ptr(window.cast()) };
         let configure = |fast: bool| -> Result<MediaCodec, String> {
-            let codec = MediaCodec::from_decoder_type("video/avc")
-                .ok_or_else(|| "no H.264 decoder".to_owned())?;
+            let codec = MediaCodec::from_decoder_type(mime)
+                .ok_or_else(|| format!("no {name} decoder"))?;
             let mut format = MediaFormat::new();
-            format.set_str("mime", "video/avc");
+            format.set_str("mime", mime);
             format.set_i32("width", 1920);
             format.set_i32("height", 1080);
             format.set_i32("low-latency", 1);
@@ -135,7 +143,7 @@ impl SurfaceDecoder {
                 Ok(DequeuedInputBufferResult::Buffer(mut buf)) => {
                     let space = buf.buffer_mut();
                     if space.len() < annex_b.len() {
-                        tracing::warn!("H.264: access unit larger than the decoder's buffer");
+                        tracing::warn!("video: access unit larger than the decoder's buffer");
                         return false;
                     }
                     space[..annex_b.len()].write_copy_of_slice(annex_b);
@@ -145,7 +153,7 @@ impl SurfaceDecoder {
                         .unwrap()
                         .push_back((pts, Instant::now()));
                     if let Err(e) = codec.queue_input_buffer(buf, 0, annex_b.len(), pts, 0) {
-                        tracing::warn!("H.264: decoder input failed: {e:?}");
+                        tracing::warn!("video: decoder input failed: {e:?}");
                         self.inner.broken.store(true, Ordering::Relaxed);
                         return false;
                     }
@@ -159,7 +167,7 @@ impl SurfaceDecoder {
                     }
                 }
                 Err(e) => {
-                    tracing::warn!("H.264: decoder input failed: {e:?}");
+                    tracing::warn!("video: decoder input failed: {e:?}");
                     self.inner.broken.store(true, Ordering::Relaxed);
                     return false;
                 }
@@ -222,7 +230,7 @@ fn show(inner: &Inner, mut on_shown: impl FnMut(Shown)) {
             Ok(_) => {}
             Err(e) => {
                 if !inner.stop.load(Ordering::Relaxed) {
-                    tracing::warn!("H.264: decoder output failed: {e:?}");
+                    tracing::warn!("video: decoder output failed: {e:?}");
                     inner.broken.store(true, Ordering::Relaxed);
                 }
                 return;

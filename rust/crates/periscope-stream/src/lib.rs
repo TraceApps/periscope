@@ -1,5 +1,5 @@
 //! Periscope's own protocol, between the app and the agent on a machine:
-//! the machine's screen as H.264 over WebRTC, and the app's pointer and
+//! the machine's screen as H.264 (or H.265) over WebRTC, and the app's pointer and
 //! keys back on a data channel ([wire]).
 //!
 //! This crate holds what both ends share ([peer], [wire]) and the app's
@@ -20,7 +20,7 @@ pub mod wire;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -347,7 +347,7 @@ fn session(
     // The address this device reaches the agent from.
     let local_ip = route_ip(agent)?.to_string();
 
-    let mut peer = peer::Peer::viewer(&local_ip, me.identity.as_ref())?;
+    let mut peer = peer::Peer::viewer(&local_ip, me.identity.as_ref(), offer_h265(hardware_decode, &*sink))?;
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
     if me.via_server {
@@ -447,6 +447,8 @@ fn session(
     // The agent's size, for a replacement decoder.
     let mut screen: Option<(u32, u32)> = None;
     let mut channel: Option<ChannelId> = None;
+    // The codec the pictures are in, for the Stats line.
+    let mut last_video = Video::H264;
     // When the agent was last heard on the input channel; it reports every
     // couple of seconds once it's one that does (`q`), so a silence says the
     // connection is gone, sooner than ICE does.
@@ -520,10 +522,22 @@ fn session(
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
         }
+        // H.265 wouldn't decode here: the agent is asked to send H.264.
+        if shared.h265_failed.swap(false, Ordering::Relaxed) {
+            HEVC_FAILED.store(true, Ordering::Relaxed);
+            tracing::warn!("agent session: H.265 isn't decoding here, asking for H.264");
+            if let Some(id) = channel
+                && let Some(mut ch) = peer.rtc.channel(id)
+            {
+                let _ = ch.write(false, b"C h264");
+            }
+            owe_keyframe = true;
+        }
         // A copy of the picture for a screenshot, or every minute for the
         // host list's "as last seen": it's made from a keyframe.
         if shared.direct.load(Ordering::Relaxed)
             && !paused
+            && last_video == Video::H264
             && (sink.snapshot_wanted() || last_snapshot.elapsed() > SNAPSHOT_EVERY)
         {
             shared.snapshot_owed.store(true, Ordering::Relaxed);
@@ -699,12 +713,17 @@ fn session(
                     if paused {
                         continue;
                     }
-                    if skipping && !is_keyframe(&m.data) {
+                    let video = if m.params.spec().codec == str0m::format::Codec::H265 { Video::H265 } else { Video::H264 };
+                    if video != last_video {
+                        last_video = video;
+                        tracing::info!("agent session: the picture is {}", video.name());
+                    }
+                    if skipping && !is_keyframe(&m.data, video) {
                         skipped += 1;
                         continue;
                     }
                     skipping = false;
-                    match jobs.try_send(Job::Frame(m.data)) {
+                    match jobs.try_send(Job::Frame(m.data, video)) {
                         Ok(()) => queued += 1,
                         // The decoder is behind: skip ahead to a keyframe
                         // rather than fall further behind.
@@ -799,7 +818,7 @@ fn session(
                     kbps,
                     width: w as u16,
                     height: h as u16,
-                    decoder: format!("H.264, {hardware}, {per_frame:.0} ms"),
+                    decoder: format!("{}, {hardware}, {per_frame:.0} ms", last_video.name()),
                 });
             }
             // Falling behind two seconds running asks for a step fewer
@@ -1033,9 +1052,57 @@ fn session(
     }
 }
 
+/// The codec a picture is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Video {
+    H264,
+    H265,
+}
+
+impl Video {
+    fn name(self) -> &'static str {
+        match self {
+            Video::H264 => "H.264",
+            Video::H265 => "H.265",
+        }
+    }
+}
+
+/// What the person chose for the video codec: 0 H.264 only, 1 Automatic
+/// (H.265 where this phone and the computer both do it).
+static VIDEO_PREF: AtomicU8 = AtomicU8::new(0);
+
+/// Set when H.265 was sent and wouldn't decode: no more is asked for until
+/// the app is started again.
+static HEVC_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Sets the video codec to ask for: "h264", or "auto" for H.265 where
+/// possible (Android's hardware decoder, drawing to the screen).
+pub fn set_video_codec(pref: &str) {
+    VIDEO_PREF.store(u8::from(pref == "auto" || pref == "h265"), Ordering::Relaxed);
+}
+
+/// Whether the offer should include H.265: asked for, not failed before,
+/// and a hardware decoder that draws to the screen is there to take it.
+#[allow(unused_variables)]
+fn offer_h265(hardware_decode: bool, sink: &dyn FrameSink) -> bool {
+    #[cfg(target_os = "android")]
+    {
+        VIDEO_PREF.load(Ordering::Relaxed) != 0
+            && !HEVC_FAILED.load(Ordering::Relaxed)
+            && hardware_decode
+            && sink.video_surface().is_some()
+            && periscope_rdp::h264_surface::hevc_available()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        false
+    }
+}
+
 /// Work for the decoding thread.
 enum Job {
-    Frame(Arc<[u8]>),
+    Frame(Arc<[u8]>, Video),
     /// The agent's screen size: pictures are cropped to it.
     Screen(u32, u32),
 }
@@ -1057,6 +1124,8 @@ struct Shared {
     generation: AtomicU64,
     /// The decoder draws straight into the screen's surface.
     direct: AtomicBool,
+    /// H.265 arrived and can't be decoded here: the agent is to send H.264.
+    h265_failed: AtomicBool,
     /// A copy of the picture is wanted in memory (a screenshot, or the host
     /// list's preview) while the decoder draws straight to the screen.
     snapshot_owed: AtomicBool,
@@ -1143,7 +1212,14 @@ fn spawn_decoder(
                         shared.done.fetch_add(1, Ordering::Relaxed);
                         continue;
                     }
-                    Job::Frame(data) => data,
+                    Job::Frame(data, Video::H264) => data,
+                    // Nothing here decodes H.265: the agent is asked for H.264
+                    // and what's sent in the meantime is dropped.
+                    Job::Frame(_, Video::H265) => {
+                        shared.h265_failed.store(true, Ordering::Relaxed);
+                        shared.done.fetch_add(1, Ordering::Relaxed);
+                        continue;
+                    }
                 };
                 let start = Instant::now();
                 let decoded = decoder.decode_rgba(&data);
@@ -1233,10 +1309,10 @@ fn decode_to_surface(
     use periscope_rdp::h264_surface::{Shown, SurfaceDecoder};
     let screen: Arc<Mutex<Option<(u32, u32)>>> = Arc::default();
     let first_frame = Arc::new(AtomicBool::new(true));
-    let start = || {
+    let start = |video: Video| {
         let (shared, updates) = (shared.clone(), updates.clone());
         let (screen, first_frame) = (screen.clone(), first_frame.clone());
-        SurfaceDecoder::new(surface.0, move |shown: Shown| {
+        SurfaceDecoder::new(surface.0, video == Video::H265, move |shown: Shown| {
             if shared.generation.load(Ordering::Relaxed) != generation {
                 return;
             }
@@ -1254,8 +1330,9 @@ fn decode_to_surface(
             }
         })
     };
-    let mut decoder = match start() {
-        Ok(d) => d,
+    let mut video = Video::H264;
+    let mut decoder = match start(video) {
+        Ok(d) => Some(d),
         Err(e) => {
             tracing::warn!("{e}");
             return Some(None);
@@ -1276,45 +1353,84 @@ fn decode_to_surface(
                 shared.done.fetch_add(1, Ordering::Relaxed);
                 continue;
             }
-            Job::Frame(data) => data,
+            Job::Frame(data, got) => {
+                // The agent changed codec (or H.265 began): a decoder for it,
+                // from the keyframe it starts with.
+                if got != video {
+                    video = got;
+                    drop(decoder.take());
+                    decoder = match start(video) {
+                        Ok(d) => Some(d),
+                        Err(e) => {
+                            tracing::warn!("{e}");
+                            if video == Video::H265 {
+                                // This phone can't: H.264 it is.
+                                shared.h265_failed.store(true, Ordering::Relaxed);
+                                None
+                            } else {
+                                return Some(*screen.lock().unwrap());
+                            }
+                        }
+                    };
+                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                    since = Instant::now();
+                }
+                data
+            }
+        };
+        let Some(live) = decoder.as_mut() else {
+            // Waiting for the agent to answer with H.264.
+            shared.done.fetch_add(1, Ordering::Relaxed);
+            continue;
         };
         pts += 1;
-        if is_keyframe(&data)
+        if video == Video::H264
+            && is_keyframe(&data, video)
             && shared.snapshot_owed.load(Ordering::Relaxed)
             && let Some(tx) = &snapshots
             && tx.try_send(data.clone()).is_ok()
         {
             shared.snapshot_owed.store(false, Ordering::Relaxed);
         }
-        decoder.queue(&data, pts);
+        live.queue(&data, pts);
         if shared.generation.load(Ordering::Relaxed) != generation {
             return None;
         }
         shared.done.fetch_add(1, Ordering::Relaxed);
-        if decoder.is_broken() {
+        if live.is_broken() {
             if since.elapsed() > SURFACE_DECODER_PROVEN {
                 failures = 0;
             }
             failures += 1;
             // The old one lets go of the surface before the new one takes it.
-            drop(decoder);
+            drop(decoder.take());
             let known = *screen.lock().unwrap();
             if failures >= SURFACE_DECODER_TRIES {
+                // Memory can't decode H.265, so it's H.264 from the agent.
+                if video == Video::H265 {
+                    shared.h265_failed.store(true, Ordering::Relaxed);
+                    failures = 0;
+                    continue;
+                }
                 return Some(known);
             }
-            match start() {
+            match start(video) {
                 Ok(fresh) => {
                     tracing::warn!("the decoder failed; starting another");
-                    decoder = fresh;
+                    decoder = Some(fresh);
                     since = Instant::now();
                     shared.want_keyframe.store(true, Ordering::Relaxed);
                 }
                 Err(e) => {
                     tracing::warn!("{e}");
+                    if video == Video::H265 {
+                        shared.h265_failed.store(true, Ordering::Relaxed);
+                        continue;
+                    }
                     return Some(known);
                 }
             }
-        } else if decoder.longest_wait() > Duration::from_millis(300) {
+        } else if live.longest_wait() > Duration::from_millis(300) {
             // Pictures going in and none coming out: it needs a keyframe.
             shared.want_keyframe.store(true, Ordering::Relaxed);
         }
@@ -1351,13 +1467,19 @@ fn spawn_snapshots(
 }
 
 /// Whether an access unit (Annex B) holds a keyframe: an IDR slice or the
-/// parameter sets that come before one.
-fn is_keyframe(data: &[u8]) -> bool {
+/// parameter sets that come before one (H.265: a picture to start from, or
+/// the parameter sets before one).
+fn is_keyframe(data: &[u8], video: Video) -> bool {
     let mut i = 0;
     while i + 3 < data.len() {
         if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 {
-            let kind = data[i + 3] & 0x1f;
-            if kind == 5 || kind == 7 {
+            let key = match video {
+                Video::H264 => matches!(data[i + 3] & 0x1f, 5 | 7),
+                // IRAP pictures (BLA, IDR, CRA) are 16 to 21; 32 to 34 are
+                // the video, sequence and picture parameter sets.
+                Video::H265 => matches!((data[i + 3] >> 1) & 0x3f, 16..=21 | 32..=34),
+            };
+            if key {
                 return true;
             }
             i += 3;
@@ -1560,8 +1682,14 @@ mod tests {
 
     #[test]
     fn keyframes_are_found() {
-        assert!(is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x65, 9]));
-        assert!(!is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2]));
+        assert!(is_keyframe(&[0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x65, 9], Video::H264));
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x41, 1, 2], Video::H264));
+        // H.265: a VPS (type 32), then an IDR (type 19) / a plain slice (type 1).
+        assert!(is_keyframe(&[0, 0, 0, 1, 0x40, 1, 0xc], Video::H265));
+        assert!(is_keyframe(&[0, 0, 1, 0x26, 1, 0xaf], Video::H265));
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x02, 1, 0xaf], Video::H265));
+        // Each is read as its own codec's: an H.265 plain slice isn't an H.264 keyframe.
+        assert!(!is_keyframe(&[0, 0, 0, 1, 0x02, 1, 2], Video::H264));
     }
 
     #[test]

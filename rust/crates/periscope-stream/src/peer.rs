@@ -52,20 +52,21 @@ impl Peer {
         identity: Option<&crate::identity::Identity>,
         every: Option<Duration>,
     ) -> Result<Self> {
-        Self::make(ip, identity, every, false)
+        Self::make(ip, identity, every, None)
     }
 
-    /// The viewing end's peer (the app's): offers H.264 only, the one codec
-    /// its decoders take, so the agent never picks another.
-    pub fn viewer(ip: &str, identity: Option<&crate::identity::Identity>) -> Result<Self> {
-        Self::make(ip, identity, None, true)
+    /// The viewing end's peer (the app's): offers H.264, and H.265 when
+    /// this device [h265]-decodes it, the codecs its decoders take, so the
+    /// agent never picks another.
+    pub fn viewer(ip: &str, identity: Option<&crate::identity::Identity>, h265: bool) -> Result<Self> {
+        Self::make(ip, identity, None, Some(h265))
     }
 
     fn make(
         ip: &str,
         identity: Option<&crate::identity::Identity>,
         every: Option<Duration>,
-        h264_only: bool,
+        viewer_h265: Option<bool>,
     ) -> Result<Self> {
         let socket = UdpSocket::bind(format!("{ip}:0"))?;
         // Room for a keyframe's worth of packets while nobody's reading.
@@ -84,8 +85,8 @@ impl Peer {
             // Room for a whole keyframe and its resends.
             .set_send_buffer_video(3000)
             .set_stats_interval(every);
-        if h264_only {
-            config = config.enable_h265(false).enable_av1(false).enable_vp8(false).enable_vp9(false);
+        if let Some(h265) = viewer_h265 {
+            config = config.enable_h265(h265).enable_av1(false).enable_vp8(false).enable_vp9(false);
         }
         if let Some(id) = identity {
             config = config.set_dtls_cert(id.0.clone());

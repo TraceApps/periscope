@@ -212,6 +212,15 @@ In a session:
   If another of your devices connects to the same computer, this one says
   so and stays off, rather than taking it back.
 
+### Video codec
+
+The agent sends H.264, or H.265 to a viewer that offers it, when this
+computer's graphics card encodes it (VA-API on Linux with AMD or Intel; the
+Windows agent and NVIDIA cards stay on H.264 for now). The browser viewer and
+the Android app (Settings > Video Codec, off by default) choose; if a viewer
+can't decode H.265 it asks for H.264 and the agent switches without
+reconnecting.
+
 ## At the computer
 
 Someone connected can send a **chat message**: it shows as a notification

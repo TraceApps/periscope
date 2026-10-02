@@ -77,6 +77,8 @@ export function describe(e) {
       return { icon: 'deploy', text: `${who} turned off the deploy key “${d.name}”` };
     case 'agent_update':
       return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
+    case 'agent_updated':
+      return { icon: 'deploy', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
     case 'agent_update_failed':
       return { icon: 'deploy', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'device_rejoined':
@@ -132,6 +134,10 @@ export function describe(e) {
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+    case 'pictures_on':
+      return { icon: 'settings', text: `${who} turned on computer pictures` };
+    case 'pictures_off':
+      return { icon: 'settings', text: `${who} turned off computer pictures and deleted them` };
     case 'server_renamed':
       return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
     case 'help_link_made':

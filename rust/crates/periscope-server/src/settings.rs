@@ -38,12 +38,12 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
     if !user.admin() {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
     }
-    let (name, strong, people, devices) = {
+    let (name, strong, people, devices, pictures) = {
         let db = app.db.lock().unwrap();
         let count = |table: &str| -> rusqlite::Result<i64> {
             db.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
         };
-        (name(&db), strong_passwords(&db), count("users")?, count("devices")?)
+        (name(&db), strong_passwords(&db), count("users")?, count("devices")?, crate::pictures::enabled(&db))
     };
     let data_size = std::fs::read_dir(&app.data_dir)
         .map(|d| d.flatten().filter_map(|e| e.metadata().ok()).map(|m| m.len()).sum::<u64>())
@@ -51,6 +51,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
     Ok(Json(json!({
         "name": name,
         "password_policy": if strong { "strong" } else { "standard" },
+        "computer_pictures": pictures,
         "version": env!("CARGO_PKG_VERSION"),
         "address": base_url(&app, &headers),
         "public_url": app.public_url,
@@ -70,6 +71,7 @@ pub async fn get(State(app): State<Arc<App>>, user: User, headers: HeaderMap) ->
 pub struct Change {
     name: Option<String>,
     password_policy: Option<String>,
+    computer_pictures: Option<bool>,
 }
 
 pub async fn set(
@@ -110,6 +112,13 @@ pub async fn set(
             params![policy],
         )?;
         activity::record(&db, Actor::User(&user), "password_policy", None, json!({ "policy": policy, "from": policy_before }), &ip);
+    }
+    if let Some(on) = c.computer_pictures {
+        let before = crate::pictures::enabled(&db);
+        crate::pictures::set_enabled(&db, on)?;
+        if before != on {
+            activity::record(&db, Actor::User(&user), if on { "pictures_on" } else { "pictures_off" }, None, json!({}), &ip);
+        }
     }
     Ok(Json(json!({ "ok": true })))
 }

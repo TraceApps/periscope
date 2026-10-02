@@ -428,6 +428,8 @@ struct Listed {
     update: Option<Value>,
     /// An alert goes out when it's been offline a while (see alerts.rs).
     watch: bool,
+    /// When its latest picture was made (see pictures.rs), if it has one.
+    picture: Option<i64>,
     about: Value,
     /// Its certificate's, which the app checks the computer answering by.
     fingerprint: String,
@@ -472,7 +474,8 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let db = app.db.lock().unwrap();
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
-            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch
+            (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch,
+            (SELECT p.at FROM device_pictures p WHERE p.device_id = d.id)
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
@@ -507,6 +510,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
                 can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
                 watch: r.get(14)?,
+                picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
             })
         })?
@@ -538,7 +542,7 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     let history = if device.manage {
         db.prepare(
             "SELECT at, actor_name, kind, detail FROM events WHERE device_id = ?1
-             AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update',
+             AND kind IN ('connect', 'connect_failed', 'session_start', 'session_end', 'agent_update', 'agent_updated', 'agent_update_failed',
                           'device_shared', 'device_added', 'device_rejoined', 'device_changed',
                           'diagnostics_on', 'diagnostics_off', 'logs_fetched')
              ORDER BY at DESC LIMIT 40",

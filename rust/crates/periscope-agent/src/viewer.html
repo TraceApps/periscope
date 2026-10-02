@@ -2786,6 +2786,31 @@ setInterval(() => {
 // Back in front: what was heard before it went behind doesn't count.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && conn) conn.heard = Date.now(); });
 
+// Served by a Periscope Server that keeps computer pictures, a small one of
+// this screen goes to it: soon after it shows, every minute, and as this
+// closes, for the Devices page.
+const PICTURE = CONFIG.picture || '';
+function sendPicture(closing) {
+  if (!PICTURE || !video.videoWidth || (!closing && (document.hidden || video.paused))) return;
+  const width = 320;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
+  let jpeg;
+  try {
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    jpeg = atob(canvas.toDataURL('image/jpeg', 0.6).split(',')[1]);
+  } catch { return; }
+  const bytes = new Uint8Array(jpeg.length);
+  for (let i = 0; i < jpeg.length; i++) bytes[i] = jpeg.charCodeAt(i);
+  fetch(PICTURE, { method: 'PUT', body: bytes, credentials: 'same-origin', keepalive: true }).catch(() => {});
+}
+if (PICTURE) {
+  setTimeout(() => sendPicture(false), 8000);
+  setInterval(() => sendPicture(false), 60000);
+  addEventListener('pagehide', () => sendPicture(true));
+}
+
 // Game controllers: each one's state to the computer whenever it changes,
 // where it takes them (a controller plugged in there, for its games). Read
 // once a frame while any is connected, as browsers only offer that.

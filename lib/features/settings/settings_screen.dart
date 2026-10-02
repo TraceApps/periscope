@@ -333,6 +333,8 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
         l.settingsHardwareDecode,
         l.settingsHardwareDecodeBody,
       ),
+    if (android)
+      _Entry(_Section.desktop, l.settingsVideoCodec, l.settingsVideoCodecBody),
     _Entry(_Section.desktop, l.statsShow, l.settingsStatsBody),
     _Entry(_Section.desktop, l.settingsPlayAudio, l.settingsPlayAudioBody),
     _Entry(
@@ -1050,6 +1052,18 @@ class _SectionBody extends StatelessWidget {
             subtitle: context.l10n.settingsHardwareDecodeBody,
             value: s.hardwareDecode,
             onChanged: s.setHardwareDecode,
+          ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SettingsChoice<String>(
+            icon: Icons.movie_outlined,
+            title: context.l10n.settingsVideoCodec,
+            subtitle: context.l10n.settingsVideoCodecBody,
+            value: s.videoCodec,
+            options: <String, String>{
+              'h264': context.l10n.settingsVideoCodecH264,
+              'auto': context.l10n.settingsVideoCodecAuto,
+            },
+            onChanged: s.setVideoCodec,
           ),
         SettingsSwitch(
           icon: Icons.insights_outlined,

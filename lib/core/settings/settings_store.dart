@@ -421,6 +421,11 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setHardwareDecode(bool v) =>
       _set('hardwareDecode', v, hardwareDecode);
 
+  /// The video codec to ask a Periscope computer for (Android): "h264", or
+  /// "auto" for H.265 where this phone's hardware and the computer both do it.
+  String get videoCodec => _get('videoCodec', 'h264');
+  Future<void> setVideoCodec(String v) => _set('videoCodec', v, videoCodec);
+
   /// The performance overlay on remote desktops.
   bool get showStats => _get('showStats', false);
   Future<void> setShowStats(bool v) => _set('showStats', v, showStats);

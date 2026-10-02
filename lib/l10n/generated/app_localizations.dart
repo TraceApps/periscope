@@ -10041,6 +10041,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update sent. This agent is too old to report progress; it restarts by itself when done.'**
   String get updSentSilent;
+
+  /// No description provided for @settingsVideoCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Codec'**
+  String get settingsVideoCodec;
+
+  /// No description provided for @settingsVideoCodecBody.
+  ///
+  /// In en, this message translates to:
+  /// **'For Periscope computers. H.265 sends the same picture in less bandwidth where this phone and the computer both support it; if it won\'t decode here, H.264 takes over by itself.'**
+  String get settingsVideoCodecBody;
+
+  /// No description provided for @settingsVideoCodecH264.
+  ///
+  /// In en, this message translates to:
+  /// **'H.264'**
+  String get settingsVideoCodecH264;
+
+  /// No description provided for @settingsVideoCodecAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic (H.265 where possible)'**
+  String get settingsVideoCodecAuto;
+
+  /// No description provided for @evAgentUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'{computer} updated its agent (build {build})'**
+  String evAgentUpdated(String computer, String build);
 }
 
 class _AppLocalizationsDelegate

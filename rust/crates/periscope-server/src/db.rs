@@ -163,6 +163,12 @@ const STEPS: &[&str] = &[
     "ALTER TABLE oidc_providers ADD COLUMN from_env INTEGER NOT NULL DEFAULT 0;",
     // Computers watched for going offline (see alerts.rs).
     "ALTER TABLE devices ADD COLUMN watch INTEGER NOT NULL DEFAULT 0;",
+    // A computer's latest picture, from the browser viewer (see pictures.rs).
+    "CREATE TABLE device_pictures (
+        device_id INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+        at INTEGER NOT NULL,
+        jpeg BLOB NOT NULL
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

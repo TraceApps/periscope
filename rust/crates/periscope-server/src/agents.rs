@@ -226,6 +226,25 @@ fn handle(app: &App, id: i64, text: &str) {
             }
             let until: Option<i64> = {
                 let db = app.db.lock().unwrap();
+                // Back on a different build than it last said: it updated.
+                let (name, was): (String, String) = db
+                    .query_row("SELECT name, agent FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .unwrap_or_default();
+                let was: Value = serde_json::from_str(&was).unwrap_or(Value::Null);
+                let now_build = message["agent"]["build"].as_str().unwrap_or("");
+                if let Some(was_build) = was["build"].as_str().filter(|b| !b.is_empty())
+                    && !now_build.is_empty()
+                    && was_build != now_build
+                {
+                    activity::record(
+                        &db,
+                        Actor::Nobody,
+                        "agent_updated",
+                        Some((id, &name)),
+                        serde_json::json!({ "build": &now_build[..now_build.len().min(8)] }),
+                        &ClientIp::default(),
+                    );
+                }
                 let _ = db.execute(
                     "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
                     params![about, agent, machine, now(), id],

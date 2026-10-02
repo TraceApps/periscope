@@ -67,6 +67,8 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'deploy_key_made',
     'deploy_key_revoked',
     'agent_update',
+    'agent_updated',
+    'agent_update_failed',
   ],
   'people': <String>[
     'setup',

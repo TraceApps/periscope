@@ -255,6 +255,13 @@
   </div>
 
   <div class="cards">
+    {#if d.picture}
+      <section class="card picture">
+        <h2>Latest Picture</h2>
+        <img src="/api/devices/{d.id}/picture?t={d.picture}" alt="The last picture of {d.name}'s screen" width="320" loading="lazy">
+        <span class="muted small">{ago(d.picture, false)}</span>
+      </section>
+    {/if}
     <section class="card">
       <h2>System</h2>
       <dl>
@@ -498,6 +505,7 @@
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
+  .picture img { display: block; width: 100%; max-width: 480px; height: auto; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */
   .upd > .bar { flex: none; }

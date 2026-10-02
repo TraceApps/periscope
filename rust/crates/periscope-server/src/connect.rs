@@ -36,7 +36,7 @@ pub(crate) static SESSIONS: AtomicU64 = AtomicU64::new(1);
 
 /// The device [id], if [user] may reach it (an admin, its owner, or
 /// someone it's shared with): its name and access.
-fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String, i64)> {
+pub(crate) fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, String, i64)> {
     // Its name, how it's reached, and what this person may do on it: all of
     // it for an admin or its owner, what it was shared with them for
     // otherwise (devices.rs).
@@ -193,6 +193,7 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
     let config = json!({
         "offer": format!("/api/devices/{id}/connect"),
         "name": name,
+        "picture": if crate::pictures::enabled(&app.db.lock().unwrap()) { json!(format!("/api/devices/{id}/picture")) } else { json!("") },
         "iceServers": if ice.is_empty() { json!([]) } else { json!([{ "urls": ice }]) },
     })
         .to_string()

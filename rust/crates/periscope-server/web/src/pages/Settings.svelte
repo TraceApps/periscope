@@ -14,6 +14,7 @@
   let busy = $state(false);
   let policy = $state('standard');
   let policySaved = $state('');
+  let pictures = $state(true);
 
   $effect(() => {
     api('GET', '/settings')
@@ -21,6 +22,7 @@
         info = s;
         name = s.name ?? '';
         policy = s.password_policy;
+        pictures = s.computer_pictures !== false;
       })
       .catch((e) => (error = e.message));
   });
@@ -52,6 +54,17 @@
     } catch (err) {
       error = err.message;
       policy = info.password_policy;
+    }
+  }
+
+  async function savePictures() {
+    error = '';
+    try {
+      await api('PUT', '/settings', { computer_pictures: pictures });
+      info.computer_pictures = pictures;
+    } catch (err) {
+      error = err.message;
+      pictures = info.computer_pictures !== false;
     }
   }
 
@@ -104,6 +117,10 @@
         </label>
       </fieldset>
       {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
+      <label class="switch">
+        <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
+        <span><b>Computer Pictures</b><span class="muted">Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
+      </label>
     </section>
 
     <SsoCard />
@@ -165,6 +182,9 @@
   .warn { font-size: 13px; color: var(--asleep); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+  .switch { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; cursor: pointer; }
+  .switch .toggle { margin-top: 3px; flex: none; }
+  .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
   .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
     background: var(--raised); cursor: pointer; }
   .choice input { position: absolute; opacity: 0; pointer-events: none; }

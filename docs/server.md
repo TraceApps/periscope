@@ -325,6 +325,16 @@ works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
 
+## Computer Pictures
+
+The Devices page shows each computer's last picture. The browser viewer sends
+a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
+minute, and as it closes, and the server keeps the latest for each computer.
+Only people who can connect to a computer see its picture, and it goes when
+the computer is removed. **Settings > Security > Computer Pictures** turns
+this off, which deletes every picture. (Sessions from the apps don't send
+one.)
+
 ## Keeping agents up to date
 
 An agent that has just been updated is **on trial**: if the new build fails

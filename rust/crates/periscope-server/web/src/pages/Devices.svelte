@@ -187,7 +187,13 @@
           {/if}
         </span>
         <div class="device" role="cell">
-          <OsBadge id={d.about?.id} />
+          {#if d.picture}
+            <a class="thumb" href="/devices/{d.id}" tabindex="-1" aria-hidden="true" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>
+              <img src="/api/devices/{d.id}/picture?t={d.picture}" alt="" width="96" height="54" loading="lazy" decoding="async">
+            </a>
+          {:else}
+            <OsBadge id={d.about?.id} />
+          {/if}
           <div class="stack">
             <a class="name" href="/devices/{d.id}" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>{d.name}</a>
             <span class="sub">
@@ -320,6 +326,8 @@
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
   .device { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .thumb { flex: none; display: block; width: 96px; height: 54px; border-radius: 6px; overflow: hidden; background: var(--high); border: 1px solid var(--border); }
+  .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
   .name:hover { color: var(--accent); }
