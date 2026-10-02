@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../server/help_someone.dart';
 import '../../server/manage/share_folder.dart';
+import '../../server/server_addresses.dart';
 import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
@@ -1035,6 +1036,10 @@ class _HostsScreenState extends State<HostsScreen> {
                                         icon: section.fromServer
                                             ? Icons.dns_outlined
                                             : null,
+                                        badge:
+                                            section.fromServer && server != null
+                                            ? ServerAddressPill(server)
+                                            : null,
                                         onHelp:
                                             section.fromServer && server != null
                                             ? () => unawaited(
@@ -1954,6 +1959,7 @@ class _GroupHeader extends StatelessWidget {
     this.onDrop,
     this.icon,
     this.onHelp,
+    this.badge,
   });
 
   final String name;
@@ -1964,6 +1970,9 @@ class _GroupHeader extends StatelessWidget {
 
   /// The Periscope Server's section: helping someone from it.
   final VoidCallback? onHelp;
+
+  /// After the count: which of the server's addresses is in use.
+  final Widget? badge;
 
   /// A host dropped here moves into this group; null where hosts don't
   /// drag (a phone).
@@ -2065,6 +2074,10 @@ class _GroupHeader extends StatelessWidget {
                     style: t.labelSmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
+                if (badge != null) ...<Widget>[
+                  const SizedBox(width: Tk.s2),
+                  badge!,
+                ],
                 const SizedBox(width: Tk.s3),
                 Expanded(child: Divider(color: c.border, height: 1)),
                 if (onHelp != null)

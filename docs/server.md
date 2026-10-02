@@ -468,6 +468,19 @@ section of their own, named after the server. If the server has single
 sign-on, its providers are buttons in the same dialog; **Forgot password?**
 appears when the server can send email.
 
+### Home and remote addresses
+
+**Settings > Periscope Server > Server Addresses** holds two addresses for
+the same server: **Home** (on your home network, for example
+`http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
+`https://periscope.example.com`). Change either whenever you like. With both
+set, the app uses Home whenever the server answers there and Remote when it
+doesn't, checking when the app opens, when you come back to it and every few
+seconds while the list is showing, so it moves by itself as you come and go.
+A **Home** or **Remote** pill beside the address, and on the server's heading
+in the host list, says which is in use. Leave Home blank to always use Remote.
+Your sign-in and synced connections stay the same across both.
+
 ### Managing the server from the app
 
 (**Open Web Console** next to it opens the same server in your browser.)

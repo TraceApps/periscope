@@ -418,7 +418,8 @@ void main() {
     String name,
     Widget screen, {
     Brightness brightness = Brightness.dark,
-    Future<void> Function()? then,
+    Future<void> Function(WidgetTester)? then,
+    bool addresses = false,
   }) async {
     tester.view.physicalSize = Size(1080, name == "computer" ? 3400 : 2340);
     tester.view.devicePixelRatio = 2.75;
@@ -439,6 +440,12 @@ void main() {
       );
       await s.load();
       await s.signInWithToken('http://srv', 't0k3n');
+      if (addresses) {
+        await s.setAddresses(
+          home: 'http://192.168.1.10:8080',
+          remote: 'periscope.example.com',
+        );
+      }
       await Future<void>.delayed(const Duration(milliseconds: 100));
       return s;
     });
@@ -464,7 +471,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await then?.call();
+    await then?.call(tester);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('shots/manage_${name}_${brightness.name}.png'),
@@ -500,6 +507,20 @@ void main() {
         'serverset',
         const Scaffold(body: ServerSettings()),
         brightness: b,
+      ),
+    );
+    testWidgets(
+      'addresses ${b.name}',
+      (t) => shoot(
+        t,
+        'addresses',
+        const Scaffold(body: ServerSettings()),
+        brightness: b,
+        addresses: true,
+        then: (t) async {
+          await t.tap(find.text('Server Addresses'));
+          await t.pumpAndSettle();
+        },
       ),
     );
     testWidgets(

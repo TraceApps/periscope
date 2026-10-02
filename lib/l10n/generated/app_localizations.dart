@@ -10761,6 +10761,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Features'**
   String get deviceFeatures;
+
+  /// No description provided for @serverAddressesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Addresses'**
+  String get serverAddressesTitle;
+
+  /// No description provided for @serverAddressesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Home and remote, and which one is in use'**
+  String get serverAddressesBody;
+
+  /// No description provided for @serverAddressHomeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Address'**
+  String get serverAddressHomeLabel;
+
+  /// No description provided for @serverAddressRemoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Address'**
+  String get serverAddressRemoteLabel;
+
+  /// No description provided for @serverAddressHomeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'http://192.168.1.10:8080'**
+  String get serverAddressHomeHint;
+
+  /// No description provided for @serverAddressRemoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://periscope.example.com'**
+  String get serverAddressRemoteHint;
+
+  /// No description provided for @serverAddressHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope uses the Home address on your home network and the Remote address everywhere else, switching by itself. Leave Home blank to always use the Remote address.'**
+  String get serverAddressHelp;
+
+  /// No description provided for @serverAddressHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get serverAddressHome;
+
+  /// No description provided for @serverAddressRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote'**
+  String get serverAddressRemote;
 }
 
 class _AppLocalizationsDelegate

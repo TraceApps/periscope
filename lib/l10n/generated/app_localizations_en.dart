@@ -6481,4 +6481,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceFeatures => 'Features';
+
+  @override
+  String get serverAddressesTitle => 'Server Addresses';
+
+  @override
+  String get serverAddressesBody => 'Home and remote, and which one is in use';
+
+  @override
+  String get serverAddressHomeLabel => 'Home Address';
+
+  @override
+  String get serverAddressRemoteLabel => 'Remote Address';
+
+  @override
+  String get serverAddressHomeHint => 'http://192.168.1.10:8080';
+
+  @override
+  String get serverAddressRemoteHint => 'https://periscope.example.com';
+
+  @override
+  String get serverAddressHelp =>
+      'Periscope uses the Home address on your home network and the Remote address everywhere else, switching by itself. Leave Home blank to always use the Remote address.';
+
+  @override
+  String get serverAddressHome => 'Home';
+
+  @override
+  String get serverAddressRemote => 'Remote';
 }

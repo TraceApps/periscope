@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import 'help_someone.dart';
 import 'manage/manage_screen.dart';
 import 'periscope_server.dart';
+import 'server_addresses.dart';
 import 'provider_logo.dart';
 import '../backup/backup_settings.dart';
 import 'sso_flow.dart';
@@ -110,6 +111,13 @@ class _SignedIn extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 20),
             onPressed: () => unawaited(server.refresh()),
           ),
+        ),
+        SettingsLink(
+          icon: Icons.language_rounded,
+          title: l.serverAddressesTitle,
+          subtitle: server.url,
+          badge: ServerAddressPill(server),
+          onTap: () => unawaited(showServerAddresses(context, server)),
         ),
         SettingsLink(
           icon: Icons.tune_rounded,

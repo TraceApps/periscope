@@ -272,12 +272,64 @@ class SettingsStore extends ChangeNotifier {
     required String? username,
     required String? name,
   }) async {
+    // Signing in somewhere else forgets the addresses of the last server.
+    final same =
+        url != null && (url == serverHomeUrl || url == serverRemoteUrl);
     _values = <String, Object?>{
       ..._values,
       'serverUrl': url,
       'serverUsername': username,
       'serverAccountName': name,
+      if (!same && url != serverUrl) ...<String, Object?>{
+        'serverHomeUrl': null,
+        'serverRemoteUrl': null,
+      },
     };
+    notifyListeners();
+    await _persist();
+  }
+
+  /// The server's address on the home network, and its address from anywhere
+  /// else. With both set, [serverUrl] is whichever answers now (see
+  /// `PeriscopeServer.resolveAddress`); with one, that is [serverUrl].
+  String? get serverHomeUrl => _get<String?>('serverHomeUrl', null);
+  String? get serverRemoteUrl => _get<String?>('serverRemoteUrl', null);
+
+  /// Whether the addresses are both set, so there is a choice to make.
+  bool get serverHasBothAddresses =>
+      serverHomeUrl != null && serverRemoteUrl != null;
+
+  /// Which address names the server for what is kept per server (the sync
+  /// state): the same whichever one is in use.
+  String get serverKey => serverRemoteUrl ?? serverHomeUrl ?? serverUrl ?? '';
+
+  /// Sets the server's [home] and [remote] addresses (either may be null, not
+  /// both) and the one in use. What was kept under the old name stays the
+  /// same server's.
+  Future<void> setServerAddresses({String? home, String? remote}) async {
+    final oldKey = serverKey;
+    final active = remote ?? home;
+    if (active == null) return;
+    final keep = serverUrl == home || serverUrl == remote
+        ? serverUrl
+        : (home != null && remote != null ? remote : active);
+    _values = <String, Object?>{
+      ..._values,
+      'serverHomeUrl': home,
+      'serverRemoteUrl': remote,
+      'serverUrl': keep,
+    };
+    if (_get<String>('syncFor', '') == oldKey && oldKey.isNotEmpty) {
+      _values = <String, Object?>{..._values, 'syncFor': serverKey};
+    }
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Switches which of the two addresses is in use.
+  Future<void> setServerActiveUrl(String url) async {
+    if (url == serverUrl) return;
+    _values = <String, Object?>{..._values, 'serverUrl': url};
     notifyListeners();
     await _persist();
   }
@@ -608,6 +660,8 @@ class SettingsStore extends ChangeNotifier {
     'sidebarExpanded',
     // Signed in here, with a token that stays in this device's vault.
     'serverUrl',
+    'serverHomeUrl',
+    'serverRemoteUrl',
     'serverUsername',
     'serverAccountName',
   };

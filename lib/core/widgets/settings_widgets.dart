@@ -425,6 +425,7 @@ class SettingsLink extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.value,
+    this.badge,
     this.leading,
     super.key,
   });
@@ -433,6 +434,9 @@ class SettingsLink extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? leading;
+
+  /// A small marker (a pill) shown before the value and the chevron.
+  final Widget? badge;
 
   /// A short current value shown before the chevron.
   final String? value;
@@ -450,6 +454,7 @@ class SettingsLink extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          ?badge,
           if (value != null)
             Text(
               value!,

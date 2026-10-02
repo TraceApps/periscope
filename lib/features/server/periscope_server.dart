@@ -218,6 +218,63 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   String? get url => _token == null ? null : settings.serverUrl;
   bool get signedIn => url != null;
 
+  /// Whether the server has a home and a remote address, so which one is in
+  /// use is worth saying.
+  bool get hasBothAddresses => signedIn && settings.serverHasBothAddresses;
+
+  /// Whether the home address is the one in use (on the home network).
+  bool get onHome => hasBothAddresses && url == settings.serverHomeUrl;
+
+  DateTime? _resolvedAt;
+  bool _resolving = false;
+
+  /// Points the app at the home address when the server answers there, and
+  /// at the remote one when it doesn't, by reachability alone (never the
+  /// kind of network), so it moves by itself as someone walks in or out. A
+  /// no-op unless both addresses are set; checked at most every 15 seconds
+  /// unless [force]d.
+  Future<void> resolveAddress({bool force = false}) async {
+    final home = settings.serverHomeUrl;
+    final remote = settings.serverRemoteUrl;
+    if (!signedIn || home == null || remote == null || _resolving) return;
+    final at = _resolvedAt;
+    if (!force && at != null && DateTime.now().difference(at).inSeconds < 15) {
+      return;
+    }
+    _resolving = true;
+    try {
+      var homeAnswers = false;
+      try {
+        final r = await _client
+            .get(Uri.parse('$home/api/setup'))
+            .timeout(const Duration(seconds: 2));
+        final body = r.statusCode == 200 ? jsonDecode(r.body) : null;
+        homeAnswers = body is Map && body.containsKey('needed');
+      } on Object {
+        homeAnswers = false;
+      }
+      _resolvedAt = DateTime.now();
+      final want = homeAnswers ? home : remote;
+      if (want != settings.serverUrl) {
+        await settings.setServerActiveUrl(want);
+        notifyListeners();
+      }
+    } finally {
+      _resolving = false;
+    }
+  }
+
+  /// Saves the server's [home] and [remote] addresses (given as typed) and
+  /// moves to the one that answers.
+  Future<void> setAddresses({String? home, String? remote}) async {
+    String? clean(String? a) =>
+        a == null || a.trim().isEmpty ? null : normalize(a);
+    await settings.setServerAddresses(home: clean(home), remote: clean(remote));
+    await resolveAddress(force: true);
+    notifyListeners();
+    unawaited(refresh());
+  }
+
   String? get role => _role;
 
   /// Who this device is signed in as: their name, and username.
@@ -238,7 +295,10 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     _token = await vault.secret(_tokenSecret);
     WidgetsBinding.instance.addObserver(this);
     notifyListeners();
-    if (signedIn) unawaited(refresh());
+    if (signedIn) {
+      // Not waited for: a home address that doesn't answer costs two seconds.
+      unawaited(resolveAddress(force: true).whenComplete(refresh));
+    }
   }
 
   /// "remote.example.com" is https://remote.example.com; an address given
@@ -556,6 +616,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The computers, fetched again.
   Future<void> refresh() async {
+    await resolveAddress();
     final base = url;
     if (base == null) return;
     try {
@@ -887,6 +948,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     if (front == _inFront) return;
     _inFront = front;
     _schedule();
+    // Back from somewhere else: the other address may be the one now.
+    if (front) _resolvedAt = null;
     if (front && signedIn && _watchers > 0) unawaited(refresh());
   }
 

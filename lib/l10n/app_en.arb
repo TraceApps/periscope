@@ -2674,5 +2674,14 @@
   "@shareFolderTitle": {"placeholders": {"name": {"type": "String"}}},
   "shareFolderBody": "Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.",
   "shareFolderEveryone": "Everyone on this server",
-  "deviceFeatures": "Features"
+  "deviceFeatures": "Features",
+  "serverAddressesTitle": "Server Addresses",
+  "serverAddressesBody": "Home and remote, and which one is in use",
+  "serverAddressHomeLabel": "Home Address",
+  "serverAddressRemoteLabel": "Remote Address",
+  "serverAddressHomeHint": "http://192.168.1.10:8080",
+  "serverAddressRemoteHint": "https://periscope.example.com",
+  "serverAddressHelp": "Periscope uses the Home address on your home network and the Remote address everywhere else, switching by itself. Leave Home blank to always use the Remote address.",
+  "serverAddressHome": "Home",
+  "serverAddressRemote": "Remote"
 }

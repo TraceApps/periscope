@@ -305,7 +305,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     final withSecrets = settings.syncSecrets;
     final withSettings = settings.syncAppSettings;
     // Another server than the one this state is from: start over.
-    final here = settings.serverUrl ?? '';
+    final here = settings.serverKey;
     if (settings.syncFor != here) {
       await forgetBase();
       await settings.setSyncFor(here);
