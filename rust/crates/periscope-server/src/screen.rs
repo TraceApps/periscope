@@ -1,0 +1,597 @@
+//! A VNC or RDP desktop in the browser: the server runs the same client the
+//! app uses against the saved host and sends the picture to the page over a
+//! WebSocket, as rectangles that changed (small ones lossless, big busy ones
+//! as JPEG), and takes the pointer and keys back. The password is typed in
+//! the browser each time and never kept; the host's certificate is remembered
+//! the first time it's trusted, as the terminal does for SSH keys.
+//!
+//! Messages to the page: text JSON ({"type":"ready"|"size"|"clipboard"|
+//! "hostkey"|"error"|"closed"}), and binary pictures, little-endian:
+//!   1: x, y, w, h (u16 each), then the rectangle's RGBA, raw-deflated;
+//!   2: x, y, w, h, then the rectangle as a JPEG;
+//!   3: w, h, hot x, hot y, then the pointer's RGBA, raw-deflated (w = 0: none).
+//! Messages from the page: JSON {"t":"p","x","y","b"} (pointer, browser button
+//! bits), {"t":"w","dx","dy"} (wheel), {"t":"k","sym","code","down"} (a key by
+//! X keysym and PS/2 scancode, extended as 0xE0xx), {"t":"c","text"}
+//! (clipboard), {"t":"r","w","h"} (resize the desktop).
+
+use std::io::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use flate2::Compression;
+use flate2::write::DeflateEncoder;
+use periscope_core::{AuthMode, ConnectionConfig, CursorUpdate, Credentials, Effects, FrameSink, Quality};
+use rusqlite::params;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+
+use crate::App;
+use crate::activity::{self, Actor, ClientIp};
+use crate::auth::{ApiError, ApiResult, User};
+
+/// What goes to the page.
+enum Out {
+    Text(String),
+    Bin(Vec<u8>),
+}
+
+/// The remote desktop's picture as the server holds it, and what changed
+/// since the last send.
+struct Canvas {
+    width: usize,
+    height: usize,
+    rgba: Vec<u8>,
+    /// The box (x0, y0, x1, y1) that changed, if anything did.
+    dirty: Option<(usize, usize, usize, usize)>,
+    /// When recent sends were big: a busy picture is sent as JPEG.
+    busy: std::collections::VecDeque<Instant>,
+}
+
+struct WebSink {
+    canvas: Mutex<Canvas>,
+    out: mpsc::UnboundedSender<Out>,
+    stop: AtomicBool,
+}
+
+impl Canvas {
+    fn mark(&mut self, x0: usize, y0: usize, x1: usize, y1: usize) {
+        let (x1, y1) = (x1.min(self.width), y1.min(self.height));
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        self.dirty = Some(match self.dirty {
+            Some((a, b, c, d)) => (a.min(x0), b.min(y0), c.max(x1), d.max(y1)),
+            None => (x0, y0, x1, y1),
+        });
+    }
+}
+
+impl FrameSink for WebSink {
+    fn resize(&self, width: u16, height: u16) {
+        let (w, h) = (usize::from(width), usize::from(height));
+        let mut c = self.canvas.lock().unwrap();
+        c.width = w;
+        c.height = h;
+        c.rgba = vec![0; w * h * 4];
+        c.dirty = None;
+        c.mark(0, 0, w, h);
+        let _ = self.out.send(Out::Text(json!({ "type": "size", "width": w, "height": h }).to_string()));
+    }
+
+    fn blit(&self, x: u16, y: u16, width: u16, height: u16, data: &[u8]) {
+        let (x, y, w, h) = (usize::from(x), usize::from(y), usize::from(width), usize::from(height));
+        let mut c = self.canvas.lock().unwrap();
+        if x >= c.width || y >= c.height || data.len() < w * h * 4 {
+            return;
+        }
+        let cw = c.width;
+        let w = w.min(c.width - x);
+        let h = h.min(c.height - y);
+        for row in 0..h {
+            let src = row * usize::from(width) * 4;
+            let dst = ((y + row) * cw + x) * 4;
+            c.rgba[dst..dst + w * 4].copy_from_slice(&data[src..src + w * 4]);
+        }
+        c.mark(x, y, x + w, y + h);
+    }
+
+    fn copy_rect(&self, sx: u16, sy: u16, dx: u16, dy: u16, width: u16, height: u16) {
+        let (sx, sy, dx, dy, w, h) =
+            (usize::from(sx), usize::from(sy), usize::from(dx), usize::from(dy), usize::from(width), usize::from(height));
+        let mut c = self.canvas.lock().unwrap();
+        let cw = c.width;
+        if sx + w > cw || dx + w > cw || sy + h > c.height || dy + h > c.height {
+            return;
+        }
+        let mut block = Vec::with_capacity(w * h * 4);
+        for row in 0..h {
+            let from = ((sy + row) * cw + sx) * 4;
+            block.extend_from_slice(&c.rgba[from..from + w * 4]);
+        }
+        for row in 0..h {
+            let to = ((dy + row) * cw + dx) * 4;
+            c.rgba[to..to + w * 4].copy_from_slice(&block[row * w * 4..(row + 1) * w * 4]);
+        }
+        c.mark(dx, dy, dx + w, dy + h);
+    }
+
+    // Frames are sent on a clock (see flusher), not per commit.
+    fn commit(&self) {}
+}
+
+/// A rectangle's message: lossless when it's small or things are quiet, JPEG
+/// when pictures keep arriving big (video, scrolling a photo).
+fn encode(c: &mut Canvas, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Option<Vec<u8>> {
+    let (w, h) = (x1 - x0, y1 - y0);
+    let area = w * h;
+    let now = Instant::now();
+    while c.busy.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(1)) {
+        c.busy.pop_front();
+    }
+    if area > 60_000 {
+        c.busy.push_back(now);
+    }
+    let mut message = Vec::with_capacity(9 + area / 2);
+    let mut put = |kind: u8| {
+        message.push(kind);
+        for v in [x0, y0, w, h] {
+            message.extend_from_slice(&(v as u16).to_le_bytes());
+        }
+    };
+    let rgba = |c: &Canvas| {
+        let mut out = Vec::with_capacity(area * 4);
+        for row in y0..y1 {
+            out.extend_from_slice(&c.rgba[(row * c.width + x0) * 4..(row * c.width + x1) * 4]);
+        }
+        out
+    };
+    if area > 60_000 && c.busy.len() > 10 {
+        put(2);
+        let rgb: Vec<u8> = rgba(c).chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let encoder = jpeg_encoder::Encoder::new(&mut message, 78);
+        encoder.encode(&rgb, w as u16, h as u16, jpeg_encoder::ColorType::Rgb).ok()?;
+    } else {
+        put(1);
+        let mut z = DeflateEncoder::new(&mut message, Compression::fast());
+        z.write_all(&rgba(c)).ok()?;
+        z.finish().ok()?;
+    }
+    Some(message)
+}
+
+/// Sends what changed, about thirty times a second, until the page is gone.
+async fn flusher(sink: Arc<WebSink>) {
+    let mut tick = tokio::time::interval(Duration::from_millis(33));
+    loop {
+        tick.tick().await;
+        if sink.stop.load(Ordering::Relaxed) || sink.out.is_closed() {
+            return;
+        }
+        let message = {
+            let mut c = sink.canvas.lock().unwrap();
+            let Some(area) = c.dirty.take() else { continue };
+            encode(&mut c, area)
+        };
+        if let Some(m) = message
+            && sink.out.send(Out::Bin(m)).is_err()
+        {
+            return;
+        }
+    }
+}
+
+fn cursor_message(update: CursorUpdate) -> Option<Vec<u8>> {
+    let mut m = vec![3u8];
+    match update {
+        CursorUpdate::Shape(s) => {
+            for v in [s.width, s.height, s.hot_x, s.hot_y] {
+                m.extend_from_slice(&v.to_le_bytes());
+            }
+            let mut z = DeflateEncoder::new(&mut m, Compression::fast());
+            z.write_all(&s.rgba).ok()?;
+            z.finish().ok()?;
+        }
+        // The page's own arrow, or none.
+        CursorUpdate::Default | CursorUpdate::Hidden => {
+            m.extend_from_slice(&[0; 8]);
+        }
+    }
+    Some(m)
+}
+
+/// The page's open session: the saved host and who it's for.
+struct Saved {
+    label: String,
+    protocol: String,
+    address: String,
+    port: i64,
+    username: String,
+    trusted: Option<String>,
+}
+
+/// The remote desktop of host [id] (VNC or RDP) as a WebSocket.
+pub async fn screen(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    ws: WebSocketUpgrade,
+) -> ApiResult<Response> {
+    crate::gateway::require(&app)?;
+    crate::gateway::same_origin(&headers)?;
+    let saved: Option<Saved> = crate::gateway::usable_host(&app, &user, id)?.map(|h| Saved {
+        label: h.label,
+        protocol: h.protocol,
+        address: h.address,
+        port: h.port,
+        username: h.username,
+        trusted: h.host_key,
+    });
+    let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host.")) };
+    if saved.protocol != "vnc" && saved.protocol != "rdp" {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That host is opened as a terminal."));
+    }
+    Ok(ws.on_upgrade(move |socket| async move {
+        if let Err(e) = run(app, user, ip, id, saved, socket).await {
+            eprintln!("web screen: {e:#}");
+        }
+    }))
+}
+
+#[derive(Deserialize)]
+struct Start {
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    domain: String,
+    #[serde(default)]
+    trust: Option<String>,
+    #[serde(default)]
+    width: Option<u16>,
+    #[serde(default)]
+    height: Option<u16>,
+}
+
+/// What the page asks of the session.
+enum Input {
+    Vnc(periscope_vnc::VncInput),
+    Rdp(periscope_rdp::RdpInput),
+}
+
+/// Browser button bits (1 left, 2 right, 4 middle, 8 back, 16 forward) as
+/// the RFB mask (left, middle, right, wheel x4, back, forward).
+fn rfb_buttons(b: u64) -> u16 {
+    let mut m = 0u16;
+    if b & 1 != 0 {
+        m |= 1;
+    }
+    if b & 4 != 0 {
+        m |= 2;
+    }
+    if b & 2 != 0 {
+        m |= 4;
+    }
+    if b & 8 != 0 {
+        m |= 1 << 7;
+    }
+    if b & 16 != 0 {
+        m |= 1 << 8;
+    }
+    m
+}
+
+/// Remote desktops open at once: each is a connection and a picture to encode.
+const MOST_OPEN: usize = 10;
+static OPEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+struct Slot;
+
+impl Slot {
+    fn take() -> Option<Slot> {
+        if OPEN.fetch_add(1, Ordering::SeqCst) >= MOST_OPEN {
+            OPEN.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(Slot)
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        OPEN.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut socket: WebSocket) -> anyhow::Result<()> {
+    let Some(_slot) = Slot::take() else {
+        let _ = socket.send(Message::Text(json!({ "type": "error", "error": "Too many remote desktops are open on this server. Close one and try again." }).to_string().into())).await;
+        return Ok(());
+    };
+    let first = tokio::time::timeout(Duration::from_secs(60), socket.recv()).await;
+    let Ok(Some(Ok(Message::Text(text)))) = first else { return Ok(()) };
+    let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
+    let username = if start.username.trim().is_empty() { saved.username.clone() } else { start.username.trim().to_owned() };
+    let rdp = saved.protocol == "rdp";
+    let (w, h) = (start.width.unwrap_or(1280).clamp(640, 3840), start.height.unwrap_or(720).clamp(480, 2160));
+    let seen: Arc<Mutex<Option<String>>> = Arc::default();
+    let pin = start.trust.clone().or_else(|| saved.trusted.clone());
+    let config = ConnectionConfig {
+        host: saved.address.clone(),
+        port: saved.port as u16,
+        credentials: Credentials {
+            username,
+            password: start.password.clone(),
+            domain: Some(start.domain.trim().to_owned()).filter(|d| !d.is_empty()),
+        },
+        auth_mode: AuthMode::Auto,
+        desktop_size: (w, h),
+        certificate_pin: pin,
+        play_audio: false,
+        scale_factor: None,
+        quality: Quality::Balanced,
+        keyboard_layout: 0,
+        shared_folder: None,
+        microphone: false,
+        hardware_decode: false,
+        gateway: None,
+        effects: Effects::default(),
+        monitors: Vec::new(),
+    };
+    let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Out>();
+    let sink = Arc::new(WebSink {
+        canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
+        out: out_tx.clone(),
+        stop: AtomicBool::new(false),
+    });
+    tokio::spawn(flusher(sink.clone()));
+
+    // What the session reports, for the page.
+    let first_error: Arc<Mutex<Option<String>>> = Arc::default();
+    let report = {
+        let (out, seen, app, saved_label) = (out_tx.clone(), seen.clone(), app.clone(), saved.label.clone());
+        let (user_id, user_name, ip) = (user.id, user.name.clone(), ip.clone());
+        let host_id = id;
+        let first_error = first_error.clone();
+        let sent_ready = Arc::new(AtomicBool::new(false));
+        move |u: Update| {
+            let text = |v: Value| {
+                let _ = out.send(Out::Text(v.to_string()));
+            };
+            match u {
+                Update::Ready(w, h) => {
+                    if !sent_ready.swap(true, Ordering::Relaxed) {
+                        // Trusted now: remembered.
+                        if let Some(fp) = seen.lock().unwrap().clone() {
+                            let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, host_id]);
+                        }
+                        activity::record(
+                            &app.db.lock().unwrap(),
+                            Actor::Named(user_id, &user_name),
+                            "remote_desktop_opened",
+                            None,
+                            json!({ "host": saved_label }),
+                            &ip,
+                        );
+                        text(json!({ "type": "ready", "width": w, "height": h }));
+                    }
+                }
+                Update::Clipboard(t) => text(json!({ "type": "clipboard", "text": t })),
+                Update::Cursor(c) => {
+                    if let Some(m) = cursor_message(c) {
+                        let _ = out.send(Out::Bin(m));
+                    }
+                }
+                Update::Ended(reason) => {
+                    let fp = seen.lock().unwrap().clone();
+                    let rejected = reason.as_deref() == Some(periscope_core::tls::CERTIFICATE_REJECTED);
+                    if rejected && let Some(fp) = fp {
+                        text(json!({ "type": "hostkey", "fingerprint": fp, "changed": false }));
+                    } else if let Some(r) = reason {
+                        *first_error.lock().unwrap() = Some(r.clone());
+                        text(json!({ "type": "error", "error": r }));
+                    } else {
+                        text(json!({ "type": "closed" }));
+                    }
+                }
+            }
+        }
+    };
+    let trust_fp = start.trust.clone();
+    let trust_seen = seen.clone();
+    let decide = move |c: &periscope_core::tls::ServerCertificate| {
+        *trust_seen.lock().unwrap() = Some(c.sha256.clone());
+        trust_fp.as_deref() == Some(c.sha256.as_str())
+    };
+
+    let input: Box<dyn Fn(Input) + Send> = if rdp {
+        let (tx, rx) = std::sync::mpsc::channel::<periscope_rdp::RdpInput>();
+        let sink = sink.clone() as Arc<dyn FrameSink>;
+        std::thread::Builder::new().name("web rdp".into()).spawn(move || {
+            let report = report;
+            periscope_rdp::run_session_with_audio(
+                &config,
+                sink,
+                |u| match u {
+                    periscope_rdp::RdpUpdate::Connected { width, height } | periscope_rdp::RdpUpdate::Resized { width, height } => {
+                        report(Update::Ready(width, height))
+                    }
+                    periscope_rdp::RdpUpdate::Clipboard(t) => report(Update::Clipboard(t)),
+                    periscope_rdp::RdpUpdate::Cursor(c) => report(Update::Cursor(c)),
+                    periscope_rdp::RdpUpdate::Disconnected(r) => report(Update::Ended(r)),
+                    periscope_rdp::RdpUpdate::Error(e) => report(Update::Ended(Some(e))),
+                    _ => {}
+                },
+                decide,
+                rx,
+                None,
+            );
+        })?;
+        Box::new(move |i| {
+            if let Input::Rdp(i) = i {
+                let _ = tx.send(i);
+            }
+        })
+    } else {
+        let (tx, rx) = mpsc::unbounded_channel::<periscope_vnc::VncInput>();
+        let sink = sink.clone() as Arc<dyn FrameSink>;
+        tokio::spawn(async move {
+            let report = report;
+            let trust: periscope_vnc::Trust = Box::new(decide);
+            periscope_vnc::run_session(
+                &config,
+                sink,
+                |u| match u {
+                    periscope_vnc::VncUpdate::Connected { width, height } | periscope_vnc::VncUpdate::Resized { width, height } => {
+                        report(Update::Ready(width, height))
+                    }
+                    periscope_vnc::VncUpdate::Clipboard(t) => report(Update::Clipboard(t)),
+                    periscope_vnc::VncUpdate::Cursor(c) => report(Update::Cursor(c)),
+                    periscope_vnc::VncUpdate::Disconnected(r) => report(Update::Ended(r)),
+                    periscope_vnc::VncUpdate::Error(e) => report(Update::Ended(Some(e))),
+                    _ => {}
+                },
+                rx,
+                trust,
+            )
+            .await;
+        });
+        Box::new(move |i| {
+            if let Input::Vnc(i) = i {
+                let _ = tx.send(i);
+            }
+        })
+    };
+
+    let mut buttons = 0u64;
+    let mut size = (u32::from(w), u32::from(h));
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => {
+                let Some(Ok(message)) = incoming else { break };
+                match message {
+                    Message::Text(t) => {
+                        let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
+                        for i in translate(&v, rdp, &mut buttons, &mut size) {
+                            input(i);
+                        }
+                    }
+                    Message::Close(_) => break,
+                    _ => {}
+                }
+            }
+            outgoing = out_rx.recv() => {
+                let Some(out) = outgoing else { break };
+                let sent = match out {
+                    Out::Text(t) => socket.send(Message::Text(t.into())).await,
+                    Out::Bin(b) => socket.send(Message::Binary(b.into())).await,
+                };
+                if sent.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    sink.stop.store(true, Ordering::Relaxed);
+    drop(input);
+    Ok(())
+}
+
+/// A session's news, whichever protocol it came from.
+enum Update {
+    Ready(u16, u16),
+    Clipboard(String),
+    Cursor(CursorUpdate),
+    Ended(Option<String>),
+}
+
+/// The page's input message as input for the session.
+fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32)) -> Vec<Input> {
+    use periscope_rdp::RdpInput as R;
+    use periscope_vnc::VncInput as V;
+    let num = |k: &str| v[k].as_i64().unwrap_or(0);
+    let mut out = Vec::new();
+    match v["t"].as_str() {
+        Some("p") => {
+            let (x, y) = (num("x").clamp(0, 65535) as u16, num("y").clamp(0, 65535) as u16);
+            let now = v["b"].as_u64().unwrap_or(0);
+            if rdp {
+                out.push(Input::Rdp(R::PointerMove { x, y }));
+                for (bit, button) in [(1u64, 0u8), (4, 1), (2, 2), (8, 3), (16, 4)] {
+                    if (now ^ *buttons) & bit != 0 {
+                        out.push(Input::Rdp(R::Button { button, down: now & bit != 0 }));
+                    }
+                }
+            } else {
+                out.push(Input::Vnc(V::PointerMove { x, y, buttons: rfb_buttons(now) }));
+            }
+            *buttons = now;
+        }
+        Some("w") => {
+            let (dx, dy) = (num("dx"), num("dy"));
+            let (x, y) = (num("x").clamp(0, 65535) as u16, num("y").clamp(0, 65535) as u16);
+            if rdp {
+                if dy != 0 {
+                    out.push(Input::Rdp(R::Wheel { vertical: true, units: (-dy.signum() * 120) as i16 }));
+                }
+                if dx != 0 {
+                    out.push(Input::Rdp(R::Wheel { vertical: false, units: (dx.signum() * 120) as i16 }));
+                }
+            } else {
+                // RFB's wheel is buttons 4 and 5 (bits 3 and 4), 6 and 7 for sideways.
+                for (n, up, down) in [(dy, 3u16, 4u16), (dx, 5, 6)] {
+                    if n != 0 {
+                        let bit = if n < 0 { up } else { down };
+                        let base = rfb_buttons(*buttons);
+                        out.push(Input::Vnc(V::PointerMove { x, y, buttons: base | (1 << bit) }));
+                        out.push(Input::Vnc(V::PointerMove { x, y, buttons: base }));
+                    }
+                }
+            }
+        }
+        Some("k") => {
+            let down = v["down"].as_bool().unwrap_or(false);
+            let code = num("code").clamp(0, 0xFFFF) as u16;
+            let sym = num("sym").clamp(0, i64::from(u32::MAX)) as u32;
+            if rdp {
+                if code != 0 {
+                    out.push(Input::Rdp(R::Key { scancode: code, down }));
+                } else if let Some(c) = char::from_u32(sym).filter(|c| !c.is_control()) {
+                    out.push(Input::Rdp(R::Unicode { codepoint: c as u32, down }));
+                }
+            } else {
+                // The scancode in QEMU's form: 0xE0xx as 0x80 | xx.
+                let qemu = if code & 0xFF00 == 0xE000 { 0x80 | u32::from(code & 0xFF) } else { u32::from(code) };
+                out.push(Input::Vnc(V::Key { keysym: sym, down, keycode: qemu }));
+            }
+        }
+        Some("c") => {
+            if let Some(t) = v["text"].as_str() {
+                let t = t.chars().take(100_000).collect::<String>();
+                out.push(if rdp { Input::Rdp(R::Clipboard(t)) } else { Input::Vnc(V::Clipboard(t)) });
+            }
+        }
+        Some("r") => {
+            let (w, h) = (num("w").clamp(640, 3840) as u32, num("h").clamp(480, 2160) as u32);
+            if (w, h) != *size {
+                *size = (w, h);
+                out.push(if rdp {
+                    Input::Rdp(R::Resize { width: w, height: h, scale: None })
+                } else {
+                    Input::Vnc(V::Resize { width: w as u16, height: h as u16 })
+                });
+            }
+        }
+        _ => {}
+    }
+    out
+}

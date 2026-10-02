@@ -6394,4 +6394,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String evWebTerminalOff(String who) {
     return '$who turned off the web terminal';
   }
+
+  @override
+  String evRemoteDesktopOpened(String who, String host) {
+    return '$who opened the remote desktop $host';
+  }
 }

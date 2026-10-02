@@ -84,6 +84,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'web_terminal_on',
     'web_terminal_off',
     'terminal_opened',
+    'remote_desktop_opened',
     'email_settings_changed',
     'email_test_sent',
     'invite_made',

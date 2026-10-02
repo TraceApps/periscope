@@ -201,6 +201,17 @@ const STEPS: &[&str] = &[
         host_key TEXT,
         created INTEGER NOT NULL
     );",
+    // Hosts open as a VNC or RDP desktop too, can be shared, and (for the apps'
+    // mirror of their own hosts) remember which of theirs they are.
+    "ALTER TABLE saved_hosts ADD COLUMN protocol TEXT NOT NULL DEFAULT 'ssh';
+     ALTER TABLE saved_hosts ADD COLUMN shared INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE saved_hosts ADD COLUMN client_id TEXT;
+     CREATE UNIQUE INDEX saved_hosts_client ON saved_hosts (user_id, client_id) WHERE client_id IS NOT NULL;
+     CREATE TABLE saved_host_shares (
+        host_id INTEGER NOT NULL REFERENCES saved_hosts(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (host_id, user_id)
+     );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

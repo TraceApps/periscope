@@ -161,6 +161,11 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'remote_desktop_opened':
+      return EventLine(
+        Icons.desktop_windows_outlined,
+        l.evRemoteDesktopOpened(who, s('host')),
+      );
     case 'terminal_opened':
       return EventLine(
         Icons.terminal_rounded,

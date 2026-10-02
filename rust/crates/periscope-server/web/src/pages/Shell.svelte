@@ -16,6 +16,7 @@
   import Settings from './Settings.svelte';
   import Hosts from './Hosts.svelte';
   import Terminal from './Terminal.svelte';
+  import Screen from './Screen.svelte';
   import { server } from '../lib/server.svelte.js';
   import Soon from './Soon.svelte';
 
@@ -62,8 +63,9 @@
   // A computer's own page is under Devices.
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
+  const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
   const current = $derived(
-    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : terminalId ? '/hosts' : path)) ?? shown[0]),
+    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : terminalId || screenId ? '/hosts' : path)) ?? shown[0]),
   );
 
   function go(e, to) {
@@ -132,8 +134,10 @@
       <Devices {user} onOpen={(id) => go(null, `/devices/${id}`)} />
     {:else if current.path === '/hosts' && terminalId}
       <Terminal id={terminalId} onBack={() => go(null, '/hosts')} />
+    {:else if current.path === '/hosts' && screenId}
+      <Screen id={screenId} onBack={() => go(null, '/hosts')} />
     {:else if current.path === '/hosts'}
-      <Hosts {user} onOpen={(id) => go(null, `/hosts/${id}/terminal`)} />
+      <Hosts {user} onOpen={(h) => go(null, `/hosts/${h.id}/${h.protocol === 'ssh' ? 'terminal' : 'screen'}`)} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}

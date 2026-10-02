@@ -338,7 +338,20 @@ do that. The password or private key is typed each time and goes to the server
 only to sign in; nothing is kept. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again. Opening a terminal is recorded in Activity (the
-commands typed are not). RDP and VNC in the browser aren't built yet.
+commands typed are not).
+
+A host can also be opened as a **VNC** or **RDP desktop**: the server runs the
+same client the app uses and sends the picture to the page (small changes
+sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
+**Ctrl+Alt+Del** going back, and the desktop following the window's size where
+the server allows. Sound, files and drives aren't carried here (the app has
+them). A certificate is confirmed the first time like an SSH key. Up to ten
+desktops are open at once.
+
+**Sharing hosts:** the person who saved a host can share it with everyone on
+the server or with chosen people. Those people see it in their Hosts, marked
+shared, and open it with their own password; only the owner can change or remove
+it, and a changed key or certificate is confirmed by each person.
 
 ## Files in the browser
 

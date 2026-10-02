@@ -136,7 +136,7 @@
       </label>
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
-        <span><b>Web Terminal</b><span class="muted">Lets people open an SSH terminal to saved hosts from the browser (Hosts). The server makes the connection, so it can reach whatever the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
+        <span><b>Web Terminal and Remote Desktops</b><span class="muted">Lets people open an SSH terminal, or a VNC or RDP desktop, to saved hosts from the browser (Hosts). The server makes the connection, so it can reach whatever the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
       </label>
     </section>
 

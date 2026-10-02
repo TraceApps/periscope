@@ -43,6 +43,7 @@ mod oidc;
 mod people;
 mod pictures;
 mod relay;
+mod screen;
 mod sync;
 mod settings;
 mod share;
@@ -170,6 +171,8 @@ async fn main() -> Result<()> {
         .route("/hosts", get(gateway::list).post(gateway::add))
         .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
+        .route("/hosts/{id}/screen", get(screen::screen))
+        .route("/hosts/{id}/shares", axum::routing::put(gateway::share))
         .route("/devices/{id}/browse", get(browse::list))
         .route("/devices/{id}/browse/download", get(browse::download))
         .route("/devices/{id}/browse/upload", axum::routing::put(browse::upload).layer(axum::extract::DefaultBodyLimit::max(101_000_000)))

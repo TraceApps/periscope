@@ -2648,5 +2648,7 @@
   "evWebTerminalOn": "{who} turned on the web terminal",
   "@evWebTerminalOn": { "placeholders": { "who": { "type": "String" } } },
   "evWebTerminalOff": "{who} turned off the web terminal",
-  "@evWebTerminalOff": { "placeholders": { "who": { "type": "String" } } }
+  "@evWebTerminalOff": { "placeholders": { "who": { "type": "String" } } },
+  "evRemoteDesktopOpened": "{who} opened the remote desktop {host}",
+  "@evRemoteDesktopOpened": { "placeholders": { "who": { "type": "String" }, "host": { "type": "String" } } }
 }

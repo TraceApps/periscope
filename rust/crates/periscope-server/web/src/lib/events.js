@@ -134,6 +134,8 @@ export function describe(e) {
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+    case 'remote_desktop_opened':
+      return { icon: 'sessions', text: `${who} opened the remote desktop ${d.host}` };
     case 'terminal_opened':
       return { icon: 'activity', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
     case 'web_terminal_on':

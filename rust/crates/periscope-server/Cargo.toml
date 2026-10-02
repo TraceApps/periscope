@@ -32,3 +32,10 @@ qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "rustls-tls"] }
 russh = { version = "0.54", default-features = false, features = ["ring", "flate2"] }
+# Remote desktops in the browser (screen.rs): the same VNC and RDP clients the
+# app uses, with pictures sent to the page.
+periscope-core = { path = "../periscope-core" }
+periscope-vnc = { path = "../periscope-vnc" }
+periscope-rdp = { path = "../periscope-rdp" }
+jpeg-encoder = "0.6"
+flate2 = "1"

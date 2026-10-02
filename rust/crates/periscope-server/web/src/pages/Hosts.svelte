@@ -11,6 +11,8 @@
   let error = $state('');
   let editing = $state(null);
   let busy = $state(false);
+  let people = $state([]);
+  const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
 
   async function load() {
     try {
@@ -24,15 +26,31 @@
   }
   $effect(() => { load(); });
 
-  const blank = () => ({ id: null, label: '', address: '', port: 22, username: '' });
+  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', mine: true, shared: false, shared_with: [] });
+
+  async function edit(h) {
+    editing = { ...h, shared_with: [...(h.shared_with ?? [])] };
+    try {
+      people = (await api('GET', '/people/directory')).people;
+    } catch {
+      people = [];
+    }
+  }
+
+  function protocolChanged() {
+    // The port follows the protocol while it's still one of the usual ones.
+    if (Object.values(defaults).includes(Number(editing.port))) editing.port = defaults[editing.protocol];
+  }
 
   async function save(close) {
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, address: editing.address, port: Number(editing.port) || 22, username: editing.username };
-      if (editing.id) await api('PUT', `/hosts/${editing.id}`, body);
-      else await api('POST', '/hosts', body);
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username };
+      let hostId = editing.id;
+      if (hostId) await api('PUT', `/hosts/${hostId}`, body);
+      else hostId = (await api('POST', '/hosts', body)).id;
+      if (editing.mine) await api('PUT', `/hosts/${hostId}/shares`, { everyone: editing.shared, users: editing.shared_with });
       close();
       await load();
     } catch (e) {
@@ -56,7 +74,7 @@
     <h1>Hosts</h1>
     <p class="muted">Open a terminal to a machine from here. Passwords and keys are typed each time and never kept.</p>
   </div>
-  {#if enabled}<button class="button primary" type="button" onclick={() => (editing = blank())}>Add Host</button>{/if}
+  {#if enabled}<button class="button primary" type="button" onclick={() => { editing = blank(); edit(blank()); }}>Add Host</button>{/if}
 </header>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -69,13 +87,15 @@
     {#each hosts as h (h.id)}
       <li>
         <span class="stack">
-          <b>{h.label}</b>
-          <span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}{h.port !== 22 ? `:${h.port}` : ''}</span>
+          <b>{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
+          <span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
         </span>
         <span class="acts">
-          <button class="button primary small" type="button" onclick={() => onOpen(h.id)}>Open Terminal</button>
-          <button class="button small" type="button" onclick={() => (editing = { ...h })}>Edit</button>
-          <button class="button small" type="button" onclick={() => remove(h)}>Remove</button>
+          <button class="button primary small" type="button" onclick={() => onOpen(h)}>{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
+          {#if h.mine}
+            <button class="button small" type="button" onclick={() => edit(h)}>Edit</button>
+            <button class="button small" type="button" onclick={() => remove(h)}>Remove</button>
+          {/if}
         </span>
       </li>
     {/each}
@@ -87,11 +107,28 @@
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); save(close); }}>
         <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required></div>
+        <div class="field"><label for="h-protocol">Open As</label>
+          <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
+            <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
+          </select></div>
         <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required></div>
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
           <div class="field"><label for="h-user">User (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
         </div>
+        {#if editing.mine}
+          <fieldset class="share">
+            <legend>Share With</legend>
+            <label class="check"><input type="checkbox" bind:checked={editing.shared}> Everyone on this server</label>
+            {#if !editing.shared}
+              {#each people.filter((p) => p.id !== user.id) as p (p.id)}
+                <label class="check"><input type="checkbox" checked={editing.shared_with.includes(p.id)}
+                  onchange={(e) => (editing.shared_with = e.currentTarget.checked ? [...editing.shared_with, p.id] : editing.shared_with.filter((x) => x !== p.id))}> {p.name}</label>
+              {/each}
+            {/if}
+            <span class="muted small">People you share a host with can open it; each types their own password.</span>
+          </fieldset>
+        {/if}
         <div class="end">
           <button class="button" type="button" onclick={close}>Cancel</button>
           <button class="button primary" disabled={busy}>Save</button>
@@ -113,6 +150,12 @@
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   .form { display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+  .field select { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
+  .tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: 0.3px; }
+  .tag.shared { color: var(--accent); border-color: var(--accent); }
+  .share { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
+  .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .field input { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }

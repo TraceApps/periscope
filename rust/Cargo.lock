@@ -3573,6 +3573,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-encoder"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b454d911ac55068f53495488d8ccd0646eaa540c033a28ee15b07838afafb01f"
+
+[[package]]
 name = "js-sys"
 version = "0.3.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4719,11 +4725,16 @@ dependencies = [
  "argon2",
  "axum",
  "base64 0.22.1",
+ "flate2",
  "futures-util",
  "getrandom 0.2.17",
  "hmac 0.12.1",
+ "jpeg-encoder",
  "lettre",
  "openidconnect",
+ "periscope-core",
+ "periscope-rdp",
+ "periscope-vnc",
  "qrcode",
  "rand_core 0.6.4",
  "rusqlite",

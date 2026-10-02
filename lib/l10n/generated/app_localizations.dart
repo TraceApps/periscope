@@ -10623,6 +10623,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} turned off the web terminal'**
   String evWebTerminalOff(String who);
+
+  /// No description provided for @evRemoteDesktopOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} opened the remote desktop {host}'**
+  String evRemoteDesktopOpened(String who, String host);
 }
 
 class _AppLocalizationsDelegate
