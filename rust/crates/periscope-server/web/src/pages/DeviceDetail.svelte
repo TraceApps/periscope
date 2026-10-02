@@ -488,7 +488,9 @@
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
-  .upd { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
+  /* In a column the 100% basis of the row layout would be a height. */
+  .upd > .bar { flex: none; }
   .upd.failed > span:first-child { color: var(--danger); font-weight: 600; }
   .bar.full > span { background: var(--danger); }
   .behind { color: var(--asleep); font-weight: 600; }

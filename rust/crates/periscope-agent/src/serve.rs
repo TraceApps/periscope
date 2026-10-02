@@ -1002,6 +1002,10 @@ fn stream(
                 }
                 None => std::thread::sleep(wait),
             }
+            // Nobody is here, whether or not the screen is held: a viewer that
+            // went while it wasn't (capture ended under it) must not leave
+            // the computer "in use", which holds an update back forever.
+            status.lock().unwrap().viewer = None;
             continue;
         };
         idle_since = None;

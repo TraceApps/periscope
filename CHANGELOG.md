@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- **A computer no longer stays "in use" after its viewer is gone:** when the screen had already been let go (or capture ended under a viewer), the agent kept reporting someone connected, which held an update back forever. Restart the agent once (or connect and leave) on a computer stuck like this.
+- **The update status in a computer's page stays inside its card** while downloading.
 - **Updates no longer get stuck behind a cache:** the server's downloads are never cached (Cloudflare keeps `.exe` files for hours by default, which handed agents an older build than the server named), and an agent adds the build's checksum to the address it fetches.
 
 ## [1.0.0-dev07] - 2026-10-01
