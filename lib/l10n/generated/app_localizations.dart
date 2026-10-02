@@ -10659,6 +10659,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.'**
   String get statsWhyDecode;
+
+  /// No description provided for @syncConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Change to Review} other{{count} Changes to Review}}'**
+  String syncConflicts(int count);
+
+  /// No description provided for @syncConflictsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A host was changed here and on the server. The server\'s version is in place until you choose.'**
+  String get syncConflictsBody;
+
+  /// No description provided for @syncConflictsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to Review'**
+  String get syncConflictsTitle;
+
+  /// No description provided for @syncConflictsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to review.'**
+  String get syncConflictsNone;
+
+  /// No description provided for @syncConflictsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These hosts were changed here and on the server since they last matched. The server\'s version is in place now. Choose what to keep.'**
+  String get syncConflictsIntro;
+
+  /// No description provided for @syncConflictThis.
+  ///
+  /// In en, this message translates to:
+  /// **'this device'**
+  String get syncConflictThis;
+
+  /// No description provided for @syncConflictServer.
+  ///
+  /// In en, this message translates to:
+  /// **'server'**
+  String get syncConflictServer;
+
+  /// No description provided for @syncKeepMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Use This Device\'s'**
+  String get syncKeepMine;
+
+  /// No description provided for @syncKeepServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the Server\'s'**
+  String get syncKeepServer;
+
+  /// No description provided for @syncKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Both'**
+  String get syncKeepBoth;
 }
 
 class _AppLocalizationsDelegate

@@ -6416,4 +6416,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statsWhyDecode =>
       'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.';
+
+  @override
+  String syncConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Changes to Review',
+      one: '1 Change to Review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get syncConflictsBody =>
+      'A host was changed here and on the server. The server\'s version is in place until you choose.';
+
+  @override
+  String get syncConflictsTitle => 'Changes to Review';
+
+  @override
+  String get syncConflictsNone => 'Nothing to review.';
+
+  @override
+  String get syncConflictsIntro =>
+      'These hosts were changed here and on the server since they last matched. The server\'s version is in place now. Choose what to keep.';
+
+  @override
+  String get syncConflictThis => 'this device';
+
+  @override
+  String get syncConflictServer => 'server';
+
+  @override
+  String get syncKeepMine => 'Use This Device\'s';
+
+  @override
+  String get syncKeepServer => 'Use the Server\'s';
+
+  @override
+  String get syncKeepBoth => 'Keep Both';
 }

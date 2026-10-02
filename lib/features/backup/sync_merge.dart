@@ -13,12 +13,23 @@ import 'backup.dart';
 /// goes through, a delete goes through unless the other side edited it, and
 /// the same one edited both ways keeps the server's copy with this device's
 /// beside it, so nothing is lost.
+/// A host edited differently here and on the server since they last agreed.
+class HostConflict {
+  const HostConflict(this.local, this.remote);
+  final Host local;
+  final Host remote;
+}
+
+/// With a [conflicts] list, a host edited both ways keeps the server's version
+/// and is added to the list for someone to decide; without one, this device's
+/// version is kept beside the server's.
 Backup mergeBackups(
   Backup base,
   Backup local,
   Backup remote, {
   required bool withSecrets,
   DateTime? now,
+  List<HostConflict>? conflicts,
 }) {
   final hosts = mergeById<Host>(
     {for (final h in base.hosts) h.id: h},
@@ -43,6 +54,12 @@ Backup mergeBackups(
   final merged = <Host>[...hosts.items.values];
   for (final id in hosts.conflicts) {
     final mine = local.hosts.firstWhere((h) => h.id == id);
+    if (conflicts != null) {
+      conflicts.add(
+        HostConflict(mine, remote.hosts.firstWhere((h) => h.id == id)),
+      );
+      continue;
+    }
     merged.add(
       Host.fromJson(<String, Object?>{
         ...mine.toJson(),

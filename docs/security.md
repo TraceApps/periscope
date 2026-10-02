@@ -54,8 +54,9 @@ seconds later), when the app opens or comes back, and every ten minutes, the
 app pulls what the server has, merges it with what's on the device and
 pushes the result. It merges host by host: a host added, edited or deleted on
 one device goes to the others, a delete holds unless another device edited that
-host, and a host edited on two devices keeps both (the server's, and this
-device's as "(this device)"). By default it carries hosts, their saved
+host, and a host edited on two devices keeps the server's and asks you: Settings >
+Backup and Restore > On the Server shows "N Changes to Review", with what differs, and
+you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
 passwords, SSH keys and snippets (you choose whether passwords and keys go);
 the app's settings stay per device. See [the server's
 guide](server.md#syncing-connections).

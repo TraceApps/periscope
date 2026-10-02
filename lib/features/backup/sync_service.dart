@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -58,6 +59,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   final Duration wait;
   final String deviceName;
 
+  /// Hosts edited both here and on the server, waiting for someone to choose
+  /// (Settings > Backup and Restore > On the Server).
+  final List<HostConflict> conflicts = <HostConflict>[];
+
   Timer? _later;
   Timer? _every;
   bool _running = false;
@@ -87,6 +92,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     settings.addListener(_settingsChanged);
     WidgetsBinding.instance.addObserver(this);
     _every = Timer.periodic(const Duration(minutes: 10), (_) => syncSoon());
+    unawaited(loadConflicts());
     if (enabled) syncSoon(after: Duration.zero);
   }
 
@@ -183,6 +189,79 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<File> _conflictsFile() async {
+    final base = await _baseFile();
+    return File(
+      '${base.parent.path}${Platform.pathSeparator}sync_conflicts.json',
+    );
+  }
+
+  Future<void> _saveConflicts() async {
+    final f = await _conflictsFile();
+    await f.writeAsString(
+      jsonEncode(<Object?>[
+        for (final c in conflicts)
+          <String, Object?>{
+            'local': c.local.toJson(),
+            'remote': c.remote.toJson(),
+          },
+      ]),
+    );
+    notifyListeners();
+  }
+
+  /// Brings back conflicts waiting from before the app was closed.
+  Future<void> loadConflicts() async {
+    try {
+      final f = await _conflictsFile();
+      if (!f.existsSync()) return;
+      final list = jsonDecode(await f.readAsString()) as List;
+      conflicts
+        ..clear()
+        ..addAll(<HostConflict>[
+          for (final e in list)
+            if (e is Map)
+              HostConflict(
+                Host.fromJson((e['local'] as Map).cast<String, Object?>()),
+                Host.fromJson((e['remote'] as Map).cast<String, Object?>()),
+              ),
+        ]);
+      notifyListeners();
+    } on Object {
+      // A damaged list is no list.
+    }
+  }
+
+  /// Settles one conflict: [keepMine] puts this device's version back (it
+  /// goes to the server at the next sync), [keepBoth] adds this device's as a
+  /// copy, and neither leaves the server's.
+  Future<void> resolve(
+    HostConflict c, {
+    bool keepMine = false,
+    bool keepBoth = false,
+  }) async {
+    _applying = true;
+    try {
+      if (keepMine) {
+        await hosts.update(c.local);
+      } else if (keepBoth) {
+        await hosts.restore(<Host>[
+          Host.fromJson(<String, Object?>{
+            ...c.local.toJson(),
+            'id':
+                '${c.local.id}-local-${DateTime.now().millisecondsSinceEpoch}',
+            'label': '${c.local.label} (this device)',
+          }),
+        ]);
+      }
+    } finally {
+      _applying = false;
+    }
+    conflicts.removeWhere((x) => x.local.id == c.local.id);
+    await _saveConflicts();
+    if (keepMine || keepBoth) syncSoon(after: Duration.zero);
+  }
+
   /// This device's hosts and the web console's, matched.
   Future<void> _mirror() async {
     final base = await _baseFile();
@@ -255,7 +334,21 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         final sealed = await server.syncPull(latest.version);
         final remote = await codec.decode(sealed, passphrase);
-        next = mergeBackups(base, local, remote, withSecrets: withSecrets);
+        final found = <HostConflict>[];
+        next = mergeBackups(
+          base,
+          local,
+          remote,
+          withSecrets: withSecrets,
+          conflicts: found,
+        );
+        if (found.isNotEmpty) {
+          for (final c in found) {
+            conflicts.removeWhere((x) => x.local.id == c.local.id);
+            conflicts.add(c);
+          }
+          await _saveConflicts();
+        }
         await _apply(next, local, withSecrets);
         if (!differs(remote, next, withSecrets: withSecrets)) {
           // Nothing of this device's to add: it's the server's copy now.

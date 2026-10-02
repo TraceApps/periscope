@@ -17,6 +17,8 @@ import '../lock/app_lock.dart';
 import '../import/import_flow.dart';
 import '../server/periscope_server.dart';
 import 'backup.dart';
+import 'sync_merge.dart';
+import 'sync_service.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -153,6 +155,21 @@ class BackupSettings extends StatelessWidget {
                 subtitle: l.syncBackUpBody,
                 onTap: () => _serverBackUp(context, server),
               ),
+              if (AppScope.of(context).sync case final sync?)
+                ListenableBuilder(
+                  listenable: sync,
+                  builder: (context, _) => sync.conflicts.isEmpty
+                      ? const SizedBox.shrink()
+                      : SettingsLink(
+                          icon: Icons.merge_type_rounded,
+                          title: l.syncConflicts(sync.conflicts.length),
+                          subtitle: l.syncConflictsBody,
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => _ConflictsDialog(sync),
+                          ),
+                        ),
+                ),
               if (AppScope.of(context).sync case final sync?)
                 ListenableBuilder(
                   listenable: Listenable.merge(<Listenable>[
@@ -974,6 +991,96 @@ class _VersionsDialogState extends State<_VersionsDialog> {
           child: Text(l.commonContinue),
         ),
       ],
+    );
+  }
+}
+
+/// Hosts edited here and on the server since they last agreed: what differs,
+/// and a choice for each.
+class _ConflictsDialog extends StatelessWidget {
+  const _ConflictsDialog(this.sync);
+  final SyncService sync;
+
+  /// The fields that differ, as "name: this device's value vs the server's".
+  static List<(String, String, String)> _differences(HostConflict c) {
+    final a = c.local.toJson();
+    final b = c.remote.toJson();
+    const skip = <String>{'lastConnected'};
+    return <(String, String, String)>[
+      for (final k in <String>{...a.keys, ...b.keys})
+        if (!skip.contains(k) && '${a[k]}' != '${b[k]}')
+          (k, '${a[k] ?? '–'}', '${b[k] ?? '–'}'),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: sync,
+      builder: (context, _) {
+        final list = sync.conflicts.toList();
+        return AlertDialog(
+          icon: const Icon(Icons.merge_type_rounded),
+          title: Text(l.syncConflictsTitle),
+          content: SizedBox(
+            width: 460,
+            child: list.isEmpty
+                ? Text(l.syncConflictsNone)
+                : SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(l.syncConflictsIntro),
+                        for (final c in list) ...<Widget>[
+                          const Divider(height: Tk.s5),
+                          Text(
+                            c.remote.label,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: Tk.s2),
+                          for (final (field, mine, theirs) in _differences(c))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                '$field: ${l.syncConflictThis} “$mine”  ·  ${l.syncConflictServer} “$theirs”',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          const SizedBox(height: Tk.s2),
+                          Wrap(
+                            spacing: Tk.s2,
+                            children: <Widget>[
+                              FilledButton.tonal(
+                                onPressed: () =>
+                                    unawaited(sync.resolve(c, keepMine: true)),
+                                child: Text(l.syncKeepMine),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => unawaited(sync.resolve(c)),
+                                child: Text(l.syncKeepServer),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    unawaited(sync.resolve(c, keepBoth: true)),
+                                child: Text(l.syncKeepBoth),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+          actions: <Widget>[
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.commonClose),
+            ),
+          ],
+        );
+      },
     );
   }
 }

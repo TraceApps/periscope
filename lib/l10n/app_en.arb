@@ -2655,5 +2655,16 @@
   "syncWebBody": "Keeps your SSH, VNC and RDP hosts and the ones saved in the server's web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.",
   "statsDropped": "Dropped",
   "statsGaps": "Gaps",
-  "statsWhyDecode": "This phone can't decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps."
+  "statsWhyDecode": "This phone can't decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.",
+  "syncConflicts": "{count, plural, =1{1 Change to Review} other{{count} Changes to Review}}",
+  "@syncConflicts": { "placeholders": { "count": { "type": "int" } } },
+  "syncConflictsBody": "A host was changed here and on the server. The server's version is in place until you choose.",
+  "syncConflictsTitle": "Changes to Review",
+  "syncConflictsNone": "Nothing to review.",
+  "syncConflictsIntro": "These hosts were changed here and on the server since they last matched. The server's version is in place now. Choose what to keep.",
+  "syncConflictThis": "this device",
+  "syncConflictServer": "server",
+  "syncKeepMine": "Use This Device's",
+  "syncKeepServer": "Use the Server's",
+  "syncKeepBoth": "Keep Both"
 }

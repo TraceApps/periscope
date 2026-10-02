@@ -197,37 +197,59 @@ void main() {
     },
   );
 
-  test(
-    'both edit the same host: both copies are kept, nothing is lost',
-    () async {
-      FlutterSecureStorage.setMockInitialValues(<String, String>{
-        'app.server.token': 'tok',
-        'app.$syncPassphraseSecret': 'a sync passphrase',
-      });
-      final cloud = _Cloud();
-      final a = _Device('Pixel', cloud);
-      final b = _Device('Laptop', cloud);
-      addTearDown(() {
-        a.dir.deleteSync(recursive: true);
-        b.dir.deleteSync(recursive: true);
-      });
-      await a.start();
-      await b.start();
-      final h = await a.add('Shared');
-      await a.sync.syncNow();
-      await b.sync.syncNow();
+  Future<(_Device, _Device)> disagree() async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'app.server.token': 'tok',
+      'app.$syncPassphraseSecret': 'a sync passphrase',
+    });
+    final cloud = _Cloud();
+    final a = _Device('Pixel', cloud);
+    final b = _Device('Laptop', cloud);
+    addTearDown(() {
+      a.dir.deleteSync(recursive: true);
+      b.dir.deleteSync(recursive: true);
+    });
+    await a.start();
+    await b.start();
+    await a.add('Shared');
+    await a.sync.syncNow();
+    await b.sync.syncNow();
+    await a.hosts.update(a.hosts.hosts.single.copyWith(label: 'From A'));
+    await b.hosts.update(b.hosts.hosts.single.copyWith(label: 'From B'));
+    await a.sync.syncNow();
+    await b.sync.syncNow();
+    return (a, b);
+  }
 
-      await a.hosts.update(a.hosts.hosts.single.copyWith(label: 'From A'));
-      await b.hosts.update(b.hosts.hosts.single.copyWith(label: 'From B'));
-      await a.sync.syncNow();
-      await b.sync.syncNow();
-      await a.sync.syncNow();
+  test('both edit the same host: the server\'s stays and you choose', () async {
+    final (a, b) = await disagree();
+    expect(b.labels, ['From A']);
+    expect(b.sync.conflicts.length, 1);
+    expect(b.sync.conflicts.single.local.label, 'From B');
 
-      expect(h.id, isNotEmpty);
-      expect(a.labels, b.labels);
-      expect(a.labels, ['From A', 'From B (this device)']);
-    },
-  );
+    await b.sync.resolve(b.sync.conflicts.single, keepMine: true);
+    expect(b.sync.conflicts, isEmpty);
+    await b.sync.syncNow();
+    await a.sync.syncNow();
+    expect(a.labels, ['From B']);
+    expect(b.labels, ['From B']);
+  });
+
+  test('keeping both leaves a copy on each device', () async {
+    final (a, b) = await disagree();
+    await b.sync.resolve(b.sync.conflicts.single, keepBoth: true);
+    await b.sync.syncNow();
+    await a.sync.syncNow();
+    expect(a.labels, b.labels);
+    expect(a.labels, ['From A', 'From B (this device)']);
+  });
+
+  test('taking the server\'s just clears the question', () async {
+    final (_, b) = await disagree();
+    await b.sync.resolve(b.sync.conflicts.single);
+    expect(b.sync.conflicts, isEmpty);
+    expect(b.labels, ['From A']);
+  });
 
   test('without the passphrase it says so and sends nothing', () async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{
