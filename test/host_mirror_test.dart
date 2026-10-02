@@ -23,8 +23,9 @@ class _Web {
         200,
       );
     }
-    if (r.url.path == '/api/devices')
+    if (r.url.path == '/api/devices') {
       return http.Response(jsonEncode({'devices': []}), 200);
+    }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'GET') {
       return http.Response(jsonEncode({'hosts': hosts.values.toList()}), 200);
     }
