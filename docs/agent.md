@@ -68,9 +68,13 @@ captures is whatever logind says is in front on the seat: today an **X11**
 session or greeter, which covers LightDM (XFCE, MATE, Cinnamon, Budgie), SDDM's
 default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the
 pointer's image, mouse and keyboard (XTEST). Wayland greeters and sessions
-(GDM's, SDDM-Wayland, a lock screen on Wayland) need the DRM/KMS backend,
-which isn't built yet; until then a Wayland session keeps using the per-user
-service's portal. Files are handled as the person signed in (never as root),
+(GDM's, SDDM-Wayland, a lock screen on Wayland) are read from the kernel's
+display framebuffers (DRM/KMS: the GPU converts the scanned-out buffer and
+nothing passes through the processor; 8-bit RGB scanout for now), with input
+through uinput. The pointer's own image isn't in that picture, so the viewer
+shows its own. That backend is new and has only been tried as far as finding the
+screens: `sudo tool/drm_test.sh info`, `grab` or `serve` tries it on a
+computer. Files are handled as the person signed in (never as root),
 the settings page opens for administrators only (root, or a member of `sudo`,
 `wheel` or `admin`), and the program and its data are root's. Remove it with
 `sudo periscope-agent uninstall-service`. Sound is taken from the signed-in person's PipeWire (tried again as people come

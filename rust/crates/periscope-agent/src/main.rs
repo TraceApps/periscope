@@ -299,6 +299,14 @@ fn main() -> Result<()> {
                 15_000_000,
             )?;
         }
+        // What the display devices show and whether the GPU can take it (run
+        // as root for the buffers; reads nothing of the picture).
+        #[cfg(target_os = "linux")]
+        Some("drm-info") => capture::drm::info()?,
+        // One frame of the first screen, through the session's GPU path, as a
+        // .ppm picture (as root).
+        #[cfg(target_os = "linux")]
+        Some("drm-grab") => capture::drm::grab_one(args.get(2).map(String::as_str).unwrap_or("screen.ppm"))?,
         Some("dump") => {
             // A few seconds of the test pattern as an H.264 file, for
             // checking decoders against.

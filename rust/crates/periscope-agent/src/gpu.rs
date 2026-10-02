@@ -101,9 +101,25 @@ impl Gpu {
         offset: u32,
         modifier: u64,
     ) -> Result<va::VASurfaceID> {
+        self.import_rgb(fd, width, height, stride, offset, modifier, false)
+    }
+
+    /// As [import_bgrx], for a buffer with an alpha byte when [alpha] (what
+    /// a framebuffer from the kernel can be).
+    #[allow(clippy::too_many_arguments)]
+    pub fn import_rgb(
+        &self,
+        fd: i32,
+        width: u32,
+        height: u32,
+        stride: u32,
+        offset: u32,
+        modifier: u64,
+        alpha: bool,
+    ) -> Result<va::VASurfaceID> {
         unsafe {
             let mut desc = va::VADRMPRIMESurfaceDescriptor {
-                fourcc: va::VA_FOURCC_BGRX,
+                fourcc: if alpha { va::VA_FOURCC_BGRA } else { va::VA_FOURCC_BGRX },
                 width,
                 height,
                 num_objects: 1,
@@ -113,8 +129,8 @@ impl Gpu {
             desc.objects[0].fd = fd;
             desc.objects[0].size = offset + stride * height;
             desc.objects[0].drm_format_modifier = modifier;
-            // DRM_FORMAT_XRGB8888, which is BGRx in memory.
-            desc.layers[0].drm_format = u32::from_le_bytes(*b"XR24");
+            // DRM_FORMAT_XRGB8888 (ARGB8888), which is BGRx (BGRA) in memory.
+            desc.layers[0].drm_format = u32::from_le_bytes(if alpha { *b"AR24" } else { *b"XR24" });
             desc.layers[0].num_planes = 1;
             desc.layers[0].object_index[0] = 0;
             desc.layers[0].offset[0] = offset;
@@ -340,6 +356,41 @@ unsafe impl Sync for GpuFrame {}
 impl GpuFrame {
     pub fn surface(&self) -> va::VASurfaceID {
         unsafe { (*self.0).data[3] as usize as va::VASurfaceID }
+    }
+
+    /// The picture copied to memory as RGB24 (width, height): for a
+    /// diagnostic picture, never for a session.
+    pub fn to_rgb(&self) -> Result<(Vec<u8>, u32, u32)> {
+        unsafe {
+            let (w, h) = ((*self.0).width, (*self.0).height);
+            let mut sw = av_frame_alloc();
+            (*sw).format = AVPixelFormat::AV_PIX_FMT_NV12 as i32;
+            (*sw).width = w;
+            (*sw).height = h;
+            if av_frame_get_buffer(sw, 32) < 0 || av_hwframe_transfer_data(sw, self.0, 0) < 0 {
+                av_frame_free(&mut sw);
+                bail!("couldn't copy the picture out of the GPU");
+            }
+            let ctx = sws_getContext(
+                w,
+                h,
+                AVPixelFormat::AV_PIX_FMT_NV12,
+                w,
+                h,
+                AVPixelFormat::AV_PIX_FMT_RGB24,
+                2, // SWS_BILINEAR
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null(),
+            );
+            let mut rgb = vec![0u8; (w * h * 3) as usize];
+            let dst = [rgb.as_mut_ptr(), ptr::null_mut(), ptr::null_mut(), ptr::null_mut()];
+            let stride = [w * 3, 0, 0, 0];
+            sws_scale(ctx, (*sw).data.as_ptr() as *const *const u8, (*sw).linesize.as_ptr(), 0, h, dst.as_ptr(), stride.as_ptr());
+            sws_freeContext(ctx);
+            av_frame_free(&mut sw);
+            Ok((rgb, w as u32, h as u32))
+        }
     }
 }
 

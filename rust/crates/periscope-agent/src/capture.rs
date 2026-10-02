@@ -15,6 +15,8 @@ use periscope_stream::wire::InputEvent;
 #[cfg(target_os = "linux")]
 mod portal;
 #[cfg(target_os = "linux")]
+pub(crate) mod drm;
+#[cfg(target_os = "linux")]
 mod x11;
 #[cfg(target_os = "linux")]
 pub(crate) use portal::run_pipewire;
@@ -33,6 +35,12 @@ mod sys {
     use super::*;
 
     pub fn start_remote() -> Result<Capture> {
+        // PERISCOPE_CAPTURE=drm reads the display's framebuffers whoever this is
+        // (as root), for trying that backend out beside a desktop session.
+        if std::env::var("PERISCOPE_CAPTURE").is_ok_and(|v| v.eq_ignore_ascii_case("drm")) {
+            eprintln!("capturing through DRM/KMS (PERISCOPE_CAPTURE)");
+            return drm::start_remote();
+        }
         if !crate::hostd::system_mode() {
             return portal::start_remote();
         }
@@ -60,10 +68,11 @@ mod sys {
                 eprintln!("X11 {display}, authority {}", auth.as_deref().map_or("none found".into(), |p| p.display().to_string()));
                 x11::start_remote(&display, auth.as_deref())
             }
-            None => anyhow::bail!(
-                "this session ({}) isn't on X11, and capturing Wayland sessions and greeters isn't built yet",
-                session.kind
-            ),
+            // Wayland sessions and greeters: the kernel's framebuffers.
+            None => {
+                eprintln!("this session ({}) isn't on X11: reading the display's framebuffers (DRM/KMS)", session.kind);
+                drm::start_remote()
+            }
         }
     }
 }
