@@ -137,8 +137,18 @@
   }
   const until = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+  // "Updating…" until the agent says something, then what it says; if it
+  // never does (it restarted at once, or went back to the old build), the
+  // button is there again.
+  let updatingAt = 0;
+  $effect(() => {
+    if (updating && d && !d.update && Date.now() - updatingAt > 12000) updating = false;
+    if (updating && d && d.agent !== 'behind') updating = false;
+  });
+
   async function update() {
     updating = true;
+    updatingAt = Date.now();
     try {
       await api('POST', '/deploy/update', { devices: [d.id] });
     } catch (e) {

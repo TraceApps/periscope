@@ -183,28 +183,35 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         if crate::win::paths::service_mode() {
             std::process::exit(0);
         }
-        // Otherwise the new build is started beside this one, which watches it
-        // for a moment: one that dies at once is put right back.
-        let mut child = std::process::Command::new(&exe)
-            .args(std::env::args_os().skip(1))
-            .spawn()
-            .context("couldn't start the new build")?;
-        for _ in 0..20 {
-            std::thread::sleep(Duration::from_secs(1));
+        // Otherwise the new build is started beside this one and told to wait
+        // for it to end (it holds the single-instance lock and the settings
+        // page's port); one that dies at once is put right back.
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let put_back = |why: String| -> Result<()> {
+            eprintln!("update: {why}; going back to the one before");
+            let bad = exe.with_extension("bad");
+            let _ = std::fs::remove_file(&bad);
+            std::fs::rename(&exe, &bad)?;
+            std::fs::rename(&old, &exe)?;
+            let _ = std::fs::remove_file(trial_marker(&exe));
+            crate::win::service::start_detached(&exe, args.clone(), None).context("couldn't start the old build again")?;
+            Ok(())
+        };
+        let mut child = match crate::win::service::start_detached(&exe, args.clone(), Some(std::process::id())) {
+            Ok(child) => child,
+            Err(e) => {
+                put_back(format!("couldn't start the new build: {e}"))?;
+                std::process::exit(0);
+            }
+        };
+        for _ in 0..10 {
+            std::thread::sleep(Duration::from_millis(300));
             if let Ok(Some(code)) = child.try_wait() {
-                eprintln!("update: the new build ended at once ({code}); going back to the one before");
-                let bad = exe.with_extension("bad");
-                let _ = std::fs::remove_file(&bad);
-                std::fs::rename(&exe, &bad)?;
-                std::fs::rename(&old, &exe)?;
-                let _ = std::fs::remove_file(trial_marker(&exe));
-                std::process::Command::new(&exe)
-                    .args(std::env::args_os().skip(1))
-                    .spawn()
-                    .context("couldn't start the old build again")?;
+                put_back(format!("the new build ended at once ({code})"))?;
                 std::process::exit(0);
             }
         }
+        // It's waiting for this one to end, which frees what it needs.
         std::process::exit(0)
     }
 }
@@ -212,6 +219,13 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
 /// Present while a new build is on trial: how many times it has started.
 fn trial_marker(exe: &std::path::Path) -> std::path::PathBuf {
     exe.with_extension("trial")
+}
+
+/// Whether this build has just been put in place by an update and is still
+/// on trial.
+#[cfg(windows)]
+pub fn on_trial() -> bool {
+    std::env::current_exe().is_ok_and(|exe| trial_marker(&exe).exists())
 }
 
 /// What a start does about a build on trial: [tries] is how many starts it
@@ -269,7 +283,8 @@ fn relaunch(exe: &std::path::Path) {
     }
     #[cfg(windows)]
     {
-        let _ = std::process::Command::new(exe).args(std::env::args_os().skip(1)).spawn();
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let _ = crate::win::service::start_detached(exe, args, Some(std::process::id()));
         std::process::exit(0);
     }
 }

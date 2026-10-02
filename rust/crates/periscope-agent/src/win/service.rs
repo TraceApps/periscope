@@ -23,7 +23,7 @@ use windows::Win32::System::Registry::{
     RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW,
 };
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
+    CreateEventW, CreateMutexW, INFINITE, OpenEventW, OpenProcess, PROCESS_SYNCHRONIZE, SetEvent, WaitForSingleObject,
 };
 use windows::core::PCWSTR;
 
@@ -128,6 +128,42 @@ pub fn single_instance() -> Option<Handle> {
         }
         Some(Handle(handle))
     }
+}
+
+/// The environment variable an updating agent gives the build it starts:
+/// its own process id, so the new build waits for it to be gone (it holds
+/// the single-instance lock and the settings page's port) before serving.
+pub const UPDATED_FROM: &str = "PERISCOPE_UPDATED_FROM";
+
+/// Waits up to [seconds] for the process [pid] to end.
+pub fn wait_for_exit(pid: u32, seconds: u32) {
+    // SAFETY: a process handle opened to wait on, closed after.
+    unsafe {
+        let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return };
+        let _ = WaitForSingleObject(process, seconds.saturating_mul(1000));
+        let _ = CloseHandle(process);
+    }
+}
+
+/// Starts [exe] serving as the installed copy is: no window and no console
+/// handles of this process's (an updating agent, or one put back). Said
+/// [after] is this process's id when the new copy must wait for it.
+pub fn start_detached(exe: &std::path::Path, args: Vec<std::ffi::OsString>, after: Option<u32>) -> std::io::Result<std::process::Child> {
+    use std::os::windows::process::CommandExt as _;
+    // CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP.
+    const FLAGS: u32 = 0x0800_0000 | 0x0000_0008 | 0x0000_0200;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(args);
+    if let Some(pid) = after {
+        cmd.env(UPDATED_FROM, pid.to_string());
+    }
+    if paths::is_installed_copy() {
+        cmd.creation_flags(FLAGS)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+    }
+    cmd.spawn()
 }
 
 /// Whether an agent is already serving.

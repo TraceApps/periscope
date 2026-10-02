@@ -239,6 +239,11 @@ fn main() -> Result<()> {
                 println!("Periscope Agent runs as a service on this computer; nothing to start here.");
                 return Ok(());
             }
+            // Started by an updating copy: it ends first, freeing the lock and the port.
+            #[cfg(windows)]
+            if let Some(pid) = std::env::var(win::service::UPDATED_FROM).ok().and_then(|p| p.parse::<u32>().ok()) {
+                win::service::wait_for_exit(pid, 30);
+            }
             update::startup_check();
             let port = args.get(2).and_then(|p| p.parse().ok()).unwrap_or(8740);
             // The installed Windows copy has no terminal: its output goes to
@@ -256,7 +261,18 @@ fn main() -> Result<()> {
                 if installed {
                     service::log_to_file();
                 }
-                let instance = service::single_instance();
+                let mut instance = service::single_instance();
+                // Just put in place by an update (an older copy starts it and
+                // ends some seconds later): wait for the one before to go.
+                if installed && instance.is_none() && update::on_trial() {
+                    for _ in 0..80 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        instance = service::single_instance();
+                        if instance.is_some() {
+                            break;
+                        }
+                    }
+                }
                 if installed && instance.is_none() {
                     println!("Periscope Agent is already running.");
                     return Ok(());

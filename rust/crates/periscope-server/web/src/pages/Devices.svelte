@@ -27,8 +27,21 @@
   // Agents told to update, by computer: they restart once nobody's using them.
   let updating = $state({});
 
+  // "Updating…" until the agent says something, then what it says; if it
+  // never does (it restarted at once, or went back to the old build), the
+  // button is there again.
+  const updatingAt = {};
+  $effect(() => {
+    for (const d of devices ?? []) {
+      if (updating[d.id] && ((!d.update && Date.now() - (updatingAt[d.id] ?? 0) > 12000) || d.agent !== 'behind')) {
+        updating = { ...updating, [d.id]: false };
+      }
+    }
+  });
+
   async function update(d) {
     updating = { ...updating, [d.id]: true };
+    updatingAt[d.id] = Date.now();
     try {
       await api('POST', '/deploy/update', { devices: [d.id] });
     } catch (e) {

@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **Updating the Windows agent (per-user install) works:** the new build was refused as "already running" because the old one still held the lock, so it went back to the old build every time, and it opened a visible terminal window. The new build now waits for the old one to end and starts without a window, and "Updating…" goes back to the button if the agent never reports.
 - **A computer no longer stays "in use" after its viewer is gone:** when the screen had already been let go (or capture ended under a viewer), the agent kept reporting someone connected, which held an update back forever. Restart the agent once (or connect and leave) on a computer stuck like this.
 - **The update status in a computer's page stays inside its card** while downloading.
 - **Updates no longer get stuck behind a cache:** the server's downloads are never cached (Cloudflare keeps `.exe` files for hours by default, which handed agents an older build than the server named), and an agent adds the build's checksum to the address it fetches.
