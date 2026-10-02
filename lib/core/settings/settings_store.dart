@@ -431,6 +431,15 @@ class SettingsStore extends ChangeNotifier {
   int get syncVersion => _get('syncVersion', 0);
   Future<void> setSyncVersion(int v) => _set('syncVersion', v, syncVersion);
 
+  /// Keeps the connections in step with the server by itself (the sync
+  /// passphrase is kept in the vault).
+  bool get syncAuto => _get('syncAuto', false);
+  Future<void> setSyncAuto(bool v) => _set('syncAuto', v, syncAuto);
+
+  /// The server the sync state (version, base copy) belongs to.
+  String get syncFor => _get('syncFor', '');
+  Future<void> setSyncFor(String v) => _set('syncFor', v, syncFor);
+
   /// What a push to the server includes: saved passwords and keys, and the
   /// app's settings.
   bool get syncSecrets => _get('syncSecrets', true);

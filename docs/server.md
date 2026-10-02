@@ -330,8 +330,8 @@ too many, codes pause for a few minutes, and the link still works.
 
 Everyone can keep their saved connections (hosts, and if they choose their
 passwords and SSH keys, settings and snippets) on the server, as a backup that
-a new phone or computer restores from. (Staying in step automatically between
-devices is the next step.) It is optional: the app keeps working from its own
+a new phone or computer restores from, or that stays in step between their
+devices (**Keep In Sync Automatically**, which merges host by host). It is optional: the app keeps working from its own
 files, and nothing is sent until the person uses **Settings > Backup and
 Restore > Back Up to the Server**.
 

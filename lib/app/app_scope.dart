@@ -12,6 +12,7 @@ import '../features/updates/update_controller.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 import '../features/terminal/snippets.dart';
+import '../features/backup/sync_service.dart';
 import '../features/server/periscope_server.dart';
 
 /// Carries the app's services down the tree.
@@ -36,6 +37,7 @@ class AppScope extends InheritedWidget {
     this.lock,
     this.snippets,
     this.server,
+    this.sync,
     super.key,
   });
 
@@ -62,6 +64,10 @@ class AppScope extends InheritedWidget {
   /// screenshots.
   final PeriscopeServer? server;
 
+  /// Keeps the connections in step with the server; absent in tests and
+  /// screenshots.
+  final SyncService? sync;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');
@@ -82,5 +88,6 @@ class AppScope extends InheritedWidget {
       updates != oldWidget.updates ||
       lock != oldWidget.lock ||
       snippets != oldWidget.snippets ||
-      server != oldWidget.server;
+      server != oldWidget.server ||
+      sync != oldWidget.sync;
 }

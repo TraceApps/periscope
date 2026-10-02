@@ -40,8 +40,9 @@ void main() {
             200,
           );
         }
-        if (r.url.path == '/api/devices')
+        if (r.url.path == '/api/devices') {
           return http.Response(jsonEncode({'devices': []}), 200);
+        }
         return answer(r);
       }),
     );

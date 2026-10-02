@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:file_selector/file_selector.dart';
@@ -78,6 +79,28 @@ class BackupSettings extends StatelessWidget {
                 subtitle: l.syncBackUpBody,
                 onTap: () => _serverBackUp(context, server),
               ),
+              if (AppScope.of(context).sync case final sync?)
+                ListenableBuilder(
+                  listenable: Listenable.merge(<Listenable>[
+                    sync,
+                    AppScope.of(context).settings,
+                  ]),
+                  builder: (context, _) => SettingsSwitch(
+                    icon: Icons.sync_rounded,
+                    title: l.syncAuto,
+                    subtitle: sync.busy
+                        ? l.syncStatusBusy
+                        : sync.error != null
+                        ? l.syncStatusFailed(sync.error!)
+                        : sync.lastSynced != null
+                        ? l.syncStatusAt(
+                            DateFormat.jm().format(sync.lastSynced!),
+                          )
+                        : l.syncAutoBody,
+                    value: AppScope.of(context).settings.syncAuto,
+                    onChanged: (on) => unawaited(_serverAuto(context, on)),
+                  ),
+                ),
               SettingsLink(
                 icon: Icons.cloud_download_outlined,
                 title: l.syncRestore,
@@ -251,6 +274,35 @@ class BackupSettings extends StatelessWidget {
         return;
       }
     }
+  }
+
+  /// Turns automatic sync on (asking for the sync passphrase first, with
+  /// what to include) or off.
+  Future<void> _serverAuto(BuildContext context, bool on) async {
+    final scope = AppScope.of(context);
+    final l = context.l10n;
+    if (!on) {
+      await scope.settings.setSyncAuto(false);
+      return;
+    }
+    final remembered = await scope.vault.secret(_syncSecret);
+    if (!context.mounted) return;
+    final choice = await showDialog<_BackupChoice>(
+      context: context,
+      builder: (_) => _BackupDialog(
+        title: l.syncAuto,
+        passwordLabel: l.syncPassphrase,
+        saveLabel: l.syncTurnOn,
+        initialPassword: remembered,
+        initialSecrets: scope.settings.syncSecrets,
+        initialSettings: false,
+        showSettings: false,
+      ),
+    );
+    if (choice == null) return;
+    await scope.vault.setSecret(_syncSecret, choice.password);
+    await scope.settings.setSyncSecrets(choice.secrets);
+    await scope.settings.setSyncAuto(true);
   }
 
   /// Brings a version kept on the server into the app.
@@ -477,7 +529,11 @@ class _BackupDialog extends StatefulWidget {
     this.initialPassword,
     this.initialSecrets = true,
     this.initialSettings = true,
+    this.showSettings = true,
   });
+
+  /// Whether to offer including the app's settings (a sync keeps to hosts).
+  final bool showSettings;
 
   /// Left out: the file backup's own words.
   final String? title;
@@ -538,12 +594,13 @@ class _BackupDialogState extends State<_BackupDialog> {
                 value: _secrets,
                 onChanged: (v) => setState(() => _secrets = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.backupIncludeSettings),
-                value: _settings,
-                onChanged: (v) => setState(() => _settings = v),
-              ),
+              if (widget.showSettings)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.backupIncludeSettings),
+                  value: _settings,
+                  onChanged: (v) => setState(() => _settings = v),
+                ),
               const SizedBox(height: Tk.s3),
               PasswordField(
                 controller: _password,

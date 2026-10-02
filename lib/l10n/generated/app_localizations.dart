@@ -10353,6 +10353,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted from the server.'**
   String get syncDeleted;
+
+  /// No description provided for @syncWrongPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Backup and Restore.'**
+  String get syncWrongPassphrase;
+
+  /// No description provided for @syncDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server keeps couldn\'t be read.'**
+  String get syncDamaged;
+
+  /// No description provided for @syncNeedsPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the sync passphrase again in Settings > Backup and Restore.'**
+  String get syncNeedsPassphrase;
+
+  /// No description provided for @syncOff.
+  ///
+  /// In en, this message translates to:
+  /// **'This server doesn\'t keep synced connections.'**
+  String get syncOff;
+
+  /// No description provided for @syncAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep In Sync Automatically'**
+  String get syncAuto;
+
+  /// No description provided for @syncAutoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.'**
+  String get syncAutoBody;
+
+  /// No description provided for @syncStatusNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get syncStatusNever;
+
+  /// No description provided for @syncStatusAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {when}'**
+  String syncStatusAt(String when);
+
+  /// No description provided for @syncStatusBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncStatusBusy;
+
+  /// No description provided for @syncStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced: {why}'**
+  String syncStatusFailed(String why);
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Now'**
+  String get syncNow;
+
+  /// No description provided for @syncTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On'**
+  String get syncTurnOn;
 }
 
 class _AppLocalizationsDelegate

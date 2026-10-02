@@ -47,9 +47,18 @@ it, including you.
 keeps the same encrypted backup there (locked with a **sync passphrase** you
 choose, which the server and its admins never see), **Restore From the Server**
 brings back the latest or one of the last five versions, and **Delete From the
-Server** removes them. A new phone signs in, then restores. It's a manual
-backup for now; automatic sync between devices is planned (see
-[the server's guide](server.md#syncing-connections)).
+Server** removes them. A new phone signs in, then restores.
+
+**Keep In Sync Automatically** does that for you: after a change (a few
+seconds later), when the app opens or comes back, and every ten minutes, the
+app pulls what the server has, merges it with what's on the device and
+pushes the result. It merges host by host: a host added, edited or deleted on
+one device goes to the others, a delete holds unless another device edited that
+host, and a host edited on two devices keeps both (the server's, and this
+device's as "(this device)"). By default it carries hosts, their saved
+passwords, SSH keys and snippets (you choose whether passwords and keys go);
+the app's settings stay per device. See [the server's
+guide](server.md#syncing-connections).
 
 **Restore From a Backup** brings the hosts in on this or another device,
 alongside what's there or replacing it. The app lock and the updater's

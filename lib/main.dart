@@ -24,6 +24,7 @@ import 'core/theme/theme.dart';
 import 'features/hosts/data/host_store.dart';
 import 'features/hosts/data/reachability_probe.dart';
 import 'features/keys/key_store.dart';
+import 'features/backup/sync_service.dart';
 import 'features/terminal/snippets.dart';
 import 'features/shortcuts/launcher_shortcuts.dart';
 import 'features/lock/app_lock.dart';
@@ -116,6 +117,16 @@ Future<void> main(List<String> args) async {
   final server = PeriscopeServer(settings: settings, vault: vault);
   unawaited(server.load());
 
+  final sync = SyncService(
+    server: server,
+    hosts: hosts,
+    keys: keys,
+    snippets: snippets,
+    vault: vault,
+    settings: settings,
+    deviceName: 'Periscope on ${Platform.operatingSystem}',
+  )..start();
+
   final updates = UpdateController(settings: settings, vault: vault);
   unawaited(updates.start());
 
@@ -174,6 +185,7 @@ Future<void> main(List<String> args) async {
       lock: lock,
       snippets: snippets,
       server: server,
+      sync: sync,
       child: PeriscopeApp(onErase: eraseEverything),
     ),
   );

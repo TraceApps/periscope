@@ -2587,5 +2587,19 @@
   "syncDelete": "Delete From the Server",
   "syncDeleteBody": "Remove every version kept for you. This device keeps its own connections.",
   "syncDeleteSure": "Every version of your connections kept on the server is deleted. The connections on your devices stay.",
-  "syncDeleted": "Deleted from the server."
+  "syncDeleted": "Deleted from the server.",
+  "syncWrongPassphrase": "The sync passphrase doesn't open what's on the server. Enter it again in Settings > Backup and Restore.",
+  "syncDamaged": "What the server keeps couldn't be read.",
+  "syncNeedsPassphrase": "Enter the sync passphrase again in Settings > Backup and Restore.",
+  "syncOff": "This server doesn't keep synced connections.",
+  "syncAuto": "Keep In Sync Automatically",
+  "syncAutoBody": "Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.",
+  "syncStatusNever": "Not synced yet",
+  "syncStatusAt": "Synced {when}",
+  "@syncStatusAt": { "placeholders": { "when": { "type": "String" } } },
+  "syncStatusBusy": "Syncing…",
+  "syncStatusFailed": "Not synced: {why}",
+  "@syncStatusFailed": { "placeholders": { "why": { "type": "String" } } },
+  "syncNow": "Sync Now",
+  "syncTurnOn": "Turn On"
 }

@@ -6221,4 +6221,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncDeleted => 'Deleted from the server.';
+
+  @override
+  String get syncWrongPassphrase =>
+      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Backup and Restore.';
+
+  @override
+  String get syncDamaged => 'What the server keeps couldn\'t be read.';
+
+  @override
+  String get syncNeedsPassphrase =>
+      'Enter the sync passphrase again in Settings > Backup and Restore.';
+
+  @override
+  String get syncOff => 'This server doesn\'t keep synced connections.';
+
+  @override
+  String get syncAuto => 'Keep In Sync Automatically';
+
+  @override
+  String get syncAutoBody =>
+      'Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.';
+
+  @override
+  String get syncStatusNever => 'Not synced yet';
+
+  @override
+  String syncStatusAt(String when) {
+    return 'Synced $when';
+  }
+
+  @override
+  String get syncStatusBusy => 'Syncing…';
+
+  @override
+  String syncStatusFailed(String why) {
+    return 'Not synced: $why';
+  }
+
+  @override
+  String get syncNow => 'Sync Now';
+
+  @override
+  String get syncTurnOn => 'Turn On';
 }
