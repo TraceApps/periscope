@@ -14,6 +14,7 @@ import 'package:periscope/features/hosts/data/reachability_probe.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/manage_screen.dart';
+import 'package:periscope/features/server/manage/share_folder.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/sessions/session_manager.dart';
 import 'package:periscope/features/tunnels/tunnel_manager.dart';
@@ -168,6 +169,18 @@ class _Fake {
         return ok({
           'people': [2],
           'rights': {'2': 3},
+        });
+      case ('GET', '/api/hosts'):
+        return ok({
+          'enabled': true,
+          'hosts': <Object>[],
+          'folders': [
+            {
+              'name': 'Lab',
+              'shared': false,
+              'shared_with': [2],
+            },
+          ],
         });
       case ('GET', '/api/people/directory'):
         return ok({
@@ -558,6 +571,37 @@ void main() {
     expect(put.$1, 'PUT');
     expect(put.$2, '/api/devices/1/shares');
     expect(jsonDecode(put.$3)['rights'], {'2': 3, '3': 7});
+  });
+
+  testWidgets('sharing a folder of hosts sends who', (tester) async {
+    final fake = await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () =>
+              showShareFolder(context, AppScope.of(context).server!, 'Lab'),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    expect(find.text('Share Lab'), findsOneWidget);
+    // Vic is on already; the signed-in person isn't listed.
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('Jay')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Wes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await settle(tester);
+    final put = fake.changes.last;
+    expect(put.$2, '/api/hosts-folders/share');
+    final body = jsonDecode(put.$3) as Map;
+    expect(body['name'], 'Lab');
+    expect(body['everyone'], false);
+    expect((body['users'] as List).toSet(), {2, 3});
   });
 
   testWidgets('people: list, invite', (tester) async {

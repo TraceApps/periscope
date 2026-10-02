@@ -10731,6 +10731,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.'**
   String get syncAppSettingsBody;
+
+  /// No description provided for @hostsGroupShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Folder'**
+  String get hostsGroupShare;
+
+  /// No description provided for @shareFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share {name}'**
+  String shareFolderTitle(String name);
+
+  /// No description provided for @shareFolderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.'**
+  String get shareFolderBody;
+
+  /// No description provided for @shareFolderEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on this server'**
+  String get shareFolderEveryone;
 }
 
 class _AppLocalizationsDelegate

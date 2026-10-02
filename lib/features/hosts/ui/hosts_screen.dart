@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../server/help_someone.dart';
+import '../../server/manage/share_folder.dart';
 import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
@@ -1070,6 +1071,19 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 section.group!,
                                                 null,
                                               ),
+                                        onShare:
+                                            section.group == null ||
+                                                section.fromServer ||
+                                                server == null ||
+                                                !scope.settings.syncWeb
+                                            ? null
+                                            : () => unawaited(
+                                                showShareFolder(
+                                                  context,
+                                                  server,
+                                                  section.group!,
+                                                ),
+                                              ),
                                       ),
                                     ),
                                   ),
@@ -1936,6 +1950,7 @@ class _GroupHeader extends StatelessWidget {
     required this.onToggle,
     this.onRename,
     this.onUngroup,
+    this.onShare,
     this.onDrop,
     this.icon,
     this.onHelp,
@@ -1958,6 +1973,9 @@ class _GroupHeader extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onRename;
   final VoidCallback? onUngroup;
+
+  /// Sharing the folder on the server's web console, where hosts are mirrored.
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -2076,6 +2094,12 @@ class _GroupHeader extends StatelessWidget {
                         Icons.remove_circle_outline,
                         l.hostsGroupUngroup,
                       ),
+                      if (onShare != null)
+                        _headerItem(
+                          onShare!,
+                          Icons.group_add_outlined,
+                          l.hostsGroupShare,
+                        ),
                     ],
                   )
                 else

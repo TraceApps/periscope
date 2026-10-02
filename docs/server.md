@@ -362,7 +362,8 @@ is separate from the encrypted sync and is off until you turn it on.
 **Folders:** a host can be kept in a folder (the app's group), and a whole
 folder shared with everyone or chosen people: everything in it opens for them, now
 or added later, each with their own password. Folders sync with the app's groups
-when the app's hosts are mirrored.
+when the app's hosts are mirrored, and the app can share one too (a
+group's menu > **Share Folder**).
 
 **Sharing hosts:** the person who saved a host can share it with everyone on
 the server or with chosen people. Those people see it in their Hosts, marked

@@ -201,9 +201,8 @@ class BackupSettings extends StatelessWidget {
                     subtitle: l.syncAppSettingsBody,
                     value: AppScope.of(context).settings.syncAppSettings,
                     onChanged: (on) async {
-                      await AppScope.of(context).settings.setSyncAppSettings(
-                        on,
-                      );
+                      await AppScope.of(context).settings
+                          .setSyncAppSettings(on);
                       if (on) unawaited(sync.syncNow());
                     },
                   ),
