@@ -10719,6 +10719,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep Both'**
   String get syncKeepBoth;
+
+  /// No description provided for @syncAppSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync App Settings'**
+  String get syncAppSettings;
+
+  /// No description provided for @syncAppSettingsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.'**
+  String get syncAppSettingsBody;
 }
 
 class _AppLocalizationsDelegate

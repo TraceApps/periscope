@@ -197,6 +197,7 @@ Future<Backup> collectBackup({
   required SettingsStore settings,
   required bool includeSecrets,
   required bool includeSettings,
+  bool syncSettings = false,
   KnownHosts? knownHosts,
   KnownHosts? knownCertificates,
   SnippetStore? snippets,
@@ -236,7 +237,11 @@ Future<Backup> collectBackup({
     gatewayPasswords: gatewayPasswords,
     knownHosts: sshHosts.entries,
     knownCertificates: certs.entries,
-    settings: includeSettings ? settings.exportable() : null,
+    settings: includeSettings
+        ? settings.exportable()
+        : syncSettings
+        ? settings.syncExport()
+        : null,
     snippets: snippets?.snippets ?? const <Snippet>[],
   );
 }

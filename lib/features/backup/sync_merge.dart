@@ -30,6 +30,7 @@ Backup mergeBackups(
   required bool withSecrets,
   DateTime? now,
   List<HostConflict>? conflicts,
+  bool withSettings = false,
 }) {
   final hosts = mergeById<Host>(
     {for (final h in base.hosts) h.id: h},
@@ -134,7 +135,35 @@ Backup mergeBackups(
       ...local.knownCertificates,
     },
     snippets: snippets.items.values.toList(),
+    settings: withSettings
+        ? mergeSettings(local.settings, remote.settings)
+        : null,
   );
+}
+
+/// The newer choice of each setting, by the times kept under `_changed`; one
+/// never changed (no time) loses to one that was, and this device's wins a tie.
+Map<String, Object?> mergeSettings(
+  Map<String, Object?>? local,
+  Map<String, Object?>? remote,
+) {
+  if (remote == null) return local ?? <String, Object?>{};
+  if (local == null) return remote;
+  Map<String, Object?> at(Map<String, Object?> m) =>
+      (m['_changed'] as Map?)?.cast<String, Object?>() ?? <String, Object?>{};
+  final lAt = at(local), rAt = at(remote);
+  final values = <String, Object?>{};
+  final stamps = <String, Object?>{};
+  for (final k in <String>{...local.keys, ...remote.keys}) {
+    if (k == '_changed') continue;
+    final inLocal = local.containsKey(k), inRemote = remote.containsKey(k);
+    final l = (lAt[k] as num?)?.toInt() ?? 0;
+    final r = (rAt[k] as num?)?.toInt() ?? 0;
+    final mine = inLocal && (!inRemote || l >= r);
+    values[k] = mine ? local[k] : remote[k];
+    stamps[k] = mine ? l : r;
+  }
+  return <String, Object?>{...values, '_changed': stamps};
 }
 
 /// What a host is, for telling edits from none: everything but when it was
@@ -145,7 +174,12 @@ String _hostKey(Host h) {
 }
 
 /// Whether anything worth syncing differs between [a] and [b].
-bool differs(Backup a, Backup b, {required bool withSecrets}) {
+bool differs(
+  Backup a,
+  Backup b, {
+  required bool withSecrets,
+  bool withSettings = false,
+}) {
   String view(Backup x) => jsonEncode(<String, Object?>{
     'hosts': <Object?>[
       for (final h in [...x.hosts]..sort((p, q) => p.id.compareTo(q.id)))
@@ -155,6 +189,11 @@ bool differs(Backup a, Backup b, {required bool withSecrets}) {
       for (final s in [...x.snippets]..sort((p, q) => p.id.compareTo(q.id)))
         s.toJson(),
     ],
+    if (withSettings)
+      'settings': <Object?>[
+        for (final k in <String>[...?x.settings?.keys]..sort())
+          if (k != '_changed') <Object?>[k, x.settings![k]],
+      ],
     if (withSecrets) ...<String, Object?>{
       'keys': <Object?>[
         for (final k in [...x.keys]..sort((p, q) => p.id.compareTo(q.id)))

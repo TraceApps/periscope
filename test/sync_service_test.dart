@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -249,6 +250,44 @@ void main() {
     await b.sync.resolve(b.sync.conflicts.single);
     expect(b.sync.conflicts, isEmpty);
     expect(b.labels, ['From A']);
+  });
+
+  test('settings follow you, the newest choice winning', () async {
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'app.server.token': 'tok',
+      'app.$syncPassphraseSecret': 'a sync passphrase',
+    });
+    final cloud = _Cloud();
+    final a = _Device('Pixel', cloud);
+    final b = _Device('Laptop', cloud);
+    addTearDown(() {
+      a.dir.deleteSync(recursive: true);
+      b.dir.deleteSync(recursive: true);
+    });
+    await a.start();
+    await b.start();
+    await a.add('Home');
+    await a.settings.setThemeMode(ThemeMode.dark);
+    await a.settings.setTextScale(1.4); // depends on the screen: stays here
+    await a.sync.syncNow();
+    await b.sync.syncNow();
+    expect(b.settings.themeMode, ThemeMode.dark);
+    expect(b.settings.textScale, isNot(1.4));
+
+    // B changes its mind later; A follows.
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await b.settings.setThemeMode(ThemeMode.light);
+    await b.sync.syncNow();
+    await a.sync.syncNow();
+    expect(a.settings.themeMode, ThemeMode.light);
+
+    // Switched off, a device keeps its own.
+    await a.settings.setSyncAppSettings(false);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await b.settings.setThemeMode(ThemeMode.dark);
+    await b.sync.syncNow();
+    await a.sync.syncNow();
+    expect(a.settings.themeMode, ThemeMode.light);
   });
 
   test('without the passphrase it says so and sends nothing', () async {

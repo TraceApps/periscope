@@ -161,4 +161,31 @@ void main() {
     );
     expect([for (final s in m.snippets) s.id], ['s2']);
   });
+
+  test('settings: the newer choice wins, one never chosen loses', () {
+    final m = mergeSettings(
+      {
+        'a': 1,
+        'b': 1,
+        'c': 1,
+        '_changed': {'a': 10, 'b': 5, 'c': 0},
+      },
+      {
+        'a': 2,
+        'b': 2,
+        'c': 2,
+        'd': 4,
+        '_changed': {'a': 5, 'b': 10, 'c': 7},
+      },
+    );
+    expect(m['a'], 1);
+    expect(m['b'], 2);
+    expect(m['c'], 2);
+    expect(m['d'], 4);
+    expect((m['_changed'] as Map)['b'], 10);
+  });
+
+  test('settings: nothing on the server leaves this device\'s', () {
+    expect(mergeSettings({'a': 1}, null), {'a': 1});
+  });
 }

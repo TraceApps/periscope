@@ -90,6 +90,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     snippets.addListener(_changed);
     server.addListener(_serverChanged);
     settings.addListener(_settingsChanged);
+    _settingsSeen = jsonEncode(settings.syncExport());
     WidgetsBinding.instance.addObserver(this);
     _every = Timer.periodic(const Duration(minutes: 10), (_) => syncSoon());
     unawaited(loadConflicts());
@@ -128,10 +129,16 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool _wasOn = false;
+  String? _settingsSeen;
   void _settingsChanged() {
     final on = settings.syncAuto || settings.syncWeb;
     if (on && !_wasOn) syncSoon(after: Duration.zero);
     _wasOn = on;
+    // A setting that syncs was changed here (not by a pass applying one).
+    final now = jsonEncode(settings.syncExport());
+    final before = _settingsSeen;
+    _settingsSeen = now;
+    if (before != null && before != now && !_applying && on) syncSoon();
   }
 
   void _changed() {
@@ -286,6 +293,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     settings: settings,
     includeSecrets: withSecrets,
     includeSettings: false,
+    syncSettings: settings.syncAppSettings,
     knownHosts: knownHosts,
     knownCertificates: knownCertificates,
     snippets: snippets,
@@ -295,6 +303,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     final passphrase = await vault.secret(syncPassphraseSecret);
     if (passphrase == null || passphrase.isEmpty) throw SyncNeedsPassphrase();
     final withSecrets = settings.syncSecrets;
+    final withSettings = settings.syncAppSettings;
     // Another server than the one this state is from: start over.
     final here = settings.serverUrl ?? '';
     if (settings.syncFor != here) {
@@ -329,7 +338,14 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         if (local.hosts.isEmpty && local.snippets.isEmpty) return;
         next = local;
       } else if (latest.version == known) {
-        if (!differs(base, local, withSecrets: withSecrets)) return;
+        if (!differs(
+          base,
+          local,
+          withSecrets: withSecrets,
+          withSettings: withSettings,
+        )) {
+          return;
+        }
         next = local;
       } else {
         final sealed = await server.syncPull(latest.version);
@@ -340,6 +356,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           local,
           remote,
           withSecrets: withSecrets,
+          withSettings: withSettings,
           conflicts: found,
         );
         if (found.isNotEmpty) {
@@ -349,8 +366,13 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           }
           await _saveConflicts();
         }
-        await _apply(next, local, withSecrets);
-        if (!differs(remote, next, withSecrets: withSecrets)) {
+        await _apply(next, local, withSecrets, withSettings);
+        if (!differs(
+          remote,
+          next,
+          withSecrets: withSecrets,
+          withSettings: withSettings,
+        )) {
           // Nothing of this device's to add: it's the server's copy now.
           await baseFile.writeAsBytes(sealed);
           await settings.setSyncVersion(latest.version);
@@ -381,7 +403,12 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Puts [merged] into the stores. Keys and secrets only when they sync.
-  Future<void> _apply(Backup merged, Backup local, bool withSecrets) async {
+  Future<void> _apply(
+    Backup merged,
+    Backup local,
+    bool withSecrets,
+    bool withSettings,
+  ) async {
     _applying = true;
     try {
       final keep = <String>{for (final h in merged.hosts) h.id};
@@ -413,6 +440,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
             h,
       ], replace: true);
       await snippets.restore(merged.snippets, replace: true);
+      final s = merged.settings;
+      if (withSettings && s != null) await settings.applySync(s);
     } finally {
       _applying = false;
     }

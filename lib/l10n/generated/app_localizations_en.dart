@@ -6456,4 +6456,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncKeepBoth => 'Keep Both';
+
+  @override
+  String get syncAppSettings => 'Sync App Settings';
+
+  @override
+  String get syncAppSettingsBody =>
+      'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text size, folders, the app lock, the account signed in) stay per device.';
 }

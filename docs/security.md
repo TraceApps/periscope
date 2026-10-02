@@ -58,7 +58,9 @@ host, and a host edited on two devices keeps the server's and asks you: Settings
 Backup and Restore > On the Server shows "N Changes to Review", with what differs, and
 you use this device's, use the server's, or keep both (this device's as "(this device)"). By default it carries hosts, their saved
 passwords, SSH keys and snippets (you choose whether passwords and keys go);
-the app's settings stay per device. See [the server's
+the app's look, wake, session and terminal settings follow you too, the newest
+choice winning (Sync App Settings, on by default; text size, folders, the app
+lock and the signed-in account stay per device). See [the server's
 guide](server.md#syncing-connections).
 
 **Restore From a Backup** brings the hosts in on this or another device,

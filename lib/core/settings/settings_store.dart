@@ -121,7 +121,14 @@ class SettingsStore extends ChangeNotifier {
   /// (which may be a default that was never written).
   Future<void> _set(String key, Object? value, Object? current) async {
     if (value == current) return;
-    _values = <String, Object?>{..._values, key: value};
+    _values = <String, Object?>{
+      ..._values,
+      key: value,
+      _changedKey: <String, Object?>{
+        ..._get<Map<String, Object?>>(_changedKey, const <String, Object?>{}),
+        key: DateTime.now().millisecondsSinceEpoch,
+      },
+    };
     notifyListeners();
     await _persist();
   }
@@ -450,6 +457,12 @@ class SettingsStore extends ChangeNotifier {
   bool get syncSecrets => _get('syncSecrets', true);
   Future<void> setSyncSecrets(bool v) => _set('syncSecrets', v, syncSecrets);
   bool get syncSettings => _get('syncSettings', true);
+
+  /// Keeps the app's settings the same on every device that syncs (the
+  /// [synced] ones; the newest choice wins).
+  bool get syncAppSettings => _get('syncAppSettings', true);
+  Future<void> setSyncAppSettings(bool v) =>
+      _set('syncAppSettings', v, syncAppSettings);
   Future<void> setSyncSettings(bool v) => _set('syncSettings', v, syncSettings);
 
   /// The performance overlay on remote desktops.
@@ -588,6 +601,8 @@ class SettingsStore extends ChangeNotifier {
     'updateLastCheck',
     'updateBannerDismissed',
     'diagnosticLogging',
+    'syncVersion',
+    'syncFor',
     'collapsedGroups',
     'sidebarExpanded',
     // Signed in here, with a token that stays in this device's vault.
@@ -596,19 +611,113 @@ class SettingsStore extends ChangeNotifier {
     'serverAccountName',
   };
 
+  /// When each setting was last changed here (milliseconds), kept beside the
+  /// values so syncing can tell which device's choice is newer.
+  static const _changedKey = '_changed';
+
+  /// The settings that follow a person between their devices: tastes and
+  /// behavior, not what depends on a device's screen, hardware, folders or
+  /// the account signed in here.
+  static const Set<String> synced = <String>{
+    'themeMode',
+    'accent',
+    'amoled',
+    'reduceMotion',
+    'hostLayout',
+    'hostSort',
+    'showGroups',
+    'showPreviews',
+    'probeOnLaunch',
+    'confirmBeforeWake',
+    'wakeOnConnect',
+    'autoReconnect',
+    'stayConnected',
+    'confirmDisconnect',
+    'shareClipboard',
+    'playAudio',
+    'microphone',
+    'scaling',
+    'quality',
+    'showStats',
+    'magnifier',
+    'naturalScroll',
+    'typeTextAsKeys',
+    'showInputLog',
+    'showKeyBar',
+    'terminalTheme',
+    'terminalFontSize',
+  };
+
   /// The settings a backup carries.
   Map<String, Object?> exportable() => <String, Object?>{
     for (final e in _values.entries)
-      if (!_deviceOnly.contains(e.key)) e.key: e.value,
+      if (!_deviceOnly.contains(e.key) && e.key != _changedKey) e.key: e.value,
   };
 
-  /// Takes settings from a backup, keeping this device's own.
+  /// What a sync carries: the [synced] settings that were ever chosen, with
+  /// when, under `_changed`.
+  Map<String, Object?> syncExport() {
+    final at = _get<Map<String, Object?>>(_changedKey, const {});
+    return <String, Object?>{
+      for (final k in synced)
+        if (_values.containsKey(k)) k: _values[k],
+      _changedKey: <String, Object?>{
+        for (final k in synced)
+          if (_values.containsKey(k)) k: at[k] ?? 0,
+      },
+    };
+  }
+
+  /// Takes the newer choice of each [synced] setting from [incoming] (a
+  /// [syncExport] from another device), keeping its time. A setting never
+  /// changed on one side loses to one that was.
+  Future<void> applySync(Map<String, Object?> incoming) async {
+    final theirs = (incoming[_changedKey] as Map?)?.cast<String, Object?>();
+    final mine = _get<Map<String, Object?>>(_changedKey, const {});
+    final values = <String, Object?>{..._values};
+    final stamps = <String, Object?>{...mine};
+    var changed = false;
+    for (final k in synced) {
+      if (!incoming.containsKey(k)) continue;
+      final remoteAt = (theirs?[k] as num?)?.toInt() ?? 0;
+      final localAt = (mine[k] as num?)?.toInt() ?? 0;
+      final has = values.containsKey(k);
+      if (has && remoteAt <= localAt) continue;
+      if (has && values[k] == incoming[k]) {
+        stamps[k] = remoteAt;
+        continue;
+      }
+      values[k] = incoming[k];
+      stamps[k] = remoteAt;
+      changed = true;
+    }
+    if (!changed && _sameStamps(stamps, mine)) return;
+    _values = <String, Object?>{...values, _changedKey: stamps};
+    if (changed) notifyListeners();
+    await _persist();
+  }
+
+  static bool _sameStamps(Map<String, Object?> a, Map<String, Object?> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+  /// Takes settings from a backup, keeping this device's own. What the backup
+  /// changes counts as chosen now, so a sync doesn't undo it.
   Future<void> restore(Map<String, Object?> incoming) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final stamps = <String, Object?>{
+      ..._get<Map<String, Object?>>(_changedKey, const <String, Object?>{}),
+    };
+    for (final e in incoming.entries) {
+      if (_deviceOnly.contains(e.key) || e.key == _changedKey) continue;
+      if (_values[e.key] != e.value) stamps[e.key] = now;
+    }
     _values = <String, Object?>{
       for (final e in incoming.entries)
-        if (!_deviceOnly.contains(e.key)) e.key: e.value,
+        if (!_deviceOnly.contains(e.key) && e.key != _changedKey)
+          e.key: e.value,
       for (final e in _values.entries)
         if (_deviceOnly.contains(e.key)) e.key: e.value,
+      _changedKey: stamps,
     };
     notifyListeners();
     await _persist();
