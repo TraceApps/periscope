@@ -268,6 +268,7 @@ struct Saved {
     username: String,
     trusted: Option<String>,
     auth: String,
+    options: Value,
 }
 
 /// The remote desktop of host [id] (VNC or RDP) as a WebSocket.
@@ -289,6 +290,7 @@ pub async fn screen(
         username: h.username,
         trusted: h.host_key,
         auth: h.auth,
+        options: serde_json::from_str(&h.options).unwrap_or_else(|_| json!({})),
     });
     let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host.")) };
     if saved.protocol != "vnc" && saved.protocol != "rdp" {
@@ -312,6 +314,9 @@ struct Start {
     /// RDP sign-in security for this session: auto, tls or nla (the host's if empty).
     #[serde(default)]
     auth: String,
+    /// Display choices for this session, over the host's (see gateway::valid_options).
+    #[serde(default)]
+    options: Value,
     #[serde(default)]
     trust: Option<String>,
     #[serde(default)]
@@ -384,7 +389,15 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
     let username = if start.username.trim().is_empty() { saved.username.clone() } else { start.username.trim().to_owned() };
     let rdp = saved.protocol == "rdp";
-    let (w, h) = (start.width.unwrap_or(1280).clamp(640, 3840), start.height.unwrap_or(720).clamp(480, 2160));
+    // The host's display choices, then this session's over them.
+    let mut opts = saved.options.as_object().cloned().unwrap_or_default();
+    if crate::gateway::valid_options(&start.options) {
+        opts.extend(start.options.as_object().cloned().unwrap_or_default());
+    }
+    // A fixed desktop size, or the window's.
+    let fixed = opts.get("size").and_then(Value::as_str).and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse::<u16>().ok()?, h.parse::<u16>().ok()?)));
+    let (w, h) = fixed.unwrap_or((start.width.unwrap_or(1280).clamp(640, 3840), start.height.unwrap_or(720).clamp(480, 2160)));
+    let flag = |k: &str| opts.get(k).and_then(Value::as_bool);
     let seen: Arc<Mutex<Option<String>>> = Arc::default();
     // A folder for this session, if asked for (RDP): a drive on the remote and
     // files on the page, gone when the session ends.
@@ -409,14 +422,19 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         desktop_size: (w, h),
         certificate_pin: pin,
         play_audio: rdp,
-        scale_factor: None,
-        quality: Quality::Balanced,
-        keyboard_layout: 0,
+        scale_factor: opts.get("scale").and_then(Value::as_u64).map(|n| n as u32),
+        quality: match opts.get("quality").and_then(Value::as_str) {
+            Some("auto") => Quality::Auto,
+            Some("best") => Quality::Best,
+            Some("bandwidth") => Quality::Bandwidth,
+            _ => Quality::Balanced,
+        },
+        keyboard_layout: opts.get("layout").and_then(Value::as_u64).unwrap_or(0) as u32,
         shared_folder: drive.as_ref().map(|d| periscope_core::SharedFolder { name: "Periscope".to_owned(), path: d.path.display().to_string() }),
         microphone: false,
         hardware_decode: false,
         gateway: None,
-        effects: Effects::default(),
+        effects: Effects { wallpaper: flag("wallpaper"), animations: flag("animations"), visual_styles: flag("visual_styles"), font_smoothing: flag("font_smoothing") },
         monitors: Vec::new(),
     };
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Out>();
@@ -568,7 +586,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 match message {
                     Message::Text(t) => {
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
-                        for i in translate(&v, rdp, &mut buttons, &mut size) {
+                        for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some()) {
                             input(i);
                         }
                     }
@@ -602,7 +620,7 @@ enum Update {
 }
 
 /// The page's input message as input for the session.
-fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32)) -> Vec<Input> {
+fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fixed: bool) -> Vec<Input> {
     use periscope_rdp::RdpInput as R;
     use periscope_vnc::VncInput as V;
     let num = |k: &str| v[k].as_i64().unwrap_or(0);
@@ -667,6 +685,8 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32)) -> 
                 out.push(if rdp { Input::Rdp(R::Clipboard(t)) } else { Input::Vnc(V::Clipboard(t)) });
             }
         }
+        // A desktop size chosen for the host stays; the window does not change it.
+        Some("r") if fixed => {}
         Some("r") => {
             let (w, h) = (num("w").clamp(640, 3840) as u32, num("h").clamp(480, 2160) as u32);
             if (w, h) != *size {
@@ -707,5 +727,22 @@ mod explain_tests {
         assert!(r.starts_with("10.0.0.5:3389 refused"));
         assert!(explain("connection timed out", "h:1").contains("couldn't reach h:1"));
         assert_eq!(explain("Bad password", "h:1"), "Bad password");
+    }
+}
+
+#[cfg(test)]
+mod options_tests {
+    use crate::gateway::valid_options;
+    use serde_json::json;
+
+    #[test]
+    fn display_options_are_checked() {
+        assert!(valid_options(&json!({})));
+        assert!(valid_options(&json!({ "quality": "best", "scale": 150, "layout": 1033, "size": "1920x1080", "wallpaper": false })));
+        assert!(valid_options(&json!({ "size": "" })));
+        assert!(!valid_options(&json!({ "quality": "ultra" })));
+        assert!(!valid_options(&json!({ "scale": 99 })));
+        assert!(!valid_options(&json!({ "size": "100x100" })));
+        assert!(!valid_options(&json!({ "surprise": 1 })));
     }
 }

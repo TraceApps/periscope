@@ -74,6 +74,7 @@ pub(crate) struct Row {
     pub host_key: Option<String>,
     pub owner: i64,
     pub auth: String,
+    pub options: String,
 }
 
 /// Host [id], if [user] owns it or it's shared with them (or everyone).
@@ -83,12 +84,12 @@ pub(crate) fn usable_host(app: &App, user: &User, id: i64) -> ApiResult<Option<R
         .lock()
         .unwrap()
         .query_row(
-            "SELECT label, protocol, address, port, username, host_key, user_id, auth FROM saved_hosts h
+            "SELECT label, protocol, address, port, username, host_key, user_id, auth, options FROM saved_hosts h
              WHERE id = ?1 AND (user_id = ?2 OR shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?2) OR (grp != '' AND EXISTS (
                 SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
                     SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?2)))))",
             params![id, user.id],
-            |r| Ok(Row { label: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, host_key: r.get(5)?, owner: r.get(6)?, auth: r.get(7)? }),
+            |r| Ok(Row { label: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, host_key: r.get(5)?, owner: r.get(6)?, auth: r.get(7)?, options: r.get(8)? }),
         )
         .optional()?)
 }
@@ -109,7 +110,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let db = app.db.lock().unwrap();
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -122,6 +123,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
                 "port": r.get::<_, i64>(4)?, "username": r.get::<_, String>(5)?, "trusted": r.get::<_, bool>(6)?,
                 "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?, "auth": r.get::<_, String>(11)?,
+                "options": serde_json::from_str::<Value>(&r.get::<_, String>(12)?).unwrap_or_else(|_| json!({})),
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -193,6 +195,35 @@ pub struct Host {
     /// RDP sign-in security: auto, tls or nla ("" is auto).
     #[serde(default)]
     auth: String,
+    /// Picture and connection choices for a desktop host (see [valid_options]).
+    #[serde(default)]
+    options: Value,
+}
+
+/// What a desktop host's options may hold: quality (auto, best, balanced or
+/// bandwidth), scale (100 to 500 percent), layout (a Windows keyboard layout
+/// id), size ("1920x1080", or empty to follow the window) and the desktop
+/// effects (wallpaper, animations, visual_styles, font_smoothing: on or off).
+pub(crate) fn valid_options(v: &Value) -> bool {
+    let Some(o) = v.as_object() else { return v.is_null() };
+    o.iter().all(|(k, val)| match k.as_str() {
+        "quality" => matches!(val.as_str(), Some("auto" | "best" | "balanced" | "bandwidth")),
+        "scale" => val.as_u64().is_some_and(|n| (100..=500).contains(&n)),
+        "layout" => val.as_u64().is_some_and(|n| n <= 0xffff),
+        "size" => val.as_str().is_some_and(|s| {
+            s.is_empty()
+                || s.split_once('x').is_some_and(|(w, h)| {
+                    w.parse::<u16>().is_ok_and(|w| (640..=3840).contains(&w)) && h.parse::<u16>().is_ok_and(|h| (480..=2160).contains(&h))
+                })
+        }),
+        "wallpaper" | "animations" | "visual_styles" | "font_smoothing" => val.is_boolean() || val.is_null(),
+        _ => false,
+    })
+}
+
+/// The stored form of options: an object, `{}` for none.
+fn options_of(v: &Value) -> String {
+    if v.is_object() { v.to_string() } else { "{}".to_owned() }
 }
 
 /// The stored form of a sign-in security choice.
@@ -236,6 +267,9 @@ fn check(h: &Host) -> ApiResult<()> {
     if h.group.chars().count() > 60 || h.group.chars().any(char::is_control) {
         return bad("A folder name up to 60 characters.");
     }
+    if !valid_options(&h.options) {
+        return bad("Those display options aren't ones this knows.");
+    }
     if !matches!(h.auth.as_str(), "" | "auto" | "tls" | "nla") {
         return bad("Sign-in security is automatic, TLS only or NLA.");
     }
@@ -248,8 +282,8 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     check(&h)?;
     let db = app.db.lock().unwrap();
     db.execute(
-        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now(), auth_of(&h.auth)],
+        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth, options) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now(), auth_of(&h.auth), options_of(&h.options)],
     )?;
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
 }
@@ -260,10 +294,10 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     check(&h)?;
     let db = app.db.lock().unwrap();
     let n = db.execute(
-        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7, grp = ?8, auth = ?9,
+        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7, grp = ?8, auth = ?9, options = ?10,
             host_key = CASE WHEN address = ?3 AND port = ?4 AND protocol = ?7 THEN host_key ELSE NULL END, address = ?3, port = ?4
          WHERE id = ?5 AND user_id = ?6",
-        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim(), auth_of(&h.auth)],
+        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim(), auth_of(&h.auth), options_of(&h.options)],
     )?;
     if n == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
@@ -550,7 +584,7 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     for h in &m.hosts {
-        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone() };
+        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone(), options: Value::Null };
         if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
             continue;
         }

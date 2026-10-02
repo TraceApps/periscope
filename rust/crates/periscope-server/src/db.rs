@@ -229,6 +229,9 @@ const STEPS: &[&str] = &[
     // How an RDP host signs in: auto, tls (credentials after TLS, what KDE's
     // KRDP needs) or nla (CredSSP, what most Windows hosts need).
     "ALTER TABLE saved_hosts ADD COLUMN auth TEXT NOT NULL DEFAULT 'auto';",
+    // Picture and connection choices for a desktop host (quality, scaling,
+    // keyboard layout, desktop size, effects), as JSON; see gateway::valid_options.
+    "ALTER TABLE saved_hosts ADD COLUMN options TEXT NOT NULL DEFAULT '{}';",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

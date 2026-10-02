@@ -8,6 +8,7 @@
   import { scancode, keysym } from '../lib/keys.js';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import DisplayOptions from '../lib/DisplayOptions.svelte';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -17,6 +18,7 @@
   let domain = $state('');
   let useDrive = $state(true);
   let auth = $state('auto');
+  let options = $state({});
   let error = $state('');
   let ask = $state(null);
   let size = $state({ width: 0, height: 0 });
@@ -61,6 +63,7 @@
       if (host) {
         username = host.username;
         auth = host.auth || 'auto';
+        options = { ...(host.options ?? {}) };
         document.title = `${host.label} · Remote Desktop`;
       } else error = 'No such host.';
     }).catch((e) => (error = e.message));
@@ -99,7 +102,7 @@
     socket.onopen = () => {
       const box = holder?.getBoundingClientRect();
       socket.send(JSON.stringify({
-        username, password, domain, auth, trust: trust ?? null, drive: host?.protocol === 'rdp' && useDrive,
+        username, password, domain, auth, options, trust: trust ?? null, drive: host?.protocol === 'rdp' && useDrive,
         width: Math.round(box?.width || 1280), height: Math.round(box?.height || 720),
       }));
     };
@@ -408,6 +411,7 @@
         </select>
         <span class="hint">Automatic tries the strongest first. If the host says it can't find the user, or refuses, try TLS only. Save it on the host under Edit.</span></div>
     {/if}
+    <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} />
     {#if host.protocol === 'rdp'}
       <label class="check"><input type="checkbox" bind:checked={useDrive}> Share a folder for this session (a drive named Periscope on the computer, and Files here)</label>
     {/if}

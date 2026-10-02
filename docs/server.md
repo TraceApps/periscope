@@ -483,6 +483,8 @@ Clipboard, Session Files, Save Screenshot and Session Info. On a touch screen
 the screen works as a trackpad (drag to move, tap to click, two fingers to
 right-click or scroll) or directly. An RDP host's **Sign-In Security**
 (Automatic, TLS only or NLA) is the app's Authentication and is shared with it.
+**Display Options** (quality, desktop size, text size on the computer, keyboard
+layout and the desktop effects) are kept on the host or chosen for one session.
 
 ### Home and remote addresses
 

@@ -5,6 +5,7 @@
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
   import Icon from '../lib/Icon.svelte';
+  import DisplayOptions from '../lib/DisplayOptions.svelte';
 
   let { user, onOpen, query = '' } = $props();
   let hosts = $state(null);
@@ -30,7 +31,7 @@
   }
   $effect(() => { load(); });
 
-  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', mine: true, shared: false, shared_with: [] });
+  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', options: {}, mine: true, shared: false, shared_with: [] });
 
   // The hosts by folder: yours (named folders, then loose ones), then those
   // others shared with you, each under who shared it.
@@ -99,7 +100,7 @@
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto' };
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: editing.protocol === 'ssh' ? {} : (editing.options ?? {}) };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
       else hostId = (await api('POST', '/hosts', body)).id;
@@ -191,6 +192,9 @@
               <option value="nla">NLA / CredSSP (most Windows hosts)</option>
             </select>
             <span class="field-hint">Leave it on Automatic unless the host refuses. KDE's remote desktop needs TLS only; most Windows machines need NLA.</span></div>
+        {/if}
+        {#if editing.protocol !== 'ssh'}
+          <DisplayOptions bind:value={editing.options} rdp={editing.protocol === 'rdp'} />
         {/if}
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
