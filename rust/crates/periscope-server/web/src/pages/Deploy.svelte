@@ -284,7 +284,7 @@
   .section-head h2 { margin-bottom: 4px; }
   .notice { margin-bottom: 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-muted); color: var(--accent); font-size: 14px; }
   .error { margin-bottom: 16px; }
-  .builds { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .build { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
     background: var(--surface); min-width: 260px; }
   .arch { font-weight: 600; font-family: var(--mono); font-size: 14px; }

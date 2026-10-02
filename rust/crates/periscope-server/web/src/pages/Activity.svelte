@@ -91,7 +91,18 @@
     for (const e of events ?? []) {
       const d = day(e.at);
       if (out.at(-1)?.day !== d) out.push({ day: d, events: [] });
-      out.at(-1).events.push(e);
+      const rows = out.at(-1).events;
+      // The same thing again straight after (a run of sign-ins, say) is one
+      // row with a count, unless it can be undone or has changes to show.
+      const plain = !e.undoable && !e.undone && diffLines(e).length === 0;
+      const sig = plain ? `${e.kind}|${e.ip ?? ''}|${describe(e).text}` : null;
+      const last = rows.at(-1);
+      if (sig && last?.sig === sig) {
+        last.count++;
+        last.oldest = e.at;
+      } else {
+        rows.push({ e, sig, count: 1, oldest: e.at });
+      }
     }
     return out;
   });
@@ -121,17 +132,17 @@
   <section class="day" aria-label={d.day}>
     <h2>{d.day}</h2>
     <ol>
-      {#each d.events as e (e.id)}
+      {#each d.events as { e, count, oldest } (e.id)}
         {@const say = describe(e)}
         <li class:warn={say.warn}>
           <span class="icon" aria-hidden="true"><Icon name={say.icon} size={18} /></span>
-          <span class="text">{say.text}
+          <span class="text">{say.text}{#if count > 1}<span class="times">· {count} times</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <span class="meta">
             {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => undo(e)}>Undo</button>{/if}
             {#if e.undone}<span class="ip">Undone</span>{/if}
             {#if e.ip}<span class="ip">{e.ip}</span>{/if}
-            <time datetime={new Date(e.at * 1000).toISOString()}>{time(e.at)}</time>
+            <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? `${time(oldest)} to ${time(e.at)}` : time(e.at)}</time>
           </span>
         </li>
       {/each}
@@ -162,6 +173,7 @@
     font-variant-numeric: tabular-nums; }
   .ip { font-family: var(--mono); font-size: 12.5px; color: var(--text-3); }
   .none { padding: 24px 0; }
+  .times { color: var(--text-3); margin-left: 6px; }
   .more { display: flex; justify-content: center; margin: 8px 0 24px; }
 
   @media (max-width: 700px) {
