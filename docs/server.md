@@ -357,7 +357,12 @@ Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
 server sees where each host is and its user name, never passwords or keys, so this
-is separate from the encrypted sync and is off until you turn it on.
+is separate from the encrypted sync and is off until you turn it on. The app asks
+once, the first time it's signed in to a server that has the web terminal on and
+the device has hosts to show. A host's settings have **Keep Off the Web Console**
+for one only that device can reach (the server makes the connection itself, so it
+has to be able to reach each address) or one you'd rather the server not list;
+marking a host that was shown takes it off the server and keeps it on the device.
 
 **Folders:** a host can be kept in a folder (the app's group), and a whole
 folder shared with everyone or chosen people: everything in it opens for them, now

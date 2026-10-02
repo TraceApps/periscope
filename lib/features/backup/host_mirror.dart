@@ -29,11 +29,14 @@ class MirrorHost {
   /// The folder it's kept in on the web ("" for none): the app's group.
   final String group;
 
-  /// SSH, VNC and RDP hosts: what the web console opens.
+  /// SSH, VNC and RDP hosts, unless kept off: what the web console opens. A
+  /// host marked private is left out of both sides, so marking one that was
+  /// shown takes it off the server and keeps it here.
   static bool mirrors(Host h) =>
-      h.protocol == Protocol.ssh ||
-      h.protocol == Protocol.vnc ||
-      h.protocol == Protocol.rdp;
+      !h.webPrivate &&
+      (h.protocol == Protocol.ssh ||
+          h.protocol == Protocol.vnc ||
+          h.protocol == Protocol.rdp);
 
   /// Cut to what the server keeps (it refuses a host with more, and a host it
   /// refused would read as deleted there): no control characters, a name up

@@ -10953,6 +10953,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is on, and reachable from anywhere'**
   String hostViaServerBody(String name);
+
+  /// No description provided for @editorWebPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Off the Web Console'**
+  String get editorWebPrivate;
+
+  /// No description provided for @editorWebPrivateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show this host in the server\'s web console, for one only this device can reach or one you\'d rather the server not list.'**
+  String get editorWebPrivateBody;
+
+  /// No description provided for @syncWebOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Your Hosts in the Web Console?'**
+  String get syncWebOfferTitle;
+
+  /// No description provided for @syncWebOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.'**
+  String get syncWebOfferBody;
+
+  /// No description provided for @syncWebOfferNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Now'**
+  String get syncWebOfferNo;
+
+  /// No description provided for @syncWebOfferYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show My Hosts'**
+  String get syncWebOfferYes;
 }
 
 class _AppLocalizationsDelegate

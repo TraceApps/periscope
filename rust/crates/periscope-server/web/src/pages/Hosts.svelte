@@ -125,7 +125,7 @@
 <header class="head">
   <div>
     <h2>Saved Hosts</h2>
-    <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. Passwords and keys are typed each time and never kept.</p>
+    <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. The server makes the connection, so it has to be able to reach each address. Passwords and keys are typed each time and never kept.</p>
   </div>
   {#if enabled}<button class="button" type="button" onclick={() => { editing = blank(); edit(blank()); }}><Icon name="plus" size={18} />Add Host</button>{/if}
 </header>
@@ -181,7 +181,8 @@
         <div class="field"><label for="h-folder">Folder (Optional)</label>
           <input id="h-folder" list="h-folders" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
           <datalist id="h-folders">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
-        <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required></div>
+        <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required>
+          <span class="field-hint">The server connects from where it runs, so use an address it can reach, not only one your browser can.</span></div>
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
           <div class="field"><label for="h-user">User (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
@@ -255,6 +256,7 @@
   .field input { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
+  .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 </style>

@@ -2715,5 +2715,11 @@
   "hostViaServer": "Connect Through {server}",
   "@hostViaServer": {"placeholders": {"server": {"type": "String"}}},
   "hostViaServerBody": "{name} is on, and reachable from anywhere",
-  "@hostViaServerBody": {"placeholders": {"name": {"type": "String"}}}
+  "@hostViaServerBody": {"placeholders": {"name": {"type": "String"}}},
+  "editorWebPrivate": "Keep Off the Web Console",
+  "editorWebPrivateBody": "Don't show this host in the server's web console, for one only this device can reach or one you'd rather the server not list.",
+  "syncWebOfferTitle": "Show Your Hosts in the Web Console?",
+  "syncWebOfferBody": "Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.",
+  "syncWebOfferNo": "Not Now",
+  "syncWebOfferYes": "Show My Hosts"
 }

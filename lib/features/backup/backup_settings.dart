@@ -19,6 +19,7 @@ import '../server/periscope_server.dart';
 import 'backup.dart';
 import 'sync_merge.dart';
 import 'sync_service.dart';
+import 'host_mirror.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -98,6 +99,52 @@ Future<void> offerServerRestore(BuildContext context) async {
     ),
   );
   if (yes == true && context.mounted) await turnServerSync(context, true);
+}
+
+/// Once, when this device is signed in to a server that has the web terminal
+/// and desktops on and has hosts the web console could open: asks whether to
+/// show them there. Whatever the answer, it isn't asked again.
+Future<void> offerWebHosts(BuildContext context) async {
+  final scope = AppScope.of(context);
+  final server = scope.server;
+  if (server == null ||
+      !server.signedIn ||
+      server.needsSignIn ||
+      scope.settings.syncWeb ||
+      scope.settings.webHostsAsked ||
+      !scope.hosts.hosts.any(MirrorHost.mirrors)) {
+    return;
+  }
+  try {
+    final r = await server.api('GET', '/hosts') as Map;
+    if (r['enabled'] != true) return;
+  } on Object {
+    return;
+  }
+  if (!context.mounted) return;
+  final l = context.l10n;
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.syncWebOfferTitle),
+      content: Text(l.syncWebOfferBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.syncWebOfferNo),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.syncWebOfferYes),
+        ),
+      ],
+    ),
+  );
+  await scope.settings.setWebHostsAsked(true);
+  if (yes == true) {
+    await scope.settings.setSyncWeb(true);
+    unawaited(scope.sync?.syncNow());
+  }
 }
 
 /// Where the sync passphrase is kept on this device.

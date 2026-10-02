@@ -499,6 +499,13 @@ class SettingsStore extends ChangeNotifier {
   /// Mirrors this device's SSH, VNC and RDP hosts (no secrets) with the
   /// server's web console, both ways.
   bool get syncWeb => _get('syncWeb', false);
+
+  /// Whether this device has already been asked about showing its hosts in
+  /// the web console (once, whatever the answer).
+  bool get webHostsAsked => _get('webHostsAsked', false);
+  Future<void> setWebHostsAsked(bool v) =>
+      _set('webHostsAsked', v, webHostsAsked);
+
   Future<void> setSyncWeb(bool v) => _set('syncWeb', v, syncWeb);
 
   /// The server the sync state (version, base copy) belongs to.
@@ -656,6 +663,7 @@ class SettingsStore extends ChangeNotifier {
     'diagnosticLogging',
     'syncVersion',
     'syncFor',
+    'webHostsAsked',
     'collapsedGroups',
     'sidebarExpanded',
     // Signed in here, with a token that stays in this device's vault.

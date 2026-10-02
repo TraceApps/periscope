@@ -6597,4 +6597,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String hostViaServerBody(String name) {
     return '$name is on, and reachable from anywhere';
   }
+
+  @override
+  String get editorWebPrivate => 'Keep Off the Web Console';
+
+  @override
+  String get editorWebPrivateBody =>
+      'Don\'t show this host in the server\'s web console, for one only this device can reach or one you\'d rather the server not list.';
+
+  @override
+  String get syncWebOfferTitle => 'Show Your Hosts in the Web Console?';
+
+  @override
+  String get syncWebOfferBody =>
+      'Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.';
+
+  @override
+  String get syncWebOfferNo => 'Not Now';
+
+  @override
+  String get syncWebOfferYes => 'Show My Hosts';
 }

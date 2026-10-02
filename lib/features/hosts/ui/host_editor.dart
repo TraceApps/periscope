@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/app_scope.dart';
+import '../../backup/host_mirror.dart';
 import '../../../core/settings/settings_store.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
@@ -117,6 +118,7 @@ class _HostEditorState extends State<_HostEditor> {
   bool? _microphone;
   bool _forwardAgent = false;
   bool _viewOnly = false;
+  bool _webPrivate = false;
   bool _allMonitors = false;
 
   /// Whether this computer can spread a session across its monitors.
@@ -153,6 +155,7 @@ class _HostEditorState extends State<_HostEditor> {
     _microphone = h?.microphone;
     _forwardAgent = h?.forwardAgent ?? false;
     _viewOnly = h?.viewOnly ?? false;
+    _webPrivate = h?.webPrivate ?? false;
     _allMonitors = h?.allMonitors ?? false;
     _tags = <String>[...?h?.tags];
     _label = TextEditingController(text: h?.label ?? '');
@@ -259,9 +262,11 @@ class _HostEditorState extends State<_HostEditor> {
           gateway != null ||
           notes != null ||
           group != null ||
-          forwardAgent) {
+          forwardAgent ||
+          _webPrivate) {
         await scope.hosts.update(
           created.copyWith(
+            webPrivate: _webPrivate,
             forwardAgent: forwardAgent,
             viewOnly: viewOnly,
             allMonitors: rdp && _allMonitors,
@@ -322,6 +327,7 @@ class _HostEditorState extends State<_HostEditor> {
           clearGroup: group == null,
           forwardAgent: _protocol == Protocol.ssh && _forwardAgent,
           viewOnly: !ssh && _viewOnly,
+          webPrivate: _webPrivate,
           allMonitors: rdp && _allMonitors,
           wallpaper: effect(DesktopEffect.wallpaper),
           clearWallpaper: effect(DesktopEffect.wallpaper) == null,
@@ -716,6 +722,20 @@ class _HostEditorState extends State<_HostEditor> {
           onChanged: (v) => setState(() => _viewOnly = v),
           title: Text(l.editorViewOnly),
           subtitle: Text(l.editorViewOnlyBody),
+          isThreeLine: true,
+        ),
+
+      // Where the server lists this device's hosts, a way to keep this one off.
+      if (AppScope.of(context).settings.syncWeb &&
+          MirrorHost.mirrors(
+            Host(id: '', label: '', address: '', protocol: _protocol, port: 1),
+          ))
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _webPrivate,
+          onChanged: (v) => setState(() => _webPrivate = v),
+          title: Text(l.editorWebPrivate),
+          subtitle: Text(l.editorWebPrivateBody),
           isThreeLine: true,
         ),
 

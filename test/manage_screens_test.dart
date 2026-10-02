@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/backup/backup_settings.dart'
+    show offerWebHosts;
 import 'package:periscope/features/files/files_home.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
@@ -714,6 +716,43 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.text('Connect Through Home Lab'), findsOneWidget);
+  });
+
+  testWidgets('the web console offer comes once, and yes turns it on', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => offerWebHosts(context),
+          child: const Text('Offer'),
+        ),
+      ),
+    );
+    final scope = AppScope.of(tester.element(find.text('Offer')));
+    await tester.runAsync(() async {
+      await scope.hosts.load();
+      await scope.hosts.add(
+        label: 'Pi',
+        address: '10.0.0.7',
+        protocol: Protocol.ssh,
+      );
+    });
+    await tester.tap(find.text('Offer'));
+    await settle(tester);
+    expect(find.text('Show Your Hosts in the Web Console?'), findsOneWidget);
+    await tester.tap(find.text('Show My Hosts'));
+    // Its answers are saved to disk, one after another.
+    for (var i = 0; i < 6; i++) {
+      await settle(tester);
+    }
+    expect(scope.settings.syncWeb, isTrue);
+    expect(scope.settings.webHostsAsked, isTrue);
+    // Not again.
+    await tester.tap(find.text('Offer'));
+    await settle(tester);
+    expect(find.text('Show Your Hosts in the Web Console?'), findsNothing);
   });
 
   testWidgets('people: list, invite', (tester) async {

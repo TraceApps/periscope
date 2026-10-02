@@ -245,4 +245,35 @@ void main() {
     }
     expect(app.hosts.hosts.firstWhere((x) => x.id == h.id).group, 'Lab');
   });
+
+  test(
+    'a host kept off the web console is not shown, and leaves when marked',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final web = _Web();
+      final app = _App(web, dir);
+      await app.start();
+      final shown = await app.hosts.add(
+        label: 'Shown',
+        address: '10.0.0.5',
+        protocol: Protocol.ssh,
+      );
+      final hidden = await app.hosts.add(
+        label: 'Hidden',
+        address: '10.0.0.6',
+        protocol: Protocol.ssh,
+      );
+      await app.hosts.update(hidden.copyWith(webPrivate: true));
+      await app.run();
+      expect(web.hosts.keys, [shown.id]);
+
+      // Marking a shown one takes it off the server and keeps it here.
+      await app.hosts.update(shown.copyWith(webPrivate: true));
+      await app.run();
+      await app.run();
+      expect(web.hosts, isEmpty);
+      expect(app.hosts.hosts.map((h) => h.label).toSet(), {'Shown', 'Hidden'});
+    },
+  );
 }

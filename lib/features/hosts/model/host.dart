@@ -104,6 +104,7 @@ class Host {
     this.notes,
     this.forwardAgent = false,
     this.viewOnly = false,
+    this.webPrivate = false,
     this.wallpaper,
     this.animations,
     this.visualStyles,
@@ -175,6 +176,10 @@ class Host {
 
   /// Starred: kept at the top of the list whatever the sort.
   final bool favorite;
+
+  /// Kept off the server's web console even when this device's hosts are
+  /// shown there (a host only this device can reach, or one not to list).
+  final bool webPrivate;
 
   /// What the machine runs, once found out (see os_detection.dart).
   final HostOs? os;
@@ -252,6 +257,7 @@ class Host {
     String? gatewayUsername,
     bool clearGatewayUsername = false,
     bool? favorite,
+    bool? webPrivate,
     HostOs? os,
     String? notes,
     bool clearNotes = false,
@@ -302,6 +308,7 @@ class Host {
           ? null
           : (gatewayUsername ?? this.gatewayUsername),
       favorite: favorite ?? this.favorite,
+      webPrivate: webPrivate ?? this.webPrivate,
       os: os ?? this.os,
       notes: clearNotes ? null : (notes ?? this.notes),
       forwardAgent: forwardAgent ?? this.forwardAgent,
@@ -344,6 +351,7 @@ class Host {
     'gateway': gateway,
     'gatewayUsername': gatewayUsername,
     'favorite': favorite,
+    if (webPrivate) 'webPrivate': true,
     'os': os?.toJson(),
     'notes': notes,
     'forwardAgent': forwardAgent,
@@ -395,6 +403,7 @@ class Host {
       gateway: json['gateway'] as String?,
       gatewayUsername: json['gatewayUsername'] as String?,
       favorite: json['favorite'] as bool? ?? false,
+      webPrivate: json['webPrivate'] as bool? ?? false,
       os: HostOs.fromJson(json['os']),
       notes: json['notes'] as String?,
       forwardAgent: json['forwardAgent'] as bool? ?? false,

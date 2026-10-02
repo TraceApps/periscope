@@ -58,9 +58,25 @@ class _SignedOut extends StatelessWidget {
   }
 }
 
-class _SignedIn extends StatelessWidget {
+class _SignedIn extends StatefulWidget {
   const _SignedIn(this.server);
   final PeriscopeServer server;
+
+  @override
+  State<_SignedIn> createState() => _SignedInState();
+}
+
+class _SignedInState extends State<_SignedIn> {
+  PeriscopeServer get server => widget.server;
+
+  @override
+  void initState() {
+    super.initState();
+    // Asked once, here, of someone already signed in.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(offerWebHosts(context));
+    });
+  }
 
   Future<void> _signOut(BuildContext context) async {
     final l = context.l10n;
@@ -198,7 +214,10 @@ Future<bool> showServerSignIn(
       ) ??
       false;
   // A new device on a server that keeps this person's connections.
-  if (signedIn && context.mounted) await offerServerRestore(context);
+  if (signedIn && context.mounted) {
+    await offerServerRestore(context);
+    if (context.mounted) await offerWebHosts(context);
+  }
   return signedIn;
 }
 
