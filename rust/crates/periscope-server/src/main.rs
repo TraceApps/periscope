@@ -184,6 +184,7 @@ async fn main() -> Result<()> {
             get(drive::download).put(drive::upload).delete(drive::remove).layer(axum::extract::DefaultBodyLimit::max(201_000_000)),
         )
         .route("/hosts/{id}/shares", axum::routing::put(gateway::share))
+        .route("/hosts-folders/share", axum::routing::put(gateway::share_folder))
         .route("/devices/{id}/browse", get(browse::list))
         .route("/devices/{id}/browse/download", get(browse::download))
         .route("/devices/{id}/browse/upload", axum::routing::put(browse::upload).layer(axum::extract::DefaultBodyLimit::max(101_000_000)))

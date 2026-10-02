@@ -51,13 +51,15 @@ void main() {
       vault: Vault(),
       client: MockClient((r) async {
         if (r.method == 'PUT') put = r;
-        if (r.url.path == '/api/me')
+        if (r.url.path == '/api/me') {
           return http.Response(
             '{"username":"jay","name":"Jay","role":"member"}',
             200,
           );
-        if (r.url.path == '/api/devices')
+        }
+        if (r.url.path == '/api/devices') {
           return http.Response('{"devices":[]}', 200);
+        }
         return http.Response('{"kept":true}', 200);
       }),
     );

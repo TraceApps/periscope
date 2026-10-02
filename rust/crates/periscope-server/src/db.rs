@@ -212,6 +212,20 @@ const STEPS: &[&str] = &[
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         PRIMARY KEY (host_id, user_id)
      );",
+    // Folders of saved hosts, shareable as a whole (see gateway.rs).
+    "ALTER TABLE saved_hosts ADD COLUMN grp TEXT NOT NULL DEFAULT '';
+     CREATE TABLE saved_folders (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        shared INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, name)
+     );
+     CREATE TABLE saved_folder_shares (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        with_user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, name, with_user)
+     );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

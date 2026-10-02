@@ -16,6 +16,7 @@ class MirrorHost {
     required this.address,
     required this.port,
     required this.username,
+    this.group = '',
   });
 
   final String id;
@@ -24,6 +25,9 @@ class MirrorHost {
   final String address;
   final int port;
   final String username;
+
+  /// The folder it's kept in on the web ("" for none): the app's group.
+  final String group;
 
   /// SSH, VNC and RDP hosts: what the web console opens.
   static bool mirrors(Host h) =>
@@ -38,6 +42,7 @@ class MirrorHost {
     address: h.address,
     port: h.port,
     username: h.username ?? '',
+    group: h.group ?? '',
   );
 
   factory MirrorHost.fromJson(Map<String, Object?> j) => MirrorHost(
@@ -47,6 +52,7 @@ class MirrorHost {
     address: '${j['address']}',
     port: ((j['port'] as num?) ?? 0).toInt(),
     username: '${j['username'] ?? ''}',
+    group: '${j['group'] ?? ''}',
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -56,6 +62,7 @@ class MirrorHost {
     'address': address,
     'port': port,
     'username': username,
+    'group': group,
   };
 
   bool sameAs(MirrorHost o) =>
@@ -63,7 +70,8 @@ class MirrorHost {
       protocol == o.protocol &&
       address == o.address &&
       port == o.port &&
-      username == o.username;
+      username == o.username &&
+      group == o.group;
 }
 
 /// Keeps this device's SSH, VNC and RDP hosts and the ones saved in the
@@ -118,6 +126,7 @@ Future<void> mirrorHosts({
           'port': want.port,
           'protocol': want.protocol,
           'username': want.username.isEmpty ? null : want.username,
+          'group': want.group.isEmpty ? null : want.group,
         }),
       );
     }
@@ -133,6 +142,7 @@ Future<void> mirrorHosts({
           protocol: Protocol.fromName(e.protocol),
           port: e.port,
           username: e.username.isEmpty ? null : e.username,
+          group: e.group.isEmpty ? null : e.group,
         ),
   ];
   if (incoming.isNotEmpty) await hosts.restore(incoming);

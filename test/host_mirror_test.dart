@@ -99,6 +99,15 @@ void main() {
     // Not a host the web console opens.
     expect(web.hosts.values.any((h) => h['label'] == 'Files'), isFalse);
 
+    // A folder set here reaches the web console, and one set there comes here.
+    await hosts.update(
+      hosts.hosts.firstWhere((h) => h.id == home.id).copyWith(group: 'Lab'),
+    );
+    web.hosts['w1'] = {...web.hosts['w1']!, 'group': 'Clients'};
+    await run();
+    expect(web.hosts[home.id]!['group'], 'Lab');
+    expect(hosts.hosts.firstWhere((h) => h.id == 'w1').group, 'Clients');
+
     // An edit on the web comes here; an edit here goes there.
     web.hosts['w1'] = {...web.hosts['w1']!, 'label': 'Lab 2'};
     await hosts.update(

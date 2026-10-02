@@ -359,6 +359,11 @@ delete on either side reaches the other; edited on both keeps the server's). The
 server sees where each host is and its user name, never passwords or keys, so this
 is separate from the encrypted sync and is off until you turn it on.
 
+**Folders:** a host can be kept in a folder (the app's group), and a whole
+folder shared with everyone or chosen people: everything in it opens for them, now
+or added later, each with their own password. Folders sync with the app's groups
+when the app's hosts are mirrored.
+
 **Sharing hosts:** the person who saved a host can share it with everyone on
 the server or with chosen people. Those people see it in their Hosts, marked
 shared, and open it with their own password; only the owner can change or remove

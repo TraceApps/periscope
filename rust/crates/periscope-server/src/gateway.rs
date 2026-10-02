@@ -83,7 +83,9 @@ pub(crate) fn usable_host(app: &App, user: &User, id: i64) -> ApiResult<Option<R
         .unwrap()
         .query_row(
             "SELECT label, protocol, address, port, username, host_key, user_id FROM saved_hosts h
-             WHERE id = ?1 AND (user_id = ?2 OR shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?2))",
+             WHERE id = ?1 AND (user_id = ?2 OR shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?2) OR (grp != '' AND EXISTS (
+                SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
+                    SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?2)))))",
             params![id, user.id],
             |r| Ok(Row { label: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, host_key: r.get(5)?, owner: r.get(6)? }),
         )
@@ -106,9 +108,11 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let db = app.db.lock().unwrap();
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
+                OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
+                    SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?1))))
              ORDER BY h.label COLLATE NOCASE",
         )?
         .query_map(params![user.id], |r| {
@@ -116,7 +120,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
             Ok((id, r.get::<_, i64>(7)?, json!({
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
                 "port": r.get::<_, i64>(4)?, "username": r.get::<_, String>(5)?, "trusted": r.get::<_, bool>(6)?,
-                "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?,
+                "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?,
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -132,8 +136,31 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
         }
         out.push(v);
     }
+    // The folders you share, and who with.
+    let mut folders = Vec::new();
+    for name in own_folders(&db, user.id)? {
+        let shared: bool = db
+            .query_row("SELECT shared FROM saved_folders WHERE user_id = ?1 AND name = ?2", params![user.id, name], |r| r.get(0))
+            .optional()?
+            .unwrap_or(false);
+        let with: Vec<i64> = db
+            .prepare("SELECT with_user FROM saved_folder_shares WHERE user_id = ?1 AND name = ?2")?
+            .query_map(params![user.id, name], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        folders.push(json!({ "name": name, "shared": shared, "shared_with": with }));
+    }
     drop(db);
-    Ok(Json(json!({ "enabled": enabled(&app), "hosts": out })))
+    Ok(Json(json!({ "enabled": enabled(&app), "hosts": out, "folders": folders })))
+}
+
+/// The names of this person's folders: those their hosts are in, and any shared.
+fn own_folders(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<String>> {
+    db.prepare(
+        "SELECT grp FROM saved_hosts WHERE user_id = ?1 AND grp != ''
+         UNION SELECT name FROM saved_folders WHERE user_id = ?1 ORDER BY 1 COLLATE NOCASE",
+    )?
+    .query_map(params![user], |r| r.get(0))?
+    .collect()
 }
 
 #[derive(Deserialize)]
@@ -146,6 +173,9 @@ pub struct Host {
     port: Option<i64>,
     #[serde(default)]
     username: String,
+    /// The folder it's kept in ("" for none).
+    #[serde(default)]
+    group: String,
 }
 
 fn ssh() -> String {
@@ -181,6 +211,9 @@ fn check(h: &Host) -> ApiResult<()> {
     if h.username.chars().count() > 64 || h.username.chars().any(char::is_control) {
         return bad("That isn't a user name.");
     }
+    if h.group.chars().count() > 60 || h.group.chars().any(char::is_control) {
+        return bad("A folder name up to 60 characters.");
+    }
     Ok(())
 }
 
@@ -190,8 +223,8 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     check(&h)?;
     let db = app.db.lock().unwrap();
     db.execute(
-        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), now()],
+        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now()],
     )?;
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
 }
@@ -202,10 +235,10 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     check(&h)?;
     let db = app.db.lock().unwrap();
     let n = db.execute(
-        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7,
+        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7, grp = ?8,
             host_key = CASE WHEN address = ?3 AND port = ?4 AND protocol = ?7 THEN host_key ELSE NULL END, address = ?3, port = ?4
          WHERE id = ?5 AND user_id = ?6",
-        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol],
+        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim()],
     )?;
     if n == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
@@ -445,6 +478,8 @@ pub struct Mirrored {
     port: i64,
     #[serde(default)]
     username: String,
+    #[serde(default)]
+    group: String,
 }
 
 fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<Mirrored>> {
@@ -453,9 +488,9 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
         "UPDATE saved_hosts SET client_id = lower(hex(randomblob(16))) WHERE user_id = ?1 AND client_id IS NULL",
         params![user],
     )?;
-    db.prepare("SELECT client_id, label, protocol, address, port, username FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
+    db.prepare("SELECT client_id, label, protocol, address, port, username, grp FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
         .query_map(params![user], |r| {
-            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)? })
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)? })
         })?
         .collect()
 }
@@ -485,17 +520,17 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     for h in &m.hosts {
-        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone() };
+        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone() };
         if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
             continue;
         }
         tx.execute(
-            "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, grp, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8)
              ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE SET
-                label = excluded.label, username = excluded.username,
+                label = excluded.label, username = excluded.username, grp = excluded.grp,
                 host_key = CASE WHEN saved_hosts.address = excluded.address AND saved_hosts.port = excluded.port AND saved_hosts.protocol = excluded.protocol THEN saved_hosts.host_key ELSE NULL END,
                 address = excluded.address, port = excluded.port, protocol = excluded.protocol",
-            params![user.id, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now()],
+            params![user.id, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now(), h.group.trim()],
         )?;
     }
     for id in &m.deleted {
@@ -504,4 +539,37 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     tx.commit()?;
     let list = mirrored_list(&db, user.id)?;
     Ok(Json(json!({ "hosts": list })))
+}
+
+#[derive(Deserialize)]
+pub struct FolderShares {
+    name: String,
+    #[serde(default)]
+    everyone: bool,
+    #[serde(default)]
+    users: Vec<i64>,
+}
+
+/// Who a folder of hosts is shared with: everyone on the server, or these
+/// people. Every host in it (now or later) opens for them, with their own password.
+pub async fn share_folder(State(app): State<Arc<App>>, user: User, Json(s): Json<FolderShares>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let name = s.name.trim().to_owned();
+    if name.is_empty() || name.chars().count() > 60 {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Which folder?"));
+    }
+    let db = app.db.lock().unwrap();
+    db.execute(
+        "INSERT INTO saved_folders (user_id, name, shared) VALUES (?1, ?2, ?3)
+         ON CONFLICT (user_id, name) DO UPDATE SET shared = excluded.shared",
+        params![user.id, name, s.everyone],
+    )?;
+    db.execute("DELETE FROM saved_folder_shares WHERE user_id = ?1 AND name = ?2", params![user.id, name])?;
+    for u in s.users.iter().filter(|u| **u != user.id) {
+        db.execute(
+            "INSERT OR IGNORE INTO saved_folder_shares (user_id, name, with_user) SELECT ?1, ?2, id FROM users WHERE id = ?3",
+            params![user.id, name, u],
+        )?;
+    }
+    Ok(Json(json!({ "ok": true })))
 }

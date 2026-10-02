@@ -7,6 +7,8 @@
 
   let { user, onOpen } = $props();
   let hosts = $state(null);
+  let folders = $state([]);
+  let sharingFolder = $state(null);
   let enabled = $state(true);
   let error = $state('');
   let editing = $state(null);
@@ -18,6 +20,7 @@
     try {
       const r = await api('GET', '/hosts');
       hosts = r.hosts;
+      folders = r.folders ?? [];
       enabled = r.enabled;
       error = '';
     } catch (e) {
@@ -26,7 +29,47 @@
   }
   $effect(() => { load(); });
 
-  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', mine: true, shared: false, shared_with: [] });
+  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', mine: true, shared: false, shared_with: [] });
+
+  // The hosts by folder: yours (named folders, then loose ones), then those
+  // others shared with you, each under who shared it.
+  const sections = $derived.by(() => {
+    const out = [];
+    const mine = (hosts ?? []).filter((h) => h.mine);
+    for (const name of [...new Set(mine.map((h) => h.group).filter(Boolean))].sort((a, b) => a.localeCompare(b))) {
+      out.push({ key: `m:${name}`, title: name, folder: name, hosts: mine.filter((h) => h.group === name) });
+    }
+    const loose = mine.filter((h) => !h.group);
+    if (loose.length) out.push({ key: 'm:', title: out.length ? 'No Folder' : '', folder: null, hosts: loose });
+    const theirs = new Map();
+    for (const h of (hosts ?? []).filter((x) => !x.mine)) {
+      const k = `${h.owner}\u0000${h.group}`;
+      if (!theirs.has(k)) theirs.set(k, { key: `t:${k}`, title: `${h.group || 'Shared'} (from ${h.owner})`, folder: null, hosts: [] });
+      theirs.get(k).hosts.push(h);
+    }
+    return [...out, ...theirs.values()];
+  });
+  const folderOf = (name) => folders.find((f) => f.name === name) ?? { name, shared: false, shared_with: [] };
+
+  async function saveFolderShares(close) {
+    busy = true;
+    try {
+      await api('PUT', '/hosts-folders/share', { name: sharingFolder.name, everyone: sharingFolder.shared, users: sharingFolder.shared_with });
+      close();
+      await load();
+    } catch (e) {
+      error = e.message;
+    }
+    busy = false;
+  }
+  async function shareFolder(name) {
+    sharingFolder = { ...folderOf(name), shared_with: [...folderOf(name).shared_with] };
+    try {
+      people = (await api('GET', '/people/directory')).people;
+    } catch {
+      people = [];
+    }
+  }
 
   async function edit(h) {
     editing = { ...h, shared_with: [...(h.shared_with ?? [])] };
@@ -46,7 +89,7 @@
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username };
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '' };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
       else hostId = (await api('POST', '/hosts', body)).id;
@@ -81,10 +124,21 @@
 {#if !enabled}
   <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings, under Security.' : ' An admin can turn it on.'}</p>
 {:else if hosts && !hosts.length}
-  <p class="muted">No hosts yet. Add the machines you sign in to over SSH.</p>
+  <p class="muted">No hosts yet. Add the machines you sign in to over SSH, or open as a VNC or RDP desktop.</p>
 {:else if hosts}
+  {#each sections as sec (sec.key)}
+    {#if sec.title}
+      <div class="folder">
+        <h2>{sec.title}</h2>
+        {#if sec.folder}
+          <button class="button small" type="button" onclick={() => shareFolder(sec.folder)}>
+            {folderOf(sec.folder).shared ? 'Shared With Everyone' : folderOf(sec.folder).shared_with.length ? `Shared With ${folderOf(sec.folder).shared_with.length}` : 'Share Folder'}
+          </button>
+        {/if}
+      </div>
+    {/if}
   <ul class="list">
-    {#each hosts as h (h.id)}
+    {#each sec.hosts as h (h.id)}
       <li>
         <span class="stack">
           <b>{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
@@ -100,6 +154,7 @@
       </li>
     {/each}
   </ul>
+  {/each}
 {/if}
 
 {#if editing}
@@ -111,6 +166,9 @@
           <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
             <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
           </select></div>
+        <div class="field"><label for="h-folder">Folder (Optional)</label>
+          <input id="h-folder" list="h-folders" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
+          <datalist id="h-folders">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
         <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required></div>
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
@@ -138,12 +196,36 @@
   </Modal>
 {/if}
 
+{#if sharingFolder}
+  <Modal title={`Share ${sharingFolder.name}`} onClose={() => (sharingFolder = null)}>
+    {#snippet children(close)}
+      <p class="muted">Everyone you share this folder with can open every host in it, including ones you add later, with their own password.</p>
+      <fieldset class="share">
+        <legend>Share With</legend>
+        <label class="check"><input type="checkbox" bind:checked={sharingFolder.shared}> Everyone on this server</label>
+        {#if !sharingFolder.shared}
+          {#each people.filter((p) => p.id !== user.id) as p (p.id)}
+            <label class="check"><input type="checkbox" checked={sharingFolder.shared_with.includes(p.id)}
+              onchange={(e) => (sharingFolder.shared_with = e.currentTarget.checked ? [...sharingFolder.shared_with, p.id] : sharingFolder.shared_with.filter((x) => x !== p.id))}> {p.name}</label>
+          {/each}
+        {/if}
+      </fieldset>
+      <div class="end">
+        <button class="button" type="button" onclick={close}>Cancel</button>
+        <button class="button primary" disabled={busy} onclick={() => saveFolderShares(close)}>Save</button>
+      </div>
+    {/snippet}
+  </Modal>
+{/if}
+
 <style>
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
   h1 { margin: 0 0 4px; }
   .head p { margin: 0; }
   .notice { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-  .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .folder { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
+  .folder h2 { margin: 0; font-size: 15px; }
+  .list { margin: 0 0 6px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .list li:last-child { border-bottom: 0; }
   .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
