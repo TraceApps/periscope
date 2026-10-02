@@ -10071,6 +10071,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{computer} updated its agent (build {build})'**
   String evAgentUpdated(String computer, String build);
+
+  /// No description provided for @sessionSlowHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.'**
+  String get sessionSlowHint;
 }
 
 class _AppLocalizationsDelegate

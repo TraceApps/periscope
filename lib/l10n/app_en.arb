@@ -2532,5 +2532,6 @@
   "settingsVideoCodecH264": "H.264",
   "settingsVideoCodecAuto": "Automatic (H.265 where possible)",
   "evAgentUpdated": "{computer} updated its agent (build {build})",
-  "@evAgentUpdated": { "placeholders": { "computer": { "type": "String" }, "build": { "type": "String" } } }
+  "@evAgentUpdated": { "placeholders": { "computer": { "type": "String" }, "build": { "type": "String" } } },
+  "sessionSlowHint": "Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections."
 }

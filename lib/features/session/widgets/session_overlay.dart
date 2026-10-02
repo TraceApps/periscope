@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -87,6 +88,11 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
     with SingleTickerProviderStateMixin {
   bool _showTechnical = false;
 
+  /// Still connecting after a while: say why it might be slow.
+  bool _slow = false;
+  Timer? _slowTimer;
+  SessionStage? _timedStage;
+
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
@@ -105,6 +111,18 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
   }
 
   void _sync() {
+    // Each step of connecting gets its own while before the hint shows.
+    if (_timedStage != widget.stage) {
+      _timedStage = widget.stage;
+      _slowTimer?.cancel();
+      _slow = false;
+      if (widget.stage != SessionStage.live &&
+          widget.stage != SessionStage.ended) {
+        _slowTimer = Timer(const Duration(seconds: 8), () {
+          if (mounted) setState(() => _slow = true);
+        });
+      }
+    }
     final animate = widget.stage != SessionStage.ended;
     if (animate && !_pulse.isAnimating) {
       _pulse.repeat();
@@ -115,6 +133,7 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _pulse.dispose();
     super.dispose();
   }
@@ -359,6 +378,15 @@ class _SessionStateOverlayState extends State<SessionStateOverlay>
         ),
         const SizedBox(height: Tk.s4),
         Text(_stageLabel(l), style: t.bodyMedium, textAlign: TextAlign.center),
+        if (_slow && widget.stage != SessionStage.verifying)
+          Padding(
+            padding: const EdgeInsets.only(top: Tk.s3),
+            child: Text(
+              l.sessionSlowHint,
+              style: t.bodySmall?.copyWith(color: c.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
         const SizedBox(height: Tk.s5),
         TextButton(onPressed: widget.onClose, child: Text(l.commonCancel)),
       ],

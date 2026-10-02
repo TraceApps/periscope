@@ -6052,4 +6052,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String evAgentUpdated(String computer, String build) {
     return '$computer updated its agent (build $build)';
   }
+
+  @override
+  String get sessionSlowHint =>
+      'Taking longer than usual. The computer might be asleep or offline, or a network between you is blocking direct connections.';
 }
