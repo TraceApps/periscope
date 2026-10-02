@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **One search box on the Computers page** narrows the computers and the saved hosts together (words like `tag:` and `status:` still apply to computers).
 - **Settings in the web console is a few short tabs** (General, Sign-In, Notifications, Features, Connection) instead of one long stack, in plainer words; a tab has its own address (`/settings#sign-in`).
 - **Activity folds a run of the same event into one row** ("T signed in, 9 times", with the time span), unless it can be undone or has changes to show; Deploy's agent builds sit in even cards.
 - **The web console reads like the app:** Devices is now **Computers** and holds the saved hosts below the computers (the separate Hosts page is gone; the old address goes to Computers), Sessions is **Who's Connected** with a friendly empty state, the admin pages (People, Deploy, Activity, Settings) sit under an **Admin** heading in the sidebar, and the wording matches the app's (Add Computer, Saved Hosts). The Account page's note about turning on sync points at Settings > Account in the app.

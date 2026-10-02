@@ -6,7 +6,7 @@
   import Modal from '../lib/Modal.svelte';
   import Icon from '../lib/Icon.svelte';
 
-  let { user, onOpen } = $props();
+  let { user, onOpen, query = '' } = $props();
   let hosts = $state(null);
   let folders = $state([]);
   let sharingFolder = $state(null);
@@ -34,16 +34,25 @@
 
   // The hosts by folder: yours (named folders, then loose ones), then those
   // others shared with you, each under who shared it.
+  // The Computers page's search box narrows these too: plain words match
+  // name, address, user, folder and kind (a word like tag: only applies to computers).
+  const words = $derived(query.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')));
+  const visible = $derived(
+    (hosts ?? []).filter((h) => {
+      const hay = `${h.label} ${h.address} ${h.username ?? ''} ${h.group ?? ''} ${h.protocol}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    }),
+  );
   const sections = $derived.by(() => {
     const out = [];
-    const mine = (hosts ?? []).filter((h) => h.mine);
+    const mine = visible.filter((h) => h.mine);
     for (const name of [...new Set(mine.map((h) => h.group).filter(Boolean))].sort((a, b) => a.localeCompare(b))) {
       out.push({ key: `m:${name}`, title: name, folder: name, hosts: mine.filter((h) => h.group === name) });
     }
     const loose = mine.filter((h) => !h.group);
     if (loose.length) out.push({ key: 'm:', title: out.length ? 'No Folder' : '', folder: null, hosts: loose });
     const theirs = new Map();
-    for (const h of (hosts ?? []).filter((x) => !x.mine)) {
+    for (const h of visible.filter((x) => !x.mine)) {
       const k = `${h.owner}\u0000${h.group}`;
       if (!theirs.has(k)) theirs.set(k, { key: `t:${k}`, title: `${h.group || 'Shared'} (from ${h.owner})`, folder: null, hosts: [] });
       theirs.get(k).hosts.push(h);
@@ -126,6 +135,8 @@
   <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings, under Security.' : ' An admin can turn it on.'}</p>
 {:else if hosts && !hosts.length}
   <p class="empty-note muted">No saved hosts yet. Add a machine you sign in to over SSH, or open as a VNC or RDP desktop, and it's one click away here.</p>
+{:else if hosts && !visible.length}
+  <p class="empty-note muted">No saved hosts match.</p>
 {:else if hosts}
   {#each sections as sec (sec.key)}
     {#if sec.title}

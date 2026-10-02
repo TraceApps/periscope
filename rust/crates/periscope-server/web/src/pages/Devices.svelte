@@ -152,7 +152,7 @@
     <label class="search">
       <span class="visually-hidden">Search computers</span>
       <Icon name="search" size={18} />
-      <input type="search" placeholder="Search, or filter: tag:office os:windows"
+      <input type="search" placeholder="Search computers and hosts"
         title="Words match name, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around."
         bind:value={query}>
     </label>
@@ -284,7 +284,7 @@
 {/if}
 
 {#if gateway}
-  <Hosts {user} onOpen={onOpenHost} />
+  <Hosts {user} onOpen={onOpenHost} {query} />
 {/if}
 
 {#if bulk}
