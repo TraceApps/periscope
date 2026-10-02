@@ -684,6 +684,38 @@ void main() {
     expect(find.text('Laptop'), findsNothing);
   });
 
+  testWidgets('a saved host and its server computer offer each other', (
+    tester,
+  ) async {
+    Host? mine;
+    await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showHostActions(
+            context,
+            host: mine!,
+            status: Reachability.reachable,
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    final scope = AppScope.of(tester.element(find.text('Open')));
+    await tester.runAsync(() async {
+      await scope.hosts.load();
+      mine = await scope.hosts.add(
+        label: 'Desk',
+        address: '10.0.0.2',
+        protocol: Protocol.rdp,
+      );
+      await scope.server!.refresh();
+    });
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect Through Home Lab'), findsOneWidget);
+  });
+
   testWidgets('people: list, invite', (tester) async {
     final fake = await open(tester, const ManageServerScreen());
     await tester.tap(find.text('People'));

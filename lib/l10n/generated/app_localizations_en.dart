@@ -6584,4 +6584,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesHomeServerBody => 'Opens its files over a session with it';
+
+  @override
+  String get hostAlsoSaved => 'Also Saved on This Device';
+
+  @override
+  String hostViaServer(String server) {
+    return 'Connect Through $server';
+  }
+
+  @override
+  String hostViaServerBody(String name) {
+    return '$name is on, and reachable from anywhere';
+  }
 }

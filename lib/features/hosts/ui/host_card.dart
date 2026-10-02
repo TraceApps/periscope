@@ -28,6 +28,8 @@ enum HostAction {
   moveToGroup,
   addToHome,
   computerPage,
+  openRelated,
+  viaServer,
   delete,
 }
 

@@ -25,6 +25,8 @@ class ServerDevice {
     this.viewer,
     this.temporary = false,
     this.canWake = false,
+    this.lan = const <String>[],
+    this.macs = const <String>[],
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -38,6 +40,8 @@ class ServerDevice {
     about: (j['about'] as Map?)?.cast<String, Object?>() ?? const {},
     temporary: j['temporary'] == true,
     canWake: j['can_wake'] == true,
+    lan: <String>[...?(j['lan'] as List?)?.whereType<String>()],
+    macs: <String>[...?(j['macs'] as List?)?.whereType<String>()],
   );
 
   final int id;
@@ -60,6 +64,10 @@ class ServerDevice {
 
   /// Offline, and the server knows an address to wake it by.
   final bool canWake;
+
+  /// Its wired and Wi-Fi addresses and MACs, as its agent last said.
+  final List<String> lan;
+  final List<String> macs;
 }
 
 /// A help link: for someone to run, to be helped (see

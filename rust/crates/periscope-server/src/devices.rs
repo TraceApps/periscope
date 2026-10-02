@@ -453,6 +453,10 @@ struct Listed {
     /// It's off, but has told this server a wired or Wi-Fi network address
     /// to wake it by (see [wake]).
     can_wake: bool,
+    /// Its wired and Wi-Fi addresses and MACs (as its agent last said), so an
+    /// app can tell which of its own saved hosts is the same machine.
+    lan: Vec<String>,
+    macs: Vec<String>,
 }
 
 /// Who may reach device `d`, in SQL: an admin, its owner, or someone
@@ -509,6 +513,8 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
                 can_wake: live.is_none() && networks(&r.get::<_, String>(13)?).iter().any(|n| n.mac.is_some()),
+                lan: networks(&r.get::<_, String>(13)?).iter().filter_map(|n| n.v4.map(|a| a.to_string())).collect(),
+                macs: networks(&r.get::<_, String>(13)?).iter().filter_map(|n| n.mac.clone()).collect(),
                 watch: r.get(14)?,
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),

@@ -10935,6 +10935,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Opens its files over a session with it'**
   String get filesHomeServerBody;
+
+  /// No description provided for @hostAlsoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Also Saved on This Device'**
+  String get hostAlsoSaved;
+
+  /// No description provided for @hostViaServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Through {server}'**
+  String hostViaServer(String server);
+
+  /// No description provided for @hostViaServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is on, and reachable from anywhere'**
+  String hostViaServerBody(String name);
 }
 
 class _AppLocalizationsDelegate

@@ -2710,5 +2710,10 @@
   "connectedNowAll": "See Everyone",
   "filesHomeServer": "On {server}",
   "@filesHomeServer": {"placeholders": {"server": {"type": "String"}}},
-  "filesHomeServerBody": "Opens its files over a session with it"
+  "filesHomeServerBody": "Opens its files over a session with it",
+  "hostAlsoSaved": "Also Saved on This Device",
+  "hostViaServer": "Connect Through {server}",
+  "@hostViaServer": {"placeholders": {"server": {"type": "String"}}},
+  "hostViaServerBody": "{name} is on, and reachable from anywhere",
+  "@hostViaServerBody": {"placeholders": {"name": {"type": "String"}}}
 }

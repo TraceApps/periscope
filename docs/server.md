@@ -481,6 +481,12 @@ A **Home** or **Remote** pill beside the address, and on the server's heading
 in the host list, says which is in use. Leave Home blank to always use Remote.
 Your sign-in and synced connections stay the same across both.
 
+A saved host that is the same machine as one of the server's computers (the
+same address or MAC, or the same name) offers it as another way in: **Connect
+Through** the server in the host's sheet while that computer is on, and **Also
+Saved on This Device** in the computer's sheet. An offline computer the server
+can wake offers **Wake** there too, and every computer has a **Computer Page**.
+
 ### Managing the server from the app
 
 (**Open Web Console** next to it opens the same server in your browser.)

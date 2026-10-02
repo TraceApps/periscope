@@ -8,6 +8,7 @@ import '../../server/help_someone.dart';
 import '../../server/manage/computer_screen.dart';
 import '../../server/manage/share_folder.dart';
 import '../../server/server_addresses.dart';
+import '../../server/same_computer.dart';
 import '../../server/server_banner.dart';
 import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
@@ -801,6 +802,40 @@ class _HostsScreenState extends State<HostsScreen> {
         }
       case HostAction.wake:
         await (host.fromServer ? _wakeServer(host) : _wake(host));
+      case HostAction.openRelated:
+        final device = scope.server?.deviceFor(host);
+        if (device == null) return;
+        final local = localHostsFor(device, scope.hosts.hosts);
+        if (local.isEmpty) return;
+        final pick = local.length == 1
+            ? local.first
+            : await showDialog<Host>(
+                context: context,
+                builder: (ctx) => SimpleDialog(
+                  title: Text(context.l10n.hostAlsoSaved),
+                  children: <Widget>[
+                    for (final h in local)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.of(ctx).pop(h),
+                        child: Text('${h.label} (${h.protocol.label})'),
+                      ),
+                  ],
+                ),
+              );
+        if (pick != null && mounted) await _connect(pick);
+      case HostAction.viaServer:
+        final server = scope.server;
+        final device = server == null
+            ? null
+            : serverComputerFor(host, server.devices);
+        final through = device == null
+            ? null
+            : server!.hosts
+                  .where(
+                    (h) => h.id == '${PeriscopeServer.hostPrefix}${device.id}',
+                  )
+                  .firstOrNull;
+        if (through != null) await _connect(through);
       case HostAction.computerPage:
         final id = int.tryParse(
           host.id.substring(PeriscopeServer.hostPrefix.length),

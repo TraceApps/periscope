@@ -4,6 +4,7 @@ import '../../../core/theme/theme.dart';
 import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
+import '../../server/same_computer.dart';
 import '../model/host.dart';
 import 'host_card.dart';
 import 'os_badge.dart';
@@ -44,6 +45,18 @@ class _HostActions extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
     void pick(HostAction a) => Navigator.of(context).pop(a);
+    // The same machine saved here and on the server: each offers the other.
+    final scope = AppScope.of(context);
+    final device = host.fromServer ? scope.server?.deviceFor(host) : null;
+    final related = device == null
+        ? const <Host>[]
+        : localHostsFor(device, scope.hosts.hosts);
+    final viaServer = !host.fromServer && (scope.server?.signedIn ?? false)
+        ? scope.server!.devices
+              .where((d) => d.online)
+              .where((d) => sameComputer(host, d))
+              .firstOrNull
+        : null;
     // A server's computer is woken by the server, from here as on its page.
     final serverWake =
         host.fromServer &&
@@ -199,6 +212,28 @@ class _HostActions extends StatelessWidget {
             ),
             const SizedBox(height: Tk.s3),
             const Divider(),
+            if (related.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.link_rounded),
+                title: Text(l.hostAlsoSaved),
+                subtitle: Text(
+                  related
+                      .map((h) => '${h.label} (${h.protocol.label})')
+                      .join(', '),
+                ),
+                onTap: () => pick(HostAction.openRelated),
+                visualDensity: VisualDensity.compact,
+              ),
+            if (viaServer != null)
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(
+                  l.hostViaServer(AppScope.of(context).server?.title ?? ''),
+                ),
+                subtitle: Text(l.hostViaServerBody(viaServer.name)),
+                onTap: () => pick(HostAction.viaServer),
+                visualDensity: VisualDensity.compact,
+              ),
             if (host.fromServer)
               row(
                 HostAction.computerPage,
