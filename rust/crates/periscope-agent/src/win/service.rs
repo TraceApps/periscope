@@ -166,6 +166,15 @@ pub fn start_detached(exe: &std::path::Path, args: Vec<std::ffi::OsString>, afte
     cmd.spawn()
 }
 
+/// Lets go of this process's console, so a window an updating copy opened
+/// for it (an older one starts the new build with a visible console) closes.
+pub fn leave_console() {
+    // SAFETY: detaches from the console; nothing else holds it open here.
+    unsafe {
+        let _ = windows::Win32::System::Console::FreeConsole();
+    }
+}
+
 /// Whether an agent is already serving.
 fn already_running() -> bool {
     match single_instance() {

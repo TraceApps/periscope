@@ -260,6 +260,7 @@ fn main() -> Result<()> {
                 let installed = win::paths::is_installed_copy();
                 if installed {
                     service::log_to_file();
+                    service::leave_console();
                 }
                 let mut instance = service::single_instance();
                 // Just put in place by an update (an older copy starts it and
