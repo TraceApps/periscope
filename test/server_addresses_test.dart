@@ -10,6 +10,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/server/server_addresses.dart';
+import 'package:periscope/features/server/server_banner.dart';
 import 'package:periscope/features/vault/vault.dart';
 import 'package:periscope/l10n/l10n.dart';
 
@@ -20,10 +21,12 @@ void main() {
   late SettingsStore settings;
   late PeriscopeServer server;
   var homeUp = true;
+  var unauthorized = false;
   final asked = <String>[];
 
   setUp(() async {
     homeUp = true;
+    unauthorized = false;
     asked.clear();
     FlutterSecureStorage.setMockInitialValues(<String, String>{
       'app.server.token': 'tok',
@@ -46,6 +49,9 @@ void main() {
         }
         if (r.url.path == '/api/setup') {
           return http.Response(jsonEncode({'needed': false}), 200);
+        }
+        if (unauthorized && r.url.path == '/api/devices') {
+          return http.Response(jsonEncode({'error': 'Sign in first.'}), 401);
         }
         if (r.url.path == '/api/devices') {
           return http.Response(jsonEncode({'devices': []}), 200);
@@ -169,5 +175,31 @@ void main() {
     await tester.runAsync(() => server.resolveAddress(force: true));
     await tester.pump();
     expect(find.text('Remote'), findsOneWidget);
+  });
+
+  testWidgets('the host list says so only when the server is a problem', (
+    tester,
+  ) async {
+    Future<void> show() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: Scaffold(body: ServerStatusBanner(server)),
+        ),
+      );
+    }
+
+    await tester.runAsync(server.refresh);
+    await show();
+    expect(find.text('Sign In Again'), findsNothing);
+
+    unauthorized = true;
+    await tester.runAsync(server.refresh);
+    await tester.pump();
+    expect(server.needsSignIn, isTrue);
+    expect(find.text('Sign In Again'), findsOneWidget);
+    expect(find.textContaining('signed this device out'), findsOneWidget);
   });
 }

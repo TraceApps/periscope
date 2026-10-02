@@ -144,97 +144,6 @@ class BackupSettings extends StatelessWidget {
               ),
           ],
         ),
-        if (AppScope.of(context).server case final server? when server.signedIn)
-          SettingsGroup(
-            title: l.syncTitle,
-            footer: l.syncFooter,
-            children: <Widget>[
-              SettingsLink(
-                icon: Icons.cloud_upload_outlined,
-                title: l.syncBackUp,
-                subtitle: l.syncBackUpBody,
-                onTap: () => _serverBackUp(context, server),
-              ),
-              if (AppScope.of(context).sync case final sync?)
-                ListenableBuilder(
-                  listenable: sync,
-                  builder: (context, _) => sync.conflicts.isEmpty
-                      ? const SizedBox.shrink()
-                      : SettingsLink(
-                          icon: Icons.merge_type_rounded,
-                          title: l.syncConflicts(sync.conflicts.length),
-                          subtitle: l.syncConflictsBody,
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => _ConflictsDialog(sync),
-                          ),
-                        ),
-                ),
-              if (AppScope.of(context).sync case final sync?)
-                ListenableBuilder(
-                  listenable: Listenable.merge(<Listenable>[
-                    sync,
-                    AppScope.of(context).settings,
-                  ]),
-                  builder: (context, _) => SettingsSwitch(
-                    icon: Icons.sync_rounded,
-                    title: l.syncAuto,
-                    subtitle: sync.busy
-                        ? l.syncStatusBusy
-                        : sync.error != null
-                        ? l.syncStatusFailed(sync.error!)
-                        : sync.lastSynced != null
-                        ? l.syncStatusAt(
-                            DateFormat.jm().format(sync.lastSynced!),
-                          )
-                        : l.syncAutoBody,
-                    value: AppScope.of(context).settings.syncAuto,
-                    onChanged: (on) => unawaited(_serverAuto(context, on)),
-                  ),
-                ),
-              if (AppScope.of(context).sync case final sync?)
-                ListenableBuilder(
-                  listenable: AppScope.of(context).settings,
-                  builder: (context, _) => SettingsSwitch(
-                    icon: Icons.tune_rounded,
-                    title: l.syncAppSettings,
-                    subtitle: l.syncAppSettingsBody,
-                    value: AppScope.of(context).settings.syncAppSettings,
-                    onChanged: (on) async {
-                      await AppScope.of(context).settings
-                          .setSyncAppSettings(on);
-                      if (on) unawaited(sync.syncNow());
-                    },
-                  ),
-                ),
-              if (AppScope.of(context).sync case final sync?)
-                ListenableBuilder(
-                  listenable: AppScope.of(context).settings,
-                  builder: (context, _) => SettingsSwitch(
-                    icon: Icons.language_rounded,
-                    title: l.syncWeb,
-                    subtitle: l.syncWebBody,
-                    value: AppScope.of(context).settings.syncWeb,
-                    onChanged: (on) async {
-                      await AppScope.of(context).settings.setSyncWeb(on);
-                      if (on) unawaited(sync.syncNow());
-                    },
-                  ),
-                ),
-              SettingsLink(
-                icon: Icons.cloud_download_outlined,
-                title: l.syncRestore,
-                subtitle: l.syncRestoreBody,
-                onTap: () => _serverRestore(context, server),
-              ),
-              SettingsLink(
-                icon: Icons.cloud_off_outlined,
-                title: l.syncDelete,
-                subtitle: l.syncDeleteBody,
-                onTap: () => _serverDelete(context, server),
-              ),
-            ],
-          ),
         SettingsGroup(
           footer: l.backupFooter,
           children: <Widget>[
@@ -251,6 +160,98 @@ class BackupSettings extends StatelessWidget {
               onTap: () => _restore(context),
             ),
           ],
+        ),
+      ],
+    );
+  }
+
+  /// "Sync": keeping connections on the server and in step between devices
+  /// (shown in Settings > Account).
+  SettingsGroup serverSyncGroup(BuildContext context, PeriscopeServer server) {
+    final l = context.l10n;
+    final scope = AppScope.of(context);
+    final sync = scope.sync;
+    return SettingsGroup(
+      title: l.syncTitle,
+      footer: l.syncFooter,
+      children: <Widget>[
+        if (sync != null)
+          ListenableBuilder(
+            listenable: Listenable.merge(<Listenable>[sync, scope.settings]),
+            builder: (context, _) => SettingsSwitch(
+              icon: Icons.sync_rounded,
+              title: l.syncAuto,
+              subtitle: sync.busy
+                  ? l.syncStatusBusy
+                  : sync.error != null
+                  ? l.syncStatusFailed(sync.error!)
+                  : sync.lastSynced != null
+                  ? l.syncStatusAt(DateFormat.jm().format(sync.lastSynced!))
+                  : l.syncAutoBody,
+              value: scope.settings.syncAuto,
+              onChanged: (on) => unawaited(_serverAuto(context, on)),
+            ),
+          ),
+        if (sync != null)
+          ListenableBuilder(
+            listenable: scope.settings,
+            builder: (context, _) => SettingsSwitch(
+              icon: Icons.tune_rounded,
+              title: l.syncAppSettings,
+              subtitle: l.syncAppSettingsBody,
+              value: scope.settings.syncAppSettings,
+              onChanged: (on) async {
+                await scope.settings.setSyncAppSettings(on);
+                if (on) unawaited(sync.syncNow());
+              },
+            ),
+          ),
+        if (sync != null)
+          ListenableBuilder(
+            listenable: scope.settings,
+            builder: (context, _) => SettingsSwitch(
+              icon: Icons.language_rounded,
+              title: l.syncWeb,
+              subtitle: l.syncWebBody,
+              value: scope.settings.syncWeb,
+              onChanged: (on) async {
+                await scope.settings.setSyncWeb(on);
+                if (on) unawaited(sync.syncNow());
+              },
+            ),
+          ),
+        if (sync != null)
+          ListenableBuilder(
+            listenable: sync,
+            builder: (context, _) => sync.conflicts.isEmpty
+                ? const SizedBox.shrink()
+                : SettingsLink(
+                    icon: Icons.merge_type_rounded,
+                    title: l.syncConflicts(sync.conflicts.length),
+                    subtitle: l.syncConflictsBody,
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _ConflictsDialog(sync),
+                    ),
+                  ),
+          ),
+        SettingsLink(
+          icon: Icons.cloud_upload_outlined,
+          title: l.syncBackUp,
+          subtitle: l.syncBackUpBody,
+          onTap: () => _serverBackUp(context, server),
+        ),
+        SettingsLink(
+          icon: Icons.cloud_download_outlined,
+          title: l.syncRestore,
+          subtitle: l.syncRestoreBody,
+          onTap: () => _serverRestore(context, server),
+        ),
+        SettingsLink(
+          icon: Icons.cloud_off_outlined,
+          title: l.syncDelete,
+          subtitle: l.syncDeleteBody,
+          onTap: () => _serverDelete(context, server),
         ),
       ],
     );

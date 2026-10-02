@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/tokens.dart';
+import '../../core/widgets/adaptive.dart';
 import '../../core/widgets/password_field.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
@@ -89,74 +90,95 @@ class _SignedIn extends StatelessWidget {
     final devices = server.devices;
     final online = devices.where((d) => d.online).length;
     final error = server.error;
-    return SettingsGroup(
-      footer: l.serverSignedInFooter,
+    // Its groups side by side on a wide window, as every settings page.
+    return BalancedColumns(
+      minColumnWidth: pageColumnWidth,
+      runSpacing: 0,
       children: <Widget>[
-        if (server.needsSignIn)
-          SettingsRow(
-            icon: Icons.lock_clock_outlined,
-            iconColor: Theme.of(context).colorScheme.error,
-            title: l.serverSignedOutTitle,
-            subtitle: l.serverSignedOutBody(server.url ?? ''),
-            trailing: FilledButton(
-              onPressed: () => unawaited(showServerSignIn(context, server)),
-              child: Text(l.serverSignInAgain),
+        SettingsGroup(
+          children: <Widget>[
+            if (server.needsSignIn)
+              SettingsRow(
+                icon: Icons.lock_clock_outlined,
+                iconColor: Theme.of(context).colorScheme.error,
+                title: l.serverSignedOutTitle,
+                subtitle: l.serverSignedOutBody(server.url ?? ''),
+                trailing: FilledButton(
+                  onPressed: () => unawaited(showServerSignIn(context, server)),
+                  child: Text(l.serverSignInAgain),
+                ),
+              ),
+            SettingsRow(
+              icon: Icons.account_circle_outlined,
+              title: server.accountName ?? server.username ?? '',
+              subtitle: l.serverAccountOn(server.username ?? '', server.title),
             ),
-          ),
-        SettingsRow(
-          icon: Icons.account_circle_outlined,
-          title: server.accountName ?? server.username ?? '',
-          subtitle: l.serverAccountOn(server.username ?? '', server.title),
-        ),
-        SettingsRow(
-          icon: error != null
-              ? Icons.error_outline
-              : Icons.desktop_windows_outlined,
-          iconColor: error != null ? Theme.of(context).colorScheme.error : null,
-          title: !server.loaded
-              ? l.serverLoading
-              : l.serverComputers(devices.length, online),
-          subtitle: error ?? l.serverComputersBody,
-          trailing: IconButton(
-            tooltip: l.serverRefresh,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            onPressed: () => unawaited(server.refresh()),
-          ),
-        ),
-        SettingsLink(
-          icon: Icons.language_rounded,
-          title: l.serverAddressesTitle,
-          subtitle: server.url,
-          badge: ServerAddressPill(server),
-          onTap: () => unawaited(showServerAddresses(context, server)),
-        ),
-        SettingsLink(
-          icon: Icons.tune_rounded,
-          title: l.manageTitle,
-          subtitle: l.manageSummary(server.title),
-          onTap: () => unawaited(ManageServerScreen.open(context)),
-        ),
-        SettingsLink(
-          icon: Icons.support_agent_rounded,
-          title: l.serverHelpSomeone,
-          subtitle: l.serverHelpSomeoneBody,
-          onTap: () => unawaited(showHelpSomeone(context, server)),
-        ),
-        SettingsLink(
-          icon: Icons.admin_panel_settings_outlined,
-          title: l.serverOpenInBrowser,
-          subtitle: l.serverOpenInBrowserBody,
-          onTap: () => unawaited(
-            launchUrl(
-              Uri.parse(server.url!),
-              mode: LaunchMode.externalApplication,
+            SettingsLink(
+              icon: Icons.language_rounded,
+              title: l.serverAddressesTitle,
+              subtitle: server.url,
+              badge: ServerAddressPill(server),
+              onTap: () => unawaited(showServerAddresses(context, server)),
             ),
-          ),
+            SettingsRow(
+              icon: error != null && !server.needsSignIn
+                  ? Icons.error_outline
+                  : Icons.desktop_windows_outlined,
+              iconColor: error != null && !server.needsSignIn
+                  ? Theme.of(context).colorScheme.error
+                  : null,
+              title: !server.loaded
+                  ? l.serverLoading
+                  : l.serverComputers(devices.length, online),
+              subtitle: error != null && !server.needsSignIn
+                  ? error
+                  : l.serverComputersBody,
+              trailing: IconButton(
+                tooltip: l.serverRefresh,
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                onPressed: () => unawaited(server.refresh()),
+              ),
+            ),
+          ],
         ),
-        SettingsLink(
-          icon: Icons.logout_rounded,
-          title: l.serverSignOut,
-          onTap: () => unawaited(_signOut(context)),
+        const BackupSettings().serverSyncGroup(context, server),
+        SettingsGroup(
+          title: l.serverGroup,
+          footer: l.serverSignedInFooter,
+          children: <Widget>[
+            SettingsLink(
+              icon: Icons.tune_rounded,
+              title: l.manageTitle,
+              subtitle: l.manageSummary(server.title),
+              onTap: () => unawaited(ManageServerScreen.open(context)),
+            ),
+            SettingsLink(
+              icon: Icons.support_agent_rounded,
+              title: l.serverHelpSomeone,
+              subtitle: l.serverHelpSomeoneBody,
+              onTap: () => unawaited(showHelpSomeone(context, server)),
+            ),
+            SettingsLink(
+              icon: Icons.admin_panel_settings_outlined,
+              title: l.serverOpenInBrowser,
+              subtitle: l.serverOpenInBrowserBody,
+              onTap: () => unawaited(
+                launchUrl(
+                  Uri.parse(server.url!),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          children: <Widget>[
+            SettingsLink(
+              icon: Icons.logout_rounded,
+              title: l.serverSignOut,
+              onTap: () => unawaited(_signOut(context)),
+            ),
+          ],
         ),
       ],
     );

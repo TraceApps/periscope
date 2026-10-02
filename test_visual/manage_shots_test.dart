@@ -421,7 +421,7 @@ void main() {
     Future<void> Function(WidgetTester)? then,
     bool addresses = false,
   }) async {
-    tester.view.physicalSize = Size(1080, name == "computer" ? 3400 : 2340);
+    tester.view.physicalSize = Size(1080, name == "computer" ? 3400 : (name == "serverset" ? 3600 : 2340));
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     final fake = _Fake();

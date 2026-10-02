@@ -2,13 +2,18 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- **Signed out of the server is no longer a dead end in the app:** when the server says this device's session is over, Settings > Periscope Server shows "Signed Out" with the address that said so and a **Sign In Again** button, and the Manage Server screens offer the same instead of only Try Again. Your hosts and settings stay.
-
 ### Added
 
 - **A home and a remote address for the server** (app: Settings > Periscope Server > Server Addresses): set the address you use at home and the one you use everywhere else, change either whenever you like, and the app uses Home when the server answers there and Remote when it doesn't, switching by itself as you come and go. A Home or Remote pill says which is in use, in Settings and on the server's heading in the host list. With one address, nothing changes.
+
+### Changed
+
+- **Everything about your account and the server is under one card at the top of Settings** (app): it shows who is signed in, the server, the Home or Remote address in use and how syncing is going, and opens Settings > Account, where sign-in, addresses, sync (moved here from Backup and Import), Manage Server, Help Someone and Open Web Console now live. Backup and Import keeps files and imports only.
+- **The host list says so when the server is a problem** (signed out, or can't be reached), with a button to sign in again or try again; nothing shows when it's fine.
+
+### Fixed
+
+- **Signed out of the server is no longer a dead end in the app:** when the server says this device's session is over, Settings > Periscope Server shows "Signed Out" with the address that said so and a **Sign In Again** button, and the Manage Server screens offer the same instead of only Try Again. Your hosts and settings stay.
 
 ## [1.0.0-dev08] - 2026-10-02
 

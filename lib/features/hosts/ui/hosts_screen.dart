@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../server/help_someone.dart';
 import '../../server/manage/share_folder.dart';
 import '../../server/server_addresses.dart';
+import '../../server/server_banner.dart';
 import '../../server/periscope_server.dart';
 import '../../files/files_host.dart';
 import '../os_detection.dart';
@@ -992,7 +993,15 @@ class _HostsScreenState extends State<HostsScreen> {
                                 Tk.s3,
                               ),
                               sliver: SliverToBoxAdapter(
-                                child: _filterBar(context, all),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    if (server != null)
+                                      ServerStatusBanner(server),
+                                    _filterBar(context, all),
+                                  ],
+                                ),
                               ),
                             ),
                             if (QuickTarget.parse(_search.text) != null)

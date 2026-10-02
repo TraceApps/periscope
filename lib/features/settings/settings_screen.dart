@@ -1,4 +1,5 @@
 import '../files/downloads.dart';
+import '../server/account_card.dart';
 import '../server/server_settings.dart';
 import 'remote_access_settings.dart';
 
@@ -63,7 +64,8 @@ enum _Section {
   ];
 
   /// Starts a new group in the list.
-  bool get startsGroup => this == desktop || this == server || this == security;
+  bool get startsGroup =>
+      this == desktop || this == thisComputer || this == security;
 
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
@@ -281,6 +283,14 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.appearance, l.settingsTheme),
     _Entry(_Section.server, l.serverSignIn, l.serverNotSignedInBody),
     _Entry(_Section.server, l.serverOpenInBrowser, l.serverOpenInBrowserBody),
+    _Entry(_Section.server, l.serverAddressesTitle, l.serverAddressHelp),
+    _Entry(_Section.server, l.syncAuto, l.syncAutoBody),
+    _Entry(_Section.server, l.syncAppSettings, l.syncAppSettingsBody),
+    _Entry(_Section.server, l.syncWeb, l.syncWebBody),
+    _Entry(_Section.server, l.syncBackUp, l.syncBackUpBody),
+    _Entry(_Section.server, l.syncRestore, l.syncRestoreBody),
+    _Entry(_Section.server, l.manageTitle),
+    _Entry(_Section.server, l.serverHelpSomeone, l.serverHelpSomeoneBody),
     _Entry(_Section.appearance, l.settingsPureBlack, l.settingsPureBlackBody),
     _Entry(_Section.appearance, l.settingsAccent, l.settingsAccentFooter),
     _Entry(_Section.appearance, l.settingsTextSize),
@@ -523,6 +533,14 @@ class _SectionListState extends State<_SectionList> {
             ],
           ),
         ),
+        if (!searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, 0),
+            child: AccountCard(
+              selected: selected == _Section.server,
+              onTap: () => widget.onOpen(_Section.server),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Tk.s1, 0, Tk.s1, Tk.s3),
           child: TextField(
@@ -563,7 +581,9 @@ class _SectionListState extends State<_SectionList> {
           for (final sec in sections)
             _Result(section: sec, onTap: () => widget.onOpen(sec)),
         ] else
-          for (final s in _Section.shown) ...<Widget>[
+          for (final s in _Section.shown.where(
+            (s) => s != _Section.server,
+          )) ...<Widget>[
             if (s.startsGroup)
               Padding(
                 padding: const EdgeInsets.symmetric(

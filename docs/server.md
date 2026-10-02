@@ -352,8 +352,8 @@ delete files (up to 200 MB each, 1 GB in all). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
-**The app's hosts in the web console:** in the app, **Settings > Backup and
-Restore > On the Server > Show My Hosts in the Web Console** keeps your SSH, VNC
+**The app's hosts in the web console:** in the app, **Settings > Account >
+Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
 server sees where each host is and its user name, never passwords or keys, so this
@@ -461,7 +461,7 @@ address, and whether it's on.
 
 ## Signing in from the app
 
-**Settings > Periscope Server > Sign In** in the Periscope app, with the
+**Settings > Account > Sign In** in the Periscope app, with the
 server's address, your username and password (and your two-step code, if
 it's on). The server's computers then appear in the host list in a
 section of their own, named after the server. If the server has single
@@ -470,7 +470,7 @@ appears when the server can send email.
 
 ### Home and remote addresses
 
-**Settings > Periscope Server > Server Addresses** holds two addresses for
+**Settings > Account > Server Addresses** holds two addresses for
 the same server: **Home** (on your home network, for example
 `http://192.168.1.10:8080`) and **Remote** (from anywhere, for example
 `https://periscope.example.com`). Change either whenever you like. With both
@@ -485,7 +485,7 @@ Your sign-in and synced connections stay the same across both.
 
 (**Open Web Console** next to it opens the same server in your browser.)
 
-Once signed in, **Settings > Periscope Server > Manage Server** is the
+Once signed in, **Settings > Account > Manage Server** is the
 server's web console in the app (Android, Linux and Windows), with what your
 role can do on the web:
 

@@ -6865,19 +6865,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsServer.
   ///
   /// In en, this message translates to:
-  /// **'Periscope Server'**
+  /// **'Account'**
   String get settingsServer;
 
   /// No description provided for @settingsServerSummary.
   ///
   /// In en, this message translates to:
-  /// **'Reach your computers from anywhere'**
+  /// **'Sign in, sync and your server'**
   String get settingsServerSummary;
 
   /// No description provided for @settingsKeywordsServer.
   ///
   /// In en, this message translates to:
-  /// **'server account sign in log in login remote anywhere relay self-hosted computers devices internet'**
+  /// **'server account sign in log in login sync backup restore address home remote anywhere relay self-hosted computers devices internet'**
   String get settingsKeywordsServer;
 
   /// No description provided for @serverAnswered.
@@ -6937,7 +6937,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverNotSignedInBody.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to your Periscope Server to see its computers here and connect to them from anywhere.'**
+  /// **'Sign in to your Periscope Server to see its computers here, connect from anywhere and keep your hosts and settings in step on every device.'**
   String get serverNotSignedInBody;
 
   /// No description provided for @serverSignIn.
@@ -10243,7 +10243,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncTitle.
   ///
   /// In en, this message translates to:
-  /// **'On the Server'**
+  /// **'Sync'**
   String get syncTitle;
 
   /// No description provided for @syncFooter.
@@ -10839,6 +10839,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign In Again'**
   String get serverSignInAgain;
+
+  /// No description provided for @serverGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverGroup;
+
+  /// No description provided for @accountCardSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In to a Server'**
+  String get accountCardSignIn;
+
+  /// No description provided for @accountCardSignInBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your computers, hosts and settings, on every device'**
+  String get accountCardSignInBody;
+
+  /// No description provided for @accountStatusSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Tap to sign in again'**
+  String get accountStatusSignedOut;
+
+  /// No description provided for @accountStatusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the server'**
+  String get accountStatusOffline;
+
+  /// No description provided for @accountStatusSyncOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is off'**
+  String get accountStatusSyncOff;
+
+  /// No description provided for @accountStatusSyncOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is on'**
+  String get accountStatusSyncOn;
+
+  /// No description provided for @accountStatusSyncProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync problem'**
+  String get accountStatusSyncProblem;
+
+  /// No description provided for @serverBannerSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} has signed this device out.'**
+  String serverBannerSignedOut(String server);
+
+  /// No description provided for @serverBannerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach {server}.'**
+  String serverBannerOffline(String server);
 }
 
 class _AppLocalizationsDelegate

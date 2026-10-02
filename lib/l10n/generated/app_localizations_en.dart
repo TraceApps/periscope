@@ -4072,14 +4072,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Leaving the app during a session shrinks it into a small window that stays on screen, to watch while you do something else.';
 
   @override
-  String get settingsServer => 'Periscope Server';
+  String get settingsServer => 'Account';
 
   @override
-  String get settingsServerSummary => 'Reach your computers from anywhere';
+  String get settingsServerSummary => 'Sign in, sync and your server';
 
   @override
   String get settingsKeywordsServer =>
-      'server account sign in log in login remote anywhere relay self-hosted computers devices internet';
+      'server account sign in log in login sync backup restore address home remote anywhere relay self-hosted computers devices internet';
 
   @override
   String serverAnswered(int code) {
@@ -4119,7 +4119,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverNotSignedInBody =>
-      'Sign in to your Periscope Server to see its computers here and connect to them from anywhere.';
+      'Sign in to your Periscope Server to see its computers here, connect from anywhere and keep your hosts and settings in step on every device.';
 
   @override
   String get serverSignIn => 'Sign In';
@@ -6156,7 +6156,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get syncTitle => 'On the Server';
+  String get syncTitle => 'Sync';
 
   @override
   String get syncFooter =>
@@ -6525,4 +6525,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverSignInAgain => 'Sign In Again';
+
+  @override
+  String get serverGroup => 'Server';
+
+  @override
+  String get accountCardSignIn => 'Sign In to a Server';
+
+  @override
+  String get accountCardSignInBody =>
+      'Your computers, hosts and settings, on every device';
+
+  @override
+  String get accountStatusSignedOut => 'Signed out. Tap to sign in again';
+
+  @override
+  String get accountStatusOffline => 'Can\'t reach the server';
+
+  @override
+  String get accountStatusSyncOff => 'Sync is off';
+
+  @override
+  String get accountStatusSyncOn => 'Sync is on';
+
+  @override
+  String get accountStatusSyncProblem => 'Sync problem';
+
+  @override
+  String serverBannerSignedOut(String server) {
+    return '$server has signed this device out.';
+  }
+
+  @override
+  String serverBannerOffline(String server) {
+    return 'Can\'t reach $server.';
+  }
 }
