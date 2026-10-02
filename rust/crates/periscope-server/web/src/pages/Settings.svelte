@@ -17,6 +17,27 @@
   let pictures = $state(true);
   let terminal = $state(false);
 
+  // The page is a few short tabs rather than one long stack; the choice is
+  // in the address, so a link or a reload comes back to it.
+  const tabs = [
+    { key: 'general', label: 'General' },
+    { key: 'sign-in', label: 'Sign-In' },
+    { key: 'notifications', label: 'Notifications' },
+    { key: 'features', label: 'Features' },
+    { key: 'connection', label: 'Connection' },
+  ];
+  const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
+  let tab = $state(fromHash());
+  $effect(() => {
+    const changed = () => (tab = fromHash());
+    addEventListener('hashchange', changed);
+    return () => removeEventListener('hashchange', changed);
+  });
+  function choose(key) {
+    tab = key;
+    history.replaceState(null, '', key === 'general' ? location.pathname : `#${key}`);
+  }
+
   $effect(() => {
     api('GET', '/settings')
       .then((s) => {
@@ -95,13 +116,20 @@
 
 <div class="head">
   <h1>Settings</h1>
-  <p class="muted">This server's name, and how it's set up.</p>
+  <p class="muted">This server's name, who can sign in and how, and what it can do.</p>
+</div>
+
+<div class="tabs" role="tablist" aria-label="Settings">
+  {#each tabs as t (t.key)}
+    <button type="button" role="tab" class="tab" class:on={tab === t.key} aria-selected={tab === t.key} onclick={() => choose(t.key)}>{t.label}</button>
+  {/each}
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if info}
   <div class="cards">
+    {#if tab === 'general'}
     <form class="card" onsubmit={save}>
       <h2>Name</h2>
       <p class="muted">Shown when people sign in, on invites and install pages, and in the Periscope app.</p>
@@ -116,8 +144,19 @@
       </div>
     </form>
 
+    <section class="card" aria-labelledby="about">
+      <h2 id="about">About</h2>
+      <dl>
+        <dt>Version</dt><dd>{info.version}</dd>
+        <dt>People</dt><dd>{info.people}</dd>
+        <dt>Computers</dt><dd>{info.devices}</dd>
+        <dt>Data</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
+        <dt>Agent Builds</dt><dd><span class="mono">{info.agents_folder}</span></dd>
+      </dl>
+    </section>
+    {:else if tab === 'sign-in'}
     <section class="card" aria-labelledby="security">
-      <h2 id="security">Security</h2>
+      <h2 id="security">Passwords</h2>
       <fieldset>
         <legend>Password Policy</legend>
         <label class="choice" class:on={policy === 'standard'}>
@@ -126,25 +165,29 @@
         </label>
         <label class="choice" class:on={policy === 'strong'}>
           <input type="radio" bind:group={policy} value="strong" onchange={() => savePolicy('strong')}>
-          <span><strong>Strong</strong><span class="muted">At least 10 characters, and hard to guess: the strength meter has to say Strong. For new passwords; the ones people have keep working.</span></span>
+          <span><strong>Strong</strong><span class="muted">At least 10 characters and hard to guess (the strength meter has to say Strong). New passwords only; the ones people have keep working.</span></span>
         </label>
       </fieldset>
       {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
-      <label class="switch">
-        <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
-        <span><b>Computer Pictures</b><span class="muted">Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
-      </label>
-      <label class="switch">
-        <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
-        <span><b>Web Terminal and Remote Desktops</b><span class="muted">Lets people open an SSH terminal, or a VNC or RDP desktop, to saved hosts from the browser (Hosts). The server makes the connection, so it can reach whatever the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
-      </label>
     </section>
 
     <SsoCard />
-
+    {:else if tab === 'notifications'}
     <EmailSettings />
     <AlertSettings />
-
+    {:else if tab === 'features'}
+    <section class="card" aria-labelledby="features">
+      <h2 id="features">Features</h2>
+      <label class="switch">
+        <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
+        <span><b>Computer Pictures</b><span class="muted">Keep each computer's last picture, from the browser viewer and the app, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>
+        <span><b>Web Terminal and Remote Desktops</b><span class="muted">Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the browser (under Computers). The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
+      </label>
+    </section>
+    {:else if tab === 'connection'}
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>
       <dl>
@@ -168,21 +211,18 @@
       </dl>
     </section>
 
-    <section class="card" aria-labelledby="about">
-      <h2 id="about">About</h2>
-      <dl>
-        <dt>Version</dt><dd>{info.version}</dd>
-        <dt>People</dt><dd>{info.people}</dd>
-        <dt>Computers</dt><dd>{info.devices}</dd>
-        <dt>Data</dt><dd><span class="mono">{info.data.folder}</span><span class="hint">{mb(info.data.size)}</span></dd>
-        <dt>Agent Builds</dt><dd><span class="mono">{info.agents_folder}</span></dd>
-      </dl>
-    </section>
+    {/if}
   </div>
 {/if}
 
 <style>
-  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  .tab { flex: none; height: 42px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2);
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
@@ -199,7 +239,8 @@
   .warn { font-size: 13px; color: var(--asleep); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
-  .switch { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; cursor: pointer; }
+  .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+  .switch + .switch { margin-top: 18px; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
   .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
