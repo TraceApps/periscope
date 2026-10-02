@@ -470,7 +470,7 @@ appears when the server can send email.
 
 ### Managing the server from the app
 
-Once signed in, **Settings > Periscope Server > Manage Server** is the
+Once signed in, **Settings > Periscope Server > Manage Server** (and **Open Web Console**, for the browser) is the
 server's web console in the app (Android, Linux and Windows), with what your
 role can do on the web:
 

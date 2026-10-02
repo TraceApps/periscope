@@ -47,9 +47,7 @@ void main() {
                 child: FilledButton(
                   onPressed: () => showTrustDialog(
                     context,
-                    title: danger
-                        ? 'Host Key Changed'
-                        : 'Trust This Host?',
+                    title: danger ? 'Host Key Changed' : 'Trust This Host?',
                     body: danger
                         ? "The key for 192.0.2.4:22 isn't the one previously "
                               'accepted. Only continue if you know why it '

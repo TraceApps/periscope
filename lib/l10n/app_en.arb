@@ -1886,7 +1886,7 @@
   "@serverComputers": {"placeholders": {"count": {"type": "int"}, "online": {"type": "int"}}},
   "serverComputersBody": "In your host list, under the server's name.",
   "serverRefresh": "Refresh",
-  "serverOpenInBrowser": "Manage Server",
+  "serverOpenInBrowser": "Open Web Console",
   "serverOpenInBrowserBody": "Add computers and choose who can reach them, in your browser",
   "serverSignInTitle": "Sign In to a Server",
   "serverTwoStepTitle": "Two-Step Verification",
@@ -2673,5 +2673,6 @@
   "shareFolderTitle": "Share {name}",
   "@shareFolderTitle": {"placeholders": {"name": {"type": "String"}}},
   "shareFolderBody": "Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.",
-  "shareFolderEveryone": "Everyone on this server"
+  "shareFolderEveryone": "Everyone on this server",
+  "deviceFeatures": "Features"
 }

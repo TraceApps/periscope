@@ -4167,7 +4167,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverRefresh => 'Refresh';
 
   @override
-  String get serverOpenInBrowser => 'Manage Server';
+  String get serverOpenInBrowser => 'Open Web Console';
 
   @override
   String get serverOpenInBrowserBody =>
@@ -6478,4 +6478,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareFolderEveryone => 'Everyone on this server';
+
+  @override
+  String get deviceFeatures => 'Features';
 }

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Cleaner computer and server pages in the app:** the access choice on a computer's page no longer wraps, the agent's features row has a name, and the two Manage Server rows in Settings are now Manage Server (in the app) and Open Web Console (in the browser).
 - **Share a folder of hosts from the app:** a group's menu has Share Folder (when your hosts are shown in the web console): everyone on the server or chosen people open every host in it, including ones added later, with their own password.
 - **App settings follow you:** with sync on, your look, wake, session and terminal choices are the same on every device you sync, the newest choice winning (Settings > Backup and Restore > On the Server > Sync App Settings). Anything that depends on a device (text size, folders, the app lock, the signed-in account) stays per device.
 - **A screen to review hosts changed in two places:** when a host is edited on this device and on the server, sync keeps the server's and Settings > Backup and Restore > On the Server shows "Changes to Review", with what differs, so you can use this device's, use the server's, or keep both.

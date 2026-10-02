@@ -1,0 +1,510 @@
+// The Manage Server, People, computer and Settings screens against a fake
+// server, for design review (see harness.dart).
+// ignore_for_file: invalid_use_of_visible_for_testing_member, unused_element_parameter
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/manage/manage_screen.dart';
+import 'package:periscope/features/server/manage/people_screen.dart';
+import 'package:periscope/features/server/manage/computer_screen.dart';
+import 'package:periscope/features/settings/settings_screen.dart';
+import 'package:periscope/features/backup/backup_settings.dart';
+import 'package:periscope/features/server/server_settings.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+import 'harness.dart';
+
+/// A server as the real one answers (shapes from its API), recording what
+/// was changed.
+class _Fake {
+  _Fake({this.role = 'admin'});
+  final String role;
+  final List<(String, String, String)> changes = <(String, String, String)>[];
+
+  static const Map<String, Object?> desk = <String, Object?>{
+    'id': 1,
+    'name': 'Desk',
+    'owner': 'Jay',
+    'owner_id': 1,
+    'group': 'Home',
+    'tags': <String>['office'],
+    'access': 'unattended',
+    'about': <String, Object?>{
+      'id': 'arch',
+      'name': 'Arch Linux',
+      'version': '0.1.0',
+      'kernel': '7.2.7',
+      'gpu': 'AMD Radeon',
+      'encoder': 'h264 vaapi',
+      'files': true,
+      'gamepads': false,
+      'virtual_display': true,
+    },
+    'fingerprint': 'AB:CD',
+    'mine': true,
+    'manage': true,
+    'shared_with': 1,
+    'temporary': false,
+    'agent': 'behind',
+    'agent_version': '0.1.0',
+    'online': true,
+    'viewer': null,
+    'last_seen': 1790000000,
+    'can_wake': false,
+  };
+
+  static final Map<String, Object?> laptop = <String, Object?>{
+    ...desk,
+    'id': 2,
+    'name': 'Laptop',
+    'tags': <String>[],
+    'online': false,
+    'agent': 'current',
+    'can_wake': true,
+  };
+
+  late final MockClient client = MockClient((r) async {
+    final json = <String, String>{'content-type': 'application/json'};
+    http.Response ok(Object? body) =>
+        http.Response(jsonEncode(body), 200, headers: json);
+    if (r.method != 'GET') {
+      changes.add((
+        r.method,
+        r.url.path,
+        r.body.isEmpty ? '' : jsonEncode(jsonDecode(r.body)),
+      ));
+    }
+    switch ((r.method, r.url.path)) {
+      case ('GET', '/api/setup'):
+        return ok({'needed': false, 'name': 'Home Lab'});
+      case ('GET', '/api/me'):
+        return ok({
+          'id': 1,
+          'name': 'Jay',
+          'username': 'jay',
+          'role': role,
+          'two_step': true,
+          'recovery_codes_left': 7,
+        });
+      case ('GET', '/api/me/sso'):
+        return ok({
+          'email': 'jay@example.com',
+          'has_password': true,
+          'links': [
+            {'id': 1, 'name': 'Dex', 'email': 'jay@example.com'},
+          ],
+          'available': <Object>[],
+        });
+      case ('GET', '/api/devices'):
+        return ok({
+          'devices': [desk, laptop],
+        });
+      case ('GET', '/api/devices/1'):
+        return ok({
+          ...desk,
+          'machine': {
+            'model': 'Desktop PC',
+            'cpu': 'Ryzen 9',
+            'cores': 16,
+            'memory': 34359738368,
+            'memory_free': 17179869184,
+            'disks': [
+              {'path': '/', 'size': 1000000000000, 'free': 400000000000},
+            ],
+            'boot': 1789990000,
+            'user': 'jay',
+            'battery': {'level': 80, 'charging': true},
+            'addresses': [
+              {
+                'network': 'eno1',
+                'address': '192.168.1.5',
+                'kind': 'wired',
+                'mac': 'aa:bb:cc:dd:ee:ff',
+              },
+            ],
+          },
+          'address': '10.0.0.2',
+          'notes': 'Under the desk',
+          'diagnostics_until': null,
+          'shared_names': ['Vic'],
+          'history': [
+            {
+              'at': 1790000000,
+              'who': 'Jay',
+              'kind': 'device_changed',
+              'detail': {'name': 'Desk'},
+            },
+            {
+              'at': 1790000100,
+              'who': null,
+              'kind': 'connect',
+              'detail': {'from': 'Pixel', 'relay': true},
+            },
+          ],
+        });
+      case ('GET', '/api/sessions'):
+        return ok({
+          'sessions': [
+            {
+              'device_id': 1,
+              'device': 'Desk',
+              'owner': 'Jay',
+              'viewer': 'Pixel',
+              'since': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 125,
+              'os': 'arch',
+            },
+          ],
+        });
+      case ('POST', '/api/devices/1/disconnect'):
+        return ok({'ok': true});
+      case ('GET', '/api/devices/1/shares'):
+        return ok({
+          'people': [2],
+          'rights': {'2': 3},
+        });
+      case ('GET', '/api/hosts'):
+        return ok({
+          'enabled': true,
+          'hosts': <Object>[],
+          'folders': [
+            {
+              'name': 'Lab',
+              'shared': false,
+              'shared_with': [2],
+            },
+          ],
+        });
+      case ('GET', '/api/people/directory'):
+        return ok({
+          'people': [
+            {'id': 1, 'name': 'Jay', 'username': 'jay'},
+            {'id': 2, 'name': 'Vic', 'username': 'vic'},
+            {'id': 3, 'name': 'Wes', 'username': 'wes'},
+          ],
+        });
+      case ('GET', '/api/people'):
+        return ok({
+          'people': [
+            {
+              'id': 1,
+              'name': 'Jay',
+              'username': 'jay',
+              'role': 'admin',
+              'created': 1,
+              'last_active': 1790000000,
+              'computers': 2,
+              'you': true,
+              'two_step': true,
+            },
+            {
+              'id': 2,
+              'name': 'Vic',
+              'username': 'vic',
+              'role': 'member',
+              'created': 1,
+              'last_active': null,
+              'computers': 0,
+              'you': false,
+              'two_step': false,
+            },
+          ],
+          'invites': [
+            {
+              'token': 'abc',
+              'url': 'http://srv/invite/abc',
+              'role': 'member',
+              'expires': 1790600000,
+              'by': 'Jay',
+            },
+          ],
+        });
+      case ('POST', '/api/invites'):
+        return ok({
+          'token': 'n',
+          'url': 'http://srv/invite/n',
+          'role': 'member',
+          'expires': 1,
+          'emailed': true,
+        });
+      case ('GET', '/api/deploy'):
+        return ok({
+          'builds': [
+            {
+              'arch': 'x86_64',
+              'label': 'Linux x86_64',
+              'file': 'a',
+              'sha256': 'x',
+              'size': 12000000,
+              'modified': 1790000000,
+            },
+            {
+              'arch': 'windows-x64',
+              'label': 'Windows x64',
+              'file': 'b',
+              'sha256': null,
+            },
+          ],
+          'devices': [
+            {
+              'id': 1,
+              'name': 'Desk',
+              'arch': 'x86_64',
+              'label': 'Linux x86_64',
+              'version': '0.1.0',
+              'state': 'behind',
+              'online': true,
+              'in_use': false,
+            },
+          ],
+          'keys': [
+            {
+              'token': 'k1',
+              'name': 'Office rollout',
+              'owner': 'Jay',
+              'group': 'Office',
+              'access': 'unattended',
+              'created': 1,
+              'expires': null,
+              'max_uses': 10,
+              'uses': 3,
+              'revoked': false,
+              'url': 'http://srv/join/k1',
+              'command': 'curl -fsSL http://srv/join/k1/install.sh | sh',
+            },
+          ],
+        });
+      case ('POST', '/api/devices/bulk'):
+        return ok({
+          'results': [
+            {'id': 2, 'name': 'Laptop', 'ok': true, 'message': 'Wake sent.'},
+          ],
+          'ok': 1,
+          'failed': 0,
+        });
+      case ('POST', '/api/deploy/update'):
+        return ok({'sent': 1});
+      case ('GET', '/api/activity'):
+        return ok({
+          'events': [
+            {
+              'id': 2,
+              'at': 1790000000,
+              'actor': 'Jay',
+              'kind': 'wake_sent',
+              'device_id': 2,
+              'device': 'Laptop',
+              'detail': {'relayed': 1, 'direct': false},
+              'ip': '10.0.0.9',
+            },
+            {
+              'id': 1,
+              'at': 1789999000,
+              'actor': null,
+              'kind': 'sign_in_failed',
+              'device_id': null,
+              'device': null,
+              'detail': {'username': 'root'},
+              'ip': '1.2.3.4',
+            },
+          ],
+          'more': false,
+        });
+      case ('GET', '/api/settings'):
+        return ok({
+          'name': null,
+          'password_policy': 'standard',
+          'version': '0.1.0',
+          'address': 'http://srv',
+          'public_url': null,
+          'relay': {
+            'port': 28740,
+            'address': 'home.example.com',
+            'only': false,
+          },
+          'data': {'folder': '/data', 'size': 1},
+          'agents_folder': '/opt/periscope/agents',
+          'people': 2,
+          'devices': 2,
+        });
+      case ('GET', '/api/email'):
+        return ok({
+          'host': 'smtp.example.com',
+          'port': 587,
+          'secure': false,
+          'user': 'me',
+          'pass': '••••••••',
+          'from': 'Periscope <noreply@example.com>',
+          'locked': false,
+          'enabled': true,
+        });
+      case ('GET', '/api/alerts'):
+        return ok({
+          'webhook_set': true,
+          'webhook_hint': '…ab12cd',
+          'format': 'ntfy',
+          'email': false,
+          'email_possible': false,
+          'grace_minutes': 5,
+          'locked': false,
+        });
+      case ('GET', '/api/oidc/providers'):
+        return ok({
+          'providers': [
+            {
+              'id': 1,
+              'name': 'Dex',
+              'issuer': 'https://dex.example.com',
+              'client_id': 'periscope',
+              'secret_set': true,
+              'scopes': 'openid profile email',
+              'link_by_email': true,
+              'auto_register': false,
+              'admin_claim': '',
+              'admin_value': '',
+              'enabled': true,
+              'locked': false,
+            },
+          ],
+          'redirect_url': 'http://srv/auth/oidc/callback',
+          'password_login': true,
+          'password_login_locked': false,
+        });
+    }
+    if (r.method != 'GET') return ok({'ok': true});
+    return http.Response('{"error":"Not found."}', 404, headers: json);
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+  setUpAll(loadFonts);
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('periscope-manage');
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'server.token': 't0k3n',
+    });
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> shoot(
+    WidgetTester tester,
+    String name,
+    Widget screen, {
+    Brightness brightness = Brightness.dark,
+    Future<void> Function()? then,
+  }) async {
+    tester.view.physicalSize = Size(1080, name == "computer" ? 3400 : 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final fake = _Fake();
+    final server = await tester.runAsync(() async {
+      final settings = SettingsStore(directoryOverride: dir);
+      await settings.load();
+      await settings.setServerAccount(
+        url: 'http://srv',
+        username: 'jay',
+        name: 'Jay',
+      );
+      final s = PeriscopeServer(
+        settings: settings,
+        vault: Vault(),
+        client: fake.client,
+      );
+      await s.load();
+      await s.signInWithToken('http://srv', 't0k3n');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return s;
+    });
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: server!.settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(brightness),
+          home: screen,
+        ),
+      ),
+    );
+    await settle(tester);
+    await then?.call();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/manage_${name}_${brightness.name}.png'),
+    );
+  }
+
+  for (final b in Brightness.values) {
+    testWidgets(
+      'hub ${b.name}',
+      (t) => shoot(t, 'hub', const ManageServerScreen(), brightness: b),
+    );
+    testWidgets(
+      'people ${b.name}',
+      (t) => shoot(t, 'people', const PeopleScreen(), brightness: b),
+    );
+    testWidgets(
+      'computer ${b.name}',
+      (t) => shoot(t, 'computer', const ComputerScreen(1), brightness: b),
+    );
+    testWidgets(
+      'backup ${b.name}',
+      (t) => shoot(
+        t,
+        'backup',
+        const Scaffold(body: BackupSettings()),
+        brightness: b,
+      ),
+    );
+    testWidgets(
+      'serverset ${b.name}',
+      (t) => shoot(
+        t,
+        'serverset',
+        const Scaffold(body: ServerSettings()),
+        brightness: b,
+      ),
+    );
+    testWidgets(
+      'settings ${b.name}',
+      (t) => shoot(t, 'settings', const SettingsScreen(), brightness: b),
+    );
+  }
+}

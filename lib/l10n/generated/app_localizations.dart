@@ -7003,7 +7003,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverOpenInBrowser.
   ///
   /// In en, this message translates to:
-  /// **'Manage Server'**
+  /// **'Open Web Console'**
   String get serverOpenInBrowser;
 
   /// No description provided for @serverOpenInBrowserBody.
@@ -10755,6 +10755,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everyone on this server'**
   String get shareFolderEveryone;
+
+  /// No description provided for @deviceFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Features'**
+  String get deviceFeatures;
 }
 
 class _AppLocalizationsDelegate

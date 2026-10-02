@@ -374,6 +374,8 @@ class _ComputerScreenState extends State<ComputerScreen>
               icon: Icons.lock_open_rounded,
               title: l.deviceConnecting,
               below: SegmentedButton<String>(
+                // The tick would take the room the longer label needs.
+                showSelectedIcon: false,
                 segments: <ButtonSegment<String>>[
                   ButtonSegment<String>(
                     value: 'unattended',
@@ -522,9 +524,10 @@ class _ComputerScreenState extends State<ComputerScreen>
               _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             SettingsRow(
               icon: Icons.extension_outlined,
-              title: '',
+              title: l.deviceFeatures,
               below: Wrap(
                 spacing: Tk.s2,
+                runSpacing: Tk.s1,
                 children: <Widget>[
                   for (final (key, label) in <(String, String)>[
                     ('files', l.deviceCanFiles),
