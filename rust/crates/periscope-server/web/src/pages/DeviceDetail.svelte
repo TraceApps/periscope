@@ -47,7 +47,7 @@
   });
 
   $effect(() => {
-    if (d) document.title = `${d.name} · Devices`;
+    if (d) document.title = `${d.name} · Computers`;
   });
 
   // Editing, a field at a time: the name, the group, the notes.
@@ -202,7 +202,7 @@
     new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 </script>
 
-<a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="back" size={18} />Devices</a>
+<a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="back" size={18} />Computers</a>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -261,7 +261,7 @@
     {#if d.picture}
       <section class="card picture">
         <h2>Latest Picture</h2>
-        <img src="/api/devices/{d.id}/picture?t={d.picture}" alt="The last picture of {d.name}'s screen" width="320" loading="lazy">
+        <span class="shot"><img src="/api/devices/{d.id}/picture?t={d.picture}" alt="The last picture of {d.name}'s screen" width="320" loading="lazy"><span class="os"><OsBadge id={d.about?.id} size={32} /></span></span>
         <span class="muted small">{ago(d.picture, false)}</span>
       </section>
     {/if}
@@ -509,6 +509,8 @@
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
+  .shot { position: relative; display: block; max-width: 480px; }
+  .shot .os { position: absolute; right: 10px; bottom: 18px; display: inline-flex; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
   .picture img { display: block; width: 100%; max-width: 480px; height: auto; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */

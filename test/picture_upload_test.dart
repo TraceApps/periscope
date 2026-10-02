@@ -32,6 +32,23 @@ void main() {
     );
   });
 
+  test('a blank frame is told from a dark screen', () {
+    final black = Uint8List(64 * 36 * 4);
+    for (var i = 3; i < black.length; i += 4) {
+      black[i] = 255;
+    }
+    expect(isBlankPicture(black), isTrue);
+    expect(isBlankPicture(Uint8List(64 * 36 * 4)), isTrue); // transparent
+    // A dark desktop with a few lit windows still counts as a picture.
+    final dark = Uint8List.fromList(black);
+    for (var i = 0; i < dark.length; i += 4 * 20) {
+      dark[i] = 90;
+      dark[i + 1] = 90;
+      dark[i + 2] = 120;
+    }
+    expect(isBlankPicture(dark), isFalse);
+  });
+
   testWidgets('a tall noisy screen is held to a box and a byte budget', (
     tester,
   ) async {

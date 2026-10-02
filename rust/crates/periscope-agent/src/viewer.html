@@ -2859,7 +2859,15 @@ function sendPicture(closing) {
   canvas.height = Math.max(1, Math.round(width * video.videoHeight / video.videoWidth));
   let jpeg;
   try {
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    const g = canvas.getContext('2d');
+    g.drawImage(video, 0, 0, canvas.width, canvas.height);
+    // A blank frame (the video torn down as the page closes, or a browser
+    // that won't hand over a hardware-decoded one) must not replace the last
+    // good picture: nearly every pixel black is not a screen.
+    const px = g.getImageData(0, 0, canvas.width, canvas.height).data;
+    let lit = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 24) lit++;
+    if (lit < px.length / 4 * 0.005) return;
     jpeg = atob(canvas.toDataURL('image/jpeg', 0.6).split(',')[1]);
   } catch { return; }
   const bytes = new Uint8Array(jpeg.length);

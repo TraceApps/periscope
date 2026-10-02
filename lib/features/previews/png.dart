@@ -45,3 +45,16 @@ Future<Uint8List?> pngFromRgba(
     buffer.dispose();
   }
 }
+
+/// Whether an RGBA picture is blank: almost no pixel lit (or none opaque), as
+/// a texture that isn't ready or a screen that is off gives. Not sent to the
+/// server, so it can't replace the last good picture of a computer.
+bool isBlankPicture(Uint8List rgba) {
+  var seen = 0;
+  var lit = 0;
+  for (var i = 0; i + 3 < rgba.length; i += 16) {
+    seen++;
+    if (rgba[i + 3] > 0 && rgba[i] + rgba[i + 1] + rgba[i + 2] > 24) lit++;
+  }
+  return seen == 0 || lit < seen * 0.005;
+}

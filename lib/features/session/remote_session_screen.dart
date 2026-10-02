@@ -1209,6 +1209,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       _host.id.substring(PeriscopeServer.hostPrefix.length),
     );
     if (device == null) return;
+    // A blank frame would replace the last good picture on the server.
+    if (isBlankPicture(rgba)) return;
     _pictureSent = DateTime.now();
     final png = await pngFromRgba(rgba, width, height);
     if (png == null) return;
