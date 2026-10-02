@@ -226,6 +226,9 @@ const STEPS: &[&str] = &[
         with_user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         PRIMARY KEY (user_id, name, with_user)
      );",
+    // How an RDP host signs in: auto, tls (credentials after TLS, what KDE's
+    // KRDP needs) or nla (CredSSP, what most Windows hosts need).
+    "ALTER TABLE saved_hosts ADD COLUMN auth TEXT NOT NULL DEFAULT 'auto';",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

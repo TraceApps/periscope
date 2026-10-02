@@ -30,7 +30,7 @@
   }
   $effect(() => { load(); });
 
-  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', mine: true, shared: false, shared_with: [] });
+  const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', mine: true, shared: false, shared_with: [] });
 
   // The hosts by folder: yours (named folders, then loose ones), then those
   // others shared with you, each under who shared it.
@@ -99,7 +99,7 @@
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '' };
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto' };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
       else hostId = (await api('POST', '/hosts', body)).id;
@@ -183,6 +183,15 @@
           <datalist id="h-folders">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
         <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required>
           <span class="field-hint">The server connects from where it runs, so use an address it can reach, not only one your browser can.</span></div>
+        {#if editing.protocol === 'rdp'}
+          <div class="field"><label for="h-auth">Sign-In Security</label>
+            <select id="h-auth" bind:value={editing.auth}>
+              <option value="auto">Automatic</option>
+              <option value="tls">TLS only (KDE and many Linux hosts)</option>
+              <option value="nla">NLA / CredSSP (most Windows hosts)</option>
+            </select>
+            <span class="field-hint">Leave it on Automatic unless the host refuses. KDE's remote desktop needs TLS only; most Windows machines need NLA.</span></div>
+        {/if}
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
           <div class="field"><label for="h-user">User (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>

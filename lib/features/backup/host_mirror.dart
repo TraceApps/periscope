@@ -17,6 +17,7 @@ class MirrorHost {
     required this.port,
     required this.username,
     this.group = '',
+    this.auth = 'auto',
   });
 
   final String id;
@@ -28,6 +29,9 @@ class MirrorHost {
 
   /// The folder it's kept in on the web ("" for none): the app's group.
   final String group;
+
+  /// How an RDP host signs in: auto, tls or nla, as the app's Authentication.
+  final String auth;
 
   /// SSH, VNC and RDP hosts, unless kept off: what the web console opens. A
   /// host marked private is left out of both sides, so marking one that was
@@ -57,6 +61,7 @@ class MirrorHost {
     port: h.port,
     username: _clip(h.username ?? '', 64),
     group: _clip(h.group ?? '', 60),
+    auth: h.protocol == Protocol.rdp ? authToWire(h.authMode) : 'auto',
   );
 
   factory MirrorHost.fromJson(Map<String, Object?> j) => MirrorHost(
@@ -67,6 +72,9 @@ class MirrorHost {
     port: ((j['port'] as num?) ?? 0).toInt(),
     username: '${j['username'] ?? ''}',
     group: '${j['group'] ?? ''}',
+    auth: (j['auth'] as String?)?.isNotEmpty == true
+        ? j['auth']! as String
+        : 'auto',
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -77,6 +85,7 @@ class MirrorHost {
     'port': port,
     'username': username,
     'group': group,
+    'auth': auth,
   };
 
   MirrorHost inFolder(String folder) => MirrorHost(
@@ -87,6 +96,18 @@ class MirrorHost {
     port: port,
     username: username,
     group: folder,
+    auth: auth,
+  );
+
+  MirrorHost withAuth(String a) => MirrorHost(
+    id: id,
+    label: label,
+    protocol: protocol,
+    address: address,
+    port: port,
+    username: username,
+    group: group,
+    auth: a,
   );
 
   bool sameAs(MirrorHost o) =>
@@ -95,8 +116,27 @@ class MirrorHost {
       address == o.address &&
       port == o.port &&
       username == o.username &&
-      group == o.group;
+      group == o.group &&
+      auth == o.auth;
 }
+
+/// How an RDP host's sign-in security travels: auto, tls or nla.
+String authToWire(AuthMode m) => switch (m) {
+  AuthMode.tlsOnly => 'tls',
+  AuthMode.nla => 'nla',
+  AuthMode.auto => 'auto',
+};
+
+AuthMode authFromWire(String w) => switch (w) {
+  'tls' => AuthMode.tlsOnly,
+  'nla' => AuthMode.nla,
+  _ => AuthMode.auto,
+};
+
+/// Whether the server's [hosts] come from before sign-in security existed
+/// (none has an `auth`): it says nothing of it, so it stays as it is here.
+bool noAuthServer(List<Object?> hosts) =>
+    hosts.isNotEmpty && hosts.every((h) => h is Map && !h.containsKey('auth'));
 
 /// Whether the server's [hosts] come from before folders existed: some, none
 /// with a `group` (a newer server always sends one, even empty).
@@ -130,6 +170,16 @@ Future<void> mirrorHosts({
     remote = <String, MirrorHost>{
       for (final e in remote.entries)
         e.key: e.value.inFolder(here[e.key] ?? ''),
+    };
+  }
+  if (noAuthServer(remoteAnswer['hosts'] as List? ?? const <Object?>[])) {
+    final here = <String, String>{
+      for (final h in hosts.hosts)
+        h.id: h.protocol == Protocol.rdp ? authToWire(h.authMode) : 'auto',
+    };
+    remote = <String, MirrorHost>{
+      for (final e in remote.entries)
+        e.key: e.value.withAuth(here[e.key] ?? 'auto'),
     };
   }
   var base = <String, MirrorHost>{};
@@ -167,6 +217,8 @@ Future<void> mirrorHosts({
           'protocol': want.protocol,
           'username': want.username.isEmpty ? null : want.username,
           'group': want.group.isEmpty ? null : want.group,
+          if (Protocol.fromName(want.protocol) == Protocol.rdp)
+            'authMode': authFromWire(want.auth).name,
         }),
       );
     }
@@ -183,6 +235,7 @@ Future<void> mirrorHosts({
           port: e.port,
           username: e.username.isEmpty ? null : e.username,
           group: e.group.isEmpty ? null : e.group,
+          authMode: authFromWire(e.auth),
         ),
   ];
   if (incoming.isNotEmpty) await hosts.restore(incoming);
@@ -212,15 +265,32 @@ Future<void> mirrorHosts({
     ) as Map?;
     final held = read(answer?['hosts']);
     if (answer?['hosts'] is List) {
-      agreed = noFolderServer(answer!['hosts'] as List)
-          ? <String, MirrorHost>{
-              for (final e in held.entries)
-                e.key: e.value.inFolder(merged[e.key]?.group ?? ''),
-            }
-          : held;
+      agreed = <String, MirrorHost>{
+        for (final e in held.entries)
+          e.key: _kept(
+            e.value,
+            merged[e.key],
+            noFolders: noFolderServer(answer!['hosts'] as List),
+            noAuth: noAuthServer(answer['hosts'] as List),
+          ),
+      };
     }
   }
   await baseFile.writeAsString(
     jsonEncode(<Object?>[for (final h in agreed.values) h.toJson()]),
   );
+}
+
+/// What the server holds of a host, with what an older server leaves out kept
+/// as this side has it.
+MirrorHost _kept(
+  MirrorHost held,
+  MirrorHost? mine, {
+  required bool noFolders,
+  required bool noAuth,
+}) {
+  var h = held;
+  if (noFolders) h = h.inFolder(mine?.group ?? '');
+  if (noAuth) h = h.withAuth(mine?.auth ?? 'auto');
+  return h;
 }

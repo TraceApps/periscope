@@ -473,6 +473,17 @@ section of their own, named after the server. If the server has single
 sign-on, its providers are buttons in the same dialog; **Forgot password?**
 appears when the server can send email.
 
+### The remote desktop in the browser
+
+A saved VNC or RDP host opens in a full-window viewer built like the app's
+session screen: a tab at the top folds the toolbar away; the toolbar has the
+keys row (for a touch screen), sound, full screen (Alt+Tab and the Windows key
+go to the computer) and a menu with View Only, Send Ctrl+Alt+Del, Send My
+Clipboard, Session Files, Save Screenshot and Session Info. On a touch screen
+the screen works as a trackpad (drag to move, tap to click, two fingers to
+right-click or scroll) or directly. An RDP host's **Sign-In Security**
+(Automatic, TLS only or NLA) is the app's Authentication and is shared with it.
+
 ### Home and remote addresses
 
 **Settings > Account > Server Addresses** holds two addresses for

@@ -73,6 +73,7 @@ pub(crate) struct Row {
     pub username: String,
     pub host_key: Option<String>,
     pub owner: i64,
+    pub auth: String,
 }
 
 /// Host [id], if [user] owns it or it's shared with them (or everyone).
@@ -82,12 +83,12 @@ pub(crate) fn usable_host(app: &App, user: &User, id: i64) -> ApiResult<Option<R
         .lock()
         .unwrap()
         .query_row(
-            "SELECT label, protocol, address, port, username, host_key, user_id FROM saved_hosts h
+            "SELECT label, protocol, address, port, username, host_key, user_id, auth FROM saved_hosts h
              WHERE id = ?1 AND (user_id = ?2 OR shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?2) OR (grp != '' AND EXISTS (
                 SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
                     SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?2)))))",
             params![id, user.id],
-            |r| Ok(Row { label: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, host_key: r.get(5)?, owner: r.get(6)? }),
+            |r| Ok(Row { label: r.get(0)?, protocol: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, host_key: r.get(5)?, owner: r.get(6)?, auth: r.get(7)? }),
         )
         .optional()?)
 }
@@ -108,7 +109,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let db = app.db.lock().unwrap();
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -120,7 +121,7 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
             Ok((id, r.get::<_, i64>(7)?, json!({
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
                 "port": r.get::<_, i64>(4)?, "username": r.get::<_, String>(5)?, "trusted": r.get::<_, bool>(6)?,
-                "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?,
+                "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?, "auth": r.get::<_, String>(11)?,
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -189,6 +190,14 @@ pub struct Host {
     /// The folder it's kept in ("" for none).
     #[serde(default)]
     group: String,
+    /// RDP sign-in security: auto, tls or nla ("" is auto).
+    #[serde(default)]
+    auth: String,
+}
+
+/// The stored form of a sign-in security choice.
+fn auth_of(a: &str) -> &str {
+    if a.is_empty() { "auto" } else { a }
 }
 
 fn ssh() -> String {
@@ -227,6 +236,9 @@ fn check(h: &Host) -> ApiResult<()> {
     if h.group.chars().count() > 60 || h.group.chars().any(char::is_control) {
         return bad("A folder name up to 60 characters.");
     }
+    if !matches!(h.auth.as_str(), "" | "auto" | "tls" | "nla") {
+        return bad("Sign-in security is automatic, TLS only or NLA.");
+    }
     Ok(())
 }
 
@@ -236,8 +248,8 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     check(&h)?;
     let db = app.db.lock().unwrap();
     db.execute(
-        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now()],
+        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now(), auth_of(&h.auth)],
     )?;
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
 }
@@ -248,10 +260,10 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     check(&h)?;
     let db = app.db.lock().unwrap();
     let n = db.execute(
-        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7, grp = ?8,
+        "UPDATE saved_hosts SET label = ?1, username = ?2, protocol = ?7, grp = ?8, auth = ?9,
             host_key = CASE WHEN address = ?3 AND port = ?4 AND protocol = ?7 THEN host_key ELSE NULL END, address = ?3, port = ?4
          WHERE id = ?5 AND user_id = ?6",
-        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim()],
+        params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim(), auth_of(&h.auth)],
     )?;
     if n == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
@@ -496,6 +508,8 @@ pub struct Mirrored {
     username: String,
     #[serde(default)]
     group: String,
+    #[serde(default)]
+    auth: String,
 }
 
 fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<Mirrored>> {
@@ -504,9 +518,9 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
         "UPDATE saved_hosts SET client_id = lower(hex(randomblob(16))) WHERE user_id = ?1 AND client_id IS NULL",
         params![user],
     )?;
-    db.prepare("SELECT client_id, label, protocol, address, port, username, grp FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
+    db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
         .query_map(params![user], |r| {
-            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)? })
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)? })
         })?
         .collect()
 }
@@ -536,17 +550,17 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     for h in &m.hosts {
-        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone() };
+        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone() };
         if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
             continue;
         }
         tx.execute(
-            "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, grp, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8)
+            "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, grp, created, auth) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8, ?10)
              ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE SET
-                label = excluded.label, username = excluded.username, grp = excluded.grp,
+                label = excluded.label, username = excluded.username, grp = excluded.grp, auth = excluded.auth,
                 host_key = CASE WHEN saved_hosts.address = excluded.address AND saved_hosts.port = excluded.port AND saved_hosts.protocol = excluded.protocol THEN saved_hosts.host_key ELSE NULL END,
                 address = excluded.address, port = excluded.port, protocol = excluded.protocol",
-            params![user.id, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now(), h.group.trim()],
+            params![user.id, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now(), h.group.trim(), auth_of(&h.auth)],
         )?;
     }
     for id in &m.deleted {

@@ -60,5 +60,31 @@
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
   {:else if name === 'power'}
     <path d="M12 3v9M7.5 6.5a7 7 0 1 0 9 0" />
+  {:else if name === 'fullscreen'}
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+  {:else if name === 'fullscreen-exit'}
+    <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+  {:else if name === 'keyboard'}
+    <rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
+  {:else if name === 'more'}
+    <circle cx="12" cy="5" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="12" cy="19" r="1.3" />
+  {:else if name === 'touch'}
+    <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10.5V9a1.5 1.5 0 0 1 3 0v2M15 11a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L4 15l1.3-1.2a1.4 1.4 0 0 1 2 .2L9 15.5" />
+  {:else if name === 'mouse'}
+    <rect x="6.5" y="3" width="11" height="18" rx="5.5" /><path d="M12 7v4" />
+  {:else if name === 'camera'}
+    <path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
+  {:else if name === 'info'}
+    <circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" />
+  {:else if name === 'volume'}
+    <path d="M4 10v4h3.5L12 18V6L7.5 10H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+  {:else if name === 'volume-off'}
+    <path d="M4 10v4h3.5L12 18V6L7.5 10H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" />
+  {:else if name === 'folder'}
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+  {:else if name === 'clipboard'}
+    <rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 4.5V3.5h6v1M8.5 11h7M8.5 15h5" />
+  {:else if name === 'eye-view'}
+    <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
   {/if}
 </svg>

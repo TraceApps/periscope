@@ -9,6 +9,8 @@
 
 ### Changed
 
+- **The web RDP and VNC desktop matches the app's session screen:** a full-window viewer with the same floating toolbar the agent's browser viewer has (a tab at the top that folds the bar away), full screen that sends Alt+Tab and the Windows key to the computer, sound, a keys row for touch screens (sticky Ctrl, Alt, Shift and Win, arrows, Esc, Tab, F1 to F12, Ctrl+Alt+Del), touch as a trackpad (drag to move, tap to click, two fingers to right-click or scroll) or direct, View Only, Send My Clipboard and Copy the Computer's Clipboard, Session Files, Save Screenshot and Session Info with live numbers.
+- **Sign-In Security for RDP hosts on the web** (Automatic, TLS only, NLA), the same setting as the app's Authentication, saved on the host and kept the same between the app and the web console. KDE's remote desktop needs TLS only.
 - **One search box on the Computers page** narrows the computers and the saved hosts together (words like `tag:` and `status:` still apply to computers).
 - **Settings in the web console is a few short tabs** (General, Sign-In, Notifications, Features, Connection) instead of one long stack, in plainer words; a tab has its own address (`/settings#sign-in`).
 - **Activity folds a run of the same event into one row** ("T signed in, 9 times", with the time span), unless it can be undone or has changes to show; Deploy's agent builds sit in even cards.

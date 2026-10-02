@@ -22,6 +22,9 @@ class _Web {
   /// A server from before folders: it keeps and says nothing of them.
   bool noFolders = false;
 
+  /// A server from before sign-in security: it says nothing of it.
+  bool noAuth = false;
+
   http.Response answer(http.Request r) {
     if (r.url.path == '/api/me') {
       return http.Response(
@@ -52,7 +55,12 @@ class _Web {
 
   List<Map<String, Object?>> _out() => [
     for (final h in hosts.values)
-      if (noFolders) {...h}..remove('group') else h,
+      if (noFolders || noAuth)
+        {...h}
+          ..remove(noFolders ? 'group' : 'auth')
+          ..remove(noAuth ? 'auth' : 'group')
+      else
+        h,
   ];
 }
 
@@ -276,4 +284,43 @@ void main() {
       expect(app.hosts.hosts.map((h) => h.label).toSet(), {'Shown', 'Hidden'});
     },
   );
+
+  test('an RDP host\'s sign-in security goes both ways', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+    );
+    await app.hosts.update(h.copyWith(authMode: AuthMode.tlsOnly));
+    await app.run();
+    expect(web.hosts[h.id]!['auth'], 'tls');
+
+    // Changed on the web: it reaches the app.
+    web.hosts[h.id] = {...web.hosts[h.id]!, 'auth': 'nla'};
+    await app.run();
+    expect(app.hosts.hosts.single.authMode, AuthMode.nla);
+  });
+
+  test('a server from before sign-in security does not reset it', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web()..noAuth = true;
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+    );
+    await app.hosts.update(h.copyWith(authMode: AuthMode.tlsOnly));
+    for (var i = 0; i < 3; i++) {
+      await app.run();
+    }
+    expect(app.hosts.hosts.single.authMode, AuthMode.tlsOnly);
+  });
 }

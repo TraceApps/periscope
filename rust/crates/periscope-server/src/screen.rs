@@ -267,6 +267,7 @@ struct Saved {
     port: i64,
     username: String,
     trusted: Option<String>,
+    auth: String,
 }
 
 /// The remote desktop of host [id] (VNC or RDP) as a WebSocket.
@@ -287,6 +288,7 @@ pub async fn screen(
         port: h.port,
         username: h.username,
         trusted: h.host_key,
+        auth: h.auth,
     });
     let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host.")) };
     if saved.protocol != "vnc" && saved.protocol != "rdp" {
@@ -307,6 +309,9 @@ struct Start {
     password: String,
     #[serde(default)]
     domain: String,
+    /// RDP sign-in security for this session: auto, tls or nla (the host's if empty).
+    #[serde(default)]
+    auth: String,
     #[serde(default)]
     trust: Option<String>,
     #[serde(default)]
@@ -396,7 +401,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
             password: start.password.clone(),
             domain: Some(start.domain.trim().to_owned()).filter(|d| !d.is_empty()),
         },
-        auth_mode: AuthMode::Auto,
+        auth_mode: match if start.auth.is_empty() { saved.auth.as_str() } else { start.auth.as_str() } {
+            "tls" => AuthMode::TlsOnly,
+            "nla" => AuthMode::Nla,
+            _ => AuthMode::Auto,
+        },
         desktop_size: (w, h),
         certificate_pin: pin,
         play_audio: rdp,
