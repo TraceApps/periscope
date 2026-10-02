@@ -121,10 +121,6 @@ const GETFB2: libc::c_ulong = iowr(0xCE, std::mem::size_of::<Fb2>());
 const PRIME_HANDLE_TO_FD: libc::c_ulong = iowr(0x2D, std::mem::size_of::<PrimeHandle>());
 const GEM_CLOSE: libc::c_ulong = iow(0x09, std::mem::size_of::<GemClose>());
 
-/// FourCC "XR24" / "AR24": 8-bit RGB with an unused / an alpha byte.
-const FORMAT_XRGB8888: u32 = u32::from_le_bytes(*b"XR24");
-const FORMAT_ARGB8888: u32 = u32::from_le_bytes(*b"AR24");
-
 fn ioctl<T>(fd: RawFd, request: libc::c_ulong, arg: &mut T) -> std::io::Result<()> {
     loop {
         // SAFETY: [arg] is the struct this request is defined for, alive for the call.
@@ -303,12 +299,7 @@ pub fn info() -> Result<()> {
 
 /// Imports [fb] as a VAAPI surface.
 fn import(gpu: &crate::gpu::Gpu, fb: &Framebuffer) -> Result<crate::va::VASurfaceID> {
-    match fb.format {
-        FORMAT_XRGB8888 | FORMAT_ARGB8888 => {
-            gpu.import_rgb(fb.fd.as_raw_fd(), fb.width, fb.height, fb.pitch, fb.offset, fb.modifier, fb.format == FORMAT_ARGB8888)
-        }
-        other => bail!("the screen is {} here, which isn't taken yet (8-bit RGB is)", fourcc(other)),
-    }
+    gpu.import_drm(fb.fd.as_raw_fd(), fb.width, fb.height, fb.pitch, fb.offset, fb.modifier, fb.format)
 }
 
 /// What `periscope-agent drm-grab FILE.ppm` does: one frame of the first

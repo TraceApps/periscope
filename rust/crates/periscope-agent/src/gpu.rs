@@ -104,10 +104,11 @@ impl Gpu {
         self.import_rgb(fd, width, height, stride, offset, modifier, false)
     }
 
-    /// As [import_bgrx], for a buffer with an alpha byte when [alpha] (what
-    /// a framebuffer from the kernel can be).
+    /// As [import_bgrx], for the 8-bit and 10-bit RGB formats a kernel
+    /// framebuffer can be, named by their DRM fourcc ("XR24", "AB24", "AR30").
+    /// None for a format the video processor can't be given.
     #[allow(clippy::too_many_arguments)]
-    pub fn import_rgb(
+    pub fn import_drm(
         &self,
         fd: i32,
         width: u32,
@@ -115,11 +116,13 @@ impl Gpu {
         stride: u32,
         offset: u32,
         modifier: u64,
-        alpha: bool,
+        drm_format: u32,
     ) -> Result<va::VASurfaceID> {
+        let (fourcc, rt_format) = va_format(drm_format)
+            .ok_or_else(|| anyhow::anyhow!("the screen is {} here, which isn't taken yet", fourcc_text(drm_format)))?;
         unsafe {
             let mut desc = va::VADRMPRIMESurfaceDescriptor {
-                fourcc: if alpha { va::VA_FOURCC_BGRA } else { va::VA_FOURCC_BGRX },
+                fourcc,
                 width,
                 height,
                 num_objects: 1,
@@ -129,8 +132,7 @@ impl Gpu {
             desc.objects[0].fd = fd;
             desc.objects[0].size = offset + stride * height;
             desc.objects[0].drm_format_modifier = modifier;
-            // DRM_FORMAT_XRGB8888 (ARGB8888), which is BGRx (BGRA) in memory.
-            desc.layers[0].drm_format = u32::from_le_bytes(if alpha { *b"AR24" } else { *b"XR24" });
+            desc.layers[0].drm_format = drm_format;
             desc.layers[0].num_planes = 1;
             desc.layers[0].object_index[0] = 0;
             desc.layers[0].offset[0] = offset;
@@ -148,20 +150,27 @@ impl Gpu {
 
             let mut surface = 0;
             va_check(
-                va::vaCreateSurfaces(
-                    self.display,
-                    va::VA_RT_FORMAT_RGB32,
-                    width,
-                    height,
-                    &mut surface,
-                    1,
-                    attribs.as_mut_ptr(),
-                    2,
-                ),
+                va::vaCreateSurfaces(self.display, rt_format, width, height, &mut surface, 1, attribs.as_mut_ptr(), 2),
                 "couldn't import the screen's buffer",
             )?;
             Ok(surface)
         }
+    }
+
+    /// As [import_bgrx], for a buffer with an alpha byte when [alpha].
+    #[allow(clippy::too_many_arguments)]
+    pub fn import_rgb(
+        &self,
+        fd: i32,
+        width: u32,
+        height: u32,
+        stride: u32,
+        offset: u32,
+        modifier: u64,
+        alpha: bool,
+    ) -> Result<va::VASurfaceID> {
+        let format = u32::from_le_bytes(if alpha { *b"AR24" } else { *b"XR24" });
+        self.import_drm(fd, width, height, stride, offset, modifier, format)
     }
 
     pub fn release(&self, surface: va::VASurfaceID) {
@@ -191,6 +200,27 @@ impl Gpu {
     pub fn sync(&self, surface: va::VASurfaceID) -> Result<()> {
         unsafe { va_check(va::vaSyncSurface(self.display, surface), "GPU sync") }
     }
+}
+
+/// The video processor's fourcc and surface format for a DRM format, where it
+/// takes it: 8-bit RGB (either byte order, with or without alpha) and 10-bit.
+fn va_format(drm: u32) -> Option<(u32, u32)> {
+    let name = drm.to_le_bytes();
+    Some(match &name {
+        b"XR24" => (va::VA_FOURCC_BGRX, va::VA_RT_FORMAT_RGB32),
+        b"AR24" => (va::VA_FOURCC_BGRA, va::VA_RT_FORMAT_RGB32),
+        b"XB24" => (va::VA_FOURCC_RGBX, va::VA_RT_FORMAT_RGB32),
+        b"AB24" => (va::VA_FOURCC_RGBA, va::VA_RT_FORMAT_RGB32),
+        b"XR30" => (va::VA_FOURCC_X2R10G10B10, va::VA_RT_FORMAT_RGB32_10),
+        b"AR30" => (va::VA_FOURCC_A2R10G10B10, va::VA_RT_FORMAT_RGB32_10),
+        b"XB30" => (va::VA_FOURCC_X2B10G10R10, va::VA_RT_FORMAT_RGB32_10),
+        b"AB30" => (va::VA_FOURCC_A2B10G10R10, va::VA_RT_FORMAT_RGB32_10),
+        _ => return None,
+    })
+}
+
+fn fourcc_text(f: u32) -> String {
+    f.to_le_bytes().iter().map(|b| if b.is_ascii_graphic() { *b as char } else { '?' }).collect()
 }
 
 /// A place on a surface, in its pixels.

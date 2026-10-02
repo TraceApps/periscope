@@ -29,7 +29,8 @@ case "${1:-info}" in
     pw="drm-$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     export HOME="$tmp" XDG_CONFIG_HOME="$tmp/c" XDG_DATA_HOME="$tmp/d" XDG_STATE_HOME="$tmp/s" PERISCOPE_CAPTURE=drm
     printf '%s\n%s\n' "$pw" "$pw" | "$AGENT" password >/dev/null
-    echo "Open http://$(hostname -I | cut -d' ' -f1):8760 in a browser, choose Password, and type: $pw"
+    ip="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+    echo "Open http://${ip:-this-computer}:8760 in a browser, choose Password, and type: $pw"
     echo "Ctrl+C to stop."
     "$AGENT" serve 8760
     ;;
