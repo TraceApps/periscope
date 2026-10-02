@@ -225,6 +225,12 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// Whether the home address is the one in use (on the home network).
   bool get onHome => hasBothAddresses && url == settings.serverHomeUrl;
 
+  bool _signedOut = false;
+
+  /// The server says this device's session is over (signed out there, or it
+  /// ran out): signing in again, from here, is what's needed.
+  bool get needsSignIn => signedIn && _signedOut;
+
   DateTime? _resolvedAt;
   bool _resolving = false;
 
@@ -401,6 +407,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
   /// and its computers. [username] is what the person typed, if they did.
   Future<void> _adopt(String base, String token, String? username) async {
     _token = token;
+    _signedOut = false;
     await vault.setSecret(_tokenSecret, token);
     await settings.setServerAccount(
       url: base,
@@ -625,7 +632,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       );
       if (r.statusCode == 401) {
         // Signed out on the server (or the session ran out).
-        _error = tr.serverSignedOut;
+        _signedOut = true;
+        _error = tr.serverSignedOutAt(base);
         _devices = const <ServerDevice>[];
       } else if (r.statusCode != 200) {
         _error = _why(r);
@@ -638,6 +646,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
             ServerDevice.fromJson((d as Map).cast<String, Object?>()),
         ];
         _error = null;
+        _signedOut = false;
       }
     } on ServerException catch (e) {
       _error = e.message;
@@ -734,7 +743,8 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       return http.Response.fromStream(await _client.send(request));
     });
     if (r.statusCode == 401 && !_asksTwoStep(r)) {
-      _error = tr.serverSignedOut;
+      _signedOut = true;
+      _error = tr.serverSignedOutAt(base);
       _devices = const <ServerDevice>[];
       notifyListeners();
     }

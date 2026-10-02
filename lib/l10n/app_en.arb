@@ -2683,5 +2683,11 @@
   "serverAddressRemoteHint": "https://periscope.example.com",
   "serverAddressHelp": "Periscope uses the Home address on your home network and the Remote address everywhere else, switching by itself. Leave Home blank to always use the Remote address.",
   "serverAddressHome": "Home",
-  "serverAddressRemote": "Remote"
+  "serverAddressRemote": "Remote",
+  "serverSignedOutAt": "{address} says this device is signed out.",
+  "@serverSignedOutAt": {"placeholders": {"address": {"type": "String"}}},
+  "serverSignedOutTitle": "Signed Out",
+  "serverSignedOutBody": "{address} no longer accepts this device's sign-in. Sign in again; your hosts and settings stay as they are.",
+  "@serverSignedOutBody": {"placeholders": {"address": {"type": "String"}}},
+  "serverSignInAgain": "Sign In Again"
 }

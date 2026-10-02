@@ -6509,4 +6509,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverAddressRemote => 'Remote';
+
+  @override
+  String serverSignedOutAt(String address) {
+    return '$address says this device is signed out.';
+  }
+
+  @override
+  String get serverSignedOutTitle => 'Signed Out';
+
+  @override
+  String serverSignedOutBody(String address) {
+    return '$address no longer accepts this device\'s sign-in. Sign in again; your hosts and settings stay as they are.';
+  }
+
+  @override
+  String get serverSignInAgain => 'Sign In Again';
 }

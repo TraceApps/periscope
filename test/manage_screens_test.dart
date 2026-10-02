@@ -27,6 +27,9 @@ import 'package:periscope/l10n/l10n.dart';
 class _Fake {
   _Fake({this.role = 'admin'});
   final String role;
+
+  /// The server no longer knows this device's session.
+  bool unauthorized = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
 
   static const Map<String, Object?> desk = <String, Object?>{
@@ -81,6 +84,13 @@ class _Fake {
         r.url.path,
         r.body.isEmpty ? '' : jsonEncode(jsonDecode(r.body)),
       ));
+    }
+    if (unauthorized && r.url.path != '/api/setup') {
+      return http.Response(
+        jsonEncode({'error': 'Sign in first.'}),
+        401,
+        headers: json,
+      );
     }
     switch ((r.method, r.url.path)) {
       case ('GET', '/api/setup'):
@@ -602,6 +612,20 @@ void main() {
     expect(body['name'], 'Lab');
     expect(body['everyone'], false);
     expect((body['users'] as List).toSet(), {2, 3});
+  });
+
+  testWidgets('a session the server dropped can be signed in again', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    fake.unauthorized = true;
+    await tester.tap(find.text('Computers'));
+    await settle(tester);
+    // Not a dead end: the way back in is right there.
+    expect(find.text('Sign In Again'), findsOneWidget);
+    await tester.tap(find.text('Sign In Again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign In to a Server'), findsOneWidget);
   });
 
   testWidgets('people: list, invite', (tester) async {

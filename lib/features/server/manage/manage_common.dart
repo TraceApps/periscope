@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
+import '../server_settings.dart' show showServerSignIn;
 
 /// Runs [action] and says what happened: [done] as a note when it worked, the
 /// server's own sentence when it didn't. True when it worked.
@@ -284,6 +286,9 @@ class LoadState extends StatelessWidget {
     if (error == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    // The session is over: a way to sign in again, not just to retry.
+    final server = AppScope.of(context).server;
+    final again = server != null && server.needsSignIn ? server : null;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Tk.s5),
@@ -296,7 +301,15 @@ class LoadState extends StatelessWidget {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
             const SizedBox(height: Tk.s3),
-            OutlinedButton(onPressed: onRetry, child: Text(l.manageTryAgain)),
+            if (again != null)
+              FilledButton(
+                onPressed: () async {
+                  if (await showServerSignIn(context, again)) onRetry();
+                },
+                child: Text(l.serverSignInAgain),
+              )
+            else
+              OutlinedButton(onPressed: onRetry, child: Text(l.manageTryAgain)),
           ],
         ),
       ),

@@ -92,6 +92,17 @@ class _SignedIn extends StatelessWidget {
     return SettingsGroup(
       footer: l.serverSignedInFooter,
       children: <Widget>[
+        if (server.needsSignIn)
+          SettingsRow(
+            icon: Icons.lock_clock_outlined,
+            iconColor: Theme.of(context).colorScheme.error,
+            title: l.serverSignedOutTitle,
+            subtitle: l.serverSignedOutBody(server.url ?? ''),
+            trailing: FilledButton(
+              onPressed: () => unawaited(showServerSignIn(context, server)),
+              child: Text(l.serverSignInAgain),
+            ),
+          ),
         SettingsRow(
           icon: Icons.account_circle_outlined,
           title: server.accountName ?? server.username ?? '',

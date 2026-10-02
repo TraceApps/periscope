@@ -10815,6 +10815,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remote'**
   String get serverAddressRemote;
+
+  /// No description provided for @serverSignedOutAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} says this device is signed out.'**
+  String serverSignedOutAt(String address);
+
+  /// No description provided for @serverSignedOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed Out'**
+  String get serverSignedOutTitle;
+
+  /// No description provided for @serverSignedOutBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} no longer accepts this device\'s sign-in. Sign in again; your hosts and settings stay as they are.'**
+  String serverSignedOutBody(String address);
+
+  /// No description provided for @serverSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In Again'**
+  String get serverSignInAgain;
 }
 
 class _AppLocalizationsDelegate
