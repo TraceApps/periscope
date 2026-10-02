@@ -43,6 +43,14 @@ are **always encrypted** with a password you pick (a host list is a map of
 your machines). Keep that password safe: nobody can open the backup without
 it, including you.
 
+**On the server.** Signed in to a Periscope Server, **Back Up to the Server**
+keeps the same encrypted backup there (locked with a **sync passphrase** you
+choose, which the server and its admins never see), **Restore From the Server**
+brings back the latest or one of the last five versions, and **Delete From the
+Server** removes them. A new phone signs in, then restores. It's a manual
+backup for now; automatic sync between devices is planned (see
+[the server's guide](server.md#syncing-connections)).
+
 **Restore From a Backup** brings the hosts in on this or another device,
 alongside what's there or replacing it. The app lock and the updater's
 GitHub token are never included.

@@ -41,6 +41,7 @@ mod oidc;
 mod people;
 mod pictures;
 mod relay;
+mod sync;
 mod settings;
 mod two_step;
 mod web;
@@ -148,6 +149,8 @@ async fn main() -> Result<()> {
         .route("/me/sso/link-ticket", post(oidc::link_ticket))
         .route("/me/sso/{provider}", axum::routing::delete(oidc::unlink))
         .route("/me/email", axum::routing::put(oidc::set_email))
+        .route("/me/sync", get(sync::status).put(sync::put).delete(sync::delete).layer(axum::extract::DefaultBodyLimit::max(sync::max_bytes().max(1_000_000) + 1_000)))
+        .route("/me/sync/{version}", get(sync::get))
         .route("/oidc/providers", get(oidc::list).post(oidc::add))
         .route("/oidc/providers/{id}", axum::routing::put(oidc::edit).delete(oidc::remove))
         .route("/oidc/password-login", axum::routing::put(oidc::set_password_login))

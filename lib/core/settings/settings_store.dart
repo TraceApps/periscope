@@ -426,6 +426,18 @@ class SettingsStore extends ChangeNotifier {
   String get videoCodec => _get('videoCodec', 'h264');
   Future<void> setVideoCodec(String v) => _set('videoCodec', v, videoCodec);
 
+  /// The version of this person's connections on the server that this
+  /// device last pushed or restored (0: none).
+  int get syncVersion => _get('syncVersion', 0);
+  Future<void> setSyncVersion(int v) => _set('syncVersion', v, syncVersion);
+
+  /// What a push to the server includes: saved passwords and keys, and the
+  /// app's settings.
+  bool get syncSecrets => _get('syncSecrets', true);
+  Future<void> setSyncSecrets(bool v) => _set('syncSecrets', v, syncSecrets);
+  bool get syncSettings => _get('syncSettings', true);
+  Future<void> setSyncSettings(bool v) => _set('syncSettings', v, syncSettings);
+
   /// The performance overlay on remote desktops.
   bool get showStats => _get('showStats', false);
   Future<void> setShowStats(bool v) => _set('showStats', v, showStats);

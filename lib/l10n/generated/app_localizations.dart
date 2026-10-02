@@ -10233,6 +10233,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agent Builds'**
   String get adminAboutBuilds;
+
+  /// No description provided for @evSyncDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted their synced connections'**
+  String evSyncDeleted(String who);
+
+  /// No description provided for @syncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On the Server'**
+  String get syncTitle;
+
+  /// No description provided for @syncFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connections are encrypted here with a sync passphrase before they leave this device. The server and its admins can\'t read them. A forgotten passphrase can\'t be recovered.'**
+  String get syncFooter;
+
+  /// No description provided for @syncBackUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Back Up to the Server'**
+  String get syncBackUp;
+
+  /// No description provided for @syncBackUpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep an encrypted copy of your connections on the server.'**
+  String get syncBackUpBody;
+
+  /// No description provided for @syncBackUpNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back Up Now'**
+  String get syncBackUpNow;
+
+  /// No description provided for @syncPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Passphrase'**
+  String get syncPassphrase;
+
+  /// No description provided for @syncBackedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Backed up to the server (version {version}).'**
+  String syncBackedUp(int version);
+
+  /// No description provided for @syncRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore From the Server'**
+  String get syncRestore;
+
+  /// No description provided for @syncRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring your connections back from the server, the latest or an earlier version.'**
+  String get syncRestoreBody;
+
+  /// No description provided for @syncNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get syncNewest;
+
+  /// No description provided for @syncNothingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on the Server'**
+  String get syncNothingTitle;
+
+  /// No description provided for @syncNothingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No backup of your connections is kept on this server yet. Use Back Up to the Server first.'**
+  String get syncNothingBody;
+
+  /// No description provided for @syncConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Device Backed Up Since'**
+  String get syncConflictTitle;
+
+  /// No description provided for @syncConflictBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} backed up to the server on {when}. Restoring that first keeps what it has. Overwriting replaces it with this device\'s copy (it stays among the earlier versions).'**
+  String syncConflictBody(String device, String when);
+
+  /// No description provided for @syncOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite'**
+  String get syncOverwrite;
+
+  /// No description provided for @syncDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete From the Server'**
+  String get syncDelete;
+
+  /// No description provided for @syncDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove every version kept for you. This device keeps its own connections.'**
+  String get syncDeleteBody;
+
+  /// No description provided for @syncDeleteSure.
+  ///
+  /// In en, this message translates to:
+  /// **'Every version of your connections kept on the server is deleted. The connections on your devices stay.'**
+  String get syncDeleteSure;
+
+  /// No description provided for @syncDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted from the server.'**
+  String get syncDeleted;
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../lock/app_lock.dart';
 import '../import/import_flow.dart';
+import '../server/periscope_server.dart';
 import 'backup.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
@@ -19,6 +22,9 @@ import 'backup.dart';
 /// screen's first-run Import).
 Future<void> restoreFromBackup(BuildContext context) =>
     const BackupSettings()._restore(context);
+
+/// Where the sync passphrase is kept on this device.
+const _syncSecret = 'sync.passphrase';
 
 /// Settings, Backup and Restore.
 class BackupSettings extends StatelessWidget {
@@ -61,6 +67,31 @@ class BackupSettings extends StatelessWidget {
               ),
           ],
         ),
+        if (AppScope.of(context).server case final server? when server.signedIn)
+          SettingsGroup(
+            title: l.syncTitle,
+            footer: l.syncFooter,
+            children: <Widget>[
+              SettingsLink(
+                icon: Icons.cloud_upload_outlined,
+                title: l.syncBackUp,
+                subtitle: l.syncBackUpBody,
+                onTap: () => _serverBackUp(context, server),
+              ),
+              SettingsLink(
+                icon: Icons.cloud_download_outlined,
+                title: l.syncRestore,
+                subtitle: l.syncRestoreBody,
+                onTap: () => _serverRestore(context, server),
+              ),
+              SettingsLink(
+                icon: Icons.cloud_off_outlined,
+                title: l.syncDelete,
+                subtitle: l.syncDeleteBody,
+                onTap: () => _serverDelete(context, server),
+              ),
+            ],
+          ),
         SettingsGroup(
           footer: l.backupFooter,
           children: <Widget>[
@@ -123,6 +154,210 @@ class BackupSettings extends StatelessWidget {
       messenger.showSnackBar(SnackBar(content: Text(l.backupSaved(saved))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
+    }
+  }
+
+  /// This device's name in the server's list of versions.
+  String get _deviceName => 'Periscope on ${Platform.operatingSystem}';
+
+  /// Encrypts the connections under a sync passphrase and keeps them on the
+  /// server as the next version.
+  Future<void> _serverBackUp(
+    BuildContext context,
+    PeriscopeServer server,
+  ) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final remembered = await scope.vault.secret(_syncSecret);
+    if (!context.mounted) return;
+    final choice = await showDialog<_BackupChoice>(
+      context: context,
+      builder: (_) => _BackupDialog(
+        title: l.syncBackUp,
+        passwordLabel: l.syncPassphrase,
+        saveLabel: l.syncBackUpNow,
+        initialPassword: remembered,
+        initialSecrets: scope.settings.syncSecrets,
+        initialSettings: scope.settings.syncSettings,
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    final sealed = await _withProgress(context, l.backupWorking, () async {
+      final backup = await collectBackup(
+        hosts: scope.hosts,
+        keys: scope.keys,
+        vault: scope.vault,
+        settings: scope.settings,
+        includeSecrets: choice.secrets,
+        includeSettings: choice.settings,
+        snippets: scope.snippets,
+      );
+      return codec.encode(backup, choice.password);
+    });
+    if (sealed == null || !context.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(l.backupFailed)));
+      return;
+    }
+    var base = scope.settings.syncVersion;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final version = await server.syncPush(
+          sealed,
+          base: base,
+          device: _deviceName,
+        );
+        await scope.settings.setSyncVersion(version);
+        await scope.settings.setSyncSecrets(choice.secrets);
+        await scope.settings.setSyncSettings(choice.settings);
+        await scope.vault.setSecret(_syncSecret, choice.password);
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.syncBackedUp(version))),
+        );
+        return;
+      } on SyncConflict catch (c) {
+        if (!context.mounted) return;
+        final latest = c.status.latest;
+        final overwrite = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(l.syncConflictTitle),
+            content: Text(
+              l.syncConflictBody(
+                latest?.device ?? '',
+                latest == null
+                    ? ''
+                    : DateFormat.yMMMd().add_jm().format(latest.at),
+              ),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(l.syncOverwrite),
+              ),
+            ],
+          ),
+        );
+        if (overwrite != true) return;
+        // Made from what's there now, which this replaces (it stays among
+        // the kept versions).
+        base = latest?.version ?? 0;
+      } on ServerException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+    }
+  }
+
+  /// Brings a version kept on the server into the app.
+  Future<void> _serverRestore(
+    BuildContext context,
+    PeriscopeServer server,
+  ) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final SyncStatus? status;
+    try {
+      status = await server.syncStatus();
+    } on ServerException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!context.mounted) return;
+    if (status == null || status.versions.isEmpty) {
+      await _explain(context, l.syncNothingTitle, l.syncNothingBody);
+      return;
+    }
+    final version = await showDialog<SyncVersion>(
+      context: context,
+      builder: (_) => _VersionsDialog(status!.versions),
+    );
+    if (version == null || !context.mounted) return;
+    final Uint8List data;
+    try {
+      data = await server.syncPull(version.version);
+    } on ServerException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!context.mounted) return;
+    final remembered = await scope.vault.secret(_syncSecret);
+    if (!context.mounted) return;
+    final backup = await showDialog<Backup>(
+      context: context,
+      builder: (_) => _PasswordDialog(
+        codec: codec,
+        data: data,
+        label: l.syncPassphrase,
+        initial: remembered,
+      ),
+    );
+    if (backup == null || !context.mounted) return;
+    final plan = await showDialog<_RestoreChoice>(
+      context: context,
+      builder: (_) => _RestoreDialog(backup: backup),
+    );
+    if (plan == null || !context.mounted) return;
+    final done = await _withProgress(context, l.backupRestoring, () async {
+      await restoreBackup(
+        backup,
+        hosts: scope.hosts,
+        keys: scope.keys,
+        vault: scope.vault,
+        settings: scope.settings,
+        replace: plan.replace,
+        includeSettings: plan.settings,
+        snippets: scope.snippets,
+      );
+      await scope.settings.setSyncVersion(version.version);
+      return true;
+    });
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          done == true ? l.backupRestored(backup.hosts.length) : l.backupFailed,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _serverDelete(
+    BuildContext context,
+    PeriscopeServer server,
+  ) async {
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.syncDelete),
+        content: Text(l.syncDeleteSure),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    try {
+      await server.syncDelete();
+      await scope.settings.setSyncVersion(0);
+      await scope.vault.setSecret(_syncSecret, null);
+      messenger.showSnackBar(SnackBar(content: Text(l.syncDeleted)));
+    } on ServerException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -235,17 +470,32 @@ class _BackupChoice {
 }
 
 class _BackupDialog extends StatefulWidget {
-  const _BackupDialog();
+  const _BackupDialog({
+    this.title,
+    this.passwordLabel,
+    this.saveLabel,
+    this.initialPassword,
+    this.initialSecrets = true,
+    this.initialSettings = true,
+  });
+
+  /// Left out: the file backup's own words.
+  final String? title;
+  final String? passwordLabel;
+  final String? saveLabel;
+  final String? initialPassword;
+  final bool initialSecrets;
+  final bool initialSettings;
 
   @override
   State<_BackupDialog> createState() => _BackupDialogState();
 }
 
 class _BackupDialogState extends State<_BackupDialog> {
-  final _password = TextEditingController();
-  final _confirm = TextEditingController();
-  bool _secrets = true;
-  bool _settings = true;
+  late final _password = TextEditingController(text: widget.initialPassword);
+  late final _confirm = TextEditingController(text: widget.initialPassword);
+  late bool _secrets = widget.initialSecrets;
+  late bool _settings = widget.initialSettings;
 
   static const _minLength = 8;
 
@@ -273,7 +523,7 @@ class _BackupDialogState extends State<_BackupDialog> {
         _confirm.text.isNotEmpty && _password.text != _confirm.text;
     return AlertDialog(
       icon: const Icon(Icons.save_alt_rounded),
-      title: Text(l.backupCreate),
+      title: Text(widget.title ?? l.backupCreate),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
@@ -297,7 +547,7 @@ class _BackupDialogState extends State<_BackupDialog> {
               const SizedBox(height: Tk.s3),
               PasswordField(
                 controller: _password,
-                labelText: l.backupPassword,
+                labelText: widget.passwordLabel ?? l.backupPassword,
                 helperText: l.backupPasswordHelp(_minLength),
                 autofocus: true,
               ),
@@ -319,7 +569,7 @@ class _BackupDialogState extends State<_BackupDialog> {
         ),
         FilledButton(
           onPressed: _ready ? _submit : null,
-          child: Text(l.backupSave),
+          child: Text(widget.saveLabel ?? l.backupSave),
         ),
       ],
     );
@@ -335,17 +585,28 @@ class _BackupDialogState extends State<_BackupDialog> {
 
 /// Asks for a backup's password and opens it; pops with the backup.
 class _PasswordDialog extends StatefulWidget {
-  const _PasswordDialog({required this.codec, required this.data});
+  const _PasswordDialog({
+    required this.codec,
+    required this.data,
+    this.label,
+    this.initial,
+  });
 
   final BackupCodec codec;
   final Uint8List data;
+
+  /// Left out: "Backup Password".
+  final String? label;
+
+  /// A passphrase remembered on this device, tried first.
+  final String? initial;
 
   @override
   State<_PasswordDialog> createState() => _PasswordDialogState();
 }
 
 class _PasswordDialogState extends State<_PasswordDialog> {
-  final _password = TextEditingController();
+  late final _password = TextEditingController(text: widget.initial);
   String? _error;
   bool _busy = false;
 
@@ -395,7 +656,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             const SizedBox(height: Tk.s4),
             PasswordField(
               controller: _password,
-              labelText: l.backupPassword,
+              labelText: widget.label ?? l.backupPassword,
               autofocus: true,
               onSubmitted: (_) => _open(),
             ),
@@ -534,6 +795,64 @@ class _RestoreDialogState extends State<_RestoreDialog> {
               Navigator.of(context)
                   .pop(_RestoreChoice(replace: _replace, settings: _settings)),
           child: Text(l.backupRestoreAction),
+        ),
+      ],
+    );
+  }
+}
+
+/// Which kept version to restore: the newest, or an earlier one.
+class _VersionsDialog extends StatefulWidget {
+  const _VersionsDialog(this.versions);
+  final List<SyncVersion> versions;
+
+  @override
+  State<_VersionsDialog> createState() => _VersionsDialogState();
+}
+
+class _VersionsDialogState extends State<_VersionsDialog> {
+  late int _picked = widget.versions.first.version;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final when = DateFormat.yMMMd().add_jm();
+    return AlertDialog(
+      icon: const Icon(Icons.cloud_download_outlined),
+      title: Text(l.syncRestore),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: RadioGroup<int>(
+            groupValue: _picked,
+            onChanged: (v) => setState(() => _picked = v ?? _picked),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final v in widget.versions)
+                  RadioListTile<int>(
+                    value: v.version,
+                    title: Text(when.format(v.at)),
+                    subtitle: Text(
+                      '${v.device} · ${(v.size / 1000).ceil()} KB'
+                      '${v == widget.versions.first ? ' · ${l.syncNewest}' : ''}',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop(widget.versions.firstWhere((v) => v.version == _picked)),
+          child: Text(l.commonContinue),
         ),
       ],
     );

@@ -169,6 +169,17 @@ const STEPS: &[&str] = &[
         at INTEGER NOT NULL,
         jpeg BLOB NOT NULL
     );",
+    // A person's connections, encrypted by the app, kept for a new device to
+    // restore from (see sync.rs).
+    "CREATE TABLE user_sync (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        at INTEGER NOT NULL,
+        device TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL,
+        blob BLOB NOT NULL,
+        PRIMARY KEY (user_id, version)
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

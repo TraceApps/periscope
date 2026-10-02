@@ -6149,4 +6149,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAboutBuilds => 'Agent Builds';
+
+  @override
+  String evSyncDeleted(String who) {
+    return '$who deleted their synced connections';
+  }
+
+  @override
+  String get syncTitle => 'On the Server';
+
+  @override
+  String get syncFooter =>
+      'Your connections are encrypted here with a sync passphrase before they leave this device. The server and its admins can\'t read them. A forgotten passphrase can\'t be recovered.';
+
+  @override
+  String get syncBackUp => 'Back Up to the Server';
+
+  @override
+  String get syncBackUpBody =>
+      'Keep an encrypted copy of your connections on the server.';
+
+  @override
+  String get syncBackUpNow => 'Back Up Now';
+
+  @override
+  String get syncPassphrase => 'Sync Passphrase';
+
+  @override
+  String syncBackedUp(int version) {
+    return 'Backed up to the server (version $version).';
+  }
+
+  @override
+  String get syncRestore => 'Restore From the Server';
+
+  @override
+  String get syncRestoreBody =>
+      'Bring your connections back from the server, the latest or an earlier version.';
+
+  @override
+  String get syncNewest => 'Newest';
+
+  @override
+  String get syncNothingTitle => 'Nothing on the Server';
+
+  @override
+  String get syncNothingBody =>
+      'No backup of your connections is kept on this server yet. Use Back Up to the Server first.';
+
+  @override
+  String get syncConflictTitle => 'Another Device Backed Up Since';
+
+  @override
+  String syncConflictBody(String device, String when) {
+    return '$device backed up to the server on $when. Restoring that first keeps what it has. Overwriting replaces it with this device\'s copy (it stays among the earlier versions).';
+  }
+
+  @override
+  String get syncOverwrite => 'Overwrite';
+
+  @override
+  String get syncDelete => 'Delete From the Server';
+
+  @override
+  String get syncDeleteBody =>
+      'Remove every version kept for you. This device keeps its own connections.';
+
+  @override
+  String get syncDeleteSure =>
+      'Every version of your connections kept on the server is deleted. The connections on your devices stay.';
+
+  @override
+  String get syncDeleted => 'Deleted from the server.';
 }

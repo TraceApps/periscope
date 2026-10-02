@@ -74,6 +74,7 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
+| `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
 
 A provider set this way is written to the database on each start, shown
@@ -324,6 +325,23 @@ the window), the session ends and the computer leaves the list. Each code
 works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
+
+## Syncing connections
+
+Everyone can keep their saved connections (hosts, and if they choose their
+passwords and SSH keys, settings and snippets) on the server, as a backup that
+a new phone or computer restores from. (Staying in step automatically between
+devices is the next step.) It is optional: the app keeps working from its own
+files, and nothing is sent until the person uses **Settings > Backup and
+Restore > Back Up to the Server**.
+
+What the server holds is the app's encrypted backup, locked with a **sync
+passphrase** only that person knows. The server can't read it, and neither
+can an admin; it only keeps the last five versions (so a bad sync can be
+undone) and refuses a push made from an out-of-date copy, so two devices
+don't overwrite each other. A forgotten passphrase can't be recovered. The
+person can delete what's kept from the same screen. `PERISCOPE_SYNC_MAX_MB`
+limits a version's size.
 
 ## Computer Pictures
 

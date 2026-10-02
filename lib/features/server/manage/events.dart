@@ -161,6 +161,8 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'sync_deleted':
+      return EventLine(Icons.cloud_off_outlined, l.evSyncDeleted(who));
     case 'agent_updated':
       return EventLine(Icons.upload_rounded, l.evAgentUpdated(pc, s('build')));
     case 'agent_update_failed':

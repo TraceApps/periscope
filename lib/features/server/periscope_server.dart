@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
@@ -107,6 +108,47 @@ class InviteLink {
     if (m == null) return null;
     return InviteLink(m.group(1)!, m.group(2)!);
   }
+}
+
+/// One kept version of a person's synced connections.
+@immutable
+class SyncVersion {
+  const SyncVersion(this.version, this.at, this.device, this.size);
+  final int version;
+  final DateTime at;
+  final String device;
+  final int size;
+
+  factory SyncVersion.fromJson(Map<String, Object?> j) => SyncVersion(
+    (j['version'] as num).toInt(),
+    DateTime.fromMillisecondsSinceEpoch(
+      ((j['at'] as num?) ?? 0).toInt() * 1000,
+    ),
+    (j['device'] as String?) ?? '',
+    ((j['size'] as num?) ?? 0).toInt(),
+  );
+}
+
+/// What the server keeps of a person's synced connections.
+@immutable
+class SyncStatus {
+  const SyncStatus(this.versions, this.maxBytes);
+  final List<SyncVersion> versions;
+  final int maxBytes;
+
+  SyncVersion? get latest => versions.isEmpty ? null : versions.first;
+
+  factory SyncStatus.fromJson(Map<String, Object?> j) =>
+      SyncStatus(<SyncVersion>[
+        for (final v in (j['versions'] as List?) ?? const <Object?>[])
+          if (v is Map) SyncVersion.fromJson(v.cast<String, Object?>()),
+      ], ((j['max_bytes'] as num?) ?? 0).toInt());
+}
+
+/// A push made from an out-of-date copy: what the server has now.
+class SyncConflict implements Exception {
+  const SyncConflict(this.status);
+  final SyncStatus status;
 }
 
 /// What the sign-in page of a server offers.
@@ -656,6 +698,57 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     if (r.statusCode != 200) throw ServerException(_why(r));
     return r.bodyBytes;
   }
+
+  /// What the server keeps of this person's synced connections: the
+  /// versions (newest first), or null when it doesn't do that.
+  Future<SyncStatus?> syncStatus() async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.get(Uri.parse('$base/api/me/sync'), headers: _auth),
+    );
+    if (r.statusCode == 404) return null;
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    return SyncStatus.fromJson(jsonDecode(r.body) as Map<String, Object?>);
+  }
+
+  /// One kept version's bytes ([version] null: the latest).
+  Future<Uint8List> syncPull([int? version]) async {
+    final bytes = await apiBytes('/me/sync/${version ?? 'latest'}');
+    return Uint8List.fromList(bytes);
+  }
+
+  /// Keeps [sealed] as the next version, made from version [base] (0: none
+  /// yet). Throws [SyncConflict] when another device has synced since.
+  Future<int> syncPush(
+    Uint8List sealed, {
+    required int base,
+    required String device,
+  }) async {
+    final root = url;
+    if (root == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(
+      () => _client.put(
+        Uri.parse('$root/api/me/sync').replace(
+          queryParameters: <String, String>{'base': '$base', 'device': device},
+        ),
+        headers: <String, String>{
+          ..._auth,
+          'Content-Type': 'application/octet-stream',
+        },
+        body: sealed,
+      ),
+    );
+    if (r.statusCode == 409) {
+      final body = jsonDecode(r.body) as Map<String, Object?>;
+      throw SyncConflict(SyncStatus.fromJson(body));
+    }
+    if (r.statusCode != 200) throw ServerException(_why(r));
+    return ((jsonDecode(r.body) as Map)['version'] as num).toInt();
+  }
+
+  /// Forgets everything the server keeps of this person's connections.
+  Future<void> syncDelete() => api('DELETE', '/me/sync');
 
   /// A help link, for someone who isn't on the server: they run the one
   /// command it shows, and their computer is listed until they close it.
