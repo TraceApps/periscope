@@ -81,6 +81,12 @@ impl Approvals {
         let _ = self.questions.send(Question::Tell { title: format!("Message from {from}"), body: text.to_owned(), open });
     }
 
+    /// As [tell]: Windows' notifications go by themselves, so how long
+    /// isn't asked of them.
+    pub fn tell_for(&self, title: String, body: String, _stays: std::time::Duration) {
+        self.tell(title, body);
+    }
+
     /// Shows a notice at the computer.
     pub fn tell(&self, title: String, body: String) {
         let _ = self.questions.send(Question::Tell { title, body, open: None });

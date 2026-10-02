@@ -205,9 +205,10 @@ impl Joining {
             return None;
         };
         let code = pairing::new_code();
-        approvals.tell(
+        approvals.tell_for(
             format!("Pairing \u{201c}{name}\u{201d}"),
             format!("Type {code} on it to pair it with this computer. The code works for a minute."),
+            Duration::from_secs(60),
         );
         eprintln!("pairing {name}: code shown at the computer");
         // For testing from a script, which can't read the notification;

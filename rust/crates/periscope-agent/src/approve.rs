@@ -28,7 +28,13 @@ struct Question {
     answer: Option<Sender<Answer>>,
     /// A chat message, to reply to.
     chat: Option<ChatNote>,
+    /// How long a notice stays up (a question waits for its answer instead).
+    stays: Duration,
 }
+
+/// How long an ordinary notice stays on screen. Critical notifications
+/// ignore their timeout in KDE and stay until closed, so notices aren't.
+const NOTICE: Duration = Duration::from_secs(10);
 
 /// A chat message shown at the computer: a reply typed in its notification
 /// goes to [reply]; Open Chat opens [open], the conversation.
@@ -80,7 +86,7 @@ impl Approvals {
                                 return;
                             }
                             let Some(answer) = q.answer else {
-                                if let Err(e) = tell(&conn, &q.title, &q.body).await {
+                                if let Err(e) = tell(&conn, &q.title, &q.body, q.stays).await {
                                     eprintln!("couldn't tell the computer: {e:#}");
                                 }
                                 return;
@@ -108,6 +114,7 @@ impl Approvals {
             code,
             answer: Some(answer),
             chat: None,
+            stays: WAIT,
         });
         rx
     }
@@ -121,17 +128,24 @@ impl Approvals {
             code: None,
             answer: None,
             chat: Some(ChatNote { reply, open }),
+            stays: NOTICE,
         });
     }
 
-    /// Shows a notice at the computer, for [WAIT].
+    /// Shows a notice at the computer for a few seconds.
     pub fn tell(&self, title: String, body: String) {
+        self.tell_for(title, body, NOTICE);
+    }
+
+    /// Shows a notice that stays [stays] (a code to type, say).
+    pub fn tell_for(&self, title: String, body: String, stays: Duration) {
         let _ = self.questions.send(Question {
             title,
             body,
             code: None,
             answer: None,
             chat: None,
+            stays,
         });
     }
 }
@@ -162,7 +176,7 @@ async fn with_code(conn: &zbus::Connection, body: &str, code: Option<&str>) -> S
     }
 }
 
-async fn tell(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
+async fn tell(conn: &zbus::Connection, title: &str, body: &str, stays: Duration) -> Result<()> {
     let proxy = zbus::Proxy::new(
         conn,
         "org.freedesktop.Notifications",
@@ -171,7 +185,8 @@ async fn tell(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
     )
     .await?;
     let mut hints: HashMap<&str, Value> = HashMap::new();
-    hints.insert("urgency", Value::U8(2));
+    // Normal, not critical: the desktop then lets it go by itself.
+    hints.insert("urgency", Value::U8(1));
     let _: u32 = proxy
         .call(
             "Notify",
@@ -183,7 +198,7 @@ async fn tell(conn: &zbus::Connection, title: &str, body: &str) -> Result<()> {
                 body,
                 Vec::<&str>::new(),
                 hints,
-                WAIT.as_millis() as i32,
+                stays.as_millis() as i32,
             ),
         )
         .await

@@ -23,6 +23,7 @@
 
 ### Fixed
 
+- **Notices at the computer go away by themselves** (Linux): "Periscope Agent Is On" and the like were sent as critical notifications, which KDE keeps on screen until closed. They now show for about 10 seconds (a pairing code for a minute); only the question that needs an answer stays.
 - **Updating the Windows agent (per-user install) works:** the new build was refused as "already running" because the old one still held the lock, so it went back to the old build every time, and it opened a visible terminal window. The new build now waits for the old one to end and starts without a window, and "Updating…" goes back to the button if the agent never reports.
 - **A computer no longer stays "in use" after its viewer is gone:** when the screen had already been let go (or capture ended under a viewer), the agent kept reporting someone connected, which held an update back forever. Restart the agent once (or connect and leave) on a computer stuck like this.
 - **The update status in a computer's page stays inside its card** while downloading.
