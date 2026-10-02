@@ -780,7 +780,7 @@ void main() {
 
   testWidgets('sessions: who is connected, and ending one', (tester) async {
     final fake = await open(tester, const ManageServerScreen());
-    await tester.tap(find.text("Who's Connected"));
+    await tester.tap(find.text('Sessions'));
     await settle(tester);
     expect(find.text('Pixel'), findsOneWidget);
     expect(find.textContaining('on Desk'), findsOneWidget);

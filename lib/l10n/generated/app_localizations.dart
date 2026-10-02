@@ -9769,7 +9769,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageSessions.
   ///
   /// In en, this message translates to:
-  /// **'Who\'s Connected'**
+  /// **'Sessions'**
   String get manageSessions;
 
   /// No description provided for @manageSessionsBody.

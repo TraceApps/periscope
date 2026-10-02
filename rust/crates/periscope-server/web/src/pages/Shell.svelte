@@ -23,7 +23,7 @@
 
   const pages = [
     { path: '/devices', label: 'Computers', icon: 'devices' },
-    { path: '/sessions', label: 'Who\'s Connected', short: 'Connected', icon: 'sessions' },
+    { path: '/sessions', label: 'Sessions', icon: 'sessions' },
     { path: '/people', label: 'People', icon: 'people', admin: true },
     { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
     { path: '/activity', label: 'Activity', icon: 'activity', admin: true },

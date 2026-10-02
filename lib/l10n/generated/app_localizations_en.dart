@@ -5870,7 +5870,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manageSessions => 'Who\'s Connected';
+  String get manageSessions => 'Sessions';
 
   @override
   String get manageSessionsBody =>

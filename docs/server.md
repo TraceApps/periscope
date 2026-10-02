@@ -306,7 +306,7 @@ its last few characters, and sent nowhere. Each alert is noted in Activity.
 
 ## Sessions
 
-**Who's Connected** (in the sidebar, and in the app under Manage Server) shows who is
+**Sessions** (in the sidebar, and in the app under Manage Server) shows who is
 connected to which computer right now and for how long: every session for an
 admin, those on their own computers for anyone else. **End Session** lets the
 viewer go (the page, or the app, says it was ended from the server and

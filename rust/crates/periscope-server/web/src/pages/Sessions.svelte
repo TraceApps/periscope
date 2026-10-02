@@ -64,7 +64,7 @@
 </script>
 
 <div class="head">
-  <h1>Who's Connected</h1>
+  <h1>Sessions</h1>
   <p class="muted">{user.role === 'admin' ? 'Everyone connected right now.' : 'Who is connected to your computers right now.'}</p>
 </div>
 

@@ -2470,7 +2470,7 @@
   "addComputerWindowsService": "Windows service (for every account, and the sign-in screen)",
   "evSessionEnded": "{who} ended the session of {viewer} on {pc}",
   "@evSessionEnded": {"placeholders": {"who": {"type": "String"}, "viewer": {"type": "String"}, "pc": {"type": "String"}}},
-  "manageSessions": "Who's Connected",
+  "manageSessions": "Sessions",
   "manageSessionsBody": "Who is connected right now, and ending a session.",
   "sessionsNone": "Nobody is connected to a computer right now.",
   "sessionsOn": "on {device}",
