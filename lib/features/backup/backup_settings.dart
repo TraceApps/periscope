@@ -24,6 +24,80 @@ import 'backup.dart';
 Future<void> restoreFromBackup(BuildContext context) =>
     const BackupSettings()._restore(context);
 
+/// Turns automatic sync on (asking for the sync passphrase first, with what
+/// to include) or off.
+Future<void> turnServerSync(BuildContext context, bool on) async {
+  final scope = AppScope.of(context);
+  final l = context.l10n;
+  if (!on) {
+    await scope.settings.setSyncAuto(false);
+    return;
+  }
+  final remembered = await scope.vault.secret(_syncSecret);
+  if (!context.mounted) return;
+  final choice = await showDialog<_BackupChoice>(
+    context: context,
+    builder: (_) => _BackupDialog(
+      title: l.syncAuto,
+      passwordLabel: l.syncPassphrase,
+      saveLabel: l.syncTurnOn,
+      initialPassword: remembered,
+      initialSecrets: scope.settings.syncSecrets,
+      initialSettings: false,
+      showSettings: false,
+    ),
+  );
+  if (choice == null) return;
+  await scope.vault.setSecret(_syncSecret, choice.password);
+  await scope.settings.setSyncSecrets(choice.secrets);
+  await scope.settings.setSyncAuto(true);
+}
+
+/// Right after signing in: when the server keeps connections and this device
+/// has none and isn't syncing, offers to bring them in.
+Future<void> offerServerRestore(BuildContext context) async {
+  final scope = AppScope.of(context);
+  final server = scope.server;
+  if (server == null ||
+      scope.settings.syncAuto ||
+      scope.hosts.hosts.isNotEmpty) {
+    return;
+  }
+  final SyncStatus? status;
+  try {
+    status = await server.syncStatus();
+  } on Object {
+    return;
+  }
+  final latest = status?.latest;
+  if (latest == null || !context.mounted) return;
+  final l = context.l10n;
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.cloud_download_outlined),
+      title: Text(l.syncOfferTitle),
+      content: Text(
+        l.syncOfferBody(
+          latest.device,
+          DateFormat.yMMMd().add_jm().format(latest.at),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.syncOfferNo),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(l.syncOfferYes),
+        ),
+      ],
+    ),
+  );
+  if (yes == true && context.mounted) await turnServerSync(context, true);
+}
+
 /// Where the sync passphrase is kept on this device.
 const _syncSecret = 'sync.passphrase';
 
@@ -276,34 +350,8 @@ class BackupSettings extends StatelessWidget {
     }
   }
 
-  /// Turns automatic sync on (asking for the sync passphrase first, with
-  /// what to include) or off.
-  Future<void> _serverAuto(BuildContext context, bool on) async {
-    final scope = AppScope.of(context);
-    final l = context.l10n;
-    if (!on) {
-      await scope.settings.setSyncAuto(false);
-      return;
-    }
-    final remembered = await scope.vault.secret(_syncSecret);
-    if (!context.mounted) return;
-    final choice = await showDialog<_BackupChoice>(
-      context: context,
-      builder: (_) => _BackupDialog(
-        title: l.syncAuto,
-        passwordLabel: l.syncPassphrase,
-        saveLabel: l.syncTurnOn,
-        initialPassword: remembered,
-        initialSecrets: scope.settings.syncSecrets,
-        initialSettings: false,
-        showSettings: false,
-      ),
-    );
-    if (choice == null) return;
-    await scope.vault.setSecret(_syncSecret, choice.password);
-    await scope.settings.setSyncSecrets(choice.secrets);
-    await scope.settings.setSyncAuto(true);
-  }
+  Future<void> _serverAuto(BuildContext context, bool on) =>
+      turnServerSync(context, on);
 
   /// Brings a version kept on the server into the app.
   Future<void> _serverRestore(

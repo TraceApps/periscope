@@ -42,8 +42,9 @@ class _Cloud {
         200,
       );
     }
-    if (r.url.path == '/api/devices')
+    if (r.url.path == '/api/devices') {
       return http.Response(jsonEncode({'devices': []}), 200);
+    }
     if (r.url.path == '/api/me/sync' && r.method == 'GET') {
       return http.Response(jsonEncode(_status()), 200);
     }
@@ -147,7 +148,7 @@ void main() {
     () async {
       FlutterSecureStorage.setMockInitialValues(<String, String>{
         'app.server.token': 'tok',
-        'app.${syncPassphraseSecret}': 'a sync passphrase',
+        'app.$syncPassphraseSecret': 'a sync passphrase',
       });
       final cloud = _Cloud();
       final a = _Device('Pixel', cloud);
@@ -201,7 +202,7 @@ void main() {
     () async {
       FlutterSecureStorage.setMockInitialValues(<String, String>{
         'app.server.token': 'tok',
-        'app.${syncPassphraseSecret}': 'a sync passphrase',
+        'app.$syncPassphraseSecret': 'a sync passphrase',
       });
       final cloud = _Cloud();
       final a = _Device('Pixel', cloud);

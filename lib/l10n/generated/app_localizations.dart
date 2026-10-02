@@ -10425,6 +10425,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn On'**
   String get syncTurnOn;
+
+  /// No description provided for @syncOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Connections Are on This Server'**
+  String get syncOfferTitle;
+
+  /// No description provided for @syncOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{device} backed them up on {when}. Turn on sync to bring them to this device with your sync passphrase, and keep them in step.'**
+  String syncOfferBody(String device, String when);
+
+  /// No description provided for @syncOfferYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn On Sync'**
+  String get syncOfferYes;
+
+  /// No description provided for @syncOfferNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Now'**
+  String get syncOfferNo;
 }
 
 class _AppLocalizationsDelegate

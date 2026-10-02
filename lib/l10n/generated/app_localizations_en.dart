@@ -6264,4 +6264,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncTurnOn => 'Turn On';
+
+  @override
+  String get syncOfferTitle => 'Your Connections Are on This Server';
+
+  @override
+  String syncOfferBody(String device, String when) {
+    return '$device backed them up on $when. Turn on sync to bring them to this device with your sync passphrase, and keep them in step.';
+  }
+
+  @override
+  String get syncOfferYes => 'Turn On Sync';
+
+  @override
+  String get syncOfferNo => 'Not Now';
 }

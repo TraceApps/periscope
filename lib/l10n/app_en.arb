@@ -2601,5 +2601,10 @@
   "syncStatusFailed": "Not synced: {why}",
   "@syncStatusFailed": { "placeholders": { "why": { "type": "String" } } },
   "syncNow": "Sync Now",
-  "syncTurnOn": "Turn On"
+  "syncTurnOn": "Turn On",
+  "syncOfferTitle": "Your Connections Are on This Server",
+  "syncOfferBody": "{device} backed them up on {when}. Turn on sync to bring them to this device with your sync passphrase, and keep them in step.",
+  "@syncOfferBody": { "placeholders": { "device": { "type": "String" }, "when": { "type": "String" } } },
+  "syncOfferYes": "Turn On Sync",
+  "syncOfferNo": "Not Now"
 }

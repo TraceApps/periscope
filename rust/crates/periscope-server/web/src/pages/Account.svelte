@@ -8,6 +8,7 @@
   import Copy from '../lib/Copy.svelte';
   import AppearanceCard from '../lib/AppearanceCard.svelte';
   import SignInMethods from '../lib/SignInMethods.svelte';
+  import SyncCard from '../lib/SyncCard.svelte';
 
   let { user, onRenamed } = $props();
 
@@ -162,6 +163,7 @@
   </form>
 
   <SignInMethods />
+  <SyncCard />
 
   <form class="card" onsubmit={savePassword}>
     <h2>Password</h2>

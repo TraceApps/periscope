@@ -12,6 +12,7 @@ import 'help_someone.dart';
 import 'manage/manage_screen.dart';
 import 'periscope_server.dart';
 import 'provider_logo.dart';
+import '../backup/backup_settings.dart';
 import 'sso_flow.dart';
 
 /// Settings > Periscope Server: signing in to one, and who's signed in.
@@ -145,11 +146,20 @@ class _SignedIn extends StatelessWidget {
 
 /// Asks for a server's address, a username and a password, and signs in;
 /// true once signed in.
-Future<bool> showServerSignIn(BuildContext context, PeriscopeServer server) =>
-    showDialog<bool>(
-      context: context,
-      builder: (_) => _SignInDialog(server),
-    ).then((v) => v ?? false);
+Future<bool> showServerSignIn(
+  BuildContext context,
+  PeriscopeServer server,
+) async {
+  final signedIn =
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => _SignInDialog(server),
+      ) ??
+      false;
+  // A new device on a server that keeps this person's connections.
+  if (signedIn && context.mounted) await offerServerRestore(context);
+  return signedIn;
+}
 
 class _SignInDialog extends StatefulWidget {
   const _SignInDialog(this.server);
