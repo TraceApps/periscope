@@ -423,6 +423,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
 
     // What the session reports, for the page.
     let first_error: Arc<Mutex<Option<String>>> = Arc::default();
+    // Where the server is dialing, for saying so when it can't get through.
+    let target = format!("{}:{}", saved.address, saved.port);
     let report = {
         let (out, seen, app, saved_label) = (out_tx.clone(), seen.clone(), app.clone(), saved.label.clone());
         let (user_id, user_name, ip) = (user.id, user.name.clone(), ip.clone());
@@ -463,6 +465,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                     if rejected && let Some(fp) = fp {
                         text(json!({ "type": "hostkey", "fingerprint": fp, "changed": false }));
                     } else if let Some(r) = reason {
+                        let r = explain(&r, &target);
                         *first_error.lock().unwrap() = Some(r.clone());
                         text(json!({ "type": "error", "error": r }));
                     } else {
@@ -669,4 +672,31 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32)) -> 
         _ => {}
     }
     out
+}
+
+/// A connection failure in words that say what the server tried and where it
+/// stands: the connection is made from the server, not from the browser, so
+/// "refused" or "unreachable" is about the server's view of the host.
+fn explain(reason: &str, target: &str) -> String {
+    let lower = reason.to_lowercase();
+    if lower.contains("connection refused") {
+        format!("{target} refused the connection. The server connects from where it runs, so check that the port is right and that the machine allows connections from the server's address (a firewall, or a service that listens only on one network).")
+    } else if lower.contains("timed out") || lower.contains("no route") || lower.contains("unreachable") {
+        format!("The server couldn't reach {target}. It connects from where it runs, so use an address the server can reach; one your browser can reach isn't enough.")
+    } else {
+        reason.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod explain_tests {
+    use super::explain;
+
+    #[test]
+    fn a_failure_names_where_the_server_tried() {
+        let r = explain("Connection refused (os error 111)", "10.0.0.5:3389");
+        assert!(r.starts_with("10.0.0.5:3389 refused"));
+        assert!(explain("connection timed out", "h:1").contains("couldn't reach h:1"));
+        assert_eq!(explain("Bad password", "h:1"), "Bad password");
+    }
 }
