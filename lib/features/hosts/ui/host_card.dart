@@ -27,6 +27,7 @@ enum HostAction {
   favorite,
   moveToGroup,
   addToHome,
+  computerPage,
   delete,
 }
 

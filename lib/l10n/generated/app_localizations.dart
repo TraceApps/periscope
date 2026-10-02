@@ -9769,7 +9769,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageSessions.
   ///
   /// In en, this message translates to:
-  /// **'Sessions'**
+  /// **'Who\'s Connected'**
   String get manageSessions;
 
   /// No description provided for @manageSessionsBody.
@@ -10899,6 +10899,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t reach {server}.'**
   String serverBannerOffline(String server);
+
+  /// No description provided for @hostComputerPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer Page'**
+  String get hostComputerPage;
+
+  /// No description provided for @serverOfflineWake.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is offline. Wake it?'**
+  String serverOfflineWake(String name);
+
+  /// No description provided for @connectedNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected on {server}'**
+  String connectedNowTitle(String server);
+
+  /// No description provided for @connectedNowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See Everyone'**
+  String get connectedNowAll;
+
+  /// No description provided for @filesHomeServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On {server}'**
+  String filesHomeServer(String server);
+
+  /// No description provided for @filesHomeServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens its files over a session with it'**
+  String get filesHomeServerBody;
 }
 
 class _AppLocalizationsDelegate

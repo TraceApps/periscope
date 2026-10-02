@@ -2470,7 +2470,7 @@
   "addComputerWindowsService": "Windows service (for every account, and the sign-in screen)",
   "evSessionEnded": "{who} ended the session of {viewer} on {pc}",
   "@evSessionEnded": {"placeholders": {"who": {"type": "String"}, "viewer": {"type": "String"}, "pc": {"type": "String"}}},
-  "manageSessions": "Sessions",
+  "manageSessions": "Who's Connected",
   "manageSessionsBody": "Who is connected right now, and ending a session.",
   "sessionsNone": "Nobody is connected to a computer right now.",
   "sessionsOn": "on {device}",
@@ -2701,5 +2701,14 @@
   "serverBannerSignedOut": "{server} has signed this device out.",
   "@serverBannerSignedOut": {"placeholders": {"server": {"type": "String"}}},
   "serverBannerOffline": "Can't reach {server}.",
-  "@serverBannerOffline": {"placeholders": {"server": {"type": "String"}}}
+  "@serverBannerOffline": {"placeholders": {"server": {"type": "String"}}},
+  "hostComputerPage": "Computer Page",
+  "serverOfflineWake": "{name} is offline. Wake it?",
+  "@serverOfflineWake": {"placeholders": {"name": {"type": "String"}}},
+  "connectedNowTitle": "Connected on {server}",
+  "@connectedNowTitle": {"placeholders": {"server": {"type": "String"}}},
+  "connectedNowAll": "See Everyone",
+  "filesHomeServer": "On {server}",
+  "@filesHomeServer": {"placeholders": {"server": {"type": "String"}}},
+  "filesHomeServerBody": "Opens its files over a session with it"
 }

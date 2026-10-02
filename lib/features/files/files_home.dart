@@ -51,14 +51,26 @@ class FilesHome extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(leading: const ShellMenuButton(), title: Text(l.navFiles)),
       body: ListenableBuilder(
-        listenable: Listenable.merge(<Listenable>[scope.hosts, scope.sessions]),
+        listenable: Listenable.merge(<Listenable>[
+          scope.hosts,
+          scope.sessions,
+          ?scope.server,
+        ]),
         builder: (context, _) {
           final hosts = scope.hosts.hosts;
           final open = scope.sessions.sessions
               .where((s) => s.kind == SessionKind.files)
               .toList();
           final list = machines(hosts);
-          if (list.isEmpty) return const _Empty();
+          // The server's computers that are on: their files open through a
+          // session with them.
+          final server = scope.server;
+          final online = <Host>[
+            if (server != null && server.signedIn)
+              for (final h in server.hosts)
+                if (server.deviceFor(h)?.online ?? false) h,
+          ];
+          if (list.isEmpty && online.isEmpty) return const _Empty();
           // Machines in columns on a wide window, each heading across them.
           return AdaptivePage(
             minColumnWidth: 360,
@@ -79,7 +91,23 @@ class FilesHome extends StatelessWidget {
                     onTap: () => scope.sessions.open(s.host, SessionKind.files),
                   ),
               ],
-              FullWidth(child: _Header(l.filesHomeMachines)),
+              if (online.isNotEmpty) ...<Widget>[
+                FullWidth(
+                  child: _Header(l.filesHomeServer(scope.server!.title)),
+                ),
+                for (final h in online)
+                  _MachineTile(
+                    host: h,
+                    subtitle: l.filesHomeServerBody,
+                    onTap: () => scope.sessions.open(
+                      h,
+                      SessionKind.desktop,
+                      filesFirst: true,
+                    ),
+                  ),
+              ],
+              if (list.isNotEmpty)
+                FullWidth(child: _Header(l.filesHomeMachines)),
               for (final h in list)
                 _MachineTile(
                   host: h,

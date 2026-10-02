@@ -93,10 +93,15 @@ class RemoteSessionScreen extends StatefulWidget {
     required this.host,
     this.passwordOverride,
     this.autoTrustCertificate = false,
+    this.startInFiles = false,
     super.key,
   });
 
   final Host host;
+
+  /// Opened from Files: shows the computer's files once connected (an agent
+  /// that takes files over the session).
+  final bool startInFiles;
 
   /// Bypasses the keychain. Only used by the scripted connectivity test, where
   /// there is no keychain to read from.
@@ -689,6 +694,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// The agent takes files over the session (it says so; one from before
   /// doesn't): Browse Files, Send Files and a drop go there, with no SSH.
   bool _agentFiles = false;
+  bool _startedInFiles = false;
   bool get _soundOn => _soundChoice ?? _soundAsked;
 
   /// Periscope's agent can start or stop its sound at any time; RDP agrees
@@ -1792,6 +1798,15 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
           _agentChat = chat;
           _agentGameMode = gameMode;
         });
+        if (widget.startInFiles &&
+            files &&
+            !_startedInFiles &&
+            _textureId != null) {
+          _startedInFiles = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _browseFiles();
+          });
+        }
         // On again, as it was last time with this computer.
         if (gameMode &&
             !_gameMode &&

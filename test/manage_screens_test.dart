@@ -9,10 +9,15 @@ import 'package:http/testing.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/files/files_home.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/ui/host_actions.dart';
+import 'package:periscope/features/hosts/ui/host_card.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/connected_now.dart';
 import 'package:periscope/features/server/manage/manage_screen.dart';
 import 'package:periscope/features/server/manage/share_folder.dart';
 import 'package:periscope/features/server/periscope_server.dart';
@@ -628,6 +633,57 @@ void main() {
     expect(find.text('Sign In to a Server'), findsOneWidget);
   });
 
+  testWidgets('an offline server computer can be woken from its sheet', (
+    tester,
+  ) async {
+    late HostAction chosen;
+    final fake = await open(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            final server = AppScope.of(context).server!;
+            await server.refresh();
+            final laptop = server.hosts.firstWhere((h) => h.label == 'Laptop');
+            if (!context.mounted) return;
+            chosen = (await showHostActions(
+              context,
+              host: laptop,
+              status: Reachability.unreachable,
+            ))!;
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+    // Wake is offered, and the computer's own page is a row away.
+    expect(find.text('Wake'), findsOneWidget);
+    expect(find.text('Computer Page'), findsOneWidget);
+    await tester.tap(find.text('Wake'));
+    await tester.pumpAndSettle();
+    expect(chosen, HostAction.wake);
+    expect(fake.changes, isEmpty);
+  });
+
+  testWidgets('the Sessions tab says who else is connected', (tester) async {
+    await open(tester, const Scaffold(body: ConnectedNow()));
+    expect(find.text('Connected on Home Lab'), findsOneWidget);
+    expect(find.text('Pixel'), findsOneWidget);
+    expect(find.text('See Everyone'), findsOneWidget);
+  });
+
+  testWidgets('Files lists the server\'s computers that are on', (
+    tester,
+  ) async {
+    await open(tester, const FilesHome());
+    expect(find.text('On Home Lab'), findsOneWidget);
+    // The one that is on, not the one that is off.
+    expect(find.text('Desk'), findsOneWidget);
+    expect(find.text('Laptop'), findsNothing);
+  });
+
   testWidgets('people: list, invite', (tester) async {
     final fake = await open(tester, const ManageServerScreen());
     await tester.tap(find.text('People'));
@@ -692,7 +748,7 @@ void main() {
 
   testWidgets('sessions: who is connected, and ending one', (tester) async {
     final fake = await open(tester, const ManageServerScreen());
-    await tester.tap(find.text('Sessions'));
+    await tester.tap(find.text("Who's Connected"));
     await settle(tester);
     expect(find.text('Pixel'), findsOneWidget);
     expect(find.textContaining('on Desk'), findsOneWidget);

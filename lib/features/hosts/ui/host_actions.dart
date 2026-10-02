@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/theme.dart';
+import '../../../app/app_scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../model/host.dart';
@@ -43,6 +44,11 @@ class _HostActions extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final l = context.l10n;
     void pick(HostAction a) => Navigator.of(context).pop(a);
+    // A server's computer is woken by the server, from here as on its page.
+    final serverWake =
+        host.fromServer &&
+        status != Reachability.reachable &&
+        (AppScope.of(context).server?.deviceFor(host)?.canWake ?? false);
 
     final big = <Widget>[
       if (connected)
@@ -77,6 +83,13 @@ class _HostActions extends StatelessWidget {
           tint: c.sleeping,
           onTap: () =>
               pick(host.canWake ? HostAction.wake : HostAction.setUpWake),
+        ),
+      if (serverWake)
+        _Big(
+          icon: Icons.bolt_rounded,
+          label: l.commonWake,
+          tint: c.sleeping,
+          onTap: () => pick(HostAction.wake),
         ),
       if (host.protocol != Protocol.sftp && !host.fromServer)
         _Big(
@@ -185,7 +198,13 @@ class _HostActions extends StatelessWidget {
               ),
             ),
             const SizedBox(height: Tk.s3),
-            if (!host.fromServer || connected) const Divider(),
+            const Divider(),
+            if (host.fromServer)
+              row(
+                HostAction.computerPage,
+                Icons.dns_outlined,
+                l.hostComputerPage,
+              ),
             if (connected)
               row(HostAction.disconnect, Icons.logout, l.commonDisconnect),
             if (!host.fromServer) ...<Widget>[

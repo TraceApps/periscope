@@ -1,3 +1,5 @@
+import '../server/connected_now.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_scope.dart';
@@ -120,6 +122,7 @@ class _SessionSlot extends StatelessWidget {
       SessionKind.desktop => RemoteSessionScreen(
         host: session.host,
         passwordOverride: session.password,
+        startInFiles: session.filesFirst,
       ),
       SessionKind.terminal => SshScreen(host: session.host),
       SessionKind.files => FilesScreen(
@@ -288,7 +291,7 @@ class _Empty extends StatelessWidget {
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(Tk.s6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -307,6 +310,7 @@ class _Empty extends StatelessWidget {
               onPressed: onShowHosts,
               child: Text(context.l10n.sessionsGoToHosts),
             ),
+            const ConnectedNow(),
           ],
         ),
       ),

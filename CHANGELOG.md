@@ -8,6 +8,8 @@
 
 ### Changed
 
+- **A server's computers can be woken, and managed, from the host list** (app): an offline computer the server can wake offers Wake in its sheet and in the "offline" note, and every server computer has a Computer Page row (share, tags, history, share link, update) instead of those living only under Manage Server.
+- **Sessions and Files cover the server too** (app): the Sessions tab, when empty, shows who else is connected on the server, and Files lists the server's computers that are on and opens their files over a session. The server's "Sessions" page is now "Who's Connected", so the word means one thing.
 - **Everything about your account and the server is under one card at the top of Settings** (app): it shows who is signed in, the server, the Home or Remote address in use and how syncing is going, and opens Settings > Account, where sign-in, addresses, sync (moved here from Backup and Import), Manage Server, Help Someone and Open Web Console now live. Backup and Import keeps files and imports only.
 - **The host list says so when the server is a problem** (signed out, or can't be reached), with a button to sign in again or try again; nothing shows when it's fine.
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../server/help_someone.dart';
+import '../../server/manage/computer_screen.dart';
 import '../../server/manage/share_folder.dart';
 import '../../server/server_addresses.dart';
 import '../../server/server_banner.dart';
@@ -389,10 +390,24 @@ class _HostsScreenState extends State<HostsScreen> {
     if (host.fromServer) {
       // On or not, as the server knows; nothing to wake from here.
       if (_status[host.id] != Reachability.reachable) {
+        final canWake =
+            AppScope.of(context).server?.deviceFor(host)?.canWake ?? false;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text(context.l10n.serverOffline(host.label))),
+            SnackBar(
+              content: Text(
+                canWake
+                    ? context.l10n.serverOfflineWake(host.label)
+                    : context.l10n.serverOffline(host.label),
+              ),
+              action: canWake
+                  ? SnackBarAction(
+                      label: context.l10n.commonWake,
+                      onPressed: () => unawaited(_wakeServer(host)),
+                    )
+                  : null,
+            ),
           );
         return;
       }
@@ -406,6 +421,35 @@ class _HostsScreenState extends State<HostsScreen> {
       Protocol.sftp => SessionKind.files,
       Protocol.rdp || Protocol.vnc || Protocol.agent => SessionKind.desktop,
     });
+  }
+
+  /// Asks the server to wake one of its computers, then watches the list for
+  /// it to come up.
+  Future<void> _wakeServer(Host host) async {
+    final server = AppScope.of(context).server;
+    final id = int.tryParse(
+      host.id.substring(PeriscopeServer.hostPrefix.length),
+    );
+    if (server == null || id == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    try {
+      await server.api('POST', '/devices/$id/wake');
+    } on ServerException catch (e) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l.deviceWakeSent)));
+    // The list refreshes by itself while it shows; this just asks sooner.
+    for (var i = 0; i < 24 && mounted; i++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      await server.refresh();
+      if (server.deviceFor(host)?.online ?? false) return;
+    }
   }
 
   Future<void> _openFiles(Host host) async {
@@ -756,7 +800,16 @@ class _HostsScreenState extends State<HostsScreen> {
           await requestCloseSession(context, s);
         }
       case HostAction.wake:
-        await _wake(host);
+        await (host.fromServer ? _wakeServer(host) : _wake(host));
+      case HostAction.computerPage:
+        final id = int.tryParse(
+          host.id.substring(PeriscopeServer.hostPrefix.length),
+        );
+        if (id != null) {
+          await Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => ComputerScreen(id)));
+        }
       case HostAction.files:
         await _openFiles(host);
       case HostAction.tunnels:

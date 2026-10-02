@@ -5870,7 +5870,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get manageSessions => 'Sessions';
+  String get manageSessions => 'Who\'s Connected';
 
   @override
   String get manageSessionsBody =>
@@ -6560,4 +6560,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String serverBannerOffline(String server) {
     return 'Can\'t reach $server.';
   }
+
+  @override
+  String get hostComputerPage => 'Computer Page';
+
+  @override
+  String serverOfflineWake(String name) {
+    return '$name is offline. Wake it?';
+  }
+
+  @override
+  String connectedNowTitle(String server) {
+    return 'Connected on $server';
+  }
+
+  @override
+  String get connectedNowAll => 'See Everyone';
+
+  @override
+  String filesHomeServer(String server) {
+    return 'On $server';
+  }
+
+  @override
+  String get filesHomeServerBody => 'Opens its files over a session with it';
 }

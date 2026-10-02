@@ -24,6 +24,7 @@ class ServerDevice {
     required this.about,
     this.viewer,
     this.temporary = false,
+    this.canWake = false,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -36,6 +37,7 @@ class ServerDevice {
     viewer: j['viewer'] as String?,
     about: (j['about'] as Map?)?.cast<String, Object?>() ?? const {},
     temporary: j['temporary'] == true,
+    canWake: j['can_wake'] == true,
   );
 
   final int id;
@@ -55,6 +57,9 @@ class ServerDevice {
 
   /// A help session's computer, gone when they close it.
   final bool temporary;
+
+  /// Offline, and the server knows an address to wake it by.
+  final bool canWake;
 }
 
 /// A help link: for someone to run, to be helped (see

@@ -17,6 +17,7 @@ class OpenSession {
     this.password,
     this.path,
     this.pathRequest = 0,
+    this.filesFirst = false,
   });
 
   final String id;
@@ -31,6 +32,10 @@ class OpenSession {
   /// A password given for this session only (Quick Connect); saved hosts
   /// keep theirs in the keychain instead.
   final String? password;
+
+  /// A desktop session opened from Files: it shows the computer's files as
+  /// soon as it has connected.
+  final bool filesFirst;
 }
 
 /// The sessions open at once, as tabs.
@@ -63,6 +68,7 @@ class SessionManager extends ChangeNotifier {
     SessionKind kind, {
     String? password,
     String? path,
+    bool filesFirst = false,
   }) {
     final existing = _sessions
         .where((s) => s.host.id == host.id && s.kind == kind)
@@ -76,6 +82,7 @@ class SessionManager extends ChangeNotifier {
         kind: kind,
         password: password,
         path: path,
+        filesFirst: filesFirst,
       );
       _sessions[_sessions.indexOf(existing)] = fresh;
       _selectedId = fresh.id;
@@ -91,6 +98,7 @@ class SessionManager extends ChangeNotifier {
           kind: kind,
           password: password,
           path: path,
+          filesFirst: filesFirst,
         );
     if (existing == null) {
       _sessions.add(session);
