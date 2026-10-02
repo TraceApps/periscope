@@ -2011,6 +2011,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         :final codec,
         :final width,
         :final height,
+        :final dropped,
+        :final gaps,
       ):
         // Pictures again: back.
         if (_resuming) setState(() => _resuming = false);
@@ -2026,6 +2028,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
             path: _quality?.path,
             allowedKbps: _quality?.kbps,
             fullKbps: _quality?.fullKbps,
+            dropped: dropped,
+            gaps: gaps,
           ),
         );
       case rust.BridgeEvent_Bell():

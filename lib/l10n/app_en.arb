@@ -2652,5 +2652,8 @@
   "evRemoteDesktopOpened": "{who} opened the remote desktop {host}",
   "@evRemoteDesktopOpened": { "placeholders": { "who": { "type": "String" }, "host": { "type": "String" } } },
   "syncWeb": "Show My Hosts in the Web Console",
-  "syncWebBody": "Keeps your SSH, VNC and RDP hosts and the ones saved in the server's web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys."
+  "syncWebBody": "Keeps your SSH, VNC and RDP hosts and the ones saved in the server's web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.",
+  "statsDropped": "Dropped",
+  "statsGaps": "Gaps",
+  "statsWhyDecode": "This phone can't decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps."
 }

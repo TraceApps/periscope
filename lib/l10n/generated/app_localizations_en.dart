@@ -6406,4 +6406,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncWebBody =>
       'Keeps your SSH, VNC and RDP hosts and the ones saved in the server\'s web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.';
+
+  @override
+  String get statsDropped => 'Dropped';
+
+  @override
+  String get statsGaps => 'Gaps';
+
+  @override
+  String get statsWhyDecode =>
+      'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.';
 }

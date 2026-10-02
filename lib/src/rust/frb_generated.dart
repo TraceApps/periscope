@@ -2890,6 +2890,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           codec: dco_decode_opt_String(raw[4]),
           width: dco_decode_u_16(raw[5]),
           height: dco_decode_u_16(raw[6]),
+          dropped: dco_decode_opt_box_autoadd_u_32(raw[7]),
+          gaps: dco_decode_opt_box_autoadd_u_32(raw[8]),
         );
       case 18:
         return BridgeEvent_FilesSupported(supported: dco_decode_bool(raw[1]));
@@ -3503,6 +3505,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_codec = sse_decode_opt_String(deserializer);
         var var_width = sse_decode_u_16(deserializer);
         var var_height = sse_decode_u_16(deserializer);
+        var var_dropped = sse_decode_opt_box_autoadd_u_32(deserializer);
+        var var_gaps = sse_decode_opt_box_autoadd_u_32(deserializer);
         return BridgeEvent_Stats(
           fps: var_fps,
           kbps: var_kbps,
@@ -3510,6 +3514,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           codec: var_codec,
           width: var_width,
           height: var_height,
+          dropped: var_dropped,
+          gaps: var_gaps,
         );
       case 18:
         var var_supported = sse_decode_bool(deserializer);
@@ -4294,6 +4300,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         codec: final codec,
         width: final width,
         height: final height,
+        dropped: final dropped,
+        gaps: final gaps,
       ):
         sse_encode_i_32(17, serializer);
         sse_encode_f_32(fps, serializer);
@@ -4302,6 +4310,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_opt_String(codec, serializer);
         sse_encode_u_16(width, serializer);
         sse_encode_u_16(height, serializer);
+        sse_encode_opt_box_autoadd_u_32(dropped, serializer);
+        sse_encode_opt_box_autoadd_u_32(gaps, serializer);
       case BridgeEvent_FilesSupported(supported: final supported):
         sse_encode_i_32(18, serializer);
         sse_encode_bool(supported, serializer);

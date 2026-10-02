@@ -63,6 +63,11 @@ pub enum StreamUpdate {
         width: u16,
         height: u16,
         decoder: String,
+        /// Pictures that arrived and were skipped in the last second because
+        /// the decoder was behind (the phone can't keep up).
+        dropped: u32,
+        /// Gaps in what arrived (lost packets) in the last second.
+        gaps: u32,
     },
     /// The machine's monitors, where they sit in the every-monitor picture.
     Monitors(Vec<wire::MonitorRect>),
@@ -819,6 +824,8 @@ fn session(
                     width: w as u16,
                     height: h as u16,
                     decoder: format!("{}, {hardware}, {per_frame:.0} ms", last_video.name()),
+                    dropped: skipped,
+                    gaps,
                 });
             }
             // Falling behind two seconds running asks for a step fewer

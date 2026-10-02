@@ -10641,6 +10641,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps your SSH, VNC and RDP hosts and the ones saved in the server\'s web console the same list, both ways. The server sees where each host is and its user name, never passwords or keys.'**
   String get syncWebBody;
+
+  /// No description provided for @statsDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped'**
+  String get statsDropped;
+
+  /// No description provided for @statsGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps'**
+  String get statsGaps;
+
+  /// No description provided for @statsWhyDecode.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone can\'t decode as fast as pictures arrive, so some are skipped: a lower frame rate or a smaller picture helps.'**
+  String get statsWhyDecode;
 }
 
 class _AppLocalizationsDelegate

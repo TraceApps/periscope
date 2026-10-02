@@ -303,6 +303,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             width,
             height,
             decoder,
+            dropped,
+            gaps,
         } => BridgeEvent::Stats {
             fps,
             kbps,
@@ -310,6 +312,8 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             codec: Some(decoder),
             width,
             height,
+            dropped: Some(dropped),
+            gaps: Some(gaps),
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },

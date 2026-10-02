@@ -209,6 +209,11 @@ sealed class BridgeEvent with _$BridgeEvent {
     String? codec,
     required int width,
     required int height,
+
+    /// Agent sessions: pictures skipped in the last second because the
+    /// decoder was behind, and gaps (lost packets) in what arrived.
+    int? dropped,
+    int? gaps,
   }) = BridgeEvent_Stats;
 
   /// Whether the server takes files over the clipboard (Windows does).

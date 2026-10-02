@@ -21,6 +21,8 @@ class SessionStats {
     this.path,
     this.allowedKbps,
     this.fullKbps,
+    this.dropped,
+    this.gaps,
   });
 
   final double fps;
@@ -38,6 +40,11 @@ class SessionStats {
   final int? allowedKbps;
   final int? fullKbps;
 
+  /// Agent sessions: pictures skipped in the last second because the decoder
+  /// was behind, and gaps (lost packets) in what arrived.
+  final int? dropped;
+  final int? gaps;
+
   double? get lossPercent => lossPermille == null ? null : lossPermille! / 10;
 
   /// What's wrong, in the first words that fit (null: nothing is). Only
@@ -48,6 +55,8 @@ class SessionStats {
     final allowed = allowedKbps;
     final full = fullKbps;
     if (loss > 2) return l.statsWhyLoss;
+    // Pictures arrive but the phone can't keep up with them.
+    if ((dropped ?? 0) >= 3) return l.statsWhyDecode;
     if (allowed != null && full != null && allowed < full * 0.6) {
       return l.statsWhyHeld;
     }
@@ -223,6 +232,33 @@ class StatsOverlay extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (now.dropped case final dropped?) ...<Widget>[
+                        const SizedBox(height: Tk.s2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            cell(
+                              l.statsDropped,
+                              '$dropped/s',
+                              dot: dropped >= 10
+                                  ? c.danger
+                                  : dropped > 0
+                                  ? c.sleeping
+                                  : c.reachable,
+                            ),
+                            const SizedBox(width: Tk.s3),
+                            cell(
+                              l.statsGaps,
+                              '${now.gaps ?? 0}/s',
+                              dot: (now.gaps ?? 0) > 5
+                                  ? c.danger
+                                  : (now.gaps ?? 0) > 0
+                                  ? c.sleeping
+                                  : c.reachable,
+                            ),
+                          ],
+                        ),
+                      ],
                       if (now.allowedKbps != null &&
                           now.fullKbps != null &&
                           now.allowedKbps! < now.fullKbps!)

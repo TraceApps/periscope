@@ -2683,6 +2683,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                 let mut var_codec = <Option<String>>::sse_decode(deserializer);
                 let mut var_width = <u16>::sse_decode(deserializer);
                 let mut var_height = <u16>::sse_decode(deserializer);
+                let mut var_dropped = <Option<u32>>::sse_decode(deserializer);
+                let mut var_gaps = <Option<u32>>::sse_decode(deserializer);
                 return crate::api::session::BridgeEvent::Stats {
                     fps: var_fps,
                     kbps: var_kbps,
@@ -2690,6 +2692,8 @@ impl SseDecode for crate::api::session::BridgeEvent {
                     codec: var_codec,
                     width: var_width,
                     height: var_height,
+                    dropped: var_dropped,
+                    gaps: var_gaps,
                 };
             }
             18 => {
@@ -3596,6 +3600,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 codec,
                 width,
                 height,
+                dropped,
+                gaps,
             } => [
                 17.into_dart(),
                 fps.into_into_dart().into_dart(),
@@ -3604,6 +3610,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::session::BridgeEvent {
                 codec.into_into_dart().into_dart(),
                 width.into_into_dart().into_dart(),
                 height.into_into_dart().into_dart(),
+                dropped.into_into_dart().into_dart(),
+                gaps.into_into_dart().into_dart(),
             ]
             .into_dart(),
             crate::api::session::BridgeEvent::FilesSupported { supported } => {
@@ -4153,6 +4161,8 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 codec,
                 width,
                 height,
+                dropped,
+                gaps,
             } => {
                 <i32>::sse_encode(17, serializer);
                 <f32>::sse_encode(fps, serializer);
@@ -4161,6 +4171,8 @@ impl SseEncode for crate::api::session::BridgeEvent {
                 <Option<String>>::sse_encode(codec, serializer);
                 <u16>::sse_encode(width, serializer);
                 <u16>::sse_encode(height, serializer);
+                <Option<u32>>::sse_encode(dropped, serializer);
+                <Option<u32>>::sse_encode(gaps, serializer);
             }
             crate::api::session::BridgeEvent::FilesSupported { supported } => {
                 <i32>::sse_encode(18, serializer);

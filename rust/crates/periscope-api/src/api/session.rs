@@ -276,6 +276,10 @@ pub enum BridgeEvent {
         codec: Option<String>,
         width: u16,
         height: u16,
+        /// Agent sessions: pictures skipped in the last second because the
+        /// decoder was behind, and gaps (lost packets) in what arrived.
+        dropped: Option<u32>,
+        gaps: Option<u32>,
     },
     /// Whether the server takes files over the clipboard (Windows does).
     FilesSupported {
@@ -494,6 +498,8 @@ impl From<periscope_core::LinkStats> for BridgeEvent {
             codec: s.codec.map(str::to_owned),
             width: s.width,
             height: s.height,
+            dropped: None,
+            gaps: None,
         }
     }
 }
