@@ -219,8 +219,9 @@ In a session:
 ### Video codec
 
 The agent sends H.264, or H.265 to a viewer that offers it, when this
-computer's graphics card encodes it (VA-API on Linux with AMD or Intel; the
-Windows agent and NVIDIA cards stay on H.264 for now). The browser viewer and
+computer's graphics card encodes it (VA-API on Linux with AMD or Intel; on
+Windows NVIDIA's, AMD's or Media Foundation's hardware encoder; a computer
+with none stays on H.264, and so does a Linux one with NVIDIA). The browser viewer and
 the Android app (Settings > Video Codec, off by default) choose; if a viewer
 can't decode H.265 it asks for H.264 and the agent switches without
 reconnecting.

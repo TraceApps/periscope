@@ -303,22 +303,23 @@ impl Encoder {
         codec: VideoCodec,
     ) -> Result<Self> {
         use std::sync::atomic::{AtomicUsize, Ordering};
-        if codec != VideoCodec::H264 {
-            bail!("no {} encoder on Windows yet", codec.label());
-        }
         static WORKED: AtomicUsize = AtomicUsize::new(usize::MAX);
+        static WORKED_HEVC: AtomicUsize = AtomicUsize::new(usize::MAX);
+        let h265 = codec == VideoCodec::H265;
+        let (list, worked): (&[(&str, &[(&str, &str)])], &AtomicUsize) =
+            if h265 { (&WINDOWS_HEVC_ENCODERS, &WORKED_HEVC) } else { (&WINDOWS_ENCODERS, &WORKED) };
         let (ow, oh) = fit(width, height, max);
-        let first = WORKED.load(Ordering::Relaxed);
+        let first = worked.load(Ordering::Relaxed);
         let order: Vec<usize> = std::iter::once(first)
-            .filter(|i| *i < WINDOWS_ENCODERS.len())
-            .chain((0..WINDOWS_ENCODERS.len()).filter(|i| *i != first))
+            .filter(|i| *i < list.len())
+            .chain((0..list.len()).filter(|i| *i != first))
             .collect();
         let mut tried = Vec::new();
         for i in order {
-            let (name, options) = WINDOWS_ENCODERS[i];
-            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered) } {
+            let (name, options) = list[i];
+            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265) } {
                 Ok(ctx) => {
-                    if WORKED.swap(i, Ordering::Relaxed) != i {
+                    if worked.swap(i, Ordering::Relaxed) != i {
                         eprintln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
                     }
                     let (sws, sw_frame, src_frame) = unsafe { converter(width, height, ow, oh)? };
@@ -339,7 +340,7 @@ impl Encoder {
                 Err(e) => tried.push(format!("{name}: {e}")),
             }
         }
-        bail!("no H.264 encoder would open ({})", tried.join("; "))
+        bail!("no {} encoder would open ({})", codec.label(), tried.join("; "))
     }
 
     /// The size of the pictures it makes.
@@ -534,6 +535,17 @@ const WINDOWS_ENCODERS: [(&str, &[(&str, &str)]); 4] = [
     ("h264_mf", &[("hw_encoding", "0"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
 ];
 
+/// Windows' H.265 encoders, hardware only (Microsoft's software one is
+/// too slow to be worth offering): NVIDIA's, AMD's, then the card's through
+/// Media Foundation. Parameter sets go with every keyframe, so a viewer
+/// that joins or loses a packet starts again from the next one.
+#[cfg(windows)]
+const WINDOWS_HEVC_ENCODERS: [(&str, &[(&str, &str)]); 3] = [
+    ("hevc_nvenc", &[("preset", "p1"), ("tune", "ull"), ("zerolatency", "1"), ("rc", "cbr"), ("delay", "0"), ("forced-idr", "1")]),
+    ("hevc_amf", &[("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "cbr"), ("header_insertion_mode", "idr")]),
+    ("hevc_mf", &[("hw_encoding", "1"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
+];
+
 /// Opens [name] for NV12 frames from memory.
 #[cfg(windows)]
 unsafe fn open_windows(
@@ -544,6 +556,7 @@ unsafe fn open_windows(
     bitrate: i64,
     profile: &str,
     buffered: i64,
+    h265: bool,
 ) -> Result<*mut AVCodecContext> {
     unsafe {
         let cname = CString::new(name)?;
@@ -565,6 +578,8 @@ unsafe fn open_windows(
         (*ctx).flags |= AV_CODEC_FLAG_LOW_DELAY as i32;
         // FFmpeg's own numbers for the profiles, which every encoder reads.
         (*ctx).profile = match profile {
+            // H.265: Main (8-bit 4:2:0), what every decoder takes.
+            _ if h265 => 1,
             "constrained_baseline" => 66 | (1 << 9),
             "main" => 77,
             _ => 100,
