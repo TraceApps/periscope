@@ -32,6 +32,25 @@ void main() {
     );
   });
 
+  testWidgets('a tall noisy screen is held to a box and a byte budget', (
+    tester,
+  ) async {
+    final rgba = Uint8List(1200 * 3000 * 4);
+    var x = 12345;
+    for (var i = 0; i < rgba.length; i++) {
+      x = (x * 1103515245 + 12345) & 0x7fffffff;
+      rgba[i] = i % 4 == 3 ? 255 : (x >> 16) & 255;
+    }
+    final png = await tester.runAsync(() => pngFromRgba(rgba, 1200, 3000));
+    expect(png, isNotNull);
+    expect(png!.length, lessThanOrEqualTo(280000));
+    // Noise can't be made small enough: none is better than one refused.
+    final tiny = await tester.runAsync(
+      () => pngFromRgba(rgba, 1200, 3000, maxBytes: 100),
+    );
+    expect(tiny, isNull);
+  });
+
   test('the picture goes to the computer\'s page on the server', () async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{
       'app.server.token': 'tok',
