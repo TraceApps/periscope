@@ -153,6 +153,19 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     Ok(Json(json!({ "enabled": enabled(&app), "hosts": out, "folders": folders })))
 }
 
+/// Forgets who a folder was shared with once no host of this person is in it.
+/// Otherwise a later folder of the same name would be open to the same people
+/// from the first moment, with nothing on the page to say so.
+fn prune_folders(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<()> {
+    for table in ["saved_folders", "saved_folder_shares"] {
+        db.execute(
+            &format!("DELETE FROM {table} WHERE user_id = ?1 AND name NOT IN (SELECT grp FROM saved_hosts WHERE user_id = ?1 AND grp != '')"),
+            params![user],
+        )?;
+    }
+    Ok(())
+}
+
 /// The names of this person's folders: those their hosts are in, and any shared.
 fn own_folders(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<String>> {
     db.prepare(
@@ -243,15 +256,18 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     if n == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
     }
+    prune_folders(&db, user.id)?;
     Ok(Json(json!({ "ok": true })))
 }
 
 /// Removes a host.
 pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let n = app.db.lock().unwrap().execute("DELETE FROM saved_hosts WHERE id = ?1 AND user_id = ?2", params![id, user.id])?;
+    let db = app.db.lock().unwrap();
+    let n = db.execute("DELETE FROM saved_hosts WHERE id = ?1 AND user_id = ?2", params![id, user.id])?;
     if n == 0 {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
     }
+    prune_folders(&db, user.id)?;
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -537,6 +553,7 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
         tx.execute("DELETE FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2", params![user.id, id])?;
     }
     tx.commit()?;
+    prune_folders(&db, user.id)?;
     let list = mirrored_list(&db, user.id)?;
     Ok(Json(json!({ "hosts": list })))
 }
@@ -559,6 +576,11 @@ pub async fn share_folder(State(app): State<Arc<App>>, user: User, Json(s): Json
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Which folder?"));
     }
     let db = app.db.lock().unwrap();
+    let hosts: i64 = db.query_row("SELECT COUNT(*) FROM saved_hosts WHERE user_id = ?1 AND grp = ?2", params![user.id, name], |r| r.get(0))?;
+    if hosts == 0 {
+        prune_folders(&db, user.id)?;
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That folder has no hosts in it."));
+    }
     db.execute(
         "INSERT INTO saved_folders (user_id, name, shared) VALUES (?1, ?2, ?3)
          ON CONFLICT (user_id, name) DO UPDATE SET shared = excluded.shared",
@@ -572,4 +594,33 @@ pub async fn share_folder(State(app): State<Arc<App>>, user: User, Json(s): Json
         )?;
     }
     Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_forgets_its_shares_when_it_empties() {
+        let dir = std::env::temp_dir().join(format!("periscope-folders-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created) VALUES (1, 'a', 'ssh', 'h', 22, '', 'Clients', 0)", []).unwrap();
+        db.execute("INSERT INTO saved_folders (user_id, name, shared) VALUES (1, 'Clients', 1)", []).unwrap();
+        db.execute("INSERT INTO saved_folder_shares (user_id, name, with_user) VALUES (1, 'Clients', 2)", []).unwrap();
+
+        // Still has a host: the share stays.
+        prune_folders(&db, 1).unwrap();
+        let shares = |db: &rusqlite::Connection| -> i64 { db.query_row("SELECT (SELECT COUNT(*) FROM saved_folders) + (SELECT COUNT(*) FROM saved_folder_shares)", [], |r| r.get(0)).unwrap() };
+        assert_eq!(shares(&db), 2);
+
+        // The host moves to another folder: nothing is left shared under the old name.
+        db.execute("UPDATE saved_hosts SET grp = 'Other'", []).unwrap();
+        prune_folders(&db, 1).unwrap();
+        assert_eq!(shares(&db), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
