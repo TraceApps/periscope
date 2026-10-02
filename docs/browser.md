@@ -145,6 +145,16 @@ as browsers allow clipboard access only there.
   copied (text, a picture, or files where the browser passes them on) goes
   to the computer and is pasted there.
 
+## Recording
+
+**Record Session** in the More menu saves what you see and hear to a WebM
+file on your own computer when you stop it (nothing is sent anywhere), with a
+red **REC** timer while it runs. The computer shows a notice that the session
+is being recorded, and another when it stops, so whoever is there knows. A
+connection that's made again saves the recording first. WebM files from a
+browser don't show their length in some players until they are played or
+converted.
+
 ## Video Codec
 
 **Video** in the More menu picks the codec: **Automatic**, **H.264** or

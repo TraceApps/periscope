@@ -71,6 +71,9 @@ pub enum InputEvent {
     /// Which video codec the viewer prefers ("C auto", "C h264" or "C h265"):
     /// the agent uses H.265 where it can encode it and the viewer offered it.
     CodecPref(String),
+    /// The viewer started or stopped recording what it shows ("R 1", "R 0"):
+    /// whoever is at the computer is told.
+    Recording(bool),
     /// The viewer is disconnecting on purpose ("L 1"), not dropping: what
     /// was kept for it to come back to (its virtual display) can go now.
     Leaving,
@@ -193,6 +196,9 @@ pub fn parse(msg: &str) -> Option<InputEvent> {
     }
     if kind == "C" {
         return Some(InputEvent::CodecPref(a.to_ascii_lowercase()));
+    }
+    if kind == "R" {
+        return Some(InputEvent::Recording(a == "1"));
     }
     if kind == "c" {
         #[derive(serde::Deserialize)]
@@ -708,6 +714,8 @@ mod tests {
         assert_eq!(parse("V 2400 1080 2.625"), Some(InputEvent::VirtualDisplay(Some((2400, 1080, 2.625)))));
         assert_eq!(parse("V 0"), Some(InputEvent::VirtualDisplay(None)));
         assert_eq!(parse("L 1"), Some(InputEvent::Leaving));
+        assert_eq!(parse("R 1"), Some(InputEvent::Recording(true)));
+        assert_eq!(parse("R 0"), Some(InputEvent::Recording(false)));
         assert_eq!(parse("f 1"), Some(InputEvent::GameMode(true)));
         assert_eq!(parse("f 0"), Some(InputEvent::GameMode(false)));
         assert_eq!(

@@ -1158,6 +1158,20 @@ fn stream(
                                 eprintln!("the viewer prefers {pref}");
                             }
                             v.codec_pref = pref;
+                        } else if let InputEvent::Recording(on) = ev {
+                            // Whoever is at the computer is told, either way.
+                            let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
+                            eprintln!("{who} {} recording", if on { "started" } else { "stopped" });
+                            if let Some(a) = &approvals {
+                                a.tell(
+                                    if on { "Session Being Recorded".to_owned() } else { "Recording Stopped".to_owned() },
+                                    if on {
+                                        format!("{who} is recording what's on this screen.")
+                                    } else {
+                                        format!("{who} stopped recording.")
+                                    },
+                                );
+                            }
                         } else if let InputEvent::GameMode(on) = ev {
                             if on != v.game {
                                 eprintln!("game mode {}", if on { "on" } else { "off" });
