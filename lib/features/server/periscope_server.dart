@@ -747,6 +747,20 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     return ((jsonDecode(r.body) as Map)['version'] as num).toInt();
   }
 
+  /// Gives the server a small picture (PNG) of computer [device]'s screen, for
+  /// its page's list. The server may not keep pictures; that isn't an error.
+  Future<void> uploadPicture(int device, Uint8List png) async {
+    final base = url;
+    if (base == null) return;
+    await _client
+        .put(
+          Uri.parse('$base/api/devices/$device/picture'),
+          headers: <String, String>{..._auth, 'Content-Type': 'image/png'},
+          body: png,
+        )
+        .timeout(const Duration(seconds: 20));
+  }
+
   /// Forgets everything the server keeps of this person's connections.
   Future<void> syncDelete() => api('DELETE', '/me/sync');
 

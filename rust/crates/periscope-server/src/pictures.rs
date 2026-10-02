@@ -17,8 +17,9 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::auth::{ApiError, ApiResult, User, now};
 
-/// The biggest picture kept: a 320-pixel-wide JPEG is about 15 KB.
-const LARGEST: usize = 100_000;
+/// The biggest picture kept: a 320-pixel-wide JPEG is about 15 KB, a PNG
+/// from the app (which has no JPEG encoder) up to a few times that.
+const LARGEST: usize = 300_000;
 
 /// Whether pictures are kept (on unless an admin turned them off).
 pub fn enabled(db: &Connection) -> bool {
@@ -44,9 +45,11 @@ pub fn set_enabled(db: &Connection, on: bool) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Whether [bytes] is a JPEG of a sensible size.
+const PNG: [u8; 4] = [0x89, 0x50, 0x4e, 0x47];
+
+/// Whether [bytes] is a JPEG (the browser's) or PNG (the app's) of a sensible size.
 fn is_picture(bytes: &[u8]) -> bool {
-    bytes.len() > 4 && bytes.len() <= LARGEST && bytes[..3] == [0xff, 0xd8, 0xff]
+    bytes.len() > 4 && bytes.len() <= LARGEST && (bytes[..3] == [0xff, 0xd8, 0xff] || bytes[..4] == PNG)
 }
 
 /// The viewer's picture of computer [id].
@@ -84,8 +87,9 @@ pub async fn get(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -
     let Some(jpeg) = jpeg else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "No picture yet."));
     };
+    let kind = if jpeg.starts_with(&PNG) { "image/png" } else { "image/jpeg" };
     Ok((
-        [(header::CONTENT_TYPE, "image/jpeg"), (header::CACHE_CONTROL, "private, max-age=60")],
+        [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "private, max-age=60")],
         jpeg,
     )
         .into_response())
@@ -98,6 +102,7 @@ mod tests {
     #[test]
     fn only_a_jpeg_of_a_sensible_size_is_kept() {
         assert!(is_picture(&[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
+        assert!(is_picture(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]));
         assert!(!is_picture(b"<html>"));
         assert!(!is_picture(&[]));
         let mut big = vec![0xff, 0xd8, 0xff, 0xe0];

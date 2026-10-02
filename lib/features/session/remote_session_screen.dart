@@ -65,6 +65,7 @@ import '../hosts/os_detection.dart';
 import '../hosts/ui/host_editor.dart';
 import 'widgets/session_overlay.dart';
 import 'first_picture_watch.dart';
+import '../previews/png.dart';
 import '../wake/mac_learning.dart';
 import '../wake/wake_dialog.dart';
 import '../../core/net_errors.dart';
@@ -1186,6 +1187,32 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// When a picture of this computer last went to the server.
+  DateTime? _pictureSent;
+
+  /// A computer on the Periscope Server gets a small picture of its screen on
+  /// the server's list (when the server keeps them), from this session.
+  Future<void> _sharePicture(Uint8List rgba, int width, int height) async {
+    final server = AppScope.of(context).server;
+    if (server == null ||
+        !server.signedIn ||
+        !_host.id.startsWith(PeriscopeServer.hostPrefix)) {
+      return;
+    }
+    final device = int.tryParse(
+      _host.id.substring(PeriscopeServer.hostPrefix.length),
+    );
+    if (device == null) return;
+    _pictureSent = DateTime.now();
+    final png = await pngFromRgba(rgba, width, height);
+    if (png == null) return;
+    try {
+      await server.uploadPicture(device, png);
+    } on Object {
+      // Cosmetic: never disturbs the session.
+    }
+  }
+
   Future<void> _capturePreview(int textureId) async {
     final previews = _previews;
     // A Quick Connect session is not kept, so neither is its picture.
@@ -1197,6 +1224,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       );
       if (shot == null) return;
       await previews.save(_host.id, shot.width, shot.height, shot.rgba);
+      await _sharePicture(shot.rgba, shot.width, shot.height);
     } catch (_) {
       // A missing preview is cosmetic; never let it disturb a session.
     }
@@ -2016,6 +2044,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       ):
         // Pictures again: back.
         if (_resuming) setState(() => _resuming = false);
+        // A long session refreshes its computer's picture on the server now
+        // and then.
+        final shared = _pictureSent;
+        if (_textureId != null &&
+            _host.id.startsWith(PeriscopeServer.hostPrefix) &&
+            (shared == null ||
+                DateTime.now().difference(shared) >
+                    const Duration(minutes: 3))) {
+          _pictureSent = DateTime.now();
+          unawaited(_capturePreview(_textureId!));
+        }
         _stats.add(
           SessionStats(
             fps: fps,

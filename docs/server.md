@@ -406,8 +406,9 @@ a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
 the computer is removed. **Settings > Security > Computer Pictures** turns
-this off, which deletes every picture. (Sessions from the apps don't send
-one.)
+this off, which deletes every picture. The Android app sends one too, from
+a session with a computer on the server (when it ends and every few minutes
+while it runs).
 
 ## Keeping agents up to date
 
