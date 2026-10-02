@@ -306,7 +306,7 @@ its last few characters, and sent nowhere. Each alert is noted in Activity.
 
 ## Sessions
 
-**Sessions** (in the sidebar, and in the app under Manage Server) shows who is
+**Who's Connected** (in the sidebar, and in the app under Manage Server) shows who is
 connected to which computer right now and for how long: every session for an
 admin, those on their own computers for anyone else. **End Session** lets the
 viewer go (the page, or the app, says it was ended from the server and
@@ -330,7 +330,7 @@ too many, codes pause for a few minutes, and the link still works.
 ## Hosts and the web terminal
 
 Off by default. An admin turns it on under Settings > Security > **Web Terminal**
-(or `PERISCOPE_WEB_TERMINAL=on`); **Hosts** then appears for everyone. Each
+(or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
 person saves machines there (name, address, port, user) and opens an **SSH
 terminal** to one in the browser. The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
@@ -411,7 +411,7 @@ limits a version's size.
 
 ## Computer Pictures
 
-The Devices page shows each computer's last picture. The browser viewer sends
+The Computers page shows each computer's last picture. The browser viewer sends
 a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
@@ -431,7 +431,7 @@ is kept.)
 **Deploy** shows each computer's agent version. After you update the
 server's image, **Update All** sends every online computer the new agent:
 it downloads it, checks it, waits until nobody's connected, and restarts
-itself. In **Devices**, a computer whose agent is older than the server's
+itself. In **Computers**, a computer whose agent is older than the server's
 says so under its name; admins can update just that one from there
 (**Update Agent**).
 

@@ -106,7 +106,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Hosts</button>
+  <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Computers</button>
   <h1>{host?.label ?? 'Terminal'}</h1>
   {#if host}<span class="muted">{host.username ? `${host.username}@` : ''}{host.address}{host.port !== 22 ? `:${host.port}` : ''}</span>{/if}
 </header>

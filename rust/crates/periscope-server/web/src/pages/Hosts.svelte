@@ -4,6 +4,7 @@
 <script>
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
+  import Icon from '../lib/Icon.svelte';
 
   let { user, onOpen } = $props();
   let hosts = $state(null);
@@ -114,17 +115,17 @@
 
 <header class="head">
   <div>
-    <h1>Hosts</h1>
-    <p class="muted">Open a terminal to a machine from here. Passwords and keys are typed each time and never kept.</p>
+    <h2>Saved Hosts</h2>
+    <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. Passwords and keys are typed each time and never kept.</p>
   </div>
-  {#if enabled}<button class="button primary" type="button" onclick={() => { editing = blank(); edit(blank()); }}>Add Host</button>{/if}
+  {#if enabled}<button class="button" type="button" onclick={() => { editing = blank(); edit(blank()); }}><Icon name="plus" size={18} />Add Host</button>{/if}
 </header>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if !enabled}
   <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings, under Security.' : ' An admin can turn it on.'}</p>
 {:else if hosts && !hosts.length}
-  <p class="muted">No hosts yet. Add the machines you sign in to over SSH, or open as a VNC or RDP desktop.</p>
+  <p class="empty-note muted">No saved hosts yet. Add a machine you sign in to over SSH, or open as a VNC or RDP desktop, and it's one click away here.</p>
 {:else if hosts}
   {#each sections as sec (sec.key)}
     {#if sec.title}
@@ -220,8 +221,10 @@
 
 <style>
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-  h1 { margin: 0 0 4px; }
-  .head p { margin: 0; }
+  .head { margin-top: 40px; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  .head p { margin: 0; max-width: 60ch; }
+  .empty-note { margin: 0; padding: 18px; border: 1px dashed var(--border-strong); border-radius: 14px; }
   .notice { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   .folder { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
   .folder h2 { margin: 0; font-size: 15px; }

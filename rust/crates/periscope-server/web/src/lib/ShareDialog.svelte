@@ -49,7 +49,7 @@
 
 <Modal title="Share {device.name}" onClose={() => onClose(saved)}>
   {#snippet children()}
-    <p class="muted">They see it in their devices and can connect to it{device.access === 'ask' ? ', once someone at it says yes' : ''}. They can't share it on or remove it. Choose what each may do: it's held to at the computer, whatever their page or app says.</p>
+    <p class="muted">They see it in their computers and can connect to it{device.access === 'ask' ? ', once someone at it says yes' : ''}. They can't share it on or remove it. Choose what each may do: it's held to at the computer, whatever their page or app says.</p>
     {#if everyone === null}
       <p class="muted">Loading…</p>
     {:else if everyone.length}

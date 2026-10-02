@@ -33,7 +33,7 @@
   }
 </script>
 
-<AuthCard title="Set Up Your Server" lead="You're the first one here, so this account runs the server: people, devices and settings.">
+<AuthCard title="Set Up Your Server" lead="You're the first one here, so this account runs the server: people, computers and settings.">
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
     <div class="field">
       <label for="code">Setup Code</label>

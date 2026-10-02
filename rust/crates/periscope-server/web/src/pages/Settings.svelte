@@ -132,7 +132,7 @@
       {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={pictures} onchange={savePictures}>
-        <span><b>Computer Pictures</b><span class="muted">Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
+        <span><b>Computer Pictures</b><span class="muted">Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.</span></span>
       </label>
       <label class="switch">
         <input type="checkbox" class="toggle" bind:checked={terminal} disabled={info.web_terminal_locked} onchange={saveTerminal}>

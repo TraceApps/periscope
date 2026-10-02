@@ -50,7 +50,7 @@
       <div class="done">
         <span class="tick"><Icon name="check" size={28} /></span>
         <p><strong>{ready.name}</strong> is waiting for you.</p>
-        <p class="muted">When you connect, their computer asks them to allow you. It's in your devices until they close it.</p>
+        <p class="muted">When you connect, their computer asks them to allow you. It's in your computers until they close it.</p>
       </div>
     {:else if link}
       <p class="muted">Ask them to open <strong class="page">{page}</strong> and type this code:</p>

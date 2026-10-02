@@ -116,7 +116,7 @@ and go; none at the sign-in screen). The clipboard isn't carried by the service 
 **With a Periscope Server** (the easy way): on the server's web page, press
 **Add Device**, choose **This Computer** or **Another Computer**, and run the
 one-line command it shows on that computer. The agent installs for your
-user, starts with your desktop from then on, and appears in **Devices**. See
+user, starts with your desktop from then on, and appears in **Computers**. See
 [Periscope Server](server.md#adding-computers).
 
 **Without a server:** copy `periscope-agent` to the computer and run
@@ -248,7 +248,7 @@ The conversation goes when they disconnect; it's never logged.
 ## In a browser
 
 No app needed: open your server's web page, find the computer in
-**Devices** and press **Connect**. On the same network as the computer,
+**Computers** and press **Connect**. On the same network as the computer,
 without a server, open `http://<computer>:8740`. See [In a Browser](browser.md).
 
 ## Uninstalling it

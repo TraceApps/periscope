@@ -1,4 +1,4 @@
-<!-- One action on the computers picked on the Devices page: asks for what
+<!-- One action on the computers picked on the Computers page: asks for what
      it needs (a group, a tag), does it, and lists what happened to each
      computer, so none fails without a word. onClose(true) if anything was
      done. -->

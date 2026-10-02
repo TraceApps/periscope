@@ -7,7 +7,7 @@ to install.
 ## Connecting
 
 - **Through your [Periscope Server](server.md):** sign in to its web page,
-  find the computer in **Devices**, and press **Connect**. It opens in a tab
+  find the computer in **Computers**, and press **Connect**. It opens in a tab
   of its own.
 - **On the same network, without a server:** open `http://<computer>:8740`.
   The computer asks how you'd like in, as it does for the app (pairing, a

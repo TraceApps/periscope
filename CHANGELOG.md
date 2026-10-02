@@ -8,6 +8,7 @@
 
 ### Changed
 
+- **The web console reads like the app:** Devices is now **Computers** and holds the saved hosts below the computers (the separate Hosts page is gone; the old address goes to Computers), Sessions is **Who's Connected** with a friendly empty state, the admin pages (People, Deploy, Activity, Settings) sit under an **Admin** heading in the sidebar, and the wording matches the app's (Add Computer, Saved Hosts). The Account page's note about turning on sync points at Settings > Account in the app.
 - **A host saved on this device and the same computer on the server offer each other** (app): when a saved host is the same machine as one of the server's computers (matched by address, MAC or name), its sheet has **Connect Through** the server (when it's on, reachable from anywhere), and the server's computer has **Also Saved on This Device**. The server's computer list now includes each computer's wired and Wi-Fi addresses and MACs for this.
 - **A server's computers can be woken, and managed, from the host list** (app): an offline computer the server can wake offers Wake in its sheet and in the "offline" note, and every server computer has a Computer Page row (share, tags, history, share link, update) instead of those living only under Manage Server.
 - **Sessions and Files cover the server too** (app): the Sessions tab, when empty, shows who else is connected on the server, and Files lists the server's computers that are on and opens their files over a session. The server's "Sessions" page is now "Who's Connected", so the word means one thing.

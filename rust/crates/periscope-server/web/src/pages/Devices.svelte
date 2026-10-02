@@ -13,9 +13,10 @@
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import BulkDialog from '../lib/BulkDialog.svelte';
+  import Hosts from './Hosts.svelte';
   import { has, matches, parse, toggle } from '../lib/filter.js';
 
-  let { user, onOpen } = $props();
+  let { user, onOpen, onOpenHost, gateway = false } = $props();
   let devices = $state(null);
   let error = $state('');
   let adding = $state(false);
@@ -125,12 +126,12 @@
 
 <div class="head">
   <div class="title">
-    <h1>Devices</h1>
+    <h1>Computers</h1>
     <p class="muted">{summary}</p>
   </div>
   <div class="head-actions">
     <button class="button" type="button" onclick={() => (helping = true)}><Icon name="people" size={18} />Help Someone</button>
-    <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Device</button>
+    <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Computer</button>
   </div>
 </div>
 
@@ -139,7 +140,7 @@
 {#if devices && devices.length === 0}
   <section class="empty">
     <Logo size={56} />
-    <h2>No devices yet</h2>
+    <h2>No computers yet</h2>
     <p class="muted">
       Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
       works from anywhere.
@@ -149,7 +150,7 @@
 {:else if devices}
   <div class="tools">
     <label class="search">
-      <span class="visually-hidden">Search devices</span>
+      <span class="visually-hidden">Search computers</span>
       <Icon name="search" size={18} />
       <input type="search" placeholder="Search, or filter: tag:office os:windows"
         title="Words match name, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around."
@@ -168,14 +169,14 @@
     </div>
   {/if}
 
-  <div class="table" role="table" aria-label="Devices">
+  <div class="table" role="table" aria-label="Computers">
     <div class="row header" role="row">
       <span role="columnheader" class="pick">
         {#if tickable.length}
           <input type="checkbox" aria-label="Pick every computer shown" checked={allChosen} onchange={(e) => pickAll(e.currentTarget.checked)}>
         {/if}
       </span>
-      <span role="columnheader">Device</span><span role="columnheader">System</span><span role="columnheader">Group</span>
+      <span role="columnheader">Computer</span><span role="columnheader">System</span><span role="columnheader">Group</span>
       <span role="columnheader">Status</span><span role="columnheader">Last Seen</span><span role="columnheader"><span class="visually-hidden">Actions</span></span>
     </div>
     {#each shown as d (d.id)}
@@ -282,6 +283,10 @@
   </div>
 {/if}
 
+{#if gateway}
+  <Hosts {user} onOpen={onOpenHost} />
+{/if}
+
 {#if bulk}
   <BulkDialog action={bulk} devices={chosen} groups={allGroups} tags={bulk === 'tag_remove' ? [...new Set(chosen.flatMap((d) => d.tags ?? []))].sort() : allTags}
     onClose={(done) => { bulk = null; if (done) { picked = {}; load(); } }} />
@@ -321,7 +326,7 @@
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 28px minmax(210px, 2.6fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 0.9fr) 190px; align-items: center; gap: 16px;
+  .row { display: grid; grid-template-columns: 28px minmax(210px, 2.6fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(84px, 0.9fr) 190px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
   .row.header { min-height: 44px; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }

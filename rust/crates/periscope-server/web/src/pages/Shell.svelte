@@ -14,7 +14,6 @@
   import Sessions from './Sessions.svelte';
   import Deploy from './Deploy.svelte';
   import Settings from './Settings.svelte';
-  import Hosts from './Hosts.svelte';
   import Terminal from './Terminal.svelte';
   import Screen from './Screen.svelte';
   import { server } from '../lib/server.svelte.js';
@@ -23,9 +22,8 @@
   let { user, onSignedOut, onRenamed } = $props();
 
   const pages = [
-    { path: '/devices', label: 'Devices', icon: 'devices' },
-    { path: '/sessions', label: 'Sessions', icon: 'sessions' },
-    { path: '/hosts', label: 'Hosts', icon: 'terminal', gateway: true },
+    { path: '/devices', label: 'Computers', icon: 'devices' },
+    { path: '/sessions', label: 'Who\'s Connected', short: 'Connected', icon: 'sessions' },
     { path: '/people', label: 'People', icon: 'people', admin: true },
     { path: '/deploy', label: 'Deploy', icon: 'deploy', admin: true },
     { path: '/activity', label: 'Activity', icon: 'activity', admin: true },
@@ -37,9 +35,11 @@
   $effect(() => {
     api('GET', '/hosts').then((r) => (gateway = r.enabled)).catch(() => {});
   });
-  const shown = $derived(pages.filter((p) => (!p.admin || user.role === 'admin') && (!p.gateway || gateway || user.role === 'admin')));
+  const shown = $derived(pages.filter((p) => !p.admin || user.role === 'admin'));
 
-  let path = $state(location.pathname);
+  // Saved hosts are part of Computers now: the old address goes there.
+  let path = $state(location.pathname === '/hosts' ? '/devices' : location.pathname);
+  if (location.pathname === '/hosts') history.replaceState(null, '', '/devices');
 
   // Opened out, or slim: this browser's choice, kept.
   let wide = $state(true);
@@ -60,12 +60,12 @@
   });
   // Your account is off the menu, under your name.
   const account = { path: '/account', label: 'Account' };
-  // A computer's own page is under Devices.
+  // A computer's own page, and a terminal or desktop to a saved host, are under Computers.
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
   const current = $derived(
-    path === '/account' ? account : (shown.find((p) => p.path === (deviceId ? '/devices' : terminalId || screenId ? '/hosts' : path)) ?? shown[0]),
+    path === '/account' ? account : (shown.find((p) => p.path === (deviceId || terminalId || screenId ? '/devices' : path)) ?? shown[0]),
   );
 
   function go(e, to) {
@@ -105,10 +105,13 @@
       </button>
     </div>
     <div class="items">
-      {#each shown as p (p.path)}
+      {#each shown as p, i (p.path)}
+        {#if p.admin && !shown[i - 1]?.admin}
+          <div class="admin-head" role="presentation"><span class="label">Admin</span></div>
+        {/if}
         <a href={p.path} class:current={p === current} aria-current={p === current ? 'page' : undefined}
           title={wide ? undefined : p.label} onclick={(e) => go(e, p.path)}>
-          <Icon name={p.icon} /><span class="label">{p.label}</span>
+          <Icon name={p.icon} /><span class="label long">{p.label}</span><span class="label brief">{p.short ?? p.label}</span>
         </a>
       {/each}
     </div>
@@ -130,14 +133,13 @@
       {#key deviceId}
         <DeviceDetail id={deviceId} {user} onBack={() => go(null, '/devices')} />
       {/key}
+    {:else if current.path === '/devices' && terminalId}
+      <Terminal id={terminalId} onBack={() => go(null, '/devices')} />
+    {:else if current.path === '/devices' && screenId}
+      <Screen id={screenId} onBack={() => go(null, '/devices')} />
     {:else if current.path === '/devices'}
-      <Devices {user} onOpen={(id) => go(null, `/devices/${id}`)} />
-    {:else if current.path === '/hosts' && terminalId}
-      <Terminal id={terminalId} onBack={() => go(null, '/hosts')} />
-    {:else if current.path === '/hosts' && screenId}
-      <Screen id={screenId} onBack={() => go(null, '/hosts')} />
-    {:else if current.path === '/hosts'}
-      <Hosts {user} onOpen={(h) => go(null, `/hosts/${h.id}/${h.protocol === 'ssh' ? 'terminal' : 'screen'}`)} />
+      <Devices {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)}
+        onOpenHost={(h) => go(null, `/hosts/${h.id}/${h.protocol === 'ssh' ? 'terminal' : 'screen'}`)} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}
@@ -164,6 +166,11 @@
     display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: calc(100vh / var(--zoom, 1)); box-sizing: border-box;
     overflow: hidden; transition: width 240ms cubic-bezier(0.33, 1, 0.68, 1); }
   @media (prefers-reduced-motion: reduce) { nav { transition: none; } }
+  .brief { display: none; }
+  .admin-head { margin: 14px 0 2px; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+  nav.slim .admin-head { padding-left: 0; text-align: center; }
+  nav.slim .admin-head .label { width: auto; font-size: 10px; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 0 24px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px;
     white-space: nowrap; }
   .brand-text { display: flex; flex-direction: column; min-width: 0; }
@@ -216,6 +223,9 @@
       justify-content: space-between; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
     .brand { padding: 0; }
     .toggle { display: none; }
+    .admin-head { display: none; }
+    .long { display: none; }
+    .brief { display: inline; }
     .items { position: fixed; left: 0; right: 0; bottom: 0; flex-direction: row; gap: 0; flex-grow: 0; height: auto;
       padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
     .items a { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 56px; padding: 0 2px;

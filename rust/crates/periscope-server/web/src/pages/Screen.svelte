@@ -250,7 +250,7 @@
 </script>
 
 <header class="head">
-  <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Hosts</button>
+  <button class="link" type="button" onclick={() => { close(); onBack(); }}>&larr; Computers</button>
   <h1>{host?.label ?? 'Remote Desktop'}</h1>
   {#if host}<span class="muted">{host.protocol.toUpperCase()} · {host.username ? `${host.username}@` : ''}{host.address}{host.port !== (host.protocol === 'rdp' ? 3389 : 5900) ? `:${host.port}` : ''}</span>{/if}
   {#if stage === 'screen'}

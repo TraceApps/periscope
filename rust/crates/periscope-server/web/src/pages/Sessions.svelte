@@ -5,6 +5,7 @@
   import { api } from '../lib/api.js';
   import Modal from '../lib/Modal.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
+  import Empty from '../lib/Empty.svelte';
 
   let { user } = $props();
 
@@ -63,14 +64,17 @@
 </script>
 
 <div class="head">
-  <h1>Sessions</h1>
+  <h1>Who's Connected</h1>
   <p class="muted">{user.role === 'admin' ? 'Everyone connected right now.' : 'Who is connected to your computers right now.'}</p>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if sessions && !sessions.length}
-  <p class="muted none">Nobody is connected to a computer right now.</p>
+  <Empty title="Nobody is connected right now">
+    When someone opens one of {user.role === 'admin' ? 'the' : 'your'} computers, they show up here with how long
+    they've been on, and you can end the session.
+  </Empty>
 {/if}
 
 {#if sessions?.length}

@@ -1,4 +1,4 @@
-// The Devices page's search box: plain words match a computer's name,
+// The Computers page's search box: plain words match a computer's name,
 // system, owner, group and tags; key:value terms narrow it:
 //
 //   tag:office          tagged office (tag:a,b: either)
