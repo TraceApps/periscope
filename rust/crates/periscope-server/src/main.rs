@@ -36,6 +36,7 @@ mod connect;
 mod db;
 mod deploy;
 mod devices;
+mod drive;
 mod email;
 mod gateway;
 mod guard;
@@ -92,6 +93,8 @@ pub struct App {
     pub two_step: two_step::Pending,
     /// File requests waiting on a computer's answer (browse.rs).
     pub files: browse::Pending,
+    /// The folders web remote desktops share this session (drive.rs).
+    pub drives: drive::Open,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -130,9 +133,11 @@ async fn main() -> Result<()> {
         setup_code: Mutex::default(),
         two_step: two_step::Pending::default(),
         files: Default::default(),
+        drives: Default::default(),
     });
     alerts::start(app.clone());
     share::resume(&app);
+    drive::clear_stale(&app);
     // A sign-in provider the environment describes, as it says.
     oidc::seed_from_env(&app.db.lock().unwrap());
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
@@ -173,6 +178,11 @@ async fn main() -> Result<()> {
         .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
         .route("/hosts/{id}/screen", get(screen::screen))
+        .route("/screen-drive/{token}", get(drive::list))
+        .route(
+            "/screen-drive/{token}/file",
+            get(drive::download).put(drive::upload).delete(drive::remove).layer(axum::extract::DefaultBodyLimit::max(201_000_000)),
+        )
         .route("/hosts/{id}/shares", axum::routing::put(gateway::share))
         .route("/devices/{id}/browse", get(browse::list))
         .route("/devices/{id}/browse/download", get(browse::download))

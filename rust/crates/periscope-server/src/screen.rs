@@ -36,6 +36,59 @@ use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User};
 
+/// The remote's sound, for the page: 16-bit PCM blocks as they come (message
+/// type 4: channels u8, rate u32, then the samples). Opus and the rest aren't
+/// advertised, so the remote sends PCM.
+#[derive(Debug)]
+struct WebAudio {
+    out: mpsc::UnboundedSender<Out>,
+    formats: Vec<periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat>,
+}
+
+impl WebAudio {
+    fn new(out: mpsc::UnboundedSender<Out>) -> Self {
+        use periscope_rdp::ironrdp_rdpsnd::pdu::{AudioFormat, WaveFormat};
+        let pcm = |rate: u32| AudioFormat {
+            format: WaveFormat::PCM,
+            n_channels: 2,
+            n_samples_per_sec: rate,
+            n_avg_bytes_per_sec: rate * 4,
+            n_block_align: 4,
+            bits_per_sample: 16,
+            data: None,
+        };
+        Self { out, formats: vec![pcm(48_000), pcm(44_100), pcm(22_050)] }
+    }
+}
+
+impl periscope_rdp::ironrdp_rdpsnd::client::RdpsndClientHandler for WebAudio {
+    fn get_flags(&self) -> periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormatFlags {
+        periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormatFlags::ALIVE
+    }
+
+    fn get_formats(&self) -> &[periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat] {
+        &self.formats
+    }
+
+    fn wave(&mut self, format: &periscope_rdp::ironrdp_rdpsnd::pdu::AudioFormat, _ts: u32, data: std::borrow::Cow<'_, [u8]>) {
+        if format.format != periscope_rdp::ironrdp_rdpsnd::pdu::WaveFormat::PCM || format.bits_per_sample != 16 {
+            return;
+        }
+        let mut m = Vec::with_capacity(6 + data.len());
+        m.push(4);
+        m.push(format.n_channels.min(2) as u8);
+        m.extend_from_slice(&format.n_samples_per_sec.to_le_bytes());
+        m.extend_from_slice(&data);
+        let _ = self.out.send(Out::Bin(m));
+    }
+
+    fn set_volume(&mut self, _volume: periscope_rdp::ironrdp_rdpsnd::pdu::VolumePdu) {}
+
+    fn set_pitch(&mut self, _pitch: periscope_rdp::ironrdp_rdpsnd::pdu::PitchPdu) {}
+
+    fn close(&mut self) {}
+}
+
 /// What goes to the page.
 enum Out {
     Text(String),
@@ -260,6 +313,10 @@ struct Start {
     width: Option<u16>,
     #[serde(default)]
     height: Option<u16>,
+    /// RDP: share a folder for this session (a drive on the remote, files on
+    /// the page).
+    #[serde(default)]
+    drive: bool,
 }
 
 /// What the page asks of the session.
@@ -324,6 +381,9 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let rdp = saved.protocol == "rdp";
     let (w, h) = (start.width.unwrap_or(1280).clamp(640, 3840), start.height.unwrap_or(720).clamp(480, 2160));
     let seen: Arc<Mutex<Option<String>>> = Arc::default();
+    // A folder for this session, if asked for (RDP): a drive on the remote and
+    // files on the page, gone when the session ends.
+    let drive = if rdp && start.drive { crate::drive::open(&app, user.id) } else { None };
     let pin = start.trust.clone().or_else(|| saved.trusted.clone());
     let config = ConnectionConfig {
         host: saved.address.clone(),
@@ -336,11 +396,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         auth_mode: AuthMode::Auto,
         desktop_size: (w, h),
         certificate_pin: pin,
-        play_audio: false,
+        play_audio: rdp,
         scale_factor: None,
         quality: Quality::Balanced,
         keyboard_layout: 0,
-        shared_folder: None,
+        shared_folder: drive.as_ref().map(|d| periscope_core::SharedFolder { name: "Periscope".to_owned(), path: d.path.display().to_string() }),
         microphone: false,
         hardware_decode: false,
         gateway: None,
@@ -348,6 +408,9 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         monitors: Vec::new(),
     };
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Out>();
+    if let Some(d) = &drive {
+        let _ = out_tx.send(Out::Text(json!({ "type": "drive", "token": d.token }).to_string()));
+    }
     let sink = Arc::new(WebSink {
         canvas: Mutex::new(Canvas { width: 0, height: 0, rgba: Vec::new(), dirty: None, busy: Default::default() }),
         out: out_tx.clone(),
@@ -416,6 +479,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let input: Box<dyn Fn(Input) + Send> = if rdp {
         let (tx, rx) = std::sync::mpsc::channel::<periscope_rdp::RdpInput>();
         let sink = sink.clone() as Arc<dyn FrameSink>;
+        let audio_out = out_tx.clone();
         std::thread::Builder::new().name("web rdp".into()).spawn(move || {
             let report = report;
             periscope_rdp::run_session_with_audio(
@@ -433,7 +497,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 },
                 decide,
                 rx,
-                None,
+                Some(Box::new(WebAudio::new(audio_out))),
             );
         })?;
         Box::new(move |i| {
@@ -503,6 +567,9 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     }
     sink.stop.store(true, Ordering::Relaxed);
     drop(input);
+    if let Some(d) = drive {
+        crate::drive::close(&app, &d.token);
+    }
     Ok(())
 }
 

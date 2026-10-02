@@ -491,6 +491,8 @@ fn preset_flags(quality: periscope_core::Quality) -> ironrdp_pdu::rdp::client_in
     }
 }
 
+pub use ironrdp_rdpsnd;
+
 /// Where remote sound goes. Replaceable so tests can capture it.
 pub type AudioHandler = Box<dyn ironrdp_rdpsnd::client::RdpsndClientHandler>;
 

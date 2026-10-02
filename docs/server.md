@@ -344,8 +344,12 @@ A host can also be opened as a **VNC** or **RDP desktop**: the server runs the
 same client the app uses and sends the picture to the page (small changes
 sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
 **Ctrl+Alt+Del** going back, and the desktop following the window's size where
-the server allows. Sound, files and drives aren't carried here (the app has
-them). A certificate is confirmed the first time like an SSH key. Up to ten
+the server allows. An RDP desktop plays the computer's **sound** (**Sound On/Off**
+in its toolbar; uncompressed, about 1.4 Mbit/s) and can share a **session
+folder**: ticked when you connect, it shows on the computer as a drive named
+Periscope and in a **Files** panel on the page, where you send, download and
+delete files (up to 200 MB each, 1 GB in all). It's deleted when you
+disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
 **The app's hosts in the web console:** in the app, **Settings > Backup and
