@@ -161,6 +161,10 @@ EventLine describeEvent(
         Icons.upload_rounded,
         l.evDeployKeyRevoked(who, s('name')),
       );
+    case 'share_link_made':
+      return EventLine(Icons.link_rounded, l.evShareLinkMade(who, pc));
+    case 'share_link_revoked':
+      return EventLine(Icons.link_off_rounded, l.evShareLinkOff(who, pc));
     case 'sync_deleted':
       return EventLine(Icons.cloud_off_outlined, l.evSyncDeleted(who));
     case 'agent_updated':

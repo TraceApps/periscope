@@ -1003,7 +1003,7 @@ pub async fn remove(
 
 /// Whether [user] may manage device [id] (share, remove): its owner or an
 /// admin. Not found otherwise, as for a computer they can't see.
-fn manageable(db: &rusqlite::Connection, user: &User, id: i64) -> ApiResult<i64> {
+pub(crate) fn manageable(db: &rusqlite::Connection, user: &User, id: i64) -> ApiResult<i64> {
     db.query_row(
         "SELECT owner_id FROM devices WHERE id = ?1 AND (?2 OR owner_id = ?3)",
         params![id, user.admin(), user.id],

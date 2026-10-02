@@ -6278,4 +6278,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncOfferNo => 'Not Now';
+
+  @override
+  String get shareLinkTitle => 'Share Link';
+
+  @override
+  String shareLinkBody(String name) {
+    return 'A link to watch $name, for someone with no account. They see the screen and can\'t touch it. It stops working when time is up, and a session made through it ends then.';
+  }
+
+  @override
+  String get shareLinkMake => 'Make a Link';
+
+  @override
+  String get shareLinkMakeBody =>
+      'Watch only, for a while. It\'s copied for you to send.';
+
+  @override
+  String get shareLinkMakeCopy => 'Make and Copy';
+
+  @override
+  String get shareLinkCopied => 'Link copied. Send it to whoever should watch.';
+
+  @override
+  String get shareLinkDialogBody =>
+      'Anyone with the link can watch this computer\'s screen until it runs out. They can\'t use the mouse, keyboard, files or clipboard.';
+
+  @override
+  String get shareLinkWorksFor => 'Works For';
+
+  @override
+  String get shareLinkAsk => 'Ask at the computer first';
+
+  @override
+  String get shareLinkAskBody =>
+      'Someone there allows each viewer. Turn it off for a computer nobody sits at.';
+
+  @override
+  String shareLinkUntil(String when) {
+    return 'Until $when';
+  }
+
+  @override
+  String shareLinkUsesLeft(String n) {
+    return '$n opens left';
+  }
+
+  @override
+  String get shareLinkNoAsk => 'no asking';
+
+  @override
+  String get shareLinkOff => 'Turn Off';
+
+  @override
+  String get shareFor15 => '15 minutes';
+
+  @override
+  String get shareFor1h => '1 hour';
+
+  @override
+  String get shareFor8h => '8 hours';
+
+  @override
+  String get shareFor1d => '1 day';
+
+  @override
+  String get shareFor7d => '7 days';
+
+  @override
+  String evShareLinkMade(String who, String pc) {
+    return '$who made a link to watch $pc';
+  }
+
+  @override
+  String evShareLinkOff(String who, String pc) {
+    return '$who turned off a link to $pc';
+  }
 }

@@ -180,6 +180,16 @@ const STEPS: &[&str] = &[
         blob BLOB NOT NULL,
         PRIMARY KEY (user_id, version)
     );",
+    // Links to watch a computer without an account (see share.rs).
+    "CREATE TABLE share_links (
+        token TEXT PRIMARY KEY,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created INTEGER NOT NULL,
+        expires INTEGER NOT NULL,
+        uses_left INTEGER,
+        ask INTEGER NOT NULL DEFAULT 1
+    );",
 ];
 
 pub fn open(dir: &Path) -> Result<Connection> {

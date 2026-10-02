@@ -55,6 +55,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
 }
 
 /// Who did it, as they were then.
+#[derive(Clone, Copy)]
 pub enum Actor<'a> {
     User(&'a User),
     /// Someone by id and name (the owner of an install link, say).

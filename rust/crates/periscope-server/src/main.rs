@@ -43,6 +43,7 @@ mod pictures;
 mod relay;
 mod sync;
 mod settings;
+mod share;
 mod two_step;
 mod web;
 
@@ -125,6 +126,7 @@ async fn main() -> Result<()> {
         two_step: two_step::Pending::default(),
     });
     alerts::start(app.clone());
+    share::resume(&app);
     // A sign-in provider the environment describes, as it says.
     oidc::seed_from_env(&app.db.lock().unwrap());
     let users: i64 = app.db.lock().unwrap().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
@@ -159,6 +161,9 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
+        .route("/devices/{id}/share-links", get(share::list).post(share::make))
+        .route("/share-links/{token}", axum::routing::delete(share::revoke))
+        .route("/share/{token}/connect", post(share::connect))
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/sessions", get(devices::sessions))
@@ -201,6 +206,7 @@ async fn main() -> Result<()> {
         .route("/join/{token}/install-service.ps1", get(devices::install_service_ps1))
         .route("/downloads/{file}", get(devices::download))
         .route("/connect/{id}", get(connect::page))
+        .route("/share/{token}", get(share::page))
         .route("/help/{token}/run.sh", get(devices::help_script))
         .fallback(web::serve)
         .layer(axum::middleware::from_fn_with_state(app.clone(), guard::layer))

@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../core/platform/save_file.dart';
@@ -491,6 +492,8 @@ class _ComputerScreenState extends State<ComputerScreen>
               ),
           ],
         ),
+      if (manage && !temporary)
+        _ShareLinks(server: _server, id: widget.id, name: '${d['name']}'),
       if (!temporary)
         SettingsGroup(
           title: l.deviceAgent,
@@ -830,6 +833,199 @@ class _ShareDialogState extends State<_ShareDialog> {
         FilledButton(
           onPressed: people == null || _busy ? null : () => unawaited(_save()),
           child: Text(l.manageSave),
+        ),
+      ],
+    );
+  }
+}
+
+/// A computer's share links: made, listed and turned off.
+class _ShareLinks extends StatefulWidget {
+  const _ShareLinks({
+    required this.server,
+    required this.id,
+    required this.name,
+  });
+  final PeriscopeServer server;
+  final int id;
+  final String name;
+
+  @override
+  State<_ShareLinks> createState() => _ShareLinksState();
+}
+
+class _ShareLinksState extends State<_ShareLinks> {
+  List<Map<String, Object?>> _links = const <Map<String, Object?>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await widget.server.api(
+        'GET',
+        '/devices/${widget.id}/share-links',
+      ) as Map;
+      if (mounted) {
+        setState(() {
+          _links = <Map<String, Object?>>[
+            for (final x in (r['links'] as List? ?? const <Object?>[]))
+              (x as Map).cast<String, Object?>(),
+          ];
+        });
+      }
+    } on Object {
+      // Not shown when it can't be loaded.
+    }
+  }
+
+  Future<void> _make() async {
+    final choice = await showDialog<_LinkChoice>(
+      context: context,
+      builder: (_) => const _LinkDialog(),
+    );
+    if (choice == null || !mounted) return;
+    try {
+      final r = await widget.server.api(
+        'POST',
+        '/devices/${widget.id}/share-links',
+        body: <String, Object?>{'minutes': choice.minutes, 'ask': choice.ask},
+      ) as Map;
+      if (!mounted) return;
+      final url = '${r['url']}';
+      await Clipboard.setData(ClipboardData(text: url));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.shareLinkCopied)));
+      await _load();
+    } on ServerException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _off(String token) async {
+    try {
+      await widget.server.api('DELETE', '/share-links/$token');
+      await _load();
+    } on ServerException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final when = DateFormat.MMMd().add_jm();
+    return SettingsGroup(
+      title: l.shareLinkTitle,
+      footer: l.shareLinkBody(widget.name),
+      children: <Widget>[
+        SettingsLink(
+          icon: Icons.link_rounded,
+          title: l.shareLinkMake,
+          subtitle: l.shareLinkMakeBody,
+          onTap: () => unawaited(_make()),
+        ),
+        for (final x in _links)
+          SettingsRow(
+            icon: Icons.schedule_rounded,
+            title: l.shareLinkUntil(
+              when.format(
+                DateTime.fromMillisecondsSinceEpoch(
+                  ((x['expires'] as num?) ?? 0).toInt() * 1000,
+                ),
+              ),
+            ),
+            subtitle: <String>[
+              if (x['uses_left'] != null)
+                l.shareLinkUsesLeft('${x['uses_left']}'),
+              if (x['ask'] == false) l.shareLinkNoAsk,
+              '${x['by']}',
+            ].join(' · '),
+            trailing: TextButton(
+              onPressed: () => unawaited(_off('${x['token']}')),
+              child: Text(l.shareLinkOff),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _LinkChoice {
+  const _LinkChoice(this.minutes, this.ask);
+  final int minutes;
+  final bool ask;
+}
+
+class _LinkDialog extends StatefulWidget {
+  const _LinkDialog();
+
+  @override
+  State<_LinkDialog> createState() => _LinkDialogState();
+}
+
+class _LinkDialogState extends State<_LinkDialog> {
+  int _minutes = 60;
+  bool _ask = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final options = <int, String>{
+      15: l.shareFor15,
+      60: l.shareFor1h,
+      480: l.shareFor8h,
+      1440: l.shareFor1d,
+      10080: l.shareFor7d,
+    };
+    return AlertDialog(
+      title: Text(l.shareLinkMake),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(l.shareLinkDialogBody),
+            const SizedBox(height: Tk.s4),
+            DropdownButtonFormField<int>(
+              initialValue: _minutes,
+              decoration: InputDecoration(labelText: l.shareLinkWorksFor),
+              items: <DropdownMenuItem<int>>[
+                for (final e in options.entries)
+                  DropdownMenuItem<int>(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) => setState(() => _minutes = v ?? _minutes),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.shareLinkAsk),
+              subtitle: Text(l.shareLinkAskBody),
+              value: _ask,
+              onChanged: (v) => setState(() => _ask = v),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.of(context).pop(_LinkChoice(_minutes, _ask)),
+          child: Text(l.shareLinkMakeCopy),
         ),
       ],
     );

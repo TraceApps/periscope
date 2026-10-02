@@ -134,6 +134,10 @@ export function describe(e) {
       return { icon: 'plus', text: `${who} made an install link${d.group ? ` for ${d.group}` : ''}` };
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
+    case 'share_link_made':
+      return { icon: 'share', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
+    case 'share_link_revoked':
+      return { icon: 'share', text: `${who} turned off a link to ${pc}` };
     case 'sync_deleted':
       return { icon: 'settings', text: `${who} deleted their synced connections` };
     case 'pictures_on':

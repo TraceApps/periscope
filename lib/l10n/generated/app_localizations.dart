@@ -10449,6 +10449,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not Now'**
   String get syncOfferNo;
+
+  /// No description provided for @shareLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Link'**
+  String get shareLinkTitle;
+
+  /// No description provided for @shareLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A link to watch {name}, for someone with no account. They see the screen and can\'t touch it. It stops working when time is up, and a session made through it ends then.'**
+  String shareLinkBody(String name);
+
+  /// No description provided for @shareLinkMake.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a Link'**
+  String get shareLinkMake;
+
+  /// No description provided for @shareLinkMakeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch only, for a while. It\'s copied for you to send.'**
+  String get shareLinkMakeBody;
+
+  /// No description provided for @shareLinkMakeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Make and Copy'**
+  String get shareLinkMakeCopy;
+
+  /// No description provided for @shareLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied. Send it to whoever should watch.'**
+  String get shareLinkCopied;
+
+  /// No description provided for @shareLinkDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the link can watch this computer\'s screen until it runs out. They can\'t use the mouse, keyboard, files or clipboard.'**
+  String get shareLinkDialogBody;
+
+  /// No description provided for @shareLinkWorksFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Works For'**
+  String get shareLinkWorksFor;
+
+  /// No description provided for @shareLinkAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask at the computer first'**
+  String get shareLinkAsk;
+
+  /// No description provided for @shareLinkAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone there allows each viewer. Turn it off for a computer nobody sits at.'**
+  String get shareLinkAskBody;
+
+  /// No description provided for @shareLinkUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {when}'**
+  String shareLinkUntil(String when);
+
+  /// No description provided for @shareLinkUsesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} opens left'**
+  String shareLinkUsesLeft(String n);
+
+  /// No description provided for @shareLinkNoAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'no asking'**
+  String get shareLinkNoAsk;
+
+  /// No description provided for @shareLinkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get shareLinkOff;
+
+  /// No description provided for @shareFor15.
+  ///
+  /// In en, this message translates to:
+  /// **'15 minutes'**
+  String get shareFor15;
+
+  /// No description provided for @shareFor1h.
+  ///
+  /// In en, this message translates to:
+  /// **'1 hour'**
+  String get shareFor1h;
+
+  /// No description provided for @shareFor8h.
+  ///
+  /// In en, this message translates to:
+  /// **'8 hours'**
+  String get shareFor8h;
+
+  /// No description provided for @shareFor1d.
+  ///
+  /// In en, this message translates to:
+  /// **'1 day'**
+  String get shareFor1d;
+
+  /// No description provided for @shareFor7d.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get shareFor7d;
+
+  /// No description provided for @evShareLinkMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a link to watch {pc}'**
+  String evShareLinkMade(String who, String pc);
+
+  /// No description provided for @evShareLinkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off a link to {pc}'**
+  String evShareLinkOff(String who, String pc);
 }
 
 class _AppLocalizationsDelegate

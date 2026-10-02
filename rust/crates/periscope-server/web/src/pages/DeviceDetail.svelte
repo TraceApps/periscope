@@ -8,6 +8,7 @@
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
   import { updateStatus } from '../lib/updates.js';
+  import ShareLinks from '../lib/ShareLinks.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
@@ -404,6 +405,7 @@
     </section>
 
     {#if d.manage || d.notes}
+      {#if d.manage}<ShareLinks id={d.id} name={d.name} />{/if}
       <section class="card">
         <h2>Notes</h2>
         {#if d.manage}

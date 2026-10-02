@@ -108,6 +108,41 @@ pub async fn connect(
     offer: String,
 ) -> ApiResult<Response> {
     let (name, access, rights) = reachable(&app, &user, id)?;
+    // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
+    let by = viewer_label(&headers, &user.name);
+    open_session(&app, &headers, &ip, id, &name, Actor::User(&user), by, access == "ask", rights, offer, || {}).await
+}
+
+/// "Jay (Chrome on Linux)": [who], and the browser or app the viewer said it is.
+pub(crate) fn viewer_label(headers: &HeaderMap, who: &str) -> String {
+    match headers
+        .get("x-periscope-viewer")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().chars().filter(|c| !c.is_control()).take(60).collect::<String>())
+        .filter(|v| !v.is_empty())
+    {
+        Some(from) => format!("{who} ({from})"),
+        None => who.to_owned(),
+    }
+}
+
+/// Asks the agent of device [id] to take [offer] from [by], and brings its
+/// answer back. [rights] is what the viewer may do there, [ask] whether
+/// someone at the computer must allow it; [in_] runs once it answered.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn open_session(
+    app: &Arc<App>,
+    headers: &HeaderMap,
+    ip: &ClientIp,
+    id: i64,
+    name: &str,
+    actor: Actor<'_>,
+    by: String,
+    ask: bool,
+    rights: i64,
+    offer: String,
+    in_: impl FnOnce(),
+) -> ApiResult<Response> {
     let agent = app
         .agents
         .lock()
@@ -117,17 +152,7 @@ pub async fn connect(
         .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
     let viewer_ufrag = relay::ice_ufrag(&offer)
         .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a WebRTC offer."))?;
-    // Who's connecting, as the computer will show it: "Jay (Chrome on Linux)".
-    let by = match headers
-        .get("x-periscope-viewer")
-        .and_then(|v| v.to_str().ok())
-        .map(|v| v.trim().chars().filter(|c| !c.is_control()).take(60).collect::<String>())
-        .filter(|v| !v.is_empty())
-    {
-        Some(from) => format!("{} ({from})", user.name),
-        None => user.name.clone(),
-    };
-    let addr = relay_addr(&app, &headers).await;
+    let addr = relay_addr(app, headers).await;
     let token = addr.map(|_| app.relay.as_ref().unwrap().open(&viewer_ufrag));
 
     let session = SESSIONS.fetch_add(1, Ordering::Relaxed);
@@ -138,7 +163,7 @@ pub async fn connect(
         "id": session,
         "offer": offer,
         "by": by,
-        "ask": access == "ask",
+        "ask": ask,
         // What they may do there; the agent holds to it.
         "rights": rights,
         "relay": addr.map(|a| a.to_string()),
@@ -150,7 +175,7 @@ pub async fn connect(
     let answer = tokio::time::timeout(ANSWER_WITHIN, rx).await;
     app.waiting.lock().unwrap().remove(&session);
     let note = |kind: &str, detail: serde_json::Value| {
-        activity::record(&app.db.lock().unwrap(), Actor::User(&user), kind, Some((id, &name)), detail, &ip);
+        activity::record(&app.db.lock().unwrap(), actor, kind, Some((id, name)), detail, ip);
     };
     let failed = |status, message: String| {
         if let (Some(r), Some(t)) = (&app.relay, &token) {
@@ -165,6 +190,7 @@ pub async fn connect(
         Ok(Err(_)) => return failed(StatusCode::BAD_GATEWAY, format!("{name} went offline.")),
         Err(_) => return failed(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't answer.")),
     };
+    in_();
     eprintln!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
     note("connect", json!({ "from": by, "relay": addr.is_some() }));
     let sdp = match (addr, &token) {
@@ -187,13 +213,24 @@ pub async fn page(State(app): State<Arc<App>>, user: Result<User, ApiError>, Pat
     let Ok((name, _, _)) = reachable(&app, &user, id) else {
         return Redirect::to("/devices").into_response();
     };
+    viewer_page(&app, &format!("/api/devices/{id}/connect"), &name, picture_for(&app, id))
+}
+
+/// Where the computer's picture goes, when the server keeps them.
+fn picture_for(app: &App, id: i64) -> String {
+    if crate::pictures::enabled(&app.db.lock().unwrap()) { format!("/api/devices/{id}/picture") } else { String::new() }
+}
+
+/// The viewer page, told where to send its offer, the computer's name and
+/// where its picture goes ("" for nowhere).
+pub(crate) fn viewer_page(app: &App, offer: &str, name: &str, picture: String) -> Response {
     // Safe inside a <script>: JSON, with "</" kept from closing it.
     // The browser asks the same public address services, to go direct.
     let ice: Vec<String> = if app.relay_only { Vec::new() } else { app.stun.iter().map(|s| format!("stun:{s}")).collect() };
     let config = json!({
-        "offer": format!("/api/devices/{id}/connect"),
+        "offer": offer,
         "name": name,
-        "picture": if crate::pictures::enabled(&app.db.lock().unwrap()) { json!(format!("/api/devices/{id}/picture")) } else { json!("") },
+        "picture": picture,
         "iceServers": if ice.is_empty() { json!([]) } else { json!([{ "urls": ice }]) },
     })
         .to_string()

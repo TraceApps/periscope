@@ -326,6 +326,17 @@ works once, and tries are limited (from any one connection, and across
 the whole server), so a code can't be guessed in its hour; if someone tries
 too many, codes pause for a few minutes, and the link still works.
 
+## Share links
+
+A computer's page (and the app's) has **Share Link**: a link for someone with
+no account to watch that computer for a while (15 minutes to 7 days, and
+optionally a number of opens). They get a watch-only viewer: no pointer,
+keyboard, files or clipboard. By default someone at the computer has to allow
+each viewer, with the same code check as any connection; turn that off for a
+computer nobody sits at. When the time is up, or you turn the link off, new
+opens are refused and a session made through it ends. Links and their use are
+in Activity. Only the computer's owner and admins can make them.
+
 ## Syncing connections
 
 Everyone can keep their saved connections (hosts, and if they choose their
