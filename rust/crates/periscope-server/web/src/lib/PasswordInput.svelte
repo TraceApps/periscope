@@ -2,12 +2,12 @@
 <script>
   import Icon from './Icon.svelte';
 
-  let { id, value = $bindable(''), autocomplete, minlength, required = false, disabled = false } = $props();
+  let { id, value = $bindable(''), autocomplete, minlength, placeholder, required = false, disabled = false } = $props();
   let shown = $state(false);
 </script>
 
 <div class="wrap">
-  <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {required} {disabled}
+  <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {placeholder} {required} {disabled}
     autocapitalize="off" autocorrect="off" spellcheck="false">
   <button type="button" class="eye" aria-label={shown ? 'Hide password' : 'Show password'}
     aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} {disabled} onclick={() => (shown = !shown)}>

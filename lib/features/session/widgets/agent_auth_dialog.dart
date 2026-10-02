@@ -47,6 +47,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
   final TextEditingController _text = TextEditingController();
   bool _remember = true;
   bool _sent = false;
+  bool _reveal = false;
 
   @override
   void initState() {
@@ -187,7 +188,7 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
           TextField(
             controller: _text,
             autofocus: true,
-            obscureText: password,
+            obscureText: password && !_reveal,
             enabled: !_sent,
             keyboardType: password
                 ? TextInputType.visiblePassword
@@ -199,6 +200,18 @@ class _AgentAuthDialogState extends State<AgentAuthDialog> {
               helperText: pair ? l.agentAuthPairEnter : null,
               helperMaxLines: 3,
               errorText: wrong && !_sent ? error : null,
+              suffixIcon: password
+                  ? IconButton(
+                      tooltip: _reveal ? l.passwordHide : l.passwordShow,
+                      icon: Icon(
+                        _reveal
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                      ),
+                      onPressed: () => setState(() => _reveal = !_reveal),
+                    )
+                  : null,
             ),
           ),
           if (password)

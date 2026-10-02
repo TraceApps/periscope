@@ -6,6 +6,7 @@
   import { FitAddon } from '@xterm/addon-fit';
   import '@xterm/xterm/css/xterm.css';
   import { api } from '../lib/api.js';
+  import PasswordInput from '../lib/PasswordInput.svelte';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -130,10 +131,10 @@
       <button type="button" class:on={method === 'key'} aria-pressed={method === 'key'} onclick={() => (method = 'key')}>Private Key</button>
     </div>
     {#if method === 'password'}
-      <div class="field"><label for="t-pass">Password</label><input id="t-pass" type="password" bind:value={password} autocomplete="off"></div>
+      <div class="field"><label for="t-pass">Password</label><PasswordInput id="t-pass" bind:value={password} autocomplete="off" /></div>
     {:else}
       <div class="field"><label for="t-key">Private Key</label><textarea id="t-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
-      <div class="field"><label for="t-phrase">Passphrase (If It Has One)</label><input id="t-phrase" type="password" bind:value={passphrase} autocomplete="off"></div>
+      <div class="field"><label for="t-phrase">Passphrase (If It Has One)</label><PasswordInput id="t-phrase" bind:value={passphrase} autocomplete="off" /></div>
     {/if}
     <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}

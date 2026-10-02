@@ -36,6 +36,8 @@ class _SignInDialog extends StatefulWidget {
 }
 
 class _SignInDialogState extends State<_SignInDialog> {
+  /// The prompts whose answer is shown as typed, by the person's choice.
+  final Set<int> _shown = <int>{};
   // Owned here so they outlive the closing animation, which still draws
   // the fields.
   late final List<TextEditingController> _fields = <TextEditingController>[
@@ -76,7 +78,10 @@ class _SignInDialogState extends State<_SignInDialog> {
               TextField(
                 controller: _fields[i],
                 autofocus: i == 0,
-                obscureText: !p.echo && !isCodePrompt(p.promptText),
+                obscureText:
+                    !p.echo &&
+                    !isCodePrompt(p.promptText) &&
+                    !_shown.contains(i),
                 autocorrect: false,
                 enableSuggestions: false,
                 keyboardType: isCodePrompt(p.promptText)
@@ -99,6 +104,23 @@ class _SignInDialogState extends State<_SignInDialog> {
                     RegExp(r':\s*$'),
                     '',
                   ),
+                  // An answer that is hidden can be shown, as every password.
+                  suffixIcon: !p.echo && !isCodePrompt(p.promptText)
+                      ? IconButton(
+                          tooltip: _shown.contains(i)
+                              ? l.passwordHide
+                              : l.passwordShow,
+                          icon: Icon(
+                            _shown.contains(i)
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 18,
+                          ),
+                          onPressed: () => setState(() {
+                            if (!_shown.remove(i)) _shown.add(i);
+                          }),
+                        )
+                      : null,
                 ),
               ),
             ],

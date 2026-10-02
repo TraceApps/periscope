@@ -5,6 +5,7 @@
   import { api } from './api.js';
   import Copy from './Copy.svelte';
   import Modal from './Modal.svelte';
+  import PasswordInput from './PasswordInput.svelte';
 
   let { provider = null, redirectUrl, onClose } = $props();
 
@@ -104,8 +105,8 @@
     </div>
     <div class="field">
       <label for="sso-secret">Client Secret</label>
-      <input id="sso-secret" type="password" bind:value={clientSecret} autocomplete="new-password"
-        placeholder={editing ? 'Leave empty to keep it' : ''} required={!editing}>
+      <PasswordInput id="sso-secret" bind:value={clientSecret} autocomplete="new-password"
+        placeholder={editing ? 'Leave empty to keep it' : ''} required={!editing} />
     </div>
 
     <label class="row">

@@ -4,6 +4,7 @@
      first time. -->
 <script>
   import { api } from '../lib/api.js';
+  import PasswordInput from '../lib/PasswordInput.svelte';
   import { scancode, keysym } from '../lib/keys.js';
 
   let { id, onBack } = $props();
@@ -280,7 +281,7 @@
       </div>
     {/if}
     <div class="field"><label for="s-user">User{host.protocol === 'vnc' ? ' (If It Asks)' : ''}</label><input id="s-user" bind:value={username} autocapitalize="off" autocomplete="off"></div>
-    <div class="field"><label for="s-pass">Password</label><input id="s-pass" type="password" bind:value={password} autocomplete="off"></div>
+    <div class="field"><label for="s-pass">Password</label><PasswordInput id="s-pass" bind:value={password} autocomplete="off" /></div>
     {#if host.protocol === 'rdp'}
       <div class="field"><label for="s-domain">Domain (Optional)</label><input id="s-domain" bind:value={domain} autocapitalize="off" autocomplete="off"></div>
     {/if}

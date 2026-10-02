@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- **Every password field can be shown:** the web terminal and desktop sign-in (password and key passphrase), the single sign-on client secret, and the app's SSH sign-in prompts and agent password box now have the eye to show what's typed.
 - **A web desktop that can't connect says where the server tried:** "10.0.0.5:3389 refused the connection" (or "couldn't reach") with what to check, since the connection is made from the server, not from your browser.
 - **Computer pictures are never blank:** a blank frame (the video torn down as the browser tab closes, a texture not ready in the app) no longer replaces a computer's last good picture, and the pictures show the system's logo in the corner on the Computers page and a computer's page, as the app's host cards do.
 - **A computer no longer stays "in use" by a viewer that vanished** (agent): a phone put away or a tab killed left the agent waiting for a goodbye that never came, so it kept saying someone was connected (and held updates back) for hours. A connected viewer that sends nothing for 30 seconds is now let go.
