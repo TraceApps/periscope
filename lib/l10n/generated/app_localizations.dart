@@ -11301,6 +11301,12 @@ abstract class AppLocalizations {
   /// **'MAC Address'**
   String get mhFieldMac;
 
+  /// No description provided for @mhFieldWakeVia.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake Through'**
+  String get mhFieldWakeVia;
+
   /// No description provided for @mhFieldFavorite.
   ///
   /// In en, this message translates to:

@@ -2789,6 +2789,7 @@
   "mhFieldDrive": "Session Folder",
   "mhFieldViewOnly": "View Only",
   "mhFieldMac": "MAC Address",
+  "mhFieldWakeVia": "Wake Through",
   "mhFieldFavorite": "Star",
   "mhFieldNotes": "Notes",
   "mhFieldTags": "Tags",

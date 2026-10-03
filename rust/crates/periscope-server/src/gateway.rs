@@ -111,7 +111,7 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
 fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -126,6 +126,7 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
                 "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?, "auth": r.get::<_, String>(11)?,
                 "options": serde_json::from_str::<Value>(&r.get::<_, String>(12)?).unwrap_or_else(|_| json!({})),
                 "modified": r.get::<_, i64>(13)?,
+                "client": r.get::<_, Option<String>>(14)?,
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -192,11 +193,30 @@ async fn ipv4_of(host: &str) -> Option<std::net::Ipv4Addr> {
     })
 }
 
-/// Wakes a saved host with a Wake-on-LAN packet, if it has a MAC address:
-/// through an online agent on its network (the one the address is on, when it
-/// can be told, else any), and from the server too for a host on the server's
-/// own network.
-pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+/// How to sign in to the router a host is woken through, typed in the Wake
+/// dialog each time (never kept), and the router's key once confirmed.
+#[derive(Deserialize, Default)]
+pub struct WakeLogin {
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    key: String,
+    #[serde(default)]
+    passphrase: String,
+    #[serde(default)]
+    trust: Option<String>,
+}
+
+/// Wakes a saved host with a Wake-on-LAN packet, if it has a MAC address.
+///
+/// Through the SSH host set as its Wake Through (a router, say; the same
+/// setting the app has) when there is one: the page then types that host's
+/// sign-in. Otherwise through an online agent on its network (the one the
+/// address is on, when it can be told, else any), and from the server too for
+/// a host on the server's own network.
+pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, login: Option<Json<WakeLogin>>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
     // The wake address is the owner's own (it isn't shown to anyone a host is shared with).
@@ -208,18 +228,88 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one under Edit."));
     };
     let lan = ipv4_of(row.address.trim()).await;
+    if let Some(via) = options["wake_via"].as_str().filter(|v| !v.is_empty()) {
+        return wake_through(&app, &user, &ip, &row.label, &mac, lan, via, login.map(|l| l.0).unwrap_or_default()).await;
+    }
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
     let server_on_lan = matches!((crate::devices::server_ip(), lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
-    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, |agent_nets| match lan {
+    let report = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, |agent_nets| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
-    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, json!({ "host": row.label, "relayed": relayed, "direct": direct }), &ip);
-    if relayed == 0 && !direct {
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("None of your computers on {}'s network is online to pass the wake on, and this server isn't on that network (run in Docker, it usually isn't). Leave a computer there on with the Periscope agent, or run the server with host networking.", row.label)));
+    activity::record(
+        &app.db.lock().unwrap(),
+        Actor::User(&user),
+        "host_wake_sent",
+        None,
+        json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) }),
+        &ip,
+    );
+    if !report.sent() {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {}. {}", row.label, report.why_not(lan))));
     }
-    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
+    Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
+}
+
+/// Sends the wake from the SSH host [via] (its id as the app keeps it), the way
+/// the app does: lists the host's interfaces, picks those on the computer's
+/// network and runs whichever wake tool it has. `ask` in the answer says what
+/// the page must ask the person for first (the sign-in, or whether to trust
+/// the host's key).
+#[allow(clippy::too_many_arguments)]
+async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, mac: &str, target: Option<std::net::Ipv4Addr>, via: &str, login: WakeLogin) -> ApiResult<Json<Value>> {
+    let relay: Option<(i64, String, String, i64, String, Option<String>)> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(
+            "SELECT id, label, address, port, username, host_key FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2 AND protocol = 'ssh'",
+            params![user.id, via],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .optional()?;
+    let Some((relay_id, relay_label, relay_address, relay_port, relay_user, known)) = relay else {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {label} is woken through isn't there any more, or isn't an SSH host. Change Wake Through under Edit.")));
+    };
+    if login.key.trim().is_empty() && login.password.is_empty() {
+        return Ok(Json(json!({ "ask": "login", "via": relay_label, "username": relay_user })));
+    }
+    let creds = Credentials {
+        username: if login.username.trim().is_empty() { relay_user } else { login.username.trim().to_owned() },
+        password: login.password,
+        key: login.key,
+        passphrase: login.passphrase,
+        trust: login.trust,
+    };
+    let (session, fingerprint) = match open_ssh(&relay_address, relay_port, known.clone(), &creds).await {
+        Ok(opened) => opened,
+        Err(OpenError::HostKey { fingerprint, changed }) => return Ok(Json(json!({ "ask": "hostkey", "via": relay_label, "fingerprint": fingerprint, "changed": changed }))),
+        Err(OpenError::Failed { message, fingerprint }) => {
+            if let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
+                let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, relay_id]);
+            }
+            return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("Could not sign in to {relay_label} to send the wake packet. {message}")));
+        }
+    };
+    if known.as_deref() != Some(fingerprint.as_str()) {
+        let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fingerprint, relay_id]);
+    }
+    let result = crate::wake_router::send(&session, mac, target).await;
+    let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
+    let sent = result.as_ref().map(|r| json!({ "on": r.on, "interfaces": r.seen })).unwrap_or_else(|e| json!({ "error": e.to_string() }));
+    activity::record(
+        &app.db.lock().unwrap(),
+        Actor::User(user),
+        "host_wake_sent",
+        None,
+        json!({ "host": label, "via": relay_label, "target": target.map(|t| t.to_string()), "result": sent }),
+        ip,
+    );
+    match result {
+        Ok(r) => Ok(Json(json!({ "ok": true, "via": relay_label, "on": r.on }))),
+        Err(e) => Err(ApiError::new(StatusCode::BAD_GATEWAY, e.message(&relay_label))),
+    }
 }
 
 /// Forgets who a folder was shared with once no host of this person is in it.
@@ -298,6 +388,9 @@ pub(crate) fn valid_options(v: &Value) -> bool {
         // session folder, and whether it starts view only.
         "gateway" | "gateway_user" => val.as_str().is_some_and(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)),
         "sound" | "drive" | "view_only" | "favorite" | "microphone" => val.is_boolean(),
+        // The saved SSH host that sends its wake-up (a router, say), by the id
+        // the app keeps for it ("" for none).
+        "wake_via" => val.as_str().is_some_and(|v| v.len() <= 64 && v.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))),
         // Wake-on-LAN: the machine's MAC address ("" for none).
         "mac" => val.as_str().is_some_and(|m| m.is_empty() || crate::devices::parse_mac(m).is_ok()),
         // The person's own description, and tags (both private to them).
@@ -321,21 +414,32 @@ const APP_OPTIONS_V1: [&str; 7] = ["quality", "layout", "size", "wallpaper", "an
 /// The options the app has settings for (a newer app's: also how it connects
 /// and what it knows of the machine); the web's own (text size) stay when the
 /// app writes the rest.
-const APP_OPTIONS: [&str; 18] = [
+const APP_OPTIONS_V2: [&str; 18] = [
     "quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing",
     "gateway", "gateway_user", "sound", "drive", "view_only", "mac", "favorite", "notes", "tags", "os", "microphone",
 ];
 
+/// The same with the host a computer is woken through (the app's revision 3).
+const APP_OPTIONS: [&str; 19] = [
+    "quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing",
+    "gateway", "gateway_user", "sound", "drive", "view_only", "mac", "favorite", "notes", "tags", "os", "microphone", "wake_via",
+];
+
 /// Options a person keeps for themselves: not shown to the people a host is
 /// shared with.
-const PRIVATE_OPTIONS: [&str; 4] = ["mac", "favorite", "notes", "tags"];
+const PRIVATE_OPTIONS: [&str; 5] = ["mac", "favorite", "notes", "tags", "wake_via"];
 
 /// [old] with the app's keys replaced by [new]'s (those it left out are gone,
 /// and those that aren't valid are left out), and the keys only the web keeps
-/// left alone. An app from before it knew the longer list ([newer] false)
-/// only writes the first seven, so what the web set beyond them stays.
-fn merge_app_options(old: &Value, new: &Value, newer: bool) -> Value {
-    let keys: &[&str] = if newer { &APP_OPTIONS } else { &APP_OPTIONS_V1 };
+/// left alone. An app from before it knew the longer lists ([rev] 0 or 1, then
+/// 2) only writes the first seven (or eighteen), so what the web set beyond
+/// them stays.
+fn merge_app_options(old: &Value, new: &Value, rev: u32) -> Value {
+    let keys: &[&str] = match rev {
+        0 | 1 => &APP_OPTIONS_V1,
+        2 => &APP_OPTIONS_V2,
+        _ => &APP_OPTIONS,
+    };
     let mut out = old.as_object().cloned().unwrap_or_default();
     for k in keys {
         out.remove(*k);
@@ -425,7 +529,7 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     let db = app.db.lock().unwrap();
     forget_temporary(&db);
     db.execute(
-        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth, options, updated, temp) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?8, ?11)",
+        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth, options, updated, temp, client_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?8, ?11, lower(hex(randomblob(16))))",
         params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), if h.temporary { "" } else { h.group.trim() }, now(), auth_of(&h.auth), options_of(&h.options), h.temporary],
     )?;
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
@@ -495,6 +599,61 @@ impl Handler for Client {
     }
 }
 
+/// How to sign in to an SSH host, typed by the person each time (never kept),
+/// and the host key they just confirmed.
+pub(crate) struct Credentials {
+    pub username: String,
+    pub password: String,
+    pub key: String,
+    pub passphrase: String,
+    pub trust: Option<String>,
+}
+
+pub(crate) enum OpenError {
+    /// The host's key isn't one the person has trusted (or it changed): they
+    /// are asked about it.
+    HostKey { fingerprint: String, changed: bool },
+    /// Anything else, said in words; the key the host showed, when it got that far.
+    Failed { message: String, fingerprint: Option<String> },
+}
+
+/// Opens an SSH connection and signs in. Returns it with the fingerprint of the
+/// host key it showed (trusted: either [known] or just confirmed).
+pub(crate) async fn open_ssh(address: &str, port: i64, known: Option<String>, c: &Credentials) -> Result<(client::Handle<Client>, String), OpenError> {
+    let failed = |message: String, fingerprint: Option<String>| OpenError::Failed { message, fingerprint };
+    let seen = Arc::new(Mutex::new(Seen::default()));
+    let config = Arc::new(client::Config { inactivity_timeout: Some(Duration::from_secs(3600)), ..Default::default() });
+    let handler = Client { known: known.clone(), trust: c.trust.clone(), seen: seen.clone() };
+    let mut session = match tokio::time::timeout(Duration::from_secs(15), client::connect(config, (address, port as u16), handler)).await {
+        Ok(Ok(s)) => s,
+        Ok(Err(e)) => {
+            // Refused for its key: the person is asked about it.
+            let shown = seen.lock().unwrap().fingerprint.clone();
+            return Err(match shown {
+                Some(fingerprint) => OpenError::HostKey { fingerprint, changed: known.is_some() },
+                None => failed(format!("Couldn't connect to {address}:{port}: {e}"), None),
+            });
+        }
+        Err(_) => return Err(failed(format!("{address}:{port} didn't answer in time."), None)),
+    };
+    let fingerprint = seen.lock().unwrap().fingerprint.clone().unwrap_or_default();
+    let signed_in = if !c.key.trim().is_empty() {
+        match russh::keys::decode_secret_key(&c.key, if c.passphrase.is_empty() { None } else { Some(c.passphrase.as_str()) }) {
+            Ok(key) => {
+                let hash = session.best_supported_rsa_hash().await.ok().flatten().flatten();
+                session.authenticate_publickey(&c.username, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await.map(|r| r.success())
+            }
+            Err(e) => return Err(failed(format!("That key can't be read: {e}"), Some(fingerprint))),
+        }
+    } else {
+        session.authenticate_password(&c.username, &c.password).await.map(|r| r.success())
+    };
+    if !matches!(signed_in, Ok(true)) {
+        return Err(failed("The host refused that sign-in.".into(), Some(fingerprint)));
+    }
+    Ok((session, fingerprint))
+}
+
 /// The terminal: a WebSocket to the browser, an SSH session to the host.
 pub async fn terminal(
     State(app): State<Arc<App>>,
@@ -561,52 +720,25 @@ async fn run(
         say(&mut socket, json!({ "type": "error", "error": "Which user should it sign in as?" })).await;
         return Ok(());
     }
-    let seen = Arc::new(Mutex::new(Seen::default()));
-    let config = Arc::new(client::Config { inactivity_timeout: Some(Duration::from_secs(3600)), ..Default::default() });
-    let handler = Client { known: known.clone(), trust: start.trust.clone(), seen: seen.clone() };
-    let connecting = tokio::time::timeout(Duration::from_secs(15), client::connect(config, (address.as_str(), port as u16), handler)).await;
-    let mut session = match connecting {
-        Ok(Ok(s)) => s,
-        Ok(Err(e)) => {
-            // Refused for its key: the person is asked about it.
-            let shown = seen.lock().unwrap().fingerprint.clone();
-            if let Some(fp) = shown {
-                say(&mut socket, json!({ "type": "hostkey", "fingerprint": fp, "changed": known.is_some() })).await;
-            } else {
-                say(&mut socket, json!({ "type": "error", "error": format!("Couldn't connect to {address}:{port}: {e}") })).await;
-            }
+    let creds = Credentials { username: username.clone(), password: start.password.clone(), key: start.key.clone(), passphrase: start.passphrase.clone(), trust: start.trust.clone() };
+    let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds).await {
+        Ok(opened) => opened,
+        Err(OpenError::HostKey { fingerprint, changed }) => {
+            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed })).await;
             return Ok(());
         }
-        Err(_) => {
-            say(&mut socket, json!({ "type": "error", "error": format!("{address}:{port} didn't answer in time.") })).await;
+        Err(OpenError::Failed { message, fingerprint }) => {
+            // A key the person confirmed is remembered even if the sign-in then fails.
+            if keeps && let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
+                let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, id]);
+            }
+            say(&mut socket, json!({ "type": "error", "error": message })).await;
             return Ok(());
         }
     };
     // Trusted now: remembered.
-    let trusted_now = seen.lock().unwrap().fingerprint.clone();
-    if keeps
-        && let Some(fp) = trusted_now
-        && known.as_deref() != Some(fp.as_str())
-    {
-        let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, id]);
-    }
-    let signed_in = if !start.key.trim().is_empty() {
-        match russh::keys::decode_secret_key(&start.key, if start.passphrase.is_empty() { None } else { Some(start.passphrase.as_str()) }) {
-            Ok(key) => {
-                let hash = session.best_supported_rsa_hash().await.ok().flatten().flatten();
-                session.authenticate_publickey(&username, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await.map(|r| r.success())
-            }
-            Err(e) => {
-                say(&mut socket, json!({ "type": "error", "error": format!("That key can't be read: {e}") })).await;
-                return Ok(());
-            }
-        }
-    } else {
-        session.authenticate_password(&username, &start.password).await.map(|r| r.success())
-    };
-    if !matches!(signed_in, Ok(true)) {
-        say(&mut socket, json!({ "type": "error", "error": "The host refused that sign-in." })).await;
-        return Ok(());
+    if keeps && known.as_deref() != Some(trusted_now.as_str()) {
+        let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![trusted_now, id]);
     }
     let session = Arc::new(session);
     // The page can browse files and power the machine off through this same
@@ -738,7 +870,7 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
     )?;
     db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options, updated, host_key FROM saved_hosts WHERE user_id = ?1 AND temp = 0 ORDER BY id")?
         .query_map(params![user], |r| {
-            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 2, modified: r.get(9)?, expected: None, trust: r.get(10)? })
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 3, modified: r.get(9)?, expected: None, trust: r.get(10)? })
         })?
         .collect()
 }
@@ -768,7 +900,7 @@ fn write_mirrored(tx: &rusqlite::Connection, user: i64, h: &Mirrored) -> rusqlit
     }
     // What the app doesn't hold (the web's text size) stays as it was.
     let old: Value = current.as_ref().and_then(|(o, _)| serde_json::from_str(o).ok()).unwrap_or_else(|| json!({}));
-    let merged = merge_app_options(&old, &h.options, h.rev >= 2);
+    let merged = merge_app_options(&old, &h.options, h.rev);
     // The time of the newest edit it holds: the app's, if it says, never in the future.
     let at = if h.modified > 0 { h.modified.min(now()) } else { now() };
     // Never earlier than what the server already holds, so an edit's time can't
@@ -900,7 +1032,7 @@ mod options_merge_tests {
     #[test]
     fn the_app_writes_its_keys_and_the_webs_stay() {
         let old = json!({ "quality": "best", "scale": 150, "wallpaper": false });
-        let merged = merge_app_options(&old, &json!({ "quality": "bandwidth", "layout": 1033 }), true);
+        let merged = merge_app_options(&old, &json!({ "quality": "bandwidth", "layout": 1033 }), 3);
         assert_eq!(merged, json!({ "quality": "bandwidth", "layout": 1033, "scale": 150 }));
     }
 
@@ -908,16 +1040,28 @@ mod options_merge_tests {
     fn a_newer_app_owns_how_it_connects_and_an_older_one_leaves_it() {
         let old = json!({ "gateway": "gw.example.com", "sound": false, "scale": 150, "quality": "best" });
         // Newer: what it leaves out goes, the web's text size stays.
-        let newer = merge_app_options(&old, &json!({ "mac": "AA:BB:CC:DD:EE:FF", "favorite": true, "tags": ["lab"] }), true);
+        let newer = merge_app_options(&old, &json!({ "mac": "AA:BB:CC:DD:EE:FF", "favorite": true, "tags": ["lab"] }), 2);
         assert_eq!(newer, json!({ "scale": 150, "mac": "AA:BB:CC:DD:EE:FF", "favorite": true, "tags": ["lab"] }));
         // Older: only the display choices are its to write.
-        let older = merge_app_options(&old, &json!({ "layout": 1033, "mac": "aa:bb:cc:dd:ee:ff" }), false);
+        let older = merge_app_options(&old, &json!({ "layout": 1033, "mac": "aa:bb:cc:dd:ee:ff" }), 1);
         assert_eq!(older, json!({ "gateway": "gw.example.com", "sound": false, "scale": 150, "layout": 1033 }));
     }
 
     #[test]
+    fn the_wake_host_is_the_apps_only_from_revision_three() {
+        let old = json!({ "wake_via": "abc123", "scale": 150 });
+        // An app that doesn't know it yet leaves it alone.
+        assert_eq!(merge_app_options(&old, &json!({ "favorite": true }), 2), json!({ "wake_via": "abc123", "scale": 150, "favorite": true }));
+        // One that does owns it: cleared when it leaves it out, set when it sends it.
+        assert_eq!(merge_app_options(&old, &json!({}), 3), json!({ "scale": 150 }));
+        assert_eq!(merge_app_options(&old, &json!({ "wake_via": "def-456" }), 3), json!({ "wake_via": "def-456", "scale": 150 }));
+        // Only an id: nothing that could be a path or a command.
+        assert_eq!(merge_app_options(&json!({}), &json!({ "wake_via": "a b; ls" }), 3), json!({}));
+    }
+
+    #[test]
     fn what_isnt_valid_is_left_out_of_the_merge() {
-        let merged = merge_app_options(&json!({}), &json!({ "mac": "nope", "notes": "x".repeat(1001), "tags": [""], "favorite": "yes", "quality": "best", "os": { "id": "arch", "name": "Arch Linux" } }), true);
+        let merged = merge_app_options(&json!({}), &json!({ "mac": "nope", "notes": "x".repeat(1001), "tags": [""], "favorite": "yes", "quality": "best", "os": { "id": "arch", "name": "Arch Linux" } }), 3);
         assert_eq!(merged, json!({ "quality": "best", "os": { "id": "arch", "name": "Arch Linux" } }));
     }
 
@@ -928,7 +1072,7 @@ mod options_merge_tests {
     }
 
     fn host(label: &str, modified: i64, expected: Option<i64>) -> Mirrored {
-        Mirrored { client_id: "h1".into(), label: label.into(), protocol: "ssh".into(), address: "10.0.0.2".into(), port: 22, username: String::new(), group: String::new(), auth: "auto".into(), options: json!({}), rev: 2, modified, expected, trust: None }
+        Mirrored { client_id: "h1".into(), label: label.into(), protocol: "ssh".into(), address: "10.0.0.2".into(), port: 22, username: String::new(), group: String::new(), auth: "auto".into(), options: json!({}), rev: 3, modified, expected, trust: None }
     }
 
     #[test]

@@ -7,6 +7,7 @@
   import Icon from '../lib/Icon.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
+  import PasswordInput from '../lib/PasswordInput.svelte';
 
   let { user, onOpen, query = '' } = $props();
   let hosts = $state(null);
@@ -20,6 +21,10 @@
   let note = $state('');
   let loadFailed = false;
   let waking = $state(null);
+  // Waking through a router: its sign-in is typed once and kept only in this
+  // tab's memory (never saved), so the next wake in this tab doesn't ask again.
+  let routerLogin = $state(null);
+  const typed = {};
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
 
   async function load() {
@@ -128,7 +133,7 @@
     if (editing.protocol === 'ssh') for (const k of DESKTOP_ONLY) delete o[k];
     if (editing.mine === false) return o;
     const mac = macOf(editing.options?.mac);
-    if (mac) o.mac = mac; else delete o.mac;
+    if (mac) o.mac = mac; else { delete o.mac; delete o.wake_via; }
     if (o.favorite !== true) delete o.favorite;
     if (!(o.notes ?? '').trim()) delete o.notes; else o.notes = o.notes.trim().slice(0, 1000);
     const tags = [...new Set((editing.tagText ?? '').split(',').map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
@@ -136,17 +141,61 @@
     return o;
   }
 
+  // The SSH host a host is woken through (the same setting the app has), if any.
+  const wakeHost = (h) => (h.options?.wake_via ? (hosts ?? []).find((x) => x.client === h.options.wake_via && x.mine) : null);
+
   async function wake(h) {
-    waking = h.id;
     note = '';
     error = '';
-    try {
-      const r = await api('POST', `/hosts/${h.id}/wake`);
-      note = `Sent a wake-up to ${h.label}${r.relayed ? ' through a computer on its network' : ''}. It can take a minute to come up.`;
-    } catch (e) {
-      error = e.message;
+    const via = wakeHost(h);
+    if (h.options?.wake_via && !via) {
+      error = `The host ${h.label} is woken through isn't there any more. Change Wake Through under Edit.`;
+      return;
     }
-    waking = null;
+    if (via && !typed[via.client]) {
+      routerLogin = { host: h, via, username: via.username ?? '', method: 'password', password: '', key: '', passphrase: '', ask: null, error: '', busy: false };
+      return;
+    }
+    await sendWake(h, via, via ? typed[via.client] : null);
+  }
+
+  // Sends it; true once the host was told (or false with the reason shown).
+  async function sendWake(h, via, creds, trust = null) {
+    waking = h.id;
+    try {
+      const r = await api('POST', `/hosts/${h.id}/wake`, via ? { ...creds, trust } : undefined);
+      if (r.ask === 'hostkey') {
+        waking = null;
+        return { ask: r };
+      }
+      if (r.ask) {
+        waking = null;
+        delete typed[via?.client];
+        return { error: 'Sign in to send the wake-up.' };
+      }
+      if (via) typed[via.client] = creds;
+      const where = r.via ? ` through ${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : r.relayed ? ` through ${r.through?.length ? r.through.join(', ') : 'a computer on its network'}` : '';
+      note = `Sent a wake-up to ${h.label}${where}. It can take a minute to come up.`;
+      waking = null;
+      return { ok: true };
+    } catch (e) {
+      waking = null;
+      if (via && e.status === 502 && /sign in/i.test(e.message)) delete typed[via.client];
+      if (!routerLogin) error = e.message;
+      return { error: e.message };
+    }
+  }
+
+  async function submitLogin(trust = null) {
+    const l = routerLogin;
+    l.busy = true;
+    l.error = '';
+    const creds = { username: l.username, password: l.method === 'password' ? l.password : '', key: l.method === 'key' ? l.key : '', passphrase: l.method === 'key' ? l.passphrase : '' };
+    const r = await sendWake(l.host, l.via, creds, trust);
+    l.busy = false;
+    if (r.ask) l.ask = r.ask;
+    else if (r.error) l.error = r.error;
+    else routerLogin = null;
   }
 
   // Opens a machine without keeping it: the server holds it for an hour (out of
@@ -303,7 +352,16 @@
         {#if editing.mine}
           <div class="field"><label for="h-mac">MAC Address (For Wake)</label>
             <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
-            <span class="field-hint">Adds a Wake button when it's asleep. The wake-up goes out through a computer on its network, or the server if it's on it.</span></div>
+            <span class="field-hint">Adds a Wake button when it's asleep.</span></div>
+          {#if editing.options.mac || editing.options.wake_via}
+            <div class="field"><label for="h-wake-via">Wake Through</label>
+              <select id="h-wake-via" value={editing.options.wake_via ?? ''} onchange={(e) => { const o = { ...editing.options }; if (e.currentTarget.value) o.wake_via = e.currentTarget.value; else delete o.wake_via; editing.options = o; }}>
+                <option value="">Automatic (a Periscope agent computer on its network, or this server)</option>
+                {#each (hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client && x.id !== editing.id) as x (x.id)}<option value={x.client}>{x.label}</option>{/each}
+                {#if editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via)}<option value={editing.options.wake_via}>A host that is no longer here</option>{/if}
+              </select>
+              <span class="field-hint">A router or another SSH host on its network sends the wake-up (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
+          {/if}
           <div class="field"><label for="h-tags">Tags (Optional)</label>
             <input id="h-tags" bind:value={editing.tagText} placeholder="lab, windows, nas" autocapitalize="off"></div>
           <div class="field"><label for="h-notes">Notes (Optional)</label>
@@ -328,6 +386,43 @@
           <button class="button" type="button" onclick={close}>Cancel</button>
           {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => connectOnce(close)}>Connect Once</button>{/if}
           <button class="button primary" disabled={busy}>Save</button>
+        </div>
+      </form>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if routerLogin}
+  <Modal title={`Wake ${routerLogin.host.label}`} onClose={() => (routerLogin = null)}>
+    {#snippet children(close)}
+      <form class="form" onsubmit={(e) => { e.preventDefault(); submitLogin(); }}>
+        <p class="muted small">{routerLogin.via.label} sends the wake-up from its own network. Sign in to it; this isn't saved.</p>
+        {#if routerLogin.ask}
+          <div class="warn" role="alert">
+            <b>{routerLogin.ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
+            <span>{routerLogin.ask.changed ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
+            <code>{routerLogin.ask.fingerprint}</code>
+            <div class="end">
+              <button class="button" type="button" onclick={() => (routerLogin.ask = null)}>Don't Trust</button>
+              <button class="button primary" type="button" disabled={routerLogin.busy} onclick={() => submitLogin(routerLogin.ask.fingerprint)}>Trust and Wake</button>
+            </div>
+          </div>
+        {/if}
+        <div class="field"><label for="w-user">User</label><input id="w-user" bind:value={routerLogin.username} autocapitalize="off" autocomplete="off" required></div>
+        <div class="seg" role="group" aria-label="Sign in with">
+          <button type="button" class:on={routerLogin.method === 'password'} aria-pressed={routerLogin.method === 'password'} onclick={() => (routerLogin.method = 'password')}>Password</button>
+          <button type="button" class:on={routerLogin.method === 'key'} aria-pressed={routerLogin.method === 'key'} onclick={() => (routerLogin.method = 'key')}>Private Key</button>
+        </div>
+        {#if routerLogin.method === 'password'}
+          <div class="field"><label for="w-pass">Password</label><PasswordInput id="w-pass" bind:value={routerLogin.password} autocomplete="off" /></div>
+        {:else}
+          <div class="field"><label for="w-key">Private Key</label><textarea id="w-key" rows="6" bind:value={routerLogin.key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
+          <div class="field"><label for="w-phrase">Passphrase (If It Has One)</label><PasswordInput id="w-phrase" bind:value={routerLogin.passphrase} autocomplete="off" /></div>
+        {/if}
+        {#if routerLogin.error}<p class="error" role="alert">{routerLogin.error}</p>{/if}
+        <div class="end">
+          <button class="button" type="button" onclick={close}>Cancel</button>
+          <button class="button primary" disabled={routerLogin.busy}>{routerLogin.busy ? 'Waking…' : 'Wake'}</button>
         </div>
       </form>
     {/snippet}
@@ -388,6 +483,11 @@
   .field input { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
+  .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
+  .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
+  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
+  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

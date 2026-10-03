@@ -52,6 +52,7 @@ mod terminal_tools;
 mod settings;
 mod share;
 mod two_step;
+mod wake_router;
 mod web;
 
 use std::collections::HashMap;

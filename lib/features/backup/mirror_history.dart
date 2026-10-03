@@ -63,6 +63,7 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
     'microphone' => l.mhFieldMicrophone,
     'view_only' => l.mhFieldViewOnly,
     'mac' => l.mhFieldMac,
+    'wake_via' => l.mhFieldWakeVia,
     'favorite' => l.mhFieldFavorite,
     'notes' => l.mhFieldNotes,
     'tags' => l.mhFieldTags,

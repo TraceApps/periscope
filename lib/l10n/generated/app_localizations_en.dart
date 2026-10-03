@@ -6812,6 +6812,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mhFieldMac => 'MAC Address';
 
   @override
+  String get mhFieldWakeVia => 'Wake Through';
+
+  @override
   String get mhFieldFavorite => 'Star';
 
   @override

@@ -696,45 +696,88 @@ pub async fn wake(
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
     let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
-    let (relayed, direct) = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    let report = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
     {
         let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct }), &ip);
+        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) }), &ip);
     }
-    if relayed == 0 && !direct {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            format!("No computer on {name}'s network is online to pass the wake on, and this server isn't on that network (run in Docker, it usually isn't). Leave a computer there on with the Periscope agent, or run the server with host networking."),
-        ));
+    if !report.sent() {
+        let target = nets.iter().find_map(|n| n.v4);
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {name}. {}", report.why_not(target))));
     }
-    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
+    Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
+}
+
+/// What a wake did, for saying exactly why it did or didn't reach the computer.
+pub(crate) struct WakeReport {
+    /// Online agents that were asked to send it (by name), once per packet.
+    pub asked: Vec<String>,
+    /// Online agents that weren't, as they're not on the computer's network,
+    /// with the addresses they report.
+    pub skipped: Vec<String>,
+    /// Whether the server sent it itself (it is on the computer's network).
+    pub direct: bool,
+    /// The address the server reaches networks from.
+    pub server: Option<std::net::Ipv4Addr>,
+}
+
+impl WakeReport {
+    pub fn sent(&self) -> bool {
+        !self.asked.is_empty() || self.direct
+    }
+
+    /// Why nothing was sent, in words: who was online and where, and where the
+    /// server is, against where the computer is.
+    pub fn why_not(&self, target: Option<std::net::Ipv4Addr>) -> String {
+        let mut out = String::new();
+        match target {
+            Some(t) => out += &format!("The computer is at {t}. "),
+            None => out += "The computer's address couldn't be worked out. ",
+        }
+        out += &match self.server {
+            Some(s) => format!("This server is at {s}, which isn't on that network{}. ", if std::path::Path::new("/.dockerenv").exists() { " (in Docker it sits on its own bridge)" } else { "" }),
+            None => "This server's own network couldn't be told. ".to_owned(),
+        };
+        out += &if self.skipped.is_empty() {
+            "None of your computers with the Periscope agent is online. ".to_owned()
+        } else {
+            format!("Online, but on other networks: {}. ", self.skipped.join(", "))
+        };
+        out += "Set Wake Through on the host to a router or other SSH host on its network, leave an agent computer on there, or run the server with host networking.";
+        out
+    }
 }
 
 /// Sends a wake packet for each of [macs]: through every online agent whose
 /// networks [on_lan] accepts (they send it from inside that network), and
 /// straight from the server too, for a computer on the server's own network.
-/// [only_owner] limits the agents asked to one person's. Returns how many agents
-/// were asked and whether the server sent it.
-pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
-    let online: Vec<(Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
+/// [only_owner] limits the agents asked to one person's.
+pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, on_lan: impl Fn(&[Net]) -> bool) -> WakeReport {
+    let online: Vec<(String, Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
         agents
             .iter()
             .filter_map(|(aid, live)| {
-                let (m, owner): (String, i64) = db.query_row("SELECT machine, owner_id FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
+                let (name, m, owner): (String, String, i64) = db.query_row("SELECT name, machine, owner_id FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()?;
                 if only_owner.is_some_and(|o| o != owner) {
                     return None;
                 }
-                Some((networks(&m), live.tx.clone()))
+                Some((name, networks(&m), live.tx.clone()))
             })
             .collect()
     };
-    let mut relayed = 0;
-    for mac in macs {
-        for (agent_nets, tx) in &online {
-            if on_lan(agent_nets) && tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() {
-                relayed += 1;
+    let mut asked = Vec::new();
+    let mut skipped = Vec::new();
+    for (name, agent_nets, tx) in &online {
+        if !on_lan(agent_nets) {
+            let at: Vec<String> = agent_nets.iter().filter_map(|n| n.v4).map(|a| a.to_string()).collect();
+            skipped.push(format!("{name} ({})", if at.is_empty() { "no address reported".to_owned() } else { at.join(", ") }));
+            continue;
+        }
+        for mac in macs {
+            if tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() && !asked.contains(name) {
+                asked.push(name.clone());
             }
         }
     }
@@ -742,7 +785,7 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
     // broadcast from a Docker container's own bridge never leaves the machine,
     // however well it "sends".
     let direct = server_on_lan && macs.iter().filter(|mac| send_magic(mac)).count() > 0;
-    (relayed, direct)
+    WakeReport { asked, skipped, direct, server: server_ip() }
 }
 
 /// A network a computer is on: its IPv4 (for matching a LAN) and MAC (to

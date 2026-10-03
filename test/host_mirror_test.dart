@@ -414,6 +414,7 @@ void main() {
         shareFolder: false,
         microphone: true,
         viewOnly: true,
+        wakeViaId: 'router-1',
         os: HostOs(
           id: 'windows',
           name: 'Windows 11',
@@ -423,7 +424,7 @@ void main() {
       ),
     );
     await app.run();
-    expect(web.hosts[h.id]!['rev'], 2);
+    expect(web.hosts[h.id]!['rev'], 3);
     expect(web.hosts[h.id]!['options'], {
       'gateway': 'gw.example.com:443',
       'gateway_user': 'jay',
@@ -432,6 +433,7 @@ void main() {
       'microphone': true,
       'view_only': true,
       'mac': 'aa:bb:cc:dd:ee:ff',
+      'wake_via': 'router-1',
       'favorite': true,
       'notes': 'Living room PC\nBIOS is F2',
       'tags': ['lab', 'tv'],
@@ -444,6 +446,7 @@ void main() {
       ...web.hosts[h.id]!,
       'options': {
         'mac': '11:22:33:44:55:66',
+        'wake_via': 'router-2',
         'notes': 'Moved to the office',
         'tags': ['office'],
       },
@@ -451,6 +454,7 @@ void main() {
     await app.run();
     final mine = app.hosts.hosts.single;
     expect(mine.macAddress, '11:22:33:44:55:66');
+    expect(mine.wakeViaId, 'router-2');
     expect(mine.favorite, isFalse);
     expect(mine.notes, 'Moved to the office');
     expect(mine.tags, ['office']);

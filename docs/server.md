@@ -281,9 +281,19 @@ your phone, which is on the computer's network. From the web, the *server* has t
 be: either an online computer with the agent on the same network passes the wake on
 (any one will do, so leave one on), or the server itself sends it, which only
 reaches the network the server is really on. A server in Docker's usual networking
-sits on a network of its own, so it can't; the web now says so instead of "sent".
-Either keep an always-on computer with the agent on that network, or run the server
-with host networking (`network_mode: host` in `compose.yml`, in place of `ports`).
+sits on a network of its own, so it can't. When nothing could send it, the web says
+exactly why: where the computer is, where the server is, and which of your agent
+computers are online and on which networks.
+
+**Wake Through** (a saved host's Edit form, with a MAC address): pick one of your SSH
+hosts, a router say, and it sends the wake-up from inside the computer's network,
+exactly as the app does with the same setting (it is mirrored, so it is the same
+choice on both). Pressing Wake asks for that host's sign-in (a password, or a key),
+never saved and reused only in that tab, and confirms its host key the first time.
+The server lists the host's interfaces, picks those on the computer's network (all
+the LAN sides when it can't tell) and runs whichever tool the host has
+(`ether-wake`, `wakeonlan`, `wol` or Python), then says which one worked. It is in
+Activity with the interfaces it used.
 
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** for an hour (it turns itself off after), and **Get
@@ -431,11 +441,11 @@ works alike in the app and the web console: name, address, port, user, folder,
 sign-in security, the display options (quality, desktop size, keyboard layout,
 desktop effects), how it connects (Remote Desktop Gateway and its user, sound,
 session folder, start view only), its **MAC address** (a **Wake** button on the
-web, from a computer on its network or the server), the **star** (kept at the top
+web) and **Wake Through** (the SSH host, a router say, that sends it), the **star** (kept at the top
 of its folder), **tags**, **notes**, and the system it runs (shown as its logo,
-found out by the app). Notes, tags, the star and the MAC address are yours alone,
-not shown to people a host is shared with. Passwords, keys, jump hosts, tunnels and
-wake relays stay on the device. An app from before these choices syncs only the
+found out by the app). Notes, tags, the star, the MAC address and Wake Through are yours alone,
+not shown to people a host is shared with. Passwords, keys, jump hosts and
+tunnels stay on the device. An app from before these choices syncs only the
 display options and leaves the rest as the web console has it.
 
 **When a host changes on both sides:** the app and the web console agree on each

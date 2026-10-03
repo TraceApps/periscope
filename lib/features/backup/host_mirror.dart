@@ -121,7 +121,7 @@ class MirrorHost {
     'modified': modified,
     'trust': ?trust,
     // Sends the longer list of options (see the server's APP_OPTIONS).
-    'rev': 2,
+    'rev': 3,
   };
 
   MirrorHost copy({
@@ -197,6 +197,7 @@ const _appKeys = <String>{
   'notes',
   'tags',
   'os',
+  'wake_via',
 };
 
 Map<String, Object?> _without(Map<String, Object?> m, String key) =>
@@ -215,6 +216,7 @@ bool _optionFits(String key, Object? v) => switch (key) {
   'gateway' ||
   'gateway_user' ||
   'mac' ||
+  'wake_via' ||
   'notes' => v is String,
   'layout' => v is num,
   'wallpaper' ||
@@ -254,8 +256,8 @@ String _clipText(String v, int max) {
 /// What a host carries to the web console besides where it is: its display
 /// choices, how it connects (gateway, sound, session folder, view only), its
 /// MAC address for Wake-on-LAN, and the star, notes, tags and system the app
-/// keeps. Left out on purpose: passwords, keys, jump hosts, tunnels and wake
-/// relays, which belong to this device.
+/// keeps, and the SSH host it is woken through. Left out on purpose: passwords,
+/// keys, jump hosts and tunnels, which belong to this device.
 Map<String, Object?> optionsOf(Host h) {
   final size = h.resolution;
   final rdp = h.protocol == Protocol.rdp;
@@ -271,6 +273,11 @@ Map<String, Object?> optionsOf(Host h) {
   final gatewayUser = MirrorHost._clip(h.gatewayUsername ?? '', 255);
   final os = h.os;
   final osId = os?.id;
+  final via = h.wakeViaId;
+  final wakeVia =
+      via != null && RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(via)
+      ? via
+      : null;
   return <String, Object?>{
     if (desktop && h.quality != null) 'quality': h.quality!.name,
     if (desktop && h.keyboardLayout != null) 'layout': h.keyboardLayout!.lcid,
@@ -287,6 +294,7 @@ Map<String, Object?> optionsOf(Host h) {
     if (rdp && h.microphone != null) 'microphone': h.microphone,
     if (desktop && h.viewOnly) 'view_only': true,
     'mac': ?mac,
+    'wake_via': ?wakeVia,
     if (h.favorite) 'favorite': true,
     if (notes.isNotEmpty) 'notes': notes,
     if (tags.isNotEmpty) 'tags': tags,
@@ -343,6 +351,10 @@ Map<String, Object?> hostJsonWithOptions(
     json['macAddress'] = o['mac'] is String
         ? normalizeMac(o['mac']! as String)
         : null;
+  }
+  if (use('wake_via')) {
+    final via = o['wake_via'];
+    json['wakeViaId'] = via is String && via.isNotEmpty ? via : null;
   }
   if (use('favorite')) json['favorite'] = o['favorite'] == true;
   if (use('notes')) {
