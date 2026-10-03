@@ -13,6 +13,7 @@
   import Spinner from './Spinner.svelte';
   import { toast } from './toast.svelte.js';
   import { typed } from './wake.js';
+  import { appearance, save as saveLook, chose } from './appearance.svelte.js';
   import {
     loadRouters, saveRouters, parseNetworkList, servedNetworks, routerAddressNear, ipv4ToInt, handoff, goTo,
   } from './wake-routers.js';
@@ -181,6 +182,11 @@
 <section class="card" aria-labelledby="wake-routers">
   <h2 id="wake-routers">Wake Routers</h2>
   <p class="muted">Wake machines from anywhere and find their addresses, through your router over SSH. The same list as the app's Settings > Wake.</p>
+  <label class="setting">
+    <span class="what"><span class="label">Confirm Before Waking</span>
+      <span class="hint">Asks before waking a machine, so it never wakes by accident.</span></span>
+    <input type="checkbox" class="switch" checked={appearance.confirmWake} onchange={(e) => { appearance.confirmWake = e.currentTarget.checked; saveLook(); chose('confirm_wake'); }}>
+  </label>
   {#if !enabled}
     <p class="muted">A router is one of your saved SSH hosts, which needs the web terminal on. {user.role === 'admin' ? 'Turn it on in Settings > Features.' : 'An admin can turn it on.'}</p>
   {:else if !routers}
@@ -271,6 +277,14 @@
 {/if}
 
 <style>
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
+  .label { font-weight: 600; }
+  .hint { font-size: 13px; color: var(--text-3); }
+  .switch { appearance: none; position: relative; width: 44px; height: 26px; flex: none; margin: 0; border-radius: 13px; background: var(--border-strong); cursor: pointer; transition: background 150ms; }
+  .switch::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text); transition: transform 150ms; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::before { transform: translateX(18px); background: var(--on-accent, #fff); }
   .notice { margin: 0; padding: 12px 14px; border: 1px solid var(--asleep); border-radius: var(--radius); font-size: 13.5px; }
   .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   h2 { margin: 0; font-size: 17px; }

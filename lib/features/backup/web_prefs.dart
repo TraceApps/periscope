@@ -74,6 +74,7 @@ const _keys = <String, String>{
   'reduceMotion': 'calm',
   'terminalTheme': 'terminal_theme',
   'wakeRouters': 'wake_routers',
+  'confirmBeforeWake': 'confirm_wake',
 };
 
 /// The routers as both sides write them: `[{id, networks, manual?}]`, in

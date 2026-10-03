@@ -27,7 +27,7 @@ export const ACCENTS = [
   ['#b6c2d1', 'Graphite'],
 ];
 
-const DEFAULTS = { theme: 'system', accent: null, black: false, scale: 1, compact: false, calm: false };
+const DEFAULTS = { theme: 'system', accent: null, black: false, scale: 1, compact: false, calm: false, confirmWake: false };
 
 function load() {
   try {
@@ -154,12 +154,12 @@ export function fromHsv({ h, s, v }) {
 }
 
 // Kept in step with the app (through the server): the theme, accent, pure black,
-// less motion and the terminal's colors. Each has the time it was chosen here,
+// less motion, the terminal's colors, and Confirm Before Waking. Each has the time it was chosen here,
 // and the newest choice, here or in the app, wins. Text size and spacing stay
 // per device, as the app keeps them.
 
 const AT_KEY = 'periscope-appearance-at';
-const SHARED = ['theme', 'accent', 'black', 'calm', 'terminal_theme'];
+const SHARED = ['theme', 'accent', 'black', 'calm', 'terminal_theme', 'confirm_wake'];
 
 const ats = () => {
   try {
@@ -174,6 +174,7 @@ const mine = (key) => {
   if (key === 'terminal_theme') {
     try { return localStorage.getItem('terminal.theme') ?? 'periscope'; } catch { return 'periscope'; }
   }
+  if (key === 'confirm_wake') return appearance.confirmWake === true;
   return appearance[key];
 };
 
@@ -181,7 +182,8 @@ function adopt(key, value) {
   if (key === 'accent') appearance.accent = value || null;
   else if (key === 'terminal_theme') {
     try { localStorage.setItem('terminal.theme', value); } catch { /* private window */ }
-  } else appearance[key] = value;
+  } else if (key === 'confirm_wake') appearance.confirmWake = value === true;
+  else appearance[key] = value;
 }
 
 /** Takes what's newer in the app, and sends what's newer here. */

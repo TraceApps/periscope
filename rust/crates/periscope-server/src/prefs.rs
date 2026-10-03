@@ -24,7 +24,7 @@ fn valid(key: &str, value: &Value) -> bool {
         "theme" => value.as_str().is_some_and(|v| THEMES.contains(&v)),
         // "" is the default accent.
         "accent" => value.as_str().is_some_and(|v| v.is_empty() || (v.len() == 7 && v.starts_with('#') && v[1..].bytes().all(|b| b.is_ascii_hexdigit()))),
-        "black" | "calm" => value.is_boolean(),
+        "black" | "calm" | "confirm_wake" => value.is_boolean(),
         "terminal_theme" => value.as_str().is_some_and(|v| TERMINAL.contains(&v)),
         "wake_routers" => routers_of(value).is_some(),
         _ => false,

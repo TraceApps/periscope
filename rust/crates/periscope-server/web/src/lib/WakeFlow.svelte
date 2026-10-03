@@ -19,6 +19,7 @@
   import Icon from './Icon.svelte';
   import SshSignIn from './SshSignIn.svelte';
   import { toast } from './toast.svelte.js';
+  import { appearance } from './appearance.svelte.js';
   import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf } from './wake.js';
 
   let { host, hosts = null, mode = 'wake', ask = true, path = null, up = null, onDone } = $props();
@@ -70,7 +71,8 @@
         return;
       }
     }
-    if (mode === 'connect' && ask) step = 'confirm';
+    // Asks first only with Confirm Before Waking on, as the app does.
+    if (ask && appearance.confirmWake) step = 'confirm';
     else next();
   }
   begin();
@@ -235,13 +237,13 @@
 </script>
 
 {#if step === 'confirm'}
-  <Modal title="Wake and Connect?" onClose={() => done('cancel')}>
+  <Modal title={mode === 'connect' ? 'Wake and Connect?' : 'Wake Host?'} onClose={() => done('cancel')}>
     {#snippet children()}
-      <p class="muted">{host.label} isn't answering. Wake it and connect when it's up?</p>
+      <p class="muted">{mode === 'connect' ? `${host.label} isn't answering. Wake it and connect when it's up?` : `Wake ${host.label}?`}</p>
     {/snippet}
     {#snippet footer()}
       <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
-      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="bolt" size={16} />Wake and Connect</button>
+      <button class="button primary" type="button" onclick={() => { step = null; next(); }}><Icon name="bolt" size={16} />{mode === 'connect' ? 'Wake and Connect' : 'Wake'}</button>
     {/snippet}
   </Modal>
 {:else if step === 'login'}
