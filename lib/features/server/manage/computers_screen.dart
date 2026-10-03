@@ -259,6 +259,7 @@ class _ComputersScreenState extends State<ComputersScreen>
         appBar: AppBar(
           leading: _selecting
               ? IconButton(
+                  tooltip: l.computersClearSelection,
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => setState(_picked.clear),
                 )
@@ -272,7 +273,7 @@ class _ComputersScreenState extends State<ComputersScreen>
             if (_selecting) ...<Widget>[
               IconButton(
                 tooltip: l.bulkWake,
-                icon: const Icon(Icons.power_settings_new_rounded),
+                icon: const Icon(Icons.bolt_rounded),
                 onPressed: () => unawaited(_bulk('wake')),
               ),
               IconButton(

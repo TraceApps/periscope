@@ -193,7 +193,7 @@ class _DeployScreenState extends State<DeployScreen>
               children: <Widget>[
                 IconButton(
                   tooltip: l.deployKeyCopyCommand,
-                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  icon: const Icon(Icons.content_copy_rounded, size: 20),
                   onPressed: () =>
                       unawaited(copyText(context, '${k['command']}')),
                 ),

@@ -64,7 +64,7 @@ class ManageServerScreen extends StatelessWidget {
                         unawaited(_go(context, const ComputersScreen())),
                   ),
                   SettingsLink(
-                    icon: Icons.show_chart_rounded,
+                    icon: Icons.layers_outlined,
                     title: l.manageSessions,
                     subtitle: l.manageSessionsBody,
                     onTap: () =>

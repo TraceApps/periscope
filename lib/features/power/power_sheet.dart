@@ -95,7 +95,7 @@ class _PowerSheet extends StatelessWidget {
               ),
             );
           },
-          icon: const Icon(Icons.add, size: 18),
+          icon: const Icon(Icons.add_rounded, size: 18),
           label: Text(l.powerAddSsh),
         ),
       );
@@ -196,7 +196,7 @@ class _PowerSheet extends StatelessWidget {
                 if (dialog)
                   IconButton(
                     tooltip: l.commonClose,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
               ],
@@ -209,7 +209,7 @@ class _PowerSheet extends StatelessWidget {
               const SizedBox(height: Tk.s4),
               Row(
                 children: <Widget>[
-                  Icon(Icons.logout, size: 16, color: c.textFaint),
+                  Icon(Icons.logout_rounded, size: 16, color: c.textFaint),
                   const SizedBox(width: Tk.s2),
                   Expanded(
                     child: Text(

@@ -292,7 +292,7 @@ class _BackupsScreenState extends State<BackupsScreen>
               onTap: locked ? () {} : () => unawaited(_pickTime()),
             ),
             SettingsLink(
-              icon: Icons.layers_outlined,
+              icon: Icons.auto_delete_outlined,
               title: l.bkKeep,
               value: l.bkKeepValue('${d['retention']}'),
               onTap: locked ? () {} : () => unawaited(_pickKeep()),

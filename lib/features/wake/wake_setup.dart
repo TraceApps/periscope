@@ -205,7 +205,9 @@ class _WakeSetupState extends State<_WakeSetup> {
                   TextButton.icon(
                     onPressed: () => setState(() => _showHelp = !_showHelp),
                     icon: Icon(
-                      _showHelp ? Icons.expand_less : Icons.help_outline,
+                      _showHelp
+                          ? Icons.expand_less_rounded
+                          : Icons.help_outline,
                       size: 18,
                     ),
                     label: Text(l.wakeFindYourself),

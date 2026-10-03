@@ -461,7 +461,7 @@ class SettingsLink extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: c.textFaint),
             ),
-          Icon(Icons.chevron_right, color: c.textFaint),
+          Icon(Icons.chevron_right_rounded, color: c.textFaint),
         ],
       ),
     );

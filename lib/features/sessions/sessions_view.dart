@@ -193,7 +193,10 @@ class _TabStrip extends StatelessWidget {
                       : IconButton(
                           tooltip: context.l10n.navHosts,
                           visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.dns_outlined, size: 20),
+                          icon: const Icon(
+                            Icons.desktop_windows_outlined,
+                            size: 20,
+                          ),
                           onPressed: onHome,
                         ),
                 ),
@@ -268,7 +271,7 @@ class _Tab extends StatelessWidget {
                     tooltip: context.l10n.commonClose,
                     visualDensity: VisualDensity.compact,
                     iconSize: 14,
-                    icon: Icon(Icons.close, color: fg),
+                    icon: Icon(Icons.close_rounded, color: fg),
                     onPressed: onClose,
                   ),
                 ],

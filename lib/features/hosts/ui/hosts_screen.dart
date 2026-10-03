@@ -601,14 +601,14 @@ class _HostsScreenState extends State<HostsScreen> {
               onTap: () => Navigator.of(ctx).pop((true, g)),
             ),
           _GroupOption(
-            icon: Icons.remove_circle_outline,
+            icon: Icons.remove_circle_outline_rounded,
             label: l.hostNoGroup,
             selected: host.group == null,
             onTap: () => Navigator.of(ctx).pop((true, null)),
           ),
           const Divider(),
           _GroupOption(
-            icon: Icons.add,
+            icon: Icons.add_rounded,
             label: l.hostNewGroup,
             selected: false,
             onTap: () => Navigator.of(ctx).pop((false, null)),
@@ -1372,12 +1372,12 @@ class _HostsScreenState extends State<HostsScreen> {
       },
       decoration: InputDecoration(
         hintText: context.l10n.hostsSearchHint,
-        prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
+        prefixIcon: Icon(Icons.search_rounded, size: 19, color: c.textFaint),
         suffixIcon: _search.text.isEmpty
             ? null
             : IconButton(
                 tooltip: context.l10n.commonClear,
-                icon: const Icon(Icons.close, size: 16),
+                icon: const Icon(Icons.close_rounded, size: 16),
                 onPressed: () => setState(_search.clear),
               ),
       ),
@@ -1549,7 +1549,7 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: l.wakeScreenTitle,
             onPressed: onWake,
-            icon: const Icon(Icons.bolt_outlined),
+            icon: const Icon(Icons.bolt_rounded),
           ),
         // A wide window shows each; a phone has room for Find.
         if (hosts.isEmpty)
@@ -1572,7 +1572,7 @@ class _Header extends StatelessWidget {
                       color: c.textSecondary,
                     ),
                   )
-                : const Icon(Icons.refresh),
+                : const Icon(Icons.refresh_rounded),
           ),
         ] else
           // A phone rechecks with a pull on the list, and imports from
@@ -1586,7 +1586,7 @@ class _Header extends StatelessWidget {
         if (wide)
           FilledButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.add, size: 18),
+            icon: const Icon(Icons.add_rounded, size: 18),
             label: Text(context.l10n.hostsAdd),
           )
         else
@@ -1597,7 +1597,7 @@ class _Header extends StatelessWidget {
               backgroundColor: c.accent,
               foregroundColor: c.onAccent,
             ),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
           ),
       ],
     );
@@ -1728,7 +1728,7 @@ class _EmptyState extends StatelessWidget {
                 context.l10n.hostsPointTerminalsBody,
               ),
               point(
-                Icons.bolt_outlined,
+                Icons.bolt_rounded,
                 context.l10n.hostsPointWakeTitle,
                 context.l10n.hostsPointWakeBody,
               ),
@@ -1745,7 +1745,7 @@ class _EmptyState extends StatelessWidget {
                   ),
                   OutlinedButton.icon(
                     onPressed: onAdd,
-                    icon: const Icon(Icons.add, size: 18),
+                    icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text(context.l10n.hostsAdd),
                   ),
                   OutlinedButton.icon(
@@ -1989,7 +1989,7 @@ class _TagsButton extends StatelessWidget {
           if (on.isNotEmpty) ...<Widget>[
             const Divider(height: Tk.s2),
             MenuItemButton(
-              leadingIcon: const Icon(Icons.close, size: 18),
+              leadingIcon: const Icon(Icons.close_rounded, size: 18),
               onPressed: onClear,
               child: Text(l.hostsClearTags),
             ),
@@ -2196,12 +2196,12 @@ class _GroupHeader extends StatelessWidget {
                     itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
                       _headerItem(
                         onRename!,
-                        Icons.drive_file_rename_outline,
+                        Icons.drive_file_rename_outline_rounded,
                         l.hostsGroupRename,
                       ),
                       _headerItem(
                         onUngroup!,
-                        Icons.remove_circle_outline,
+                        Icons.remove_circle_outline_rounded,
                         l.hostsGroupUngroup,
                       ),
                       if (onShare != null)

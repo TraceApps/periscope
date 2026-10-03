@@ -250,8 +250,8 @@ class _AppShellState extends State<AppShell> {
   static final _destinations = <_Destination>[
     _Destination(
       label: (l) => l.navHosts,
-      icon: Icons.dns_outlined,
-      selectedIcon: Icons.dns,
+      icon: Icons.desktop_windows_outlined,
+      selectedIcon: Icons.desktop_windows,
     ),
     _Destination(
       label: (l) => l.navFiles,
@@ -265,8 +265,8 @@ class _AppShellState extends State<AppShell> {
     ),
     _Destination(
       label: (l) => l.navSettings,
-      icon: Icons.tune_outlined,
-      selectedIcon: Icons.tune,
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
     ),
   ];
 

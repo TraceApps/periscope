@@ -69,7 +69,7 @@ class _WakeScreenState extends State<WakeScreen> {
                   children: <Widget>[
                     for (final h in notSetUp)
                       SettingsRow(
-                        icon: Icons.bolt_outlined,
+                        icon: Icons.bolt_rounded,
                         title: h.label,
                         subtitle: h.endpoint,
                         trailing: TextButton(

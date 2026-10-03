@@ -313,7 +313,7 @@ class _FoundTile extends StatelessWidget {
                     )
                   else
                     ActionChip(
-                      avatar: const Icon(Icons.add, size: 16),
+                      avatar: const Icon(Icons.add_rounded, size: 16),
                       label: Text(
                         s.port == s.protocol.defaultPort
                             ? context.l10n.discoveryAdd(s.protocol.label)
@@ -501,7 +501,7 @@ class _TailscaleTabState extends State<_TailscaleTab>
               IconButton(
                 tooltip: context.l10n.filesRefresh,
                 onPressed: _load,
-                icon: const Icon(Icons.refresh),
+                icon: const Icon(Icons.refresh_rounded),
               ),
             ],
           ),
@@ -548,7 +548,10 @@ class _TailscaleTabState extends State<_TailscaleTab>
                           trailing: saved != null
                               ? _connectChip(context, saved)
                               : ActionChip(
-                                  avatar: const Icon(Icons.add, size: 16),
+                                  avatar: const Icon(
+                                    Icons.add_rounded,
+                                    size: 16,
+                                  ),
                                   label: Text(
                                     context.l10n.discoveryAdd(protocol.label),
                                   ),

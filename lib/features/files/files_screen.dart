@@ -755,7 +755,7 @@ class _FilesScreenState extends State<FilesScreen> {
                   ),
                   IconButton(
                     tooltip: context.l10n.filesRefresh,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(Icons.refresh_rounded),
                     onPressed: ready ? () => _open(_path) : null,
                   ),
                 ],
@@ -867,7 +867,7 @@ class _FilesScreenState extends State<FilesScreen> {
       ),
       IconButton(
         tooltip: context.l10n.filesRefresh,
-        icon: const Icon(Icons.refresh, size: 20),
+        icon: const Icon(Icons.refresh_rounded, size: 20),
         onPressed: _browser == null ? null : () => _open(_path),
       ),
     ],
@@ -903,7 +903,7 @@ class _FilesScreenState extends State<FilesScreen> {
       if (_phone)
         IconButton(
           tooltip: context.l10n.sharedAdd,
-          icon: const Icon(Icons.add, size: 20),
+          icon: const Icon(Icons.add_rounded, size: 20),
           onPressed: _local == null ? null : _addLocal,
         ),
       IconButton(
@@ -913,7 +913,7 @@ class _FilesScreenState extends State<FilesScreen> {
       ),
       IconButton(
         tooltip: context.l10n.filesRefresh,
-        icon: const Icon(Icons.refresh, size: 20),
+        icon: const Icon(Icons.refresh_rounded, size: 20),
         onPressed: _local == null ? null : () => _openLocal(_localPath),
       ),
     ],
@@ -1322,10 +1322,12 @@ class _TransferPanel extends StatelessWidget {
                     children: <Widget>[
                       Icon(
                         x.error != null
-                            ? Icons.error_outline
+                            ? Icons.error_outline_rounded
                             : x.finished
-                            ? Icons.check_circle_outline
-                            : (x.upload ? Icons.upload : Icons.download),
+                            ? Icons.check_circle_outline_rounded
+                            : (x.upload
+                                  ? Icons.upload_rounded
+                                  : Icons.download_rounded),
                         size: 18,
                         color: x.error != null
                             ? c.danger

@@ -446,7 +446,7 @@ class _HostEditorState extends State<_HostEditor> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: l.commonClose,
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).pop(false),
           ),
           title: Text(title),
@@ -481,7 +481,7 @@ class _HostEditorState extends State<_HostEditor> {
               ),
               IconButton(
                 tooltip: l.commonClose,
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close_rounded),
                 onPressed: () => Navigator.of(context).pop(false),
               ),
             ],
@@ -500,7 +500,7 @@ class _HostEditorState extends State<_HostEditor> {
                   TextButton.icon(
                     onPressed: _saving ? null : _delete,
                     style: TextButton.styleFrom(foregroundColor: c.danger),
-                    icon: const Icon(Icons.delete_outline, size: 18),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(l.commonDelete),
                   ),
                 const Spacer(),
@@ -854,7 +854,7 @@ class _HostEditorState extends State<_HostEditor> {
             foregroundColor: c.danger,
             side: BorderSide(color: c.danger.withValues(alpha: 0.5)),
           ),
-          icon: const Icon(Icons.delete_outline, size: 18),
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
           label: Text(l.editorDeleteHost),
         ),
       ],
@@ -1261,7 +1261,7 @@ class _ProtocolCard extends StatelessWidget {
                       duration: Tk.fast,
                       opacity: selected ? 1 : 0,
                       child: Icon(
-                        Icons.check_circle,
+                        Icons.check_circle_rounded,
                         size: 16,
                         color: c.accent,
                       ),
@@ -1405,7 +1405,7 @@ class _GroupField extends StatelessWidget {
                     ? null
                     : IconButton(
                         tooltip: l.commonClear,
-                        icon: const Icon(Icons.close, size: 16),
+                        icon: const Icon(Icons.close_rounded, size: 16),
                         onPressed: controller.clear,
                       ),
               ),
@@ -1531,7 +1531,7 @@ class _TagEditorState extends State<_TagEditor> {
             children: <Widget>[
               for (final s in unused.take(12))
                 ActionChip(
-                  avatar: const Icon(Icons.add, size: 16),
+                  avatar: const Icon(Icons.add_rounded, size: 16),
                   label: Text(s),
                   onPressed: () => _add(s),
                 ),

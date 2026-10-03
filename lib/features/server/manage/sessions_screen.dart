@@ -92,7 +92,7 @@ class _SessionsScreenState extends State<SessionsScreen>
                   children: <Widget>[
                     if (list.isEmpty)
                       SettingsRow(
-                        icon: Icons.show_chart_rounded,
+                        icon: Icons.layers_outlined,
                         title: l.sessionsNone,
                       ),
                     for (final s in list)

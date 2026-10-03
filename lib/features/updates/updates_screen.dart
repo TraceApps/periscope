@@ -387,10 +387,10 @@ class _TokenGroupState extends State<UpdateTokenGroup> {
           trailing: has
               ? IconButton(
                   tooltip: l.updateTokenRemove,
-                  icon: const Icon(Icons.delete_outline, size: 20),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
                   onPressed: _remove,
                 )
-              : const Icon(Icons.chevron_right),
+              : const Icon(Icons.chevron_right_rounded),
         ),
       ],
     );

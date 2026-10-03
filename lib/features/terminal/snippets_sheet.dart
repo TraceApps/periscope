@@ -50,7 +50,7 @@ class _Snippets extends StatelessWidget {
                     Expanded(child: Text(l.snippetsTitle, style: t.titleLarge)),
                     TextButton.icon(
                       onPressed: () => _edit(context, store, null),
-                      icon: const Icon(Icons.add, size: 18),
+                      icon: const Icon(Icons.add_rounded, size: 18),
                       label: Text(l.snippetsNew),
                     ),
                   ],

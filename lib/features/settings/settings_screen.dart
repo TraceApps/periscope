@@ -70,7 +70,7 @@ enum _Section {
   IconData get icon => switch (this) {
     appearance => Icons.palette_outlined,
     connections => Icons.cable_outlined,
-    wake => Icons.bolt_outlined,
+    wake => Icons.bolt_rounded,
     desktop => Icons.desktop_windows_outlined,
     input => Icons.touch_app_outlined,
     terminal => Icons.terminal_rounded,
@@ -559,12 +559,16 @@ class _SectionListState extends State<_SectionList> {
             },
             decoration: InputDecoration(
               hintText: l.settingsSearchHint,
-              prefixIcon: Icon(Icons.search, size: 19, color: c.textFaint),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 19,
+                color: c.textFaint,
+              ),
               suffixIcon: _query.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: l.commonClear,
-                      icon: const Icon(Icons.close, size: 16),
+                      icon: const Icon(Icons.close_rounded, size: 16),
                       onPressed: () => setState(_query.clear),
                     ),
             ),
@@ -629,7 +633,7 @@ class _SectionListState extends State<_SectionList> {
                           ),
                         ),
                         if (!embedded)
-                          Icon(Icons.chevron_right, color: c.textFaint),
+                          Icon(Icons.chevron_right_rounded, color: c.textFaint),
                       ],
                     ),
                   ),
@@ -683,7 +687,7 @@ class _Result extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: c.textFaint),
+            Icon(Icons.chevron_right_rounded, color: c.textFaint),
           ],
         ),
       ),
@@ -934,7 +938,7 @@ class _SectionBody extends StatelessWidget {
             onChanged: s.setStayConnected,
           ),
         SettingsSwitch(
-          icon: Icons.logout,
+          icon: Icons.logout_rounded,
           title: context.l10n.settingsConfirmDisconnect,
           subtitle: context.l10n.settingsConfirmDisconnectBody,
           value: s.confirmDisconnect,
@@ -959,7 +963,7 @@ class _SectionBody extends StatelessWidget {
         title: l.settingsWaking,
         children: <Widget>[
           SettingsSwitch(
-            icon: Icons.bolt_outlined,
+            icon: Icons.bolt_rounded,
             title: l.settingsWakeOnConnect,
             subtitle: l.settingsWakeOnConnectBody,
             value: s.wakeOnConnect,
@@ -1108,7 +1112,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setPlayAudio,
         ),
         SettingsSwitch(
-          icon: Icons.content_paste,
+          icon: Icons.content_paste_outlined,
           title: context.l10n.settingsShareClipboard,
           subtitle: context.l10n.settingsShareClipboardBody,
           value: s.shareClipboard,
@@ -1214,7 +1218,7 @@ class _SectionBody extends StatelessWidget {
           onChanged: s.setTouchMode,
         ),
         SettingsSlider(
-          icon: Icons.speed,
+          icon: Icons.speed_rounded,
           title: context.l10n.settingsPointerSpeed,
           subtitle: context.l10n.settingsPointerSpeedBody,
           value: s.pointerSpeed,
@@ -1358,7 +1362,7 @@ class _SectionBody extends StatelessWidget {
         footer: context.l10n.settingsTerminalFooter,
         children: <Widget>[
           SettingsSlider(
-            icon: Icons.text_fields,
+            icon: Icons.text_fields_rounded,
             title: context.l10n.settingsFontSize,
             value: s.terminalFontSize,
             min: 8,
@@ -1410,7 +1414,7 @@ class _SectionBody extends StatelessWidget {
         title: context.l10n.settingsSecretsTitle,
         children: <Widget>[
           SettingsRow(
-            icon: Icons.lock_outline,
+            icon: Icons.lock_outline_rounded,
             title: context.l10n.settingsKeychain,
             subtitle: context.l10n.settingsKeychainBody,
           ),
@@ -1520,7 +1524,7 @@ class _WakeRouter extends StatelessWidget {
           children: <Widget>[
             for (final (i, (entry, router)) in routers.indexed)
               SettingsRow(
-                icon: Icons.router,
+                icon: Icons.router_outlined,
                 title: routers.length > 1 && i == 0
                     ? l.wakeRouterDefault(router.label)
                     : router.label,
@@ -1845,10 +1849,10 @@ class _Swatch extends StatelessWidget {
                   : null,
             ),
             child: fill == null
-                ? const Icon(Icons.add, size: 18, color: Colors.white)
+                ? const Icon(Icons.add_rounded, size: 18, color: Colors.white)
                 : selected
                 ? Icon(
-                    Icons.check,
+                    Icons.check_rounded,
                     size: 18,
                     color: fill.computeLuminance() > 0.4
                         ? Colors.black87
@@ -2012,7 +2016,7 @@ class _EngineStatusState extends State<EngineStatus> {
         return Column(
           children: <Widget>[
             SettingsRow(
-              icon: Icons.memory,
+              icon: Icons.memory_rounded,
               title: context.l10n.settingsRustCore,
               subtitle: snap.hasError
                   ? context.l10n.settingsEngineUnavailable('${snap.error}')
@@ -2020,9 +2024,13 @@ class _EngineStatusState extends State<EngineStatus> {
                   ? context.l10n.settingsEngineOk
                   : context.l10n.statusChecking,
               trailing: support != null
-                  ? Icon(Icons.check_circle, size: 20, color: c.reachable)
+                  ? Icon(
+                      Icons.check_circle_rounded,
+                      size: 20,
+                      color: c.reachable,
+                    )
                   : snap.hasError
-                  ? Icon(Icons.error_outline, size: 20, color: c.danger)
+                  ? Icon(Icons.error_outline_rounded, size: 20, color: c.danger)
                   : const SizedBox(
                       width: 18,
                       height: 18,

@@ -247,7 +247,7 @@ class BackupSettings extends StatelessWidget {
           ListenableBuilder(
             listenable: scope.settings,
             builder: (context, _) => SettingsSwitch(
-              icon: Icons.tune_rounded,
+              icon: Icons.settings_outlined,
               title: l.syncAppSettings,
               subtitle: l.syncAppSettingsBody,
               value: scope.settings.syncAppSettings,

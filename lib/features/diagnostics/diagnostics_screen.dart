@@ -69,7 +69,7 @@ class DiagnosticsScreen extends StatelessWidget {
                     onTap: () => _share(context),
                   ),
                 SettingsRow(
-                  icon: Icons.content_copy_outlined,
+                  icon: Icons.content_copy_rounded,
                   title: l.diagnosticsCopy,
                   subtitle: l.diagnosticsCopyBody,
                   onTap: () => _copy(context),
@@ -80,7 +80,7 @@ class DiagnosticsScreen extends StatelessWidget {
                   onTap: () => _save(context),
                 ),
                 SettingsRow(
-                  icon: Icons.delete_outline,
+                  icon: Icons.delete_outline_rounded,
                   title: l.diagnosticsClear,
                   onTap: () {
                     Diagnostics.instance.clear();

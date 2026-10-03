@@ -63,12 +63,12 @@ EventLine describeEvent(
       );
     case 'session_start':
       return EventLine(
-        Icons.show_chart_rounded,
+        Icons.layers_outlined,
         l.evSessionStart(pc, s('viewer')),
       );
     case 'session_end':
       return EventLine(
-        Icons.show_chart_rounded,
+        Icons.layers_outlined,
         l.evSessionEnd(
           pc,
           s('viewer'),
@@ -94,7 +94,7 @@ EventLine describeEvent(
       );
     case 'session_ended':
       return EventLine(
-        Icons.show_chart_rounded,
+        Icons.layers_outlined,
         l.evSessionEnded(who, s('viewer'), pc),
       );
     case 'sign_in':
@@ -167,7 +167,7 @@ EventLine describeEvent(
       );
     case 'remote_desktop_opened':
       return EventLine(
-        Icons.desktop_windows_outlined,
+        Icons.desktop_windows_rounded,
         l.evRemoteDesktopOpened(who, s('host')),
       );
     case 'terminal_opened':
@@ -264,13 +264,10 @@ EventLine describeEvent(
     case 'reset_link_emailed':
       return EventLine(Icons.key_rounded, l.evResetEmailed(who));
     case 'wake_sent':
-      return EventLine(
-        Icons.power_settings_new_rounded,
-        l.evWake(who, pc, _wakeExtra(l, d)),
-      );
+      return EventLine(Icons.bolt_rounded, l.evWake(who, pc, _wakeExtra(l, d)));
     case 'host_wake_sent':
       return EventLine(
-        Icons.power_settings_new_rounded,
+        Icons.bolt_rounded,
         l.evWake(who, s('host'), _wakeExtra(l, d)),
       );
     case 'host_power':

@@ -547,7 +547,9 @@ class _Step extends StatelessWidget {
             color: done ? c.accent : Colors.transparent,
             border: Border.all(color: color, width: 2),
           ),
-          child: done ? Icon(Icons.check, size: 13, color: c.onAccent) : null,
+          child: done
+              ? Icon(Icons.check_rounded, size: 13, color: c.onAccent)
+              : null,
         ),
         const SizedBox(height: 6),
         Text(

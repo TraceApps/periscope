@@ -85,7 +85,7 @@ class _TrustedIdentitiesScreenState extends State<TrustedIdentitiesScreen> {
                   ),
                   trailing: IconButton(
                     tooltip: context.l10n.trustedForget,
-                    icon: const Icon(Icons.delete_outline, size: 20),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     onPressed: () => _forget(store, e.key),
                   ),
                 ),

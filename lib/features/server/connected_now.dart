@@ -91,7 +91,7 @@ class _ConnectedNowState extends State<ConnectedNow> {
                     '${l.sessionsOn('${s['device']}')} · ${_length((s['since'] as num).toInt())}',
               ),
             SettingsLink(
-              icon: Icons.show_chart_rounded,
+              icon: Icons.layers_outlined,
               title: l.connectedNowAll,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SessionsScreen()),

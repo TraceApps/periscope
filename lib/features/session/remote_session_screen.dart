@@ -3822,7 +3822,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 ),
               ],
             <PopupMenuEntry<_SessionAction>>[
-              item(_SessionAction.disconnect, Icons.logout, l.commonDisconnect),
+              item(
+                _SessionAction.disconnect,
+                Icons.logout_rounded,
+                l.commonDisconnect,
+              ),
             ],
           ];
           return <PopupMenuEntry<_SessionAction>>[

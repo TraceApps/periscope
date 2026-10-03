@@ -166,7 +166,7 @@ class _Actions extends StatelessWidget {
       children: <Widget>[
         FilledButton.icon(
           onPressed: onGenerate,
-          icon: const Icon(Icons.add, size: 18),
+          icon: const Icon(Icons.add_rounded, size: 18),
           label: Text(context.l10n.keysGenerateKey),
         ),
         OutlinedButton.icon(

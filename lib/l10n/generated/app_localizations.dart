@@ -8302,6 +8302,12 @@ abstract class AppLocalizations {
   /// **'Select'**
   String get computersSelect;
 
+  /// No description provided for @computersClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Selection'**
+  String get computersClearSelection;
+
   /// No description provided for @bulkWake.
   ///
   /// In en, this message translates to:

@@ -324,7 +324,10 @@ class _QuickConnectState extends State<_QuickConnect> {
                   },
                   decoration: InputDecoration(
                     labelText: l.editorUsername,
-                    prefixIcon: const Icon(Icons.person_outline, size: 20),
+                    prefixIcon: const Icon(
+                      Icons.person_outline_rounded,
+                      size: 20,
+                    ),
                   ),
                   validator: (v) =>
                       (v ?? '').trim().isEmpty && _target?.username == null

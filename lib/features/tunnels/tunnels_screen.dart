@@ -28,7 +28,7 @@ class TunnelsScreen extends StatelessWidget {
           appBar: AppBar(title: Text(context.l10n.tunnelsTitle(host.label))),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _edit(context, host, null),
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             label: Text(context.l10n.tunnelsAdd),
           ),
           body: host.forwards.isEmpty
@@ -186,7 +186,7 @@ class _ForwardCardState extends State<_ForwardCard> {
             if (running != null && f.kind != ForwardKind.remote)
               IconButton(
                 tooltip: context.l10n.tunnelsCopyAddress,
-                icon: const Icon(Icons.copy, size: 18),
+                icon: const Icon(Icons.content_copy_rounded, size: 18),
                 onPressed: () => Clipboard.setData(
                   ClipboardData(text: '127.0.0.1:${running.boundPort}'),
                 ),

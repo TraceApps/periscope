@@ -593,7 +593,11 @@ class _SshScreenState extends State<SshScreen> {
               icon: const Icon(Icons.more_vert),
               onSelected: (action) => action(),
               itemBuilder: (_) => <PopupMenuEntry<VoidCallback>>[
-                _menuItem(_openSearch, Icons.search, context.l10n.terminalFind),
+                _menuItem(
+                  _openSearch,
+                  Icons.search_rounded,
+                  context.l10n.terminalFind,
+                ),
                 if (AppScope.of(context).snippets != null)
                   _menuItem(
                     _openSnippets,
@@ -620,7 +624,7 @@ class _SshScreenState extends State<SshScreen> {
           else ...<Widget>[
             IconButton(
               tooltip: context.l10n.terminalFind,
-              icon: const Icon(Icons.search),
+              icon: const Icon(Icons.search_rounded),
               onPressed: _openSearch,
             ),
             if (AppScope.of(context).snippets != null)

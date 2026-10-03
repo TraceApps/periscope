@@ -158,7 +158,7 @@ class AccountCard extends StatelessWidget {
                       ServerAddressPill(server),
                       const SizedBox(width: Tk.s1),
                     ],
-                    Icon(Icons.chevron_right, color: c.textFaint),
+                    Icon(Icons.chevron_right_rounded, color: c.textFaint),
                   ],
                 ),
               ),

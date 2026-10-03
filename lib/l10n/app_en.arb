@@ -2192,6 +2192,7 @@
   "computersSelected": "{count} selected",
   "@computersSelected": {"placeholders": {"count": {"type": "int"}}},
   "computersSelect": "Select",
+  "computersClearSelection": "Clear Selection",
   "bulkWake": "Wake",
   "bulkMove": "Move",
   "bulkTag": "Add Tag",

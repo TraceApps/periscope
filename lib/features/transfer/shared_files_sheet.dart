@@ -177,7 +177,7 @@ class _SharedFilesState extends State<_SharedFiles> {
                               IconButton(
                                 tooltip: l.commonDelete,
                                 onPressed: () => _delete(f),
-                                icon: const Icon(Icons.delete_outline),
+                                icon: const Icon(Icons.delete_outline_rounded),
                               ),
                             ],
                           ),

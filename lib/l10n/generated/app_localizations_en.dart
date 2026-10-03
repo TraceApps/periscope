@@ -5020,6 +5020,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get computersSelect => 'Select';
 
   @override
+  String get computersClearSelection => 'Clear Selection';
+
+  @override
   String get bulkWake => 'Wake';
 
   @override

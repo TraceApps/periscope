@@ -138,7 +138,7 @@ class _SignedInState extends State<_SignedIn> {
             ),
             SettingsRow(
               icon: error != null && !server.needsSignIn
-                  ? Icons.error_outline
+                  ? Icons.error_outline_rounded
                   : Icons.desktop_windows_outlined,
               iconColor: error != null && !server.needsSignIn
                   ? Theme.of(context).colorScheme.error

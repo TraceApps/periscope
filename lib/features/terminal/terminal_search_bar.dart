@@ -49,7 +49,7 @@ class TerminalSearchBar extends StatelessWidget {
                 : l.terminalFindCount(current! + 1, total);
             return Row(
               children: <Widget>[
-                Icon(Icons.search, size: 19, color: c.textFaint),
+                Icon(Icons.search_rounded, size: 19, color: c.textFaint),
                 const SizedBox(width: Tk.s2),
                 Expanded(
                   child: CallbackShortcuts(
@@ -120,7 +120,7 @@ class TerminalSearchBar extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: l.terminalFindClose,
-                  icon: const Icon(Icons.close, size: 20),
+                  icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: onClose,
                 ),
               ],

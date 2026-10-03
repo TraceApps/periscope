@@ -695,7 +695,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
         item(
           HostAction.disconnect,
-          Icons.logout,
+          Icons.logout_rounded,
           context.l10n.commonDisconnect,
         ),
       ] else
@@ -718,7 +718,7 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
         item(
           HostAction.disconnect,
-          Icons.logout,
+          Icons.logout_rounded,
           context.l10n.commonDisconnect,
         ),
       ],
@@ -727,11 +727,11 @@ List<PopupMenuEntry<HostAction>> _menuItems(
       if (!host.canWake)
         item(
           HostAction.setUpWake,
-          Icons.bolt_outlined,
+          Icons.bolt_rounded,
           context.l10n.hostSetUpWake,
         )
       else if (status != Reachability.reachable)
-        item(HostAction.wake, Icons.bolt_outlined, context.l10n.commonWake),
+        item(HostAction.wake, Icons.bolt_rounded, context.l10n.commonWake),
       item(
         HostAction.power,
         Icons.settings_power_rounded,
@@ -779,7 +779,11 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
     ],
     <PopupMenuEntry<HostAction>>[
-      item(HostAction.delete, Icons.delete_outline, context.l10n.commonDelete),
+      item(
+        HostAction.delete,
+        Icons.delete_outline_rounded,
+        context.l10n.commonDelete,
+      ),
     ],
   ];
   return <PopupMenuEntry<HostAction>>[

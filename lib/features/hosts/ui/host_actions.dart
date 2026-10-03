@@ -237,11 +237,15 @@ class _HostActions extends StatelessWidget {
             if (host.fromServer)
               row(
                 HostAction.computerPage,
-                Icons.dns_outlined,
+                Icons.desktop_windows_outlined,
                 l.hostComputerPage,
               ),
             if (connected)
-              row(HostAction.disconnect, Icons.logout, l.commonDisconnect),
+              row(
+                HostAction.disconnect,
+                Icons.logout_rounded,
+                l.commonDisconnect,
+              ),
             if (!host.fromServer) ...<Widget>[
               if (host.protocol == Protocol.ssh)
                 row(
@@ -273,7 +277,7 @@ class _HostActions extends StatelessWidget {
                 ),
               row(
                 HostAction.delete,
-                Icons.delete_outline,
+                Icons.delete_outline_rounded,
                 l.commonDelete,
                 color: c.danger,
               ),

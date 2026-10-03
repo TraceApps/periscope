@@ -178,7 +178,7 @@ class _RemoteAccessSettingsState extends State<RemoteAccessSettings> {
             if (on)
               SettingsRow(
                 icon: _running
-                    ? Icons.check_circle_outline
+                    ? Icons.check_circle_outline_rounded
                     : Icons.pause_circle_outline,
                 title: _running ? l.remoteAccessRunning : l.remoteAccessStopped,
                 subtitle: _running
