@@ -6,9 +6,12 @@
   import { api } from './api.js';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
+  import Spinner from './Spinner.svelte';
 
   let { action, devices, groups = [], tags = [], onClose } = $props();
 
+  // Each action's glyph, as on the Computers page's bar.
+  const icons = { wake: 'bolt', update: 'deploy', move: 'folder', tag_add: 'tag', tag_remove: 'tag', remove: 'trash' };
   const titles = {
     wake: 'Wake',
     update: 'Update Agent On',
@@ -92,15 +95,15 @@
       {/if}
       <ul class="names">{#each devices.slice(0, 6) as d (d.id)}<li>{d.name}</li>{/each}{#if n > 6}<li class="more">and {n - 6} more</li>{/if}</ul>
     {:else if phase === 'run'}
-      <p class="muted">Working on {noun.toLowerCase()}…</p>
+      <Spinner label="Working on {noun.toLowerCase()}…" />
     {:else}
       <p class="summary" class:bad={ok < results.length}>
-        Done: {ok} of {results.length}.{#if ok < results.length} {results.length - ok} failed.{/if}
+        <Icon name={icons[action]} size={18} />Done: {ok} of {results.length}.{#if ok < results.length} {results.length - ok} failed.{/if}
       </p>
       <ul class="results">
         {#each results as r (r.id)}
           <li class:fail={!r.ok}>
-            <span class="mark"><Icon name={r.ok ? 'check' : 'close'} size={16} /></span>
+            <span class="mark"><Icon name={r.ok ? 'success' : 'error'} size={16} /></span>
             <span class="who">{r.name || `#${r.id}`}</span>
             <span class="say">{say(r)}</span>
           </li>
@@ -111,9 +114,9 @@
   {/snippet}
   {#snippet footer(close)}
     {#if phase === 'ask'}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button" class:danger={action === 'remove'} class:primary={action !== 'remove'} type="button" disabled={!ready} onclick={run}>
-        {action === 'remove' ? 'Remove' : action === 'move' ? 'Move' : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
+        <Icon name={icons[action]} size={18} />{action === 'remove' ? 'Remove' : action === 'move' ? 'Move' : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
       </button>
     {:else if phase === 'done'}
       <button class="button primary" type="button" onclick={close}>Done</button>
@@ -123,15 +126,13 @@
 
 <style>
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
-  .field input { height: 44px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .hint { font-size: 13px; font-weight: 400; color: var(--text-3); }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check .hint { display: block; }
   .names { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
-  .names li { padding: 3px 10px; border-radius: 8px; background: var(--raised); font-size: 13px; }
+  .names li { padding: 3px 10px; border-radius: var(--radius-sm); background: var(--raised); font-size: 13px; }
   .names .more { background: transparent; color: var(--text-3); }
-  .summary { margin: 0; font-weight: 600; }
+  .summary { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
   .summary.bad { color: var(--asleep); }
   .results { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 320px; overflow: auto;
     border: 1px solid var(--border); border-radius: var(--radius); }

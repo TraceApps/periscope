@@ -148,24 +148,23 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/snippet}
   {#snippet footer(close)}
-    {#if editing}
-      {#if confirmRemove}
-        <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>Remove It</button>
-        <button class="button" type="button" onclick={() => (confirmRemove = false)}>Keep It</button>
-      {:else}
-        <button class="button danger left" type="button" onclick={() => (confirmRemove = true)}>Remove</button>
+    {#if editing && confirmRemove}
+      <span class="ask left">Remove this sign-in?</span>
+      <button class="button text" type="button" onclick={() => (confirmRemove = false)}>Keep It</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>Remove It</button>
+    {:else}
+      {#if editing}
+        <button class="button danger-text left" type="button" onclick={() => (confirmRemove = true)}>Remove</button>
       {/if}
+      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button primary" type="button" disabled={busy || !name.trim() || !issuer.trim() || !clientId.trim() || (!editing && !clientSecret.trim())}
+        onclick={() => save(close)}>{editing ? 'Save' : 'Add Provider'}</button>
     {/if}
-    <button class="button" type="button" onclick={close}>Cancel</button>
-    <button class="button primary" type="button" disabled={busy || !name.trim() || !issuer.trim() || !clientId.trim() || (!editing && !clientSecret.trim())}
-      onclick={() => save(close)}>{editing ? 'Save' : 'Add Provider'}</button>
   {/snippet}
 </Modal>
 
 <style>
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
-  .field input, .field select { height: 44px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
   .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
   .row .toggle { margin-top: 2px; }
@@ -174,6 +173,6 @@
   .more { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .left { margin-right: auto; }
-  .button.danger { color: var(--danger); }
+  .ask { font-size: 14px; font-weight: 600; }
   @media (max-width: 520px) { .two { grid-template-columns: minmax(0, 1fr); } }
 </style>

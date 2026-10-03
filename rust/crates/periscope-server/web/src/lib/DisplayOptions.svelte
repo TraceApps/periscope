@@ -75,8 +75,9 @@
   summary { cursor: pointer; font-size: 13px; font-weight: 600; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; margin-top: 12px; }
   .f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .f select { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
-  .f input { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
+  .f select { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; font-weight: 400; }
+  .f :is(input, select):focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
+  .f input { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; font-weight: 400; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .check .sub { color: var(--text-3); font-size: 12.5px; }
   .opts + .opts { margin-top: 10px; }

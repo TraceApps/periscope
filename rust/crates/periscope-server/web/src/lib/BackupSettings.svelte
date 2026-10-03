@@ -6,12 +6,14 @@
   import Segmented from './Segmented.svelte';
   import Modal from './Modal.svelte';
   import { ago } from './time.js';
+  import { toast } from './toast.svelte.js';
+  import Spinner from './Spinner.svelte';
+  import LoadError from './LoadError.svelte';
 
   let info = $state(null);
   let schedule = $state('off');
   let time = $state('03:00');
   let retention = $state(7);
-  let saved = $state('');
   let error = $state('');
   let busy = $state(false);
   let making = $state(false);
@@ -26,15 +28,18 @@
       // Edits not yet saved stay as typed when the list is refreshed.
       const dirty = info && (schedule !== info.schedule || time !== info.time || Number(retention) !== info.retention);
       info = await api('GET', '/backups');
+      loadError = '';
       if (!dirty) {
         schedule = info.schedule;
         time = info.time;
         retention = info.retention;
       }
     } catch (e) {
-      error = e.message;
+      if (info) error = e.message;
+      else loadError = e.message;
     }
   }
+  let loadError = $state('');
   $effect(() => {
     load();
   });
@@ -43,10 +48,9 @@
     e.preventDefault();
     busy = true;
     error = '';
-    saved = '';
     try {
       await api('PUT', '/backups/schedule', { schedule, time, retention: Number(retention) });
-      saved = 'Saved.';
+      toast('Saved.');
       await load();
     } catch (err) {
       error = err.message;
@@ -158,7 +162,6 @@
         </div>
       {/if}
       <div class="end">
-        {#if saved}<span class="saved" role="status">{saved}</span>{/if}
         {#if !info.locked}<button class="button primary" disabled={busy || (schedule === info.schedule && time === info.time && retention === info.retention)}>Save</button>{/if}
       </div>
     </form>
@@ -186,7 +189,7 @@
             <div class="actions">
               <a class="button small" href={`/api/backups/${b.name}/download`} download>Download</a>
               <button class="button small" type="button" disabled={!!phase} onclick={() => (restoring = b)}>Restore</button>
-              <button class="button small danger" type="button" disabled={!!phase} onclick={() => (deleting = b)}>Delete</button>
+              <button class="button small danger-text" type="button" disabled={!!phase} onclick={() => (deleting = b)}>Delete</button>
             </div>
           </li>
         {/each}
@@ -195,6 +198,10 @@
       <p class="muted">No backups yet. Back up now, or turn on a schedule.</p>
     {/if}
     <p class="hint">Kept in <span class="mono">{info.folder}</span>{info.folder.startsWith('/data') ? ', inside the data folder: a copy somewhere else (another disk or machine) is what protects you from losing the disk. Point PERISCOPE_BACKUP_PATH at one, or download them.' : '.'}</p>
+  {:else if loadError}
+    <LoadError error={loadError} onRetry={load} />
+  {:else}
+    <Spinner />
   {/if}
 </section>
 
@@ -205,7 +212,7 @@
       <p class="muted">The server backs itself up first, so this can be undone by restoring that one. It restarts for a few seconds; it needs to be set to restart on its own (Docker's <span class="mono">unless-stopped</span>).</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button primary" type="button" onclick={() => restore(restoring.name)}>Restore</button>
     {/snippet}
   </Modal>
@@ -218,7 +225,7 @@
       <p class="muted">The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button primary" type="button" onclick={fromFile}>Restore</button>
     {/snippet}
   </Modal>
@@ -230,27 +237,23 @@
       <p>The backup from <b>{when(deleting.at)}</b> is removed from the server for good.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
-      <button class="button danger solid" type="button" onclick={() => remove(deleting.name)}>Delete</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
+      <button class="button danger" type="button" onclick={() => remove(deleting.name)}>Delete</button>
     {/snippet}
   </Modal>
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
     background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
-  .field input { height: 46px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
-  .field input:disabled { opacity: 0.6; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
   .lock { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--raised); color: var(--text-2); font-size: 14px; }
   .phase { margin: 0; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-muted); color: var(--text); font-size: 14px; }
   progress { width: 100%; }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .saved { margin: 0; color: var(--online); font-size: 14px; }
   .list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
   .list-head h3 { font-size: 15px; margin: 0; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -259,7 +262,5 @@
   li + li { border-top: 1px solid var(--border); }
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
   .button.small { height: 38px; padding: 0 14px; font-size: 14px; display: inline-flex; align-items: center; text-decoration: none; }
-  .button.danger { color: var(--danger); }
-  .button.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .mono { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
 </style>

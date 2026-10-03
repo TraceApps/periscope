@@ -24,14 +24,14 @@
 </dialog>
 
 <style>
-  dialog { width: min(520px, calc(100vw / var(--zoom, 1) - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: 16px;
+  dialog { width: min(520px, calc(100vw / var(--zoom, 1) - 32px)); padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-xl);
     background: var(--raised); color: var(--text); }
   dialog::backdrop { background: rgb(3 5 8 / 0.7); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 0; }
-  .x { display: inline-flex; padding: 8px; margin-right: -8px; border: 0; border-radius: 8px; background: transparent;
+  .x { display: inline-flex; align-items: center; justify-content: center; padding: 8px; margin-right: -8px; border: 0; border-radius: var(--radius-sm); background: transparent;
     color: var(--text-2); cursor: pointer; }
   .x:hover { background: var(--high); color: var(--text); }
   .body { display: flex; flex-direction: column; gap: 16px; padding: 16px 24px 0; }
-  footer { display: flex; justify-content: flex-end; gap: 10px; padding: 24px; }
+  footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding: 24px; }
   .body:last-child { padding-bottom: 24px; }
 </style>

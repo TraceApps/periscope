@@ -3,6 +3,7 @@
      computer asks, and close it when they're done. At /help alone, they
      type the nine-digit code their helper read out, and it's the same. -->
 <script>
+  import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -72,7 +73,7 @@
     {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if !info}
-      <p class="muted">Loading…</p>
+      <Spinner />
     {:else if info.used}
       <h1>Already Used</h1>
       <p class="muted">Each help link works once. If you still need help, ask {info.inviter} for a new one.</p>
@@ -124,8 +125,9 @@
   .note :global(svg) { flex-shrink: 0; color: var(--accent); }
   .hint { font-size: 13px; color: var(--text-3); }
   .code { display: flex; gap: 12px; flex-wrap: wrap; }
-  .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border-strong);
-    background: var(--canvas); color: var(--text); font-family: var(--mono); font-size: clamp(20px, 6vw, 28px); letter-spacing: 3px; text-align: center; }
+  .code input { flex: 1 1 180px; min-width: 0; height: 56px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--field); color: var(--text); font-family: var(--mono); font-size: clamp(20px, 6vw, 28px); letter-spacing: 3px; text-align: center; }
+  .code input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .code .button { height: 56px; }
   @media (max-width: 520px) { .card { padding: 22px 18px; } }
 </style>

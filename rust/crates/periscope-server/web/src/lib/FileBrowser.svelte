@@ -5,6 +5,9 @@
   import { api } from './api.js';
   import { ago } from './time.js';
   import Modal from './Modal.svelte';
+  import Icon from './Icon.svelte';
+  import Spinner from './Spinner.svelte';
+  import { toast } from './toast.svelte.js';
 
   // [base] is where its calls go (under /api): a computer's by default, or a
   // terminal session's files; [openNow] skips the button that opens it.
@@ -107,6 +110,7 @@
   async function remove(entry, close) {
     close();
     await change({ op: 'delete', path: join(path, entry.name) });
+    if (!error) toast(`${entry.name} deleted.`);
   }
 
   function upload(files) {
@@ -119,7 +123,7 @@
         progress = null;
         if (xhr.status !== 200) {
           try { error = JSON.parse(xhr.responseText).error; } catch { error = `The upload failed (${xhr.status}).`; }
-        }
+        } else toast(`${file.name} sent to ${name}.`);
         await load(path);
       };
       xhr.onerror = () => { progress = null; error = 'The upload broke off.'; };
@@ -133,21 +137,22 @@
   <h2 id="files-title">Files</h2>
   {#if !open}
     <p class="muted small">Browse, download and send files on {name} without opening its screen.</p>
-    <div><button class="button small" type="button" onclick={start}>Browse Files</button></div>
+    <div><button class="button small" type="button" onclick={start}><Icon name="folder" size={16} />Browse Files</button></div>
   {:else}
     <nav class="crumbs" aria-label="Folder">
       <button type="button" class="link" onclick={() => load('')}>Home</button>
       {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
     </nav>
     <div class="bar">
-      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}>Up One Level</button>{/if}
-      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}>New Folder</button>
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}>Upload Files</button>
+      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}><Icon name="back" size={16} />Up One Level</button>{/if}
+      <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}><Icon name="folder-plus" size={16} />New Folder</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}><Icon name="upload-file" size={16} />Upload Files</button>
       <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
-        <input aria-label="Folder name" placeholder="Folder name" bind:value={madeName} maxlength="200" required>
+        <input aria-label="Folder Name" placeholder="Folder name" bind:value={madeName} maxlength="200" required>
+        <button class="button small text" type="button" onclick={() => { making = false; madeName = ''; }}>Cancel</button>
         <button class="button primary small">Create</button>
       </form>
     {/if}
@@ -161,25 +166,25 @@
         <li>
           {#if renaming?.name === e.name}
             <form class="inline grow" onsubmit={rename}>
-              <input aria-label="New name" bind:value={newName} maxlength="200" required>
+              <input aria-label="New Name" bind:value={newName} maxlength="200" required>
+              <button class="button small text" type="button" onclick={() => (renaming = null)}>Cancel</button>
               <button class="button primary small">Rename</button>
-              <button class="button small" type="button" onclick={() => (renaming = null)}>Cancel</button>
             </form>
           {:else}
             {#if e.dir}
-              <button type="button" class="name dir" onclick={() => load(join(path, e.name))}>{e.name}</button>
+              <button type="button" class="name dir" onclick={() => load(join(path, e.name))}><Icon name="folder" size={16} /><span>{e.name}</span></button>
             {:else}
-              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}>{e.name}</a>
+              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}><Icon name="download" size={16} /><span>{e.name}</span></a>
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <span class="acts">
-              <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}>Rename</button>
-              <button class="button small" type="button" onclick={() => (confirming = e)}>Delete</button>
+              <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}><Icon name="edit" size={14} />Rename</button>
+              <button class="button small danger-text" type="button" onclick={() => (confirming = e)}><Icon name="trash" size={14} />Delete</button>
             </span>
           {/if}
         </li>
       {:else}
-        <li class="muted">{busy ? 'Loading…' : 'This folder is empty.'}</li>
+        <li class="muted">{#if busy}<Spinner small />{:else}This folder is empty.{/if}</li>
       {/each}
     </ul>
   {/if}
@@ -191,33 +196,34 @@
       <p class="muted">{confirming.dir ? 'The folder and everything in it are deleted from' : 'It is deleted from'} {name}. This can't be undone.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button danger" type="button" onclick={() => remove(confirming, close)}>Delete</button>
     {/snippet}
   </Modal>
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); min-width: 0; }
+  .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; }
   h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); }
   .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 14px; color: var(--text-3); }
   .link { background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; cursor: pointer; border-radius: 4px; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .inline.grow { flex: 1; min-width: 0; }
-  .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; }
+  .inline input { flex: 1; min-width: 140px; height: 34px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; }
+  .inline input:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); max-height: 460px; overflow: auto; }
   .list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); min-width: 0; flex-wrap: wrap; }
   .list li:last-child { border-bottom: 0; }
-  .name { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; font-size: 14px; text-align: left; }
+  .name { flex: 1 1 200px; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; font-size: 14px; text-align: left; }
+  .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name :global(svg) { flex: none; color: var(--text-3); }
   a.name:hover, .dir:hover { color: var(--accent); }
   .dir { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
-  .dir::before { content: '▸ '; color: var(--text-3); }
   .meta { white-space: nowrap; }
   .acts { display: flex; gap: 6px; }
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent); }
   .small { font-size: 13px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .button.small { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 </style>

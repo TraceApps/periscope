@@ -41,7 +41,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/snippet}
   {#snippet footer(close)}
-    <button class="button" type="button" onclick={close}>Cancel</button>
+    <button class="button text" type="button" onclick={close}>Cancel</button>
     <button class="button danger" type="button" disabled={busy} onclick={() => remove(close)}>{device.temporary ? 'End Session' : 'Remove'}</button>
   {/snippet}
 </Modal>
@@ -50,5 +50,4 @@
   .uninstall { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; cursor: pointer; }
   .uninstall input { margin-top: 4px; accent-color: var(--accent); }
   .uninstall .sub { display: block; font-size: 13px; color: var(--text-3); }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 </style>

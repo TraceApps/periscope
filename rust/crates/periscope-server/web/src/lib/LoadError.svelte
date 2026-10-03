@@ -1,0 +1,22 @@
+<!-- A load that failed: why, in the app's words, and a way to try again. -->
+<script>
+  import Icon from './Icon.svelte';
+  let { error, onRetry, busy = false } = $props();
+</script>
+
+<div class="load-error" role="alert">
+  <span class="mark"><Icon name="error" size={20} /></span>
+  <p>Couldn't load this: {error}</p>
+  {#if onRetry}
+    <button class="button" type="button" disabled={busy} onclick={onRetry}><Icon name="refresh" size={18} />Try Again</button>
+  {/if}
+</div>
+
+<style>
+  .load-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 12px 12px 16px;
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: var(--radius-lg);
+    background: var(--danger-muted); color: var(--danger); }
+  .mark { display: inline-flex; flex: none; }
+  p { flex: 1 1 220px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+  .button { flex: none; }
+</style>

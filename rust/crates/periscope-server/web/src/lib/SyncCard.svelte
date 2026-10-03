@@ -52,11 +52,11 @@
       {#if sure}
         <p class="warn">Deletes every version. Your devices keep their own connections.</p>
         <div class="row">
-          <button class="button small" type="button" onclick={() => (sure = false)}>Cancel</button>
+          <button class="button small text" type="button" onclick={() => (sure = false)}>Cancel</button>
           <button class="button small danger" type="button" disabled={busy} onclick={remove}>Delete from the Server</button>
         </div>
       {:else}
-        <div class="row"><button class="button small" type="button" onclick={() => (sure = true)}>Delete from the Server</button></div>
+        <div class="row"><button class="button small danger-text" type="button" onclick={() => (sure = true)}>Delete from the Server</button></div>
       {/if}
     {:else if info}
       <p class="muted">Nothing is kept for you yet.</p>
@@ -66,7 +66,7 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   h2 { margin: 0; font-size: 17px; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
   dt { color: var(--text-3); }

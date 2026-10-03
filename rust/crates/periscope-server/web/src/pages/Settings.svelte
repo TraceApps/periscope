@@ -7,14 +7,16 @@
   import EmailSettings from '../lib/EmailSettings.svelte';
   import AlertSettings from '../lib/AlertSettings.svelte';
   import BackupSettings from '../lib/BackupSettings.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let info = $state(null);
   let name = $state('');
-  let saved = $state('');
   let error = $state('');
+  let loadError = $state('');
   let busy = $state(false);
   let policy = $state('standard');
-  let policySaved = $state('');
   let pictures = $state(true);
   let terminal = $state(false);
 
@@ -40,8 +42,9 @@
     history.replaceState(null, '', key === 'general' ? location.pathname : `#${key}`);
   }
 
-  $effect(() => {
-    api('GET', '/settings')
+  function load() {
+    loadError = '';
+    return api('GET', '/settings')
       .then((s) => {
         info = s;
         name = s.name ?? '';
@@ -49,19 +52,19 @@
         pictures = s.computer_pictures !== false;
         terminal = s.web_terminal === true;
       })
-      .catch((e) => (error = e.message));
-  });
+      .catch((e) => (loadError = e.message));
+  }
+  $effect(() => { load(); });
 
   async function save(e) {
     e.preventDefault();
     busy = true;
     error = '';
-    saved = '';
     try {
       await api('PUT', '/settings', { name });
       info.name = name.trim() || null;
       server.name = info.name;
-      saved = 'Saved.';
+      toast('Saved.');
     } catch (err) {
       error = err.message;
     }
@@ -69,13 +72,12 @@
   }
 
   async function savePolicy(value) {
-    policySaved = '';
     error = '';
     try {
       await api('PUT', '/settings', { password_policy: value });
       info.password_policy = value;
       server.strongPasswords = value === 'strong';
-      policySaved = 'Saved.';
+      toast('Saved.');
     } catch (err) {
       error = err.message;
       policy = info.password_policy;
@@ -87,6 +89,7 @@
     try {
       await api('PUT', '/settings', { computer_pictures: pictures });
       info.computer_pictures = pictures;
+      toast(pictures ? 'Computer pictures are on.' : 'Computer pictures are off.');
     } catch (err) {
       error = err.message;
       pictures = info.computer_pictures !== false;
@@ -98,6 +101,7 @@
     try {
       await api('PUT', '/settings', { web_terminal: terminal });
       info.web_terminal = terminal;
+      toast(terminal ? 'The web terminal is on.' : 'The web terminal is off.');
     } catch (err) {
       error = err.message;
       terminal = info.web_terminal === true;
@@ -141,7 +145,6 @@
         <span class="hint">Leave it empty to show its address instead.</span>
       </div>
       <div class="end">
-        {#if saved}<span class="saved" role="status">{saved}</span>{/if}
         <button class="button primary" disabled={busy || name.trim() === (info.name ?? '')}>Save Name</button>
       </div>
     </form>
@@ -170,7 +173,6 @@
           <span><strong>Strong</strong><span class="muted">At least 10 characters and hard to guess (the strength meter has to say Strong). New passwords only; the ones people have keep working.</span></span>
         </label>
       </fieldset>
-      {#if policySaved}<span class="saved" role="status">{policySaved}</span>{/if}
     </section>
 
     <SsoCard />
@@ -217,6 +219,10 @@
 
     {/if}
   </div>
+{:else if loadError}
+  <LoadError error={loadError} onRetry={load} />
+{:else}
+  <Spinner />
 {/if}
 
 <style>
@@ -230,11 +236,10 @@
   .cards { columns: 440px 2; column-gap: 20px; max-width: 1100px; }
   /* Cards of different heights flow down their column, with no gaps between rows. */
   .cards > :global(*) { break-inside: avoid; margin-bottom: 20px; width: 100%; box-sizing: border-box; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
     background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-  .saved { font-size: 14px; color: var(--online); }
   .hint { font-size: 13px; color: var(--text-3); }
   dl { display: grid; grid-template-columns: 110px 1fr; gap: 14px 16px; margin: 0; font-size: 14px; }
   dt { color: var(--text-2); font-weight: 500; }

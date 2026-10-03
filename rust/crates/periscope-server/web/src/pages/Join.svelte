@@ -1,6 +1,7 @@
 <!-- An install link, opened on the computer being added: anyone with the
      link sees it, no sign-in. -->
 <script>
+  import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
@@ -42,7 +43,7 @@
     {:else if error}
       <p class="error" role="alert">{error}</p>
     {:else if !info}
-      <p class="muted">Loading…</p>
+      <Spinner />
     {:else if info.used}
       <h1>Already Used</h1>
       <p class="muted">This link has added a computer already, and each one works once. Ask {info.inviter} for a new one.</p>

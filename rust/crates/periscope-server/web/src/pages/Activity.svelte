@@ -5,6 +5,10 @@
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import Modal from '../lib/Modal.svelte';
+  import Empty from '../lib/Empty.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
   import { describe, diffLines } from '../lib/events.js';
 
   const FILTERS = [
@@ -41,6 +45,7 @@
     try {
       await api('POST', `/activity/${e.id}/undo`);
       error = '';
+      toast('Undone.');
       await load();
     } catch (err) {
       error = err.message;
@@ -48,6 +53,7 @@
     undoing = null;
   }
   let error = $state('');
+  let loadError = $state('');
 
   async function load(append = false) {
     loading = true;
@@ -60,9 +66,9 @@
       const r = await api('GET', `/activity?${params}`);
       events = append ? [...events, ...r.events] : r.events;
       more = r.more;
-      error = '';
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      loadError = e.message;
     }
     loading = false;
   }
@@ -126,9 +132,14 @@
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if loadError}<LoadError error={loadError} onRetry={() => load()} busy={loading} />{/if}
 
-{#if events && !events.length}
-  <p class="muted none">{query || filter !== 'all' ? 'Nothing matches.' : 'Nothing here yet.'}</p>
+{#if !events && !loadError}
+  <Spinner />
+{:else if events && !events.length}
+  <Empty compact icon={query || filter !== 'all' ? 'search' : 'activity'} title={query || filter !== 'all' ? 'Nothing Matches' : 'Nothing Here Yet'}>
+    {query || filter !== 'all' ? 'Try other words, or show everything.' : 'Sign-ins, connections and changes show up here as they happen.'}
+  </Empty>
 {/if}
 
 {#each days as d (d.day)}
@@ -161,14 +172,14 @@
       <p class="muted">It puts things back as they were, if nothing has changed them since.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button primary" type="button" onclick={() => undo(confirmUndo, close)}>Undo</button>
     {/snippet}
   </Modal>
 {/if}
 
 {#if more}
-  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>Load More</button></div>
+  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>{#if loading}<span class="spinner small" aria-hidden="true"></span>{/if}Load More</button></div>
 {/if}
 
 <style>
@@ -180,7 +191,7 @@
   .diff { display: block; font-size: 12.5px; color: var(--text-3); }
   .day { margin-bottom: 24px; }
   .day h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
-  ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 14px; }
   li:last-child { border-bottom: 0; }
   .icon { display: inline-flex; padding: 8px; border-radius: 9px; background: var(--raised); color: var(--text-2); flex-shrink: 0; }
@@ -189,7 +200,6 @@
   .meta { display: flex; align-items: center; gap: 14px; flex-shrink: 0; font-size: 13px; color: var(--text-2);
     font-variant-numeric: tabular-nums; }
   .ip { font-family: var(--mono); font-size: 12.5px; color: var(--text-3); }
-  .none { padding: 24px 0; }
   .times { color: var(--text-3); margin-left: 6px; }
   .more { display: flex; justify-content: center; margin: 8px 0 24px; }
 

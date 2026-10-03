@@ -614,9 +614,9 @@
   </div>
   {#if stage === 'connecting'}
     <div class="connecting" role="status">
-      <span class="spin" aria-hidden="true"></span>
+      <span class="spinner" aria-hidden="true"></span>
       <span>Connecting to {host?.label ?? 'the computer'}…</span>
-      <button class="button small" type="button" onclick={() => { close(); stage = 'form'; }}>Cancel</button>
+      <button class="button small text" type="button" onclick={() => { close(); stage = 'form'; }}>Cancel</button>
     </div>
   {/if}
   {#if stage === 'screen'}
@@ -664,7 +664,7 @@
       {/if}
     {/if}
     {#if recording}<div class="rec" role="status">● REC {recElapsed}</div>{/if}
-    {#if reconnecting}<div class="reconnecting" role="status"><span class="spin" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
+    {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <div class="keybar" aria-label="Special keys">
@@ -719,11 +719,9 @@
   .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
   h1 { margin: 0; font-size: 22px; }
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
-  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field select { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .field .hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
-  .field input { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -743,9 +741,6 @@
   canvas.hidden { display: none; }
   canvas.view-only { cursor: not-allowed !important; }
   .connecting { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
-  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #2d3745; border-top-color: #45d6c6; animation: spin 0.9s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
   .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(21, 27, 36, 0.94); border: 1px solid #5a2b2b; color: #ff6b6b; font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
   .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px;
     background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }

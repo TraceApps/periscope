@@ -5,8 +5,12 @@
   import { ago } from '../lib/time.js';
   import Icon from '../lib/Icon.svelte';
   import { updateStatus } from '../lib/updates.js';
-  import Logo from '../lib/Logo.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
+  import StatusDot from '../lib/StatusDot.svelte';
+  import Empty from '../lib/Empty.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
   import AddDevice from './AddDevice.svelte';
   import HelpSomeone from './HelpSomeone.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
@@ -46,7 +50,7 @@
     try {
       await api('POST', '/deploy/update', { devices: [d.id] });
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
       updating = { ...updating, [d.id]: false };
     }
   }
@@ -58,13 +62,17 @@
   async function wake(d) {
     woke = { ...woke, [d.id]: Date.now() };
     try {
-      await api('POST', `/devices/${d.id}/wake`);
+      const r = await api('POST', `/devices/${d.id}/wake`);
+      toast(`Wake sent to ${d.name}${r?.relayed ? ' over its network' : ''}. It can take a minute to come up.`);
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
       woke = { ...woke, [d.id]: 0 };
     }
   }
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
+  // Reachability as the app's StatusDot shows it: in use counts as online;
+  // asleep is its own state wherever the server says so.
+  const reach = (d) => (d.online ? 'online' : d.asleep || d.status === 'asleep' ? 'asleep' : 'offline');
   // Computers selected, for doing one thing to all of them (the bar below).
   let picked = $state({});
   let bulk = $state(null);
@@ -135,19 +143,19 @@
   </div>
 </div>
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if error && devices}<LoadError {error} onRetry={load} />{/if}
 
-{#if devices && devices.length === 0}
-  <section class="empty">
-    <Logo size={56} />
-    <h2>No Computers Yet</h2>
-    <p class="muted">
-      Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
-      works from anywhere.
-    </p>
-    <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Your First Computer</button>
-  </section>
-{:else if devices}
+{#if !devices}
+  {#if error}<LoadError {error} onRetry={load} />{:else}<Spinner />{/if}
+{:else if devices.length === 0}
+  <Empty title="No Computers Yet">
+    Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
+    works from anywhere.
+    {#snippet action()}
+      <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Your First Computer</button>
+    {/snippet}
+  </Empty>
+{:else}
   <div class="tools">
     <label class="search">
       <span class="visually-hidden">Search computers</span>
@@ -191,19 +199,19 @@
           {#if d.picture}
             <a class="thumb" href="/devices/{d.id}" tabindex="-1" aria-hidden="true" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>
               <img src="/api/devices/{d.id}/picture?t={d.picture}" alt="" width="96" height="54" loading="lazy" decoding="async">
-              <span class="os"><OsBadge id={d.about?.id} size={22} /></span>
+              <span class="os"><OsBadge id={d.about?.id} kernel={d.about?.kernel} size={22} /></span>
             </a>
           {:else}
-            <OsBadge id={d.about?.id} />
+            <OsBadge id={d.about?.id} kernel={d.about?.kernel} name={system(d)} />
           {/if}
           <div class="stack">
             <a class="name" href="/devices/{d.id}" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>{d.name}</a>
             <span class="sub">
-              {#if d.temporary}<span class="help-tag">Help Session</span> for {d.owner}{:else if !d.mine}Shared with you by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
+              {#if d.temporary}<span class="tag-pill accent">Help Session</span> for {d.owner}{:else if !d.mine}Shared with you by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
             {#if d.tags?.length}
-              <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="chip tiny" class:on={has(query, `tag:${t}`)}
-                onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>{/each}</span>
+              <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="tag-pill" class:accent={has(query, `tag:${t}`)}
+                aria-pressed={has(query, `tag:${t}`)} title="Show Only {t}" onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>{/each}</span>
             {/if}
             {#if d.agent === 'behind'}
               <!-- Its agent is older than the server's: an admin updates it here
@@ -231,15 +239,18 @@
         <span class="sub" role="cell">{d.group}</span>
         <div class="status" role="cell">
           {#if d.online && d.viewer}
-            <span class="dot" style="background: var(--accent)"></span><span style="color: var(--accent)">In use</span>
+            <StatusDot status="online" announce={false} /><span class="online">In Use</span>
             <span class="sub">by {d.viewer}</span>
           {:else if d.online}
-            <span class="dot" style="background: var(--online)"></span><span style="color: var(--online)">Online</span>
+            <StatusDot status="online" announce={false} /><span class="online">Online</span>
           {:else if waking(d)}
-            <span class="dot pulse" style="background: var(--asleep)"></span><span style="color: var(--asleep)">Waking…</span>
+            <StatusDot status="asleep" pulse announce={false} /><span class="asleep">Waking…</span>
+          {:else if reach(d) === 'asleep'}
+            <StatusDot status="asleep" announce={false} /><span class="asleep">Asleep</span>
+            {#if d.can_wake}<span class="sub can">Can Wake</span>{/if}
           {:else}
-            <span class="dot" style="background: var(--offline)"></span><span class="sub">Offline</span>
-            {#if d.can_wake}<span class="sub can">can wake</span>{/if}
+            <StatusDot status="offline" announce={false} /><span class="sub">Offline</span>
+            {#if d.can_wake}<span class="sub can">Can Wake</span>{/if}
           {/if}
         </div>
         <span class="sub" role="cell">{ago(d.last_seen, d.online)}</span>
@@ -248,7 +259,7 @@
             <!-- In a tab of its own, so the devices stay here. -->
             <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
           {:else if d.can_wake && d.manage && !waking(d)}
-            <button class="button small" type="button" title="Wake It Over Its Network" onclick={() => wake(d)}><Icon name="power" size={16} />Wake</button>
+            <button class="button small" type="button" title="Wake It Over Its Network" onclick={() => wake(d)}><Icon name="bolt" size={16} />Wake</button>
           {:else}
             <button class="button small" type="button" disabled>{waking(d) ? 'Waking…' : 'Connect'}</button>
           {/if}
@@ -264,7 +275,7 @@
         </div>
       </div>
     {:else}
-      <p class="muted none">No computers match.</p>
+      <div class="none"><Empty compact icon="search" title="No Computers Match">Try other words, or show them all.</Empty></div>
     {/each}
   </div>
 {/if}
@@ -272,14 +283,14 @@
 {#if chosen.length}
   <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
     <span class="count"><b>{chosen.length}</b> selected</span>
-    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="power" size={16} />Wake</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'move')}>Move</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}>Add Tag</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="bolt" size={16} />Wake</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'move')}><Icon name="folder" size={16} />Move</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}><Icon name="tag" size={16} />Add Tag</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Remove Tag</button>
     {#if user.role === 'admin'}
       <button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />Update Agent</button>
     {/if}
-    <button class="button small danger" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
+    <button class="button small danger-text" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
     <button class="icon clear" type="button" aria-label="Clear the selection" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
   </div>
 {/if}
@@ -318,15 +329,11 @@
     color: var(--asleep); }
   button.agent-tag { cursor: pointer; }
   button.agent-tag:hover { filter: brightness(1.15); }
-  .help-tag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
-  .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 72px 24px;
-    border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
-  .empty p { max-width: 460px; }
   .tools { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
   .search { display: flex; align-items: center; gap: 10px; width: 340px; max-width: 100%; height: 44px; padding: 0 14px;
     border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-3); }
   .search input { flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
-  .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 28px minmax(210px, 2.6fr) minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(84px, 0.9fr) 190px; align-items: center; gap: 16px;
     min-height: 76px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
@@ -335,41 +342,42 @@
   .thumb { position: relative; flex: none; display: block; width: 96px; height: 54px; border-radius: 6px; overflow: hidden; background: var(--high); border: 1px solid var(--border); }
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* The system's logo over the corner, as the app's host cards have it. */
-  .thumb .os { position: absolute; right: 3px; bottom: 3px; display: inline-flex; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); }
+  .thumb .os { position: absolute; right: 3px; bottom: 3px; display: inline-flex; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; }
   .name:hover { color: var(--accent); }
   .sub { font-size: 13px; color: var(--text-2); }
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .dot.pulse { animation: pulse 1.2s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.35; } }
-  .can { font-size: 12px; padding: 0 7px; border-radius: 6px; background: var(--raised); color: var(--text-3); }
+  .online { color: var(--online); }
+  .asleep { color: var(--asleep); }
+  .can { font-size: 11.5px; padding: 1px 7px; border-radius: 6px; background: var(--high); color: var(--text-2); }
   .actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
-  .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent;
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent;
     color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .icon.danger:hover { color: var(--danger); }
   .icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .button.small { height: 36px; padding: 0 16px; font-size: 14px; border-radius: 9px; }
-  .none { padding: 24px 20px; }
+  .none { padding: 12px; }
+  .none :global(.empty) { margin: 0; border: 0; }
   .pick { display: flex; align-items: center; }
   .pick input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   .row.picked { background: var(--accent-muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 16px; }
-  .chip { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent;
-    color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
-  .chip:hover { color: var(--text); border-color: var(--border-hover); }
-  .chip.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .chip.tiny { padding: 0 8px; font-size: 11.5px; }
+  /* Filter chips, as the app's: radius 8, raised, accent when on. */
+  .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--raised); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .chip:hover { border-color: var(--border-strong); }
+  .chip.on { background: var(--accent-muted); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); font-weight: 600; }
   .row-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .row-tags .tag-pill { border: 0; font-family: inherit; cursor: pointer; }
+  .row-tags .tag-pill:hover { color: var(--text); }
   /* Over the list's end, so it's in reach however far down you are. */
   .bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: 14px;
+    width: fit-content; max-width: 100%; margin: 18px auto 0; padding: 8px 10px 8px 16px; border-radius: var(--radius-lg);
     background: var(--raised); border: 1px solid var(--border-strong); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
   .count { margin-right: 6px; font-size: 14px; color: var(--text-2); }
   .count b { color: var(--text); }
-  .button.danger { color: var(--danger); }
   .clear { margin-left: 2px; }
 
   @media (max-width: 900px) {

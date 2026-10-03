@@ -3,6 +3,7 @@
 <script>
   import { api } from './api.js';
   import Modal from './Modal.svelte';
+  import Spinner from './Spinner.svelte';
 
   let { device, user, onClose } = $props();
   let everyone = $state(null);
@@ -51,7 +52,7 @@
   {#snippet children()}
     <p class="muted">They see it in their computers and can connect to it{device.access === 'ask' ? ', once someone at it says yes' : ''}. They can't share it on or remove it. Choose what each may do: it's held to at the computer, whatever their page or app says.</p>
     {#if everyone === null}
-      <p class="muted">Loading…</p>
+      <Spinner label="Loading people…" />
     {:else if everyone.length}
       <div class="people" role="group" aria-label="People">
         {#each everyone as p (p.id)}
@@ -79,7 +80,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/snippet}
   {#snippet footer(close)}
-    <button class="button" type="button" onclick={close}>Cancel</button>
+    <button class="button text" type="button" onclick={close}>Cancel</button>
     <button class="button primary" type="button" disabled={busy || !everyone?.length} onclick={() => save(close)}>Save</button>
   {/snippet}
 </Modal>
@@ -90,7 +91,7 @@
   .level { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--online); }
   .level.limited { color: var(--asleep); }
   .kinds { display: flex; gap: 6px; padding: 0 12px 10px 56px; flex-wrap: wrap; }
-  .kind { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
+  .kind { min-height: 32px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: transparent; color: var(--text-3);
     font: inherit; font-size: 13px; cursor: pointer; text-decoration: line-through; }
   .kind.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: none; }
   .person-pick { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius); cursor: pointer;

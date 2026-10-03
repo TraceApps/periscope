@@ -1,6 +1,7 @@
 <!-- Your own account: how the page looks, your name, and your password. -->
 <script>
   import { api } from '../lib/api.js';
+  import Icon from '../lib/Icon.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
   import StrengthMeter from '../lib/StrengthMeter.svelte';
   import { server } from '../lib/server.svelte.js';
@@ -9,18 +10,17 @@
   import AppearanceCard from '../lib/AppearanceCard.svelte';
   import SignInMethods from '../lib/SignInMethods.svelte';
   import SyncCard from '../lib/SyncCard.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let { user, onRenamed } = $props();
 
   // svelte-ignore state_referenced_locally
   let name = $state(user.name);
-  let nameSaved = $state('');
   let nameError = $state('');
 
   let current = $state('');
   let password = $state('');
   let again = $state('');
-  let passwordSaved = $state('');
   let passwordError = $state('');
   let busy = $state(false);
   let strongEnough = $state(true);
@@ -83,6 +83,7 @@
       } else {
         codes = (await api('POST', '/me/two-step/recovery-codes', { password: confirmPassword })).recovery_codes;
       }
+      if (confirming === 'off') toast('Two-step verification is off.');
       confirming = null;
       confirmPassword = '';
       await refresh();
@@ -106,12 +107,11 @@
   async function saveName(e) {
     e.preventDefault();
     nameError = '';
-    nameSaved = '';
     busy = true;
     try {
       await api('PUT', '/me/name', { name });
       onRenamed(name.trim());
-      nameSaved = 'Saved.';
+      toast('Saved.');
     } catch (err) {
       nameError = err.message;
     }
@@ -121,7 +121,6 @@
   async function savePassword(e) {
     e.preventDefault();
     passwordError = '';
-    passwordSaved = '';
     if (password !== again) {
       passwordError = "The passwords don't match.";
       return;
@@ -130,9 +129,9 @@
     try {
       const r = await api('PUT', '/me/password', { current, password });
       current = password = again = '';
-      passwordSaved = r.signed_out
+      toast(r.signed_out
         ? `Password changed. ${r.signed_out === 1 ? '1 other device was' : `${r.signed_out} other devices were`} signed out.`
-        : 'Password changed.';
+        : 'Password changed.');
     } catch (err) {
       passwordError = err.message;
     }
@@ -157,7 +156,6 @@
     </div>
     {#if nameError}<p class="error" role="alert">{nameError}</p>{/if}
     <div class="end">
-      {#if nameSaved}<span class="saved" role="status">{nameSaved}</span>{/if}
       <button class="button primary" disabled={busy || !name.trim() || name.trim() === user.name}>Save Name</button>
     </div>
   </form>
@@ -184,7 +182,6 @@
     </div>
     {#if passwordError}<p class="error" role="alert">{passwordError}</p>{/if}
     <div class="end">
-      {#if passwordSaved}<span class="saved" role="status">{passwordSaved}</span>{/if}
       <button class="button primary" disabled={busy || !strongEnough}>Change Password</button>
     </div>
   </form>
@@ -226,7 +223,7 @@
       {#if twoStepError}<p class="error" role="alert">{twoStepError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button primary" form="turn-on" disabled={busy}>Turn On</button>
     {/snippet}
   </Modal>
@@ -241,8 +238,8 @@
       </p>
       <ol class="codes">{#each codes as c (c)}<li>{c}</li>{/each}</ol>
       <div class="end">
-        <button class="button" type="button" onclick={() => navigator.clipboard?.writeText(codes.join('\n'))}>Copy All</button>
-        <button class="button" type="button" onclick={downloadCodes}>Download</button>
+        <button class="button" type="button" onclick={() => navigator.clipboard?.writeText(codes.join('\n')).then(() => toast('Copied.'), () => toast("Couldn't copy them. Download them instead.", { error: true }))}><Icon name="copy" size={18} />Copy All</button>
+        <button class="button" type="button" onclick={downloadCodes}><Icon name="download" size={18} />Download</button>
       </div>
     {/snippet}
     {#snippet footer(close)}
@@ -267,7 +264,7 @@
       {#if twoStepError}<p class="error" role="alert">{twoStepError}</p>{/if}
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button {confirming === 'off' ? 'danger' : 'primary'}" form="with-password" disabled={busy}>
         {confirming === 'off' ? 'Turn Off' : 'Make New Codes'}
       </button>
@@ -278,11 +275,10 @@
 <style>
   .head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; max-width: 960px; }
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
     background: var(--surface); }
   .card h2 { font-size: 17px; }
   .end { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-  .saved { font-size: 14px; color: var(--online); }
   .hint { font-size: 13px; color: var(--text-3); }
   .on { color: var(--online); font-weight: 600; }
   .qr { align-self: center; width: 200px; height: 200px; padding: 8px; border-radius: 12px; background: #fff; }
@@ -290,6 +286,5 @@
   .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 24px; margin: 0; padding: 16px 16px 16px 40px;
     border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
     font: 15px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   a.button { align-self: center; text-decoration: none; }
 </style>

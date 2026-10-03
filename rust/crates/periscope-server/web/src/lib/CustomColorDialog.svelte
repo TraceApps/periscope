@@ -44,7 +44,7 @@
     </label>
   {/snippet}
   {#snippet footer(close)}
-    <button class="button" type="button" onclick={close}>Cancel</button>
+    <button class="button text" type="button" onclick={close}>Cancel</button>
     <button class="button primary" type="button" onclick={() => { picked = color; close(); }}>Use Color</button>
   {/snippet}
 </Modal>

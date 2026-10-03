@@ -8,6 +8,10 @@
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
   import PasswordInput from '../lib/PasswordInput.svelte';
+  import Empty from '../lib/Empty.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let { user, onOpen, query = '' } = $props();
   let hosts = $state(null);
@@ -19,14 +23,16 @@
   let deleting = $state(null);
   let busy = $state(false);
   let people = $state([]);
-  let note = $state('');
-  let loadFailed = false;
+  let loadError = $state('');
   let waking = $state(null);
   // Waking through a router: its sign-in is typed once and kept only in this
   // tab's memory (never saved), so the next wake in this tab doesn't ask again.
   let routerLogin = $state(null);
   const typed = {};
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
+  // The app's protocol glyphs (host_card.dart protocolIcon).
+  const protocolIcons = { ssh: 'terminal', sftp: 'folder-copy', rdp: 'desktop', vnc: 'screen-share', agent: 'cast-connected' };
+  const protocolNames = { ssh: 'SSH', sftp: 'SFTP', rdp: 'RDP', vnc: 'VNC', agent: 'Agent' };
 
   async function load() {
     try {
@@ -34,11 +40,9 @@
       hosts = r.hosts;
       folders = r.folders ?? [];
       enabled = r.enabled;
-      // Only a failure to load is cleared by a load that works (not a wake's).
-      if (loadFailed) { error = ''; loadFailed = false; }
+      loadError = '';
     } catch (e) {
-      error = e.message;
-      loadFailed = true;
+      loadError = e.message;
     }
   }
   $effect(() => { load(); });
@@ -98,6 +102,7 @@
     busy = false;
   }
   async function shareFolder(name) {
+    error = '';
     sharingFolder = { ...folderOf(name), shared_with: [...folderOf(name).shared_with] };
     try {
       people = (await api('GET', '/people/directory')).people;
@@ -146,11 +151,9 @@
   const wakeHost = (h) => (h.options?.wake_via ? (hosts ?? []).find((x) => x.client === h.options.wake_via && x.mine) : null);
 
   async function wake(h) {
-    note = '';
-    error = '';
     const via = wakeHost(h);
     if (h.options?.wake_via && !via) {
-      error = `The host ${h.label} is woken through isn't there any more. Change Wake Through in Edit.`;
+      toast(`The host ${h.label} is woken through isn't there any more. Change Wake Through in Edit.`, { error: true });
       return;
     }
     if (via && !typed[via.client]) {
@@ -176,13 +179,13 @@
       }
       if (via) typed[via.client] = creds;
       const where = r.via ? ` through ${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : r.relayed ? ` through ${r.through?.length ? r.through.join(', ') : 'a computer on its network'}` : '';
-      note = `Wake sent to ${h.label}${where}. It can take a minute to come up.`;
+      toast(`Wake sent to ${h.label}${where}. It can take a minute to come up.`);
       waking = null;
       return { ok: true };
     } catch (e) {
       waking = null;
       if (via && e.status === 502 && /sign in/i.test(e.message)) delete typed[via.client];
-      if (!routerLogin) error = e.message;
+      if (!routerLogin) toast(e.message, { error: true });
       return { error: e.message };
     }
   }
@@ -261,12 +264,30 @@
     try {
       await api('DELETE', `/hosts/${h.id}`);
       close();
+      toast(`${h.label} deleted.`);
       await load();
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
       close();
     }
     busy = false;
+  }
+
+  // A favorite stays at the top of its group, here and in the app.
+  let starring = $state(null);
+  async function toggleFavorite(h) {
+    starring = h.id;
+    const options = { ...(h.options ?? {}) };
+    if (options.favorite === true) delete options.favorite;
+    else options.favorite = true;
+    try {
+      await api('PUT', `/hosts/${h.id}`, { label: h.label, protocol: h.protocol, address: h.address, port: h.port, username: h.username ?? '', group: h.group ?? '', auth: h.auth || 'auto', options, expected: h.modified });
+      await load();
+    } catch (e) {
+      toast(e.message, { error: true });
+      if (e.status === 409) await load();
+    }
+    starring = null;
   }
 </script>
 
@@ -278,21 +299,30 @@
   {#if enabled}<button class="button" type="button" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>{/if}
 </header>
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
-{#if note}<p class="saved" role="status">{note}</p>{/if}
+{#if error && !editing && !sharingFolder}<p class="error" role="alert">{error}</p>{/if}
+{#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if !enabled}
-  <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings > Features.' : ' An admin can turn it on.'}</p>
-{:else if hosts && !hosts.length}
-  <p class="empty-note muted">No saved hosts yet. Add a machine you sign in to over SSH, or open as a VNC or RDP desktop, and it's one click away here.</p>
-{:else if hosts && !visible.length}
-  <p class="empty-note muted">No hosts match.</p>
-{:else if hosts}
+  <Empty compact icon="terminal" title="The Web Terminal Is Off">
+    {user.role === 'admin' ? 'Turn it on in Settings > Features.' : 'An admin can turn it on.'}
+  </Empty>
+{:else if !hosts}
+  {#if !loadError}<Spinner />{/if}
+{:else if !hosts.length}
+  <Empty compact icon="terminal" title="No Saved Hosts Yet">
+    Add a machine you sign in to over SSH, or open as a VNC or RDP desktop, and it's one click away here.
+    {#snippet action()}
+      <button class="button" type="button" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>
+    {/snippet}
+  </Empty>
+{:else if !visible.length}
+  <Empty compact icon="search" title="No Hosts Match">Try other words, or clear the search.</Empty>
+{:else}
   {#each sections as sec (sec.key)}
     {#if sec.title}
       <div class="folder">
         <h2>{sec.title}</h2>
         {#if sec.folder}
-          <button class="button small" type="button" onclick={() => shareFolder(sec.folder)}>
+          <button class="button small" type="button" onclick={() => shareFolder(sec.folder)}><Icon name="share" size={16} />
             {folderOf(sec.folder).shared ? 'Shared With Everyone' : folderOf(sec.folder).shared_with.length ? `Shared With ${folderOf(sec.folder).shared_with.length}` : 'Share Group'}
           </button>
         {/if}
@@ -301,21 +331,35 @@
   <ul class="list">
     {#each sec.hosts as h (h.id)}
       <li>
-        {#if h.options?.os}<OsBadge id={h.options.os.id} size={38} />{/if}
+        <!-- As the app's host card: the protocol in an accent tile, and what
+             the machine runs over its corner when that's known. -->
+        <span class="proto" aria-hidden="true">
+          <Icon name={protocolIcons[h.protocol] ?? 'terminal'} size={22} />
+          {#if h.options?.os}<span class="os"><OsBadge id={h.options.os.id} kernel={h.options.os.kernel} size={20} /></span>{/if}
+        </span>
         <span class="stack">
-          <b>{#if h.options?.favorite}<span class="star" title="Favorite" aria-label="Favorite">&#9733;</span> {/if}{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
-          <span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
-          {#if h.options?.tags?.length}<span class="chips">{#each h.options.tags as t (t)}<span class="chip">{t}</span>{/each}</span>{/if}
+          <span class="title">
+            {#if h.options?.favorite && !h.mine}<span class="star" title="Favorite"><Icon name="star" size={15} /><span class="visually-hidden">Favorite</span></span>{/if}
+            <b>{h.label}</b>
+            {#if !h.mine}<span class="tag-pill accent">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag-pill accent">Shared</span>{/if}
+          </span>
+          <span class="muted small">{protocolNames[h.protocol] ?? h.protocol.toUpperCase()}{h.options?.os?.name ? ` · ${h.options.os.name}` : ''} · {h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
+          {#if h.options?.tags?.length}<span class="chips">{#each h.options.tags as t (t)}<span class="tag-pill">{t}</span>{/each}</span>{/if}
           {#if h.options?.notes}<span class="muted small note-line">{h.options.notes}</span>{/if}
         </span>
         <span class="acts">
-          {#if h.mine && h.options?.mac}
-            <button class="button small" type="button" title="Wake It Over Its Network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="power" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
-          {/if}
-          <button class="button primary small" type="button" onclick={() => onOpen(h)}>{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
           {#if h.mine}
-            <button class="button small" type="button" onclick={() => edit(h)}>Edit</button>
-            <button class="button small" type="button" onclick={() => (deleting = h)}>Delete</button>
+            <button class="icon" class:starred={h.options?.favorite === true} type="button" aria-pressed={h.options?.favorite === true}
+              aria-label="Favorite {h.label}" title={h.options?.favorite ? 'Remove From Favorites' : 'Add to Favorites'}
+              disabled={starring === h.id} onclick={() => toggleFavorite(h)}><Icon name={h.options?.favorite ? 'star' : 'star-outline'} size={18} /></button>
+          {/if}
+          {#if h.mine && h.options?.mac}
+            <button class="button small" type="button" title="Wake It Over Its Network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="bolt" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
+          {/if}
+          <button class="button primary small" type="button" onclick={() => onOpen(h)}><Icon name={protocolIcons[h.protocol] ?? 'terminal'} size={16} />{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
+          {#if h.mine}
+            <button class="button small" type="button" onclick={() => edit(h)}><Icon name="edit" size={16} />Edit</button>
+            <button class="button small danger-text" type="button" onclick={() => (deleting = h)}><Icon name="trash" size={16} />Delete</button>
           {/if}
         </span>
       </li>
@@ -388,7 +432,7 @@
         {#if editing.id && editing.modified}<span class="field-hint">Last edited {edited(editing.modified)}, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.</span>{/if}
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <div class="end">
-          <button class="button" type="button" onclick={close}>Cancel</button>
+          <button class="button text" type="button" onclick={close}>Cancel</button>
           {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>Quick Connect</button>{/if}
           <button class="button primary" disabled={busy}>Save</button>
         </div>
@@ -426,7 +470,7 @@
         {/if}
         {#if routerLogin.error}<p class="error" role="alert">{routerLogin.error}</p>{/if}
         <div class="end">
-          <button class="button" type="button" onclick={close}>Cancel</button>
+          <button class="button text" type="button" onclick={close}>Cancel</button>
           <button class="button primary" disabled={routerLogin.busy}>{routerLogin.busy ? 'Waking…' : 'Wake'}</button>
         </div>
       </form>
@@ -440,7 +484,7 @@
       <p class="muted">Delete {deleting.label}? It is removed from the app too.</p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button danger" type="button" disabled={busy} onclick={() => remove(deleting, close)}>Delete</button>
     {/snippet}
   </Modal>
@@ -460,8 +504,9 @@
           {/each}
         {/if}
       </fieldset>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="end">
-        <button class="button" type="button" onclick={close}>Cancel</button>
+        <button class="button text" type="button" onclick={close}>Cancel</button>
         <button class="button primary" disabled={busy} onclick={() => saveFolderShares(close)}>Save</button>
       </div>
     {/snippet}
@@ -473,31 +518,32 @@
   .head { margin-top: 40px; }
   h2 { margin: 0 0 4px; font-size: 20px; }
   .head p { margin: 0; max-width: 60ch; }
-  .empty-note { margin: 0; padding: 18px; border: 1px dashed var(--border-strong); border-radius: 14px; }
-  .notice { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
   .folder { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
   .folder h2 { margin: 0; font-size: 15px; }
-  .list { margin: 0 0 6px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-  .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .list { margin: 0 0 6px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+  .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  /* host_card.dart's _ProtocolTile: 44px, accent on accent-muted, radius 10. */
+  .proto { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px;
+    border-radius: var(--radius); background: var(--accent-muted); color: var(--accent); }
+  .proto .os { position: absolute; right: -6px; bottom: -6px; display: inline-flex; }
+  .title { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; min-width: 0; }
+  .title b { overflow-wrap: anywhere; }
   .list li:last-child { border-bottom: 0; }
   .stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .form { display: flex; flex-direction: column; gap: 14px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field select { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
-  .tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: 0.3px; }
-  .star { color: var(--asleep, #d9a400); }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
-  .chip { padding: 1px 8px; border-radius: 999px; background: var(--raised); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+  .star { display: inline-flex; color: var(--asleep); }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--radius-sm);
+    background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon:hover { background: var(--high); color: var(--text); }
+  .icon.starred { color: var(--asleep); }
   .note-line { max-width: 60ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .saved { margin: 0 0 12px; color: var(--online); font-size: 14px; }
-  .field textarea { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 400; resize: vertical; }
   .list li > .stack { flex: 1; }
-  .tag.shared { color: var(--accent); border-color: var(--accent); }
   .share { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
   .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
-  .field input { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
@@ -505,7 +551,6 @@
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
   .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

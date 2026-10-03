@@ -27,10 +27,28 @@
   --offline: #4f5968;
   --danger: #ff6b6b;
   --danger-muted: #3a1719;
-  --on-danger: #2a0708;
+  /* Text on a danger fill: the canvas on the light red of the dark theme,
+     as the app's dangerButtonStyle picks it. */
+  --on-danger: #090c11;
   --accent-hover: #7fe6da;
   --border-hover: #3a4656;
+  /* Behind what's typed: the app's mono surface, its text fields' fill. */
+  --field: #0b0f15;
+  /* Corner radii and spacing: the app's Tk tokens. */
+  --radius-sm: 8px;
   --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --min-tap: 44px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
   --font: Inter, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: dark;
@@ -59,6 +77,7 @@
   --on-danger: #ffffff;
   --accent-hover: #087a6d;
   --border-hover: #a9b4c2;
+  --field: #f0f3f7;
   color-scheme: light;
 }
 
@@ -69,6 +88,7 @@
   --raised: #0e1217;
   --high: #161b22;
   --border: #191f27;
+  --field: #040507;
 }
 
 /* Compact: tighter spacing, more on screen (the phone layout keeps room
@@ -106,7 +126,7 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; line-
 h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 p { margin: 0; }
 
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -117,17 +137,45 @@ button, input, select { font: inherit; color: inherit; }
 .button:hover { border-color: var(--border-hover); color: var(--text); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .button.primary:hover { background: var(--accent-hover); color: var(--on-accent); }
+/* Something that can't be taken back (Delete, Remove, Turn Off): filled
+   red, as the app's dangerButtonStyle. */
+.button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.button.danger:hover { background: color-mix(in srgb, var(--danger) 86%, var(--text)); border-color: color-mix(in srgb, var(--danger) 86%, var(--text));
+  color: var(--on-danger); }
+/* The step before it (a row's Delete that asks first): red words, no fill. */
+.button.danger-text { color: var(--danger); }
+.button.danger-text:hover { color: var(--danger); border-color: var(--danger); }
+/* A quiet choice beside the main one (Cancel in a dialog): the app's
+   TextButton, accent words with no border. */
+.button.text { background: transparent; border-color: transparent; color: var(--accent); padding: 0 12px; }
+.button.text:hover { background: var(--high); border-color: transparent; color: var(--accent); }
 .button:disabled { opacity: 0.5; cursor: default; }
-.button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+.button:disabled:hover { filter: none; }
+
+/* Every control shows where the keyboard is. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field label { font-size: 13px; font-weight: 600; }
-.field input, .field select {
-  height: 46px; padding: 0 14px; border-radius: var(--radius);
-  border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+/* Text fields as the app's: filled, a hairline border, and 1.5px of accent
+   on the one being typed in. */
+.field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) {
+  height: 44px; padding: 0 14px; border-radius: var(--radius);
+  border: 1px solid var(--border); background: var(--field); color: var(--text);
+  font-size: 15px; font-weight: 400;
 }
+.field textarea { height: auto; padding: 10px 14px; resize: vertical; font: inherit; font-size: 15px; font-weight: 400; }
+.field :is(input, select, textarea):hover:not(:focus, :disabled) { border-color: var(--border-strong); }
+.field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea):focus {
+  outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent);
+}
+.field :is(input, select, textarea):disabled { opacity: 0.6; }
+/* A search box (an icon and a field in one frame) lights up the same way. */
+:root .search:focus-within { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
+:root .search { background: var(--field); border-color: var(--border); }
 .field .hint { font-size: 13px; color: var(--text-3); }
 
 .error { color: var(--danger); font-size: 14px; }
@@ -146,3 +194,39 @@ input.toggle:checked { background: var(--accent); }
 input.toggle:checked::before { transform: translateX(18px); }
 input.toggle:disabled { opacity: 0.4; cursor: default; }
 input.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Tags on a computer or host: small and square-ish, as the app's. Filter
+   chips (pick one to narrow a list) are a little larger. */
+.tag-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 500;
+  line-height: 1.5; background: var(--high); color: var(--text-2); white-space: nowrap; }
+.tag-pill.accent { background: var(--accent-muted); color: var(--accent); }
+.tag-pill.warn { background: color-mix(in srgb, var(--asleep) 14%, transparent); color: var(--asleep); }
+
+/* A spinner, as the app's CircularProgressIndicator: an accent arc. Still,
+   for less motion. */
+.spinner { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%;
+  border: 2.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent);
+  animation: spin 0.8s linear infinite; }
+.spinner.small { width: 16px; height: 16px; border-width: 2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; border-color: var(--accent); border-left-color: transparent; }
+}
+
+/* Touch: nothing to tap is smaller than a fingertip. */
+@media (pointer: coarse) {
+  .button { min-height: var(--min-tap); }
+  :is(button, a):has(> svg:only-child):not(.button) { min-width: var(--min-tap); min-height: var(--min-tap);
+    justify-content: center; align-items: center; }
+  input[type='checkbox']:not(.toggle), input[type='radio'] { min-width: 20px; min-height: 20px; }
+}
+
+/* On a phone, a note sits above the tab bar when there is one. */
+@media (max-width: 760px) {
+  .shell:has(.items a + a) ~ .toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+/* On a wide screen, beside the sidebar rather than over it. */
+@media (min-width: 761px) {
+  .shell ~ .toasts { left: calc(248px + 16px); }
+  .shell:has(nav.slim) ~ .toasts { left: calc(76px + 16px); }
+}

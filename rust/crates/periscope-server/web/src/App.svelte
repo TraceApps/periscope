@@ -8,6 +8,8 @@
   import Join from './pages/Join.svelte';
   import Invite from './pages/Invite.svelte';
   import Help from './pages/Help.svelte';
+  import Toast from './lib/Toast.svelte';
+  import Spinner from './lib/Spinner.svelte';
 
   // An install link's page needs no sign-in.
   const joining = location.pathname.match(/^\/join\/([^/]+)\/?$/)?.[1];
@@ -61,5 +63,16 @@
 {:else if state === 'in'}
   <Shell {user} onSignedOut={() => { user = null; state = 'login'; }} onRenamed={(name) => (user = { ...user, name })} />
 {:else if state === 'down'}
-  <p class="muted" style="padding: 40px; text-align: center">The server isn't answering. Try again in a moment.</p>
+  <div class="down">
+    <p class="muted">The server isn't answering. Try again in a moment.</p>
+    <button class="button" type="button" onclick={() => { state = 'loading'; load(); }}>Try Again</button>
+  </div>
+{:else if state === 'loading'}
+  <Spinner center />
 {/if}
+
+<Toast />
+
+<style>
+  .down { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 40px 16px; text-align: center; }
+</style>

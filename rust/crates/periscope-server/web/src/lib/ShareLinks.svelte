@@ -4,6 +4,8 @@
   import { api } from './api.js';
   import { until } from './time.js';
   import Copy from './Copy.svelte';
+  import Icon from './Icon.svelte';
+  import { toast } from './toast.svelte.js';
 
   let { id, name } = $props();
   let links = $state([]);
@@ -44,6 +46,7 @@
     try {
       await api('DELETE', `/share-links/${token}`);
       if (made?.token === token) made = null;
+      toast('The link is off.');
       await load();
     } catch (e) {
       error = e.message;
@@ -77,7 +80,7 @@
       <input type="checkbox" class="toggle" bind:checked={ask}>
       <span><b>Ask at the Computer First</b><span class="muted small">Someone there allows each viewer. Turn it off for a computer nobody sits at.</span></span>
     </label>
-    <div><button class="button primary small" disabled={busy}>Make a Link</button></div>
+    <div><button class="button primary small" disabled={busy}><Icon name="link" size={16} />Make a Link</button></div>
   </form>
   {#if made}
     <Copy label="New Link" value={made.url} />
@@ -87,7 +90,7 @@
       {#each links as l (l.token)}
         <li>
           <span><span class="mono">…{l.token.slice(-6)}</span><span class="muted small"> {until(l.expires)}{l.uses_left != null ? `, ${l.uses_left} left` : ''}{l.ask ? '' : ', no asking'} · by {l.by}</span></span>
-          <button class="button small" type="button" onclick={() => revoke(l.token)}>Turn Off</button>
+          <button class="button small" type="button" onclick={() => revoke(l.token)}><Icon name="link-off" size={16} />Turn Off</button>
         </li>
       {/each}
     </ul>
@@ -96,13 +99,11 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); }
   form { display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field select, .field input { height: 42px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
   .switch .toggle { margin-top: 3px; flex: none; }
   .switch > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }

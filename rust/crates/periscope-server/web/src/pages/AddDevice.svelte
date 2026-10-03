@@ -124,7 +124,7 @@
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <footer>
-        <button class="button" type="button" onclick={() => dialog.close()}>Cancel</button>
+        <button class="button text" type="button" onclick={() => dialog.close()}>Cancel</button>
         {#if where === 'many'}
           <button class="button primary" type="button" onclick={toDeploy}>Open Deploy</button>
         {:else}

@@ -5,6 +5,9 @@
   import { api } from './api.js';
   import Segmented from './Segmented.svelte';
   import PasswordInput from './PasswordInput.svelte';
+  import Spinner from './Spinner.svelte';
+  import LoadError from './LoadError.svelte';
+  import { toast } from './toast.svelte.js';
 
   let loaded = $state(false);
   let locked = $state(false);
@@ -20,10 +23,9 @@
   let email = $state(false);
   let emailPossible = $state(false);
   let grace = $state(5);
-  let saved = $state('');
   let error = $state('');
+  let loadError = $state('');
   let busy = $state(false);
-  let testResult = $state('');
 
   async function load() {
     try {
@@ -42,8 +44,10 @@
       webhook = '';
       changing = false;
       loaded = true;
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      if (loaded) error = e.message;
+      else loadError = e.message;
     }
   }
   $effect(() => {
@@ -54,13 +58,12 @@
     e?.preventDefault();
     busy = true;
     error = '';
-    saved = '';
     try {
       const body = { format, topic, email, grace_minutes: Number(grace) || 5 };
       if (changingToken) body.token = token;
       if (changing) body.webhook = webhook;
       await api('PUT', '/alerts', body);
-      saved = 'Saved.';
+      toast('Saved.');
       await load();
     } catch (err) {
       error = err.message;
@@ -71,7 +74,6 @@
   async function test() {
     busy = true;
     error = '';
-    testResult = '';
     try {
       // What's typed is saved first, so the test is of what's shown.
       if (!locked) await save();
@@ -79,7 +81,7 @@
       const bits = [];
       if (r.results.webhook) bits.push(r.results.webhook === 'ok' ? 'Webhook: sent.' : `Webhook: ${r.results.webhook}`);
       if (r.results.email) bits.push('Email: sent to the admins.');
-      testResult = bits.join(' ');
+      toast(bits.join(' ') || 'Sent.', { error: !!r.results.webhook && r.results.webhook !== 'ok', ms: 6000 });
     } catch (err) {
       error = err.message;
     }
@@ -135,32 +137,31 @@
       {/if}
       <label class="row">
         <input type="checkbox" class="toggle" bind:checked={email} disabled={locked || !emailPossible}>
-        <span><b>Email the admins</b><span class="hint">{emailPossible ? 'Each admin with an address under Account.' : 'Set up Email above first.'}</span></span>
+        <span><b>Email the Admins</b><span class="hint">{emailPossible ? 'Each admin with an address under Account.' : 'Set up Email above first.'}</span></span>
       </label>
       <div class="field narrow">
         <label for="alert-grace">Wait Before Alerting (Minutes)</label>
         <input id="alert-grace" type="number" min="1" max="1440" bind:value={grace} disabled={locked}>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      {#if testResult}<p class="ok" role="status">{testResult}</p>{/if}
       <div class="end">
-        {#if saved}<span class="saved" role="status">{saved}</span>{/if}
         <button class="button" type="button" disabled={busy || (!webhookSet && !webhook.trim() && !email)} onclick={test}>Send Test</button>
         {#if !locked}<button class="button primary" disabled={busy}>Save</button>{/if}
       </div>
     </form>
+  {:else if loadError}
+    <LoadError error={loadError} onRetry={load} />
+  {:else}
+    <Spinner />
   {/if}
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  .card { display: flex; flex-direction: column; gap: 16px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg);
     background: var(--surface); }
   form { display: flex; flex-direction: column; gap: 16px; }
   .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; min-width: 0; }
   .field.narrow { max-width: 260px; }
-  .field input { height: 46px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
-  .field input:disabled { opacity: 0.6; }
   .held { display: flex; gap: 8px; }
   .held input { flex: 1; min-width: 0; }
   .row { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; font-size: 14px; }
@@ -168,6 +169,5 @@
   .hint { display: block; font-size: 13px; font-weight: 400; color: var(--text-3); }
   .lock { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--raised); color: var(--text-2); font-size: 14px; }
   .end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .saved, .ok { margin: 0; color: var(--online); font-size: 14px; }
-  .button.small { height: 46px; padding: 0 16px; font-size: 14px; }
+  .button.small { height: 44px; padding: 0 16px; font-size: 14px; }
 </style>

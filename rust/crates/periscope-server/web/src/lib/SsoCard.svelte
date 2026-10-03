@@ -100,5 +100,5 @@
   .hint { display: block; font-size: 13px; color: var(--text-3); }
   .end { display: flex; justify-content: flex-end; }
   .none { margin: 0; }
-  .env { flex-shrink: 0; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--raised); color: var(--text-2); }
+  .env { flex-shrink: 0; font-size: 11.5px; font-weight: 500; padding: 1px 7px; border-radius: 6px; background: var(--high); color: var(--text-2); }
 </style>

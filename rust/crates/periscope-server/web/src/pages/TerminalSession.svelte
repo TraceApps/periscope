@@ -13,6 +13,8 @@
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
   import { chose, syncPrefs } from '../lib/appearance.svelte.js';
 
@@ -188,14 +190,20 @@
   function sendSize() {
     if (socket?.readyState === 1 && term) socket.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
   }
-  const say = (m) => { note = m; setTimeout(() => { if (note === m) note = ''; }, 2500); };
+  // A short note: the page's toast, or beside the tools in full screen,
+  // where the toast (outside the terminal) can't be seen.
+  const say = (m, error = false) => {
+    if (!document.fullscreenElement) return toast(m, { error });
+    note = m;
+    setTimeout(() => { if (note === m) note = ''; }, 2500);
+  };
   async function copy() {
     const t = term?.getSelection();
     if (!t) return say('Select some text first.');
-    try { await navigator.clipboard.writeText(t); say('Copied.'); } catch { say("The browser wouldn't copy. Use Ctrl+Shift+C."); }
+    try { await navigator.clipboard.writeText(t); say('Copied.'); } catch { say("The browser wouldn't copy. Use Ctrl+Shift+C.", true); }
   }
   async function paste() {
-    try { term?.paste(await navigator.clipboard.readText()); } catch { say("The browser wouldn't paste. Use Ctrl+Shift+V."); }
+    try { term?.paste(await navigator.clipboard.readText()); } catch { say("The browser wouldn't paste. Use Ctrl+Shift+V.", true); }
     term?.focus();
   }
   const find = (back = false) => {
@@ -305,7 +313,7 @@
     <div><button class="button primary">Connect</button></div>
   </form>
 {:else if stage === 'connecting'}
-  <p class="muted">Connecting…</p>
+  <Spinner label="Connecting…" />
 {:else if stage === 'ended'}
   <p>The session ended.</p>
   <div class="row"><button class="button primary" type="button" onclick={() => { close(); if (creds) { ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...creds }); connect(null); } else stage = 'form'; }}>Reconnect</button></div>
@@ -365,8 +373,8 @@
         {/if}
         {#if powerNote}<p class="error" role="alert">{powerNote}</p>{/if}
         <div class="row">
-          <button class="button" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>Back</button>
-          <button class="button primary" type="button" onclick={() => runPower(close)} disabled={powerBusy || (powerNeeds && !powerPassword)}>{powerBusy ? 'Working…' : powerAsk.verb}</button>
+          <button class="button text" type="button" onclick={() => { powerAsk = null; powerNeeds = false; powerNote = ''; }} disabled={powerBusy}>Back</button>
+          <button class="button {powerAsk.a === 'sleep' ? 'primary' : 'danger'}" type="button" onclick={() => runPower(close)} disabled={powerBusy || (powerNeeds && !powerPassword)}>{powerBusy ? 'Working…' : powerAsk.verb}</button>
         </div>
       {:else}
         <p class="muted">Over this session's connection, as {username}. The machine needs to be set up to allow it (an administrator, or passwordless sudo, or the password asked for next).</p>
@@ -386,9 +394,7 @@
   .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
   .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field input, .field textarea { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; font-family: inherit; }
-  .field textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
-  .field input { height: 44px; padding-block: 0; }
+  .field textarea { font-family: var(--mono); font-size: 12.5px; }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
   .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }

@@ -7,10 +7,14 @@
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
+  import Empty from '../lib/Empty.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let data = $state(null);
   let error = $state('');
-  let notice = $state('');
+  let loadError = $state('');
   let busy = $state(false);
 
   // A new deploy key being made, and the one just made.
@@ -26,9 +30,9 @@
   async function load() {
     try {
       data = await api('GET', '/deploy');
-      error = '';
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      loadError = e.message;
     }
   }
 
@@ -52,12 +56,12 @@
 
   async function update(ids) {
     busy = true;
-    notice = '';
+    error = '';
     try {
       const r = await api('POST', '/deploy/update', ids ? { devices: ids } : {});
-      notice = r.sent
+      toast(r.sent
         ? `Told ${r.sent} ${r.sent === 1 ? 'computer' : 'computers'} to update. Each does once nobody's connected to it.`
-        : 'Nothing to update: those computers are offline or up to date.';
+        : 'Nothing to update: those computers are offline or up to date.', { ms: 6000 });
       await load();
     } catch (e) {
       error = e.message;
@@ -87,6 +91,7 @@
     busy = true;
     try {
       await api('DELETE', `/deploy/keys/${k.token}`);
+      toast(`The deploy key “${k.name}” is off.`);
       await load();
     } catch (e) {
       error = e.message;
@@ -127,7 +132,7 @@
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
-{#if notice}<p class="notice" role="status">{notice}</p>{/if}
+{#if loadError}<LoadError error={loadError} onRetry={load} />{:else if !data}<Spinner />{/if}
 
 {#if data}
   <section aria-labelledby="agents">
@@ -139,7 +144,7 @@
         </p>
       </div>
       <button class="button primary" type="button" disabled={busy || !behind.length} onclick={() => update(null)}>
-        Update All{behind.length ? ` (${behind.length})` : ''}
+        <Icon name="deploy" size={18} />Update All{behind.length ? ` (${behind.length})` : ''}
       </button>
     </div>
 
@@ -212,7 +217,9 @@
         {/each}
       </div>
     {:else}
-      <p class="muted none">No deploy keys yet.</p>
+      <Empty compact icon="key" title="No Deploy Keys Yet">
+        Make one to add many computers with a single install command.
+      </Empty>
     {/if}
     {#if revokedCount}
       <button class="link" type="button" onclick={() => (showRevoked = !showRevoked)}>
@@ -270,7 +277,7 @@
       {#if made}
         <button class="button primary" type="button" onclick={close}>Done</button>
       {:else}
-        <button class="button" type="button" onclick={close}>Cancel</button>
+        <button class="button text" type="button" onclick={close}>Cancel</button>
         <button class="button primary" type="button" disabled={busy || !keyName.trim()} onclick={makeKey}>Make Deploy Key</button>
       {/if}
     {/snippet}
@@ -282,14 +289,13 @@
   section { margin-bottom: 40px; }
   .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
   .section-head h2 { margin-bottom: 4px; }
-  .notice { margin-bottom: 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-muted); color: var(--accent); font-size: 14px; }
   .error { margin-bottom: 16px; }
   .builds { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .build { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
     background: var(--surface); min-width: 260px; }
   .arch { font-weight: 600; font-family: var(--mono); font-size: 14px; }
   code { font-family: var(--mono); font-size: 12.5px; }
-  .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 2fr 1.5fr 120px; align-items: center; gap: 16px; min-height: 64px; padding: 0 20px;
     border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
@@ -304,11 +310,10 @@
   .actions { display: flex; justify-content: flex-end; }
   .button.small { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
   .keys { display: flex; flex-direction: column; gap: 12px; }
-  .key { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--border);
+  .key { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: var(--radius-lg); border: 1px solid var(--border);
     background: var(--surface); }
   .key.revoked { opacity: 0.6; }
   .key-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-  .none { padding: 8px 0; }
   .link { margin-top: 12px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; cursor: pointer; }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }

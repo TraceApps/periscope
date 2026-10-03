@@ -1,6 +1,7 @@
 <!-- An invite link (someone new makes their account) or a reset link (a
      new password), opened by whoever it was sent to: no sign-in. -->
 <script>
+  import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
   import PasswordInput from '../lib/PasswordInput.svelte';
@@ -50,7 +51,7 @@
 {#if problem}
   <AuthCard title="This Link Doesn't Work" lead={problem} />
 {:else if !info}
-  <p class="muted" style="padding: 40px; text-align: center">Loading…</p>
+  <Spinner center />
 {:else if info.used}
   <AuthCard title="Already Used" lead="Each link works once. Ask {info.by} for a new one if you still need it.">
     <a class="button" href="/">Go to Sign In</a>

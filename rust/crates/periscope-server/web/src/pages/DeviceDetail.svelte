@@ -14,10 +14,15 @@
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import Segmented from '../lib/Segmented.svelte';
+  import StatusDot from '../lib/StatusDot.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let { id, user, onBack } = $props();
   let d = $state(null);
   let error = $state('');
+  let loadError = $state('');
   let sharing = $state(false);
   let removing = $state(false);
   let updating = $state(false);
@@ -30,9 +35,9 @@
       // What's being typed stays as it is.
       if (d && notesDirty) next.notes = d.notes;
       d = next;
-      error = '';
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      loadError = e.message;
     }
   }
 
@@ -67,7 +72,11 @@
       await api('PATCH', `/devices/${id}`, { [field]: value });
       d[field] = value;
       editing = null;
-      if (field === 'notes') notesDirty = false;
+      error = '';
+      if (field === 'notes') {
+        notesDirty = false;
+        toast('Notes saved.');
+      }
       load();
     } catch (e) {
       error = e.message;
@@ -89,19 +98,17 @@
   // Detailed logging, for an hour, and the agent's log.
   let diagnosing = $state(false);
   let waking = $state(false);
-  let wakeMsg = $state('');
   const canWake = $derived(!d?.online && d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
 
   async function wake() {
     waking = true;
-    wakeMsg = '';
     try {
       const r = await api('POST', `/devices/${id}/wake`);
-      wakeMsg = r.relayed
+      toast(r.relayed
         ? 'Wake sent over its network. It should come on shortly.'
-        : 'Wake sent from the server. It should come on shortly if it is on the server\'s network.';
+        : 'Wake sent from the server. It should come on shortly if it is on the server\'s network.');
     } catch (e) {
-      wakeMsg = e.message;
+      toast(e.message, { error: true });
     } finally {
       waking = false;
     }
@@ -114,14 +121,13 @@
       d.diagnostics_until = r.until;
       load();
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
     }
     diagnosing = false;
   }
   let fetchingLogs = $state(false);
   async function getLogs() {
     fetchingLogs = true;
-    error = '';
     try {
       const res = await fetch(`/api/devices/${id}/logs`, { credentials: 'same-origin' });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `${d.name} didn't send its log.`);
@@ -133,7 +139,7 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       load();
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
     }
     fetchingLogs = false;
   }
@@ -154,7 +160,7 @@
     try {
       await api('POST', '/deploy/update', { devices: [d.id] });
     } catch (e) {
-      error = e.message;
+      toast(e.message, { error: true });
       updating = false;
     }
   }
@@ -204,17 +210,18 @@
 
 <a class="back" href="/devices" onclick={(e) => { e.preventDefault(); onBack(); }}><Icon name="back" size={18} />Computers</a>
 
+{#if loadError}<LoadError error={loadError} onRetry={load} />{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if d}
   <div class="head">
-    <OsBadge id={d.about?.id} size={56} />
+    <OsBadge id={d.about?.id} kernel={d.about?.kernel} name={[d.about?.name, d.about?.version].filter(Boolean).join(' ')} size={56} />
     <div class="title">
       {#if editing === 'name'}
         <form class="inline" onsubmit={(e) => { e.preventDefault(); save('name', draft.trim()); }}>
           <input aria-label="Name" bind:value={draft} maxlength="64" required>
+          <button class="button small text" type="button" onclick={() => (editing = null)}>Cancel</button>
           <button class="button primary small" disabled={saving || !draft.trim()}>Save</button>
-          <button class="button small" type="button" onclick={() => (editing = null)}>Cancel</button>
         </form>
       {:else}
         <h1>
@@ -226,13 +233,15 @@
       {/if}
       <div class="status">
         {#if d.online && d.viewer}
-          <span class="dot" style="background: var(--accent)"></span><span style="color: var(--accent)">In use by {d.viewer}</span>
+          <StatusDot status="online" announce={false} /><span class="online">In use by {d.viewer}</span>
         {:else if d.online}
-          <span class="dot" style="background: var(--online)"></span><span style="color: var(--online)">Online</span>
+          <StatusDot status="online" announce={false} /><span class="online">Online</span>
+        {:else if d.asleep || d.status === 'asleep'}
+          <StatusDot status="asleep" announce={false} /><span class="asleep">Asleep, <span class="muted">last seen {ago(d.last_seen, false).toLowerCase()}</span></span>
         {:else}
-          <span class="dot" style="background: var(--offline)"></span><span class="muted">Offline, last seen {ago(d.last_seen, false).toLowerCase()}</span>
+          <StatusDot status="offline" announce={false} /><span class="muted">Offline, last seen {ago(d.last_seen, false).toLowerCase()}</span>
         {/if}
-        {#if d.temporary}<span class="help-tag">Help Session</span>{/if}
+        {#if d.temporary}<span class="tag-pill accent">Help Session</span>{/if}
       </div>
     </div>
     <div class="head-actions">
@@ -240,7 +249,7 @@
         <button class="button" type="button" onclick={() => (sharing = true)}><Icon name="share" size={18} />Share</button>
       {/if}
       {#if d.manage}
-        <button class="button" type="button" onclick={() => (removing = true)}>
+        <button class="button danger-text" type="button" onclick={() => (removing = true)}>
           <Icon name={d.temporary ? 'close' : 'trash'} size={18} />{d.temporary ? 'End Session' : 'Remove'}
         </button>
       {/if}
@@ -248,12 +257,11 @@
         <a class="button primary" href="/connect/{d.id}" target="_blank" rel="noopener"><Icon name="devices" size={18} />Connect</a>
       {:else}
         {#if canWake}
-          <button class="button" type="button" disabled={waking} onclick={wake}><Icon name="power" size={18} />{waking ? 'Waking…' : 'Wake'}</button>
+          <button class="button" type="button" disabled={waking} onclick={wake}><Icon name="bolt" size={18} />{waking ? 'Waking…' : 'Wake'}</button>
         {/if}
         <button class="button primary" type="button" disabled><Icon name="devices" size={18} />Connect</button>
       {/if}
     </div>
-    {#if wakeMsg}<p class="wake-msg muted small">{wakeMsg}</p>{/if}
   </div>
 
   <div class="cards">
@@ -261,7 +269,7 @@
     {#if d.picture}
       <section class="card picture">
         <h2>Latest Picture</h2>
-        <span class="shot"><img src="/api/devices/{d.id}/picture?t={d.picture}" alt="The last picture of {d.name}'s screen" width="320" loading="lazy"><span class="os"><OsBadge id={d.about?.id} size={32} /></span></span>
+        <span class="shot"><img src="/api/devices/{d.id}/picture?t={d.picture}" alt="The last picture of {d.name}'s screen" width="320" loading="lazy"><span class="os"><OsBadge id={d.about?.id} kernel={d.about?.kernel} size={32} /></span></span>
         <span class="muted small">{ago(d.picture, false)}</span>
       </section>
     {/if}
@@ -363,8 +371,8 @@
             {#if editing === 'group'}
               <form class="inline" onsubmit={(e) => { e.preventDefault(); save('group', draft.trim()); }}>
                 <input aria-label="Group" bind:value={draft} maxlength="40" required>
+                <button class="button small text" type="button" onclick={() => (editing = null)}>Cancel</button>
                 <button class="button primary small" disabled={saving || !draft.trim()}>Save</button>
-                <button class="button small" type="button" onclick={() => (editing = null)}>Cancel</button>
               </form>
             {:else}
               {d.group}
@@ -374,7 +382,7 @@
           <dt>Tags</dt>
           <dd class="tags">
             {#each d.tags ?? [] as t (t)}
-              <span class="tag">{t}{#if d.manage}<button type="button" aria-label="Remove {t}" title="Remove Tag" onclick={() => dropTag(t)}><Icon name="close" size={12} /></button>{/if}</span>
+              <span class="tag-pill tag">{t}{#if d.manage}<button type="button" aria-label="Remove {t}" title="Remove Tag" onclick={() => dropTag(t)}><Icon name="close" size={12} /></button>{/if}</span>
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
@@ -415,7 +423,7 @@
             bind:value={d.notes} oninput={() => (notesDirty = true)}></textarea>
           {#if notesDirty}
             <div class="note-actions">
-              <button class="button small" type="button" onclick={() => { notesDirty = false; load(); }}>Cancel</button>
+              <button class="button small text" type="button" onclick={() => { notesDirty = false; load(); }}>Cancel</button>
               <button class="button primary small" type="button" disabled={saving} onclick={() => save('notes', d.notes)}>Save</button>
             </div>
           {/if}
@@ -471,8 +479,8 @@
       </section>
     {/if}
   </div>
-{:else if !error}
-  <p class="muted">Loading…</p>
+{:else if !loadError}
+  <Spinner />
 {/if}
 
 {#if sharing && d}
@@ -491,11 +499,11 @@
   .title { display: flex; flex-direction: column; gap: 6px; flex-grow: 1; min-width: 0; }
   h1 { display: flex; align-items: center; gap: 6px; margin: 0; overflow-wrap: anywhere; }
   .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .status .online { color: var(--online); }
+  .status .asleep { color: var(--asleep); }
   .head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-  .help-tag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-  .card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 20px 22px; min-width: 0; }
+  .card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: 20px 22px; min-width: 0; }
   .card.wide { grid-column: 1 / -1; }
   h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); margin: 0 0 14px; }
   dl { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: 14px; }
@@ -510,7 +518,7 @@
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }
   .shot { position: relative; display: block; max-width: 480px; }
-  .shot .os { position: absolute; right: 10px; bottom: 18px; display: inline-flex; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
+  .shot .os { position: absolute; right: 10px; bottom: 18px; display: inline-flex; }
   .picture img { display: block; width: 100%; max-width: 480px; height: auto; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; }
   .upd { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 6px; }
   /* In a column the 100% basis of the row layout would be a height. */
@@ -524,19 +532,21 @@
   .chip.on { color: var(--text); }
   .chip.on :global(svg) { color: var(--online); }
   .tags { gap: 6px; }
-  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; font-size: 13px;
-    background: var(--accent-muted); color: var(--accent); }
-  .tag:not(:has(button)) { padding-right: 10px; }
-  .tag button { display: inline-flex; padding: 3px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
-  .tag button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-  .tag-add input { height: 28px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
-    background: transparent; color: var(--text); font: inherit; font-size: 13px; }
-  .tag-add input:focus { border-style: solid; outline: 0; border-color: var(--accent); }
+  /* Tags as the app's: square-ish pills, with a way to take one off. */
+  .tag { font-size: 12.5px; padding: 2px 3px 2px 8px; }
+  .tag:not(:has(button)) { padding-right: 8px; }
+  .tag button { display: inline-flex; align-items: center; justify-content: center; padding: 3px; border: 0; border-radius: 4px;
+    background: transparent; color: inherit; cursor: pointer; }
+  .tag button:hover { background: var(--border-strong); color: var(--text); }
+  .tag-add input { height: 30px; width: 190px; max-width: 100%; padding: 0 10px; border-radius: var(--radius-sm); border: 1px dashed var(--border-strong);
+    background: var(--field); color: var(--text); font: inherit; font-size: 13px; }
+  .tag-add input:focus { border-style: solid; outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .inline input { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--canvas);
+  .inline input { height: 36px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field);
     color: var(--text); font: inherit; min-width: 0; }
-  textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-strong);
-    background: var(--canvas); color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
+  textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border);
+    background: var(--field); color: var(--text); font: inherit; font-size: 14px; resize: vertical; }
+  .inline input:focus, textarea:focus { outline: 2px solid transparent; border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
   .more { margin-top: 12px; }
   .note-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
   .notes { white-space: pre-wrap; margin: 0; font-size: 14px; }
@@ -547,7 +557,7 @@
   .history li.warn { color: var(--danger); }
   .history time { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
   .what { color: var(--text); }
-  .icon { display: inline-flex; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .button.small { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 

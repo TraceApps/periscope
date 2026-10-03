@@ -21,19 +21,19 @@ export function describe(e) {
     case 'connect_failed':
       return { icon: 'devices', warn: true, text: `${d.from ?? who} couldn't connect to ${pc}: ${d.reason}` };
     case 'session_start':
-      return { icon: 'activity', text: `${pc} in use by ${d.viewer}` };
+      return { icon: 'sessions', text: `${pc} in use by ${d.viewer}` };
     case 'session_end':
-      return { icon: 'activity', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
+      return { icon: 'sessions', text: `${d.viewer} stopped using ${pc}, after ${duration(d.seconds ?? 0)}` };
     case 'alert_sent':
-      return { icon: 'activity', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
+      return { icon: 'bell', warn: d.event === 'offline', text: d.event === 'offline' ? `An alert went out: ${pc} has been offline a while` : `An alert went out: ${pc} is back online` };
     case 'alert_settings_changed':
       return { icon: 'settings', text: `${who} changed the alert settings` };
     case 'alert_test_sent':
       return { icon: 'settings', text: `${who} sent a test alert` };
     case 'change_undone':
-      return { icon: 'activity', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
+      return { icon: 'undo', text: `${who} undid a change${d.kind === 'device_changed' ? ` to ${pc}` : ''}` };
     case 'session_ended':
-      return { icon: 'activity', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
+      return { icon: 'sessions', text: `${who} ended the session of ${d.viewer ?? 'someone'} on ${pc}` };
     case 'sign_in':
       return {
         icon: 'user',
@@ -116,15 +116,15 @@ export function describe(e) {
     case 'reset_link_emailed':
       return { icon: 'key', text: `${who} asked for a password reset link by email` };
     case 'wake_sent':
-      return { icon: 'power', text: `${who} woke ${pc}${wakeExtra(d)}` };
+      return { icon: 'bolt', text: `${who} woke ${pc}${wakeExtra(d)}` };
     case 'host_wake_sent':
-      return { icon: 'power', text: `${who} woke ${d.host}${wakeExtra(d)}` };
+      return { icon: 'bolt', text: `${who} woke ${d.host}${wakeExtra(d)}` };
     case 'host_power':
       return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
     case 'diagnostics_on':
-      return { icon: 'activity', text: `${who} turned on detailed logging on ${pc}, for an hour` };
+      return { icon: 'chart', text: `${who} turned on detailed logging on ${pc}, for an hour` };
     case 'diagnostics_off':
-      return { icon: 'activity', text: `${who} turned off detailed logging on ${pc}` };
+      return { icon: 'chart', text: `${who} turned off detailed logging on ${pc}` };
     case 'logs_fetched':
       return { icon: 'download', text: `${who} fetched the log of ${pc}` };
     case 'device_shared':
@@ -139,29 +139,29 @@ export function describe(e) {
     case 'password_policy':
       return { icon: 'key', text: `${who} set the password policy to ${d.policy === 'strong' ? 'Strong' : 'Standard'}` };
     case 'remote_desktop_opened':
-      return { icon: 'sessions', text: `${who} opened the remote desktop ${d.host}` };
+      return { icon: 'desktop', text: `${who} opened the remote desktop ${d.host}` };
     case 'terminal_opened':
-      return { icon: 'activity', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
+      return { icon: 'terminal', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
     case 'web_terminal_on':
-      return { icon: 'settings', text: `${who} turned on the web terminal` };
+      return { icon: 'terminal', text: `${who} turned on the web terminal` };
     case 'web_terminal_off':
-      return { icon: 'settings', text: `${who} turned off the web terminal` };
+      return { icon: 'terminal', text: `${who} turned off the web terminal` };
     case 'file_downloaded':
-      return { icon: 'deploy', text: `${who} downloaded ${d.path} from ${pc}` };
+      return { icon: 'download', text: `${who} downloaded ${d.path} from ${pc}` };
     case 'file_uploaded':
-      return { icon: 'deploy', text: `${who} sent a file to ${d.path} on ${pc}` };
+      return { icon: 'upload-file', text: `${who} sent a file to ${d.path} on ${pc}` };
     case 'folder_made':
-      return { icon: 'deploy', text: `${who} made the folder ${d.path} on ${pc}` };
+      return { icon: 'folder-plus', text: `${who} made the folder ${d.path} on ${pc}` };
     case 'file_renamed':
-      return { icon: 'deploy', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
+      return { icon: 'edit', text: `${who} renamed ${d.from} to ${d.to} on ${pc}` };
     case 'file_deleted':
-      return { icon: 'deploy', text: `${who} deleted ${d.path} on ${pc}`, warn: true };
+      return { icon: 'trash', text: `${who} deleted ${d.path} on ${pc}`, warn: true };
     case 'share_link_made':
-      return { icon: 'share', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
+      return { icon: 'link', text: `${who} made a link to watch ${pc} (${d.minutes} min${d.uses ? `, ${d.uses} opens` : ''}${d.ask ? '' : ', no asking'})` };
     case 'share_link_revoked':
-      return { icon: 'share', text: `${who} turned off a link to ${pc}` };
+      return { icon: 'link-off', text: `${who} turned off a link to ${pc}` };
     case 'sync_deleted':
-      return { icon: 'settings', text: `${who} deleted their synced connections` };
+      return { icon: 'cloud-off', text: `${who} deleted their synced connections` };
     case 'pictures_on':
       return { icon: 'settings', text: `${who} turned on computer pictures` };
     case 'pictures_off':
@@ -200,7 +200,7 @@ export function describe(e) {
     case 'renamed':
       return { icon: 'user', text: `${who} is ${d.to} now` };
     default:
-      return { icon: 'activity', text: `${who}: ${e.kind}` };
+      return { icon: 'chart', text: `${who}: ${e.kind}` };
   }
 }
 

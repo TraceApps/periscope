@@ -1,4 +1,4 @@
-// Which logo and brand colour a system gets, by its os-release ID: the
+// Which logo and brand color a system gets, by its os-release ID: the
 // same as the app's (lib/features/hosts/ui/os_badge.dart), from Simple Icons.
 const LOGOS = {
   'arch': ['archlinux', '#1793d1'],
@@ -61,10 +61,16 @@ const LOGOS = {
   'xiaomi': ['xiaomi', '#ff6900'],
 };
 
-/** The logo file and colour for [id] ("arch", "ubuntu", "windows", ...). */
-export function osLogo(id) {
-  if (id === 'windows') return { file: null, color: '#0a64c9' };
-  const [file, color] = LOGOS[id] ?? LOGOS.linux;
-  // Near-black brands sit on the page's own dark: drawn on a lighter tile.
-  return { file, color: color === '#1a1a1a' ? '#1c2430' : color };
+/** What a badge shows for [id] ("arch", "ubuntu", "windows", ...), as the
+ *  app's OsBadge: a Simple Icons file in its brand color, Material's window
+ *  for Windows (Simple Icons has no Microsoft logos), a router for DD-WRT,
+ *  and for anything else Linux's penguin if the kernel says Linux, or a
+ *  plain computer. { file, glyph, color } with one of file or glyph. */
+export function osLogo(id, kernel) {
+  if (id === 'windows') return { glyph: 'window', color: '#0078d4' };
+  if (id === 'ddwrt') return { glyph: 'router', color: '#1a1a1a' };
+  const known = LOGOS[id];
+  if (known) return { file: known[0], color: known[1] };
+  if ((kernel ?? '').startsWith('Linux')) return { file: 'linux', color: '#1a1a1a' };
+  return { glyph: 'computer', color: 'rgb(0 0 0 / 0.87)' };
 }

@@ -1,0 +1,40 @@
+<!-- The note from toast(): bottom left on a wide screen, across the bottom
+     on a phone (over its tab bar), as the app's floating snackbar. Mounted
+     once, by App. -->
+<script>
+  import Icon from './Icon.svelte';
+  import { toasts, dismiss, hold } from './toast.svelte.js';
+</script>
+
+<div class="toasts" aria-live="polite" aria-atomic="true">
+  {#if toasts.current}
+    {#key toasts.current.id}
+      <div class="toast" class:error={toasts.current.error} role={toasts.current.error ? 'alert' : 'status'}
+        onmouseenter={() => hold(true)} onmouseleave={() => hold(false)} onfocusin={() => hold(true)} onfocusout={() => hold(false)}>
+        {#if toasts.current.error}<span class="mark"><Icon name="warning" size={18} /></span>{/if}
+        <span class="message">{toasts.current.message}</span>
+        <button type="button" class="close" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="close" size={16} /></button>
+      </div>
+    {/key}
+  {/if}
+</div>
+
+<style>
+  .toasts { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: min(440px, calc(100vw - 32px)); pointer-events: none; }
+  .toast { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; min-height: 48px; border-radius: var(--radius-lg);
+    background: var(--high); border: 1px solid var(--border-strong); color: var(--text); font-size: 13.5px; font-weight: 500; line-height: 1.4;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.28); pointer-events: auto; animation: rise 220ms var(--ease); }
+  .toast.error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
+  .mark { display: inline-flex; color: var(--danger); }
+  .message { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+  .close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 0;
+    border-radius: var(--radius-sm); background: transparent; color: var(--text-2); cursor: pointer; }
+  .close:hover { background: var(--raised); color: var(--text); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+  /* A phone: across the bottom, inside the gutters. */
+  @media (max-width: 760px) {
+    .toasts { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: none; }
+  }
+</style>

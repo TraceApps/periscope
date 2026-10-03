@@ -75,12 +75,12 @@
   {/snippet}
   {#snippet footer(close)}
     {#if ready}
-      <button class="button" type="button" onclick={close}>Later</button>
+      <button class="button text" type="button" onclick={close}>Later</button>
       <a class="button primary" href="/connect/{ready.id}" target="_blank" rel="noopener" onclick={close}>Connect</a>
     {:else if link}
       <button class="button" type="button" onclick={close}>Close</button>
     {:else}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button primary" type="button" disabled={busy} onclick={make}><Icon name="link" size={18} />Get a Code</button>
     {/if}
   {/snippet}

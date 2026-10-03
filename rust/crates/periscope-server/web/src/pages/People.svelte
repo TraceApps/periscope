@@ -6,10 +6,14 @@
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
+  import Spinner from '../lib/Spinner.svelte';
+  import LoadError from '../lib/LoadError.svelte';
+  import { toast } from '../lib/toast.svelte.js';
 
   let people = $state(null);
   let invites = $state([]);
   let error = $state('');
+  let loadError = $state('');
   // What a dialog is up for: 'invite', or a person being reset or removed.
   let inviting = $state(false);
   let role = $state('member');
@@ -29,9 +33,9 @@
       const r = await api('GET', '/people');
       people = r.people;
       invites = r.invites;
-      error = '';
+      loadError = '';
     } catch (e) {
-      error = e.message;
+      loadError = e.message;
     }
   }
 
@@ -70,6 +74,7 @@
 
   const cancelInvite = (token) => act(async () => {
     await api('DELETE', `/invites/${token}`);
+    toast('Invite canceled.');
     await load();
   });
 
@@ -90,12 +95,14 @@
 
   const turnOffTwoStep = (p, close) => act(async () => {
     await api('DELETE', `/people/${p.id}/two-step`);
+    toast(`Two-step verification is off for ${p.name}.`);
     close();
     await load();
   });
 
   const remove = (p, close) => act(async () => {
     await api('DELETE', `/people/${p.id}`);
+    toast(`${p.name} removed.`);
     close();
     await load();
   });
@@ -107,11 +114,12 @@
     <p class="muted">{summary}</p>
   </div>
   <button class="button primary" type="button" onclick={() => { inviting = true; made = null; role = 'member'; }}>
-    <Icon name="plus" size={18} />Invite Person
+    <Icon name="invite" size={18} />Invite Person
   </button>
 </div>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if loadError}<LoadError error={loadError} onRetry={load} />{:else if !people}<Spinner />{/if}
 
 {#if invites.length}
   <section class="invites" aria-labelledby="waiting">
@@ -141,7 +149,7 @@
         <div class="person" role="cell">
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <div class="stack">
-            <span class="name">{p.name}{#if p.you}<span class="you">You</span>{/if}{#if p.two_step}<span class="you" title="Two-Step Verification Is On">Two-step on</span>{/if}</span>
+            <span class="name">{p.name}{#if p.you}<span class="tag-pill accent">You</span>{/if}{#if p.two_step}<span class="tag-pill" title="Two-Step Verification Is On"><Icon name="key" size={12} />Two-Step On</span>{/if}</span>
             <span class="sub">{p.username}</span>
           </div>
         </div>
@@ -205,9 +213,9 @@
       {#if made}
         <button class="button primary" type="button" onclick={close}>Done</button>
       {:else}
-        <button class="button" type="button" onclick={close}>Cancel</button>
+        <button class="button text" type="button" onclick={close}>Cancel</button>
         <button class="button primary" type="button" disabled={busy} onclick={makeInvite}>
-          <Icon name="plus" size={18} />Make Invite Link</button>
+          <Icon name="link" size={18} />Make Invite Link</button>
       {/if}
     {/snippet}
   </Modal>
@@ -238,7 +246,7 @@
       </p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button danger" type="button" disabled={busy} onclick={() => turnOffTwoStep(unlocking, close)}>Turn Off</button>
     {/snippet}
   </Modal>
@@ -255,7 +263,7 @@
       </p>
     {/snippet}
     {#snippet footer(close)}
-      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button text" type="button" onclick={close}>Cancel</button>
       <button class="button danger" type="button" disabled={busy} onclick={() => remove(removing, close)}>Remove</button>
     {/snippet}
   </Modal>
@@ -266,11 +274,11 @@
   .title { display: flex; flex-direction: column; gap: 6px; }
   .error { margin-bottom: 16px; }
   .invites { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; padding: 16px 20px;
-    border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   .invites h2 { font-size: 15px; }
   .invite { display: grid; grid-template-columns: 220px 1fr auto; gap: 16px; align-items: end; }
   .inline-copy :global(label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .table { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .table { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
   .row { display: grid; grid-template-columns: 2.4fr 1.2fr 1fr 1fr 150px; align-items: center; gap: 16px;
     min-height: 72px; padding: 0 20px; border-bottom: 1px solid var(--border); font-size: 14px; }
   .row:last-child { border-bottom: 0; }
@@ -279,19 +287,17 @@
   .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--high); display: flex; align-items: center;
     justify-content: center; font-weight: 600; color: var(--accent); flex-shrink: 0; }
   .stack { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .you { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); }
+  .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }
   .sub { font-size: 13px; color: var(--text-2); }
   .only { display: block; margin-top: 4px; font-size: 12px; color: var(--text-3); }
   select:disabled { opacity: 0.7; cursor: not-allowed; }
-  select { height: 38px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--raised); }
+  select { height: 38px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--field); }
   .actions { display: flex; justify-content: flex-end; gap: 4px; }
-  .icon { display: inline-flex; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); cursor: pointer; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; padding: 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-3); cursor: pointer; }
   .icon:hover { background: var(--high); color: var(--text); }
   .icon.danger:hover { color: var(--danger); }
   .icon:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .button.small { height: 38px; padding: 0 14px; font-size: 14px; border-radius: 9px; }
-  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   fieldset { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
   legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; }
   .choice { position: relative; display: flex; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border-strong);
