@@ -276,7 +276,7 @@ pub(crate) fn valid_options(v: &Value) -> bool {
         // its user name; the password is typed each time), with sound, with a
         // session folder, and whether it starts view only.
         "gateway" | "gateway_user" => val.as_str().is_some_and(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)),
-        "sound" | "drive" | "view_only" | "favorite" => val.is_boolean(),
+        "sound" | "drive" | "view_only" | "favorite" | "microphone" => val.is_boolean(),
         // Wake-on-LAN: the machine's MAC address ("" for none).
         "mac" => val.as_str().is_some_and(|m| m.is_empty() || crate::devices::parse_mac(m).is_ok()),
         // The person's own description, and tags (both private to them).
@@ -300,9 +300,9 @@ const APP_OPTIONS_V1: [&str; 7] = ["quality", "layout", "size", "wallpaper", "an
 /// The options the app has settings for (a newer app's: also how it connects
 /// and what it knows of the machine); the web's own (text size) stay when the
 /// app writes the rest.
-const APP_OPTIONS: [&str; 17] = [
+const APP_OPTIONS: [&str; 18] = [
     "quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing",
-    "gateway", "gateway_user", "sound", "drive", "view_only", "mac", "favorite", "notes", "tags", "os",
+    "gateway", "gateway_user", "sound", "drive", "view_only", "mac", "favorite", "notes", "tags", "os", "microphone",
 ];
 
 /// Options a person keeps for themselves: not shown to the people a host is
@@ -692,6 +692,11 @@ pub struct Mirrored {
     /// merge again, so a web edit in between is never overwritten.
     #[serde(default, skip_serializing)]
     expected: Option<i64>,
+    /// The fingerprint of the key or certificate trusted for this host (not a
+    /// secret): the server's if it has one, an app's, kept only where the
+    /// server has none, so a changed key is never quietly taken over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trust: Option<String>,
 }
 
 fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<Mirrored>> {
@@ -700,9 +705,9 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
         "UPDATE saved_hosts SET client_id = lower(hex(randomblob(16))) WHERE user_id = ?1 AND client_id IS NULL",
         params![user],
     )?;
-    db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options, updated FROM saved_hosts WHERE user_id = ?1 AND temp = 0 ORDER BY id")?
+    db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options, updated, host_key FROM saved_hosts WHERE user_id = ?1 AND temp = 0 ORDER BY id")?
         .query_map(params![user], |r| {
-            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 2, modified: r.get(9)?, expected: None })
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 2, modified: r.get(9)?, expected: None, trust: r.get(10)? })
         })?
         .collect()
 }
@@ -743,7 +748,17 @@ fn write_mirrored(tx: &rusqlite::Connection, user: i64, h: &Mirrored) -> rusqlit
             address = excluded.address, port = excluded.port, protocol = excluded.protocol",
         params![user, h.client_id, h.label.trim(), h.protocol, h.address.trim(), h.port, h.username.trim(), now(), h.group.trim(), auth_of(&h.auth), options_of(&merged), at],
     )?;
+    // A key trusted on the app's side comes across only where the server has
+    // none (the upsert above forgets one when the address changed).
+    if let Some(fp) = h.trust.as_deref().filter(|f| valid_fingerprint(f)) {
+        tx.execute("UPDATE saved_hosts SET host_key = ?3 WHERE user_id = ?1 AND client_id = ?2 AND host_key IS NULL", params![user, h.client_id, fp])?;
+    }
     Ok(true)
+}
+
+/// A key fingerprint as SSH (`SHA256:...`) or a certificate (hex) writes it.
+fn valid_fingerprint(f: &str) -> bool {
+    (8..=128).contains(&f.len()) && f.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b':' | b'.' | b'-'))
 }
 
 #[derive(Deserialize)]
@@ -879,7 +894,7 @@ mod options_merge_tests {
     }
 
     fn host(label: &str, modified: i64, expected: Option<i64>) -> Mirrored {
-        Mirrored { client_id: "h1".into(), label: label.into(), protocol: "ssh".into(), address: "10.0.0.2".into(), port: 22, username: String::new(), group: String::new(), auth: "auto".into(), options: json!({}), rev: 2, modified, expected }
+        Mirrored { client_id: "h1".into(), label: label.into(), protocol: "ssh".into(), address: "10.0.0.2".into(), port: 22, username: String::new(), group: String::new(), auth: "auto".into(), options: json!({}), rev: 2, modified, expected, trust: None }
     }
 
     #[test]
@@ -921,6 +936,35 @@ mod options_merge_tests {
         forget_temporary(&db);
         let left: Vec<String> = db.prepare("SELECT label FROM saved_hosts ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
         assert_eq!(left, vec!["kept", "fresh"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_trusted_key_comes_across_only_where_the_server_has_none() {
+        let dir = std::env::temp_dir().join(format!("periscope-trust-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'a', 'a', 'x', 'member', 0)", []).unwrap();
+        let key = |db: &rusqlite::Connection| -> Option<String> { db.query_row("SELECT host_key FROM saved_hosts", [], |r| r.get(0)).unwrap() };
+        let mut h = host("box", 100, None);
+        h.trust = Some("SHA256:abcdefghijklmnop".into());
+        assert!(write_mirrored(&db, 1, &h).unwrap());
+        assert_eq!(key(&db).as_deref(), Some("SHA256:abcdefghijklmnop"));
+        // A different key from the app never replaces the one the server holds.
+        h.trust = Some("SHA256:zzzzzzzzzzzzzzzz".into());
+        h.modified = 200;
+        assert!(write_mirrored(&db, 1, &h).unwrap());
+        assert_eq!(key(&db).as_deref(), Some("SHA256:abcdefghijklmnop"));
+        // A moved host forgets the key, and the app's (for the new address) is taken.
+        h.address = "10.0.0.3".into();
+        h.modified = 300;
+        assert!(write_mirrored(&db, 1, &h).unwrap());
+        assert_eq!(key(&db).as_deref(), Some("SHA256:zzzzzzzzzzzzzzzz"));
+        // Not a fingerprint: ignored.
+        db.execute("UPDATE saved_hosts SET host_key = NULL", []).unwrap();
+        h.trust = Some("not a key; drop table".into());
+        assert!(write_mirrored(&db, 1, &h).unwrap());
+        assert_eq!(key(&db), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

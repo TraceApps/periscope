@@ -63,6 +63,7 @@
     {#if rdp}
       <label class="check"><input type="checkbox" checked={value.sound !== false} onchange={(e) => set('sound', e.currentTarget.checked, true)}> Play the computer's sound</label>
       <label class="check"><input type="checkbox" checked={value.drive !== false} onchange={(e) => set('drive', e.currentTarget.checked, true)}> Share a session folder (Files)</label>
+      <label class="check"><input type="checkbox" checked={value.microphone === true} onchange={(e) => set('microphone', e.currentTarget.checked, false)}> Send my microphone (when the computer asks for one)</label>
     {/if}
     <label class="check"><input type="checkbox" checked={value.view_only === true} onchange={(e) => set('view_only', e.currentTarget.checked, false)}> Start view only</label>
   </div>

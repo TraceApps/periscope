@@ -290,6 +290,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         baseFile: File(
           '${base.parent.path}${Platform.pathSeparator}mirror_base.json',
         ),
+        knownHosts: knownHosts,
+        knownCertificates: knownCertificates,
         log: MirrorLog(
           File('${base.parent.path}${Platform.pathSeparator}mirror_log.json'),
         ),

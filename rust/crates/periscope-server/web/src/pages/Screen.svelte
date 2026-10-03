@@ -40,6 +40,12 @@
   let audio = null;
   let playAt = 0;
   let muted = $state(false);
+  // The microphone (RDP): the computer asks for it and says the rate; this page
+  // then sends what the browser hears, in 20 ms pieces, until it's closed or muted.
+  let mic = null;
+  let micOn = $state(false);
+  let micMuted = $state(false);
+  let micError = $state('');
   // The session's shared folder (RDP): a drive on the remote, files here.
   let drive = $state(null);
   let files = $state([]);
@@ -82,7 +88,59 @@
     return () => close();
   });
 
+  async function micStart(rate) {
+    micStop(false);
+    micError = '';
+    try {
+      mic ??= {};
+      mic.stream ??= await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const ctx = new AudioContext({ sampleRate: rate });
+      await ctx.audioWorklet.addModule('/mic-worklet.js');
+      const node = new AudioWorkletNode(ctx, 'mic', { numberOfInputs: 1, numberOfOutputs: 0 });
+      ctx.createMediaStreamSource(mic.stream).connect(node);
+      const piece = Math.round(rate / 50);
+      let held = new Float32Array(0);
+      node.port.onmessage = (e) => {
+        const f = e.data;
+        const next = new Float32Array(held.length + f.length);
+        next.set(held);
+        next.set(f, held.length);
+        held = next;
+        while (held.length >= piece) {
+          if (!micMuted && socket?.readyState === 1) {
+            const out = new Uint8Array(1 + piece * 2);
+            out[0] = 5;
+            const dv = new DataView(out.buffer);
+            for (let i = 0; i < piece; i++) {
+              const v = Math.max(-1, Math.min(1, held[i]));
+              dv.setInt16(1 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+            }
+            socket.send(out);
+          }
+          held = held.slice(piece);
+        }
+      };
+      mic.ctx = ctx;
+      mic.node = node;
+      micOn = true;
+    } catch (e) {
+      console.warn('microphone:', e?.name, e?.message);
+      micOn = false;
+      micError = e?.name === 'NotAllowedError' ? 'The browser blocked the microphone, so the computer hears nothing.' : 'No microphone could be opened.';
+    }
+  }
+
+  // Stops sending; [release] also lets go of the microphone itself (the browser's recording light).
+  function micStop(release = true) {
+    try { mic?.node?.disconnect(); } catch {}
+    try { mic?.ctx?.close(); } catch {}
+    if (mic) { mic.node = null; mic.ctx = null; }
+    if (release) { mic?.stream?.getTracks().forEach((t) => t.stop()); mic = null; }
+    micOn = false;
+  }
+
   function close() {
+    micStop(true);
     leaving = true;
     clearTimeout(retryTimer);
     reconnecting = false;
@@ -113,6 +171,7 @@
       creds = { username, password, domain, auth, options: { ...options }, gatewayPassword, useDrive };
       viewOnly = options.view_only === true;
       muted = options.sound === false;
+      micMuted = false;
       stage = 'connecting';
     }
     const c = creds ?? { username, password, domain, auth, options, gatewayPassword, useDrive };
@@ -128,7 +187,7 @@
       const box = holder?.getBoundingClientRect();
       socket.send(JSON.stringify({
         username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
-        trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive,
+        trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive, microphone: host?.protocol === 'rdp' && c.options?.microphone === true,
         width: Math.round(box?.width || 1280), height: Math.round(box?.height || 720),
       }));
     };
@@ -151,6 +210,7 @@
         } else if (m.type === 'size') resizeTo(m.width, m.height);
         else if (m.type === 'clipboard') clipboardText = m.text;
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
+        else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
         else if (m.type === 'error') { error = m.error; reconnecting = false; creds = null; stage = stage === 'screen' ? 'ended' : 'form'; }
         else if (m.type === 'closed') stage = 'ended';
@@ -552,6 +612,10 @@
         {#if host?.protocol === 'rdp'}
           <button class="icon" type="button" title={muted ? 'Sound off' : 'Sound on'} aria-label="Sound" aria-pressed={!muted}
             onclick={() => { muted = !muted; audio?.resume?.(); }}><Icon name={muted ? 'volume-off' : 'volume'} size={22} /></button>
+        {/if}
+        {#if host?.protocol === 'rdp' && creds?.options?.microphone}
+          <button class="icon" type="button" title={micError || (micMuted ? 'Microphone muted' : micOn ? 'Microphone on' : 'Microphone: waiting for the computer to ask')} aria-label="Microphone" aria-pressed={micOn && !micMuted}
+            onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={22} /></button>
         {/if}
         <button class="icon" type="button" title={isFull ? 'Leave full screen' : 'Full screen'} aria-label="Full screen" onclick={fullscreen}>
           <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>

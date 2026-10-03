@@ -6997,4 +6997,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncKeyFileType => 'Text file';
+
+  @override
+  String mhTrustIn(String host) {
+    return '$host: the key you trusted on the web console is now trusted here too';
+  }
+
+  @override
+  String mhTrustOut(String host) {
+    return '$host: the key you trusted here is now trusted on the web console too';
+  }
+
+  @override
+  String mhTrustDiffers(String host) {
+    return '$host: this device and the web console trust different keys. Each keeps its own, and asks if the host\'s key doesn\'t match it.';
+  }
+
+  @override
+  String get mhFieldMicrophone => 'Microphone';
 }

@@ -2850,5 +2850,12 @@
   "syncKeySave": "Save To File",
   "syncKeyCopy": "Copy",
   "syncKeyCopied": "Copied",
-  "syncKeyFileType": "Text file"
+  "syncKeyFileType": "Text file",
+  "mhTrustIn": "{host}: the key you trusted on the web console is now trusted here too",
+  "@mhTrustIn": {"placeholders": {"host": {"type": "String"}}},
+  "mhTrustOut": "{host}: the key you trusted here is now trusted on the web console too",
+  "@mhTrustOut": {"placeholders": {"host": {"type": "String"}}},
+  "mhTrustDiffers": "{host}: this device and the web console trust different keys. Each keeps its own, and asks if the host's key doesn't match it.",
+  "@mhTrustDiffers": {"placeholders": {"host": {"type": "String"}}},
+  "mhFieldMicrophone": "Microphone"
 }

@@ -11618,6 +11618,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text file'**
   String get syncKeyFileType;
+
+  /// No description provided for @mhTrustIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: the key you trusted on the web console is now trusted here too'**
+  String mhTrustIn(String host);
+
+  /// No description provided for @mhTrustOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: the key you trusted here is now trusted on the web console too'**
+  String mhTrustOut(String host);
+
+  /// No description provided for @mhTrustDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: this device and the web console trust different keys. Each keeps its own, and asks if the host\'s key doesn\'t match it.'**
+  String mhTrustDiffers(String host);
+
+  /// No description provided for @mhFieldMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get mhFieldMicrophone;
 }
 
 class _AppLocalizationsDelegate

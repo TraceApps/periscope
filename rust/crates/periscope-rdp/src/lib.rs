@@ -44,6 +44,7 @@ pub mod h264;
 mod h264_android;
 #[cfg(target_os = "android")]
 pub mod h264_surface;
+mod mic;
 mod monitors;
 mod platform;
 mod relay;
@@ -59,6 +60,7 @@ use stats::{LinkCounters, Meter};
 type PlatformSeen = Arc<Mutex<Option<ServerOs>>>;
 pub use clipboard::FileClipEvent;
 use clipboard::{ClipAction, ClipShared, SessionClipboard};
+pub use mic::{FeedMic, MicFeed, MicState};
 pub use monitors::MonitorRect;
 use monitors::{EgfxHandler, MonitorTracker};
 use std::sync::Mutex;
@@ -326,6 +328,8 @@ type DvcOutbox = std::sync::mpsc::Sender<Vec<ironrdp_svc::SvcMessage>>;
 /// one-shot channel would go deaf after the first program let go.
 struct MicListener {
     outbox: DvcOutbox,
+    /// Audio from somewhere else (a browser), instead of this machine's microphone.
+    feed: Option<MicFeed>,
 }
 
 impl ironrdp_dvc::DvcChannelListener for MicListener {
@@ -338,8 +342,12 @@ impl ironrdp_dvc::DvcChannelListener for MicListener {
         _channel_id: ironrdp_dvc::DynamicChannelId,
     ) -> Option<Box<dyn ironrdp_dvc::DvcClientProcessor>> {
         let outbox = self.outbox.clone();
+        let backend: Box<dyn ironrdp_rdpeai::client::RdpeaiCaptureHandler> = match &self.feed {
+            Some(feed) => Box::new(FeedMic::new(feed.clone())),
+            None => Box::new(ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new()),
+        };
         Some(Box::new(ironrdp_rdpeai::client::RdpeaiClient::new(
-            Box::new(ironrdp_rdpsnd_native::capture::RdpeaiCaptureBackend::new()),
+            backend,
             Box::new(move |_channel_id, messages| {
                 outbox
                     .send(messages)
@@ -572,10 +580,28 @@ pub fn run_session<F, T>(
 pub fn run_session_with_audio<F, T>(
     config: &ConnectionConfig,
     sink: Arc<dyn FrameSink>,
+    on_update: F,
+    trust: T,
+    input: std::sync::mpsc::Receiver<RdpInput>,
+    audio: Option<AudioHandler>,
+) where
+    F: FnMut(RdpUpdate),
+    T: FnMut(&ServerCertificate) -> bool,
+{
+    run_session_with_media(config, sink, on_update, trust, input, audio, None);
+}
+
+/// [`run_session_with_audio`] with the microphone's audio supplied by the
+/// caller as well (when `config.microphone` is on): from a [`MicFeed`], not
+/// this machine's own microphone.
+pub fn run_session_with_media<F, T>(
+    config: &ConnectionConfig,
+    sink: Arc<dyn FrameSink>,
     mut on_update: F,
     mut trust: T,
     input: std::sync::mpsc::Receiver<RdpInput>,
     audio: Option<AudioHandler>,
+    mic: Option<MicFeed>,
 ) where
     F: FnMut(RdpUpdate),
     T: FnMut(&ServerCertificate) -> bool,
@@ -593,6 +619,7 @@ pub fn run_session_with_audio<F, T>(
         &mut trust,
         clip.clone(),
         audio,
+        mic,
         monitors.clone(),
         outbox,
         counters.clone(),
@@ -707,6 +734,7 @@ fn connect<F, T>(
     trust: &mut T,
     clip: Arc<Mutex<ClipShared>>,
     audio: Option<AudioHandler>,
+    mic: Option<MicFeed>,
     monitors: Arc<Mutex<MonitorTracker>>,
     outbox: DvcOutbox,
     counters: Arc<LinkCounters>,
@@ -768,7 +796,7 @@ where
             |_| Ok(Vec::new()),
         ));
     if config.microphone {
-        drdynvc = drdynvc.with_listener(MicListener { outbox });
+        drdynvc = drdynvc.with_listener(MicListener { outbox, feed: mic });
     }
 
     let mut connector =

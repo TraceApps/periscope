@@ -60,6 +60,7 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
     'gateway_user' => l.mhFieldGatewayUser,
     'sound' => l.mhFieldSound,
     'drive' => l.mhFieldDrive,
+    'microphone' => l.mhFieldMicrophone,
     'view_only' => l.mhFieldViewOnly,
     'mac' => l.mhFieldMac,
     'favorite' => l.mhFieldFavorite,
@@ -90,6 +91,9 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
       'added' => device ? l.mhAddedDevice(n.host) : l.mhAddedWeb(n.host),
       'removed' => device ? l.mhRemovedDevice(n.host) : l.mhRemovedWeb(n.host),
       'kept' => device ? l.mhKeptDevice(n.host) : l.mhKeptWeb(n.host),
+      'trusted_in' => l.mhTrustIn(n.host),
+      'trusted_out' => l.mhTrustOut(n.host),
+      'trust_differs' => l.mhTrustDiffers(n.host),
       _ => n.host,
     };
   }
@@ -100,6 +104,9 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
     'added' => Icons.add_circle_outline_rounded,
     'removed' => Icons.remove_circle_outline_rounded,
     'kept' => Icons.shield_outlined,
+    'trusted_in' ||
+    'trusted_out' ||
+    'trust_differs' => Icons.verified_user_outlined,
     _ => Icons.merge_type_rounded,
   };
 

@@ -13,6 +13,7 @@ import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/model/host_os.dart';
 import 'package:periscope/features/session/keyboard_layouts.dart';
 import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/terminal/known_hosts.dart';
 import 'package:periscope/features/vault/vault.dart';
 
 /// The server's /api/hosts/mirror, in memory, as gateway.rs does it.
@@ -112,9 +113,17 @@ class _App {
   }
 
   late final MirrorLog log = MirrorLog(File('${dir.path}/mirror_log.json'));
+  late final KnownHosts known = KnownHosts(directoryOverride: dir);
+  late final KnownHosts certs = KnownHosts.certificates(directoryOverride: dir);
 
-  Future<void> run() =>
-      mirrorHosts(server: server, hosts: hosts, baseFile: base, log: log);
+  Future<void> run() => mirrorHosts(
+    server: server,
+    hosts: hosts,
+    baseFile: base,
+    log: log,
+    knownHosts: known,
+    knownCertificates: certs,
+  );
 }
 
 void main() {
@@ -401,6 +410,7 @@ void main() {
         gatewayUsername: 'jay',
         playAudio: false,
         shareFolder: false,
+        microphone: true,
         viewOnly: true,
         os: HostOs(
           id: 'windows',
@@ -417,6 +427,7 @@ void main() {
       'gateway_user': 'jay',
       'sound': false,
       'drive': false,
+      'microphone': true,
       'view_only': true,
       'mac': 'aa:bb:cc:dd:ee:ff',
       'favorite': true,
@@ -443,6 +454,7 @@ void main() {
     expect(mine.tags, ['office']);
     expect(mine.gateway, isNull);
     expect(mine.playAudio, isNull);
+    expect(mine.microphone, isNull);
     expect(mine.viewOnly, isFalse);
     expect(mine.os?.name, 'Windows 11');
 
@@ -621,6 +633,62 @@ void main() {
         (web.hosts[h.id]!['options'] as Map)['notes'],
         'changed meanwhile',
       );
+    },
+  );
+
+  test(
+    'a key trusted on one side is trusted on the other, never replaced',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final web = _Web();
+      final app = _App(web, dir);
+      await app.start();
+      final ssh = await app.hosts.add(
+        label: 'Box',
+        address: '10.0.0.7',
+        protocol: Protocol.ssh,
+      );
+      final rdp = await app.hosts.add(
+        label: 'Desk',
+        address: '10.0.0.5',
+        protocol: Protocol.rdp,
+      );
+      // Trusted here: goes to the web console, SSH keys and certificates apart.
+      await app.known.trust('10.0.0.7:22', 'SHA256:keyFromHere');
+      await app.certs.trust('10.0.0.5:3389', 'cafe01');
+      await app.run();
+      expect(web.hosts[ssh.id]!['trust'], 'SHA256:keyFromHere');
+      expect(web.hosts[rdp.id]!['trust'], 'cafe01');
+      expect(app.log.read().where((n) => n.kind == 'trusted_out').length, 2);
+
+      // Trusted on the web only: it comes in.
+      web.hosts['w1'] = {
+        'client_id': 'w1',
+        'label': 'Nas',
+        'protocol': 'ssh',
+        'address': '10.0.0.9',
+        'port': 22,
+        'username': '',
+        'group': '',
+        'auth': 'auto',
+        'options': <String, Object?>{},
+        'modified': 1,
+        'trust': 'SHA256:keyFromWeb',
+      };
+      await app.run();
+      await app.known.load();
+      expect(app.known.fingerprintFor('10.0.0.9:22'), 'SHA256:keyFromWeb');
+      expect(app.log.read().any((n) => n.kind == 'trusted_in'), isTrue);
+
+      // Different keys: neither is replaced, and it's said once.
+      web.hosts[ssh.id] = {...web.hosts[ssh.id]!, 'trust': 'SHA256:otherKey'};
+      await app.run();
+      await app.run();
+      await app.known.load();
+      expect(app.known.fingerprintFor('10.0.0.7:22'), 'SHA256:keyFromHere');
+      expect(web.hosts[ssh.id]!['trust'], 'SHA256:otherKey');
+      expect(app.log.read().where((n) => n.kind == 'trust_differs').length, 1);
     },
   );
 }

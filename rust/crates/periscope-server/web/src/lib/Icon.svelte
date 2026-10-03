@@ -80,6 +80,10 @@
     <path d="M4 10v4h3.5L12 18V6L7.5 10H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
   {:else if name === 'volume-off'}
     <path d="M4 10v4h3.5L12 18V6L7.5 10H4z" /><path d="M16 9.5l5 5M21 9.5l-5 5" />
+  {:else if name === 'mic'}
+    <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z" fill="currentColor" stroke="none" />
+  {:else if name === 'mic-off'}
+    <path d="M19 11h-2a5 5 0 0 1-.6 2.4l1.5 1.5A7 7 0 0 0 19 11zM15 11V6a3 3 0 0 0-5.7-1.3L15 10.4V11zM4.3 3 3 4.3l6 6V11a3 3 0 0 0 4.5 2.6l1.6 1.6A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08c.9-.13 1.7-.45 2.5-.9l4.2 4.2 1.3-1.3L4.3 3z" fill="currentColor" stroke="none" />
   {:else if name === 'folder'}
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
   {:else if name === 'clipboard'}

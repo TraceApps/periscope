@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Microphone in web RDP desktops:** an RDP host's Connection Options has Send my microphone (the same choice as the app's). When the computer asks for a microphone, the browser asks to use yours and sends it, with a toolbar button to mute it.
+- **Trusted keys and certificates are shared between the app and the web console:** trusting an SSH host key or a certificate on one side trusts it on the other where it has none, so you aren't asked twice. Different ones are never swapped, and What Sync Changed says so.
 - **The web terminal has the app's conveniences:** Find, text size, the app's seven color schemes, Copy, Paste, Clear, Full Screen, and on a touch screen a key row with sticky Ctrl and Alt, Esc, Tab, arrows, Home, End and paging.
 - **Connect Once** (web console, Add Host): opens a terminal or desktop to an address without saving it. The server keeps it for an hour, out of the lists and the app's hosts, then forgets it.
 - **Server backups in the app** (Manage Server > Backups; admins): the same as the web console's, with the schedule, the kept list (download, restore, delete), Back Up Now, and Restore From File.

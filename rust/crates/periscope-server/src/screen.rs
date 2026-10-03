@@ -332,6 +332,9 @@ struct Start {
     /// the page).
     #[serde(default)]
     drive: bool,
+    /// RDP: send the browser's microphone, when the remote computer asks for one.
+    #[serde(default)]
+    microphone: bool,
 }
 
 /// What the page asks of the session.
@@ -436,7 +439,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         },
         keyboard_layout: opts.get("layout").and_then(Value::as_u64).unwrap_or(0) as u32,
         shared_folder: drive.as_ref().map(|d| periscope_core::SharedFolder { name: "Periscope".to_owned(), path: d.path.display().to_string() }),
-        microphone: false,
+        microphone: rdp && start.microphone,
         hardware_decode: false,
         gateway: opts
             .get("gateway")
@@ -451,6 +454,15 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         monitors: Vec::new(),
     };
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<Out>();
+    // The browser's microphone, for the remote when it asks for one: it says
+    // when to start sending (and at what rate) and when to stop.
+    let mic_feed = (rdp && start.microphone).then(|| {
+        let tell = out_tx.clone();
+        periscope_rdp::MicFeed::new(move |state| {
+            let (rate, channels) = state.unwrap_or((0, 1));
+            let _ = tell.send(Out::Text(json!({ "type": "mic", "rate": rate, "channels": channels }).to_string()));
+        })
+    });
     if let Some(d) = &drive {
         let _ = out_tx.send(Out::Text(json!({ "type": "drive", "token": d.token }).to_string()));
     }
@@ -531,9 +543,10 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         let (tx, rx) = std::sync::mpsc::channel::<periscope_rdp::RdpInput>();
         let sink = sink.clone() as Arc<dyn FrameSink>;
         let audio_out = out_tx.clone();
+        let mic_for_session = mic_feed.clone();
         std::thread::Builder::new().name("web rdp".into()).spawn(move || {
             let report = report;
-            periscope_rdp::run_session_with_audio(
+            periscope_rdp::run_session_with_media(
                 &config,
                 sink,
                 |u| match u {
@@ -549,6 +562,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 decide,
                 rx,
                 Some(Box::new(WebAudio::new(audio_out))),
+                mic_for_session,
             );
         })?;
         Box::new(move |i| {
@@ -606,6 +620,12 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
                         for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some()) {
                             input(i);
+                        }
+                    }
+                    // 5: the browser's microphone, 16-bit mono PCM at the rate asked for.
+                    Message::Binary(b) if b.first() == Some(&5) => {
+                        if let Some(feed) = &mic_feed {
+                            feed.push(&b[1..]);
                         }
                     }
                     Message::Close(_) => break,

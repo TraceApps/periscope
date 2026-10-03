@@ -6,6 +6,7 @@ import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
 import '../session/keyboard_layouts.dart';
 import '../server/periscope_server.dart';
+import '../terminal/known_hosts.dart';
 import 'mirror_merge.dart';
 
 /// A host as the server's web console keeps it (no passwords, keys or
@@ -22,6 +23,7 @@ class MirrorHost {
     this.auth = 'auto',
     this.options = const <String, Object?>{},
     this.modified = 0,
+    this.trust,
   });
 
   final String id;
@@ -45,6 +47,12 @@ class MirrorHost {
   /// When the host was last edited (Unix seconds, 0 if not known), on this
   /// side or the server's: how a clash is settled (see mirror_merge.dart).
   final int modified;
+
+  /// The fingerprint of the SSH key or certificate trusted for it, on the web
+  /// console's side or this device's. Not part of what makes two copies
+  /// different: it comes across where the other side has none, and a
+  /// difference is told, never taken over.
+  final String? trust;
 
   /// SSH, VNC and RDP hosts, unless kept off: what the web console opens. A
   /// host marked private is left out of both sides, so marking one that was
@@ -92,6 +100,10 @@ class MirrorHost {
         : 'auto',
     options: _appOptions(j['options']),
     modified: (j['modified'] as num?)?.toInt() ?? 0,
+    trust: switch (j['trust']) {
+      final String t when t.isNotEmpty => t,
+      _ => null,
+    },
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -105,6 +117,7 @@ class MirrorHost {
     'auth': auth,
     'options': options,
     'modified': modified,
+    'trust': ?trust,
     // Sends the longer list of options (see the server's APP_OPTIONS).
     'rev': 2,
   };
@@ -119,6 +132,7 @@ class MirrorHost {
     String? auth,
     Map<String, Object?>? options,
     int? modified,
+    String? trust,
   }) => MirrorHost(
     id: id,
     label: label ?? this.label,
@@ -130,6 +144,7 @@ class MirrorHost {
     auth: auth ?? this.auth,
     options: options ?? this.options,
     modified: modified ?? this.modified,
+    trust: trust ?? this.trust,
   );
 
   MirrorHost inFolder(String folder) => copy(group: folder);
@@ -173,6 +188,7 @@ const _appKeys = <String>{
   'gateway_user',
   'sound',
   'drive',
+  'microphone',
   'view_only',
   'mac',
   'favorite',
@@ -239,6 +255,7 @@ Map<String, Object?> optionsOf(Host h) {
     if (rdp && gatewayUser.isNotEmpty) 'gateway_user': gatewayUser,
     if (rdp && h.playAudio != null) 'sound': h.playAudio,
     if (rdp && h.shareFolder != null) 'drive': h.shareFolder,
+    if (rdp && h.microphone != null) 'microphone': h.microphone,
     if (desktop && h.viewOnly) 'view_only': true,
     'mac': ?mac,
     if (h.favorite) 'favorite': true,
@@ -276,6 +293,7 @@ Map<String, Object?> hostJsonWithOptions(Host h, Map<String, Object?> o) {
     json['gatewayUsername'] = text(o['gateway_user']);
     json['playAudio'] = o['sound'] as bool?;
     json['shareFolder'] = o['drive'] as bool?;
+    json['microphone'] = o['microphone'] as bool?;
   }
   if (h.protocol == Protocol.rdp || h.protocol == Protocol.vnc) {
     json['viewOnly'] = o['view_only'] == true;
@@ -345,6 +363,8 @@ Future<void> mirrorHosts({
   required HostStore hosts,
   required File baseFile,
   MirrorLog? log,
+  KnownHosts? knownHosts,
+  KnownHosts? knownCertificates,
 }) async {
   Map<String, MirrorHost> read(Object? list) => <String, MirrorHost>{
     for (final h in (list as List? ?? const <Object?>[]))
@@ -435,12 +455,54 @@ Future<void> mirrorHosts({
   ];
   if (incoming.isNotEmpty) await hosts.restore(incoming);
 
+  // Trust: a key or certificate trusted on one side only is trusted on the
+  // other too (a fingerprint isn't a secret). Two different ones are never
+  // taken over either way: each side keeps its own, and it's said in the
+  // history, since the next connection to the host will ask on one of them.
+  if (knownHosts != null || knownCertificates != null) {
+    await knownHosts?.load();
+    await knownCertificates?.load();
+    final said = <String>{
+      for (final n in log?.read() ?? const <MirrorNote>[])
+        if (n.kind == 'trust_differs') n.hostId,
+    };
+    for (final id in merged.keys.toList()) {
+      final e = merged[id]!;
+      final store = e.protocol == 'ssh' ? knownHosts : knownCertificates;
+      if (store == null) continue;
+      final endpoint = '${e.address}:${e.port}';
+      final there = remote[id];
+      // Their key is for where they have the host.
+      final sameEndpoint =
+          there != null &&
+          there.address == e.address &&
+          there.port == e.port &&
+          there.protocol == e.protocol;
+      final theirs = sameEndpoint ? there.trust : null;
+      final mine = store.fingerprintFor(endpoint);
+      MirrorNote note(String kind) =>
+          MirrorNote(at: DateTime.now(), kind: kind, hostId: id, host: e.label);
+      if (mine == null && theirs != null) {
+        await store.trust(endpoint, theirs);
+        notes = <MirrorNote>[...notes, note('trusted_in')];
+      } else if (mine != null && theirs == null) {
+        merged[id] = e.copy(trust: mine);
+        notes = <MirrorNote>[...notes, note('trusted_out')];
+      } else if (mine != null && theirs != null && mine != theirs) {
+        if (!said.contains(id)) {
+          notes = <MirrorNote>[...notes, note('trust_differs')];
+        }
+      }
+    }
+  }
+
   // The server: what this device added or changed goes up, and what it removed.
   final up = <MirrorHost>[
     for (final e in merged.values)
       if (remote[e.id] == null ||
           !remote[e.id]!.sameAs(e) ||
-          (e.os != null && remote[e.id]!.os == null))
+          (e.os != null && remote[e.id]!.os == null) ||
+          (e.trust != null && remote[e.id]!.trust == null))
         e,
   ];
   final gone = <String>[
@@ -479,7 +541,7 @@ Future<void> mirrorHosts({
       final unsent = <String>{for (final h in up) h.id, ...gone};
       await log?.add(<MirrorNote>[
         for (final n in notes)
-          if (!(unsent.contains(n.hostId) && n.kind != 'in')) n,
+          if (!(unsent.contains(n.hostId) && !_stays(n))) n,
       ]);
       rethrow;
     }
@@ -504,7 +566,7 @@ Future<void> mirrorHosts({
       };
       notes = <MirrorNote>[
         for (final n in notes)
-          if (!(skipped.contains(n.hostId) && n.kind != 'in')) n,
+          if (!(skipped.contains(n.hostId) && !_stays(n))) n,
       ];
       // Both sides agree on nothing new about such a host: its last agreed
       // copy stays the base, so the web's change reads as the web's (and this
@@ -524,6 +586,11 @@ Future<void> mirrorHosts({
     jsonEncode(<Object?>[for (final h in agreed.values) h.toJson()]),
   );
 }
+
+/// A note about something that happened here, whether or not the server got
+/// what was to be sent.
+bool _stays(MirrorNote n) =>
+    n.kind == 'in' || n.kind == 'trusted_in' || n.kind == 'trust_differs';
 
 /// [h] (a host here, or the start of one that has come in) as [want] says:
 /// its name, place and choices, and the time it was last edited.

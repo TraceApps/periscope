@@ -362,6 +362,19 @@ delete files (up to 200 MB each, 1 GB in all). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
+**Microphone:** an RDP host's Connection Options has **Send my microphone** (the
+same choice as the app's, kept in step between them). When the computer asks for a
+microphone (a call, a recording program), the browser asks to use yours, the page
+sends what it hears in 20 ms pieces over the session's connection, and the server
+passes it on; a microphone button in the toolbar mutes it and shows when it's live.
+It needs the page served over HTTPS (or localhost), as browsers require, and your
+voice passes through the server without being kept.
+
+**Trusted keys:** an SSH host key (or an RDP or VNC certificate) trusted in the app
+or on the web is trusted on the other side too, where that side has none. Two
+different ones are never swapped: each keeps its own, and **What Sync Changed** says
+so. Fingerprints aren't secret, which is why they travel.
+
 **Connect Once:** the Add Host form also has **Connect Once**, which opens an SSH
 terminal or a VNC or RDP desktop to an address without saving it. The server holds
 it for an hour (so you can reconnect or confirm its key), keeps it out of the lists
