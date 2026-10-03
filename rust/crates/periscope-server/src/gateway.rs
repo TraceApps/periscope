@@ -20,9 +20,9 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use rusqlite::{OptionalExtension, params};
-use russh::client::{self, Handler};
+use russh::client::{self, AuthResult, Handler, KeyboardInteractiveAuthResponse};
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey};
-use russh::{ChannelMsg, Disconnect};
+use russh::{ChannelMsg, Disconnect, MethodKind, MethodSet};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -111,7 +111,7 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
 fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -127,6 +127,7 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
                 "options": serde_json::from_str::<Value>(&r.get::<_, String>(12)?).unwrap_or_else(|_| json!({})),
                 "modified": r.get::<_, i64>(13)?,
                 "client": r.get::<_, Option<String>>(14)?,
+                "last_used": r.get::<_, Option<i64>>(15)?,
             })))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -324,7 +325,7 @@ async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, m
         passphrase: login.passphrase,
         trust: login.trust,
     };
-    let (session, fingerprint) = match open_ssh(&relay_address, relay_port, known.clone(), &creds).await {
+    let (session, fingerprint) = match open_ssh(&relay_address, relay_port, known.clone(), &creds, &mut NoAsker).await {
         Ok(opened) => opened,
         Err(OpenError::HostKey { fingerprint, changed }) => return Ok(Json(json!({ "ask": "hostkey", "via": relay_label, "fingerprint": fingerprint, "changed": changed }))),
         Err(OpenError::Failed { message, fingerprint }) => {
@@ -662,12 +663,16 @@ pub(crate) enum OpenError {
     Failed { message: String, fingerprint: Option<String> },
 }
 
-/// Opens an SSH connection and signs in. Returns it with the fingerprint of the
-/// host key it showed (trusted: either [known] or just confirmed).
-pub(crate) async fn open_ssh(address: &str, port: i64, known: Option<String>, c: &Credentials) -> Result<(client::Handle<Client>, String), OpenError> {
+/// Opens an SSH connection and signs in: with the key, else the password,
+/// then (when the host still wants more, or only signs in that way) its
+/// keyboard-interactive questions, put to [asker]. Returns it with the
+/// fingerprint of the host key it showed (trusted: either [known] or just confirmed).
+pub(crate) async fn open_ssh<A: Asker>(address: &str, port: i64, known: Option<String>, c: &Credentials, asker: &mut A) -> Result<(client::Handle<Client>, String), OpenError> {
     let failed = |message: String, fingerprint: Option<String>| OpenError::Failed { message, fingerprint };
     let seen = Arc::new(Mutex::new(Seen::default()));
-    let config = Arc::new(client::Config { inactivity_timeout: Some(Duration::from_secs(3600)), ..Default::default() });
+    // Keepalives notice a connection that dropped without a word (a minute or
+    // so), so the page can reconnect it.
+    let config = Arc::new(client::Config { inactivity_timeout: Some(Duration::from_secs(3600)), keepalive_interval: Some(Duration::from_secs(20)), ..Default::default() });
     let handler = Client { known: known.clone(), trust: c.trust.clone(), seen: seen.clone() };
     let mut session = match tokio::time::timeout(Duration::from_secs(15), client::connect(config, (address, port as u16), handler)).await {
         Ok(Ok(s)) => s,
@@ -682,21 +687,135 @@ pub(crate) async fn open_ssh(address: &str, port: i64, known: Option<String>, c:
         Err(_) => return Err(failed(format!("{address}:{port} didn't answer in time."), None)),
     };
     let fingerprint = seen.lock().unwrap().fingerprint.clone().unwrap_or_default();
-    let signed_in = if !c.key.trim().is_empty() {
-        match russh::keys::decode_secret_key(&c.key, if c.passphrase.is_empty() { None } else { Some(c.passphrase.as_str()) }) {
-            Ok(key) => {
-                let hash = session.best_supported_rsa_hash().await.ok().flatten().flatten();
-                session.authenticate_publickey(&c.username, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await.map(|r| r.success())
-            }
-            Err(e) => return Err(failed(format!("That key can't be read: {e}"), Some(fingerprint))),
-        }
-    } else {
-        session.authenticate_password(&c.username, &c.password).await.map(|r| r.success())
+    let refused = || failed("The host refused that sign-in.".into(), Some(fingerprint.clone()));
+    // What the host signs in with, first: so nothing it doesn't take is tried
+    // (a password it doesn't accept still counts against MaxAuthTries).
+    let mut methods = match session.authenticate_none(&c.username).await {
+        Ok(AuthResult::Success) => return Ok((session, fingerprint)),
+        Ok(AuthResult::Failure { remaining_methods, .. }) => remaining_methods,
+        Err(_) => return Err(refused()),
     };
-    if !matches!(signed_in, Ok(true)) {
-        return Err(failed("The host refused that sign-in.".into(), Some(fingerprint)));
+    let offers = |m: &MethodSet, k: MethodKind| m.contains(&k);
+    if !c.key.trim().is_empty() {
+        let key = match russh::keys::decode_secret_key(&c.key, if c.passphrase.is_empty() { None } else { Some(c.passphrase.as_str()) }) {
+            Ok(key) => key,
+            Err(e) => return Err(failed(format!("That key can't be read: {e}"), Some(fingerprint))),
+        };
+        let hash = session.best_supported_rsa_hash().await.ok().flatten().flatten();
+        match session.authenticate_publickey(&c.username, PrivateKeyWithHashAlg::new(Arc::new(key), hash)).await {
+            Ok(AuthResult::Success) => return Ok((session, fingerprint)),
+            Ok(AuthResult::Failure { remaining_methods, .. }) => methods = remaining_methods,
+            Err(_) => return Err(refused()),
+        }
+    } else if !c.password.is_empty() && offers(&methods, MethodKind::Password) {
+        match session.authenticate_password(&c.username, &c.password).await {
+            Ok(AuthResult::Success) => return Ok((session, fingerprint)),
+            Ok(AuthResult::Failure { remaining_methods, .. }) => methods = remaining_methods,
+            Err(_) => return Err(refused()),
+        }
     }
-    Ok((session, fingerprint))
+    // Keyboard-interactive: the host's own questions (a verification code,
+    // Duo, or its way of asking for the password, as PAM-only hosts do).
+    if !offers(&methods, MethodKind::KeyboardInteractive) {
+        return Err(refused());
+    }
+    // The typed password answers a lone password prompt once, as the app does;
+    // asked again, it was wrong, and the person is asked instead.
+    let mut password_offered = false;
+    let mut reply = session.authenticate_keyboard_interactive_start(&c.username, None).await;
+    // A refused answer starts the questions over, three rounds at most (as
+    // OpenSSH's NumberOfPasswordPrompts), when there's someone to ask.
+    let mut rounds = 1;
+    // Whether the person answered anything this round: if not, a refusal was
+    // the typed password's, and it isn't offered again.
+    let mut asked_person = false;
+    // A host can ask any number of times; not forever.
+    for _ in 0..30 {
+        let (name, instructions, prompts) = match reply {
+            Ok(KeyboardInteractiveAuthResponse::Success) => return Ok((session, fingerprint)),
+            Ok(KeyboardInteractiveAuthResponse::Failure { remaining_methods, .. }) => {
+                if rounds >= 3 || !asker.interactive() || !offers(&remaining_methods, MethodKind::KeyboardInteractive) {
+                    return Err(refused());
+                }
+                if asked_person {
+                    password_offered = false;
+                }
+                rounds += 1;
+                asked_person = false;
+                reply = session.authenticate_keyboard_interactive_start(&c.username, None).await;
+                continue;
+            }
+            Err(_) => return Err(refused()),
+            Ok(KeyboardInteractiveAuthResponse::InfoRequest { name, instructions, prompts }) => (name, instructions, prompts),
+        };
+        let answers = if prompts.is_empty() {
+            Vec::new()
+        } else if let Some(answer) = (!password_offered).then(|| answer_with_password(&prompts, &c.password)).flatten() {
+            password_offered = true;
+            answer
+        } else {
+            asked_person = true;
+            let questions = Questions { name, instructions, prompts: prompts.iter().map(|p| (p.prompt.clone(), p.echo)).collect() };
+            match asker.ask(&questions).await {
+                Ok(a) if a.len() == prompts.len() => a,
+                Ok(_) => return Err(refused()),
+                Err(message) => return Err(failed(message, Some(fingerprint))),
+            }
+        };
+        reply = session.authenticate_keyboard_interactive_respond(answers).await;
+    }
+    Err(refused())
+}
+
+/// What a host asks during a keyboard-interactive sign-in: its name for the
+/// step, what it says, and each prompt with whether the answer may be shown.
+pub(crate) struct Questions {
+    pub name: String,
+    pub instructions: String,
+    pub prompts: Vec<(String, bool)>,
+}
+
+/// Whoever answers a host's sign-in questions: the person on the page, over
+/// its WebSocket, or nobody (a wake sent over plain HTTP). The answers, one
+/// per prompt, or why there are none, in words.
+pub(crate) trait Asker {
+    /// Whether a person is there to answer (and to try again after a refusal).
+    fn interactive(&self) -> bool {
+        true
+    }
+    fn ask(&mut self, questions: &Questions) -> impl std::future::Future<Output = Result<Vec<String>, String>> + Send;
+}
+
+/// Nobody to ask: only the typed password answers (see [answer_with_password]).
+pub(crate) struct NoAsker;
+
+impl Asker for NoAsker {
+    fn interactive(&self) -> bool {
+        false
+    }
+    async fn ask(&mut self, _: &Questions) -> Result<Vec<String>, String> {
+        Err("It asks for more than a password to sign in (a verification code, say), which a wake can't answer. Use a key, or a host that takes a password alone.".into())
+    }
+}
+
+/// Whether [prompt] asks for a one-time code rather than a password (the
+/// app's isCodePrompt).
+fn is_code_prompt(prompt: &str) -> bool {
+    let p = prompt.to_lowercase();
+    ["code", "otp", "token", "verification", "one-time", "2fa", "passcode"].iter().any(|w| p.contains(w))
+        || p.match_indices("pin").any(|(i, _)| !p[i + 3..].starts_with(|c: char| c.is_alphanumeric() || c == '_'))
+}
+
+/// The typed [password] as the answer to [prompts], when they are only a
+/// hidden prompt for a password (the way many hosts ask for it over
+/// keyboard-interactive); None for anything else, a code included.
+fn answer_with_password(prompts: &[russh::client::Prompt], password: &str) -> Option<Vec<String>> {
+    let [p] = prompts else { return None };
+    if password.is_empty() || p.echo {
+        return None;
+    }
+    let text = p.prompt.to_lowercase();
+    (text.contains("password") && !is_code_prompt(&text)).then(|| vec![password.to_owned()])
 }
 
 /// The terminal: a WebSocket to the browser, an SSH session to the host.
@@ -766,18 +885,21 @@ async fn run(
         return Ok(());
     }
     let creds = Credentials { username: username.clone(), password: start.password.clone(), key: start.key.clone(), passphrase: start.passphrase.clone(), trust: start.trust.clone() };
-    let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds).await {
+    let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
         Ok(opened) => opened,
         Err(OpenError::HostKey { fingerprint, changed }) => {
             say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed })).await;
             return Ok(());
         }
         Err(OpenError::Failed { message, fingerprint }) => {
+            // Never reached the host (unreachable, or no answer): a page
+            // reconnecting a dropped session tries again.
+            let network = fingerprint.is_none();
             // A key the person confirmed is remembered even if the sign-in then fails.
             if keeps && let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
                 let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, id]);
             }
-            say(&mut socket, json!({ "type": "error", "error": message })).await;
+            say(&mut socket, json!({ "type": "error", "error": message, "network": network })).await;
             return Ok(());
         }
     };
@@ -798,7 +920,11 @@ async fn run(
     channel.request_pty(false, "xterm-256color", start.cols.unwrap_or(80), start.rows.unwrap_or(24), 0, 0, &[]).await?;
     channel.request_shell(true).await?;
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "terminal_opened", None, json!({ "host": label, "address": format!("{address}:{port}"), "as": username }), &ip);
+    touch_host(&app, id);
     say(&mut socket, json!({ "type": "ready", "session": token, "power": crate::terminal_tools::actions_for(os.as_deref()) })).await;
+    // Whether the shell ended on its own (exit, logout): the page reconnects
+    // anything else, a dropped connection.
+    let mut exited = false;
     loop {
         tokio::select! {
             incoming = socket.recv() => {
@@ -828,16 +954,55 @@ async fn run(
                             break;
                         }
                     }
-                    Some(ChannelMsg::ExitStatus { .. }) => {}
-                    Some(ChannelMsg::Eof) | Some(ChannelMsg::Close) | None => break,
+                    // The exit status comes after the end of the output, before the close.
+                    Some(ChannelMsg::ExitStatus { .. }) => exited = true,
+                    Some(ChannelMsg::Close) | None => break,
                     _ => {}
                 }
             }
         }
     }
-    say(&mut socket, json!({ "type": "closed" })).await;
+    say(&mut socket, json!({ "type": "closed", "clean": exited })).await;
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     Ok(())
+}
+
+/// Notes that saved host [id] was just opened, for the lists' Recent order
+/// (the web's and the app's). Not an edit: its `updated` stays.
+pub fn touch_host(app: &App, id: i64) {
+    touch(&app.db.lock().unwrap(), id);
+}
+
+fn touch(db: &rusqlite::Connection, id: i64) {
+    let _ = db.execute("UPDATE saved_hosts SET last_used = ?1 WHERE id = ?2", params![now(), id]);
+}
+
+/// The person on the page answers the host's sign-in questions: they are
+/// sent as `prompts`, and the page answers with `answers` (null to cancel),
+/// within two minutes.
+struct SocketAsker<'a>(&'a mut WebSocket);
+
+impl Asker for SocketAsker<'_> {
+    async fn ask(&mut self, q: &Questions) -> Result<Vec<String>, String> {
+        let prompts: Vec<Value> = q.prompts.iter().map(|(prompt, echo)| json!({ "prompt": prompt, "echo": echo })).collect();
+        say(self.0, json!({ "type": "prompts", "name": q.name, "instructions": q.instructions, "prompts": prompts })).await;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
+        loop {
+            match tokio::time::timeout_at(deadline, self.0.recv()).await {
+                Err(_) => return Err("No answer came in time. Connect again to sign in.".into()),
+                Ok(Some(Ok(Message::Text(text)))) => {
+                    let Ok(v) = serde_json::from_str::<Value>(text.as_str()) else { continue };
+                    if v["type"] != "answers" {
+                        continue;
+                    }
+                    let Some(list) = v["answers"].as_array() else { return Err("Sign-in canceled.".into()) };
+                    return Ok(list.iter().map(|a| a.as_str().unwrap_or("").chars().take(1024).collect()).collect());
+                }
+                Ok(Some(Ok(Message::Close(_)) | Err(_)) | None) => return Err("Sign-in canceled.".into()),
+                Ok(_) => {}
+            }
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1131,6 +1296,37 @@ mod tests {
         db.execute("UPDATE saved_hosts SET grp = 'Other'", []).unwrap();
         prune_folders(&db, 1).unwrap();
         assert_eq!(shares(&db), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_typed_password_answers_only_a_lone_hidden_password_prompt() {
+        let p = |prompt: &str, echo: bool| russh::client::Prompt { prompt: prompt.into(), echo };
+        assert_eq!(answer_with_password(&[p("Password: ", false)], "pw"), Some(vec!["pw".to_owned()]));
+        assert_eq!(answer_with_password(&[p("jay@box's password:", false)], "pw"), Some(vec!["pw".to_owned()]));
+        // Nothing typed, shown as typed, a code, or more than one question: the person is asked.
+        assert_eq!(answer_with_password(&[p("Password: ", false)], ""), None);
+        assert_eq!(answer_with_password(&[p("Password: ", true)], "pw"), None);
+        assert_eq!(answer_with_password(&[p("One-time password (OATH) for `jay':", false)], "pw"), None);
+        assert_eq!(answer_with_password(&[p("Verification code: ", false)], "pw"), None);
+        assert_eq!(answer_with_password(&[p("Password: ", false), p("Verification code: ", false)], "pw"), None);
+        assert!(is_code_prompt("Enter PIN:") && is_code_prompt("pin") && !is_code_prompt("Spinning password:"));
+    }
+
+    #[test]
+    fn opening_a_host_records_when_without_counting_as_an_edit() {
+        let dir = std::env::temp_dir().join(format!("periscope-last-used-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'a', 'a', 'x', 'member', 0)", []).unwrap();
+        db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, updated) VALUES (1, 'box', 'ssh', 'h', 22, '', '', 0, 5)", []).unwrap();
+        let id = db.last_insert_rowid();
+        let me = crate::auth::User { id: 1, name: "a".into(), username: "a".into(), role: "member".into(), two_step: false };
+        assert_eq!(visible_hosts(&db, &me, None).unwrap()[0]["last_used"], Value::Null);
+        touch(&db, id);
+        let host = &visible_hosts(&db, &me, None).unwrap()[0];
+        assert!(host["last_used"].as_i64().is_some_and(|t| t >= now() - 5));
+        assert_eq!(host["modified"], 5);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

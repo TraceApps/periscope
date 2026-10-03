@@ -13,6 +13,7 @@
   import PasswordInput from './PasswordInput.svelte';
   import { toast } from './toast.svelte.js';
   import { typed, wakeVia, sendWake, isUp, wentThrough } from './wake.js';
+  import { readKeyFile } from './keyfile.js';
 
   let { host, hosts = null, mode = 'wake', ask = true, onDone } = $props();
 
@@ -31,6 +32,18 @@
   let throughRouter = $state(false);
   let run = 0;
   let finished = false;
+  let keyFile = $state();
+
+  async function chooseKey(e) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    try {
+      const text = await readKeyFile(file);
+      if (text && login) login.key = text;
+    } catch (err) {
+      toast(err.message, { error: true });
+    }
+  }
 
   const protocols = { ssh: 'SSH', rdp: 'RDP', vnc: 'VNC' };
   const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -227,7 +240,12 @@
         {#if login.method === 'password'}
           <div class="field"><label for="wf-pass">Password</label><PasswordInput id="wf-pass" bind:value={login.password} autocomplete="current-password" /></div>
         {:else}
-          <div class="field"><label for="wf-key">Private Key</label><textarea id="wf-key" rows="6" bind:value={login.key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
+          <div class="field">
+            <label for="wf-key">Private Key</label>
+            <textarea id="wf-key" rows="6" bind:value={login.key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea>
+            <input class="hidden-file" type="file" bind:this={keyFile} onchange={chooseKey} tabindex="-1" aria-hidden="true">
+            <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="upload-file" size={18} />Choose Key File</button>
+          </div>
           <div class="field"><label for="wf-phrase">Passphrase (If It Has One)</label><PasswordInput id="wf-phrase" bind:value={login.passphrase} autocomplete="off" /></div>
         {/if}
         {#if login.error}<p class="error" role="alert">{login.error}</p>{/if}
@@ -265,6 +283,8 @@
   .form { display: flex; flex-direction: column; gap: 14px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   .small { font-size: 13px; margin: 0; }
+  .key-file { align-self: flex-start; }
+  .hidden-file { display: none; }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; align-self: flex-start; }
   .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }

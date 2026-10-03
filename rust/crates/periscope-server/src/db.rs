@@ -249,6 +249,9 @@ const STEPS: &[&str] = &[
         at INTEGER NOT NULL,
         PRIMARY KEY (user_id, key)
     );",
+    // 30: when a saved host was last opened (Unix seconds), so the web and the
+    // app can list the most recent first. Not an edit: `updated` stays.
+    "ALTER TABLE saved_hosts ADD COLUMN last_used INTEGER;",
 ];
 
 /// How many steps there are: the newest layout this server knows.

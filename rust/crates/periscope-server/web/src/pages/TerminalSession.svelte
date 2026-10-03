@@ -18,6 +18,11 @@
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
   import { chose, syncPrefs } from '../lib/appearance.svelte.js';
+  import { readKeyFile } from '../lib/keyfile.js';
+
+  // Whether a sign-in prompt asks for a one-time code rather than a password
+  // (the app's isCodePrompt): shown as typed, with the browser's code autofill.
+  const isCodePrompt = (p) => /code|otp|token|verification|one-time|2fa|passcode|pin\b/i.test(p);
 
   // The look is a per-browser choice, like the app's per-device terminal settings.
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
@@ -27,14 +32,28 @@
   // memory, to open another session without asking again).
   let { hostId: id, active = true, creds = null, onTitle = () => {}, onState = () => {}, onSignedIn = () => {} } = $props();
   let host = $state(null);
+  // form, connecting, prompts (the host's own sign-in questions), terminal or ended.
   let stage = $state('form');
-  $effect(() => { onState(stage); });
+  // A dropped session signing in again by itself, as the desktop page does
+  // (the app's Reconnect Automatically): up to three tries, with what was typed.
+  let reconnecting = $state(false);
+  let attempts = $state(0);
+  let retryTimer = null;
+  let readyAt = 0;
+  // The sign-in that worked, kept in this tab's memory for reconnecting.
+  let kept = null;
+  $effect(() => { onState(reconnecting ? 'connecting' : stage); });
   let method = $state('password');
   let username = $state('');
   let password = $state('');
   let key = $state('');
   let passphrase = $state('');
   let error = $state('');
+  // What the host asks during sign-in (keyboard-interactive: a verification
+  // code, say), and the answers typed.
+  let prompts = $state(null);
+  let answers = $state([]);
+  let keyFile = $state();
   // Waking the host after it didn't answer, as the app's Wake and Connect.
   let waking = $state(false);
   let ask = $state(null);
@@ -95,6 +114,8 @@
   });
 
   function close() {
+    clearTimeout(retryTimer);
+    reconnecting = false;
     if (onResize) window.removeEventListener('resize', onResize);
     onResize = null;
     session = '';
@@ -105,14 +126,24 @@
     term = null;
   }
 
-  function connect(trust) {
+  // [retry]: signing in again after the connection dropped; the terminal stays
+  // up, with a note, until it's back.
+  function connect(trust, retry = false) {
     error = '';
     ask = null;
-    stage = 'connecting';
+    prompts = null;
+    if (!retry) {
+      clearTimeout(retryTimer);
+      reconnecting = false;
+      attempts = 0;
+      stage = 'connecting';
+    }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    socket = new WebSocket(`${proto}://${location.host}/api/hosts/${id}/terminal`);
+    const mine = new WebSocket(`${proto}://${location.host}/api/hosts/${id}/terminal`);
+    socket = mine;
     socket.binaryType = 'arraybuffer';
-    let ready = false;
+    // The shell ended on its own (exit): nothing to reconnect.
+    let exited = false;
     socket.onopen = () => {
       // The terminal's size is known once it's drawn: a first guess to start.
       socket.send(JSON.stringify({
@@ -124,29 +155,126 @@
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'ready') {
-          ready = true;
           session = m.session ?? '';
           actions = m.power ?? [];
-          onSignedIn({ username, method, password, key, passphrase });
+          kept = { username, method, password, key, passphrase };
+          onSignedIn(kept);
+          prompts = null;
+          readyAt = Date.now();
+          if (reconnecting) { reconnecting = false; say('Reconnected.'); }
           stage = 'terminal';
-          queueMicrotask(startTerminal);
+          // Back after a drop: the same terminal, its scrollback kept.
+          if (term) { password = ''; key = ''; passphrase = ''; queueMicrotask(() => { fit?.fit(); sendSize(); if (active) term?.focus(); }); }
+          else queueMicrotask(startTerminal);
+        } else if (m.type === 'prompts') {
+          prompts = m;
+          answers = m.prompts.map(() => '');
+          stage = 'prompts';
+          queueMicrotask(() => document.getElementById(`t-q-${id}-0`)?.focus());
         } else if (m.type === 'hostkey') {
           ask = m;
+          reconnecting = false;
           stage = 'form';
         } else if (m.type === 'error') {
+          // Still out of reach while reconnecting: the next try may find it.
+          if (reconnecting && m.network) return;
           error = m.error;
-          stage = 'form';
+          reconnecting = false;
+          stage = stage === 'terminal' ? 'ended' : 'form';
         } else if (m.type === 'closed') {
-          stage = 'ended';
+          exited = m.clean !== false;
+          if (exited) stage = 'ended';
         }
       } else if (term) {
         term.write(new Uint8Array(e.data));
       }
     };
     socket.onclose = () => {
-      if (ready && stage === 'terminal') stage = 'ended';
-      else if (stage === 'connecting') { stage = 'form'; error ||= 'The connection closed.'; }
+      if (mine !== socket) return;
+      if (stage === 'terminal' && !exited) reconnect();
+      else if (stage === 'terminal') stage = 'ended';
+      else if (stage === 'connecting' || stage === 'prompts') { prompts = null; stage = 'form'; error ||= 'The connection closed.'; }
     };
+  }
+
+  // The connection dropped (not an exit): sign in again, three times at most,
+  // further apart each time. A session that stays up half a minute starts the
+  // count again, as in the app; one that drops at once doesn't loop forever.
+  function reconnect() {
+    if (readyAt && Date.now() - readyAt > 30000) attempts = 0;
+    readyAt = 0;
+    session = '';
+    filesOpen = false;
+    if (!kept || attempts >= 3) {
+      reconnecting = false;
+      stage = 'ended';
+      error ||= 'The connection was lost.';
+      return;
+    }
+    attempts++;
+    reconnecting = true;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      ({ username, method, password, key, passphrase } = kept);
+      connect(null, true);
+    }, 1500 * attempts);
+  }
+
+  // Reconnect, from the ended session: with what was typed, else the form.
+  function again() {
+    close();
+    const c = kept ?? creds;
+    if (c) {
+      ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...c });
+      connect(null);
+    } else stage = 'form';
+  }
+
+  function answer(e) {
+    e.preventDefault();
+    if (socket?.readyState !== 1) return;
+    socket.send(JSON.stringify({ type: 'answers', answers }));
+    prompts = null;
+    stage = 'connecting';
+  }
+
+  function cancelPrompts() {
+    try { socket?.send(JSON.stringify({ type: 'answers', answers: null })); } catch {}
+    reconnecting = false;
+    prompts = null;
+    stage = 'form';
+    // Its close is this page's doing, not a dropped connection.
+    const s = socket;
+    socket = null;
+    try { s?.close(); } catch {}
+  }
+
+  async function chooseKey(e) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    try {
+      const text = await readKeyFile(file);
+      if (text) key = text;
+    } catch (err) {
+      toast(err.message, { error: true });
+    }
+  }
+
+  // Ctrl+Shift+F finds, as in the app and desktop terminals (Ctrl+F is the shell's).
+  const isFindKey = (e) => e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyF';
+  function findKey(e) {
+    if (e.type !== 'keydown' || !isFindKey(e)) return;
+    e.preventDefault();
+    openFind();
+  }
+  function openFind() {
+    finding = true;
+    queueMicrotask(() => {
+      const input = wrap?.querySelector('.find input');
+      input?.focus();
+      input?.select();
+      if (query) find();
+    });
   }
 
   const enc = new TextEncoder();
@@ -269,6 +397,8 @@
     term.open(screen);
     fit.fit();
     term.onData((d) => typed(d));
+    // Left to the page (findKey below), not sent to the shell.
+    term.attachCustomKeyEventHandler((e) => !isFindKey(e));
     const resize = () => {
       fit?.fit();
       if (socket?.readyState === 1 && term) socket.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
@@ -300,32 +430,58 @@
         </div>
       </div>
     {/if}
-    <div class="field"><label for="t-user">Username</label><input id="t-user" bind:value={username} autocapitalize="off" autocomplete="off" required></div>
+    <div class="field"><label for="t-user">Username</label><input id="t-user" bind:value={username} autocapitalize="off" autocomplete="username" required></div>
     <div class="seg" role="group" aria-label="Sign in with">
       <button type="button" class:on={method === 'password'} aria-pressed={method === 'password'} onclick={() => (method = 'password')}>Password</button>
       <button type="button" class:on={method === 'key'} aria-pressed={method === 'key'} onclick={() => (method = 'key')}>Private Key</button>
     </div>
     {#if method === 'password'}
-      <div class="field"><label for="t-pass">Password</label><PasswordInput id="t-pass" bind:value={password} autocomplete="off" /></div>
+      <div class="field"><label for="t-pass">Password</label><PasswordInput id="t-pass" bind:value={password} autocomplete="current-password" /></div>
     {:else}
-      <div class="field"><label for="t-key">Private Key</label><textarea id="t-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
+      <div class="field">
+        <label for="t-key">Private Key</label>
+        <textarea id="t-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea>
+        <input class="hidden-file" type="file" bind:this={keyFile} onchange={chooseKey} tabindex="-1" aria-hidden="true">
+        <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="upload-file" size={18} />Choose Key File</button>
+      </div>
       <div class="field"><label for="t-phrase">Passphrase (If It Has One)</label><PasswordInput id="t-phrase" bind:value={passphrase} autocomplete="off" /></div>
     {/if}
     <span class="muted small">Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
   </form>
+{:else if stage === 'prompts' && prompts}
+  <!-- The host's own questions (keyboard-interactive), as the app's sign-in dialog. -->
+  <form class="card" onsubmit={answer}>
+    <b>{prompts.name?.trim() || `Sign In to ${host?.label ?? 'the Host'}`}</b>
+    {#if prompts.instructions?.trim()}<p class="muted instructions">{prompts.instructions.trim()}</p>{/if}
+    {#each prompts.prompts as p, i (i)}
+      {@const code = isCodePrompt(p.prompt)}
+      {@const label = p.prompt.trim().replace(/:\s*$/, '') || 'Answer'}
+      <div class="field">
+        <label for={`t-q-${id}-${i}`}>{label}</label>
+        {#if p.echo || code}
+          <input id={`t-q-${id}-${i}`} bind:value={answers[i]} autocapitalize="off" spellcheck="false"
+            autocomplete={code ? 'one-time-code' : 'off'} inputmode={code ? 'numeric' : undefined}>
+        {:else}
+          <PasswordInput id={`t-q-${id}-${i}`} bind:value={answers[i]} autocomplete="current-password" />
+        {/if}
+      </div>
+    {/each}
+    <div class="row"><button class="button text" type="button" onclick={cancelPrompts}>Cancel</button><button class="button primary">Continue</button></div>
+  </form>
 {:else if stage === 'connecting'}
   <Spinner label="Connecting…" />
 {:else if stage === 'ended'}
-  <p>The session ended.</p>
-  <div class="row"><button class="button primary" type="button" onclick={() => { close(); if (creds) { ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...creds }); connect(null); } else stage = 'form'; }}>Reconnect</button></div>
+  <p class:error={!!error} role={error ? 'alert' : undefined}>{error || 'The session ended.'}</p>
+  <div class="row"><button class="button primary" type="button" onclick={again}>Reconnect</button></div>
 {:else if error}
   <p class="error" role="alert">{error}</p>
 {/if}
-<div class="wrap" class:hidden={stage !== 'terminal'} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="wrap" class:hidden={stage !== 'terminal'} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
   <div class="tools" role="toolbar" aria-label="Terminal">
-    <button type="button" class="tool" title="Find" aria-label="Find" onclick={() => { finding = !finding; if (!finding) closeFind(); }}><Icon name="search" size={18} /></button>
+    <button type="button" class="tool" title="Find (Ctrl+Shift+F)" aria-label="Find" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="search" size={18} /></button>
     <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
     <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
     <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
@@ -341,6 +497,7 @@
     {/if}
     {#if note}<span class="note" role="status">{note}</span>{/if}
   </div>
+  {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
   {#if finding}
     <div class="find">
       <input type="search" placeholder="Find in Terminal" bind:value={query} oninput={() => find()} aria-label="Find"
@@ -396,9 +553,6 @@
 {/if}
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
-  h1 { margin: 0; font-size: 22px; }
-  .link { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
   .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field textarea { font-family: var(--mono); font-size: 12.5px; }
@@ -432,4 +586,8 @@
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .key.locked { background: var(--accent); color: var(--on-accent); }
   .small { font-size: 13px; }
+  .key-file { align-self: flex-start; }
+  .hidden-file { display: none; }
+  .instructions { margin: 0; font-size: 14px; white-space: pre-line; }
+  .reconnecting { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); font-size: 14px; }
 </style>
