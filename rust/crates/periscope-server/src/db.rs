@@ -252,6 +252,15 @@ const STEPS: &[&str] = &[
     // 30: when a saved host was last opened (Unix seconds), so the web and the
     // app can list the most recent first. Not an edit: `updated` stays.
     "ALTER TABLE saved_hosts ADD COLUMN last_used INTEGER;",
+    // 31: the SSH host each person wakes a computer through (Wake Through), by
+    // the id the app keeps for it (`client_id`). Each person's own, as the
+    // routers are their own saved hosts; gone with the computer or the person.
+    "CREATE TABLE device_wake_via (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+        via TEXT NOT NULL,
+        PRIMARY KEY (user_id, device_id)
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

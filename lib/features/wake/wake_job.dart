@@ -65,7 +65,9 @@ typedef ServerApi =
 /// its network, or straight to its address), up once its agent is back
 /// online. When the server answers that a Wake Router's sign-in is needed,
 /// the wake goes through that router from this device instead, with the
-/// sign-in kept here, as a saved host's would.
+/// sign-in kept here, as a saved host's would. A computer with a Wake
+/// Through saved here goes through that host from this device from the
+/// start, without asking the server first.
 class ServerWakeJob extends WakeJob {
   ServerWakeJob({
     required this.id,
@@ -73,11 +75,19 @@ class ServerWakeJob extends WakeJob {
     required this.api,
     required this.hosts,
     required this.sendThrough,
+    this.wakeVia,
     this.onUp,
   });
 
   /// A job for computer [id] of the signed-in server, from [context].
-  factory ServerWakeJob.of(BuildContext context, int id, String label) {
+  /// [wakeVia] is its Wake Through, where the caller has it fresher than
+  /// the server's list.
+  factory ServerWakeJob.of(
+    BuildContext context,
+    int id,
+    String label, {
+    String? wakeVia,
+  }) {
     final scope = AppScope.of(context);
     final server = scope.server!;
     final senders = <WakeSender>[];
@@ -86,6 +96,9 @@ class ServerWakeJob extends WakeJob {
       label: label,
       api: server.api,
       hosts: () => scope.hosts.hosts,
+      wakeVia:
+          wakeVia ??
+          server.devices.where((d) => d.id == id).firstOrNull?.wakeVia,
       sendThrough: (host) {
         if (!context.mounted) {
           return Future<WakeResult>.value(
@@ -112,6 +125,10 @@ class ServerWakeJob extends WakeJob {
   /// This device's saved hosts, for the router the server names.
   final List<Host> Function() hosts;
 
+  /// The SSH host the person wakes it through (its Wake Through, by the id
+  /// kept here), if they set one.
+  final String? wakeVia;
+
   /// Sends the wake from this device through the router set as [host]'s
   /// Wake Through (see [WakeSender]).
   final Future<WakeResult> Function(Host host) sendThrough;
@@ -130,6 +147,17 @@ class ServerWakeJob extends WakeJob {
   Future<WakeResult> send() async {
     final routed = _viaRouter;
     if (routed != null) return sendThrough(routed);
+    // Its Wake Through, when that host is saved here: straight through it.
+    final via = wakeVia;
+    if (_sends == 0 && via != null) {
+      final own = hosts()
+          .where((h) => h.id == via && h.protocol == Protocol.ssh)
+          .firstOrNull;
+      if (own != null) {
+        _sends++;
+        return _through(own);
+      }
+    }
     final again = _sends++ > 0;
     final Object? answer;
     try {
@@ -175,6 +203,12 @@ class ServerWakeJob extends WakeJob {
         error: tr.wakeRouterNotHere(via),
       );
     }
+    return _through(router);
+  }
+
+  /// The wake through [router] from this device, the computer as a host
+  /// woken through it (kept for the resends).
+  Future<WakeResult> _through(Host router) async {
     final (address, mac) = await _wakeAddress();
     if (mac == null) {
       return WakeResult(

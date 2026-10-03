@@ -11,6 +11,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/core/theme/theme.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/keys/key_store.dart';
 import 'package:periscope/features/previews/preview_store.dart';
 import 'package:periscope/features/server/manage/computer_screen.dart';
@@ -31,6 +32,10 @@ class _Fake {
   final List<String> wakes = <String>[];
   int checks = 0;
 
+  /// Its Wake Through, and the bodies it was set with.
+  String? wakeVia;
+  final List<Object?> wakeViaPuts = <Object?>[];
+
   bool get online => wakes.isNotEmpty && checks >= upAfter;
 
   Map<String, Object?> get laptop => <String, Object?>{
@@ -50,6 +55,7 @@ class _Fake {
     'viewer': null,
     'last_seen': 1790000000,
     'can_wake': !online,
+    'wake_via': wakeVia,
   };
 
   late final MockClient client = MockClient((r) async {
@@ -88,6 +94,11 @@ class _Fake {
       case ('POST', '/api/devices/2/wake'):
         wakes.add(r.body);
         return ok({'ok': true, 'unicast': true});
+      case ('PUT', '/api/devices/2/wake-via'):
+        final body = jsonDecode(r.body) as Map;
+        wakeViaPuts.add(body);
+        wakeVia = body['via'] as String?;
+        return ok({'ok': true, 'wake_via': wakeVia});
     }
     return http.Response('{"error":"Not found."}', 404, headers: json);
   });
@@ -113,7 +124,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Future<SessionManager> open(WidgetTester tester, _Fake fake) async {
+  Future<SessionManager> open(
+    WidgetTester tester,
+    _Fake fake, {
+    HostStore? hosts,
+  }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -139,7 +154,7 @@ void main() {
     final sessions = SessionManager();
     await tester.pumpWidget(
       AppScope(
-        hosts: HostStore(directoryOverride: dir),
+        hosts: hosts ?? HostStore(directoryOverride: dir),
         settings: server!.settings,
         vault: Vault(),
         probe: const ReachabilityProbe(),
@@ -202,6 +217,61 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Wake Through lists the SSH hosts here and saves the choice', (
+    tester,
+  ) async {
+    final fake = _Fake();
+    final hosts = HostStore(directoryOverride: dir);
+    await tester.runAsync(() async {
+      await hosts.add(
+        label: 'Router',
+        address: '192.168.1.1',
+        protocol: Protocol.ssh,
+        username: 'admin',
+      );
+      await hosts.add(
+        label: 'Desk',
+        address: '192.168.1.9',
+        protocol: Protocol.rdp,
+      );
+    });
+    final router = hosts.hosts.firstWhere((h) => h.label == 'Router');
+    await open(tester, fake, hosts: hosts);
+    expect(find.text('Wake Through'), findsOneWidget);
+    await tester.ensureVisible(find.text('Wake Through'));
+    await tester.pump();
+    expect(
+      find.text(
+        'Automatic (a Periscope agent computer on its network, this '
+        'server, or your Wake Routers)',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    // Only its SSH hosts.
+    expect(find.text('Desk (SSH)'), findsNothing);
+    await tester.tap(find.text('Router (SSH)').last);
+    await tester.pump();
+    await settle(tester);
+    expect(fake.wakeViaPuts.single, {'via': router.id});
+    expect(find.text('Saved.'), findsOneWidget);
+    expect(find.text('Router (SSH)'), findsOneWidget);
+
+    // Back to the automatic choice: null clears it.
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.textContaining('Automatic (a Periscope agent').last,
+    );
+    await tester.pump();
+    await settle(tester);
+    expect(fake.wakeViaPuts.last, {'via': null});
+    expect(fake.wakeVia, isNull);
   });
 
   testWidgets('awake offers Connect, which opens its desktop', (tester) async {

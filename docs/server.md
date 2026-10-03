@@ -321,6 +321,14 @@ the LAN sides when it can't tell) and runs whichever tool the host has
 (`ether-wake`, `wakeonlan`, `wol` or Python), then says which one worked. It is in
 Activity with the interfaces it used.
 
+**Wake Through for agent computers** (a computer's page, under Network, for one that
+reported a MAC address; the app's Computer page has the same picker): pick one of your
+own SSH hosts, a router say, and every wake of that computer goes through it first,
+the same way as a saved host's. The choice is yours alone: someone else who can wake the
+computer keeps their own, and it goes when the computer is removed. Automatic (none
+picked) is the usual order below. Bulk Wake skips a computer with one, as its sign-in is
+typed for one computer at a time.
+
 **Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Routers, and the
 same list, kept with your account so the two follow each other): your routers, or any
 SSH hosts on the networks your machines are on, each with the networks it serves, the

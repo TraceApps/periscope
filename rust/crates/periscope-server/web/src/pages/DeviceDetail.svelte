@@ -109,6 +109,35 @@
     wakeFlow = true;
   }
 
+  // Wake Through: the SSH host of this person's that sends its wake-up (a
+  // router, say), theirs alone, as on a saved host. Offered once it has
+  // reported a MAC to wake it by, whether it's on or not.
+  const canPickVia = $derived(d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
+  let viaHosts = $state(null);
+  let viaAsked = false;
+  let savingVia = $state(false);
+  $effect(() => {
+    if (canPickVia && !viaAsked) {
+      viaAsked = true;
+      api('GET', '/hosts')
+        .then((r) => (viaHosts = (r.hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client)))
+        .catch(() => (viaHosts = []));
+    }
+  });
+
+  async function setWakeVia(value) {
+    savingVia = true;
+    try {
+      const r = await api('PUT', `/devices/${id}/wake-via`, { via: value || null });
+      d.wake_via = r.wake_via ?? null;
+      toast('Saved.');
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    savingVia = false;
+    load();
+  }
+
   async function wakeDone(result) {
     wakeFlow = false;
     if (result === 'awake' || result === 'connect') {
@@ -342,6 +371,17 @@
         {/each}
         <dt>Last Seen</dt><dd>{d.online ? 'Now' : when(d.last_seen)}</dd>
       </dl>
+      {#if canPickVia}
+        <div class="field wake-via"><label for="d-wake-via">Wake Through</label>
+          {#key `${d.wake_via}|${viaHosts?.length}`}
+            <select id="d-wake-via" value={d.wake_via ?? ''} disabled={savingVia} onchange={(e) => setWakeVia(e.currentTarget.value)}>
+              <option value="">Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)</option>
+              {#each viaHosts ?? [] as x (x.id)}<option value={x.client}>{x.label}</option>{/each}
+              {#if d.wake_via && viaHosts && !viaHosts.some((x) => x.client === d.wake_via)}<option value={d.wake_via}>A host that is no longer here</option>{/if}
+            </select>
+          {/key}
+          <span class="field-hint">A router or another SSH host on its network wakes it (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
+      {/if}
     </section>
 
     <section class="card">
@@ -535,6 +575,9 @@
   .kind { display: block; font-size: 12px; color: var(--text-3); }
   dd.net { flex-direction: column; align-items: flex-start; gap: 2px; }
   .mac { font-size: 12.5px; color: var(--text-3); }
+  .wake-via { margin-top: 18px; }
+  .wake-via select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .bar { display: block; width: 100%; max-width: 220px; height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .bar > span { display: block; height: 100%; background: var(--accent); }

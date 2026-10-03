@@ -10,11 +10,13 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
+import '../../backup/host_mirror.dart';
 import '../../files/downloads.dart' show formatBytes;
 import '../../hosts/model/host.dart';
 import '../../sessions/session_manager.dart';
 import '../../wake/wake_dialog.dart';
 import '../../wake/wake_job.dart';
+import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
 import 'events.dart';
 import 'manage_common.dart';
@@ -49,6 +51,37 @@ class _ComputerScreenState extends State<ComputerScreen>
     );
     if (ok) await reload();
     return ok;
+  }
+
+  /// Sets the host this person wakes it through (its Wake Through), or with
+  /// null the automatic choice. Theirs alone, kept by the server.
+  Future<void> _setWakeVia(String? via) async {
+    await attempt(
+      context,
+      () => _server.api(
+        'PUT',
+        '/devices/${widget.id}/wake-via',
+        body: <String, Object?>{'via': via},
+      ),
+      done: context.l10n.manageSaved,
+    );
+    // Either way, what the server holds now (a refused one goes back).
+    await reload();
+  }
+
+  /// The hosts it can be woken through: this device's own SSH hosts the
+  /// server holds too (a Wake Through names one of the person's hosts there).
+  List<Host> _wakeViaHosts() {
+    final scope = AppScope.of(context);
+    final shared = scope.shared;
+    return scope.hosts.hosts
+        .where(
+          (h) =>
+              h.protocol == Protocol.ssh &&
+              MirrorHost.mirrors(h) &&
+              (shared == null || shared.isMirrored(h.id)),
+        )
+        .toList();
   }
 
   Future<void> _rename() async {
@@ -118,7 +151,12 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (!mounted) return;
     final outcome = await showWake(
       context,
-      () => ServerWakeJob.of(context, widget.id, name),
+      () => ServerWakeJob.of(
+        context,
+        widget.id,
+        name,
+        wakeVia: data!['wake_via'] as String?,
+      ),
     );
     if (!mounted) return;
     switch (outcome) {
@@ -378,6 +416,15 @@ class _ComputerScreenState extends State<ComputerScreen>
       ?aboutText('version'),
     ].join(' ');
     final history = (d['history'] as List? ?? const <Object?>[]);
+    // Woken by a MAC it reported, so whoever may wake it picks how.
+    final wakeable = addresses.any(
+      (a) =>
+          a is Map &&
+          a['mac'] != null &&
+          (a['kind'] == 'wired' || a['kind'] == 'wifi'),
+    );
+    final wakeVia = d['wake_via'] as String?;
+    final viaHosts = manage && wakeable ? _wakeViaHosts() : const <Host>[];
 
     return <Widget>[
       SettingsGroup(
@@ -574,6 +621,25 @@ class _ComputerScreenState extends State<ComputerScreen>
                   '${a['address']}',
                   if (a['mac'] != null) '${a['mac']}',
                 ].join(' · '),
+              ),
+            if (manage && wakeable)
+              Padding(
+                padding: const EdgeInsets.all(Tk.s4),
+                child: WakeViaPicker(
+                  // Rebuilt with what the server holds after each change,
+                  // and when the hosts here change.
+                  key: ValueKey<String>(
+                    '$wakeVia|${viaHosts.map((h) => h.id).join(',')}',
+                  ),
+                  value: wakeVia,
+                  hosts: viaHosts,
+                  none: l.deviceWakeThroughAutomatic,
+                  helper: l.deviceWakeThroughHelp,
+                  stale: l.deviceWakeThroughGone,
+                  onChanged: _busy
+                      ? null
+                      : (v) => unawaited(_setWakeVia(v)),
+                ),
               ),
           ],
         ),

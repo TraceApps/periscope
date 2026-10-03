@@ -457,6 +457,9 @@ struct Listed {
     /// app can tell which of its own saved hosts is the same machine.
     lan: Vec<String>,
     macs: Vec<String>,
+    /// The SSH host this person wakes it through (Wake Through), by the id
+    /// the app keeps for it; none for the automatic choice (see [wake]).
+    wake_via: Option<String>,
 }
 
 /// Who may reach device `d`, in SQL: an admin, its owner, or someone
@@ -473,17 +476,31 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
 /// The computers [user] may see, or just computer [only].
 fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     // The server's builds, to tell whose agent is behind.
-    let builds: std::collections::HashMap<&str, Option<crate::deploy::Build>> =
-        crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(&app, a))).collect();
+    let builds: Builds = crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(app, a))).collect();
     let db = app.db.lock().unwrap();
+    let agents = app.agents.lock().unwrap();
+    listed_in(&db, &agents, &builds, user, only)
+}
+
+/// The server's agent builds, by platform.
+type Builds = std::collections::HashMap<&'static str, Option<crate::deploy::Build>>;
+
+/// [listed] from the database, the computers online now and the builds.
+fn listed_in(
+    db: &rusqlite::Connection,
+    agents: &std::collections::HashMap<i64, crate::agents::Live>,
+    builds: &Builds,
+    user: &User,
+    only: Option<i64>,
+) -> ApiResult<Vec<Listed>> {
     let mut stmt = db.prepare(&format!(
         "SELECT d.id, d.name, u.name, d.grp, d.access, d.about, d.last_seen, d.fingerprint, d.owner_id,
             (SELECT COUNT(*) FROM device_shares s WHERE s.device_id = d.id), d.temporary, d.agent, d.tags, d.machine, d.watch,
-            (SELECT p.at FROM device_pictures p WHERE p.device_id = d.id)
+            (SELECT p.at FROM device_pictures p WHERE p.device_id = d.id),
+            (SELECT w.via FROM device_wake_via w WHERE w.device_id = d.id AND w.user_id = ?2)
          FROM devices d JOIN users u ON u.id = d.owner_id WHERE {REACHABLE} AND (?3 IS NULL OR d.id = ?3)
          ORDER BY d.name COLLATE NOCASE"
     ))?;
-    let agents = app.agents.lock().unwrap();
     let devices = stmt
         .query_map(params![user.admin(), user.id, only], |r| {
             let id: i64 = r.get(0)?;
@@ -518,6 +535,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
                 watch: r.get(14)?,
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
+                wake_via: r.get(16)?,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -668,14 +686,59 @@ pub async fn disconnect(
     Ok(Json(json!({ "ok": true })))
 }
 
-/// Wakes a sleeping computer with a Wake-on-LAN magic packet: through an
-/// online agent that shares its network (the usual way, since the server
-/// rarely reaches that network), and straight from the server too when the
-/// server is on the same network; and when neither could send it, through the
-/// person's Wake Router for its network (Account > Wake Routers), whose
-/// sign-in the page types (the same body as a saved host's wake). Needs a MAC
-/// address the computer reported while it was on, and that it was left set to
-/// wake from the network.
+/// Which of their saved SSH hosts [user] wakes computer [id] through (its
+/// Wake Through, by the id the app keeps for it), if they set one.
+pub(crate) fn wake_via_of(db: &rusqlite::Connection, user: i64, id: i64) -> rusqlite::Result<Option<String>> {
+    db.query_row("SELECT via FROM device_wake_via WHERE user_id = ?1 AND device_id = ?2", params![user, id], |r| r.get(0))
+        .optional()
+}
+
+/// A computer's Wake Through: one of the person's own saved SSH hosts (by the
+/// id the app keeps for it), or none for the automatic choice.
+#[derive(Deserialize)]
+pub struct WakeVia {
+    via: Option<String>,
+}
+
+/// Sets the host [user] wakes computer [id] through, or with none clears it.
+/// Each person's own: someone else who may wake it keeps their own choice.
+fn put_wake_via(db: &rusqlite::Connection, user: &User, id: i64, via: Option<&str>) -> ApiResult<()> {
+    manageable(db, user, id)?;
+    match via.map(str::trim).filter(|v| !v.is_empty()) {
+        None => {
+            db.execute("DELETE FROM device_wake_via WHERE user_id = ?1 AND device_id = ?2", params![user.id, id])?;
+        }
+        Some(via) => {
+            if crate::gateway::relay_in(db, user.id, via)?.is_none() {
+                return Err(ApiError::new(StatusCode::BAD_REQUEST, "Wake Through has to be one of your own saved SSH hosts."));
+            }
+            db.execute(
+                "INSERT INTO device_wake_via (user_id, device_id, via) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (user_id, device_id) DO UPDATE SET via = excluded.via",
+                params![user.id, id, via],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Sets or clears a computer's Wake Through, for anyone who may wake it.
+pub async fn set_wake_via(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>, Json(w): Json<WakeVia>) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    put_wake_via(&db, &user, id, w.via.as_deref())?;
+    Ok(Json(json!({ "ok": true, "wake_via": wake_via_of(&db, user.id, id)? })))
+}
+
+/// Wakes a sleeping computer with a Wake-on-LAN magic packet. Through the SSH
+/// host the person set as its Wake Through when there is one (a router, say),
+/// whose sign-in the page types. Otherwise through an online agent that shares
+/// its network (the usual way, since the server rarely reaches that network),
+/// and straight from the server too when the server is on the same network;
+/// and when neither could send it, through the person's Wake Router for its
+/// network (Account > Wake Routers), whose sign-in the page types too (the
+/// same body as a saved host's wake). Needs a MAC address the computer
+/// reported while it was on, and that it was left set to wake from the
+/// network.
 pub async fn wake(
     State(app): State<Arc<App>>,
     user: User,
@@ -700,6 +763,20 @@ pub async fn wake(
             StatusCode::BAD_REQUEST,
             format!("{name} hasn't reported a network address to wake from. Connect to it once while it's on."),
         ));
+    }
+    // The host this person picked to wake it through comes first.
+    let via = wake_via_of(&app.db.lock().unwrap(), user.id, id)?;
+    if let Some(via) = via {
+        let Some(relay) = crate::gateway::relay_host(&app, user.id, &via)? else {
+            return Err(ApiError::new(
+                StatusCode::CONFLICT,
+                format!("The host {name} is woken through isn't there any more. Change Wake Through on its page."),
+            ));
+        };
+        let (target, mac) = wake_address(&nets);
+        let mac = mac.unwrap_or_default();
+        let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail: json!({}) };
+        return crate::gateway::wake_through(&app, &user, &ip, relay, &name, &mac, target, login, woken).await;
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
     let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
@@ -1202,7 +1279,7 @@ pub async fn bulk(
         let outcome: ApiResult<String> = match b.action.as_str() {
             "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id), None).await.and_then(|j| {
                 if let Some(via) = j.0["ask"].as_str().and(j.0["via"].as_str()) {
-                    // Its Wake Router's sign-in is typed for one computer at a time.
+                    // Its Wake Through's or Wake Router's sign-in is typed for one computer at a time.
                     Err(ApiError::new(StatusCode::CONFLICT, format!("It wakes through {via}, which needs its sign-in. Wake it on its own.")))
                 } else if j.0["via"].is_string() {
                     Ok(format!("Wake sent through {}.", j.0["via"].as_str().unwrap_or_default()))
@@ -1553,6 +1630,83 @@ mod tests {
         // No address: its first MAC, the router's every LAN side.
         let (target, mac) = wake_address(&networks(r#"{"addresses":[{"kind":"wired","mac":"02:00:00:00:00:01"}]}"#));
         assert_eq!((target, mac.as_deref()), (None, Some("02:00:00:00:00:01")));
+    }
+
+    /// A database with alice (a member) and carol (an admin), alice's
+    /// computer #1, and saved hosts by the app's ids: alice's SSH router
+    /// (r1), her RDP desktop (d1) and a Quick Connect SSH host (t1); carol's
+    /// SSH host (c1).
+    fn wake_via_db(name: &str) -> (std::path::PathBuf, rusqlite::Connection, User, User) {
+        let dir = std::env::temp_dir().join(format!("periscope-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, user, role) in [(1, "alice", "member"), (2, "carol", "admin"), (3, "bob", "member")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', ?3, 0)", params![id, user, role]).unwrap();
+        }
+        db.execute(
+            "INSERT INTO devices (id, name, owner_id, grp, access, fingerprint, secret, created, last_seen, machine)
+             VALUES (1, 'pc', 1, 'Home', 'ask', 'f', 's', 0, 0, ?1)",
+            params![r#"{"addresses":[{"kind":"wired","address":"172.17.0.50","mac":"02-00-00-00-00-51"}]}"#],
+        )
+        .unwrap();
+        for (user, client, protocol, temp) in [(1, "r1", "ssh", 0), (1, "d1", "rdp", 0), (1, "t1", "ssh", 1), (2, "c1", "ssh", 0)] {
+            db.execute(
+                "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, client_id, temp) VALUES (?1, ?2, ?3, 'h', 22, '', '', 0, ?2, ?4)",
+                params![user, client, protocol, temp],
+            )
+            .unwrap();
+        }
+        let user = |id: i64, name: &str, role: &str| User { id, name: name.into(), username: name.into(), role: role.into(), two_step: false };
+        (dir, db, user(1, "alice", "member"), user(2, "carol", "admin"))
+    }
+
+    #[test]
+    fn a_computer_wakes_through_only_its_waker_s_own_ssh_host() {
+        let (dir, db, alice, _) = wake_via_db("wake-via-own");
+        let refused = |via: &str| put_wake_via(&db, &alice, 1, Some(via)).err().map(|e| e.0);
+        // Not an SSH host, opened once, someone else's, or not there at all.
+        for via in ["d1", "t1", "c1", "gone"] {
+            assert_eq!(refused(via), Some(StatusCode::BAD_REQUEST), "{via}");
+        }
+        assert_eq!(wake_via_of(&db, 1, 1).unwrap(), None);
+        assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
+        assert_eq!(wake_via_of(&db, 1, 1).unwrap().as_deref(), Some("r1"));
+        // None, or nothing typed, is the automatic choice again.
+        assert!(put_wake_via(&db, &alice, 1, None).is_ok());
+        assert_eq!(wake_via_of(&db, 1, 1).unwrap(), None);
+        assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
+        assert!(put_wake_via(&db, &alice, 1, Some(" ")).is_ok());
+        assert_eq!(wake_via_of(&db, 1, 1).unwrap(), None);
+        // Someone who can't wake it can't set it.
+        let bob = User { id: 3, name: "bob".into(), username: "bob".into(), role: "member".into(), two_step: false };
+        assert_eq!(put_wake_via(&db, &bob, 1, None).err().map(|e| e.0), Some(StatusCode::NOT_FOUND));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_person_keeps_their_own_wake_through_and_it_is_on_their_device_json() {
+        let (dir, db, alice, carol) = wake_via_db("wake-via-people");
+        assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
+        assert!(put_wake_via(&db, &carol, 1, Some("c1")).is_ok());
+        let json = |u: &User| serde_json::to_value(listed_in(&db, &Default::default(), &Default::default(), u, Some(1)).ok().unwrap()).unwrap()[0]["wake_via"].clone();
+        assert_eq!(json(&alice), json!("r1"));
+        assert_eq!(json(&carol), json!("c1"));
+        // Clearing one's leaves the other's.
+        assert!(put_wake_via(&db, &carol, 1, None).is_ok());
+        assert_eq!(json(&carol), Value::Null);
+        assert_eq!(json(&alice), json!("r1"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_removed_computer_takes_its_wake_through_with_it() {
+        let (dir, db, alice, carol) = wake_via_db("wake-via-removed");
+        assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
+        assert!(put_wake_via(&db, &carol, 1, Some("c1")).is_ok());
+        db.execute("DELETE FROM devices WHERE id = 1", []).unwrap();
+        let left: i64 = db.query_row("SELECT COUNT(*) FROM device_wake_via", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

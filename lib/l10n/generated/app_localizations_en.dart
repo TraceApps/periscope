@@ -5356,6 +5356,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceWake => 'Wake';
 
   @override
+  String get deviceWakeThroughAutomatic =>
+      'Automatic (a Periscope agent computer on its network, this server, or your Wake Routers)';
+
+  @override
+  String get deviceWakeThroughHelp =>
+      'A router or another SSH host on its network wakes it (the same setting as in the web console).';
+
+  @override
+  String get deviceWakeThroughGone => 'A host that is no longer here';
+
+  @override
   String get deviceDiag => 'Detailed Logging';
 
   @override

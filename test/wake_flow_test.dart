@@ -337,9 +337,11 @@ void main() {
       Object? Function(String method, String path, Object? body) answer, {
       List<Host> hosts = const <Host>[],
       List<Host>? routed,
+      String? wakeVia,
     }) => ServerWakeJob(
       id: 2,
       label: 'Laptop',
+      wakeVia: wakeVia,
       api: (method, path, {body}) async {
         calls.add((method, path, body));
         final a = answer(method, path, body);
@@ -439,6 +441,64 @@ void main() {
         expect(calls.where((c) => c.$1 == 'POST'), hasLength(1));
       },
     );
+
+    test('its Wake Through saved here sends through that host from the '
+        'start, without asking the server', () async {
+      final calls = <(String, String, Object?)>[];
+      final routed = <Host>[];
+      const router = Host(
+        id: 'r1',
+        label: 'Router',
+        address: '192.168.1.1',
+        protocol: Protocol.ssh,
+        port: 22,
+      );
+      final j = job(
+        calls,
+        (m, p, b) => m == 'GET'
+            ? <String, Object?>{
+                'online': false,
+                'machine': <String, Object?>{
+                  'addresses': <Object?>[
+                    <String, Object?>{
+                      'kind': 'wired',
+                      'address': '192.168.1.5',
+                      'mac': 'aa:bb:cc:dd:ee:ff',
+                    },
+                  ],
+                },
+              }
+            : <String, Object?>{'ok': true},
+        hosts: const <Host>[router],
+        routed: routed,
+        wakeVia: 'r1',
+      );
+      final first = await j.send();
+      expect(first.sent, isTrue);
+      expect(first.targets, <String>['Router']);
+      expect(routed.single.wakeViaId, 'r1');
+      expect(routed.single.macAddress, 'aa:bb:cc:dd:ee:ff');
+      expect(routed.single.address, '192.168.1.5');
+      await j.send();
+      expect(routed, hasLength(2));
+      expect(calls.where((c) => c.$1 == 'POST'), isEmpty);
+    });
+
+    test('a Wake Through not saved here is left to the server', () async {
+      final calls = <(String, String, Object?)>[];
+      final routed = <Host>[];
+      final j = job(
+        calls,
+        (m, p, b) => <String, Object?>{'ok': true, 'via': 'Router'},
+        routed: routed,
+        wakeVia: 'r9',
+      );
+      final r = await j.send();
+      expect(r.sent, isTrue);
+      expect(r.targets, <String>['Router']);
+      expect(routed, isEmpty);
+      expect(calls.single.$1, 'POST');
+    });
 
     test('a router that is not saved here says so', () async {
       final j = job(

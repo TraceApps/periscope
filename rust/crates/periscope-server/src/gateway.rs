@@ -342,7 +342,7 @@ pub(crate) fn relay_host(app: &App, user: i64, client: &str) -> rusqlite::Result
     relay_in(&app.db.lock().unwrap(), user, client)
 }
 
-fn relay_in(db: &rusqlite::Connection, user: i64, client: &str) -> rusqlite::Result<Option<Relay>> {
+pub(crate) fn relay_in(db: &rusqlite::Connection, user: i64, client: &str) -> rusqlite::Result<Option<Relay>> {
     db
         .query_row(
             "SELECT id, label, address, port, username, host_key FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2 AND protocol = 'ssh' AND temp = 0",

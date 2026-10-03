@@ -27,6 +27,7 @@ class ServerDevice {
     this.canWake = false,
     this.lan = const <String>[],
     this.macs = const <String>[],
+    this.wakeVia,
   });
 
   factory ServerDevice.fromJson(Map<String, Object?> j) => ServerDevice(
@@ -42,6 +43,7 @@ class ServerDevice {
     canWake: j['can_wake'] == true,
     lan: <String>[...?(j['lan'] as List?)?.whereType<String>()],
     macs: <String>[...?(j['macs'] as List?)?.whereType<String>()],
+    wakeVia: j['wake_via'] as String?,
   );
 
   final int id;
@@ -68,6 +70,10 @@ class ServerDevice {
   /// Its wired and Wi-Fi addresses and MACs, as its agent last said.
   final List<String> lan;
   final List<String> macs;
+
+  /// The SSH host the signed-in person wakes it through (its Wake Through),
+  /// by the id this app keeps for the host; null for the automatic choice.
+  final String? wakeVia;
 }
 
 /// A help link: for someone to run, to be helped (see

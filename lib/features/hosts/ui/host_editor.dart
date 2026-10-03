@@ -9,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/password_field.dart';
 import '../../../l10n/l10n.dart';
 import '../../keys/keys_screen.dart';
+import '../../wake/wake_via_picker.dart';
 import '../../../core/platform/monitor_span.dart';
 import '../model/desktop_effects.dart';
 import '../model/host.dart';
@@ -767,9 +768,16 @@ class _HostEditorState extends State<_HostEditor> {
         },
       ),
       const SizedBox(height: Tk.s3),
-      _WakeViaPicker(
+      WakeViaPicker(
         value: _wakeViaId,
-        excludeId: widget.existing?.id,
+        hosts: AppScope.of(context).hosts.hosts
+            .where(
+              (h) =>
+                  h.protocol == Protocol.ssh && h.id != widget.existing?.id,
+            )
+            .toList(),
+        none: l.editorWakeDirect,
+        helper: l.editorWakeThroughHelp,
         onChanged: (id) => setState(() => _wakeViaId = id),
       ),
 
@@ -1632,47 +1640,6 @@ class _JumpPicker extends StatelessWidget {
       ),
       items: <DropdownMenuItem<String?>>[
         DropdownMenuItem<String?>(child: Text(l.editorDirect)),
-        for (final h in ssh)
-          DropdownMenuItem<String?>(
-            value: h.id,
-            child: Text(l.editorThroughItem(h.label)),
-          ),
-      ],
-      onChanged: onChanged,
-    );
-  }
-}
-
-/// Picks the SSH host that sends this host's magic packet, or this device.
-class _WakeViaPicker extends StatelessWidget {
-  const _WakeViaPicker({
-    required this.value,
-    required this.onChanged,
-    this.excludeId,
-  });
-
-  final String? value;
-  final String? excludeId;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final ssh = AppScope.of(context).hosts.hosts
-        .where((h) => h.protocol == Protocol.ssh && h.id != excludeId)
-        .toList();
-    final current = ssh.any((h) => h.id == value) ? value : null;
-    return DropdownButtonFormField<String?>(
-      initialValue: current,
-      style: _fieldStyle(context),
-      decoration: InputDecoration(
-        labelText: l.editorWakeThrough,
-        prefixIcon: const Icon(Icons.cell_tower_rounded, size: 20),
-        helperText: l.editorWakeThroughHelp,
-        helperMaxLines: 4,
-      ),
-      items: <DropdownMenuItem<String?>>[
-        DropdownMenuItem<String?>(child: Text(l.editorWakeDirect)),
         for (final h in ssh)
           DropdownMenuItem<String?>(
             value: h.id,

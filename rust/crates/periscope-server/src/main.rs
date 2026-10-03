@@ -185,6 +185,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/shares", get(devices::shares).put(devices::set_shares))
         .route("/devices/{id}/diagnostics", post(devices::diagnostics))
         .route("/devices/{id}/wake", post(devices::wake))
+        .route("/devices/{id}/wake-via", axum::routing::put(devices::set_wake_via))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
         .route("/hosts/mirror", get(gateway::mirror_get).put(gateway::mirror_put))
         .route("/hosts/mirror/{client_id}/shares", get(gateway::mirror_shares_get).put(gateway::mirror_shares_put))

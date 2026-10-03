@@ -67,6 +67,12 @@ A router can only wake machines at its own place: two sites joined by a VPN
 still each need their own router, since the wake message can't cross the
 VPN.
 
+A computer with the Periscope agent has **Wake Through** on its Computer page
+(the web console's computer page too, the same choice): pick one of your SSH
+hosts on its network and its wakes go through that host first. When that host
+is saved on this device, the app signs in to it and sends the wake from there
+itself; otherwise the server does, asking for the host's sign-in.
+
 Signed in to a Periscope server (with Sync App Settings on), the routers are
 kept with your account: every device you sign in on, and the web console's
 **Account > Wake Routers**, share the same list, and the web console wakes
