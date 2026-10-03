@@ -89,10 +89,10 @@ async fn sftp(live: &Live) -> ApiResult<Arc<SftpSession>> {
     channel
         .request_subsystem(true, "sftp")
         .await
-        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file transfer (SFTP)."))?;
+        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file access."))?;
     let session = SftpSession::new(channel.into_stream())
         .await
-        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file transfer (SFTP)."))?;
+        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file access."))?;
     let session = Arc::new(session);
     *slot = Some(session.clone());
     Ok(session)

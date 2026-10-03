@@ -784,9 +784,9 @@ void main() {
     await settle(tester);
     expect(find.text('Jay (You)'), findsOneWidget);
     expect(find.text('Invite for a member'), findsOneWidget);
-    await tester.tap(find.byTooltip('Invite Someone'));
+    await tester.tap(find.byTooltip('Invite Person'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Make Invite'));
+    await tester.tap(find.text('Make Invite Link'));
     await settle(tester);
     expect(fake.changes.last.$2, '/api/invites');
     expect(find.text('http://srv/invite/n'), findsOneWidget);
@@ -803,7 +803,7 @@ void main() {
     expect(find.text('No build on this server'), findsOneWidget);
     expect(find.text('Office rollout'), findsOneWidget);
     expect(find.textContaining('3 of 10 uses'), findsOneWidget);
-    await tester.tap(find.text('Update All That Are Behind'));
+    await tester.tap(find.text('Update All (1)'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));
   });
@@ -850,7 +850,7 @@ void main() {
     await settle(tester);
     expect(
       find.text(
-        'Jay sent a wake-up to Laptop, through a computer on its network',
+        'Jay woke Laptop, through a computer on its network',
       ),
       findsOneWidget,
     );

@@ -99,7 +99,7 @@
       const r = await api('POST', `/devices/${id}/wake`);
       wakeMsg = r.relayed
         ? 'Wake sent over its network. It should come on shortly.'
-        : 'Wake sent from the server. If it is on the server\'s network, it should come on shortly.';
+        : 'Wake sent from the server. It should come on shortly if it is on the server\'s network.';
     } catch (e) {
       wakeMsg = e.message;
     } finally {
@@ -176,8 +176,8 @@
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     let i = 0;
     let v = n;
-    while (v >= 1024 && i < units.length - 1) {
-      v /= 1024;
+    while (v >= 1000 && i < units.length - 1) {
+      v /= 1000;
       i++;
     }
     return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
@@ -232,7 +232,7 @@
         {:else}
           <span class="dot" style="background: var(--offline)"></span><span class="muted">Offline, last seen {ago(d.last_seen, false).toLowerCase()}</span>
         {/if}
-        {#if d.temporary}<span class="help-tag">Help session</span>{/if}
+        {#if d.temporary}<span class="help-tag">Help Session</span>{/if}
       </div>
     </div>
     <div class="head-actions">
@@ -282,13 +282,13 @@
       <h2>Hardware</h2>
       <dl>
         {#if m.model}<dt>Model</dt><dd>{m.model}</dd>{/if}
-        {#if m.cpu}<dt>Processor</dt><dd>{m.cpu}{m.cores ? `, ${m.cores} threads` : ''}</dd>{/if}
+        {#if m.cpu}<dt>Processor</dt><dd>{m.cpu}{m.cores ? `, ${m.cores} cores` : ''}</dd>{/if}
         {#if d.about?.gpu}<dt>Graphics</dt><dd>{d.about.gpu}</dd>{/if}
         {#if d.about?.arch}<dt>Architecture</dt><dd>{d.about.arch}</dd>{/if}
         {#if m.memory}
           <dt>Memory</dt>
           <dd>
-            {bytes(m.memory)}{m.memory_free != null ? `, ${bytes(m.memory_free)} free` : ''}
+            {m.memory_free != null ? `${bytes(m.memory_free)} free of ${bytes(m.memory)}` : bytes(m.memory)}
             {#if m.memory_free != null}<span class="bar" aria-hidden="true"><span style="width: {used(m.memory, m.memory_free)}%"></span></span>{/if}
           </dd>
         {/if}
@@ -346,7 +346,7 @@
         {#if d.about?.encoder}<dt>Picture</dt><dd>{d.about.encoder}</dd>{/if}
       </dl>
       <div class="can">
-        {#each [['files', 'Files'], ['gamepads', 'Game controllers'], ['virtual_display', 'Virtual display']] as [key, label] (key)}
+        {#each [['files', 'Files'], ['gamepads', 'Game Controllers'], ['virtual_display', 'Virtual Display']] as [key, label] (key)}
           <span class="chip" class:on={d.about?.[key]}><Icon name={d.about?.[key] ? 'check' : 'close'} size={14} />{label}</span>
         {/each}
       </div>
@@ -368,17 +368,17 @@
               </form>
             {:else}
               {d.group}
-              {#if d.manage}<button class="icon" type="button" aria-label="Change group" title="Change group" onclick={() => edit('group')}><Icon name="edit" size={16} /></button>{/if}
+              {#if d.manage}<button class="icon" type="button" aria-label="Change Group" title="Change Group" onclick={() => edit('group')}><Icon name="edit" size={16} /></button>{/if}
             {/if}
           </dd>
           <dt>Tags</dt>
           <dd class="tags">
             {#each d.tags ?? [] as t (t)}
-              <span class="tag">{t}{#if d.manage}<button type="button" aria-label="Take {t} off" title="Take off" onclick={() => dropTag(t)}><Icon name="close" size={12} /></button>{/if}</span>
+              <span class="tag">{t}{#if d.manage}<button type="button" aria-label="Remove {t}" title="Remove Tag" onclick={() => dropTag(t)}><Icon name="close" size={12} /></button>{/if}</span>
             {/each}
             {#if d.manage}
               <form class="tag-add" onsubmit={addTag}>
-                <input aria-label="Add a tag" placeholder={d.tags?.length ? 'Add' : 'Add a tag: office, laptop'} bind:value={tagDraft} maxlength="24" disabled={saving}>
+                <input aria-label="Add a Tag" placeholder={d.tags?.length ? 'Add' : 'Add a tag: office, laptop'} bind:value={tagDraft} maxlength="24" disabled={saving}>
               </form>
             {:else if !d.tags?.length}
               None
@@ -387,9 +387,9 @@
           {#if d.manage}
             <dt>Offline Alerts</dt>
             <dd>
-              <Segmented small label="Offline alerts" value={!!d.watch} onchange={(v) => save('watch', v)}
+              <Segmented small label="Offline Alerts" value={!!d.watch} onchange={(v) => save('watch', v)}
                 options={[{ value: false, label: 'Off' }, { value: true, label: 'Alert Me' }]} />
-              <span class="muted small">{d.watch ? 'A message goes out if it stays offline for a while, and when it\'s back (Settings > Alerts).' : 'No message if it goes offline.'}</span>
+              <span class="muted small">{d.watch ? 'A message goes out if it stays offline for a while, and when it\'s back (Settings > Notifications).' : 'No message if it goes offline.'}</span>
             </dd>
           {/if}
           <dt>Connecting</dt>
@@ -399,7 +399,7 @@
                 options={[{ value: 'unattended', label: 'Connect Right Away' }, { value: 'ask', label: 'Ask Every Time' }]} />
               <span class="muted small">{d.access === 'ask' ? 'Someone at the computer lets each connection in.' : 'Nobody needs to be there.'}</span>
             {:else}
-              {d.access === 'ask' ? 'Ask every time' : 'Right away'}
+              {d.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'}
             {/if}
           </dd>
         {/if}
@@ -431,7 +431,7 @@
         <dl>
           <dt>Detailed Logging</dt>
           <dd>
-            <Segmented small label="Detailed logging" value={!!d.diagnostics_until} disabled={diagnosing} onchange={setDiagnostics}
+            <Segmented small label="Detailed Logging" value={!!d.diagnostics_until} disabled={diagnosing} onchange={setDiagnostics}
               options={[{ value: false, label: 'Off' }, { value: true, label: 'On for an Hour' }]} />
             <span class="muted small">{d.diagnostics_until
               ? `On until ${until(d.diagnostics_until)}, then off by itself.`

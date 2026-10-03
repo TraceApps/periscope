@@ -126,7 +126,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     }
     expect(find.text('Desk Did Not Answer'), findsOneWidget);
-    expect(find.textContaining('static ARP entry'), findsOneWidget);
+    expect(find.textContaining('forgotten its address'), findsOneWidget);
     expect(find.text('Keep Trying'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

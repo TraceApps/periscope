@@ -256,9 +256,9 @@ pub enum Failure {
 impl Failure {
     pub fn message(&self, host: &str) -> String {
         match self {
-            Failure::NoTool => format!("{host} has nothing to send a wake packet with. Install wakeonlan or etherwake there."),
-            Failure::Failed(detail) if detail.is_empty() => format!("{host} couldn't send the wake packet."),
-            Failure::Failed(detail) => format!("{host} couldn't send the wake packet: {detail}"),
+            Failure::NoTool => format!("{host} has no way to send a wake. Install wakeonlan or etherwake there."),
+            Failure::Failed(detail) if detail.is_empty() => format!("{host} couldn't send the wake."),
+            Failure::Failed(detail) => format!("{host} couldn't send the wake: {detail}"),
             Failure::Broken(why) => format!("{host}: {why}"),
         }
     }

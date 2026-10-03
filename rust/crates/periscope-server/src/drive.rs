@@ -87,7 +87,7 @@ pub fn over_quota(path: &std::path::Path) -> bool {
 fn folder(app: &App, user: &User, token: &str) -> ApiResult<PathBuf> {
     match app.drives.lock().unwrap().get(token) {
         Some((owner, path)) if *owner == user.id => Ok(path.clone()),
-        _ => Err(ApiError::new(StatusCode::NOT_FOUND, "That session's folder is gone.")),
+        _ => Err(ApiError::new(StatusCode::NOT_FOUND, "This session's Shared Files are gone.")),
     }
 }
 
@@ -128,7 +128,7 @@ fn size_of(dir: &std::path::Path) -> u64 {
 pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<String>) -> ApiResult<Json<Value>> {
     let dir = folder(&app, &user, &token)?;
     let mut files: Vec<Value> = std::fs::read_dir(&dir)
-        .map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "That session's folder is gone."))?
+        .map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "This session's Shared Files are gone."))?
         .flatten()
         .filter_map(|e| {
             let m = e.metadata().ok()?;
@@ -152,11 +152,11 @@ pub async fn download(State(app): State<Arc<App>>, user: User, Path(token): Path
     let dir = folder(&app, &user, &token)?;
     let name = clean_name(&n.name).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a file name."))?;
     let path = dir.join(name);
-    let meta = tokio::fs::metadata(&path).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "No such file."))?;
+    let meta = tokio::fs::metadata(&path).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "That file isn't there."))?;
     if !meta.is_file() {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such file."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That file isn't there."));
     }
-    let file = tokio::fs::File::open(&path).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "No such file."))?;
+    let file = tokio::fs::File::open(&path).await.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "That file isn't there."))?;
     let ascii: String = name.chars().map(|c| if c.is_ascii() && c != '"' { c } else { '_' }).collect();
     let stream = tokio_util_stream(file);
     Response::builder()
@@ -212,7 +212,7 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, Path(token): Path<S
         let chunk = chunk.map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "The upload broke off."))?;
         total += chunk.len() as u64;
         if total > FILE_MAX || held + total > DRIVE_MAX {
-            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "That's more than this session's folder holds."));
+            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "That's more than Shared Files can hold."));
         }
         file.write_all(&chunk).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't write the file."))?;
     }

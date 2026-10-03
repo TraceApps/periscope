@@ -59,14 +59,14 @@
 
 <dialog bind:this={dialog} onclose={onClose} aria-labelledby="add-title">
   <header>
-    <h2 id="add-title">{joined ? 'Computer Added' : 'Add a Device'}</h2>
+    <h2 id="add-title">{joined ? 'Computer Added' : 'Add a Computer'}</h2>
     <button class="close" type="button" aria-label="Close" onclick={() => dialog.close()}><Icon name="close" /></button>
   </header>
 
   {#if joined}
     <div class="done">
       <span class="tick"><Icon name="check" size={28} /></span>
-      <p><strong>{joined}</strong> joined and is in your devices now.</p>
+      <p><strong>{joined}</strong> joined and is in your computers now.</p>
       <p class="muted">Its agent starts with the desktop from now on, so it's there whenever the computer is on.</p>
     </div>
     <footer><button class="button primary" type="button" onclick={() => dialog.close()}>Done</button></footer>
@@ -106,7 +106,7 @@
       <div class="field">
         <label for="group">Group</label>
         <input id="group" bind:value={group} maxlength="60" autocomplete="off">
-        <span class="hint">Groups keep devices together: Home, Office, Family.</span>
+        <span class="hint">Groups keep computers together: Home, Office, Family.</span>
       </div>
 
       <fieldset>

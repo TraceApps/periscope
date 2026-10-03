@@ -13,11 +13,11 @@ void main() {
 
   test('timeAgo', () {
     String ago(DateTime d) => timeAgo(d, l, now: now);
-    expect(ago(now.subtract(const Duration(seconds: 10))), 'just now');
-    expect(ago(now.subtract(const Duration(minutes: 5))), '5m ago');
-    expect(ago(now.subtract(const Duration(hours: 3))), '3h ago');
-    expect(ago(DateTime(2026, 9, 23, 9)), 'yesterday');
-    expect(ago(DateTime(2026, 9, 20)), '4d ago');
+    expect(ago(now.subtract(const Duration(seconds: 10))), 'Just now');
+    expect(ago(now.subtract(const Duration(minutes: 5))), '5 min ago');
+    expect(ago(now.subtract(const Duration(hours: 3))), '3 h ago');
+    expect(ago(DateTime(2026, 9, 23, 9)), 'Yesterday');
+    expect(ago(DateTime(2026, 9, 20)), '4 days ago');
     expect(ago(DateTime(2026, 3, 2)), 'Mar 2');
     expect(ago(DateTime(2025, 12, 31)), 'Dec 31, 2025');
   });

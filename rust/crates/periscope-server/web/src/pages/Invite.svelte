@@ -32,7 +32,7 @@
     e.preventDefault();
     error = '';
     if (password !== again) {
-      error = "The two passwords don't match.";
+      error = "The passwords don't match.";
       return;
     }
     busy = true;

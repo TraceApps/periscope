@@ -93,7 +93,7 @@ pub async fn revoke(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
         let id: i64 = db
             .query_row("SELECT device_id FROM share_links WHERE token = ?1", params![token], |r| r.get(0))
             .optional()?
-            .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such link."))?;
+            .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That link isn't there."))?;
         manageable(&db, &user, id)?;
         let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
         db.execute("DELETE FROM share_links WHERE token = ?1", params![token])?;

@@ -116,9 +116,9 @@ export function describe(e) {
     case 'reset_link_emailed':
       return { icon: 'key', text: `${who} asked for a password reset link by email` };
     case 'wake_sent':
-      return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
+      return { icon: 'power', text: `${who} woke ${pc}${wakeExtra(d)}` };
     case 'host_wake_sent':
-      return { icon: 'power', text: `${who} sent a wake-up to ${d.host}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
+      return { icon: 'power', text: `${who} woke ${d.host}${wakeExtra(d)}` };
     case 'host_power':
       return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
     case 'diagnostics_on':
@@ -211,12 +211,25 @@ export function diffLines(e) {
   const f = d.from;
   const show = (v) => (Array.isArray(v) ? (v.length ? v.join(', ') : 'none') : v === '' || v == null ? 'none' : String(v));
   if (e.kind === 'device_changed' && f && typeof f === 'object') {
-    const label = { name: 'Name', group: 'Group', access: 'Connecting', tags: 'Tags', watch: 'Offline alerts' };
-    const word = (k, v) => (k === 'access' ? (v === 'ask' ? 'Ask every time' : 'Right away') : k === 'watch' ? (v ? 'On' : 'Off') : show(v));
+    const label = { name: 'Name', group: 'Group', access: 'Connecting', tags: 'Tags', watch: 'Offline Alerts' };
+    const word = (k, v) => (k === 'access' ? (v === 'ask' ? 'Ask Every Time' : 'Connect Right Away') : k === 'watch' ? (v ? 'On' : 'Off') : show(v));
     return Object.keys(f).map((k) => `${label[k] ?? k}: ${word(k, f[k])} \u2192 ${word(k, d[k])}`);
   }
   if (e.kind === 'role_changed' && typeof f === 'string') return [`Role: ${f === 'admin' ? 'Admin' : 'Member'} \u2192 ${d.role === 'admin' ? 'Admin' : 'Member'}`];
   if (e.kind === 'server_renamed' && f !== undefined) return [`Name: ${show(f)} \u2192 ${show(d.to)}`];
-  if (e.kind === 'password_policy' && f) return [`Policy: ${f} \u2192 ${d.policy}`];
+  if (e.kind === 'password_policy' && f) {
+    const name = (p) => (p === 'strong' ? 'Strong' : 'Standard');
+    return [`Password Policy: ${name(f)} \u2192 ${name(d.policy)}`];
+  }
   return [];
+}
+
+// How a wake went out, from its Activity detail: through a router (and whether
+// it worked), through agent computers, from the server, or not at all. Older
+// entries said only `relayed` and `direct`.
+function wakeExtra(d) {
+  if (d.via) return d.result?.error ? `, through ${d.via}, but it couldn't send it` : `, through ${d.via}`;
+  if ((Array.isArray(d.asked) && d.asked.length) || d.relayed === true || d.relayed > 0) return ', through a computer on its network';
+  if (d.direct) return ', from the server';
+  return Array.isArray(d.asked) ? ', but nothing on its network could send it' : '';
 }

@@ -2,7 +2,7 @@ import 'package:intl/intl.dart';
 
 import '../l10n/l10n.dart';
 
-/// "just now", "5m ago", "yesterday": how long ago [when] was, in the few
+/// "Just now", "5 min ago", "Yesterday": how long ago [when] was, in the few
 /// words a list row has room for, in [l]'s language.
 String timeAgo(DateTime when, AppLocalizations l, {DateTime? now}) {
   final at = now ?? DateTime.now();

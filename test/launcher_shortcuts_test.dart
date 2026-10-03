@@ -100,7 +100,7 @@ void main() {
       expect(list[1]['mac'], isNull);
       expect(list[2]['relay'], isFalse);
       final labels = data['labels']! as Map<String, Object?>;
-      expect(labels['sent'], 'Magic packet sent to {host}');
+      expect(labels['sent'], 'Wake sent to {host}.');
       expect(b.id, isNotEmpty);
     },
   );

@@ -143,7 +143,11 @@ class _ComputersScreenState extends State<ComputersScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bulkResultTitle((result!['ok'] as num).toInt(), failed)),
+        title: Text(l.bulkResultTitle(
+            (result!['ok'] as num).toInt(),
+            (result!['ok'] as num).toInt() + failed,
+            failed,
+          )),
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(

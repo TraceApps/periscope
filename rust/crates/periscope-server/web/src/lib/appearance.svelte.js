@@ -15,15 +15,15 @@ const KEY = 'periscope-appearance';
 
 /** The accents offered, the first Periscope's own, as the app's. */
 export const ACCENTS = [
-  ['#45d6c6', 'Sonar Teal'],
+  ['#45d6c6', 'Periscope Teal'],
   ['#3b9bff', 'Azure'],
   ['#6c8cff', 'Indigo'],
   ['#9b7bff', 'Violet'],
   ['#e879f9', 'Orchid'],
   ['#ff6b8b', 'Coral'],
   ['#ff9f43', 'Amber'],
-  ['#f5d547', 'Sun'],
-  ['#7bd66a', 'Moss'],
+  ['#f5d547', 'Yellow'],
+  ['#7bd66a', 'Green'],
   ['#b6c2d1', 'Graphite'],
 ];
 

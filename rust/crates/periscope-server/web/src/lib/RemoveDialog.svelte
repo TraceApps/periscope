@@ -29,7 +29,7 @@
     {#if device.temporary}
       <p class="muted">You're disconnected, and Periscope closes on their computer. They'd need a new help link to get help again.</p>
     {:else}
-      <p class="muted">It leaves the list, and its agent stops connecting to this server. To add it again, make a new install link.</p>
+      <p class="muted">It leaves the server and everyone it's shared with. Its agent stops connecting to this server. To add it again, make a new install link.</p>
       <label class="uninstall">
         <input type="checkbox" bind:checked={alsoUninstall}>
         <span>Also uninstall Periscope Agent from it

@@ -40,7 +40,7 @@ fn role_ok(role: &str) -> ApiResult<()> {
     if role == "admin" || role == "member" {
         Ok(())
     } else {
-        Err(ApiError::new(StatusCode::BAD_REQUEST, "A role is admin or member."))
+        Err(ApiError::new(StatusCode::BAD_REQUEST, "Role must be Admin or Member."))
     }
 }
 
@@ -203,7 +203,7 @@ pub async fn reset_link(
         .query_row("SELECT name, email FROM users WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     let Some((person, address)) = person else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."));
     };
     activity::record(&db, Actor::User(&user), "reset_link_made", None, json!({ "person": person }), &ip);
     // One link at a time: an older one stops working.
@@ -363,7 +363,7 @@ pub async fn update(
         .query_row("SELECT role, name FROM users WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
     let Some((current, person)) = current else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."));
     };
     if current == "admin" && c.role != "admin" && admins(&db)? <= 1 {
         return Err(ApiError::new(StatusCode::CONFLICT, "There has to be an admin. Make someone else one first."));
@@ -399,7 +399,7 @@ pub async fn remove(
     let person: String = tx
         .query_row("SELECT name FROM users WHERE id = ?1", params![id], |r| r.get(0))
         .optional()?
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such person."))?;
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."))?;
     let moved = tx.execute("UPDATE devices SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     tx.execute("UPDATE join_links SET owner_id = ?1 WHERE owner_id = ?2", params![user.id, id])?;
     // Shared with the one taking them over already: theirs outright now.
@@ -409,7 +409,7 @@ pub async fn remove(
     )?;
     let removed = tx.execute("DELETE FROM users WHERE id = ?1", params![id])?;
     if removed == 0 {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such person."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That person isn't there."));
     }
     activity::record(
         &tx,

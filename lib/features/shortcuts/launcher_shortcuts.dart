@@ -158,7 +158,7 @@ class LauncherShortcuts {
         'empty': l.widgetEmpty,
         'refresh': l.hostsRecheckAll,
         'wake': l.commonWake,
-        'sent': l.hostsMagicPacketSent('{host}'),
+        'sent': l.hostsWakeSent('{host}'),
         'failed': l.tileFailed,
         'status': <String, String>{
           'online': l.statusOnline,

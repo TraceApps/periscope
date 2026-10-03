@@ -11,27 +11,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String hostsWakeAndConnectBody(String host) {
-    return '$host isn\'t answering. Send a magic packet and connect when it\'s up?';
+    return '$host isn\'t answering. Wake it and connect when it\'s up?';
   }
 
   @override
   String hostsWakeBody(String host) {
-    return 'Send a magic packet to $host?';
+    return 'Wake $host?';
   }
 
   @override
-  String hostsMagicPacketSent(String host) {
-    return 'Magic packet sent to $host';
+  String hostsWakeSent(String host) {
+    return 'Wake sent to $host.';
   }
 
   @override
-  String hostsMagicPacketFailed(String error) {
-    return 'Could not send: $error';
+  String hostsWakeFailed(String error) {
+    return 'Couldn\'t send: $error';
   }
 
   @override
   String get hostsArpCaveat =>
-      'If nothing happens, the router\'s ARP entry has expired. A static ARP entry for this host makes it reliable.';
+      'If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.';
 
   @override
   String hostsDeleteTitle(String host) {
@@ -136,7 +136,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteAccessAllowBody =>
-      'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you log in.';
+      'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you sign in.';
 
   @override
   String get remoteAccessRunning => 'Running';
@@ -150,7 +150,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remoteAccessStoppedBody =>
-      'It was quit from its tray icon, and starts again when you next log in.';
+      'It was quit from its tray icon, and starts again when you next sign in.';
 
   @override
   String get remoteAccessManage => 'Devices and Passwords';
@@ -214,14 +214,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsEmptyTitle => 'Everything you connect to, in one place';
 
   @override
-  String get hostsPointDesktopsTitle => 'Remote desktops';
+  String get hostsPointDesktopsTitle => 'Remote Desktops';
 
   @override
   String get hostsPointDesktopsBody =>
       'RDP and VNC, with sound, clipboard and a cursor that keeps up.';
 
   @override
-  String get hostsPointTerminalsTitle => 'Terminals and files';
+  String get hostsPointTerminalsTitle => 'Terminals and Files';
 
   @override
   String get hostsPointTerminalsBody =>
@@ -435,7 +435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsConfirmWakeBody =>
-      'Asks before sending a magic packet, so a machine never wakes by accident.';
+      'Asks before waking a machine, so it never wakes by accident.';
 
   @override
   String get settingsAutoReconnect => 'Reconnect Automatically';
@@ -540,7 +540,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSoundClipboard => 'Sound, Clipboard and Files';
 
   @override
-  String get settingsPlayAudio => 'Play Remote Audio';
+  String get settingsPlayAudio => 'Play Sound';
 
   @override
   String get settingsPlayAudioBody =>
@@ -604,7 +604,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Content follows your fingers, as on a phone. Off: it moves the other way, as with a wheel.';
 
   @override
-  String get settingsShowKeyBar => 'Show Special Keys';
+  String get settingsShowKeyBar => 'Special Keys';
 
   @override
   String get settingsShowKeyBarBody =>
@@ -726,24 +726,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trustedRdpCerts => 'RDP Certificates';
 
   @override
-  String get timeJustNow => 'just now';
+  String get timeJustNow => 'Just now';
 
   @override
   String timeMinutesAgo(int count) {
-    return '${count}m ago';
+    return '$count min ago';
   }
 
   @override
   String timeHoursAgo(int count) {
-    return '${count}h ago';
+    return '$count h ago';
   }
 
   @override
-  String get timeYesterday => 'yesterday';
+  String get timeYesterday => 'Yesterday';
 
   @override
   String timeDaysAgo(int count) {
-    return '${count}d ago';
+    return '$count days ago';
   }
 
   @override
@@ -960,7 +960,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionScreenshotFailed(String error) {
-    return 'Could not save the screenshot: $error';
+    return 'Couldn\'t save the screenshot: $error';
   }
 
   @override
@@ -975,12 +975,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionTunnelFailedHost(String host) {
-    return 'Could not open the tunnel through $host.';
+    return 'Couldn\'t open the tunnel through $host.';
   }
 
   @override
   String sessionTunnelFailed(String error) {
-    return 'Could not open the tunnel: $error';
+    return 'Couldn\'t open the tunnel: $error';
   }
 
   @override
@@ -1134,7 +1134,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorRequired => 'Required';
 
   @override
-  String get editorAddress => 'Host or IP';
+  String get editorAddress => 'Address';
 
   @override
   String get editorPort => 'Port';
@@ -1354,7 +1354,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String keysInstallFailed(String problem) {
-    return 'Could not install the key: $problem';
+    return 'Couldn\'t install the key: $problem';
   }
 
   @override
@@ -1381,7 +1381,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filesOpenFailed(String path, String error) {
-    return 'Could not open $path: $error';
+    return 'Couldn\'t open $path: $error';
   }
 
   @override
@@ -1396,17 +1396,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String filesMkdirFailed(String error) {
-    return 'Could not create the folder: $error';
+    return 'Couldn\'t create the folder: $error';
   }
 
   @override
   String filesRenameFailed(String error) {
-    return 'Could not rename: $error';
+    return 'Couldn\'t rename: $error';
   }
 
   @override
   String filesDeleteFailed(String error) {
-    return 'Could not delete: $error';
+    return 'Couldn\'t delete: $error';
   }
 
   @override
@@ -1479,7 +1479,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Files are browsed over SSH (SFTP). A desktop host uses the same machine\'s saved SSH host if there is one, otherwise port 22 with the host\'s own sign-in.';
 
   @override
-  String get filesHomeEmptyTitle => 'No Machines Yet';
+  String get filesHomeEmptyTitle => 'No machines yet';
 
   @override
   String get filesHomeEmptyBody =>
@@ -1598,15 +1598,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get wakeSending => 'Sending a magic packet.';
+  String get wakeSending => 'Sending the wake.';
 
   @override
   String wakeWaiting(String protocol, String port, int count, String elapsed) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count packets',
-      one: '1 packet',
+      other: '$count wakes',
+      one: '1 wake',
     );
     return 'Waiting for $protocol on port $port to answer. $_temp0 sent, $elapsed so far.';
   }
@@ -1626,14 +1626,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeTimedOutArp =>
-      'The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.';
+      'The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.';
 
   @override
   String get wakeTimedOutFirmware =>
-      'The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.';
+      'The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.';
 
   @override
-  String get wakeFailedTitle => 'Could Not Send the Packet';
+  String get wakeFailedTitle => 'Couldn\'t Send the Wake';
 
   @override
   String get wakeKeepTrying => 'Keep Trying';
@@ -1659,13 +1659,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sshKeyNotAccepted =>
-      'The server didn\'t accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.';
+      'The server didn\'t accept the key. Install it on the host from Settings > Security > SSH Keys, or sign in with the password.';
 
   @override
   String get sshCanceled => 'Canceled';
 
   @override
-  String get sshNoShell => 'Could not open a shell';
+  String get sshNoShell => 'Couldn\'t open a shell';
 
   @override
   String get sshClosed => 'Session Closed';
@@ -1719,7 +1719,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshConnectFailed(String error) {
-    return 'Could not connect: $error';
+    return 'Couldn\'t connect: $error';
   }
 
   @override
@@ -1736,7 +1736,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String discoveryTailscaleFailed(String error) {
-    return 'Could not reach Tailscale: $error';
+    return 'Couldn\'t reach Tailscale: $error';
   }
 
   @override
@@ -1786,11 +1786,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoveryTailnetMobile =>
-      'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.';
+      'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It\'s kept in the system keychain.';
 
   @override
   String get discoveryTailnetDesktop =>
-      'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.';
+      'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It\'s kept in the system keychain.';
 
   @override
   String get discoveryToken => 'API Access Token';
@@ -1848,11 +1848,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyErrorWrongPassphrase =>
-      'Could not unlock the key. Check the passphrase.';
+      'Couldn\'t unlock the key. Check the passphrase.';
 
   @override
   String keyErrorUnreadable(String error) {
-    return 'Could not read the key: $error';
+    return 'Couldn\'t read the key: $error';
   }
 
   @override
@@ -1869,7 +1869,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sshShellFailed(String error) {
-    return 'Could not open a shell: $error';
+    return 'Couldn\'t open a shell: $error';
   }
 
   @override
@@ -1883,7 +1883,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String keyInstallFailed(String error) {
-    return 'Could not run the install command: $error';
+    return 'Couldn\'t run the install command: $error';
   }
 
   @override
@@ -1893,7 +1893,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tunnelsListenFailed(String port, String error) {
-    return 'Could not listen on port $port: $error';
+    return 'Couldn\'t listen on port $port: $error';
   }
 
   @override
@@ -2049,7 +2049,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateErrorInstaller(String error) {
-    return 'Could not open the installer: $error';
+    return 'Couldn\'t open the installer: $error';
   }
 
   @override
@@ -2057,17 +2057,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String wakeRelayUnreachable(String host) {
-    return 'Could not sign in to $host to send the wake packet.';
+    return 'Couldn\'t sign in to $host to wake it.';
   }
 
   @override
   String wakeRelayNoTool(String host) {
-    return '$host has nothing to send a wake packet with. Install wakeonlan or etherwake there.';
+    return '$host has no way to send a wake. Install wakeonlan or etherwake there.';
   }
 
   @override
   String wakeRelayFailed(String host) {
-    return '$host couldn\'t send the wake packet.';
+    return '$host couldn\'t send the wake.';
   }
 
   @override
@@ -2078,7 +2078,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editorWakeThroughHelp =>
-      'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.';
+      'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the wake from there. From this device, it reaches other networks only while their router remembers the sleeping machine.';
 
   @override
   String get hostSetUpWake => 'Set Up Wake-on-LAN';
@@ -2155,7 +2155,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeSetupIntro =>
-      'Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card\'s MAC address.';
+      'Periscope wakes a sleeping machine through its network card. All it needs is that card\'s MAC address.';
 
   @override
   String get wakeSetupNeedsMac => 'Enter the MAC address to wake this host.';
@@ -2175,7 +2175,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeRouterNote =>
-      'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration, System).';
+      'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration > System).';
 
   @override
   String get lockTitle => 'Periscope Is Locked';
@@ -3141,7 +3141,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hostsGroupUngroup => 'Ungroup Hosts';
 
   @override
-  String get hostsGroupName => 'Group name';
+  String get hostsGroupName => 'Group Name';
 
   @override
   String get hostMoveToGroup => 'Move to Group';
@@ -3224,7 +3224,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String powerShutDownTitle(String host) {
-    return 'Shut down $host?';
+    return 'Shut Down $host?';
   }
 
   @override
@@ -3494,7 +3494,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importKeysElsewhere =>
-      'Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.';
+      'Their keys are on the computer the config came from. Import them under Settings > Security > SSH Keys.';
 
   @override
   String importKeyUnlock(String name) {
@@ -3800,7 +3800,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String hostsNotAwake(String host) {
-    return '$host hasn\'t answered yet. It may still be starting, or the wake packet didn\'t reach it.';
+    return '$host hasn\'t answered yet. It may still be starting, or the wake didn\'t reach it.';
   }
 
   @override
@@ -4278,7 +4278,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get serverHelpSession => 'Help session';
+  String get serverHelpSession => 'Help Session';
 
   @override
   String get serverHelpSomeone => 'Help Someone';
@@ -4385,7 +4385,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Name, password policy, email and single sign-on.';
 
   @override
-  String get manageOpenInBrowser => 'Open in Browser';
+  String get manageOpenInBrowser => 'Open Web Console';
 
   @override
   String get manageSaved => 'Saved.';
@@ -4791,7 +4791,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String evWake(String who, String pc, String extra) {
-    return '$who sent a wake-up to $pc$extra';
+    return '$who woke $pc$extra';
   }
 
   @override
@@ -4799,6 +4799,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get evWakeDirect => ', from the server';
+
+  @override
+  String evWakeThrough(String via) {
+    return ', through $via';
+  }
+
+  @override
+  String evWakeThroughFailed(String via) {
+    return ', through $via, but it couldn\'t send it';
+  }
+
+  @override
+  String get evWakeNotSent => ', but nothing on its network could send it';
 
   @override
   String evDiagOn(String who, String pc) {
@@ -4991,7 +5004,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get computerHelpSession => 'Help session';
+  String get computerHelpSession => 'Help Session';
 
   @override
   String computerSharedBy(String owner) {
@@ -5013,10 +5026,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkMove => 'Move';
 
   @override
-  String get bulkTag => 'Tag';
+  String get bulkTag => 'Add Tag';
 
   @override
-  String get bulkUntag => 'Untag';
+  String get bulkUntag => 'Remove Tag';
 
   @override
   String get bulkUpdate => 'Update Agent';
@@ -5031,7 +5044,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkTagTitle => 'Add a Tag';
 
   @override
-  String get bulkUntagTitle => 'Take Off a Tag';
+  String get bulkUntagTitle => 'Remove a Tag';
 
   @override
   String bulkRemoveTitle(int count) {
@@ -5040,19 +5053,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bulkRemoveBody =>
-      'They leave the server and everyone they\'re shared with.';
+      'They leave the server and everyone they\'re shared with. Their agents stop connecting.';
 
   @override
-  String get bulkUninstall => 'Uninstall their agents too';
+  String get bulkUninstall => 'Also uninstall Periscope Agent from them';
 
   @override
-  String bulkResultTitle(int ok, int failed) {
-    return '$ok done, $failed failed';
+  String bulkResultTitle(int ok, int total, int failed) {
+    return 'Done: $ok of $total. $failed failed.';
   }
 
   @override
   String bulkAllDone(int count) {
-    return 'Done for all $count.';
+    return 'Done: $count of $count.';
   }
 
   @override
@@ -5181,10 +5194,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceDisks => 'Disks';
 
   @override
-  String get deviceUptime => 'Up for';
+  String get deviceUptime => 'Up For';
 
   @override
-  String get deviceSignedInUser => 'Signed in';
+  String get deviceSignedInUser => 'Signed In';
 
   @override
   String get deviceBattery => 'Battery';
@@ -5200,7 +5213,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deviceAddress => 'Connects from';
+  String get deviceAddress => 'Connects From';
 
   @override
   String get deviceAgent => 'Periscope Agent';
@@ -5233,10 +5246,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceCanFiles => 'Files';
 
   @override
-  String get deviceCanGamepads => 'Game controllers';
+  String get deviceCanGamepads => 'Game Controllers';
 
   @override
-  String get deviceCanVirtualDisplay => 'Virtual display';
+  String get deviceCanVirtualDisplay => 'Virtual Display';
 
   @override
   String get deviceAccess => 'Access';
@@ -5276,7 +5289,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rightClipboard => 'Clipboard';
 
   @override
-  String get shareViewOnly => 'View only';
+  String get shareViewOnly => 'View Only';
 
   @override
   String get deviceActions => 'Actions';
@@ -5332,10 +5345,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceRemoveBody =>
-      'It leaves the server and everyone it\'s shared with.';
+      'It leaves the server and everyone it\'s shared with. Its agent stops connecting.';
 
   @override
-  String get deviceRemoveUninstall => 'Uninstall its agent too';
+  String get deviceRemoveUninstall => 'Also uninstall Periscope Agent from it';
 
   @override
   String get deviceHistory => 'History';
@@ -5350,10 +5363,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get peopleInvite => 'Invite Someone';
+  String get peopleInvite => 'Invite Person';
 
   @override
-  String get peopleInvites => 'Invites';
+  String get peopleInvites => 'Invites Waiting';
 
   @override
   String get peopleInviteBody =>
@@ -5376,14 +5389,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Their own computers, and what\'s shared with them.';
 
   @override
-  String get peopleInviteEmail => 'Email (optional)';
+  String get peopleInviteEmail => 'Email (Optional)';
 
   @override
   String get peopleInviteEmailHint =>
       'Emails them the link if the server can send email';
 
   @override
-  String get peopleInviteMake => 'Make Invite';
+  String get peopleInviteMake => 'Make Invite Link';
 
   @override
   String get peopleInviteEmailed => 'The link was emailed too.';
@@ -5455,7 +5468,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String peopleTwoStepOffTitle(String name) {
-    return 'Turn off two-step for $name?';
+    return 'Turn Off Two-Step for $name?';
   }
 
   @override
@@ -5511,7 +5524,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deployUpdates => 'Agent Updates';
 
   @override
-  String get deployUpdateAll => 'Update All That Are Behind';
+  String deployUpdateAll(int count) {
+    return 'Update All ($count)';
+  }
 
   @override
   String get deployUpdateNone => 'Every computer is up to date.';
@@ -5541,7 +5556,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'A key lets a script add computers without a person at each one.';
 
   @override
-  String get deployKeyNew => 'New Key';
+  String get deployKeyNew => 'New Deploy Key';
 
   @override
   String get deployKeyName => 'Name';
@@ -5556,7 +5571,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deployKeyDays => 'Days it works (blank for no end)';
 
   @override
-  String get deployKeyMake => 'Make Key';
+  String get deployKeyMake => 'Make Deploy Key';
 
   @override
   String get deployKeyReady => 'Deploy Key';
@@ -5590,7 +5605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deployKeyRevokeTitle(String name) {
-    return 'Turn off $name?';
+    return 'Turn Off $name?';
   }
 
   @override
@@ -5762,16 +5777,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminSsoEdit => 'Edit Provider';
 
   @override
-  String get adminSsoName => 'Name (on the button)';
+  String get adminSsoName => 'Name (on the Button)';
 
   @override
-  String get adminSsoIssuer => 'Issuer address';
+  String get adminSsoIssuer => 'Issuer Address';
 
   @override
   String get adminSsoClientId => 'Client ID';
 
   @override
-  String get adminSsoClientSecret => 'Client secret';
+  String get adminSsoClientSecret => 'Client Secret';
 
   @override
   String get adminSsoSecretKeep => 'Leave blank to keep the saved secret';
@@ -5780,16 +5795,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminSsoScopes => 'Scopes';
 
   @override
-  String get adminSsoLinkByEmail => 'Link people by verified email';
+  String get adminSsoLinkByEmail => 'Link People by Verified Email';
 
   @override
-  String get adminSsoAutoRegister => 'Add new people';
+  String get adminSsoAutoRegister => 'Add New People';
 
   @override
-  String get adminSsoAdminClaim => 'Admin claim';
+  String get adminSsoAdminClaim => 'Admin Claim';
 
   @override
-  String get adminSsoAdminValue => 'Admin value';
+  String get adminSsoAdminValue => 'Admin Value';
 
   @override
   String get adminSsoAdminHint =>
@@ -6137,7 +6152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminPicturesBody =>
-      'Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.';
+      'Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.';
 
   @override
   String get adminAboutData => 'Data';
@@ -6181,7 +6196,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get syncRestore => 'Restore From the Server';
+  String get syncRestore => 'Restore from the Server';
 
   @override
   String get syncRestoreBody =>
@@ -6209,7 +6224,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncOverwrite => 'Overwrite';
 
   @override
-  String get syncDelete => 'Delete From the Server';
+  String get syncDelete => 'Delete from the Server';
 
   @override
   String get syncDeleteBody =>
@@ -6224,20 +6239,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWrongPassphrase =>
-      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Backup and Restore.';
+      'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Account > Sync.';
 
   @override
   String get syncDamaged => 'What the server keeps couldn\'t be read.';
 
   @override
   String get syncNeedsPassphrase =>
-      'Enter the sync passphrase again in Settings > Backup and Restore.';
+      'Enter the sync passphrase again in Settings > Account > Sync.';
 
   @override
   String get syncOff => 'This server doesn\'t keep synced connections.';
 
   @override
-  String get syncAuto => 'Keep In Sync Automatically';
+  String get syncAuto => 'Keep in Sync Automatically';
 
   @override
   String get syncAutoBody =>
@@ -6465,7 +6480,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.';
 
   @override
-  String get hostsGroupShare => 'Share Folder';
+  String get hostsGroupShare => 'Share Group';
 
   @override
   String shareFolderTitle(String name) {
@@ -6474,7 +6489,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareFolderBody =>
-      'Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.';
+      'Everyone you share this group with can open every host in it in the web console, including ones you add later, with their own password.';
 
   @override
   String get shareFolderEveryone => 'Everyone on this server';
@@ -6767,7 +6782,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mhFieldUsername => 'User';
 
   @override
-  String get mhFieldGroup => 'Folder';
+  String get mhFieldGroup => 'Group';
 
   @override
   String get mhFieldAuth => 'Sign-In Security';
@@ -6803,7 +6818,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mhFieldSound => 'Sound';
 
   @override
-  String get mhFieldDrive => 'Session Folder';
+  String get mhFieldDrive => 'Shared Files';
 
   @override
   String get mhFieldViewOnly => 'View Only';
@@ -6815,7 +6830,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mhFieldWakeVia => 'Wake Through';
 
   @override
-  String get mhFieldFavorite => 'Star';
+  String get mhFieldFavorite => 'Favorite';
 
   @override
   String get mhFieldNotes => 'Notes';
@@ -6862,7 +6877,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bkKeep => 'Keep The Last';
+  String get bkKeep => 'Keep the Last';
 
   @override
   String bkKeepValue(String n) {
@@ -6898,7 +6913,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bkNowDone => 'Backed up.';
 
   @override
-  String get bkFromFile => 'Restore From File';
+  String get bkFromFile => 'Restore from File';
 
   @override
   String get bkFromFileBody => 'A backup you downloaded earlier';
@@ -6923,7 +6938,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bkFileType => 'Periscope Server backup';
+  String get bkFileType => 'Periscope Server Backup';
 
   @override
   String get bkRestoreTitle => 'Restore This Backup?';
@@ -6934,7 +6949,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bkRestoreFileTitle => 'Restore From This File?';
+  String get bkRestoreFileTitle => 'Restore from This File?';
 
   @override
   String bkRestoreFileBody(String name, String size) {
@@ -6965,7 +6980,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server hasn\'t come back. Start it again if it doesn\'t restart by itself.';
 
   @override
-  String get syncGenerate => 'Generate A Strong One';
+  String get syncGenerate => 'Generate a Strong One';
 
   @override
   String get syncGeneratedNote =>
@@ -6990,7 +7005,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This device doesn\'t have it saved. Turn on syncing or back up to set one.';
 
   @override
-  String get syncKeySave => 'Save To File';
+  String get syncKeySave => 'Save to File';
 
   @override
   String get syncKeyCopy => 'Copy';
@@ -6999,7 +7014,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncKeyCopied => 'Copied';
 
   @override
-  String get syncKeyFileType => 'Text file';
+  String get syncKeyFileType => 'Text File';
 
   @override
   String mhTrustIn(String host) {

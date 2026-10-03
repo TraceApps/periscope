@@ -542,10 +542,10 @@ pub async fn set_schedule(State(app): State<Arc<App>>, user: User, ip: ClientIp,
         return Err(ApiError::new(StatusCode::CONFLICT, "The server's environment sets this (PERISCOPE_BACKUP_*); change it there."));
     }
     if c.schedule.as_deref().is_some_and(|s| !SCHEDULES.contains(&s)) {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Off, daily, weekly or monthly."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Schedule must be Off, Daily, Weekly or Monthly."));
     }
     if c.time.as_deref().is_some_and(|t| !valid_time(t)) {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "A time like 03:00."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Time must look like 03:00 (UTC)."));
     }
     if c.retention.is_some_and(|r| !(1..=99).contains(&r)) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Keep between 1 and 99 backups."));

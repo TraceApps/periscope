@@ -835,16 +835,16 @@ async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64
     let name = e.name.trim().to_owned();
     let issuer = e.issuer.trim().trim_end_matches('/').to_owned();
     if name.is_empty() || name.chars().count() > 40 {
-        return bad("A name is 1 to 40 characters: it's on the sign-in button.");
+        return bad("The name on the button is 1 to 40 characters.");
     }
     if !(issuer.starts_with("https://") || issuer.starts_with("http://")) {
-        return bad("The issuer is the provider's address, starting with https://.");
+        return bad("The Issuer Address starts with https://.");
     }
     if e.client_id.trim().is_empty() || secret.is_empty() {
-        return bad("A provider needs a client ID and a client secret.");
+        return bad("A provider needs a Client ID and a Client Secret.");
     }
     if e.admin_claim.trim().is_empty() != e.admin_value.trim().is_empty() {
-        return bad("Make people admins by a claim needs both the claim and the value, or neither.");
+        return bad("Make Admins by Claim needs both the claim and When It Has, or neither.");
     }
     let p = Provider {
         id,
@@ -872,7 +872,7 @@ async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64
         eprintln!("sso: {} didn't check out: {err:#}", p.name);
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
-            "The server couldn't reach that issuer's discovery document (its address + /.well-known/openid-configuration). Check the address, and that this server can reach it.",
+            "The server couldn't reach that Issuer Address (it looks for /.well-known/openid-configuration there). Check the address, and that this server can reach it.",
         ));
     }
     Ok(p)
@@ -907,7 +907,7 @@ pub async fn edit(
     Json(e): Json<Edit>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
-    let current = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    let current = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That provider isn't there."))?;
     if current.from_env {
         return Err(locked_error());
     }
@@ -933,7 +933,7 @@ pub async fn remove(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
-    let found = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such provider."))?;
+    let found = load(&app, id).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That provider isn't there."))?;
     if found.from_env {
         return Err(locked_error());
     }
@@ -985,7 +985,7 @@ pub async fn set_password_login(
         if linked == 0 {
             return Err(ApiError::new(
                 StatusCode::CONFLICT,
-                "Sign in by a provider as an admin first (Account, Add Sign-In), so there's a way in with passwords off.",
+                "An admin has to add a provider to their own account first (Account > Add, then the provider's name), so there's a way in with passwords off.",
             ));
         }
         db.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('password_login', 'off')", [])?;

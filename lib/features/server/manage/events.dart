@@ -266,28 +266,12 @@ EventLine describeEvent(
     case 'wake_sent':
       return EventLine(
         Icons.power_settings_new_rounded,
-        l.evWake(
-          who,
-          pc,
-          has('relayed')
-              ? l.evWakeRelayed
-              : d['direct'] == true
-              ? l.evWakeDirect
-              : '',
-        ),
+        l.evWake(who, pc, _wakeExtra(l, d)),
       );
     case 'host_wake_sent':
       return EventLine(
         Icons.power_settings_new_rounded,
-        l.evWake(
-          who,
-          s('host'),
-          (d['relayed'] as num? ?? 0) > 0
-              ? l.evWakeRelayed
-              : d['direct'] == true
-              ? l.evWakeDirect
-              : '',
-        ),
+        l.evWake(who, s('host'), _wakeExtra(l, d)),
       );
     case 'host_power':
       return EventLine(
@@ -442,4 +426,26 @@ List<String> diffLines(Map<String, Object?> e) {
     return <String>['policy: $from \u2192 ${d['policy']}'];
   }
   return const <String>[];
+}
+
+/// How a wake went out, from its Activity detail: through a router (and
+/// whether it worked), through agent computers, from the server, or not at
+/// all. Older entries said only `relayed` and `direct`.
+String _wakeExtra(AppLocalizations l, Map<String, Object?> d) {
+  final via = d['via'];
+  if (via is String && via.isNotEmpty) {
+    final result = d['result'];
+    return result is Map && result['error'] != null
+        ? l.evWakeThroughFailed(via)
+        : l.evWakeThrough(via);
+  }
+  final asked = d['asked'];
+  final relayed = d['relayed'];
+  if ((asked is List && asked.isNotEmpty) ||
+      relayed == true ||
+      (relayed is num && relayed > 0)) {
+    return l.evWakeRelayed;
+  }
+  if (d['direct'] == true) return l.evWakeDirect;
+  return asked is List ? l.evWakeNotSent : '';
 }

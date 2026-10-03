@@ -4,6 +4,7 @@
 <script>
   import { api } from './api.js';
   import { ago } from './time.js';
+  import Modal from './Modal.svelte';
 
   // [base] is where its calls go (under /api): a computer's by default, or a
   // terminal session's files; [openNow] skips the button that opens it.
@@ -103,8 +104,8 @@
     renaming = null;
   }
 
-  async function remove(entry) {
-    confirming = null;
+  async function remove(entry, close) {
+    close();
     await change({ op: 'delete', path: join(path, entry.name) });
   }
 
@@ -139,15 +140,15 @@
       {#each crumbs as c (c.to)}<span aria-hidden="true">/</span><button type="button" class="link" onclick={() => load(c.to)}>{c.label}</button>{/each}
     </nav>
     <div class="bar">
-      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}>Up</button>{/if}
+      {#if parent}<button class="button small" type="button" onclick={() => load(parent)} disabled={busy}>Up One Level</button>{/if}
       <button class="button small" type="button" onclick={() => (making = !making)} disabled={busy}>New Folder</button>
-      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}>Upload</button>
+      <button class="button small" type="button" onclick={() => fileInput.click()} disabled={busy || progress}>Upload Files</button>
       <input bind:this={fileInput} type="file" hidden onchange={(e) => { upload(e.currentTarget.files); e.currentTarget.value = ''; }}>
     </div>
     {#if making}
       <form class="inline" onsubmit={makeFolder}>
         <input aria-label="Folder name" placeholder="Folder name" bind:value={madeName} maxlength="200" required>
-        <button class="button primary small">Make</button>
+        <button class="button primary small">Create</button>
       </form>
     {/if}
     {#if progress}
@@ -172,13 +173,8 @@
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <span class="acts">
-              {#if confirming === e.name}
-                <button class="button small danger" type="button" onclick={() => remove(e)}>Delete</button>
-                <button class="button small" type="button" onclick={() => (confirming = null)}>Keep</button>
-              {:else}
-                <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}>Rename</button>
-                <button class="button small" type="button" onclick={() => (confirming = e.name)}>Delete</button>
-              {/if}
+              <button class="button small" type="button" onclick={() => { renaming = e; newName = e.name; }}>Rename</button>
+              <button class="button small" type="button" onclick={() => (confirming = e)}>Delete</button>
             </span>
           {/if}
         </li>
@@ -188,6 +184,18 @@
     </ul>
   {/if}
 </section>
+
+{#if confirming}
+  <Modal title="Delete {confirming.name}?" onClose={() => (confirming = null)}>
+    {#snippet children()}
+      <p class="muted">{confirming.dir ? 'The folder and everything in it are deleted from' : 'It is deleted from'} {name}. This can't be undone.</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button danger" type="button" onclick={() => remove(confirming, close)}>Delete</button>
+    {/snippet}
+  </Modal>
+{/if}
 
 <style>
   .card { display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); min-width: 0; }
@@ -210,5 +218,6 @@
   .meter { height: 6px; border-radius: 3px; background: var(--high); overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--accent); }
   .small { font-size: 13px; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .button.small { height: 30px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 </style>

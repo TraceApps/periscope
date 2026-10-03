@@ -1,4 +1,4 @@
-<!-- One action on the computers picked on the Computers page: asks for what
+<!-- One action on the computers selected on the Computers page: asks for what
      it needs (a group, a tag), does it, and lists what happened to each
      computer, so none fails without a word. onClose(true) if anything was
      done. -->
@@ -14,7 +14,7 @@
     update: 'Update Agent On',
     move: 'Move to a Group',
     tag_add: 'Add a Tag to',
-    tag_remove: 'Take a Tag Off',
+    tag_remove: 'Remove a Tag from',
     remove: 'Remove',
   };
   // The dialog is made afresh for each action, so these are read once.
@@ -83,7 +83,7 @@
           <span class="hint">Letters, digits, dashes and dots. Tags help you find computers and act on them together.</span>
         </label>
       {:else if action === 'remove'}
-        <p class="muted">They leave the list, and their agents stop connecting to this server. To add one again, make a new install link.</p>
+        <p class="muted">They leave the server and everyone they're shared with. Their agents stop connecting to this server. To add one again, make a new install link.</p>
         <label class="check">
           <input type="checkbox" bind:checked={uninstall}>
           <span>Also uninstall Periscope Agent from them
@@ -95,7 +95,7 @@
       <p class="muted">Working on {noun.toLowerCase()}…</p>
     {:else}
       <p class="summary" class:bad={ok < results.length}>
-        {#if ok === results.length}Done: {ok} of {results.length}.{:else}{ok} of {results.length} done; {results.length - ok} couldn't be.{/if}
+        Done: {ok} of {results.length}.{#if ok < results.length} {results.length - ok} failed.{/if}
       </p>
       <ul class="results">
         {#each results as r (r.id)}
@@ -113,7 +113,7 @@
     {#if phase === 'ask'}
       <button class="button" type="button" onclick={close}>Cancel</button>
       <button class="button" class:danger={action === 'remove'} class:primary={action !== 'remove'} type="button" disabled={!ready} onclick={run}>
-        {action === 'remove' ? 'Remove' : action === 'move' ? 'Move' : action === 'tag_add' ? 'Add Tag' : 'Take Tag Off'}
+        {action === 'remove' ? 'Remove' : action === 'move' ? 'Move' : action === 'tag_add' ? 'Add Tag' : 'Remove Tag'}
       </button>
     {:else if phase === 'done'}
       <button class="button primary" type="button" onclick={close}>Done</button>

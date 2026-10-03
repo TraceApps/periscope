@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "hostsWakeAndConnectBody": "{host} isn't answering. Send a magic packet and connect when it's up?",
+  "hostsWakeAndConnectBody": "{host} isn't answering. Wake it and connect when it's up?",
   "@hostsWakeAndConnectBody": {
     "placeholders": {
       "host": {
@@ -8,7 +8,7 @@
       }
     }
   },
-  "hostsWakeBody": "Send a magic packet to {host}?",
+  "hostsWakeBody": "Wake {host}?",
   "@hostsWakeBody": {
     "placeholders": {
       "host": {
@@ -16,23 +16,23 @@
       }
     }
   },
-  "hostsMagicPacketSent": "Magic packet sent to {host}",
-  "@hostsMagicPacketSent": {
+  "hostsWakeSent": "Wake sent to {host}.",
+  "@hostsWakeSent": {
     "placeholders": {
       "host": {
         "type": "String"
       }
     }
   },
-  "hostsMagicPacketFailed": "Could not send: {error}",
-  "@hostsMagicPacketFailed": {
+  "hostsWakeFailed": "Couldn't send: {error}",
+  "@hostsWakeFailed": {
     "placeholders": {
       "error": {
         "type": "String"
       }
     }
   },
-  "hostsArpCaveat": "If nothing happens, the router's ARP entry has expired. A static ARP entry for this host makes it reliable.",
+  "hostsArpCaveat": "If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.",
   "hostsDeleteTitle": "Delete {host}?",
   "@hostsDeleteTitle": {
     "placeholders": {
@@ -120,11 +120,11 @@
   "settingsThisComputerSummary": "Let your other devices connect here",
   "settingsKeywordsThisComputer": "remote access agent host share screen allow connect to this computer unattended pair devices password one-time code",
   "remoteAccessAllow": "Allow Remote Access",
-  "remoteAccessAllowBody": "Your other devices can connect to this computer with Periscope. It runs in the background and starts when you log in.",
+  "remoteAccessAllowBody": "Your other devices can connect to this computer with Periscope. It runs in the background and starts when you sign in.",
   "remoteAccessRunning": "Running",
   "remoteAccessRunningBody": "Paired devices can connect. New ones need someone here to allow them.",
   "remoteAccessStopped": "Not Running",
-  "remoteAccessStoppedBody": "It was quit from its tray icon, and starts again when you next log in.",
+  "remoteAccessStoppedBody": "It was quit from its tray icon, and starts again when you next sign in.",
   "remoteAccessManage": "Devices and Passwords",
   "remoteAccessManageBody": "Paired devices, a password, one-time codes, and asking every time.",
   "remoteAccessMissing": "This build of Periscope doesn't include the agent.",
@@ -145,9 +145,9 @@
   "hostsNoMatches": "No hosts match",
   "hostsClearFilters": "Clear Filters",
   "hostsEmptyTitle": "Everything you connect to, in one place",
-  "hostsPointDesktopsTitle": "Remote desktops",
+  "hostsPointDesktopsTitle": "Remote Desktops",
   "hostsPointDesktopsBody": "RDP and VNC, with sound, clipboard and a cursor that keeps up.",
-  "hostsPointTerminalsTitle": "Terminals and files",
+  "hostsPointTerminalsTitle": "Terminals and Files",
   "hostsPointTerminalsBody": "SSH with keys, port forwards and a file browser.",
   "hostsPointWakeTitle": "Wake-on-LAN",
   "hostsPointWakeBody": "Connecting to a sleeping machine wakes it first.",
@@ -232,7 +232,7 @@
   "settingsWakeOnConnect": "Wake Before Connecting",
   "settingsWakeOnConnectBody": "Connecting to a sleeping host with a MAC address wakes it and waits until it answers.",
   "settingsConfirmWake": "Confirm Before Waking",
-  "settingsConfirmWakeBody": "Asks before sending a magic packet, so a machine never wakes by accident.",
+  "settingsConfirmWakeBody": "Asks before waking a machine, so it never wakes by accident.",
   "settingsAutoReconnect": "Reconnect Automatically",
   "settingsAutoReconnectBody": "A dropped session tries again a few times before giving up.",
   "settingsStayConnected": "Stay Connected in the Background",
@@ -264,7 +264,7 @@
   "settingsQualityBalanced": "Balanced",
   "settingsQualityBandwidth": "Low Bandwidth",
   "settingsSoundClipboard": "Sound, Clipboard and Files",
-  "settingsPlayAudio": "Play Remote Audio",
+  "settingsPlayAudio": "Play Sound",
   "settingsPlayAudioBody": "Sound from RDP and agent hosts plays on this device. Takes effect on the next connection.",
   "settingsShareClipboard": "Share Clipboard",
   "settingsShareClipboardBody": "Text copied on either side can be pasted on the other.",
@@ -283,7 +283,7 @@
   "settingsPointerSpeedBody": "How far the trackpad cursor moves for a swipe.",
   "settingsNaturalScroll": "Natural Scrolling",
   "settingsNaturalScrollBody": "Content follows your fingers, as on a phone. Off: it moves the other way, as with a wheel.",
-  "settingsShowKeyBar": "Show Special Keys",
+  "settingsShowKeyBar": "Special Keys",
   "settingsShowKeyBarBody": "The bar with Esc, Tab, Ctrl, arrows and function keys opens with each session.",
   "settingsColors": "Colors",
   "settingsText": "Text",
@@ -321,8 +321,8 @@
   "trustedNoneBody": "They appear here after you trust one.",
   "trustedSshKeys": "SSH Host Keys",
   "trustedRdpCerts": "RDP Certificates",
-  "timeJustNow": "just now",
-  "timeMinutesAgo": "{count}m ago",
+  "timeJustNow": "Just now",
+  "timeMinutesAgo": "{count} min ago",
   "@timeMinutesAgo": {
     "description": "Minutes ago, abbreviated.",
     "placeholders": {
@@ -331,7 +331,7 @@
       }
     }
   },
-  "timeHoursAgo": "{count}h ago",
+  "timeHoursAgo": "{count} h ago",
   "@timeHoursAgo": {
     "description": "Hours ago, abbreviated.",
     "placeholders": {
@@ -340,8 +340,8 @@
       }
     }
   },
-  "timeYesterday": "yesterday",
-  "timeDaysAgo": "{count}d ago",
+  "timeYesterday": "Yesterday",
+  "timeDaysAgo": "{count} days ago",
   "@timeDaysAgo": {
     "description": "Days ago, abbreviated.",
     "placeholders": {
@@ -444,7 +444,7 @@
       }
     }
   },
-  "sessionScreenshotFailed": "Could not save the screenshot: {error}",
+  "sessionScreenshotFailed": "Couldn't save the screenshot: {error}",
   "@sessionScreenshotFailed": {
     "placeholders": {
       "error": {
@@ -471,7 +471,7 @@
       }
     }
   },
-  "sessionTunnelFailedHost": "Could not open the tunnel through {host}.",
+  "sessionTunnelFailedHost": "Couldn't open the tunnel through {host}.",
   "@sessionTunnelFailedHost": {
     "placeholders": {
       "host": {
@@ -479,7 +479,7 @@
       }
     }
   },
-  "sessionTunnelFailed": "Could not open the tunnel: {error}",
+  "sessionTunnelFailed": "Couldn't open the tunnel: {error}",
   "@sessionTunnelFailed": {
     "placeholders": {
       "error": {
@@ -563,7 +563,7 @@
   "editorName": "Name",
   "editorNameHint": "Living Room PC",
   "editorRequired": "Required",
-  "editorAddress": "Host or IP",
+  "editorAddress": "Address",
   "editorPort": "Port",
   "editorPortInvalid": "1 to 65535",
   "editorUsername": "Username",
@@ -670,7 +670,7 @@
       }
     }
   },
-  "keysInstallFailed": "Could not install the key: {problem}",
+  "keysInstallFailed": "Couldn't install the key: {problem}",
   "@keysInstallFailed": {
     "placeholders": {
       "problem": {
@@ -698,7 +698,7 @@
       }
     }
   },
-  "filesOpenFailed": "Could not open {path}: {error}",
+  "filesOpenFailed": "Couldn't open {path}: {error}",
   "@filesOpenFailed": {
     "placeholders": {
       "path": {
@@ -725,7 +725,7 @@
       }
     }
   },
-  "filesMkdirFailed": "Could not create the folder: {error}",
+  "filesMkdirFailed": "Couldn't create the folder: {error}",
   "@filesMkdirFailed": {
     "placeholders": {
       "error": {
@@ -733,7 +733,7 @@
       }
     }
   },
-  "filesRenameFailed": "Could not rename: {error}",
+  "filesRenameFailed": "Couldn't rename: {error}",
   "@filesRenameFailed": {
     "placeholders": {
       "error": {
@@ -741,7 +741,7 @@
       }
     }
   },
-  "filesDeleteFailed": "Could not delete: {error}",
+  "filesDeleteFailed": "Couldn't delete: {error}",
   "@filesDeleteFailed": {
     "placeholders": {
       "error": {
@@ -797,7 +797,7 @@
   "filesHomeOverSsh": "Over SSH to {address}",
   "@filesHomeOverSsh": {"placeholders": {"address": {"type": "String"}}},
   "filesHomeFooter": "Files are browsed over SSH (SFTP). A desktop host uses the same machine's saved SSH host if there is one, otherwise port 22 with the host's own sign-in.",
-  "filesHomeEmptyTitle": "No Machines Yet",
+  "filesHomeEmptyTitle": "No machines yet",
   "filesHomeEmptyBody": "Add a host on the Hosts tab. Any machine with SSH turned on can be browsed here.",
   "filesCopyHere": "Copy to {place}",
   "@filesCopyHere": {"placeholders": {"place": {"type": "String"}}},
@@ -855,8 +855,8 @@
       }
     }
   },
-  "wakeSending": "Sending a magic packet.",
-  "wakeWaiting": "Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 packet} other{{count} packets}} sent, {elapsed} so far.",
+  "wakeSending": "Sending the wake.",
+  "wakeWaiting": "Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 wake} other{{count} wakes}} sent, {elapsed} so far.",
   "@wakeWaiting": {
     "placeholders": {
       "protocol": {
@@ -890,9 +890,9 @@
       }
     }
   },
-  "wakeTimedOutArp": "The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.",
-  "wakeTimedOutFirmware": "The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings.",
-  "wakeFailedTitle": "Could Not Send the Packet",
+  "wakeTimedOutArp": "The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.",
+  "wakeTimedOutFirmware": "The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings.",
+  "wakeFailedTitle": "Couldn't Send the Wake",
   "wakeKeepTrying": "Keep Trying",
   "wakeConnectAnyway": "Connect Anyway",
   "sshConnecting": "Connecting",
@@ -900,9 +900,9 @@
   "sshKeyUnloadable": "The key for this host couldn't be loaded, so only the password will be tried.",
   "sshConnected": "Connected",
   "sshKeyRejected": "Host Key Rejected",
-  "sshKeyNotAccepted": "The server didn't accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.",
+  "sshKeyNotAccepted": "The server didn't accept the key. Install it on the host from Settings > Security > SSH Keys, or sign in with the password.",
   "sshCanceled": "Canceled",
-  "sshNoShell": "Could not open a shell",
+  "sshNoShell": "Couldn't open a shell",
   "sshClosed": "Session Closed",
   "sshUnknownKeyTitle": "Unknown Host Key",
   "sshUnknownKeyBody": "Periscope has not connected to {endpoint} before. Check that this matches the host's key before accepting it.",
@@ -945,7 +945,7 @@
       }
     }
   },
-  "sshConnectFailed": "Could not connect: {error}",
+  "sshConnectFailed": "Couldn't connect: {error}",
   "@sshConnectFailed": {
     "placeholders": {
       "error": {
@@ -957,7 +957,7 @@
   "passwordHide": "Hide Password",
   "discoveryFromClient": "From the Tailscale client on this device.",
   "discoveryFromApi": "From the Tailscale API.",
-  "discoveryTailscaleFailed": "Could not reach Tailscale: {error}",
+  "discoveryTailscaleFailed": "Couldn't reach Tailscale: {error}",
   "@discoveryTailscaleFailed": {
     "placeholders": {
       "error": {
@@ -1006,8 +1006,8 @@
     }
   },
   "discoveryTailnetTitle": "Connect to Your Tailnet",
-  "discoveryTailnetMobile": "The Tailscale app doesn't share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It's kept in the system keychain.",
-  "discoveryTailnetDesktop": "The tailscale command isn't available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It's kept in the system keychain.",
+  "discoveryTailnetMobile": "The Tailscale app doesn't share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It's kept in the system keychain.",
+  "discoveryTailnetDesktop": "The tailscale command isn't available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It's kept in the system keychain.",
   "discoveryToken": "API Access Token",
   "discoveryLoad": "Load Devices",
   "discoveryForgetToken": "Forget Token",
@@ -1025,8 +1025,8 @@
   "pipelineBody": "Rust renders on its own thread and Flutter composites the texture directly. Only the frame counters cross the bridge.",
   "keyErrorNotPrivate": "That isn't a private key. It should start with \"-----BEGIN OPENSSH PRIVATE KEY-----\" or similar.",
   "keyErrorNeedsPassphrase": "This key is protected by a passphrase.",
-  "keyErrorWrongPassphrase": "Could not unlock the key. Check the passphrase.",
-  "keyErrorUnreadable": "Could not read the key: {error}",
+  "keyErrorWrongPassphrase": "Couldn't unlock the key. Check the passphrase.",
+  "keyErrorUnreadable": "Couldn't read the key: {error}",
   "@keyErrorUnreadable": {
     "placeholders": {
       "error": {
@@ -1044,7 +1044,7 @@
       }
     }
   },
-  "sshShellFailed": "Could not open a shell: {error}",
+  "sshShellFailed": "Couldn't open a shell: {error}",
   "@sshShellFailed": {
     "placeholders": {
       "error": {
@@ -1061,7 +1061,7 @@
       }
     }
   },
-  "keyInstallFailed": "Could not run the install command: {error}",
+  "keyInstallFailed": "Couldn't run the install command: {error}",
   "@keyInstallFailed": {
     "placeholders": {
       "error": {
@@ -1077,7 +1077,7 @@
       }
     }
   },
-  "tunnelsListenFailed": "Could not listen on port {port}: {error}",
+  "tunnelsListenFailed": "Couldn't listen on port {port}: {error}",
   "@tunnelsListenFailed": {
     "placeholders": {
       "port": {
@@ -1180,7 +1180,7 @@
       }
     }
   },
-  "updateErrorInstaller": "Could not open the installer: {error}",
+  "updateErrorInstaller": "Couldn't open the installer: {error}",
   "@updateErrorInstaller": {
     "placeholders": {
       "error": {
@@ -1189,7 +1189,7 @@
     }
   },
   "wakeNoMac": "This host has no MAC address to wake it with.",
-  "wakeRelayUnreachable": "Could not sign in to {host} to send the wake packet.",
+  "wakeRelayUnreachable": "Couldn't sign in to {host} to wake it.",
   "@wakeRelayUnreachable": {
     "placeholders": {
       "host": {
@@ -1197,7 +1197,7 @@
       }
     }
   },
-  "wakeRelayNoTool": "{host} has nothing to send a wake packet with. Install wakeonlan or etherwake there.",
+  "wakeRelayNoTool": "{host} has no way to send a wake. Install wakeonlan or etherwake there.",
   "@wakeRelayNoTool": {
     "placeholders": {
       "host": {
@@ -1205,7 +1205,7 @@
       }
     }
   },
-  "wakeRelayFailed": "{host} couldn't send the wake packet.",
+  "wakeRelayFailed": "{host} couldn't send the wake.",
   "@wakeRelayFailed": {
     "placeholders": {
       "host": {
@@ -1215,7 +1215,7 @@
   },
   "editorWakeThrough": "Wake Through",
   "editorWakeDirect": "This Device",
-  "editorWakeThroughHelp": "From outside the host's network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.",
+  "editorWakeThroughHelp": "From outside the host's network, pick an SSH host on that network, such as its router, to send the wake from there. From this device, it reaches other networks only while their router remembers the sleeping machine.",
   "hostSetUpWake": "Set Up Wake-on-LAN",
   "wakeScreenTitle": "Wake-on-LAN",
   "wakeScreenIntro": "Wake a sleeping machine, then connect to it. A host needs its MAC address to be woken; tapping a sleeping host wakes it first.",
@@ -1257,13 +1257,13 @@
       }
     }
   },
-  "wakeSetupIntro": "Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card's MAC address.",
+  "wakeSetupIntro": "Periscope wakes a sleeping machine through its network card. All it needs is that card's MAC address.",
   "wakeSetupNeedsMac": "Enter the MAC address to wake this host.",
   "wakeSetupSaveAndWake": "Save and Wake Now",
   "wakeSetupNoRelays": "Sent from this device, which only works on the same network. Add Your Router lets Periscope find the address and wake the machine from anywhere.",
   "wakeAddRouter": "Add Your Router",
   "wakeRouterLabel": "Router",
-  "wakeRouterNote": "Wakes machines and finds their addresses. Turn on SSH in the router's settings (on ASUS: Administration, System).",
+  "wakeRouterNote": "Wakes machines and finds their addresses. Turn on SSH in the router's settings (on ASUS: Administration > System).",
   "lockTitle": "Periscope Is Locked",
   "lockEnterPin": "Enter your PIN.",
   "lockWrong": "Wrong PIN. {count, plural, =0{The next wrong one means a wait.} =1{1 try left before a wait.} other{{count} tries left before a wait.}}",
@@ -1556,7 +1556,7 @@
   "hostsGroupRenameTitle": "Rename {group}",
   "@hostsGroupRenameTitle": {"placeholders": {"group": {"type": "String"}}},
   "hostsGroupUngroup": "Ungroup Hosts",
-  "hostsGroupName": "Group name",
+  "hostsGroupName": "Group Name",
   "hostMoveToGroup": "Move to Group",
   "hostMoveToGroupTitle": "Move {host} to a Group",
   "@hostMoveToGroupTitle": {"placeholders": {"host": {"type": "String"}}},
@@ -1583,7 +1583,7 @@
   "powerClosesSessions": "Open sessions to this machine close first.",
   "powerRestartTitle": "Restart {host}?",
   "@powerRestartTitle": {"placeholders": {"host": {"type": "String"}}},
-  "powerShutDownTitle": "Shut down {host}?",
+  "powerShutDownTitle": "Shut Down {host}?",
   "@powerShutDownTitle": {"placeholders": {"host": {"type": "String"}}},
   "powerConfirmBody": "Anything unsaved on it is lost, for anyone using it.",
   "powerWorking": "Asking {host}…",
@@ -1669,7 +1669,7 @@
   "importUnsupported": "Not carried over: {what}",
   "@importUnsupported": {"placeholders": {"what": {"type": "String"}}},
   "importKeys": "Import Their Keys Too",
-  "importKeysElsewhere": "Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.",
+  "importKeysElsewhere": "Their keys are on the computer the config came from. Import them under Settings > Security > SSH Keys.",
   "importKeyUnlock": "{name} has a passphrase. Enter it once and the keychain keeps the key from then on.",
   "@importKeyUnlock": {"placeholders": {"name": {"type": "String"}}},
   "sessionSystemKeysTaken": "Alt+Tab and the Windows key now go to {host}. Ctrl+Alt+Home gives them back to this computer.",
@@ -1772,7 +1772,7 @@
   "statusWaking": "Waking…",
   "hostsAwake": "{host} is awake",
   "@hostsAwake": {"placeholders": {"host": {"type": "String"}}},
-  "hostsNotAwake": "{host} hasn't answered yet. It may still be starting, or the wake packet didn't reach it.",
+  "hostsNotAwake": "{host} hasn't answered yet. It may still be starting, or the wake didn't reach it.",
   "@hostsNotAwake": {"placeholders": {"host": {"type": "String"}}},
   "hostsWakeAgain": "Wake Again",
   "navOpen": "Open Menu",
@@ -1921,7 +1921,7 @@
   "serverConnect": "Connect",
   "serverOffline": "{name} is offline.",
   "@serverOffline": {"placeholders": {"name": {"type": "String"}}},
-  "serverHelpSession": "Help session",
+  "serverHelpSession": "Help Session",
   "serverHelpSomeone": "Help Someone",
   "serverHelpSomeoneBody": "A link for someone who isn't on your server",
   "helpTitle": "Help Someone",
@@ -1956,7 +1956,7 @@
   "manageActivityBody": "Who connected, signed in or changed what.",
   "manageServerSettings": "Server Settings",
   "manageServerSettingsBody": "Name, password policy, email and single sign-on.",
-  "manageOpenInBrowser": "Open in Browser",
+  "manageOpenInBrowser": "Open Web Console",
   "manageSaved": "Saved.",
   "manageSave": "Save",
   "manageDone": "Done",
@@ -2104,10 +2104,15 @@
   "@evEmailTest": {"placeholders": {"who": {"type": "String"}}},
   "evResetEmailed": "{who} asked for a password reset link by email",
   "@evResetEmailed": {"placeholders": {"who": {"type": "String"}}},
-  "evWake": "{who} sent a wake-up to {pc}{extra}",
+  "evWake": "{who} woke {pc}{extra}",
   "@evWake": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}, "extra": {"type": "String"}}},
   "evWakeRelayed": ", through a computer on its network",
   "evWakeDirect": ", from the server",
+  "evWakeThrough": ", through {via}",
+  "@evWakeThrough": {"placeholders": {"via": {"type": "String"}}},
+  "evWakeThroughFailed": ", through {via}, but it couldn't send it",
+  "@evWakeThroughFailed": {"placeholders": {"via": {"type": "String"}}},
+  "evWakeNotSent": ", but nothing on its network could send it",
   "evDiagOn": "{who} turned on detailed logging on {pc}, for an hour",
   "@evDiagOn": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
   "evDiagOff": "{who} turned off detailed logging on {pc}",
@@ -2181,7 +2186,7 @@
   "@computerInUse": {"placeholders": {"who": {"type": "String"}}},
   "computerLastSeen": "Last seen {when}",
   "@computerLastSeen": {"placeholders": {"when": {"type": "String"}}},
-  "computerHelpSession": "Help session",
+  "computerHelpSession": "Help Session",
   "computerSharedBy": "Shared with you by {owner}",
   "@computerSharedBy": {"placeholders": {"owner": {"type": "String"}}},
   "computersSelected": "{count} selected",
@@ -2189,20 +2194,20 @@
   "computersSelect": "Select",
   "bulkWake": "Wake",
   "bulkMove": "Move",
-  "bulkTag": "Tag",
-  "bulkUntag": "Untag",
+  "bulkTag": "Add Tag",
+  "bulkUntag": "Remove Tag",
   "bulkUpdate": "Update Agent",
   "bulkRemove": "Remove",
   "bulkMoveTitle": "Move to Group",
   "bulkTagTitle": "Add a Tag",
-  "bulkUntagTitle": "Take Off a Tag",
+  "bulkUntagTitle": "Remove a Tag",
   "bulkRemoveTitle": "Remove {count} Computers?",
   "@bulkRemoveTitle": {"placeholders": {"count": {"type": "int"}}},
-  "bulkRemoveBody": "They leave the server and everyone they're shared with.",
-  "bulkUninstall": "Uninstall their agents too",
-  "bulkResultTitle": "{ok} done, {failed} failed",
-  "@bulkResultTitle": {"placeholders": {"ok": {"type": "int"}, "failed": {"type": "int"}}},
-  "bulkAllDone": "Done for all {count}.",
+  "bulkRemoveBody": "They leave the server and everyone they're shared with. Their agents stop connecting.",
+  "bulkUninstall": "Also uninstall Periscope Agent from them",
+  "bulkResultTitle": "Done: {ok} of {total}. {failed} failed.",
+  "@bulkResultTitle": {"placeholders": {"ok": {"type": "int"}, "total": {"type": "int"}, "failed": {"type": "int"}}},
+  "bulkAllDone": "Done: {count} of {count}.",
   "@bulkAllDone": {"placeholders": {"count": {"type": "int"}}},
   "addComputerBody": "Run the command on the computer, and it joins your list.",
   "addComputerGroup": "Group",
@@ -2246,14 +2251,14 @@
   "deviceMemoryUsed": "{free} free of {total}",
   "@deviceMemoryUsed": {"placeholders": {"free": {"type": "String"}, "total": {"type": "String"}}},
   "deviceDisks": "Disks",
-  "deviceUptime": "Up for",
-  "deviceSignedInUser": "Signed in",
+  "deviceUptime": "Up For",
+  "deviceSignedInUser": "Signed In",
   "deviceBattery": "Battery",
   "deviceBatteryCharging": "{level}%, charging",
   "@deviceBatteryCharging": {"placeholders": {"level": {"type": "String"}}},
   "deviceBatteryLevel": "{level}%",
   "@deviceBatteryLevel": {"placeholders": {"level": {"type": "String"}}},
-  "deviceAddress": "Connects from",
+  "deviceAddress": "Connects From",
   "deviceAgent": "Periscope Agent",
   "deviceAgentVersion": "Version",
   "deviceAgentBuild": "Build",
@@ -2264,8 +2269,8 @@
   "deviceUpdateAgent": "Update Agent",
   "deviceUpdateSent": "Told to update when nobody's connected.",
   "deviceCanFiles": "Files",
-  "deviceCanGamepads": "Game controllers",
-  "deviceCanVirtualDisplay": "Virtual display",
+  "deviceCanGamepads": "Game Controllers",
+  "deviceCanVirtualDisplay": "Virtual Display",
   "deviceAccess": "Access",
   "deviceOwner": "Owner",
   "deviceSharedWith": "Shared With",
@@ -2278,7 +2283,7 @@
   "rightControl": "Control",
   "rightFiles": "Files",
   "rightClipboard": "Clipboard",
-  "shareViewOnly": "View only",
+  "shareViewOnly": "View Only",
   "deviceActions": "Actions",
   "deviceWake": "Wake",
   "deviceWakeSent": "Wake sent.",
@@ -2297,23 +2302,23 @@
   "deviceRemove": "Remove Computer",
   "deviceRemoveTitle": "Remove {name}?",
   "@deviceRemoveTitle": {"placeholders": {"name": {"type": "String"}}},
-  "deviceRemoveBody": "It leaves the server and everyone it's shared with.",
-  "deviceRemoveUninstall": "Uninstall its agent too",
+  "deviceRemoveBody": "It leaves the server and everyone it's shared with. Its agent stops connecting.",
+  "deviceRemoveUninstall": "Also uninstall Periscope Agent from it",
   "deviceHistory": "History",
   "deviceHistoryEmpty": "Nothing yet: connections, updates and changes show here.",
   "deviceShowAll": "Show All ({count})",
   "@deviceShowAll": {"placeholders": {"count": {"type": "int"}}},
-  "peopleInvite": "Invite Someone",
-  "peopleInvites": "Invites",
+  "peopleInvite": "Invite Person",
+  "peopleInvites": "Invites Waiting",
   "peopleInviteBody": "They open the link, choose a name and a password, and join. It works for 7 days.",
   "peopleRole": "Role",
   "peopleRoleAdmin": "Admin",
   "peopleRoleMember": "Member",
   "peopleRoleAdminBody": "Manages people, computers and settings.",
   "peopleRoleMemberBody": "Their own computers, and what's shared with them.",
-  "peopleInviteEmail": "Email (optional)",
+  "peopleInviteEmail": "Email (Optional)",
   "peopleInviteEmailHint": "Emails them the link if the server can send email",
-  "peopleInviteMake": "Make Invite",
+  "peopleInviteMake": "Make Invite Link",
   "peopleInviteEmailed": "The link was emailed too.",
   "peopleInviteLink": "Invite Link",
   "peopleInviteFor": "Invite for {role}",
@@ -2336,7 +2341,7 @@
   "@peopleResetBody": {"placeholders": {"name": {"type": "String"}}},
   "peopleResetEmailed": "It was also emailed to them.",
   "peopleTwoStepOff": "Turn Off Two-Step",
-  "peopleTwoStepOffTitle": "Turn off two-step for {name}?",
+  "peopleTwoStepOffTitle": "Turn Off Two-Step for {name}?",
   "@peopleTwoStepOffTitle": {"placeholders": {"name": {"type": "String"}}},
   "peopleTwoStepOffBody": "They sign in with just their password until they set it up again. Use this when they've lost their authenticator app and recovery codes.",
   "peopleTwoStepTurnedOff": "Two-step verification turned off.",
@@ -2353,7 +2358,8 @@
   "deployBuildInfo": "{size}, built {when}",
   "@deployBuildInfo": {"placeholders": {"size": {"type": "String"}, "when": {"type": "String"}}},
   "deployUpdates": "Agent Updates",
-  "deployUpdateAll": "Update All That Are Behind",
+  "deployUpdateAll": "Update All ({count})",
+  "@deployUpdateAll": {"placeholders": {"count": {"type": "int"}}},
   "deployUpdateNone": "Every computer is up to date.",
   "deployUpdateSent": "{count, plural, =0{Nothing to update.} =1{1 computer told to update when nobody's connected.} other{{count} computers told to update when nobody's connected.}}",
   "@deployUpdateSent": {"placeholders": {"count": {"type": "int"}}},
@@ -2361,12 +2367,12 @@
   "@deployComputerInfo": {"placeholders": {"label": {"type": "String"}, "version": {"type": "String"}}},
   "deployKeys": "Deploy Keys",
   "deployKeysBody": "A key lets a script add computers without a person at each one.",
-  "deployKeyNew": "New Key",
+  "deployKeyNew": "New Deploy Key",
   "deployKeyName": "Name",
   "deployKeyGroup": "Group",
   "deployKeyMaxUses": "Uses (blank for no limit)",
   "deployKeyDays": "Days it works (blank for no end)",
-  "deployKeyMake": "Make Key",
+  "deployKeyMake": "Make Deploy Key",
   "deployKeyReady": "Deploy Key",
   "deployKeyCommand": "Command",
   "deployKeyUsesOf": "{uses} of {max} uses",
@@ -2378,7 +2384,7 @@
   "deployKeyOff": "Turned off",
   "deployKeyCopyCommand": "Copy Command",
   "deployKeyRevoke": "Turn Off",
-  "deployKeyRevokeTitle": "Turn off {name}?",
+  "deployKeyRevokeTitle": "Turn Off {name}?",
   "@deployKeyRevokeTitle": {"placeholders": {"name": {"type": "String"}}},
   "deployKeyRevokeBody": "It stops working. Computers already added stay.",
   "deployKeysNone": "No keys yet.",
@@ -2436,16 +2442,16 @@
   "adminSsoNone": "No providers yet.",
   "adminSsoAdd": "Add Provider",
   "adminSsoEdit": "Edit Provider",
-  "adminSsoName": "Name (on the button)",
-  "adminSsoIssuer": "Issuer address",
+  "adminSsoName": "Name (on the Button)",
+  "adminSsoIssuer": "Issuer Address",
   "adminSsoClientId": "Client ID",
-  "adminSsoClientSecret": "Client secret",
+  "adminSsoClientSecret": "Client Secret",
   "adminSsoSecretKeep": "Leave blank to keep the saved secret",
   "adminSsoScopes": "Scopes",
-  "adminSsoLinkByEmail": "Link people by verified email",
-  "adminSsoAutoRegister": "Add new people",
-  "adminSsoAdminClaim": "Admin claim",
-  "adminSsoAdminValue": "Admin value",
+  "adminSsoLinkByEmail": "Link People by Verified Email",
+  "adminSsoAutoRegister": "Add New People",
+  "adminSsoAdminClaim": "Admin Claim",
+  "adminSsoAdminValue": "Admin Value",
   "adminSsoAdminHint": "Make people admins when this claim has this value (promotions only). Both or neither.",
   "adminSsoEnabled": "On",
   "adminSsoLocked": "Set by the environment",
@@ -2560,7 +2566,7 @@
   "serverPasswordHint": "At least 10 characters. The two must match.",
   "commonContinue": "Continue",
   "adminPictures": "Computer Pictures",
-  "adminPicturesBody": "Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.",
+  "adminPicturesBody": "Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.",
   "adminAboutData": "Data",
   "adminAboutDataValue": "{folder} ({size})",
   "@adminAboutDataValue": { "placeholders": { "folder": { "type": "String" }, "size": { "type": "String" } } },
@@ -2575,7 +2581,7 @@
   "syncPassphrase": "Sync Passphrase",
   "syncBackedUp": "Backed up to the server (version {version}).",
   "@syncBackedUp": { "placeholders": { "version": { "type": "int" } } },
-  "syncRestore": "Restore From the Server",
+  "syncRestore": "Restore from the Server",
   "syncRestoreBody": "Bring your connections back from the server, the latest or an earlier version.",
   "syncNewest": "Newest",
   "syncNothingTitle": "Nothing on the Server",
@@ -2584,15 +2590,15 @@
   "syncConflictBody": "{device} backed up to the server on {when}. Restoring that first keeps what it has. Overwriting replaces it with this device's copy (it stays among the earlier versions).",
   "@syncConflictBody": { "placeholders": { "device": { "type": "String" }, "when": { "type": "String" } } },
   "syncOverwrite": "Overwrite",
-  "syncDelete": "Delete From the Server",
+  "syncDelete": "Delete from the Server",
   "syncDeleteBody": "Remove every version kept for you. This device keeps its own connections.",
   "syncDeleteSure": "Every version of your connections kept on the server is deleted. The connections on your devices stay.",
   "syncDeleted": "Deleted from the server.",
-  "syncWrongPassphrase": "The sync passphrase doesn't open what's on the server. Enter it again in Settings > Backup and Restore.",
+  "syncWrongPassphrase": "The sync passphrase doesn't open what's on the server. Enter it again in Settings > Account > Sync.",
   "syncDamaged": "What the server keeps couldn't be read.",
-  "syncNeedsPassphrase": "Enter the sync passphrase again in Settings > Backup and Restore.",
+  "syncNeedsPassphrase": "Enter the sync passphrase again in Settings > Account > Sync.",
   "syncOff": "This server doesn't keep synced connections.",
-  "syncAuto": "Keep In Sync Automatically",
+  "syncAuto": "Keep in Sync Automatically",
   "syncAutoBody": "Merge changes with the server after you make them, when the app opens and every few minutes. Hosts edited on two devices are both kept.",
   "syncStatusNever": "Not synced yet",
   "syncStatusAt": "Synced {when}",
@@ -2669,10 +2675,10 @@
   "syncKeepBoth": "Keep Both",
   "syncAppSettings": "Sync App Settings",
   "syncAppSettingsBody": "Keeps your look, wake, session and terminal choices the same on every device you sync, the newest choice winning. Things that depend on a device (text and terminal font size, touch aids, folders, the app lock, the account signed in) stay per device.",
-  "hostsGroupShare": "Share Folder",
+  "hostsGroupShare": "Share Group",
   "shareFolderTitle": "Share {name}",
   "@shareFolderTitle": {"placeholders": {"name": {"type": "String"}}},
-  "shareFolderBody": "Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.",
+  "shareFolderBody": "Everyone you share this group with can open every host in it in the web console, including ones you add later, with their own password.",
   "shareFolderEveryone": "Everyone on this server",
   "deviceFeatures": "Features",
   "serverAddressesTitle": "Server Addresses",
@@ -2774,7 +2780,7 @@
   "mhFieldAddress": "Address",
   "mhFieldPort": "Port",
   "mhFieldUsername": "User",
-  "mhFieldGroup": "Folder",
+  "mhFieldGroup": "Group",
   "mhFieldAuth": "Sign-In Security",
   "mhFieldQuality": "Quality",
   "mhFieldLayout": "Keyboard Layout",
@@ -2786,11 +2792,11 @@
   "mhFieldGateway": "Gateway",
   "mhFieldGatewayUser": "Gateway User",
   "mhFieldSound": "Sound",
-  "mhFieldDrive": "Session Folder",
+  "mhFieldDrive": "Shared Files",
   "mhFieldViewOnly": "View Only",
   "mhFieldMac": "MAC Address",
   "mhFieldWakeVia": "Wake Through",
-  "mhFieldFavorite": "Star",
+  "mhFieldFavorite": "Favorite",
   "mhFieldNotes": "Notes",
   "mhFieldTags": "Tags",
   "manageBackups": "Backups",
@@ -2805,7 +2811,7 @@
   "bkTime": "Time (UTC)",
   "bkTimeValue": "{utc} UTC ({local} here)",
   "@bkTimeValue": {"placeholders": {"utc": {"type": "String"}, "local": {"type": "String"}}},
-  "bkKeep": "Keep The Last",
+  "bkKeep": "Keep the Last",
   "bkKeepValue": "{n} backups",
   "@bkKeepValue": {"placeholders": {"n": {"type": "String"}}},
   "bkKeepAsk": "Keep how many backups? (1 to 99)",
@@ -2818,7 +2824,7 @@
   "bkNow": "Back Up Now",
   "bkNowBody": "Makes a copy right away",
   "bkNowDone": "Backed up.",
-  "bkFromFile": "Restore From File",
+  "bkFromFile": "Restore from File",
   "bkFromFileBody": "A backup you downloaded earlier",
   "bkRowInfo": "{ago} · {size}",
   "@bkRowInfo": {"placeholders": {"ago": {"type": "String"}, "size": {"type": "String"}}},
@@ -2827,11 +2833,11 @@
   "bkDelete": "Delete",
   "bkSaved": "Saved {name}",
   "@bkSaved": {"placeholders": {"name": {"type": "String"}}},
-  "bkFileType": "Periscope Server backup",
+  "bkFileType": "Periscope Server Backup",
   "bkRestoreTitle": "Restore This Backup?",
   "bkRestoreBody": "Everything on the server goes back to how it was on {when}: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.",
   "@bkRestoreBody": {"placeholders": {"when": {"type": "String"}}},
-  "bkRestoreFileTitle": "Restore From This File?",
+  "bkRestoreFileTitle": "Restore from This File?",
   "bkRestoreFileBody": "Everything on the server is replaced with what's in {name} ({size}). Anything changed since it was made is lost, and everyone is signed out. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.",
   "@bkRestoreFileBody": {"placeholders": {"name": {"type": "String"}, "size": {"type": "String"}}},
   "bkDeleteTitle": "Delete This Backup?",
@@ -2841,17 +2847,17 @@
   "bkRestarting": "Restarting the server. This takes a few seconds.",
   "bkRestored": "The server is back with the restored data. Sign in again to carry on.",
   "bkNotBack": "The server hasn't come back. Start it again if it doesn't restart by itself.",
-  "syncGenerate": "Generate A Strong One",
+  "syncGenerate": "Generate a Strong One",
   "syncGeneratedNote": "Write this down or keep it in a password manager. Nobody, including the server's admins, can reset it, and without it the synced connections can't be opened.",
   "syncKeyLink": "Sync Passphrase",
   "syncKeyLinkBody": "See it to keep it safe, or to type it on another device",
   "syncKeyTitle": "Your Sync Passphrase",
   "syncKeyBody": "This opens your synced connections on any device. Keep a copy somewhere safe: nobody, including the server's admins, can reset it.",
   "syncKeyNone": "This device doesn't have it saved. Turn on syncing or back up to set one.",
-  "syncKeySave": "Save To File",
+  "syncKeySave": "Save to File",
   "syncKeyCopy": "Copy",
   "syncKeyCopied": "Copied",
-  "syncKeyFileType": "Text file",
+  "syncKeyFileType": "Text File",
   "mhTrustIn": "{host}: the key you trusted on the web console is now trusted here too",
   "@mhTrustIn": {"placeholders": {"host": {"type": "String"}}},
   "mhTrustOut": "{host}: the key you trusted here is now trusted on the web console too",

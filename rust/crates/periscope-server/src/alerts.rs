@@ -155,7 +155,7 @@ pub async fn set(State(app): State<Arc<App>>, user: User, ip: ClientIp, Json(s):
     if let Some(f) = s.format.as_deref()
         && !FORMATS.contains(&f)
     {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "The format is generic, ntfy, gotify, apprise, discord or slack."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Format must be ntfy, Gotify, Apprise, Discord, Slack or JSON."));
     }
     if let Some(g) = s.grace_minutes
         && !(1..=1440).contains(&g)
@@ -197,7 +197,7 @@ pub async fn test(State(app): State<Arc<App>>, user: User, ip: ClientIp) -> ApiR
     admin_only(&user)?;
     let c = config(&app);
     if !active(&app, &c) {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Set a webhook, or turn on email (and set it up under Email), first."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Set a webhook, or turn on email (Settings > Notifications), first."));
     }
     let server = crate::email::server_name(&app);
     let mut results = serde_json::Map::new();

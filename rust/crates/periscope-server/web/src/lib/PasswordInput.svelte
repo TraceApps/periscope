@@ -9,8 +9,8 @@
 <div class="wrap">
   <input {id} type={shown ? 'text' : 'password'} bind:value {autocomplete} {minlength} {placeholder} {required} {disabled}
     autocapitalize="off" autocorrect="off" spellcheck="false">
-  <button type="button" class="eye" aria-label={shown ? 'Hide password' : 'Show password'}
-    aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'} {disabled} onclick={() => (shown = !shown)}>
+  <button type="button" class="eye" aria-label={shown ? 'Hide Password' : 'Show Password'}
+    aria-pressed={shown} title={shown ? 'Hide Password' : 'Show Password'} {disabled} onclick={() => (shown = !shown)}>
     <Icon name={shown ? 'eye-off' : 'eye'} size={20} />
   </button>
 </div>

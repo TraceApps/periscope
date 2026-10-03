@@ -215,7 +215,7 @@ pub async fn new_key(
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "A name for it, up to 60 characters."));
     }
     if k.access != "unattended" && k.access != "ask" {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Access is unattended or ask."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Access must be Connect Right Away or Ask Every Time."));
     }
     if k.max_uses.is_some_and(|m| m < 1) || k.days.is_some_and(|d| d < 1) {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "A limit and a number of days are 1 or more."));

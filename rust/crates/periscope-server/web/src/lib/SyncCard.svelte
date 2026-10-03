@@ -41,7 +41,7 @@
   <section class="card" aria-labelledby="synced">
     <h2 id="synced">Synced Connections</h2>
     <p class="muted">
-      The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can't read them. Turn it on in the app under Settings, Account.
+      The Periscope apps can keep your saved connections here, encrypted with a sync passphrase only you know, to restore on a new device or keep your devices in step. This server can't read them. Turn it on in the app under Settings > Account.
     </p>
     {#if info?.latest}
       <dl>
@@ -53,10 +53,10 @@
         <p class="warn">Deletes every version. Your devices keep their own connections.</p>
         <div class="row">
           <button class="button small" type="button" onclick={() => (sure = false)}>Cancel</button>
-          <button class="button small danger" type="button" disabled={busy} onclick={remove}>Delete From the Server</button>
+          <button class="button small danger" type="button" disabled={busy} onclick={remove}>Delete from the Server</button>
         </div>
       {:else}
-        <div class="row"><button class="button small" type="button" onclick={() => (sure = true)}>Delete From the Server</button></div>
+        <div class="row"><button class="button small" type="button" onclick={() => (sure = true)}>Delete from the Server</button></div>
       {/if}
     {:else if info}
       <p class="muted">Nothing is kept for you yet.</p>

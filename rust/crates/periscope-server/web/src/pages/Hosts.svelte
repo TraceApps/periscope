@@ -16,6 +16,7 @@
   let enabled = $state(true);
   let error = $state('');
   let editing = $state(null);
+  let deleting = $state(null);
   let busy = $state(false);
   let people = $state([]);
   let note = $state('');
@@ -54,10 +55,10 @@
 
   const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', options: {}, mine: true, shared: false, shared_with: [] });
 
-  // The hosts by folder: yours (named folders, then loose ones), then those
+  // The hosts by group: yours (named groups, then loose ones), then those
   // others shared with you, each under who shared it.
   // The Computers page's search box narrows these too: plain words match
-  // name, address, user, folder and kind (a word like tag: only applies to computers).
+  // name, address, username, group and protocol (a word like tag: only applies to computers).
   const words = $derived(query.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')));
   const visible = $derived(
     (hosts ?? []).filter((h) => {
@@ -65,7 +66,7 @@
       return words.every((w) => hay.includes(w));
     }),
   );
-  // Starred hosts stay at the top of their folder, as in the app.
+  // Favorite hosts stay at the top of their group, as in the app.
   const starred = (list) => [...list].sort((a, b) => Number(b.options?.favorite === true) - Number(a.options?.favorite === true));
   const sections = $derived.by(() => {
     const out = [];
@@ -74,7 +75,7 @@
       out.push({ key: `m:${name}`, title: name, folder: name, hosts: mine.filter((h) => h.group === name) });
     }
     const loose = mine.filter((h) => !h.group);
-    if (loose.length) out.push({ key: 'm:', title: out.length ? 'No Folder' : '', folder: null, hosts: loose });
+    if (loose.length) out.push({ key: 'm:', title: out.length ? 'No Group' : '', folder: null, hosts: loose });
     const theirs = new Map();
     for (const h of visible.filter((x) => !x.mine)) {
       const k = `${h.owner}\u0000${h.group}`;
@@ -126,7 +127,7 @@
     return hex.length === 12 ? hex.match(/../g).join(':') : null;
   };
   // What's saved with the host: the picture and connection choices for a
-  // desktop (an SSH host has none), and the wake address, star, notes, tags.
+  // desktop (an SSH host has none), and the wake address, favorite, notes, tags.
   const DESKTOP_ONLY = ['quality', 'size', 'scale', 'layout', 'wallpaper', 'animations', 'visual_styles', 'font_smoothing', 'gateway', 'gateway_user', 'sound', 'drive', 'view_only'];
   function cleanOptions() {
     const o = { ...(editing.options ?? {}) };
@@ -149,7 +150,7 @@
     error = '';
     const via = wakeHost(h);
     if (h.options?.wake_via && !via) {
-      error = `The host ${h.label} is woken through isn't there any more. Change Wake Through under Edit.`;
+      error = `The host ${h.label} is woken through isn't there any more. Change Wake Through in Edit.`;
       return;
     }
     if (via && !typed[via.client]) {
@@ -171,11 +172,11 @@
       if (r.ask) {
         waking = null;
         delete typed[via?.client];
-        return { error: 'Sign in to send the wake-up.' };
+        return { error: 'Sign in to wake it.' };
       }
       if (via) typed[via.client] = creds;
       const where = r.via ? ` through ${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : r.relayed ? ` through ${r.through?.length ? r.through.join(', ') : 'a computer on its network'}` : '';
-      note = `Sent a wake-up to ${h.label}${where}. It can take a minute to come up.`;
+      note = `Wake sent to ${h.label}${where}. It can take a minute to come up.`;
       waking = null;
       return { ok: true };
     } catch (e) {
@@ -198,16 +199,16 @@
     else routerLogin = null;
   }
 
-  // Opens a machine without keeping it: the server holds it for an hour (out of
+  // Quick Connect opens a machine without keeping it: the server holds it for an hour (out of
   // the lists and the app's hosts), enough to open it, reconnect, and trust its key.
-  async function connectOnce(close) {
+  async function quickConnect(close) {
     const address = (editing.address ?? '').trim();
     if (!address) {
       error = 'Enter an address to connect to.';
       return;
     }
     if (editing.options?.mac && !macOf(editing.options.mac)) {
-      error = 'A MAC address is six pairs of letters and numbers, like aa:bb:cc:dd:ee:ff.';
+      error = 'Needs 12 hex digits.';
       return;
     }
     busy = true;
@@ -225,7 +226,7 @@
 
   async function save(close) {
     if (editing.options?.mac && !macOf(editing.options.mac)) {
-      error = 'A MAC address is six pairs of letters and numbers, like aa:bb:cc:dd:ee:ff.';
+      error = 'Needs 12 hex digits.';
       return;
     }
     busy = true;
@@ -255,13 +256,17 @@
 
   const edited = (secs) => (secs ? new Date(secs * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-  async function remove(h) {
+  async function remove(h, close) {
+    busy = true;
     try {
       await api('DELETE', `/hosts/${h.id}`);
+      close();
       await load();
     } catch (e) {
       error = e.message;
+      close();
     }
+    busy = false;
   }
 </script>
 
@@ -276,11 +281,11 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 {#if note}<p class="saved" role="status">{note}</p>{/if}
 {#if !enabled}
-  <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings, under Security.' : ' An admin can turn it on.'}</p>
+  <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings > Features.' : ' An admin can turn it on.'}</p>
 {:else if hosts && !hosts.length}
   <p class="empty-note muted">No saved hosts yet. Add a machine you sign in to over SSH, or open as a VNC or RDP desktop, and it's one click away here.</p>
 {:else if hosts && !visible.length}
-  <p class="empty-note muted">No saved hosts match.</p>
+  <p class="empty-note muted">No hosts match.</p>
 {:else if hosts}
   {#each sections as sec (sec.key)}
     {#if sec.title}
@@ -288,7 +293,7 @@
         <h2>{sec.title}</h2>
         {#if sec.folder}
           <button class="button small" type="button" onclick={() => shareFolder(sec.folder)}>
-            {folderOf(sec.folder).shared ? 'Shared With Everyone' : folderOf(sec.folder).shared_with.length ? `Shared With ${folderOf(sec.folder).shared_with.length}` : 'Share Folder'}
+            {folderOf(sec.folder).shared ? 'Shared With Everyone' : folderOf(sec.folder).shared_with.length ? `Shared With ${folderOf(sec.folder).shared_with.length}` : 'Share Group'}
           </button>
         {/if}
       </div>
@@ -298,19 +303,19 @@
       <li>
         {#if h.options?.os}<OsBadge id={h.options.os.id} size={38} />{/if}
         <span class="stack">
-          <b>{#if h.options?.favorite}<span class="star" title="Starred" aria-label="Starred">&#9733;</span> {/if}{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
+          <b>{#if h.options?.favorite}<span class="star" title="Favorite" aria-label="Favorite">&#9733;</span> {/if}{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
           <span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
           {#if h.options?.tags?.length}<span class="chips">{#each h.options.tags as t (t)}<span class="chip">{t}</span>{/each}</span>{/if}
           {#if h.options?.notes}<span class="muted small note-line">{h.options.notes}</span>{/if}
         </span>
         <span class="acts">
           {#if h.mine && h.options?.mac}
-            <button class="button small" type="button" title="Send a wake-up over its network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="power" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
+            <button class="button small" type="button" title="Wake It Over Its Network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="power" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
           {/if}
           <button class="button primary small" type="button" onclick={() => onOpen(h)}>{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
           {#if h.mine}
             <button class="button small" type="button" onclick={() => edit(h)}>Edit</button>
-            <button class="button small" type="button" onclick={() => remove(h)}>Remove</button>
+            <button class="button small" type="button" onclick={() => (deleting = h)}>Delete</button>
           {/if}
         </span>
       </li>
@@ -323,18 +328,18 @@
   <Modal title={editing.id ? 'Edit Host' : 'Add Host'} onClose={() => (editing = null)}>
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); save(close); }}>
-        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id}<span class="field-hint">Connect Once opens it without saving, so a name is only needed to save it.</span>{/if}</div>
-        <div class="field"><label for="h-protocol">Open As</label>
+        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>
+        <div class="field"><label for="h-protocol">Protocol</label>
           <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
             <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
           </select></div>
-        <div class="field"><label for="h-folder">Folder (Optional)</label>
-          <input id="h-folder" list="h-folders" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
-          <datalist id="h-folders">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
+        <div class="field"><label for="h-group">Group (Optional)</label>
+          <input id="h-group" list="h-groups" bind:value={editing.group} maxlength="60" placeholder="Lab, Home, Clients…">
+          <datalist id="h-groups">{#each [...new Set((hosts ?? []).filter((x) => x.mine && x.group).map((x) => x.group))] as g (g)}<option value={g}></option>{/each}</datalist></div>
         <div class="field"><label for="h-address">Address</label><input id="h-address" bind:value={editing.address} placeholder="server.example.com or 192.168.1.20" autocapitalize="off" required>
           <span class="field-hint">The server connects from where it runs, so use an address it can reach, not only one your browser can.</span></div>
         {#if editing.protocol === 'rdp'}
-          <div class="field"><label for="h-auth">Sign-In Security</label>
+          <div class="field"><label for="h-auth">Authentication</label>
             <select id="h-auth" bind:value={editing.auth}>
               <option value="auto">Automatic</option>
               <option value="tls">TLS only (KDE and many Linux hosts)</option>
@@ -347,12 +352,12 @@
         {/if}
         <div class="two">
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
-          <div class="field"><label for="h-user">User (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
+          <div class="field"><label for="h-user">Username (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
         </div>
         {#if editing.mine}
-          <div class="field"><label for="h-mac">MAC Address (For Wake)</label>
+          <div class="field"><label for="h-mac">MAC Address</label>
             <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
-            <span class="field-hint">Adds a Wake button when it's asleep.</span></div>
+            <span class="field-hint">Enables Wake-on-LAN. Any separator works.</span></div>
           {#if editing.options.mac || editing.options.wake_via}
             <div class="field"><label for="h-wake-via">Wake Through</label>
               <select id="h-wake-via" value={editing.options.wake_via ?? ''} onchange={(e) => { const o = { ...editing.options }; if (e.currentTarget.value) o.wake_via = e.currentTarget.value; else delete o.wake_via; editing.options = o; }}>
@@ -360,14 +365,14 @@
                 {#each (hosts ?? []).filter((x) => x.mine && x.protocol === 'ssh' && x.client && x.id !== editing.id) as x (x.id)}<option value={x.client}>{x.label}</option>{/each}
                 {#if editing.options.wake_via && !(hosts ?? []).some((x) => x.client === editing.options.wake_via)}<option value={editing.options.wake_via}>A host that is no longer here</option>{/if}
               </select>
-              <span class="field-hint">A router or another SSH host on its network sends the wake-up (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
+              <span class="field-hint">A router or another SSH host on its network wakes it (the same setting as in the app). You type that host's sign-in when you press Wake; it isn't saved.</span></div>
           {/if}
           <div class="field"><label for="h-tags">Tags (Optional)</label>
             <input id="h-tags" bind:value={editing.tagText} placeholder="lab, windows, nas" autocapitalize="off"></div>
           <div class="field"><label for="h-notes">Notes (Optional)</label>
             <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder="Living room PC, BIOS is F2"></textarea>
             <span class="field-hint">Never a place for passwords.</span></div>
-          <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Star this host (kept at the top of its folder)</label>
+          <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Add to Favorites (kept at the top of its group)</label>
           <fieldset class="share">
             <legend>Share With</legend>
             <label class="check"><input type="checkbox" bind:checked={editing.shared}> Everyone on this server</label>
@@ -384,7 +389,7 @@
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <div class="end">
           <button class="button" type="button" onclick={close}>Cancel</button>
-          {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => connectOnce(close)}>Connect Once</button>{/if}
+          {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>Quick Connect</button>{/if}
           <button class="button primary" disabled={busy}>Save</button>
         </div>
       </form>
@@ -396,7 +401,7 @@
   <Modal title={`Wake ${routerLogin.host.label}`} onClose={() => (routerLogin = null)}>
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); submitLogin(); }}>
-        <p class="muted small">{routerLogin.via.label} sends the wake-up from its own network. Sign in to it; this isn't saved.</p>
+        <p class="muted small">{routerLogin.via.label} wakes it from its own network. Sign in to it; this isn't saved.</p>
         {#if routerLogin.ask}
           <div class="warn" role="alert">
             <b>{routerLogin.ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
@@ -408,7 +413,7 @@
             </div>
           </div>
         {/if}
-        <div class="field"><label for="w-user">User</label><input id="w-user" bind:value={routerLogin.username} autocapitalize="off" autocomplete="off" required></div>
+        <div class="field"><label for="w-user">Username</label><input id="w-user" bind:value={routerLogin.username} autocapitalize="off" autocomplete="off" required></div>
         <div class="seg" role="group" aria-label="Sign in with">
           <button type="button" class:on={routerLogin.method === 'password'} aria-pressed={routerLogin.method === 'password'} onclick={() => (routerLogin.method = 'password')}>Password</button>
           <button type="button" class:on={routerLogin.method === 'key'} aria-pressed={routerLogin.method === 'key'} onclick={() => (routerLogin.method = 'key')}>Private Key</button>
@@ -429,10 +434,22 @@
   </Modal>
 {/if}
 
+{#if deleting}
+  <Modal title="Delete Host?" onClose={() => (deleting = null)}>
+    {#snippet children()}
+      <p class="muted">Delete {deleting.label}? It is removed from the app too.</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button danger" type="button" disabled={busy} onclick={() => remove(deleting, close)}>Delete</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if sharingFolder}
   <Modal title={`Share ${sharingFolder.name}`} onClose={() => (sharingFolder = null)}>
     {#snippet children(close)}
-      <p class="muted">Everyone you share this folder with can open every host in it, including ones you add later, with their own password.</p>
+      <p class="muted">Everyone you share this group with can open every host in it, including ones you add later, with their own password.</p>
       <fieldset class="share">
         <legend>Share With</legend>
         <label class="check"><input type="checkbox" bind:checked={sharingFolder.shared}> Everyone on this server</label>
@@ -488,6 +505,7 @@
   .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
   .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
+  .button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

@@ -102,7 +102,7 @@
       </div>
       <label class="row">
         <input type="checkbox" class="toggle" bind:checked={secure} disabled={locked}>
-        <span><b>TLS from the start</b><span class="hint">On for port 465. Off for 587, which upgrades by itself where the server offers it.</span></span>
+        <span><b>TLS from the Start</b><span class="hint">On for port 465. Off for 587, which upgrades by itself where the server offers it.</span></span>
       </label>
       <div class="two">
         <div class="field">
@@ -122,7 +122,7 @@
         </div>
       </div>
       <div class="field">
-        <label for="smtp-from">From</label>
+        <label for="smtp-from">From Address</label>
         <input id="smtp-from" bind:value={from} placeholder="Periscope <noreply@example.com>" autocomplete="off" spellcheck="false" disabled={locked}>
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -143,7 +143,7 @@
       {:else}
         <p class="muted">Tries what's in the form now, without saving it.</p>
         <div class="field">
-          <label for="test-to">Send It To</label>
+          <label for="test-to">Send It to</label>
           <input id="test-to" type="email" bind:value={to} autocomplete="email" placeholder="you@example.com" required>
         </div>
         {#if testError}<p class="error" role="alert">{testError}</p>{/if}

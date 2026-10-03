@@ -243,7 +243,7 @@
 </div></div>
 <div id="ended" hidden><div class="card" role="alertdialog" aria-labelledby="endedTitle">
   <h2 id="endedTitle">Disconnected</h2><p id="endedText">The session is over.</p>
-  <div class="actions"><button type="button" class="primary" id="again">Connect Again</button></div></div></div>
+  <div class="actions"><button type="button" class="primary" id="again">Reconnect</button></div></div></div>
 <div id="auth" hidden><div class="card" id="authCard"></div></div>
 <div id="chatPanel" hidden role="dialog" aria-labelledby="chatTitle">
   <header><h2 id="chatTitle">Chat</h2>
@@ -2741,7 +2741,7 @@ addEventListener('online', () => { if (conn) reconnect({ quiet: conn.pc.connecti
 // Connecting again: tried at once, then after a little longer each time,
 // waiting for a network when there's none, for a minute and a half; the
 // old connection keeps showing what it last had meanwhile. Only then is
-// the person asked to (Connect Again).
+// the person asked to (Reconnect).
 let reconnecting = false;
 async function reconnect({ quiet = false, asked = false } = {}) {
   if (leaving || reconnecting) return;
@@ -2803,7 +2803,7 @@ async function takeOver(next) {
   say('');
 }
 
-function showEnded(why, title = 'Disconnected', button = 'Connect Again') {
+function showEnded(why, title = 'Disconnected', button = 'Reconnect') {
   document.getElementById('endedTitle').textContent = title;
   document.getElementById('endedText').textContent = why;
   document.getElementById('again').textContent = button;

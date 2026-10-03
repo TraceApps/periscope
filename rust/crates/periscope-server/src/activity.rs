@@ -211,7 +211,7 @@ pub async fn undo(
         .query_row("SELECT kind, device_id, detail FROM events WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .optional()?;
     let Some((kind, device_id, detail)) = found else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such entry."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That entry isn't there."));
     };
     let detail: Value = serde_json::from_str(&detail).unwrap_or(Value::Null);
     let already: bool = db.query_row(

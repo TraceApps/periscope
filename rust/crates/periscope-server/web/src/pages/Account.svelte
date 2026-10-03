@@ -123,7 +123,7 @@
     passwordError = '';
     passwordSaved = '';
     if (password !== again) {
-      passwordError = "The two new passwords don't match.";
+      passwordError = "The passwords don't match.";
       return;
     }
     busy = true;
@@ -131,8 +131,8 @@
       const r = await api('PUT', '/me/password', { current, password });
       current = password = again = '';
       passwordSaved = r.signed_out
-        ? `Changed. Signed out on ${r.signed_out} other ${r.signed_out === 1 ? 'device' : 'devices'}.`
-        : 'Changed.';
+        ? `Password changed. ${r.signed_out === 1 ? '1 other device was' : `${r.signed_out} other devices were`} signed out.`
+        : 'Password changed.';
     } catch (err) {
       passwordError = err.message;
     }

@@ -110,7 +110,7 @@
     // It hasn't said which build it runs: not connected since joining, or
     // an agent from before builds were reported.
     unknown: 'Not known yet',
-    'no-build': 'No build here',
+    'no-build': 'No build on this server',
   };
 
   /** After the state, what's worth knowing: when an update happens. */
@@ -198,7 +198,7 @@
               <div class="stack">
                 <span class="name">{k.name}</span>
                 <span class="sub">
-                  {k.group} · {k.access === 'ask' ? 'Ask every time' : 'Connect right away'} ·
+                  {k.group} · {k.access === 'ask' ? 'Ask Every Time' : 'Connect Right Away'} ·
                   {k.uses}{k.max_uses ? ` of ${k.max_uses}` : ''} {k.uses === 1 && !k.max_uses ? 'computer' : 'computers'} added ·
                   {k.revoked ? 'Turned off' : k.expires ? (k.expires > Date.now() / 1000 ? `works ${until(k.expires)}` : 'Ran out') : 'No end date'}
                 </span>

@@ -134,7 +134,7 @@
           <span class="role">{user.role === 'admin' ? 'Admin' : 'Member'}</span>
         </div>
       </a>
-      <button class="out" type="button" aria-label="Sign out" title="Sign out" onclick={signOut}><Icon name="logout" size={18} /></button>
+      <button class="out" type="button" aria-label="Sign Out" title="Sign Out" onclick={signOut}><Icon name="logout" size={18} /></button>
     </div>
   </nav>
 

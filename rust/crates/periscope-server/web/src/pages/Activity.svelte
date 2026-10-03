@@ -4,6 +4,7 @@
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
+  import Modal from '../lib/Modal.svelte';
   import { describe, diffLines } from '../lib/events.js';
 
   const FILTERS = [
@@ -33,7 +34,9 @@
   let more = $state(false);
   let loading = $state(false);
   let undoing = $state(null);
-  async function undo(e) {
+  let confirmUndo = $state(null);
+  async function undo(e, close) {
+    close();
     undoing = e.id;
     try {
       await api('POST', `/activity/${e.id}/undo`);
@@ -117,7 +120,7 @@
   <label class="search">
     <span class="visually-hidden">Search activity</span>
     <Icon name="search" size={18} />
-    <input type="search" placeholder="Search by person, computer or address" bind:value={query}>
+    <input type="search" placeholder="Search names, computers, addresses" bind:value={query}>
   </label>
   <Segmented label="Show" value={filter} onchange={(v) => (filter = v)} options={FILTERS.map((f) => ({ value: f.key, label: f.label }))} />
 </div>
@@ -125,7 +128,7 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if events && !events.length}
-  <p class="muted none">{query || filter !== 'all' ? 'Nothing matches.' : 'Nothing yet.'}</p>
+  <p class="muted none">{query || filter !== 'all' ? 'Nothing matches.' : 'Nothing here yet.'}</p>
 {/if}
 
 {#each days as d (d.day)}
@@ -139,7 +142,7 @@
           <span class="text">{say.text}{#if count > 1}<span class="times">· {count} times</span>{/if}
             {#each diffLines(e) as line (line)}<span class="diff">{line}</span>{/each}</span>
           <span class="meta">
-            {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => undo(e)}>Undo</button>{/if}
+            {#if e.undoable}<button class="button small" type="button" disabled={undoing === e.id} onclick={() => (confirmUndo = e)}>Undo</button>{/if}
             {#if e.undone}<span class="ip">Undone</span>{/if}
             {#if e.ip}<span class="ip">{e.ip}</span>{/if}
             <time datetime={new Date(e.at * 1000).toISOString()}>{count > 1 ? `${time(oldest)} to ${time(e.at)}` : time(e.at)}</time>
@@ -150,8 +153,22 @@
   </section>
 {/each}
 
+{#if confirmUndo}
+  <Modal title="Undo This Change?" onClose={() => (confirmUndo = null)}>
+    {#snippet children()}
+      <p>{describe(confirmUndo).text}</p>
+      {#each diffLines(confirmUndo) as line (line)}<p class="muted">{line}</p>{/each}
+      <p class="muted">It puts things back as they were, if nothing has changed them since.</p>
+    {/snippet}
+    {#snippet footer(close)}
+      <button class="button" type="button" onclick={close}>Cancel</button>
+      <button class="button primary" type="button" onclick={() => undo(confirmUndo, close)}>Undo</button>
+    {/snippet}
+  </Modal>
+{/if}
+
 {#if more}
-  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>Show Older</button></div>
+  <div class="more"><button class="button" type="button" disabled={loading} onclick={() => load(true)}>Load More</button></div>
 {/if}
 
 <style>

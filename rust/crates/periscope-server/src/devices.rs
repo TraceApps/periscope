@@ -65,7 +65,7 @@ fn access_ok(access: &str) -> ApiResult<()> {
     if access == "unattended" || access == "ask" {
         Ok(())
     } else {
-        Err(ApiError::new(StatusCode::BAD_REQUEST, "Access is unattended or ask."))
+        Err(ApiError::new(StatusCode::BAD_REQUEST, "Access must be Connect Right Away or Ask Every Time."))
     }
 }
 
@@ -194,7 +194,7 @@ pub async fn link_status(
         )
         .optional()?;
     let Some((_, device, opened)) = found.filter(|(owner, _, _)| *owner == user.id || user.admin()) else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such link."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That link isn't there."));
     };
     let name: Option<String> = match device {
         Some(id) => db
@@ -531,7 +531,7 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
 pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     let device = listed(&app, &user, Some(id))?
         .pop()
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))?;
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))?;
     let db = app.db.lock().unwrap();
     let (machine, address, notes, diagnostics): (String, Option<String>, String, Option<i64>) = db.query_row(
         "SELECT machine, address, notes, diagnostics_until FROM devices WHERE id = ?1",
@@ -735,7 +735,7 @@ impl WakeReport {
             None => out += "The computer's address couldn't be worked out. ",
         }
         out += &match self.server {
-            Some(s) => format!("This server is at {s}, which isn't on that network{}. ", if std::path::Path::new("/.dockerenv").exists() { " (in Docker it sits on its own bridge)" } else { "" }),
+            Some(s) => format!("This server is at {s}, which isn't on that network{}. ", if std::path::Path::new("/.dockerenv").exists() { " (Docker gives it a network of its own)" } else { "" }),
             None => "This server's own network couldn't be told. ".to_owned(),
         };
         out += &if self.skipped.is_empty() {
@@ -743,7 +743,10 @@ impl WakeReport {
         } else {
             format!("Online, but on other networks: {}. ", self.skipped.join(", "))
         };
-        out += "Set Wake Through on the host to a router or other SSH host on its network, leave an agent computer on there, or run the server with host networking.";
+        out += "Set Wake Through on the host to a router or another SSH host on its network, or leave a computer with the agent on there.";
+        if std::path::Path::new("/.dockerenv").exists() {
+            out += " Or run the server on the host network instead of Docker's own network.";
+        }
         out
     }
 }
@@ -974,7 +977,7 @@ pub async fn change(
     }
     if let Some(access) = c.access.as_deref() {
         if !matches!(access, "unattended" | "ask") {
-            return Err(ApiError::new(StatusCode::BAD_REQUEST, "Access is unattended or ask."));
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "Access must be Connect Right Away or Ask Every Time."));
         }
         tx.execute("UPDATE devices SET access = ?1 WHERE id = ?2", params![access, id])?;
         changed.insert("access".into(), json!(access));
@@ -1044,7 +1047,7 @@ pub async fn remove(
             params![id, user.admin(), user.id],
         )?;
         if removed == 0 {
-            return Err(ApiError::new(StatusCode::NOT_FOUND, "No such computer."));
+            return Err(ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."));
         }
         if how.uninstall
             && let Some((_, secret)) = &found
@@ -1086,7 +1089,7 @@ pub(crate) fn manageable(db: &rusqlite::Connection, user: &User, id: i64) -> Api
         |r| r.get(0),
     )
     .optional()?
-    .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
+    .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
 }
 
 /// One action on several computers at once: each is tried on its own, and
@@ -1115,7 +1118,7 @@ pub async fn bulk(
     Json(b): Json<Bulk>,
 ) -> ApiResult<Json<Value>> {
     if b.ids.is_empty() || b.ids.len() > 500 {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Pick between 1 and 500 computers."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Select between 1 and 500 computers."));
     }
     if !matches!(b.action.as_str(), "wake" | "move" | "tag_add" | "tag_remove" | "update" | "remove") {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something to do to computers."));
@@ -1134,7 +1137,7 @@ pub async fn bulk(
             )
             .optional()?;
         let Some(name) = name else {
-            results.push(json!({ "id": id, "name": "", "ok": false, "message": "No such computer." }));
+            results.push(json!({ "id": id, "name": "", "ok": false, "message": "That computer isn't there." }));
             continue;
         };
         let outcome: ApiResult<String> = match b.action.as_str() {
@@ -1182,7 +1185,7 @@ pub async fn bulk(
                             Json(Change { name: None, group: None, notes: None, access: None, tags: Some(tags), watch: None }),
                         )
                         .await
-                        .map(|_| if b.action == "tag_add" { format!("Tagged {tag}.") } else { format!("{tag} taken off.") })
+                        .map(|_| if b.action == "tag_add" { format!("Tag {tag} added.") } else { format!("Tag {tag} removed.") })
                     }
                 }
             }

@@ -152,7 +152,7 @@
             <input id="backup-time" type="time" bind:value={time} disabled={info.locked} required>
           </div>
           <div class="field">
-            <label for="backup-keep">Keep The Last</label>
+            <label for="backup-keep">Keep the Last</label>
             <input id="backup-keep" type="number" min="1" max="99" bind:value={retention} disabled={info.locked} required>
           </div>
         </div>

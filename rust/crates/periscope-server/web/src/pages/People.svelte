@@ -141,7 +141,7 @@
         <div class="person" role="cell">
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <div class="stack">
-            <span class="name">{p.name}{#if p.you}<span class="you">You</span>{/if}{#if p.two_step}<span class="you" title="Two-step verification is on">2-Step</span>{/if}</span>
+            <span class="name">{p.name}{#if p.you}<span class="you">You</span>{/if}{#if p.two_step}<span class="you" title="Two-Step Verification Is On">Two-step on</span>{/if}</span>
             <span class="sub">{p.username}</span>
           </div>
         </div>
@@ -152,15 +152,15 @@
             <option value="admin">Admin</option>
             <option value="member">Member</option>
           </select>
-          {#if locked(p)}<span class="only">Only admin</span>{/if}
+          {#if locked(p)}<span class="only">Only Admin</span>{/if}
         </div>
         <span class="sub" role="cell">{p.computers}</span>
         <span class="sub" role="cell">{p.last_active ? ago(p.last_active) : 'Never'}</span>
         <div class="actions" role="cell">
-          <button class="icon" type="button" title="Reset password" aria-label="Reset password for {p.name}"
+          <button class="icon" type="button" title="Reset Password" aria-label="Reset password for {p.name}"
             disabled={busy} onclick={() => makeReset(p)}><Icon name="key" size={18} /></button>
           {#if p.two_step && !p.you}
-            <button class="icon" type="button" title="Turn off two-step verification"
+            <button class="icon" type="button" title="Turn Off Two-Step Verification"
               aria-label="Turn off two-step verification for {p.name}" disabled={busy}
               onclick={() => (unlocking = p)}><Icon name="shield-off" size={18} /></button>
           {/if}

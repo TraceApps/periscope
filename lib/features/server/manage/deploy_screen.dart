@@ -151,7 +151,7 @@ class _DeployScreenState extends State<DeployScreen>
           if (devices.isNotEmpty)
             SettingsLink(
               icon: Icons.upload_rounded,
-              title: l.deployUpdateAll,
+              title: l.deployUpdateAll(behind),
               subtitle: behind == 0 ? l.deployUpdateNone : null,
               onTap: behind == 0 ? () {} : () => unawaited(_updateAll()),
             ),

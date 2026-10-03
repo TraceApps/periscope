@@ -92,7 +92,7 @@
   }
 </script>
 
-<AuthCard title={forgetting ? 'Forgot Your Password?' : asking ? 'Two-Step Verification' : 'Sign In'}>
+<AuthCard title={forgetting ? 'Reset Your Password' : asking ? 'Two-Step Verification' : 'Sign In'}>
   {#if forgetting}
     <form onsubmit={forgot} style="display: flex; flex-direction: column; gap: 16px">
       {#if sent}
@@ -139,10 +139,10 @@
       {#if providers.length}
         <div class="sso">
           {#each providers as p (p.id)}
-            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>Sign in with {p.name}</span></a>
+            <a class="button provider" href="/auth/oidc/{p.id}/start">{#if p.logo}<img src="/sso/{p.logo}.svg" alt="" width="20" height="20" />{/if}<span>Continue with {p.name}</span></a>
           {/each}
         </div>
-        {#if passwords || forced}<div class="or"><span>or with a password</span></div>{/if}
+        {#if passwords || forced}<div class="or"><span>or</span></div>{/if}
       {/if}
       {#if passwords || forced || !providers.length}
       <div class="field">
@@ -155,7 +155,7 @@
       </div>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <button class="button primary" disabled={busy}>Sign In</button>
-      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>Forgot password?</button></div>{/if}
+      {#if canReset}<div class="links"><button type="button" class="link" onclick={() => { forgetting = true; error = ''; }}>Forgot Password?</button></div>{/if}
       {:else if error}
         <p class="error" role="alert">{error}</p>
       {/if}

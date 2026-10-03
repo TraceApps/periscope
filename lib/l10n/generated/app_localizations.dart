@@ -97,31 +97,31 @@ abstract class AppLocalizations {
   /// No description provided for @hostsWakeAndConnectBody.
   ///
   /// In en, this message translates to:
-  /// **'{host} isn\'t answering. Send a magic packet and connect when it\'s up?'**
+  /// **'{host} isn\'t answering. Wake it and connect when it\'s up?'**
   String hostsWakeAndConnectBody(String host);
 
   /// No description provided for @hostsWakeBody.
   ///
   /// In en, this message translates to:
-  /// **'Send a magic packet to {host}?'**
+  /// **'Wake {host}?'**
   String hostsWakeBody(String host);
 
-  /// No description provided for @hostsMagicPacketSent.
+  /// No description provided for @hostsWakeSent.
   ///
   /// In en, this message translates to:
-  /// **'Magic packet sent to {host}'**
-  String hostsMagicPacketSent(String host);
+  /// **'Wake sent to {host}.'**
+  String hostsWakeSent(String host);
 
-  /// No description provided for @hostsMagicPacketFailed.
+  /// No description provided for @hostsWakeFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not send: {error}'**
-  String hostsMagicPacketFailed(String error);
+  /// **'Couldn\'t send: {error}'**
+  String hostsWakeFailed(String error);
 
   /// No description provided for @hostsArpCaveat.
   ///
   /// In en, this message translates to:
-  /// **'If nothing happens, the router\'s ARP entry has expired. A static ARP entry for this host makes it reliable.'**
+  /// **'If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.'**
   String get hostsArpCaveat;
 
   /// No description provided for @hostsDeleteTitle.
@@ -265,7 +265,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteAccessAllowBody.
   ///
   /// In en, this message translates to:
-  /// **'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you log in.'**
+  /// **'Your other devices can connect to this computer with Periscope. It runs in the background and starts when you sign in.'**
   String get remoteAccessAllowBody;
 
   /// No description provided for @remoteAccessRunning.
@@ -289,7 +289,7 @@ abstract class AppLocalizations {
   /// No description provided for @remoteAccessStoppedBody.
   ///
   /// In en, this message translates to:
-  /// **'It was quit from its tray icon, and starts again when you next log in.'**
+  /// **'It was quit from its tray icon, and starts again when you next sign in.'**
   String get remoteAccessStoppedBody;
 
   /// No description provided for @remoteAccessManage.
@@ -409,7 +409,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsPointDesktopsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Remote desktops'**
+  /// **'Remote Desktops'**
   String get hostsPointDesktopsTitle;
 
   /// No description provided for @hostsPointDesktopsBody.
@@ -421,7 +421,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsPointTerminalsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Terminals and files'**
+  /// **'Terminals and Files'**
   String get hostsPointTerminalsTitle;
 
   /// No description provided for @hostsPointTerminalsBody.
@@ -805,7 +805,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsConfirmWakeBody.
   ///
   /// In en, this message translates to:
-  /// **'Asks before sending a magic packet, so a machine never wakes by accident.'**
+  /// **'Asks before waking a machine, so it never wakes by accident.'**
   String get settingsConfirmWakeBody;
 
   /// No description provided for @settingsAutoReconnect.
@@ -985,7 +985,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlayAudio.
   ///
   /// In en, this message translates to:
-  /// **'Play Remote Audio'**
+  /// **'Play Sound'**
   String get settingsPlayAudio;
 
   /// No description provided for @settingsPlayAudioBody.
@@ -1099,7 +1099,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsShowKeyBar.
   ///
   /// In en, this message translates to:
-  /// **'Show Special Keys'**
+  /// **'Special Keys'**
   String get settingsShowKeyBar;
 
   /// No description provided for @settingsShowKeyBarBody.
@@ -1327,31 +1327,31 @@ abstract class AppLocalizations {
   /// No description provided for @timeJustNow.
   ///
   /// In en, this message translates to:
-  /// **'just now'**
+  /// **'Just now'**
   String get timeJustNow;
 
   /// Minutes ago, abbreviated.
   ///
   /// In en, this message translates to:
-  /// **'{count}m ago'**
+  /// **'{count} min ago'**
   String timeMinutesAgo(int count);
 
   /// Hours ago, abbreviated.
   ///
   /// In en, this message translates to:
-  /// **'{count}h ago'**
+  /// **'{count} h ago'**
   String timeHoursAgo(int count);
 
   /// No description provided for @timeYesterday.
   ///
   /// In en, this message translates to:
-  /// **'yesterday'**
+  /// **'Yesterday'**
   String get timeYesterday;
 
   /// Days ago, abbreviated.
   ///
   /// In en, this message translates to:
-  /// **'{count}d ago'**
+  /// **'{count} days ago'**
   String timeDaysAgo(int count);
 
   /// No description provided for @sessionStageTunnel.
@@ -1741,7 +1741,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionScreenshotFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not save the screenshot: {error}'**
+  /// **'Couldn\'t save the screenshot: {error}'**
   String sessionScreenshotFailed(String error);
 
   /// No description provided for @sessionMonitor.
@@ -1759,13 +1759,13 @@ abstract class AppLocalizations {
   /// No description provided for @sessionTunnelFailedHost.
   ///
   /// In en, this message translates to:
-  /// **'Could not open the tunnel through {host}.'**
+  /// **'Couldn\'t open the tunnel through {host}.'**
   String sessionTunnelFailedHost(String host);
 
   /// No description provided for @sessionTunnelFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open the tunnel: {error}'**
+  /// **'Couldn\'t open the tunnel: {error}'**
   String sessionTunnelFailed(String error);
 
   /// No description provided for @certFirstBody.
@@ -2053,7 +2053,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorAddress.
   ///
   /// In en, this message translates to:
-  /// **'Host or IP'**
+  /// **'Address'**
   String get editorAddress;
 
   /// No description provided for @editorPort.
@@ -2443,7 +2443,7 @@ abstract class AppLocalizations {
   /// No description provided for @keysInstallFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not install the key: {problem}'**
+  /// **'Couldn\'t install the key: {problem}'**
   String keysInstallFailed(String problem);
 
   /// No description provided for @keysInstalled.
@@ -2485,7 +2485,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesOpenFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open {path}: {error}'**
+  /// **'Couldn\'t open {path}: {error}'**
   String filesOpenFailed(String path, String error);
 
   /// No description provided for @filesSaved.
@@ -2503,19 +2503,19 @@ abstract class AppLocalizations {
   /// No description provided for @filesMkdirFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not create the folder: {error}'**
+  /// **'Couldn\'t create the folder: {error}'**
   String filesMkdirFailed(String error);
 
   /// No description provided for @filesRenameFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not rename: {error}'**
+  /// **'Couldn\'t rename: {error}'**
   String filesRenameFailed(String error);
 
   /// No description provided for @filesDeleteFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not delete: {error}'**
+  /// **'Couldn\'t delete: {error}'**
   String filesDeleteFailed(String error);
 
   /// No description provided for @filesName.
@@ -2641,7 +2641,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesHomeEmptyTitle.
   ///
   /// In en, this message translates to:
-  /// **'No Machines Yet'**
+  /// **'No machines yet'**
   String get filesHomeEmptyTitle;
 
   /// No description provided for @filesHomeEmptyBody.
@@ -2839,13 +2839,13 @@ abstract class AppLocalizations {
   /// No description provided for @wakeSending.
   ///
   /// In en, this message translates to:
-  /// **'Sending a magic packet.'**
+  /// **'Sending the wake.'**
   String get wakeSending;
 
   /// No description provided for @wakeWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 packet} other{{count} packets}} sent, {elapsed} so far.'**
+  /// **'Waiting for {protocol} on port {port} to answer. {count, plural, =1{1 wake} other{{count} wakes}} sent, {elapsed} so far.'**
   String wakeWaiting(String protocol, String port, int count, String elapsed);
 
   /// No description provided for @wakeAwakeTitle.
@@ -2869,19 +2869,19 @@ abstract class AppLocalizations {
   /// No description provided for @wakeTimedOutArp.
   ///
   /// In en, this message translates to:
-  /// **'The packets went out, but nothing answered in time. If the host is on another subnet, the router may have forgotten its address while it slept; a static ARP entry for it makes waking reliable.'**
+  /// **'The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.'**
   String get wakeTimedOutArp;
 
   /// No description provided for @wakeTimedOutFirmware.
   ///
   /// In en, this message translates to:
-  /// **'The packets went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.'**
+  /// **'The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host\'s firmware and network settings.'**
   String get wakeTimedOutFirmware;
 
   /// No description provided for @wakeFailedTitle.
   ///
   /// In en, this message translates to:
-  /// **'Could Not Send the Packet'**
+  /// **'Couldn\'t Send the Wake'**
   String get wakeFailedTitle;
 
   /// No description provided for @wakeKeepTrying.
@@ -2929,7 +2929,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshKeyNotAccepted.
   ///
   /// In en, this message translates to:
-  /// **'The server didn\'t accept the key. Install it on the host from Settings, SSH Keys, or sign in with the password.'**
+  /// **'The server didn\'t accept the key. Install it on the host from Settings > Security > SSH Keys, or sign in with the password.'**
   String get sshKeyNotAccepted;
 
   /// No description provided for @sshCanceled.
@@ -2941,7 +2941,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshNoShell.
   ///
   /// In en, this message translates to:
-  /// **'Could not open a shell'**
+  /// **'Couldn\'t open a shell'**
   String get sshNoShell;
 
   /// No description provided for @sshClosed.
@@ -3031,7 +3031,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshConnectFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not connect: {error}'**
+  /// **'Couldn\'t connect: {error}'**
   String sshConnectFailed(String error);
 
   /// No description provided for @passwordShow.
@@ -3061,7 +3061,7 @@ abstract class AppLocalizations {
   /// No description provided for @discoveryTailscaleFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach Tailscale: {error}'**
+  /// **'Couldn\'t reach Tailscale: {error}'**
   String discoveryTailscaleFailed(String error);
 
   /// No description provided for @discoveryTitle.
@@ -3127,13 +3127,13 @@ abstract class AppLocalizations {
   /// No description provided for @discoveryTailnetMobile.
   ///
   /// In en, this message translates to:
-  /// **'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.'**
+  /// **'The Tailscale app doesn\'t share its device list, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It\'s kept in the system keychain.'**
   String get discoveryTailnetMobile;
 
   /// No description provided for @discoveryTailnetDesktop.
   ///
   /// In en, this message translates to:
-  /// **'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings, Keys, and paste it here. It\'s kept in the system keychain.'**
+  /// **'The tailscale command isn\'t available here, so Periscope asks the Tailscale API instead. Create an access token in the admin console under Settings > Keys, and paste it here. It\'s kept in the system keychain.'**
   String get discoveryTailnetDesktop;
 
   /// No description provided for @discoveryToken.
@@ -3241,13 +3241,13 @@ abstract class AppLocalizations {
   /// No description provided for @keyErrorWrongPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'Could not unlock the key. Check the passphrase.'**
+  /// **'Couldn\'t unlock the key. Check the passphrase.'**
   String get keyErrorWrongPassphrase;
 
   /// No description provided for @keyErrorUnreadable.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the key: {error}'**
+  /// **'Couldn\'t read the key: {error}'**
   String keyErrorUnreadable(String error);
 
   /// No description provided for @keyErrorEmpty.
@@ -3271,7 +3271,7 @@ abstract class AppLocalizations {
   /// No description provided for @sshShellFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not open a shell: {error}'**
+  /// **'Couldn\'t open a shell: {error}'**
   String sshShellFailed(String error);
 
   /// No description provided for @keyInstallUnsafe.
@@ -3289,7 +3289,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyInstallFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not run the install command: {error}'**
+  /// **'Couldn\'t run the install command: {error}'**
   String keyInstallFailed(String error);
 
   /// No description provided for @tunnelsNotConnected.
@@ -3301,7 +3301,7 @@ abstract class AppLocalizations {
   /// No description provided for @tunnelsListenFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not listen on port {port}: {error}'**
+  /// **'Couldn\'t listen on port {port}: {error}'**
   String tunnelsListenFailed(String port, String error);
 
   /// No description provided for @sessionStatusVerifying.
@@ -3571,7 +3571,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateErrorInstaller.
   ///
   /// In en, this message translates to:
-  /// **'Could not open the installer: {error}'**
+  /// **'Couldn\'t open the installer: {error}'**
   String updateErrorInstaller(String error);
 
   /// No description provided for @wakeNoMac.
@@ -3583,19 +3583,19 @@ abstract class AppLocalizations {
   /// No description provided for @wakeRelayUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'Could not sign in to {host} to send the wake packet.'**
+  /// **'Couldn\'t sign in to {host} to wake it.'**
   String wakeRelayUnreachable(String host);
 
   /// No description provided for @wakeRelayNoTool.
   ///
   /// In en, this message translates to:
-  /// **'{host} has nothing to send a wake packet with. Install wakeonlan or etherwake there.'**
+  /// **'{host} has no way to send a wake. Install wakeonlan or etherwake there.'**
   String wakeRelayNoTool(String host);
 
   /// No description provided for @wakeRelayFailed.
   ///
   /// In en, this message translates to:
-  /// **'{host} couldn\'t send the wake packet.'**
+  /// **'{host} couldn\'t send the wake.'**
   String wakeRelayFailed(String host);
 
   /// No description provided for @editorWakeThrough.
@@ -3613,7 +3613,7 @@ abstract class AppLocalizations {
   /// No description provided for @editorWakeThroughHelp.
   ///
   /// In en, this message translates to:
-  /// **'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the packet there. From this device, it reaches other networks only while their router remembers the sleeping machine.'**
+  /// **'From outside the host\'s network, pick an SSH host on that network, such as its router, to send the wake from there. From this device, it reaches other networks only while their router remembers the sleeping machine.'**
   String get editorWakeThroughHelp;
 
   /// No description provided for @hostSetUpWake.
@@ -3739,7 +3739,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeSetupIntro.
   ///
   /// In en, this message translates to:
-  /// **'Periscope wakes a sleeping machine by sending a \"magic packet\" to its network card. All it needs is that card\'s MAC address.'**
+  /// **'Periscope wakes a sleeping machine through its network card. All it needs is that card\'s MAC address.'**
   String get wakeSetupIntro;
 
   /// No description provided for @wakeSetupNeedsMac.
@@ -3775,7 +3775,7 @@ abstract class AppLocalizations {
   /// No description provided for @wakeRouterNote.
   ///
   /// In en, this message translates to:
-  /// **'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration, System).'**
+  /// **'Wakes machines and finds their addresses. Turn on SSH in the router\'s settings (on ASUS: Administration > System).'**
   String get wakeRouterNote;
 
   /// No description provided for @lockTitle.
@@ -5305,7 +5305,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsGroupName.
   ///
   /// In en, this message translates to:
-  /// **'Group name'**
+  /// **'Group Name'**
   String get hostsGroupName;
 
   /// No description provided for @hostMoveToGroup.
@@ -5443,7 +5443,7 @@ abstract class AppLocalizations {
   /// No description provided for @powerShutDownTitle.
   ///
   /// In en, this message translates to:
-  /// **'Shut down {host}?'**
+  /// **'Shut Down {host}?'**
   String powerShutDownTitle(String host);
 
   /// No description provided for @powerConfirmBody.
@@ -5881,7 +5881,7 @@ abstract class AppLocalizations {
   /// No description provided for @importKeysElsewhere.
   ///
   /// In en, this message translates to:
-  /// **'Their keys are on the computer the config came from. Import them under Settings, Security, SSH Keys.'**
+  /// **'Their keys are on the computer the config came from. Import them under Settings > Security > SSH Keys.'**
   String get importKeysElsewhere;
 
   /// No description provided for @importKeyUnlock.
@@ -6391,7 +6391,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsNotAwake.
   ///
   /// In en, this message translates to:
-  /// **'{host} hasn\'t answered yet. It may still be starting, or the wake packet didn\'t reach it.'**
+  /// **'{host} hasn\'t answered yet. It may still be starting, or the wake didn\'t reach it.'**
   String hostsNotAwake(String host);
 
   /// No description provided for @hostsWakeAgain.
@@ -7201,7 +7201,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverHelpSession.
   ///
   /// In en, this message translates to:
-  /// **'Help session'**
+  /// **'Help Session'**
   String get serverHelpSession;
 
   /// No description provided for @serverHelpSomeone.
@@ -7387,7 +7387,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageOpenInBrowser.
   ///
   /// In en, this message translates to:
-  /// **'Open in Browser'**
+  /// **'Open Web Console'**
   String get manageOpenInBrowser;
 
   /// No description provided for @manageSaved.
@@ -7987,7 +7987,7 @@ abstract class AppLocalizations {
   /// No description provided for @evWake.
   ///
   /// In en, this message translates to:
-  /// **'{who} sent a wake-up to {pc}{extra}'**
+  /// **'{who} woke {pc}{extra}'**
   String evWake(String who, String pc, String extra);
 
   /// No description provided for @evWakeRelayed.
@@ -8001,6 +8001,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **', from the server'**
   String get evWakeDirect;
+
+  /// No description provided for @evWakeThrough.
+  ///
+  /// In en, this message translates to:
+  /// **', through {via}'**
+  String evWakeThrough(String via);
+
+  /// No description provided for @evWakeThroughFailed.
+  ///
+  /// In en, this message translates to:
+  /// **', through {via}, but it couldn\'t send it'**
+  String evWakeThroughFailed(String via);
+
+  /// No description provided for @evWakeNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **', but nothing on its network could send it'**
+  String get evWakeNotSent;
 
   /// No description provided for @evDiagOn.
   ///
@@ -8263,7 +8281,7 @@ abstract class AppLocalizations {
   /// No description provided for @computerHelpSession.
   ///
   /// In en, this message translates to:
-  /// **'Help session'**
+  /// **'Help Session'**
   String get computerHelpSession;
 
   /// No description provided for @computerSharedBy.
@@ -8299,13 +8317,13 @@ abstract class AppLocalizations {
   /// No description provided for @bulkTag.
   ///
   /// In en, this message translates to:
-  /// **'Tag'**
+  /// **'Add Tag'**
   String get bulkTag;
 
   /// No description provided for @bulkUntag.
   ///
   /// In en, this message translates to:
-  /// **'Untag'**
+  /// **'Remove Tag'**
   String get bulkUntag;
 
   /// No description provided for @bulkUpdate.
@@ -8335,7 +8353,7 @@ abstract class AppLocalizations {
   /// No description provided for @bulkUntagTitle.
   ///
   /// In en, this message translates to:
-  /// **'Take Off a Tag'**
+  /// **'Remove a Tag'**
   String get bulkUntagTitle;
 
   /// No description provided for @bulkRemoveTitle.
@@ -8347,25 +8365,25 @@ abstract class AppLocalizations {
   /// No description provided for @bulkRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'They leave the server and everyone they\'re shared with.'**
+  /// **'They leave the server and everyone they\'re shared with. Their agents stop connecting.'**
   String get bulkRemoveBody;
 
   /// No description provided for @bulkUninstall.
   ///
   /// In en, this message translates to:
-  /// **'Uninstall their agents too'**
+  /// **'Also uninstall Periscope Agent from them'**
   String get bulkUninstall;
 
   /// No description provided for @bulkResultTitle.
   ///
   /// In en, this message translates to:
-  /// **'{ok} done, {failed} failed'**
-  String bulkResultTitle(int ok, int failed);
+  /// **'Done: {ok} of {total}. {failed} failed.'**
+  String bulkResultTitle(int ok, int total, int failed);
 
   /// No description provided for @bulkAllDone.
   ///
   /// In en, this message translates to:
-  /// **'Done for all {count}.'**
+  /// **'Done: {count} of {count}.'**
   String bulkAllDone(int count);
 
   /// No description provided for @addComputerBody.
@@ -8605,13 +8623,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceUptime.
   ///
   /// In en, this message translates to:
-  /// **'Up for'**
+  /// **'Up For'**
   String get deviceUptime;
 
   /// No description provided for @deviceSignedInUser.
   ///
   /// In en, this message translates to:
-  /// **'Signed in'**
+  /// **'Signed In'**
   String get deviceSignedInUser;
 
   /// No description provided for @deviceBattery.
@@ -8635,7 +8653,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceAddress.
   ///
   /// In en, this message translates to:
-  /// **'Connects from'**
+  /// **'Connects From'**
   String get deviceAddress;
 
   /// No description provided for @deviceAgent.
@@ -8701,13 +8719,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceCanGamepads.
   ///
   /// In en, this message translates to:
-  /// **'Game controllers'**
+  /// **'Game Controllers'**
   String get deviceCanGamepads;
 
   /// No description provided for @deviceCanVirtualDisplay.
   ///
   /// In en, this message translates to:
-  /// **'Virtual display'**
+  /// **'Virtual Display'**
   String get deviceCanVirtualDisplay;
 
   /// No description provided for @deviceAccess.
@@ -8779,7 +8797,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareViewOnly.
   ///
   /// In en, this message translates to:
-  /// **'View only'**
+  /// **'View Only'**
   String get shareViewOnly;
 
   /// No description provided for @deviceActions.
@@ -8875,13 +8893,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRemoveBody.
   ///
   /// In en, this message translates to:
-  /// **'It leaves the server and everyone it\'s shared with.'**
+  /// **'It leaves the server and everyone it\'s shared with. Its agent stops connecting.'**
   String get deviceRemoveBody;
 
   /// No description provided for @deviceRemoveUninstall.
   ///
   /// In en, this message translates to:
-  /// **'Uninstall its agent too'**
+  /// **'Also uninstall Periscope Agent from it'**
   String get deviceRemoveUninstall;
 
   /// No description provided for @deviceHistory.
@@ -8905,13 +8923,13 @@ abstract class AppLocalizations {
   /// No description provided for @peopleInvite.
   ///
   /// In en, this message translates to:
-  /// **'Invite Someone'**
+  /// **'Invite Person'**
   String get peopleInvite;
 
   /// No description provided for @peopleInvites.
   ///
   /// In en, this message translates to:
-  /// **'Invites'**
+  /// **'Invites Waiting'**
   String get peopleInvites;
 
   /// No description provided for @peopleInviteBody.
@@ -8953,7 +8971,7 @@ abstract class AppLocalizations {
   /// No description provided for @peopleInviteEmail.
   ///
   /// In en, this message translates to:
-  /// **'Email (optional)'**
+  /// **'Email (Optional)'**
   String get peopleInviteEmail;
 
   /// No description provided for @peopleInviteEmailHint.
@@ -8965,7 +8983,7 @@ abstract class AppLocalizations {
   /// No description provided for @peopleInviteMake.
   ///
   /// In en, this message translates to:
-  /// **'Make Invite'**
+  /// **'Make Invite Link'**
   String get peopleInviteMake;
 
   /// No description provided for @peopleInviteEmailed.
@@ -9073,7 +9091,7 @@ abstract class AppLocalizations {
   /// No description provided for @peopleTwoStepOffTitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn off two-step for {name}?'**
+  /// **'Turn Off Two-Step for {name}?'**
   String peopleTwoStepOffTitle(String name);
 
   /// No description provided for @peopleTwoStepOffBody.
@@ -9151,8 +9169,8 @@ abstract class AppLocalizations {
   /// No description provided for @deployUpdateAll.
   ///
   /// In en, this message translates to:
-  /// **'Update All That Are Behind'**
-  String get deployUpdateAll;
+  /// **'Update All ({count})'**
+  String deployUpdateAll(int count);
 
   /// No description provided for @deployUpdateNone.
   ///
@@ -9187,7 +9205,7 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyNew.
   ///
   /// In en, this message translates to:
-  /// **'New Key'**
+  /// **'New Deploy Key'**
   String get deployKeyNew;
 
   /// No description provided for @deployKeyName.
@@ -9217,7 +9235,7 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyMake.
   ///
   /// In en, this message translates to:
-  /// **'Make Key'**
+  /// **'Make Deploy Key'**
   String get deployKeyMake;
 
   /// No description provided for @deployKeyReady.
@@ -9271,7 +9289,7 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyRevokeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn off {name}?'**
+  /// **'Turn Off {name}?'**
   String deployKeyRevokeTitle(String name);
 
   /// No description provided for @deployKeyRevokeBody.
@@ -9583,13 +9601,13 @@ abstract class AppLocalizations {
   /// No description provided for @adminSsoName.
   ///
   /// In en, this message translates to:
-  /// **'Name (on the button)'**
+  /// **'Name (on the Button)'**
   String get adminSsoName;
 
   /// No description provided for @adminSsoIssuer.
   ///
   /// In en, this message translates to:
-  /// **'Issuer address'**
+  /// **'Issuer Address'**
   String get adminSsoIssuer;
 
   /// No description provided for @adminSsoClientId.
@@ -9601,7 +9619,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminSsoClientSecret.
   ///
   /// In en, this message translates to:
-  /// **'Client secret'**
+  /// **'Client Secret'**
   String get adminSsoClientSecret;
 
   /// No description provided for @adminSsoSecretKeep.
@@ -9619,25 +9637,25 @@ abstract class AppLocalizations {
   /// No description provided for @adminSsoLinkByEmail.
   ///
   /// In en, this message translates to:
-  /// **'Link people by verified email'**
+  /// **'Link People by Verified Email'**
   String get adminSsoLinkByEmail;
 
   /// No description provided for @adminSsoAutoRegister.
   ///
   /// In en, this message translates to:
-  /// **'Add new people'**
+  /// **'Add New People'**
   String get adminSsoAutoRegister;
 
   /// No description provided for @adminSsoAdminClaim.
   ///
   /// In en, this message translates to:
-  /// **'Admin claim'**
+  /// **'Admin Claim'**
   String get adminSsoAdminClaim;
 
   /// No description provided for @adminSsoAdminValue.
   ///
   /// In en, this message translates to:
-  /// **'Admin value'**
+  /// **'Admin Value'**
   String get adminSsoAdminValue;
 
   /// No description provided for @adminSsoAdminHint.
@@ -10213,7 +10231,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminPicturesBody.
   ///
   /// In en, this message translates to:
-  /// **'Keep the last picture of each computer, from the browser viewer, and show it on the Devices page. Only people who can connect to a computer see its picture. Turning this off deletes them all.'**
+  /// **'Keep the last picture of each computer, from the browser viewer, and show it on the Computers page. Only people who can connect to a computer see its picture. Turning this off deletes them all.'**
   String get adminPicturesBody;
 
   /// No description provided for @adminAboutData.
@@ -10285,7 +10303,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncRestore.
   ///
   /// In en, this message translates to:
-  /// **'Restore From the Server'**
+  /// **'Restore from the Server'**
   String get syncRestore;
 
   /// No description provided for @syncRestoreBody.
@@ -10333,7 +10351,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncDelete.
   ///
   /// In en, this message translates to:
-  /// **'Delete From the Server'**
+  /// **'Delete from the Server'**
   String get syncDelete;
 
   /// No description provided for @syncDeleteBody.
@@ -10357,7 +10375,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncWrongPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Backup and Restore.'**
+  /// **'The sync passphrase doesn\'t open what\'s on the server. Enter it again in Settings > Account > Sync.'**
   String get syncWrongPassphrase;
 
   /// No description provided for @syncDamaged.
@@ -10369,7 +10387,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncNeedsPassphrase.
   ///
   /// In en, this message translates to:
-  /// **'Enter the sync passphrase again in Settings > Backup and Restore.'**
+  /// **'Enter the sync passphrase again in Settings > Account > Sync.'**
   String get syncNeedsPassphrase;
 
   /// No description provided for @syncOff.
@@ -10381,7 +10399,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncAuto.
   ///
   /// In en, this message translates to:
-  /// **'Keep In Sync Automatically'**
+  /// **'Keep in Sync Automatically'**
   String get syncAuto;
 
   /// No description provided for @syncAutoBody.
@@ -10735,7 +10753,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostsGroupShare.
   ///
   /// In en, this message translates to:
-  /// **'Share Folder'**
+  /// **'Share Group'**
   String get hostsGroupShare;
 
   /// No description provided for @shareFolderTitle.
@@ -10747,7 +10765,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareFolderBody.
   ///
   /// In en, this message translates to:
-  /// **'Everyone you share this folder with can open every host in it in the web console, including ones you add later, with their own password.'**
+  /// **'Everyone you share this group with can open every host in it in the web console, including ones you add later, with their own password.'**
   String get shareFolderBody;
 
   /// No description provided for @shareFolderEveryone.
@@ -11214,7 +11232,7 @@ abstract class AppLocalizations {
   /// No description provided for @mhFieldGroup.
   ///
   /// In en, this message translates to:
-  /// **'Folder'**
+  /// **'Group'**
   String get mhFieldGroup;
 
   /// No description provided for @mhFieldAuth.
@@ -11286,7 +11304,7 @@ abstract class AppLocalizations {
   /// No description provided for @mhFieldDrive.
   ///
   /// In en, this message translates to:
-  /// **'Session Folder'**
+  /// **'Shared Files'**
   String get mhFieldDrive;
 
   /// No description provided for @mhFieldViewOnly.
@@ -11310,7 +11328,7 @@ abstract class AppLocalizations {
   /// No description provided for @mhFieldFavorite.
   ///
   /// In en, this message translates to:
-  /// **'Star'**
+  /// **'Favorite'**
   String get mhFieldFavorite;
 
   /// No description provided for @mhFieldNotes.
@@ -11394,7 +11412,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkKeep.
   ///
   /// In en, this message translates to:
-  /// **'Keep The Last'**
+  /// **'Keep the Last'**
   String get bkKeep;
 
   /// No description provided for @bkKeepValue.
@@ -11454,7 +11472,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkFromFile.
   ///
   /// In en, this message translates to:
-  /// **'Restore From File'**
+  /// **'Restore from File'**
   String get bkFromFile;
 
   /// No description provided for @bkFromFileBody.
@@ -11496,7 +11514,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkFileType.
   ///
   /// In en, this message translates to:
-  /// **'Periscope Server backup'**
+  /// **'Periscope Server Backup'**
   String get bkFileType;
 
   /// No description provided for @bkRestoreTitle.
@@ -11514,7 +11532,7 @@ abstract class AppLocalizations {
   /// No description provided for @bkRestoreFileTitle.
   ///
   /// In en, this message translates to:
-  /// **'Restore From This File?'**
+  /// **'Restore from This File?'**
   String get bkRestoreFileTitle;
 
   /// No description provided for @bkRestoreFileBody.
@@ -11562,7 +11580,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncGenerate.
   ///
   /// In en, this message translates to:
-  /// **'Generate A Strong One'**
+  /// **'Generate a Strong One'**
   String get syncGenerate;
 
   /// No description provided for @syncGeneratedNote.
@@ -11604,7 +11622,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncKeySave.
   ///
   /// In en, this message translates to:
-  /// **'Save To File'**
+  /// **'Save to File'**
   String get syncKeySave;
 
   /// No description provided for @syncKeyCopy.
@@ -11622,7 +11640,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncKeyFileType.
   ///
   /// In en, this message translates to:
-  /// **'Text file'**
+  /// **'Text File'**
   String get syncKeyFileType;
 
   /// No description provided for @mhTrustIn.

@@ -289,7 +289,7 @@
         </div>
       </div>
     {/if}
-    <div class="field"><label for="t-user">User</label><input id="t-user" bind:value={username} autocapitalize="off" autocomplete="off" required></div>
+    <div class="field"><label for="t-user">Username</label><input id="t-user" bind:value={username} autocapitalize="off" autocomplete="off" required></div>
     <div class="seg" role="group" aria-label="Sign in with">
       <button type="button" class:on={method === 'password'} aria-pressed={method === 'password'} onclick={() => (method = 'password')}>Password</button>
       <button type="button" class:on={method === 'key'} aria-pressed={method === 'key'} onclick={() => (method = 'key')}>Private Key</button>
@@ -308,35 +308,35 @@
   <p class="muted">Connecting…</p>
 {:else if stage === 'ended'}
   <p>The session ended.</p>
-  <div class="row"><button class="button primary" type="button" onclick={() => { close(); if (creds) { ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...creds }); connect(null); } else stage = 'form'; }}>Connect Again</button></div>
+  <div class="row"><button class="button primary" type="button" onclick={() => { close(); if (creds) { ({ username, method, password, key, passphrase } = { passphrase: '', key: '', password: '', ...creds }); connect(null); } else stage = 'form'; }}>Reconnect</button></div>
 {:else if error}
   <p class="error" role="alert">{error}</p>
 {/if}
 <div class="wrap" class:hidden={stage !== 'terminal'} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}">
   <div class="tools" role="toolbar" aria-label="Terminal">
     <button type="button" class="tool" title="Find" aria-label="Find" onclick={() => { finding = !finding; if (!finding) closeFind(); }}><Icon name="search" size={18} /></button>
-    <button type="button" class="tool" title="Smaller text" aria-label="Smaller text" onclick={() => setFont(-1)}>A−</button>
-    <button type="button" class="tool" title="Larger text" aria-label="Larger text" onclick={() => setFont(1)}>A+</button>
-    <select class="tool theme" aria-label="Color scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
+    <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
+    <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
+    <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
       {#each Object.entries(THEMES) as [k, t] (k)}<option value={k}>{t.name}</option>{/each}
     </select>
-    <button type="button" class="tool" title="Copy the selection" aria-label="Copy" onclick={copy}><Icon name="clipboard" size={18} /></button>
+    <button type="button" class="tool" title="Copy Selection" aria-label="Copy" onclick={copy}><Icon name="clipboard" size={18} /></button>
     <button type="button" class="tool" title="Paste" aria-label="Paste" onclick={paste}>Paste</button>
-    <button type="button" class="tool" title="Clear the screen" aria-label="Clear" onclick={() => { term?.clear(); term?.focus(); }}>Clear</button>
-    <button type="button" class="tool" title="Full screen" aria-label="Full screen" onclick={fullscreen}><Icon name="fullscreen" size={18} /></button>
+    <button type="button" class="tool" title="Clear Screen" aria-label="Clear" onclick={() => { term?.clear(); term?.focus(); }}>Clear</button>
+    <button type="button" class="tool" title="Full Screen" aria-label="Full Screen" onclick={fullscreen}><Icon name="fullscreen" size={18} /></button>
     {#if session}
-      <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse and send files" aria-label="Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder" size={18} />Files</button>
-      {#if actions.length}<button type="button" class="tool" title="Sleep, restart or shut down" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="power" size={18} />Power</button>{/if}
+      <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse and Send Files" aria-label="Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder" size={18} />Files</button>
+      {#if actions.length}<button type="button" class="tool" title="Sleep, Restart or Shut Down" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="power" size={18} />Power</button>{/if}
     {/if}
     {#if note}<span class="note" role="status">{note}</span>{/if}
   </div>
   {#if finding}
     <div class="find">
-      <input type="search" placeholder="Find in the terminal" bind:value={query} oninput={() => find()} aria-label="Find"
+      <input type="search" placeholder="Find in Terminal" bind:value={query} oninput={() => find()} aria-label="Find"
         onkeydown={(e) => { if (e.key === 'Enter') find(e.shiftKey); if (e.key === 'Escape') closeFind(); }}>
-      <button type="button" class="tool" aria-label="Previous match" onclick={() => find(true)}>↑</button>
-      <button type="button" class="tool" aria-label="Next match" onclick={() => find()}>↓</button>
-      <button type="button" class="tool" aria-label="Close find" onclick={closeFind}><Icon name="close" size={16} /></button>
+      <button type="button" class="tool" aria-label="Previous Match" onclick={() => find(true)}>↑</button>
+      <button type="button" class="tool" aria-label="Next Match" onclick={() => find()}>↓</button>
+      <button type="button" class="tool" aria-label="Close Find" onclick={closeFind}><Icon name="close" size={16} /></button>
     </div>
   {/if}
   <div class="screen" bind:this={screen}></div>
@@ -344,7 +344,7 @@
     <div class="files"><FileBrowser id={0} name={host?.label ?? 'this host'} base={`/terminal/${session}/files`} openNow /></div>
   {/if}
   {#if coarse}
-    <div class="keys" role="toolbar" aria-label="Extra keys">
+    <div class="keys" role="toolbar" aria-label="Extra Keys">
       <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>Ctrl</button>
       <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>Alt</button>
       {#each keys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}

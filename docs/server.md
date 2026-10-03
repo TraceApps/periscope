@@ -120,9 +120,9 @@ it's typed.
 
 **Account > Appearance** sets how the web page looks in your browser, as
 the app's Appearance settings do: **System**, **Light** or **Dark**, an
-accent color (Periscope's teal, nine others, or any color, picked by hue,
+accent color (Periscope Teal, nine others, or any color, picked by hue,
 saturation and brightness as in the app), **Pure Black**
-for the dark theme on OLED screens, **Text Size**, **Compact** spacing, and
+for the dark theme on OLED screens, **Text Size**, **Tight Spacing**, and
 **Reduce Motion**. Each browser keeps its own.
 
 ### Two-step verification
@@ -262,21 +262,21 @@ Put `-` before a term to turn it around (`-tag:office`). Terms combine, so
 `tag:office os:windows status:offline` is the offline Windows computers in
 the office.
 
-Tick the computers you manage (the box at the top ticks every one shown)
+Select the computers you manage (the box at the top selects every one shown)
 and a bar comes up with what you can do to all of them at once: **Wake**,
-**Move** to a group, **Add Tag**, **Take Tag Off**, **Update Agent**
+**Move** to a group, **Add Tag**, **Remove Tag**, **Update Agent**
 (admins) and **Remove**. Each computer is tried on its own, and the answer
 lists every one with what happened ("Wake sent over its network", "It's
 offline, so it can't be told"), so nothing half-fails without a word.
 
 When a computer is off, its page offers **Wake** (for one that reported a
 network address and was left set to wake from the network). The server asks
-an online computer on the same network to send the wake-up packet, since the
+an online computer on the same network to send the wake, since the
 server itself usually can't reach that network; it also sends one straight
 out when it's on the network itself. So one always-on computer per site is
 enough to wake the rest.
 
-**Why a web wake can fail while the app's works:** the app sends the wake-up from
+**Why a web wake can fail while the app's works:** the app sends the wake from
 your phone, which is on the computer's network. From the web, the *server* has to
 be: either an online computer with the agent on the same network passes the wake on
 (any one will do, so leave one on), or the server itself sends it, which only
@@ -286,7 +286,7 @@ exactly why: where the computer is, where the server is, and which of your agent
 computers are online and on which networks.
 
 **Wake Through** (a saved host's Edit form, with a MAC address): pick one of your SSH
-hosts, a router say, and it sends the wake-up from inside the computer's network,
+hosts, a router say, and it sends the wake from inside the computer's network,
 exactly as the app does with the same setting (it is mirrored, so it is the same
 choice on both). Pressing Wake asks for that host's sign-in (a password, or a key),
 never saved and reused only in that tab, and confirms its host key the first time.
@@ -376,13 +376,13 @@ password asked for if `sudo` wants it (the one you signed in with is tried first
 Routers only restart, NAS boxes restart or shut down, and network gear with no shell
 has none. It's in Activity too.
 
-Off by default. An admin turns it on under Settings > Security > **Web Terminal**
+Off by default. An admin turns it on under Settings > Features > **Web Terminal and Remote Desktops**
 (or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
-person saves machines there (name, address, port, user) and opens an **SSH
+person saves machines there (name, address, port, username) and opens an **SSH
 terminal** to one in the browser. The server makes the SSH connection, so it
 reaches whatever the server can: turn it on only if everyone who signs in may
 do that. The password or private key is typed each time and goes to the server
-only to sign in; nothing is kept. The host's key is remembered the first time
+only to sign in; nothing is kept. **Delete** removes a saved host (from the app too) after asking. The host's key is remembered the first time
 it's trusted (with its fingerprint shown), and a changed key is refused until
 the person trusts it again. Opening a terminal is recorded in Activity (the
 commands typed are not).
@@ -391,15 +391,14 @@ A host can also be opened as a **VNC** or **RDP desktop**: the server runs the
 same client the app uses and sends the picture to the page (small changes
 sharp, busy ones as JPEG), with the pointer, keyboard, clipboard text and
 **Ctrl+Alt+Del** going back, and the desktop following the window's size where
-the server allows. An RDP desktop plays the computer's **sound** (**Sound On/Off**
-in its toolbar; uncompressed, about 1.4 Mbit/s) and can share a **session
-folder**: ticked when you connect, it shows on the computer as a drive named
-Periscope and in a **Files** panel on the page, where you send, download and
+the server allows. An RDP desktop plays the computer's **sound** (**Play Sound**
+in its toolbar; uncompressed, about 1.4 Mb/s) and can use **Shared Files**: ticked when you connect, it shows on the computer as a drive named
+Periscope and in a **Shared Files** panel on the page, where you send, download and
 delete files (up to 200 MB each, 1 GB in all). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
-**Microphone:** an RDP host's Connection Options has **Send my microphone** (the
+**Microphone:** an RDP host's Connection Options has **Send Microphone** (the
 same choice as the app's, kept in step between them). When the computer asks for a
 microphone (a call, a recording program), the browser asks to use yours, the page
 sends what it hears in 20 ms pieces over the session's connection, and the server
@@ -419,7 +418,7 @@ or on the web is trusted on the other side too, where that side has none. Two
 different ones are never swapped: each keeps its own, and **What Sync Changed** says
 so. Fingerprints aren't secret, which is why they travel.
 
-**Connect Once:** the Add Host form also has **Connect Once**, which opens an SSH
+**Quick Connect:** the Add Host form also has **Quick Connect**, which opens an SSH
 terminal or a VNC or RDP desktop to an address without saving it. The server holds
 it for an hour (so you can reconnect or confirm its key), keeps it out of the lists
 and the app's hosts, and then forgets it.
@@ -428,7 +427,7 @@ and the app's hosts, and then forgets it.
 Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or
 delete on either side reaches the other; edited on both keeps the server's). The
-server sees where each host is and its user name, never passwords or keys, so this
+server sees where each host is and its username, never passwords or keys, so this
 is separate from the encrypted sync and is off until you turn it on. The app asks
 once, the first time it's signed in to a server that has the web terminal on and
 the device has hosts to show. A host's settings have **Keep Off the Web Console**
@@ -437,13 +436,13 @@ has to be able to reach each address) or one you'd rather the server not list;
 marking a host that was shown takes it off the server and keeps it on the device.
 
 **What a mirrored host carries:** the same on both sides, so a host looks and
-works alike in the app and the web console: name, address, port, user, folder,
-sign-in security, the display options (quality, desktop size, keyboard layout,
+works alike in the app and the web console: name, address, port, username, group,
+authentication, the display options (quality, desktop size, keyboard layout,
 desktop effects), how it connects (Remote Desktop Gateway and its user, sound,
-session folder, start view only), its **MAC address** (a **Wake** button on the
-web) and **Wake Through** (the SSH host, a router say, that sends it), the **star** (kept at the top
-of its folder), **tags**, **notes**, and the system it runs (shown as its logo,
-found out by the app). Notes, tags, the star, the MAC address and Wake Through are yours alone,
+shared files, view only), its **MAC address** (a **Wake** button on the
+web) and **Wake Through** (the SSH host, a router say, that sends it), the **favorite** (kept at the top
+of its group), **tags**, **notes**, and the system it runs (shown as its logo,
+found out by the app). Notes, tags, the favorite, the MAC address and Wake Through are yours alone,
 not shown to people a host is shared with. Passwords, keys, jump hosts and
 tunnels stay on the device. An app from before these choices syncs only the
 display options and leaves the rest as the web console has it.
@@ -465,11 +464,11 @@ never silently written over. The app checks every 10 minutes, when it opens and
 5 seconds after you change a host; the web list refreshes every minute while the
 tab is in view.
 
-**Folders:** a host can be kept in a folder (the app's group), and a whole
-folder shared with everyone or chosen people: everything in it opens for them, now
-or added later, each with their own password. Folders sync with the app's groups
+**Groups:** a host can be kept in a group, and a whole
+group shared with everyone or chosen people: everything in it opens for them, now
+or added later, each with their own password. Groups sync with the app's
 when the app's hosts are mirrored, and the app can share one too (a
-group's menu > **Share Folder**).
+group's menu > **Share Group**).
 
 **Sharing hosts:** the person who saved a host can share it with everyone on
 the server or with chosen people. Those people see it in their Hosts, marked
@@ -521,7 +520,7 @@ The Computers page shows each computer's last picture. The browser viewer sends
 a small one (320 pixels wide, about 15 KB) soon after it starts showing, every
 minute, and as it closes, and the server keeps the latest for each computer.
 Only people who can connect to a computer see its picture, and it goes when
-the computer is removed. **Settings > Security > Computer Pictures** turns
+the computer is removed. **Settings > Features > Computer Pictures** turns
 this off, which deletes every picture. The Android app sends one too, from
 a session with a computer on the server (when it ends and every few minutes
 while it runs).
@@ -571,19 +570,19 @@ address, and whether it's on.
 server's address, your username and password (and your two-step code, if
 it's on). The server's computers then appear in the host list in a
 section of their own, named after the server. If the server has single
-sign-on, its providers are buttons in the same dialog; **Forgot password?**
+sign-on, its providers are buttons in the same dialog; **Forgot Password?**
 appears when the server can send email.
 
 ### The remote desktop in the browser
 
 A saved VNC or RDP host opens in a full-window viewer built like the app's
 session screen: a tab at the top folds the toolbar away; the toolbar has the
-keys row (for a touch screen), sound, full screen (Alt+Tab and the Windows key
+**Special Keys** row (for a touch screen), **Play Sound**, full screen (Alt+Tab and the Windows key
 go to the computer) and a menu with View Only, Send Ctrl+Alt+Del, Send My
-Clipboard, Session Files, Save Screenshot and Session Info. On a touch screen
+Clipboard, Shared Files, Save Screenshot and Session Info. On a touch screen
 the screen works as a trackpad (drag to move, tap to click, two fingers to
-right-click or scroll) or directly. An RDP host's **Sign-In Security**
-(Automatic, TLS only or NLA) is the app's Authentication and is shared with it.
+right-click or scroll) or directly. An RDP host's **Authentication**
+(Automatic, TLS only or NLA) is shared with the app's.
 **Display Options** (quality, desktop size, text size on the computer, keyboard
 layout and the desktop effects) are kept on the host or chosen for one session.
 

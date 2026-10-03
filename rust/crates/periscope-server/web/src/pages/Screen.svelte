@@ -82,7 +82,7 @@
         options = { ...(host.options ?? {}) };
         useDrive = options.drive !== false;
         document.title = `${host.label} · Remote Desktop`;
-      } else error = 'No such host.';
+      } else error = "That host isn't there.";
     }).catch((e) => (error = e.message));
     return () => close();
   });
@@ -569,7 +569,7 @@
     <div class="field"><label for="s-pass">Password</label><PasswordInput id="s-pass" bind:value={password} autocomplete="off" /></div>
     {#if host.protocol === 'rdp'}
       <div class="field"><label for="s-domain">Domain (Optional)</label><input id="s-domain" bind:value={domain} autocapitalize="off" autocomplete="off"></div>
-      <div class="field"><label for="s-auth">Sign-In Security</label>
+      <div class="field"><label for="s-auth">Authentication</label>
         <select id="s-auth" bind:value={auth}>
           <option value="auto">Automatic</option>
           <option value="tls">TLS only (KDE and many Linux hosts)</option>
@@ -582,7 +582,7 @@
     {/if}
     <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} />
     {#if host.protocol === 'rdp'}
-      <label class="check"><input type="checkbox" bind:checked={useDrive}> Share a folder for this session (a drive named Periscope on the computer, and Files here)</label>
+      <label class="check"><input type="checkbox" bind:checked={useDrive}> Shared Files <span class="muted small">(a drive named Periscope on the computer)</span></label>
     {/if}
     <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -590,7 +590,7 @@
   </form>
 {:else if stage === 'ended'}
   <p>The session ended.{error ? ` ${error}` : ''}</p>
-  <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Connect Again</button></div>
+  <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Reconnect</button></div>
 {/if}
 
 <div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation">
@@ -626,33 +626,33 @@
       <div class="bar" role="toolbar" aria-label="Remote desktop">
         <button class="icon" type="button" title="Back to Computers" aria-label="Back to Computers" onclick={() => { close(); onBack(); }}><Icon name="back" size={22} /></button>
         {#if coarse}
-          <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Trackpad touch (tap for direct)' : 'Direct touch (tap for trackpad)'}
-            aria-label="Touch mode" onclick={() => { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }}>
+          <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Trackpad Touch (Tap for Direct)' : 'Direct Touch (Tap for Trackpad)'}
+            aria-label="Touch Mode" onclick={() => { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }}>
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'touch'} size={22} />
           </button>
         {/if}
-        <button class="icon" type="button" title={keysOpen ? 'Hide the keys' : 'Show the keys'} aria-label="Keys" aria-pressed={keysOpen}
+        <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label="Special Keys" aria-pressed={keysOpen}
           onclick={() => { keysOpen = !keysOpen; canvas?.focus(); }}><Icon name="keyboard" size={22} /></button>
         {#if host?.protocol === 'rdp'}
-          <button class="icon" type="button" title={muted ? 'Sound off' : 'Sound on'} aria-label="Sound" aria-pressed={!muted}
+          <button class="icon" type="button" title="Play Sound" aria-label="Play Sound" aria-pressed={!muted}
             onclick={() => { muted = !muted; audio?.resume?.(); }}><Icon name={muted ? 'volume-off' : 'volume'} size={22} /></button>
         {/if}
         {#if host?.protocol === 'rdp' && creds?.options?.microphone}
-          <button class="icon" type="button" title={micError || (micMuted ? 'Microphone muted' : micOn ? 'Microphone on' : 'Microphone: waiting for the computer to ask')} aria-label="Microphone" aria-pressed={micOn && !micMuted}
+          <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'muted' : micOn ? 'on' : 'waiting for the computer to ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
             onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title={isFull ? 'Leave full screen' : 'Full screen'} aria-label="Full screen" onclick={fullscreen}>
+        <button class="icon" type="button" title={isFull ? 'Leave Full Screen' : 'Full Screen'} aria-label="Full Screen" onclick={fullscreen}>
           <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>
         <button class="icon" type="button" title="More" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size={22} /></button>
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
-          <button class="item" role="menuitemcheckbox" aria-checked={viewOnly} type="button" onclick={() => { viewOnly = !viewOnly; menuOpen = false; say(viewOnly ? 'View only: nothing you type or click reaches the computer.' : 'You have control.'); }}>
+          <button class="item" role="menuitemcheckbox" aria-checked={viewOnly} type="button" onclick={() => { viewOnly = !viewOnly; menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
             <Icon name="eye-view" size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
           <button class="item" role="menuitem" type="button" disabled={viewOnly} onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="keyboard" size={20} />Send Ctrl+Alt+Del</button>
           <button class="item" role="menuitem" type="button" disabled={viewOnly} onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="clipboard" size={20} />Send My Clipboard</button>
           {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="clipboard" size={20} />Copy the Computer's Clipboard</button>{/if}
-          {#if drive}<button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder" size={20} />Session Files</button>{/if}
+          {#if drive}<button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder" size={20} />Shared Files</button>{/if}
           <hr>
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
           <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name="camera" size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
@@ -667,7 +667,7 @@
     {#if reconnecting}<div class="reconnecting" role="status"><span class="spin" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
-      <div class="keybar" aria-label="Keys">
+      <div class="keybar" aria-label="Special keys">
         {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], ['Win', 'meta']] as [label, m] (m)}
           <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; canvas?.focus(); }}>{label}</button>
         {/each}
@@ -678,9 +678,9 @@
       </div>
     {/if}
 {#if filesOpen}
-  <aside class="files" aria-label="Session files">
+  <aside class="files" aria-label="Shared files">
     <div class="files-head">
-      <b>Session Files</b>
+      <b>Shared Files</b>
       <span class="muted small">On the computer this is the drive "Periscope". It's deleted when you disconnect.</span>
     </div>
     <label class="button small">Send a File<input type="file" hidden onchange={(e) => { sendFile(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
@@ -704,10 +704,10 @@
       <dl class="info">
         <dt>Computer</dt><dd>{host?.label}</dd>
         <dt>Address</dt><dd>{host?.address}:{host?.port}</dd>
-        <dt>Kind</dt><dd>{host?.protocol?.toUpperCase()}</dd>
-        {#if host?.username}<dt>User</dt><dd>{host.username}</dd>{/if}
+        <dt>Protocol</dt><dd>{host?.protocol?.toUpperCase()}</dd>
+        {#if host?.username}<dt>Username</dt><dd>{host.username}</dd>{/if}
         <dt>Desktop</dt><dd>{size.width} × {size.height}</dd>
-        <dt>Picture</dt><dd>{stats.fps} updates/s · {stats.kbps} kbit/s from the server</dd>
+        <dt>Picture</dt><dd>{stats.fps} fps · {stats.kbps >= 1000 ? `${(stats.kbps / 1000).toFixed(1)} Mb/s` : `${stats.kbps} kb/s`} from the server</dd>
         <dt>Connection</dt><dd>Through the server{host?.protocol === 'rdp' ? ', encrypted (TLS)' : ''}</dd>
       </dl>
       <div class="row"><button class="button primary" type="button" onclick={close}>Close</button></div>

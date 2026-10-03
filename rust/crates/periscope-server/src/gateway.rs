@@ -157,7 +157,7 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
 pub async fn one(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let db = app.db.lock().unwrap();
-    visible_hosts(&db, &user, Some(id))?.into_iter().next().map(Json).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such host."))
+    visible_hosts(&db, &user, Some(id))?.into_iter().next().map(Json).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))
 }
 
 pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
@@ -209,7 +209,7 @@ pub struct WakeLogin {
     trust: Option<String>,
 }
 
-/// Wakes a saved host with a Wake-on-LAN packet, if it has a MAC address.
+/// Wakes a saved host with Wake-on-LAN, if it has a MAC address.
 ///
 /// Through the SSH host set as its Wake Through (a router, say; the same
 /// setting the app has) when there is one: the page then types that host's
@@ -225,7 +225,7 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
     }
     let options: Value = serde_json::from_str(&row.options).unwrap_or_else(|_| json!({}));
     let Some(mac) = options["mac"].as_str().filter(|m| !m.is_empty()).map(str::to_owned) else {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one under Edit."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one in Edit."));
     };
     let lan = ipv4_of(row.address.trim()).await;
     if let Some(via) = options["wake_via"].as_str().filter(|v| !v.is_empty()) {
@@ -270,7 +270,7 @@ async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, m
         )
         .optional()?;
     let Some((relay_id, relay_label, relay_address, relay_port, relay_user, known)) = relay else {
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {label} is woken through isn't there any more, or isn't an SSH host. Change Wake Through under Edit.")));
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {label} is woken through isn't there any more, or isn't an SSH host. Change Wake Through in Edit.")));
     };
     if login.key.trim().is_empty() && login.password.is_empty() {
         return Ok(Json(json!({ "ask": "login", "via": relay_label, "username": relay_user })));
@@ -289,7 +289,7 @@ async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, m
             if let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
                 let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, relay_id]);
             }
-            return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("Could not sign in to {relay_label} to send the wake packet. {message}")));
+            return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't sign in to {relay_label}. {message}")));
         }
     };
     if known.as_deref() != Some(fingerprint.as_str()) {
@@ -508,16 +508,16 @@ fn check(h: &Host) -> ApiResult<()> {
         return bad("The port is 1 to 65535.");
     }
     if h.username.chars().count() > 64 || h.username.chars().any(char::is_control) {
-        return bad("That isn't a user name.");
+        return bad("That isn't a username.");
     }
     if h.group.chars().count() > 60 || h.group.chars().any(char::is_control) {
-        return bad("A folder name up to 60 characters.");
+        return bad("A group name up to 60 characters.");
     }
     if !valid_options(&h.options) {
-        return bad("Those display options aren't ones this knows.");
+        return bad("Those display options aren't ones this server knows.");
     }
     if !matches!(h.auth.as_str(), "" | "auto" | "tls" | "nla") {
-        return bad("Sign-in security is automatic, TLS only or NLA.");
+        return bad("Authentication must be Automatic, TLS only or NLA.");
     }
     Ok(())
 }
@@ -535,7 +535,7 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
 }
 
-/// Removes hosts opened once (Connect Once) that are over an hour old.
+/// Removes hosts opened once (Quick Connect) that are over an hour old.
 pub(crate) fn forget_temporary(db: &rusqlite::Connection) {
     let _ = db.execute("DELETE FROM saved_hosts WHERE temp = 1 AND created < ?1", params![now() - 3600]);
 }
@@ -558,7 +558,7 @@ pub async fn change(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
         params![h.label.trim(), h.username.trim(), h.address.trim(), h.port(), id, user.id, h.protocol, h.group.trim(), auth_of(&h.auth), options_of(&h.options), now()],
     )?;
     if n == 0 {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     }
     prune_folders(&db, user.id)?;
     Ok(Json(json!({ "ok": true })))
@@ -569,7 +569,7 @@ pub async fn remove(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     let db = app.db.lock().unwrap();
     let n = db.execute("DELETE FROM saved_hosts WHERE id = ?1 AND user_id = ?2", params![id, user.id])?;
     if n == 0 {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     }
     prune_folders(&db, user.id)?;
     Ok(Json(json!({ "ok": true })))
@@ -666,7 +666,7 @@ pub async fn terminal(
     require(&app)?;
     same_origin(&headers)?;
     let Some(row) = usable_host(&app, &user, id)? else {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     };
     if row.protocol != "ssh" {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That host is opened as a remote desktop."));
@@ -811,7 +811,7 @@ pub async fn share(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>,
         .query_row("SELECT id FROM saved_hosts WHERE id = ?1 AND user_id = ?2", params![id, user.id], |r| r.get(0))
         .optional()?;
     if owns.is_none() {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host."));
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     }
     db.execute("UPDATE saved_hosts SET shared = ?1 WHERE id = ?2", params![s.everyone, id])?;
     db.execute("DELETE FROM saved_host_shares WHERE host_id = ?1", params![id])?;
@@ -971,13 +971,13 @@ pub async fn share_folder(State(app): State<Arc<App>>, user: User, Json(s): Json
     require(&app)?;
     let name = s.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 60 {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Which folder?"));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Which group?"));
     }
     let db = app.db.lock().unwrap();
     let hosts: i64 = db.query_row("SELECT COUNT(*) FROM saved_hosts WHERE user_id = ?1 AND grp = ?2", params![user.id, name], |r| r.get(0))?;
     if hosts == 0 {
         prune_folders(&db, user.id)?;
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That folder has no hosts in it."));
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That group has no hosts in it."));
     }
     db.execute(
         "INSERT INTO saved_folders (user_id, name, shared) VALUES (?1, ?2, ?3)

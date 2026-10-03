@@ -294,7 +294,7 @@ pub async fn screen(
         options: serde_json::from_str(&h.options).unwrap_or_else(|_| json!({})),
         owner: h.owner,
     });
-    let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host.")) };
+    let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there.")) };
     if saved.protocol != "vnc" && saved.protocol != "rdp" {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "That host is opened as a terminal."));
     }
@@ -608,7 +608,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         tokio::select! {
             _ = quota.tick(), if drive_path.is_some() => {
                 if drive_path.as_deref().is_some_and(crate::drive::over_quota) {
-                    let full = json!({ "type": "error", "error": "The remote computer filled the session's folder, so the session ended." });
+                    let full = json!({ "type": "error", "error": "The remote computer filled Shared Files, so the session ended." });
                     let _ = socket.send(Message::Text(full.to_string().into())).await;
                     break;
                 }

@@ -54,7 +54,7 @@
             {#if p.locked}
               <span class="env" title="Set by PERISCOPE_OIDC_... in the server's environment">Set by the environment</span>
             {:else}
-              <button class="icon" type="button" aria-label="Change {p.name}" title="Change" onclick={() => (dialog = p)}><Icon name="edit" size={18} /></button>
+              <button class="icon" type="button" aria-label="Edit {p.name}" title="Edit Provider" onclick={() => (dialog = p)}><Icon name="edit" size={18} /></button>
             {/if}
           </li>
         {/each}
@@ -62,7 +62,7 @@
       <label class="row">
         <input type="checkbox" class="toggle" checked={!data.password_login} disabled={busy || data.password_login_locked}
           onchange={(e) => setPasswords(!e.currentTarget.checked)}>
-        <span><b>Turn off password sign-in</b>
+        <span><b>Turn Off Password Sign-In</b>
           <span class="hint">{data.password_login_locked
             ? "Set by PERISCOPE_PASSWORD_LOGIN in the server's environment."
             : 'Everyone signs in with a provider. Needs an admin who has: if the provider is ever down, start the server with PERISCOPE_PASSWORD_LOGIN=on.'}</span></span>

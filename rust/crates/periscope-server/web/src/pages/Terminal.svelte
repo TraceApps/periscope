@@ -76,7 +76,7 @@
   {/each}
 </div>
   <span class="add">
-    <button type="button" class="plus" aria-label="New session" aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
+    <button type="button" class="plus" aria-label="New Session" aria-haspopup="menu" aria-expanded={adding} onclick={() => (adding = !adding)}><Icon name="plus" size={16} /></button>
     {#if adding}
       <div class="menu" role="menu">
         {#if here}<button type="button" role="menuitem" onclick={() => add(here.hostId)}>Another session on {here.title || labelOf(here.hostId)}</button>{/if}

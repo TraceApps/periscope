@@ -55,7 +55,7 @@ pub(crate) fn reachable(app: &App, user: &User, id: i64) -> ApiResult<(String, S
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such computer."))
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That computer isn't there."))
 }
 
 /// The host part of a URL: "https://remote.example.com:8443/x" is

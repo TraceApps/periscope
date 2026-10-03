@@ -46,7 +46,7 @@
     e.preventDefault();
     error = '';
     if (password !== again) {
-      error = "The two passwords don't match.";
+      error = "The passwords don't match.";
       return;
     }
     busy = true;
@@ -61,7 +61,7 @@
   }
 </script>
 
-<AuthCard title="Set Up Your Server" lead="You're the first one here, so this account runs the server: people, computers and settings.">
+<AuthCard title="Set Up This Server" lead="You're the first one here, so this account runs the server: people, computers and settings.">
   <form onsubmit={submit} style="display: flex; flex-direction: column; gap: 16px">
     <div class="field">
       <label for="code">Setup Code</label>
@@ -89,7 +89,7 @@
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if restoring}<p class="hint" role="status">{restoring}</p>{/if}
     <button class="button primary" disabled={busy}>Create Account</button>
-    <button class="button" type="button" disabled={busy} onclick={() => picker.click()}>Restore From A Backup Instead</button>
+    <button class="button" type="button" disabled={busy} onclick={() => picker.click()}>Restore from a Backup Instead</button>
     <input bind:this={picker} type="file" accept=".gz,.db,.sqlite,application/gzip" hidden
       onchange={(e) => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; fromBackup(f); }}>
   </form>

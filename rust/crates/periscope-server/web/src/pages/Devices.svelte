@@ -52,7 +52,7 @@
   }
 
   let show = $state('all');
-  // Computers just sent a wake-up, by when: "Waking…" until they answer, or
+  // Computers just sent a wake, by when: "Waking…" until they answer, or
   // a minute and a half pass.
   let woke = $state({});
   async function wake(d) {
@@ -65,7 +65,7 @@
     }
   }
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
-  // Computers ticked, for doing one thing to all of them (the bar below).
+  // Computers selected, for doing one thing to all of them (the bar below).
   let picked = $state({});
   let bulk = $state(null);
 
@@ -140,7 +140,7 @@
 {#if devices && devices.length === 0}
   <section class="empty">
     <Logo size={56} />
-    <h2>No computers yet</h2>
+    <h2>No Computers Yet</h2>
     <p class="muted">
       Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
       works from anywhere.
@@ -173,7 +173,7 @@
     <div class="row header" role="row">
       <span role="columnheader" class="pick">
         {#if tickable.length}
-          <input type="checkbox" aria-label="Pick every computer shown" checked={allChosen} onchange={(e) => pickAll(e.currentTarget.checked)}>
+          <input type="checkbox" aria-label="Select every computer shown" checked={allChosen} onchange={(e) => pickAll(e.currentTarget.checked)}>
         {/if}
       </span>
       <span role="columnheader">Computer</span><span role="columnheader">System</span><span role="columnheader">Group</span>
@@ -183,7 +183,7 @@
       <div class="row" class:picked={picked[d.id] && d.manage} role="row" data-device={d.id}>
         <span class="pick" role="cell">
           {#if d.manage}
-            <input type="checkbox" aria-label="Pick {d.name}" checked={!!picked[d.id]}
+            <input type="checkbox" aria-label="Select {d.name}" checked={!!picked[d.id]}
               onchange={(e) => (picked = { ...picked, [d.id]: e.currentTarget.checked })}>
           {/if}
         </span>
@@ -199,7 +199,7 @@
           <div class="stack">
             <a class="name" href="/devices/{d.id}" onclick={(e) => { e.preventDefault(); onOpen(d.id); }}>{d.name}</a>
             <span class="sub">
-              {#if d.temporary}<span class="help-tag">Help session</span> for {d.owner}{:else if !d.mine}Shared by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
+              {#if d.temporary}<span class="help-tag">Help Session</span> for {d.owner}{:else if !d.mine}Shared with you by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
             {#if d.tags?.length}
               <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="chip tiny" class:on={has(query, `tag:${t}`)}
@@ -219,7 +219,7 @@
                 <button class="agent-tag" type="button" title="Update Periscope Agent{d.agent_version ? ` (now ${d.agent_version})` : ''}"
                   onclick={() => update(d)}><Icon name="deploy" size={14} />Update Agent</button>
               {:else}
-                <span class="agent-tag" title={d.online ? 'An admin can update it' : 'It can be updated when it\'s online'}>Agent out of date</span>
+                <span class="agent-tag" title={d.online ? 'An admin can update it' : 'It can be updated when it\'s online'}>Update available</span>
               {/if}
             {/if}
           </div>
@@ -248,12 +248,12 @@
             <!-- In a tab of its own, so the devices stay here. -->
             <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
           {:else if d.can_wake && d.manage && !waking(d)}
-            <button class="button small" type="button" title="Send a wake-up over its network" onclick={() => wake(d)}><Icon name="power" size={16} />Wake</button>
+            <button class="button small" type="button" title="Wake It Over Its Network" onclick={() => wake(d)}><Icon name="power" size={16} />Wake</button>
           {:else}
             <button class="button small" type="button" disabled>{waking(d) ? 'Waking…' : 'Connect'}</button>
           {/if}
           {#if d.manage && d.temporary}
-            <button class="icon danger" type="button" aria-label="End help session with {d.name}" title="End help session"
+            <button class="icon danger" type="button" aria-label="End help session with {d.name}" title="End Help Session"
               onclick={() => (removing = d)}><Icon name="close" size={18} /></button>
           {:else if d.manage}
             <button class="icon" type="button" aria-label="Share {d.name}" title="Share"
@@ -264,23 +264,23 @@
         </div>
       </div>
     {:else}
-      <p class="muted none">Nothing matches.</p>
+      <p class="muted none">No computers match.</p>
     {/each}
   </div>
 {/if}
 
 {#if chosen.length}
-  <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} picked">
-    <span class="count"><b>{chosen.length}</b> picked</span>
+  <div class="bar" role="toolbar" aria-label="Actions for the {chosen.length} selected">
+    <span class="count"><b>{chosen.length}</b> selected</span>
     <button class="button small" type="button" onclick={() => (bulk = 'wake')}><Icon name="power" size={16} />Wake</button>
     <button class="button small" type="button" onclick={() => (bulk = 'move')}>Move</button>
     <button class="button small" type="button" onclick={() => (bulk = 'tag_add')}>Add Tag</button>
-    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Take Tag Off</button>
+    <button class="button small" type="button" onclick={() => (bulk = 'tag_remove')}>Remove Tag</button>
     {#if user.role === 'admin'}
       <button class="button small" type="button" onclick={() => (bulk = 'update')}><Icon name="deploy" size={16} />Update Agent</button>
     {/if}
     <button class="button small danger" type="button" onclick={() => (bulk = 'remove')}><Icon name="trash" size={16} />Remove</button>
-    <button class="icon clear" type="button" aria-label="Clear the picks" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
+    <button class="icon clear" type="button" aria-label="Clear the selection" title="Clear" onclick={() => (picked = {})}><Icon name="close" size={18} /></button>
   </div>
 {/if}
 

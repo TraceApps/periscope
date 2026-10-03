@@ -71,7 +71,7 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if sessions && !sessions.length}
-  <Empty title="Nobody is connected right now">
+  <Empty title="Nobody Is Connected Right Now">
     When someone opens one of {user.role === 'admin' ? 'the' : 'your'} computers, they show up here with how long
     they've been on, and you can end the session.
   </Empty>

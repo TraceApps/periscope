@@ -256,8 +256,8 @@ class _HostsScreenState extends State<HostsScreen> {
           children: <Widget>[
             Text(
               result.sent
-                  ? context.l10n.hostsMagicPacketSent(host.label)
-                  : context.l10n.hostsMagicPacketFailed('${result.error}'),
+                  ? context.l10n.hostsWakeSent(host.label)
+                  : context.l10n.hostsWakeFailed('${result.error}'),
             ),
             if (result.sent) ...<Widget>[
               const SizedBox(height: 2),

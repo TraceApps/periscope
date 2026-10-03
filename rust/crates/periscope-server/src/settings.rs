@@ -107,7 +107,7 @@ pub async fn set(
     }
     if let Some(policy) = &c.password_policy {
         if policy != "standard" && policy != "strong" {
-            return Err(ApiError::new(StatusCode::BAD_REQUEST, "The policy is standard or strong."));
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "Password Policy must be Standard or Strong."));
         }
         db.execute(
             "INSERT INTO settings (key, value) VALUES ('password_policy', ?1)

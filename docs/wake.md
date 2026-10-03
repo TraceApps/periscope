@@ -36,7 +36,7 @@ walks you through finding and entering it.
 
 ## Waking from away
 
-A wake-up packet is a broadcast, and broadcasts don't cross networks or VPNs.
+A wake message is a broadcast, and broadcasts don't cross networks or VPNs.
 So to wake a machine from elsewhere (over Tailscale, say), Periscope sends the
 packet through a machine already on that network, usually your router.
 
@@ -64,7 +64,7 @@ changing its setup, and **Edit Networks**, to list them by hand (one per
 line, like `192.168.20.0/24`).
 
 A router can only wake machines at its own place: two sites joined by a VPN
-still each need their own router, since the wake-up packet can't cross the
+still each need their own router, since the wake message can't cross the
 VPN.
 
 ## Shortcuts

@@ -11,9 +11,9 @@
     value = next;
   };
   const effects = [['wallpaper', 'Wallpaper'], ['animations', 'Animations'], ['visual_styles', 'Visual Styles'], ['font_smoothing', 'Font Smoothing']];
-  const layouts = [[0, "The computer's own"], [0x0409, 'English (US)'], [0x0809, 'English (UK)'], [0x0407, 'German'], [0x0807, 'Swiss German'], [0x040c, 'French'],
+  const layouts = [[0, "The Computer's Own"], [0x0409, 'English (US)'], [0x0809, 'English (UK)'], [0x0407, 'German'], [0x0807, 'Swiss German'], [0x040c, 'French'],
     [0x040a, 'Spanish'], [0x0410, 'Italian'], [0x0816, 'Portuguese'], [0x041d, 'Swedish'], [0x0414, 'Norwegian'], [0x0406, 'Danish']];
-  const sizes = [['', 'Follow the window'], ['1280x720', '1280 × 720'], ['1600x900', '1600 × 900'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440']];
+  const sizes = [['', 'Follow the Window'], ['1280x720', '1280 × 720'], ['1600x900', '1600 × 900'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440']];
   const tri = (k) => (value[k] === true ? 'on' : value[k] === false ? 'off' : '');
   const setTri = (k, v) => set(k, v === 'on' ? true : v === 'off' ? false : null, null);
 </script>
@@ -23,7 +23,7 @@
   <div class="grid">
     <label class="f"><span>Quality</span>
       <select value={value.quality ?? 'balanced'} onchange={(e) => set('quality', e.currentTarget.value, 'balanced')}>
-        <option value="auto">Automatic</option><option value="best">Best (fast network)</option><option value="balanced">Balanced</option><option value="bandwidth">Save bandwidth</option>
+        <option value="auto">Automatic</option><option value="best">Best (Fast Network)</option><option value="balanced">Balanced</option><option value="bandwidth">Low Bandwidth</option>
       </select></label>
     <label class="f"><span>Desktop Size</span>
       <select value={value.size ?? ''} onchange={(e) => set('size', e.currentTarget.value, '')}>
@@ -31,7 +31,7 @@
       </select></label>
     <label class="f"><span>Text Size on the Computer</span>
       <select value={value.scale ?? 0} onchange={(e) => set('scale', Number(e.currentTarget.value), 0)}>
-        <option value={0}>The computer's own</option>{#each [100, 125, 150, 175, 200, 250, 300] as n (n)}<option value={n}>{n}%</option>{/each}
+        <option value={0}>The Computer's Own</option>{#each [100, 125, 150, 175, 200, 250, 300] as n (n)}<option value={n}>{n}%</option>{/each}
       </select></label>
     <label class="f"><span>Keyboard Layout</span>
       <select value={value.layout ?? 0} onchange={(e) => set('layout', Number(e.currentTarget.value), 0)}>
@@ -41,7 +41,7 @@
       {#each effects as [k, label] (k)}
         <label class="f"><span>{label}</span>
           <select value={tri(k)} onchange={(e) => setTri(k, e.currentTarget.value)}>
-            <option value="">Follow the quality</option><option value="on">On</option><option value="off">Off</option>
+            <option value="">Follow the Quality</option><option value="on">On</option><option value="off">Off</option>
           </select></label>
       {/each}
     {/if}
@@ -56,16 +56,16 @@
       <label class="f"><span>Remote Desktop Gateway</span>
         <input value={value.gateway ?? ''} placeholder="gateway.example.com:443" autocapitalize="off" maxlength="255"
           oninput={(e) => set('gateway', e.currentTarget.value.trim(), '')}></label>
-      <label class="f"><span>Gateway User (If It Differs)</span>
+      <label class="f"><span>Gateway Username (If It Differs)</span>
         <input value={value.gateway_user ?? ''} autocapitalize="off" maxlength="255"
           oninput={(e) => set('gateway_user', e.currentTarget.value.trim(), '')}></label>
     {/if}
     {#if rdp}
-      <label class="check"><input type="checkbox" checked={value.sound !== false} onchange={(e) => set('sound', e.currentTarget.checked, true)}> Play the computer's sound</label>
-      <label class="check"><input type="checkbox" checked={value.drive !== false} onchange={(e) => set('drive', e.currentTarget.checked, true)}> Share a session folder (Files)</label>
-      <label class="check"><input type="checkbox" checked={value.microphone === true} onchange={(e) => set('microphone', e.currentTarget.checked, false)}> Send my microphone (when the computer asks for one)</label>
+      <label class="check"><input type="checkbox" checked={value.sound !== false} onchange={(e) => set('sound', e.currentTarget.checked, true)}> Play Sound</label>
+      <label class="check"><input type="checkbox" checked={value.drive !== false} onchange={(e) => set('drive', e.currentTarget.checked, true)}> Shared Files</label>
+      <label class="check"><input type="checkbox" checked={value.microphone === true} onchange={(e) => set('microphone', e.currentTarget.checked, false)}> Send Microphone <span class="sub">(when the computer asks for one)</span></label>
     {/if}
-    <label class="check"><input type="checkbox" checked={value.view_only === true} onchange={(e) => set('view_only', e.currentTarget.checked, false)}> Start view only</label>
+    <label class="check"><input type="checkbox" checked={value.view_only === true} onchange={(e) => set('view_only', e.currentTarget.checked, false)}> View Only <span class="sub">(your mouse, keyboard and clipboard are not sent)</span></label>
   </div>
   <span class="hint">Passwords, the gateway's included, are typed each time and never kept.</span>
 </details>
@@ -78,6 +78,7 @@
   .f select { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
   .f input { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
+  .check .sub { color: var(--text-3); font-size: 12.5px; }
   .opts + .opts { margin-top: 10px; }
   .hint { display: block; margin-top: 10px; font-size: 12.5px; font-weight: 400; color: var(--text-3); }
 </style>

@@ -77,7 +77,7 @@
   </div>
 
   <label class="setting">
-    <span class="what"><span class="label">Compact</span>
+    <span class="what"><span class="label">Tight Spacing</span>
       <span class="hint">Tighter spacing, more on screen.</span></span>
     <input type="checkbox" class="switch" checked={appearance.compact} onchange={(e) => set('compact', e.currentTarget.checked)}>
   </label>

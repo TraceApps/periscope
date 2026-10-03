@@ -76,7 +76,7 @@
   }
 </script>
 
-<Modal title={editing ? `Change ${provider.name}` : 'Add a Sign-In Provider'} onClose={() => onClose(done)}>
+<Modal title={editing ? 'Edit Provider' : 'Add a Sign-In Provider'} onClose={() => onClose(done)}>
   {#snippet children()}
     <p class="muted">Register Periscope with the provider first, with this as its redirect address:</p>
     <Copy label="Redirect Address" value={redirectUrl} />
@@ -90,7 +90,7 @@
       </div>
     {/if}
     <div class="field">
-      <label for="sso-name">Button Says</label>
+      <label for="sso-name">Name (on the Button)</label>
       <input id="sso-name" bind:value={name} maxlength="40" placeholder="Authentik" required>
       <span class="hint">People see "Sign in with {name || '…'}".</span>
     </div>
@@ -111,12 +111,12 @@
 
     <label class="row">
       <input type="checkbox" class="toggle" bind:checked={linkByEmail}>
-      <span><b>Link people by email</b>
+      <span><b>Link People by Email</b>
         <span class="hint">When the provider says an address is verified and it's one person's here (Account), they're signed in as them.</span></span>
     </label>
     <label class="row">
       <input type="checkbox" class="toggle" bind:checked={autoRegister}>
-      <span><b>Add new people</b>
+      <span><b>Add New People</b>
         <span class="hint">Anyone the provider lets in gets a member account, with no password. Leave it off to add people yourself.</span></span>
     </label>
 
@@ -129,7 +129,7 @@
         </div>
         <div class="two">
           <div class="field">
-            <label for="sso-claim">Make Admins By Claim</label>
+            <label for="sso-claim">Make Admins by Claim</label>
             <input id="sso-claim" bind:value={adminClaim} placeholder="groups" autocomplete="off" spellcheck="false">
           </div>
           <div class="field">
