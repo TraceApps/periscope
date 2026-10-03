@@ -154,6 +154,31 @@ void main() {
     expect(settings.exportable().containsKey('wakeRouters'), isFalse);
   });
 
+  test('routers and looks chosen before choices had times still go up', () async {
+    // As kept by an app from before it synced its settings: no times at all.
+    final web = _Web();
+    final (settings, run) = await _signedIn(
+      web,
+      file:
+          '{"wakeRouters":[{"id":"asus","networks":["192.0.2.0/24"]}],"themeMode":"dark"}',
+    );
+    await run();
+    expect(web.prefs['wake_routers'], <String, Object?>{
+      'v': <Object?>[
+        <String, Object?>{
+          'id': 'asus',
+          'networks': <String>['192.0.2.0/24'],
+        },
+      ],
+      'at': 1,
+    });
+    expect(web.prefs['theme']?['v'], 'dark');
+    // A choice made anywhere since wins over it.
+    web.prefs['theme'] = <String, Object?>{'v': 'light', 'at': 5};
+    await run();
+    expect(settings.themeMode, ThemeMode.light);
+  });
+
   test('the look goes both ways, the newest choice winning', () async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{
       'app.server.token': 't',

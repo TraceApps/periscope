@@ -41,7 +41,15 @@ Future<void> mirrorPrefs({
   final at = (mine['_changed'] as Map?)?.cast<String, Object?>() ?? const {};
   final send = <String, Object?>{};
   for (final entry in _keys.entries) {
-    final localAt = (at[entry.key] as num?)?.toInt() ?? 0;
+    // A choice made before choices had times (the app kept none before it
+    // synced its settings) still counts, as the oldest there can be: it goes
+    // up where the server has none, and loses to any choice with a time.
+    final stamped = (at[entry.key] as num?)?.toInt() ?? 0;
+    final localAt = stamped > 0
+        ? stamped
+        : mine.containsKey(entry.key)
+        ? 1
+        : 0;
     final remoteAt = (remote[entry.value]?['at'] as num?)?.toInt() ?? 0;
     if (localAt <= 0 || localAt <= remoteAt || !mine.containsKey(entry.key)) {
       continue;
