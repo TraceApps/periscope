@@ -49,11 +49,34 @@
   <span class="hint">Windows computers honor the effects; KDE's remote desktop streams its screen as it is. A desktop size chosen here stays when you resize the window.</span>
 </details>
 
+<details class="opts">
+  <summary>Connection Options</summary>
+  <div class="grid">
+    {#if rdp}
+      <label class="f"><span>Remote Desktop Gateway</span>
+        <input value={value.gateway ?? ''} placeholder="gateway.example.com:443" autocapitalize="off" maxlength="255"
+          oninput={(e) => set('gateway', e.currentTarget.value.trim(), '')}></label>
+      <label class="f"><span>Gateway User (If It Differs)</span>
+        <input value={value.gateway_user ?? ''} autocapitalize="off" maxlength="255"
+          oninput={(e) => set('gateway_user', e.currentTarget.value.trim(), '')}></label>
+    {/if}
+    {#if rdp}
+      <label class="check"><input type="checkbox" checked={value.sound !== false} onchange={(e) => set('sound', e.currentTarget.checked, true)}> Play the computer's sound</label>
+      <label class="check"><input type="checkbox" checked={value.drive !== false} onchange={(e) => set('drive', e.currentTarget.checked, true)}> Share a session folder (Files)</label>
+    {/if}
+    <label class="check"><input type="checkbox" checked={value.view_only === true} onchange={(e) => set('view_only', e.currentTarget.checked, false)}> Start view only</label>
+  </div>
+  <span class="hint">Passwords, the gateway's included, are typed each time and never kept.</span>
+</details>
+
 <style>
   .opts { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
   summary { cursor: pointer; font-size: 13px; font-weight: 600; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 14px; margin-top: 12px; }
   .f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .f select { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
+  .f input { height: 40px; padding: 0 10px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 400; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
+  .opts + .opts { margin-top: 10px; }
   .hint { display: block; margin-top: 10px; font-size: 12.5px; font-weight: 400; color: var(--text-3); }
 </style>

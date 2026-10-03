@@ -9,6 +9,7 @@
 
 ### Changed
 
+- **More of the app's session screen in the web desktop viewer:** it signs in again by itself (three tries) when the connection drops, records the session to a WebM file with the computer's sound, goes Picture-in-Picture, and connects through a Remote Desktop Gateway. A host can also start view only, without sound or without a session folder. They're in the host's Connection Options.
 - **A desktop host's display choices are the same in the app and the web console:** quality, keyboard layout, desktop size and the desktop effects set on the host in either place reach the other (the web's text size stays on the web). They go with Show My Hosts in the Web Console.
 - **Display options for web desktops, as the app's host settings have them:** Quality, Desktop Size (follow the window or a fixed size that stays), Text Size on the computer, Keyboard Layout and the desktop effects (wallpaper, animations, visual styles, font smoothing), on the host (Edit) and on the connect form for one session. They live in a Display Options section.
 - **The web RDP and VNC desktop matches the app's session screen:** a full-window viewer with the same floating toolbar the agent's browser viewer has (a tab at the top that folds the bar away), full screen that sends Alt+Tab and the Windows key to the computer, sound, a keys row for touch screens (sticky Ctrl, Alt, Shift and Win, arrows, Esc, Tab, F1 to F12, Ctrl+Alt+Del), touch as a trackpad (drag to move, tap to click, two fingers to right-click or scroll) or direct, View Only, Send My Clipboard and Copy the Computer's Clipboard, Session Files, Save Screenshot and Session Info with live numbers.
@@ -25,6 +26,8 @@
 
 ### Fixed
 
+- **Browser viewer toolbar and menu on a phone:** buttons that weren't due yet (connection quality, monitors, touch, keyboard, chat) drew as empty boxes in the toolbar; the connection bars and the monitors icon now show dimmed until the computer reports in, and the others no longer take room. The More menu is as tall as the screen you can see and scrolls to its last item.
+- **A web desktop remembers the certificate you trust:** "Trust and Connect" is kept for the host, so it isn't asked about every time.
 - **Every password field can be shown:** the web terminal and desktop sign-in (password and key passphrase), the single sign-on client secret, and the app's SSH sign-in prompts and agent password box now have the eye to show what's typed.
 - **A web desktop that can't connect says where the server tried:** "10.0.0.5:3389 refused the connection" (or "couldn't reach") with what to check, since the connection is made from the server, not from your browser.
 - **Computer pictures are never blank:** a blank frame (the video torn down as the browser tab closes, a texture not ready in the app) no longer replaces a computer's last good picture, and the pictures show the system's logo in the corner on the Computers page and a computer's page, as the app's host cards do.

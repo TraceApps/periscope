@@ -69,12 +69,18 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
     border: 0; border-radius: 10px; background: transparent; color: #e8edf3; cursor: pointer; }
+  .icon[hidden] { display: none; }
   .icon:hover, .icon[aria-expanded="true"] { background: #1c2430; }
+  /* Until the computer says how the connection is and which monitors it has,
+     the buttons are there dimmed instead of a gap. */
+  .icon.pending { opacity: 0.4; cursor: default; }
+  #signalBtn.unknown { color: #6b7686; }
   .icon svg, .item svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
   .icon:focus-visible, .item:focus-visible, #tab:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
   .menu { position: fixed; top: 60px; min-width: 250px; padding: 6px 0; border-radius: 12px; background: #151b24;
     border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 2; max-height: calc(100vh - 80px);
-    overflow-y: auto; }
+    max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .menu[hidden] { display: none; }
   .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px; border: 0;
     background: transparent; color: #e8edf3; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
@@ -211,10 +217,10 @@
 <div id="notice" role="status" hidden></div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
 <div id="bar" role="toolbar" aria-label="Session" hidden>
-  <button id="signalBtn" class="icon" type="button" hidden></button>
+  <button id="signalBtn" class="icon unknown" type="button" title="Checking the connection…" aria-label="Checking the connection…"></button>
   <button id="touchBtn" class="icon" type="button" hidden></button>
-  <button id="monitorsBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
-    aria-label="Monitors" hidden></button>
+  <button id="monitorsBtn" class="icon pending" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
+    aria-label="Monitors"></button>
   <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
   <button id="keyboardBtn" class="icon" type="button" hidden></button>
   <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
@@ -411,6 +417,9 @@ function notice(text) {
     noticeTimer = setTimeout(() => { n.hidden = true; }, 300);
   }, 4000);
 }
+// A computer that never reports how the connection is leaves the dimmed bars
+// for a while and then none.
+let signalWait = null;
 function setQuality(q) {
   const was = quality;
   quality = q;
@@ -419,6 +428,7 @@ function setQuality(q) {
   tab.classList.add(level);
   const btn = document.getElementById('signalBtn');
   btn.hidden = false;
+  clearTimeout(signalWait);
   btn.className = `icon ${level}`;
   btn.innerHTML = svg(level === 'good' ? 'signal_cellular_alt' : level === 'fair' ? 'signal_cellular_alt_2_bar' : 'signal_cellular_alt_1_bar');
   btn.title = `Connection: ${LEVELS[level]}${q.rtt != null ? ` · ${ms(q.rtt)}` : ''}`;
@@ -433,6 +443,9 @@ function setQuality(q) {
   }
 }
 document.getElementById('signalBtn').addEventListener('click', () => showStats(stats.hidden));
+// Dimmed bars until the first report; none if it never comes.
+document.getElementById('signalBtn').innerHTML = svg('signal_cellular_alt');
+signalWait = setTimeout(() => { if (!quality) document.getElementById('signalBtn').hidden = true; }, 25000);
 
 // Performance (the numbers), on or off; remembered in this browser.
 function showStats(on) {
@@ -476,17 +489,19 @@ let shownScreen = -1;
 let monitorList = [];
 let sendMonitor = () => {};
 const monitorsBtn = document.getElementById('monitorsBtn');
+monitorsBtn.innerHTML = svg('monitor_outlined');
 function setScreens(list, send) {
   monitorList = list.map(m => m.split(' ').map(Number));
   sendMonitor = send;
   showMonitorsBtn();
 }
 function showMonitorsBtn() {
+  monitorsBtn.classList.remove('pending');
   monitorsBtn.hidden = monitorList.length < 2 && !about.virtual_display;
   monitorsBtn.innerHTML = svg(shownScreen < 0 ? 'view_quilt_outlined'
     : shownScreen === virtualAt ? 'fit_screen_outlined' : 'monitor_outlined');
 }
-monitorsBtn.addEventListener('click', () => openMenu(document.getElementById('monitorsMenu'), monitorsBtn, [
+monitorsBtn.addEventListener('click', () => monitorsBtn.classList.contains('pending') || openMenu(document.getElementById('monitorsMenu'), monitorsBtn, [
   { label: 'All Monitors', icon: 'view_quilt_outlined', checked: shownScreen === -1, act: () => pickScreen(-1) },
   ...monitorList.map(([, , w, h], i) => ({
     label: `Monitor ${i + 1}  ·  ${w} × ${h}`, icon: 'monitor_outlined', checked: shownScreen === i, act: () => pickScreen(i),

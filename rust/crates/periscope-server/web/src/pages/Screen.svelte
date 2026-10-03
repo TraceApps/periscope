@@ -19,6 +19,17 @@
   let useDrive = $state(true);
   let auth = $state('auto');
   let options = $state({});
+  let gatewayPassword = $state('');
+  // What signed in, in this tab's memory only, to sign in again if the connection drops.
+  let creds = null;
+  let leaving = false;
+  let attempts = 0;
+  let reconnecting = $state(false);
+  let retryTimer = null;
+  // Recording and picture-in-picture, from the canvas.
+  let recorder = null, recDest = null, recTick = null, recStart = 0, pipVideo = null;
+  let recording = $state(false);
+  let recElapsed = $state('0:00');
   let error = $state('');
   let ask = $state(null);
   let size = $state({ width: 0, height: 0 });
@@ -64,6 +75,7 @@
         username = host.username;
         auth = host.auth || 'auto';
         options = { ...(host.options ?? {}) };
+        useDrive = options.drive !== false;
         document.title = `${host.label} · Remote Desktop`;
       } else error = 'No such host.';
     }).catch((e) => (error = e.message));
@@ -71,6 +83,11 @@
   });
 
   function close() {
+    leaving = true;
+    clearTimeout(retryTimer);
+    reconnecting = false;
+    stopRecording();
+    try { pipVideo?.srcObject && document.pictureInPictureElement === pipVideo && document.exitPictureInPicture(); } catch {}
     clearInterval(statTimer);
     clearTimeout(barTimer);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -87,10 +104,18 @@
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
 
-  function connect(trust) {
+  function connect(trust, retry = false) {
     error = '';
     ask = null;
-    stage = 'connecting';
+    leaving = false;
+    if (!retry) {
+      attempts = 0;
+      creds = { username, password, domain, auth, options: { ...options }, gatewayPassword, useDrive };
+      viewOnly = options.view_only === true;
+      muted = options.sound === false;
+      stage = 'connecting';
+    }
+    const c = creds ?? { username, password, domain, auth, options, gatewayPassword, useDrive };
     // Made in the click that asked to connect, which is what lets it play.
     if (host?.protocol === 'rdp' && !audio) {
       try { audio = new (window.AudioContext || window.webkitAudioContext)(); playAt = 0; } catch { audio = null; }
@@ -102,7 +127,8 @@
     socket.onopen = () => {
       const box = holder?.getBoundingClientRect();
       socket.send(JSON.stringify({
-        username, password, domain, auth, options, trust: trust ?? null, drive: host?.protocol === 'rdp' && useDrive,
+        username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
+        trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive,
         width: Math.round(box?.width || 1280), height: Math.round(box?.height || 720),
       }));
     };
@@ -110,6 +136,7 @@
       if (typeof e.data === 'string') {
         const m = JSON.parse(e.data);
         if (m.type === 'ready') {
+          if (reconnecting) { reconnecting = false; attempts = 0; say('Reconnected.'); }
           if (stage !== 'screen') {
             stage = 'screen';
             password = '';
@@ -125,7 +152,7 @@
         else if (m.type === 'clipboard') clipboardText = m.text;
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { error = m.error; stage = stage === 'screen' ? 'ended' : 'form'; }
+        else if (m.type === 'error') { error = m.error; reconnecting = false; creds = null; stage = stage === 'screen' ? 'ended' : 'form'; }
         else if (m.type === 'closed') stage = 'ended';
       } else {
         const data = e.data;
@@ -133,7 +160,23 @@
         queue = queue.then(() => draw(data)).catch(() => {});
       }
     };
-    socket.onclose = () => { if (stage === 'screen') stage = 'ended'; else if (stage === 'connecting') { stage = 'form'; error ||= 'The connection closed.'; } };
+    const mine = socket;
+    socket.onclose = () => {
+      if (mine !== socket || leaving) return;
+      if (stage === 'screen') reconnect();
+      else if (stage === 'connecting') { stage = 'form'; error ||= 'The connection closed.'; }
+    };
+  }
+
+  // The connection dropped while it was in use: sign in again, a few times,
+  // with what was typed, which is only in this tab's memory.
+  function reconnect() {
+    if (!creds || attempts >= 3) { reconnecting = false; creds = null; stage = 'ended'; error ||= 'The connection was lost.'; return; }
+    attempts++;
+    reconnecting = true;
+    clearInterval(driveTimer);
+    drive = null; filesOpen = false;
+    retryTimer = setTimeout(() => connect(null, true), 1500 * attempts);
   }
 
   function resizeTo(width, height) {
@@ -175,6 +218,7 @@
     const src = audio.createBufferSource();
     src.buffer = block;
     src.connect(audio.destination);
+    if (recDest) src.connect(recDest);
     const now = audio.currentTime;
     // Behind (a pause, a slow link): start again with a short cushion.
     if (playAt < now + 0.02) playAt = now + 0.12;
@@ -366,7 +410,45 @@
   async function copyRemote() {
     try { await navigator.clipboard.writeText(clipboardText); say('Copied.'); } catch { say("The browser didn't allow that."); }
   }
-  function disconnect() { close(); stage = 'ended'; }
+  function startRecording() {
+    if (!canvas || typeof MediaRecorder === 'undefined') { say("This browser can't record."); return; }
+    try {
+      const stream = canvas.captureStream(30);
+      if (audio) { recDest = audio.createMediaStreamDestination(); recDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
+      const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      const chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4_000_000 });
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const name = `${host?.label ?? 'desktop'} ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.webm`;
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      };
+      recorder.start(1000);
+      recStart = Date.now();
+      recording = true;
+      recTick = setInterval(() => { const s = Math.floor((Date.now() - recStart) / 1000); recElapsed = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
+      say('Recording. Stop it from the menu; the file is saved here.');
+    } catch (e) { say(`Recording didn't start (${e?.message || e}).`); }
+  }
+  function stopRecording() {
+    clearInterval(recTick);
+    try { if (recorder && recorder.state !== 'inactive') recorder.stop(); } catch {}
+    recorder = null; recDest = null; recording = false;
+  }
+  async function pip() {
+    try {
+      if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+      if (!pipVideo) { pipVideo = document.createElement('video'); pipVideo.muted = true; pipVideo.srcObject = canvas.captureStream(30); }
+      await pipVideo.play();
+      await pipVideo.requestPictureInPicture();
+    } catch (e) { say(`Picture-in-picture didn't start (${e?.message || e}).`); }
+  }
+  function disconnect() { close(); creds = null; stage = 'ended'; }
   $effect(() => {
     const changed = () => { isFull = !!document.fullscreenElement; if (!isFull) { try { navigator.keyboard?.unlock?.(); } catch {} } };
     document.addEventListener('fullscreenchange', changed);
@@ -411,11 +493,14 @@
         </select>
         <span class="hint">Automatic tries the strongest first. If the host says it can't find the user, or refuses, try TLS only. Save it on the host under Edit.</span></div>
     {/if}
+    {#if host.protocol === 'rdp' && options.gateway}
+      <div class="field"><label for="s-gwpass">Gateway Password</label><PasswordInput id="s-gwpass" bind:value={gatewayPassword} autocomplete="off" /></div>
+    {/if}
     <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} />
     {#if host.protocol === 'rdp'}
       <label class="check"><input type="checkbox" bind:checked={useDrive}> Share a folder for this session (a drive named Periscope on the computer, and Files here)</label>
     {/if}
-    <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in.</span>
+    <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div><button class="button primary">Connect</button></div>
   </form>
@@ -482,12 +567,16 @@
           {#if drive}<button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder" size={20} />Session Files</button>{/if}
           <hr>
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name="camera" size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
+          {#if typeof document !== 'undefined' && document.pictureInPictureEnabled}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="fullscreen" size={20} />Picture-in-Picture</button>{/if}
           <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="info" size={20} />Session Info</button>
           <hr>
           <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; disconnect(); }}><Icon name="logout" size={20} />Disconnect</button>
         </div>
       {/if}
     {/if}
+    {#if recording}<div class="rec" role="status">● REC {recElapsed}</div>{/if}
+    {#if reconnecting}<div class="reconnecting" role="status"><span class="spin" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
       <div class="keybar" aria-label="Keys">
@@ -569,6 +658,9 @@
   .spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #2d3745; border-top-color: #45d6c6; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+  .rec { position: absolute; top: 18px; left: 14px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(21, 27, 36, 0.94); border: 1px solid #5a2b2b; color: #ff6b6b; font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .reconnecting { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px;
+    background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); font-size: 14px; }
   .tab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 12px; padding: 0; border: 0;
     border-radius: 0 0 10px 10px; background: rgba(69, 214, 198, 0.55); cursor: pointer; z-index: 2; }
   .tab:hover, .tab:focus-visible { background: #45d6c6; }
@@ -579,7 +671,8 @@
   .icon:hover, .icon[aria-expanded='true'], .icon[aria-pressed='true'] { background: #1c2430; }
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
   .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: 12px;
-    background: #151b24; border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100vh - 90px); overflow-y: auto; }
+    background: #151b24; border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: #e8edf3;
     font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .item:hover:not(:disabled) { background: #1c2430; }

@@ -269,6 +269,7 @@ struct Saved {
     trusted: Option<String>,
     auth: String,
     options: Value,
+    owner: i64,
 }
 
 /// The remote desktop of host [id] (VNC or RDP) as a WebSocket.
@@ -291,6 +292,7 @@ pub async fn screen(
         trusted: h.host_key,
         auth: h.auth,
         options: serde_json::from_str(&h.options).unwrap_or_else(|_| json!({})),
+        owner: h.owner,
     });
     let Some(saved) = saved else { return Err(ApiError::new(StatusCode::NOT_FOUND, "No such host.")) };
     if saved.protocol != "vnc" && saved.protocol != "rdp" {
@@ -317,6 +319,9 @@ struct Start {
     /// Display choices for this session, over the host's (see gateway::valid_options).
     #[serde(default)]
     options: Value,
+    /// The Remote Desktop Gateway's password, typed for this session.
+    #[serde(default)]
+    gateway_password: String,
     #[serde(default)]
     trust: Option<String>,
     #[serde(default)]
@@ -421,7 +426,7 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         },
         desktop_size: (w, h),
         certificate_pin: pin,
-        play_audio: rdp,
+        play_audio: rdp && flag("sound") != Some(false),
         scale_factor: opts.get("scale").and_then(Value::as_u64).map(|n| n as u32),
         quality: match opts.get("quality").and_then(Value::as_str) {
             Some("auto") => Quality::Auto,
@@ -433,7 +438,15 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         shared_folder: drive.as_ref().map(|d| periscope_core::SharedFolder { name: "Periscope".to_owned(), path: d.path.display().to_string() }),
         microphone: false,
         hardware_decode: false,
-        gateway: None,
+        gateway: opts
+            .get("gateway")
+            .and_then(Value::as_str)
+            .filter(|g| !g.trim().is_empty() && rdp)
+            .map(|g| periscope_core::Gateway {
+                endpoint: g.trim().to_owned(),
+                username: opts.get("gateway_user").and_then(Value::as_str).filter(|u| !u.is_empty()).map_or_else(|| start.username.clone(), str::to_owned),
+                password: start.gateway_password.clone(),
+            }),
         effects: Effects { wallpaper: flag("wallpaper"), animations: flag("animations"), visual_styles: flag("visual_styles"), font_smoothing: flag("font_smoothing") },
         monitors: Vec::new(),
     };
@@ -456,6 +469,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         let (out, seen, app, saved_label) = (out_tx.clone(), seen.clone(), app.clone(), saved.label.clone());
         let (user_id, user_name, ip) = (user.id, user.name.clone(), ip.clone());
         let host_id = id;
+        let owns = saved.owner == user.id;
+        let trusted_by_user = start.trust.clone();
         let first_error = first_error.clone();
         let sent_ready = Arc::new(AtomicBool::new(false));
         move |u: Update| {
@@ -465,8 +480,11 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
             match u {
                 Update::Ready(w, h) => {
                     if !sent_ready.swap(true, Ordering::Relaxed) {
-                        // Trusted now: remembered.
-                        if let Some(fp) = seen.lock().unwrap().clone() {
+                        // Trusted now: remembered, by whoever owns the host. The
+                        // certificate that was asked about and then trusted matches
+                        // its pin, so it isn't seen again by the check: the one the
+                        // person trusted is what is kept.
+                        if let Some(fp) = seen.lock().unwrap().clone().or(trusted_by_user.clone()).filter(|_| owns) {
                             let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, host_id]);
                         }
                         activity::record(
@@ -743,6 +761,9 @@ mod options_tests {
         assert!(!valid_options(&json!({ "quality": "ultra" })));
         assert!(!valid_options(&json!({ "scale": 99 })));
         assert!(!valid_options(&json!({ "size": "100x100" })));
+        assert!(valid_options(&json!({ "gateway": "gw.example.com:443", "gateway_user": "jay", "sound": false, "drive": false, "view_only": true })));
+        assert!(!valid_options(&json!({ "gateway": 5 })));
+        assert!(!valid_options(&json!({ "sound": "yes" })));
         assert!(!valid_options(&json!({ "surprise": 1 })));
     }
 }

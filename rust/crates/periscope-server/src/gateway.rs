@@ -203,7 +203,8 @@ pub struct Host {
 /// What a desktop host's options may hold: quality (auto, best, balanced or
 /// bandwidth), scale (100 to 500 percent), layout (a Windows keyboard layout
 /// id), size ("1920x1080", or empty to follow the window) and the desktop
-/// effects (wallpaper, animations, visual_styles, font_smoothing: on or off).
+/// effects (wallpaper, animations, visual_styles, font_smoothing: on or off),
+/// and how it connects (gateway, gateway_user, sound, drive, view_only).
 pub(crate) fn valid_options(v: &Value) -> bool {
     let Some(o) = v.as_object() else { return v.is_null() };
     o.iter().all(|(k, val)| match k.as_str() {
@@ -217,6 +218,11 @@ pub(crate) fn valid_options(v: &Value) -> bool {
                 })
         }),
         "wallpaper" | "animations" | "visual_styles" | "font_smoothing" => val.is_boolean() || val.is_null(),
+        // How it connects: through a Remote Desktop Gateway (host and port, and
+        // its user name; the password is typed each time), with sound, with a
+        // session folder, and whether it starts view only.
+        "gateway" | "gateway_user" => val.as_str().is_some_and(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)),
+        "sound" | "drive" | "view_only" => val.is_boolean(),
         _ => false,
     })
 }
