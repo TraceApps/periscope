@@ -75,12 +75,42 @@ class SftpBrowser implements RemoteFiles {
   @override
   Future<String> home() => _sftp.absolute('.');
 
-  static String join(String dir, String name) =>
-      dir.endsWith('/') ? '$dir$name' : '$dir/$name';
+  /// A path that is a Windows computer's: a drive (`C:\Users`) or a network
+  /// share (`\\\\host\\share`), the only ones where `\` separates folders.
+  static final RegExp _windows = RegExp(r'^([A-Za-z]:|\\\\)');
+
+  static bool isWindowsPath(String path) => _windows.hasMatch(path);
+
+  static String join(String dir, String name) {
+    if (isWindowsPath(dir)) {
+      return dir.endsWith('\\') || dir.endsWith('/')
+          ? '$dir$name'
+          : '$dir\\$name';
+    }
+    return dir.endsWith('/') ? '$dir$name' : '$dir/$name';
+  }
+
+  /// Whether there is nothing above [path]: `/`, a drive's top (`C:\`), or a
+  /// network share's (`\\host\share`).
+  static bool isRoot(String path) =>
+      path.isEmpty ||
+      path == '/' ||
+      RegExp(r'^[A-Za-z]:[\\/]?$').hasMatch(path) ||
+      RegExp(r'^\\\\[^\\/]+([\\/][^\\/]+)?[\\/]?$').hasMatch(path);
 
   /// The directory above [path], or [path] itself at the root.
   static String parent(String path) {
-    if (path == '/' || path.isEmpty) return '/';
+    if (path.isEmpty) return '/';
+    if (isRoot(path)) return path;
+    if (isWindowsPath(path)) {
+      final t = path.replaceFirst(RegExp(r'[\\/]+$'), '');
+      final i = t.lastIndexOf(RegExp(r'[\\/]'));
+      if (i < 0) return path;
+      final up = t.substring(0, i);
+      // A drive's folder goes up to the drive's top, which keeps its slash.
+      if (RegExp(r'^[A-Za-z]:$').hasMatch(up)) return '$up\\';
+      return up.isEmpty || up == '\\' ? path : up;
+    }
     final trimmed = path.endsWith('/')
         ? path.substring(0, path.length - 1)
         : path;

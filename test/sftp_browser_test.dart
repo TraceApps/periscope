@@ -23,6 +23,47 @@ void main() {
       expect(SftpBrowser.join('/', 'b'), '/b');
     });
 
+    test('a Windows computer\'s paths go up to a drive and stop there', () {
+      expect(
+        SftpBrowser.join(r'C:\Users\jay', 'Documents'),
+        r'C:\Users\jay\Documents',
+      );
+      expect(SftpBrowser.join(r'C:\', 'Users'), r'C:\Users');
+      expect(SftpBrowser.parent(r'C:\Users\jay\Documents'), r'C:\Users\jay');
+      expect(SftpBrowser.parent(r'C:\Users\jay/Documents'), r'C:\Users\jay');
+      expect(SftpBrowser.parent(r'C:\Users'), r'C:\');
+      expect(SftpBrowser.parent(r'C:\'), r'C:\');
+      expect(SftpBrowser.isRoot(r'C:\'), isTrue);
+      expect(SftpBrowser.isRoot('C:'), isTrue);
+      expect(SftpBrowser.isRoot(r'C:\Users'), isFalse);
+      // A share's top is a root too, so back can always leave.
+      expect(SftpBrowser.parent(r'\\nas\media\films'), r'\\nas\media');
+      expect(SftpBrowser.parent(r'\\nas\media'), r'\\nas\media');
+      expect(SftpBrowser.isRoot(r'\\nas\media'), isTrue);
+      expect(SftpBrowser.isRoot(r'\\nas'), isTrue);
+      expect(SftpBrowser.isRoot(r'\\nas\media\films'), isFalse);
+      // Unix paths are as they were, whatever is in a name.
+      expect(SftpBrowser.isRoot('/'), isTrue);
+      expect(SftpBrowser.isRoot('/home'), isFalse);
+      expect(SftpBrowser.parent(r'/home/a\b'), '/home');
+      expect(SftpBrowser.join('/home/a', 'b'), '/home/a/b');
+    });
+
+    test('going up from any path ends at a root, never forever', () {
+      for (final start in <String>[
+        r'C:\Users\jay\Documents\Deep',
+        r'C:\Users/jay',
+        '/a/b/c/d',
+        r'\\nas\media\a\b',
+      ]) {
+        var path = start;
+        for (var i = 0; i < 20 && !SftpBrowser.isRoot(path); i++) {
+          path = SftpBrowser.parent(path);
+        }
+        expect(SftpBrowser.isRoot(path), isTrue, reason: start);
+      }
+    });
+
     test('parent', () {
       expect(SftpBrowser.parent('/home/a/b'), '/home/a');
       expect(SftpBrowser.parent('/home/a/'), '/home');

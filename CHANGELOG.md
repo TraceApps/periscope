@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- **Back no longer gets stuck in a Windows computer's files (app):** the files screen only knew `/` as the top, so on a Windows computer (`C:\Users\…`) back tried to go up from a path it didn't understand and never left. Windows drives and network shares are understood now, and with a folder that wouldn't open showing, back leaves.
 - **A viewer that can't connect leaves a trail in the agent's log:** what addresses it offered (and whether a browser hid its network address), how far the connection got (a path found, encrypted, lost) and how many packets from it ever reached the computer, so a firewall or router blocking the connection is told from anything else.
 - **The app says "no way to reach it was found" when a connection never came up,** with how much got through, instead of "the agent went away" (which means a connection that worked and then stopped).
 - **A connection that never gets in now says so:** the browser viewer waited on "Still working…" for good when the computer didn't answer. After 30 seconds it shows "Couldn't Connect" with the likely reasons (asleep or offline, a firewall, a network blocking direct connections) and a Try Again button.
