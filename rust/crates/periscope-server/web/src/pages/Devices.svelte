@@ -18,7 +18,8 @@
   import Segmented from '../lib/Segmented.svelte';
   import BulkDialog from '../lib/BulkDialog.svelte';
   import Hosts from './Hosts.svelte';
-  import { has, matches, parse, toggle } from '../lib/filter.js';
+  import { has, matches, parse, tagToken, toggle } from '../lib/filter.js';
+  import { notForShortcuts } from '../lib/shortcuts.js';
 
   let { user, onOpen, onOpenHost, gateway = false } = $props();
   let devices = $state(null);
@@ -26,6 +27,20 @@
   let adding = $state(false);
   let helping = $state(false);
   let query = $state('');
+  let searchBox = $state();
+  // The tags on your saved hosts (from Hosts below), beside the computers' own.
+  let hostTags = $state([]);
+  // / goes to the search, as the app's Ctrl+K.
+  $effect(() => {
+    const key = (e) => {
+      if (e.key !== '/' || notForShortcuts(e) || !searchBox) return;
+      e.preventDefault();
+      searchBox.focus();
+      searchBox.select();
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
   // The computer being shared, or removed, while that's open.
   let sharing = $state(null);
   let removing = $state(null);
@@ -110,6 +125,8 @@
   );
   // Every tag in use, for the chips above the list, and every group, for Move.
   const allTags = $derived([...new Set((devices ?? []).flatMap((d) => d.tags ?? []))].sort());
+  // The chips: every tag on a computer or a saved host, one chip each.
+  const chipTags = $derived([...new Set([...allTags, ...(gateway ? hostTags : [])])].sort((a, b) => a.localeCompare(b)));
   const allGroups = $derived([...new Set((devices ?? []).map((d) => d.group))].sort((a, b) => a.localeCompare(b)));
   // What can be ticked: the ones this person manages.
   const tickable = $derived(shown.filter((d) => d.manage));
@@ -147,7 +164,33 @@
 
 {#if !devices}
   {#if error}<LoadError {error} onRetry={load} />{:else}<Spinner />{/if}
-{:else if devices.length === 0}
+{:else}
+  {#if devices.length || gateway}
+    <div class="tools">
+      <label class="search">
+        <span class="visually-hidden">Search computers{gateway ? ' and hosts' : ''}</span>
+        <Icon name="search" size={18} />
+        <input type="search" placeholder={gateway ? 'Search computers and hosts' : 'Search computers'} bind:this={searchBox} aria-keyshortcuts="/"
+          title="Words match name, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around. Press / to search."
+          bind:value={query}>
+      </label>
+      {#if devices.length}
+        <Segmented label="Show" value={show} onchange={(v) => (show = v)}
+          options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'offline', label: 'Offline' }]} />
+      {/if}
+    </div>
+
+    {#if chipTags.length}
+      <div class="chips" role="group" aria-label="Tags">
+        {#each chipTags as t (t)}
+          <button type="button" class="chip" class:on={has(query, tagToken(t))} aria-pressed={has(query, tagToken(t))}
+            onclick={() => (query = toggle(query, tagToken(t)))}>{t}</button>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  {#if devices.length === 0}
   <Empty title="No Computers Yet">
     Add a computer and it shows up here: its system, whether it's on, who's using it, and a Connect button that
     works from anywhere.
@@ -155,28 +198,7 @@
       <button class="button primary" type="button" onclick={() => (adding = true)}><Icon name="plus" size={18} />Add Your First Computer</button>
     {/snippet}
   </Empty>
-{:else}
-  <div class="tools">
-    <label class="search">
-      <span class="visually-hidden">Search computers</span>
-      <Icon name="search" size={18} />
-      <input type="search" placeholder="Search computers and hosts"
-        title="Words match name, system, person, group and tags. Narrow with tag:, group:, os:, owner:, status: (online, offline, in-use, shared, mine) or agent: (old, current). Put - before one to turn it around."
-        bind:value={query}>
-    </label>
-    <Segmented label="Show" value={show} onchange={(v) => (show = v)}
-      options={[{ value: 'all', label: 'All' }, { value: 'online', label: 'Online' }, { value: 'in-use', label: 'In Use' }, { value: 'offline', label: 'Offline' }]} />
-  </div>
-
-  {#if allTags.length}
-    <div class="chips" role="group" aria-label="Tags">
-      {#each allTags as t (t)}
-        <button type="button" class="chip" class:on={has(query, `tag:${t}`)} aria-pressed={has(query, `tag:${t}`)}
-          onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>
-      {/each}
-    </div>
-  {/if}
-
+  {:else}
   <div class="table" role="table" aria-label="Computers">
     <div class="row header" role="row">
       <span role="columnheader" class="pick">
@@ -210,8 +232,8 @@
               {#if d.temporary}<span class="tag-pill accent">Help Session</span> for {d.owner}{:else if !d.mine}Shared with you by {d.owner}{:else if d.shared_with}{d.owner} · shared with {d.shared_with}{:else}{d.owner}{/if}
             </span>
             {#if d.tags?.length}
-              <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="tag-pill" class:accent={has(query, `tag:${t}`)}
-                aria-pressed={has(query, `tag:${t}`)} title="Show Only {t}" onclick={() => (query = toggle(query, `tag:${t}`))}>{t}</button>{/each}</span>
+              <span class="row-tags">{#each d.tags as t (t)}<button type="button" class="tag-pill" class:accent={has(query, tagToken(t))}
+                aria-pressed={has(query, tagToken(t))} title="Show Only {t}" onclick={() => (query = toggle(query, tagToken(t)))}>{t}</button>{/each}</span>
             {/if}
             {#if d.agent === 'behind'}
               <!-- Its agent is older than the server's: an admin updates it here
@@ -278,6 +300,7 @@
       <div class="none"><Empty compact icon="search" title="No Computers Match">Try other words, or show them all.</Empty></div>
     {/each}
   </div>
+  {/if}
 {/if}
 
 {#if chosen.length}
@@ -296,7 +319,7 @@
 {/if}
 
 {#if gateway}
-  <Hosts {user} onOpen={onOpenHost} {query} />
+  <Hosts {user} onOpen={onOpenHost} bind:query onTags={(t) => (hostTags = t)} />
 {/if}
 
 {#if bulk}

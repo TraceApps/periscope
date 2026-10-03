@@ -142,6 +142,8 @@ export function describe(e) {
       return { icon: 'desktop', text: `${who} opened the remote desktop ${d.host}` };
     case 'terminal_opened':
       return { icon: 'terminal', text: `${who} opened a terminal to ${d.host} (${d.as}@${d.address})` };
+    case 'files_opened':
+      return { icon: 'folder', text: `${who} opened the files on ${d.host} (${d.as}@${d.address})` };
     case 'web_terminal_on':
       return { icon: 'terminal', text: `${who} turned on the web terminal` };
     case 'web_terminal_off':

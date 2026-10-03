@@ -16,6 +16,9 @@
   import Settings from './Settings.svelte';
   import Terminal from './Terminal.svelte';
   import Screen from './Screen.svelte';
+  import HostFiles from './HostFiles.svelte';
+  import ShortcutsDialog from '../lib/ShortcutsDialog.svelte';
+  import { notForShortcuts } from '../lib/shortcuts.js';
   import { server } from '../lib/server.svelte.js';
   import { syncPrefs } from '../lib/appearance.svelte.js';
   import Soon from './Soon.svelte';
@@ -58,11 +61,17 @@
     wide = !wide;
     try { localStorage.setItem('periscope-sidebar', wide ? 'wide' : 'slim'); } catch {}
   }
+  // The shortcuts list (?), not over a terminal or a desktop, whose keys are
+  // the machine's.
+  let showingKeys = $state(false);
   $effect(() => {
     const key = (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         toggle();
+      } else if (e.key === '?' && !terminalId && !screenId && !notForShortcuts(e)) {
+        e.preventDefault();
+        showingKeys = true;
       }
     };
     addEventListener('keydown', key);
@@ -74,8 +83,9 @@
   const deviceId = $derived(Number(/^\/devices\/(\d+)$/.exec(path)?.[1]) || null);
   const terminalId = $derived(Number(/^\/hosts\/(\d+)\/terminal$/.exec(path)?.[1]) || null);
   const screenId = $derived(Number(/^\/hosts\/(\d+)\/screen$/.exec(path)?.[1]) || null);
+  const filesId = $derived(Number(/^\/hosts\/(\d+)\/files$/.exec(path)?.[1]) || null);
   const current = $derived(
-    path === '/account' ? account : (shown.find((p) => p.path === (deviceId || terminalId || screenId ? '/devices' : path)) ?? shown[0]),
+    path === '/account' ? account : (shown.find((p) => p.path === (deviceId || terminalId || screenId || filesId ? '/devices' : path)) ?? shown[0]),
   );
 
   function go(e, to) {
@@ -147,9 +157,13 @@
       <Terminal id={terminalId} onBack={() => go(null, '/devices')} />
     {:else if current.path === '/devices' && screenId}
       <Screen id={screenId} onBack={() => go(null, '/devices')} />
+    {:else if current.path === '/devices' && filesId}
+      {#key filesId}
+        <HostFiles id={filesId} onBack={() => go(null, '/devices')} onTerminal={(h) => go(null, `/hosts/${h.id}/terminal`)} />
+      {/key}
     {:else if current.path === '/devices'}
       <Devices {user} {gateway} onOpen={(id) => go(null, `/devices/${id}`)}
-        onOpenHost={(h) => go(null, `/hosts/${h.id}/${h.protocol === 'ssh' ? 'terminal' : 'screen'}`)} />
+        onOpenHost={(h, view) => go(null, `/hosts/${h.id}/${view ?? (h.protocol === 'ssh' ? 'terminal' : 'screen')}`)} />
     {:else if current.path === '/sessions'}
       <Sessions {user} />
     {:else if current.path === '/people'}
@@ -167,6 +181,8 @@
     {/if}
   </main>
 </div>
+
+{#if showingKeys}<ShortcutsDialog onClose={() => (showingKeys = false)} />{/if}
 
 <style>
   .shell { display: flex; min-height: 100%; }

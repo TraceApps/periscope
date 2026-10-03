@@ -45,6 +45,9 @@ pub struct Live {
     /// the session is open, as the app does for its own power menu).
     password: Option<String>,
     sftp: tokio::sync::Mutex<Option<Arc<SftpSession>>>,
+    /// When the page last asked something of it (a files-only session ends
+    /// after a while with nothing asked).
+    used: Mutex<std::time::Instant>,
 }
 
 /// The open sessions, by token.
@@ -52,7 +55,12 @@ pub type Open = Mutex<HashMap<String, Arc<Live>>>;
 
 impl Live {
     pub(crate) fn new(user: i64, label: String, handle: Arc<Handle<Client>>, os: Option<String>, password: Option<String>) -> Self {
-        Self { user, label, handle, os, password, sftp: tokio::sync::Mutex::new(None) }
+        Self { user, label, handle, os, password, sftp: tokio::sync::Mutex::new(None), used: Mutex::new(std::time::Instant::now()) }
+    }
+
+    /// How long since the page last asked something of it.
+    pub(crate) fn idle(&self) -> Duration {
+        self.used.lock().unwrap().elapsed()
     }
 }
 
@@ -72,6 +80,7 @@ fn live(app: &App, user: &User, token: &str) -> ApiResult<Arc<Live>> {
         .get(token)
         .filter(|l| l.user == user.id)
         .cloned()
+        .inspect(|l| *l.used.lock().unwrap() = std::time::Instant::now())
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That session has ended."))
 }
 

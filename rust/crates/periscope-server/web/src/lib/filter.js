@@ -5,7 +5,8 @@
 //   group:"Home Lab"    in that group
 //   os:windows          running that system
 //   owner:jay           its owner
-//   status:offline      online, offline, in-use, shared, mine, help
+//   status:offline      online, offline, in-use, shared, mine, help (a saved
+//                       host: online, offline, asleep, shared, mine)
 //   agent:old           old, current, or part of its version number
 //
 // A leading - turns a term around: -tag:office is the ones not tagged it.
@@ -86,14 +87,65 @@ export function matches(d, parsed, system) {
   return true;
 }
 
+/** Whether saved host [h] fits a term. [status] is its dot: online, asleep,
+ *  offline or unknown. Terms only a computer has (agent:, in-use) leave it out. */
+function hostFits(h, { key, values }, status) {
+  const any = (test) => values.some(test);
+  const o = h.options ?? {};
+  switch (key) {
+    case 'tag':
+      return any((v) => (o.tags ?? []).some((t) => t.toLowerCase() === v));
+    case 'group':
+      return any((v) => (h.group ?? '').toLowerCase().includes(v));
+    case 'os':
+      return any((v) => `${o.os?.id ?? ''} ${o.os?.name ?? ''}`.toLowerCase().includes(v));
+    case 'owner':
+      return any((v) => (h.owner ?? '').toLowerCase().includes(v));
+    case 'status':
+      return any((v) => {
+        if (v === 'online') return status === 'online';
+        if (v === 'offline') return status !== 'online';
+        if (v === 'asleep') return status === 'asleep';
+        if (v === 'shared') return !h.mine;
+        if (v === 'mine') return h.mine;
+        return false;
+      });
+    default:
+      return false;
+  }
+}
+
+/** Whether saved host [h] matches the parsed search: words match its name,
+ *  address, username, group, protocol, tags and notes. */
+export function matchesHost(h, parsed, status) {
+  for (const t of parsed.terms) {
+    if (hostFits(h, t, status) === t.not) return false;
+  }
+  if (parsed.words.length) {
+    const o = h.options ?? {};
+    const text = [h.label, h.address, h.username, h.group, h.protocol, h.owner, o.os?.name, ...(o.tags ?? []), o.notes].filter(Boolean).join(' ').toLowerCase();
+    for (const w of parsed.words) {
+      const not = w.startsWith('-') && w.length > 1;
+      if (text.includes(not ? w.slice(1) : w) === not) return false;
+    }
+  }
+  return true;
+}
+
+/** The search term for tag [t] (quoted when it has a space in it). */
+export const tagToken = (t) => (/[\s"]/.test(t) ? `tag:"${t.replace(/"/g, '')}"` : `tag:${t}`);
+
+/** The search text in its parts, a quoted value kept whole. */
+const parts = (query) => query.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [];
+
 /** [query] with [token] put in, or taken out if it's there (a tag chip's click). */
 export function toggle(query, token) {
-  const parts = query.split(/\s+/).filter(Boolean);
-  const at = parts.findIndex((p) => p.toLowerCase() === token.toLowerCase());
-  if (at >= 0) parts.splice(at, 1);
-  else parts.push(token);
-  return parts.join(' ');
+  const list = parts(query);
+  const at = list.findIndex((p) => p.toLowerCase() === token.toLowerCase());
+  if (at >= 0) list.splice(at, 1);
+  else list.push(token);
+  return list.join(' ');
 }
 
 /** Whether [token] is in [query]. */
-export const has = (query, token) => query.toLowerCase().split(/\s+/).includes(token.toLowerCase());
+export const has = (query, token) => parts(query.toLowerCase()).includes(token.toLowerCase());

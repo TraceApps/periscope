@@ -18,11 +18,8 @@
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
   import { chose, syncPrefs } from '../lib/appearance.svelte.js';
-  import { readKeyFile } from '../lib/keyfile.js';
-
-  // Whether a sign-in prompt asks for a one-time code rather than a password
-  // (the app's isCodePrompt): shown as typed, with the browser's code autofill.
-  const isCodePrompt = (p) => /code|otp|token|verification|one-time|2fa|passcode|pin\b/i.test(p);
+  import SshSignIn from '../lib/SshSignIn.svelte';
+  import SshPrompts from '../lib/SshPrompts.svelte';
 
   // The look is a per-browser choice, like the app's per-device terminal settings.
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
@@ -53,7 +50,6 @@
   // code, say), and the answers typed.
   let prompts = $state(null);
   let answers = $state([]);
-  let keyFile = $state();
   // Waking the host after it didn't answer, as the app's Wake and Connect.
   let waking = $state(false);
   let ask = $state(null);
@@ -170,7 +166,6 @@
           prompts = m;
           answers = m.prompts.map(() => '');
           stage = 'prompts';
-          queueMicrotask(() => document.getElementById(`t-q-${id}-0`)?.focus());
         } else if (m.type === 'hostkey') {
           ask = m;
           reconnecting = false;
@@ -230,8 +225,7 @@
     } else stage = 'form';
   }
 
-  function answer(e) {
-    e.preventDefault();
+  function answer() {
     if (socket?.readyState !== 1) return;
     socket.send(JSON.stringify({ type: 'answers', answers }));
     prompts = null;
@@ -247,17 +241,6 @@
     const s = socket;
     socket = null;
     try { s?.close(); } catch {}
-  }
-
-  async function chooseKey(e) {
-    const file = e.currentTarget.files?.[0];
-    e.currentTarget.value = '';
-    try {
-      const text = await readKeyFile(file);
-      if (text) key = text;
-    } catch (err) {
-      toast(err.message, { error: true });
-    }
   }
 
   // Ctrl+Shift+F finds, as in the app and desktop terminals (Ctrl+F is the shell's).
@@ -418,58 +401,16 @@
   <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.port !== 22 ? `:${host.port}` : ''}</p>
 {/if}
 {#if stage === 'form' && host}
-  <form class="card" onsubmit={(e) => { e.preventDefault(); connect(null); }}>
-    {#if ask}
-      <div class="warn" role="alert">
-        <b>{ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
-        <span>{ask.changed ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
-        <code>{ask.fingerprint}</code>
-        <div class="row">
-          <button class="button" type="button" onclick={() => (ask = null)}>Don't Trust</button>
-          <button class="button primary" type="button" onclick={() => connect(ask.fingerprint)}>Trust and Connect</button>
-        </div>
-      </div>
-    {/if}
-    <div class="field"><label for="t-user">Username</label><input id="t-user" bind:value={username} autocapitalize="off" autocomplete="username" required></div>
-    <div class="seg" role="group" aria-label="Sign in with">
-      <button type="button" class:on={method === 'password'} aria-pressed={method === 'password'} onclick={() => (method = 'password')}>Password</button>
-      <button type="button" class:on={method === 'key'} aria-pressed={method === 'key'} onclick={() => (method = 'key')}>Private Key</button>
-    </div>
-    {#if method === 'password'}
-      <div class="field"><label for="t-pass">Password</label><PasswordInput id="t-pass" bind:value={password} autocomplete="current-password" /></div>
-    {:else}
-      <div class="field">
-        <label for="t-key">Private Key</label>
-        <textarea id="t-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea>
-        <input class="hidden-file" type="file" bind:this={keyFile} onchange={chooseKey} tabindex="-1" aria-hidden="true">
-        <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="upload-file" size={18} />Choose Key File</button>
-      </div>
-      <div class="field"><label for="t-phrase">Passphrase (If It Has One)</label><PasswordInput id="t-phrase" bind:value={passphrase} autocomplete="off" /></div>
-    {/if}
-    <span class="muted small">Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.</span>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
-  </form>
+  <SshSignIn bind:username bind:method bind:password bind:key bind:passphrase {ask} {error} idPrefix="t-{id}"
+    note="Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave."
+    onSubmit={() => connect(null)} onTrust={(fp) => connect(fp)} onDistrust={() => (ask = null)}>
+    {#snippet extra()}
+      {#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}
+    {/snippet}
+  </SshSignIn>
 {:else if stage === 'prompts' && prompts}
   <!-- The host's own questions (keyboard-interactive), as the app's sign-in dialog. -->
-  <form class="card" onsubmit={answer}>
-    <b>{prompts.name?.trim() || `Sign In to ${host?.label ?? 'the Host'}`}</b>
-    {#if prompts.instructions?.trim()}<p class="muted instructions">{prompts.instructions.trim()}</p>{/if}
-    {#each prompts.prompts as p, i (i)}
-      {@const code = isCodePrompt(p.prompt)}
-      {@const label = p.prompt.trim().replace(/:\s*$/, '') || 'Answer'}
-      <div class="field">
-        <label for={`t-q-${id}-${i}`}>{label}</label>
-        {#if p.echo || code}
-          <input id={`t-q-${id}-${i}`} bind:value={answers[i]} autocapitalize="off" spellcheck="false"
-            autocomplete={code ? 'one-time-code' : 'off'} inputmode={code ? 'numeric' : undefined}>
-        {:else}
-          <PasswordInput id={`t-q-${id}-${i}`} bind:value={answers[i]} autocomplete="current-password" />
-        {/if}
-      </div>
-    {/each}
-    <div class="row"><button class="button text" type="button" onclick={cancelPrompts}>Cancel</button><button class="button primary">Continue</button></div>
-  </form>
+  <SshPrompts {prompts} bind:answers title={`Sign In to ${host?.label ?? 'the Host'}`} idPrefix="t-q-{id}" onAnswer={answer} onCancel={cancelPrompts} />
 {:else if stage === 'connecting'}
   <Spinner label="Connecting…" />
 {:else if stage === 'ended'}
@@ -553,14 +494,7 @@
 {/if}
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-  .field textarea { font-family: var(--mono); font-size: 12.5px; }
-  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
-  .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
-  .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
-  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .where { margin: 0 0 12px; font-size: 14px; }
   .files { min-width: 0; }
@@ -586,8 +520,5 @@
   .key.on { background: var(--accent-muted); border-color: var(--accent); color: var(--accent); }
   .key.locked { background: var(--accent); color: var(--on-accent); }
   .small { font-size: 13px; }
-  .key-file { align-self: flex-start; }
-  .hidden-file { display: none; }
-  .instructions { margin: 0; font-size: 14px; white-space: pre-line; }
   .reconnecting { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); font-size: 14px; }
 </style>

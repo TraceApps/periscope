@@ -148,5 +148,11 @@
     <path d="M10 2.5h4M12 8v3M7.2 7.4A8 8 0 0 0 18.6 18.6M9.4 5.4A8 8 0 0 1 20 14M3 3l18 18" />
   {:else if name === 'clipboard'}
     <rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 4.5V3.5h6v1M8.5 11h7M8.5 15h5" />
+  {:else if name === 'sort'}
+    <path d="M4 7h16M7 12h10M10 17h4" />
+  {:else if name === 'chevron-down'}
+    <path d="M6 9l6 6 6-6" />
+  {:else if name === 'more-horiz'}
+    <circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" />
   {/if}
 </svg>

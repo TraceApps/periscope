@@ -6415,6 +6415,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evFilesOpened(String who, String host, String as, String address) {
+    return '$who opened the files on $host ($as@$address)';
+  }
+
+  @override
   String evWebTerminalOn(String who) {
     return '$who turned on the web terminal';
   }

@@ -175,6 +175,11 @@ EventLine describeEvent(
         Icons.terminal_rounded,
         l.evTerminalOpened(who, s('host'), s('as'), s('address')),
       );
+    case 'files_opened':
+      return EventLine(
+        Icons.folder_outlined,
+        l.evFilesOpened(who, s('host'), s('as'), s('address')),
+      );
     case 'web_terminal_on':
       return EventLine(Icons.terminal_rounded, l.evWebTerminalOn(who));
     case 'web_terminal_off':

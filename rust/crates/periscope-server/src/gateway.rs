@@ -111,7 +111,7 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
 fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -120,7 +120,7 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
         )?
         .query_map(params![user.id, only.unwrap_or(-1)], |r| {
             let id: i64 = r.get(0)?;
-            Ok((id, r.get::<_, i64>(7)?, json!({
+            Ok((id, r.get::<_, i64>(7)?, r.get::<_, Option<String>>(16)?, json!({
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
                 "port": r.get::<_, i64>(4)?, "username": r.get::<_, String>(5)?, "trusted": r.get::<_, bool>(6)?,
                 "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?, "auth": r.get::<_, String>(11)?,
@@ -132,8 +132,14 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut out = Vec::new();
-    for (id, owner, mut v) in hosts {
+    for (id, owner, key, mut v) in hosts {
         v["mine"] = json!(owner == user.id);
+        // The key or certificate trusted for it (not a secret), for its owner
+        // to check and forget in Edit; each person a host is shared with
+        // confirms their own.
+        if owner == user.id {
+            v["fingerprint"] = json!(key);
+        }
         if owner != user.id {
             // Their notes, tags, star and wake address are theirs.
             if let Some(o) = v["options"].as_object_mut() {
@@ -967,6 +973,109 @@ async fn run(
     Ok(())
 }
 
+/// A host's files with no terminal (the app's Browse Files): a WebSocket that
+/// signs in as the terminal's does (the same first message, host key and
+/// sign-in questions), then holds an SSH connection with no shell on it for
+/// the page's file browser (the terminal's /terminal/{token}/files calls).
+/// It ends when the page closes the socket, the connection drops, or nothing
+/// is asked of it for half an hour.
+pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, headers: HeaderMap, Path(id): Path<i64>, ws: WebSocketUpgrade) -> ApiResult<Response> {
+    require(&app)?;
+    same_origin(&headers)?;
+    let Some(row) = usable_host(&app, &user, id)? else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
+    };
+    if row.protocol != "ssh" {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Files open on an SSH host."));
+    }
+    let keeps = row.owner == user.id;
+    let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
+    let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
+    Ok(ws.on_upgrade(move |socket| async move {
+        if let Err(e) = run_files(app, user, ip, id, saved, socket).await {
+            eprintln!("web files: {e:#}");
+        }
+    }))
+}
+
+/// How long a files session lasts with nothing asked of it.
+const FILES_IDLE: Duration = Duration::from_secs(30 * 60);
+
+async fn run_files(
+    app: Arc<App>,
+    user: User,
+    ip: ClientIp,
+    id: i64,
+    (label, address, port, saved_user, known, keeps, os): (String, String, i64, String, Option<String>, bool, Option<String>),
+    mut socket: WebSocket,
+) -> anyhow::Result<()> {
+    let first = tokio::time::timeout(Duration::from_secs(60), socket.recv()).await;
+    let Ok(Some(Ok(Message::Text(text)))) = first else { return Ok(()) };
+    let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
+    let username = if start.username.trim().is_empty() { saved_user.clone() } else { start.username.trim().to_owned() };
+    if username.is_empty() {
+        say(&mut socket, json!({ "type": "error", "error": "Which user should it sign in as?" })).await;
+        return Ok(());
+    }
+    let creds = Credentials { username: username.clone(), password: start.password, key: start.key, passphrase: start.passphrase, trust: start.trust };
+    let (session, trusted_now) = match open_ssh(&address, port, known.clone(), &creds, &mut SocketAsker(&mut socket)).await {
+        Ok(opened) => opened,
+        Err(OpenError::HostKey { fingerprint, changed }) => {
+            say(&mut socket, json!({ "type": "hostkey", "fingerprint": fingerprint, "changed": changed })).await;
+            return Ok(());
+        }
+        Err(OpenError::Failed { message, fingerprint }) => {
+            let network = fingerprint.is_none();
+            if keeps && let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
+                let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, id]);
+            }
+            say(&mut socket, json!({ "type": "error", "error": message, "network": network })).await;
+            return Ok(());
+        }
+    };
+    drop(creds);
+    if keeps && known.as_deref() != Some(trusted_now.as_str()) {
+        let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![trusted_now, id]);
+    }
+    let session = Arc::new(session);
+    let token = crate::auth::token(16);
+    // No password kept: there's no power menu here, only files.
+    let live = Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os, None));
+    app.terminals.lock().unwrap().insert(token.clone(), live.clone());
+    let _forget = crate::terminal_tools::Forget(app.clone(), token.clone());
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "files_opened", None, json!({ "host": label, "address": format!("{address}:{port}"), "as": username }), &ip);
+    touch_host(&app, id);
+    say(&mut socket, json!({ "type": "ready", "session": token })).await;
+    // A ping now and then keeps a proxy in between from closing a quiet
+    // socket, and is when the connection and the idle time are checked.
+    let mut tick = tokio::time::interval(Duration::from_secs(25));
+    tick.tick().await;
+    let why = loop {
+        tokio::select! {
+            incoming = socket.recv() => match incoming {
+                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break None,
+                _ => {}
+            },
+            _ = tick.tick() => {
+                if session.is_closed() {
+                    break Some("The connection was lost.");
+                }
+                if live.idle() > FILES_IDLE {
+                    break Some("Closed after half an hour with nothing asked of it.");
+                }
+                if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
+                    break None;
+                }
+            }
+        }
+    };
+    if let Some(why) = why {
+        say(&mut socket, json!({ "type": "closed", "error": why })).await;
+    }
+    let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
+    Ok(())
+}
+
 /// Notes that saved host [id] was just opened, for the lists' Recent order
 /// (the web's and the app's). Not an edit: its `updated` stays.
 pub fn touch_host(app: &App, id: i64) {
@@ -1271,6 +1380,79 @@ pub async fn share_folder(State(app): State<Arc<App>>, user: User, Json(s): Json
     Ok(Json(json!({ "ok": true })))
 }
 
+#[derive(Deserialize)]
+pub struct FolderRename {
+    from: String,
+    #[serde(default)]
+    to: String,
+}
+
+/// A group name as the host form takes one: up to 60 characters, none of them
+/// control characters ("" for none).
+fn valid_group(name: &str) -> bool {
+    name.chars().count() <= 60 && !name.chars().any(char::is_control)
+}
+
+/// Renames [user]'s group [from] to [to] on every host of theirs in it, and
+/// who it's shared with along with it; [to] "" takes the hosts out of any
+/// group. Into a group that's already there, the hosts join it under that
+/// group's sharing (never the other way round, which would open the hosts
+/// already in it to more people). Each host counts as edited, so the apps take
+/// the new name. How many hosts moved.
+fn rename_folder(db: &rusqlite::Connection, user: i64, from: &str, to: &str) -> rusqlite::Result<usize> {
+    let tx = db.unchecked_transaction()?;
+    let joins: bool = tx.query_row(
+        "SELECT EXISTS (SELECT 1 FROM saved_hosts WHERE user_id = ?1 AND grp = ?2) OR EXISTS (SELECT 1 FROM saved_folders WHERE user_id = ?1 AND name = ?2)",
+        params![user, to],
+        |r| r.get(0),
+    )?;
+    let n = tx.execute("UPDATE saved_hosts SET grp = ?3, updated = ?4 WHERE user_id = ?1 AND grp = ?2", params![user, from, to, now()])?;
+    // A new name: who it's shared with goes with it.
+    if !to.is_empty() && !joins {
+        tx.execute("UPDATE saved_folders SET name = ?3 WHERE user_id = ?1 AND name = ?2", params![user, from, to])?;
+        tx.execute("UPDATE saved_folder_shares SET name = ?3 WHERE user_id = ?1 AND name = ?2", params![user, from, to])?;
+    }
+    tx.commit()?;
+    prune_folders(db, user)?;
+    Ok(n)
+}
+
+/// Renames one of this person's groups (or, to "", ungroups its hosts).
+pub async fn rename_group(State(app): State<Arc<App>>, user: User, Json(r): Json<FolderRename>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let (from, to) = (r.from.trim(), r.to.trim());
+    if from.is_empty() {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Which group?"));
+    }
+    if !valid_group(to) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "A group name up to 60 characters."));
+    }
+    if from == to {
+        return Ok(Json(json!({ "ok": true, "hosts": 0 })));
+    }
+    let n = rename_folder(&app.db.lock().unwrap(), user.id, from, to)?;
+    if n == 0 {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That group isn't there."));
+    }
+    Ok(Json(json!({ "ok": true, "hosts": n })))
+}
+
+/// Forgets the key (or certificate) trusted for [user]'s own host [id]. Whether
+/// it was theirs to forget.
+fn forget_key(db: &rusqlite::Connection, user: i64, id: i64) -> rusqlite::Result<bool> {
+    Ok(db.execute("UPDATE saved_hosts SET host_key = NULL WHERE id = ?1 AND user_id = ?2", params![id, user])? > 0)
+}
+
+/// Forgets a host's trusted key, so the next connection shows it and asks
+/// again (the fix when a machine was reinstalled). Only its owner can.
+pub async fn forget_host_key(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    if !forget_key(&app.db.lock().unwrap(), user.id, id)? {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1296,6 +1478,79 @@ mod tests {
         db.execute("UPDATE saved_hosts SET grp = 'Other'", []).unwrap();
         prune_folders(&db, 1).unwrap();
         assert_eq!(shares(&db), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn renaming_a_group_moves_its_hosts_and_its_sharing_and_only_the_owners() {
+        let dir = std::env::temp_dir().join(format!("periscope-rename-group-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob"), (3, "carol")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        let add = |owner: i64, label: &str, grp: &str| {
+            db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, updated) VALUES (?1, ?2, 'ssh', 'h', 22, '', ?3, 0, 0)", params![owner, label, grp]).unwrap();
+        };
+        add(1, "a1", "Lab");
+        add(1, "a2", "Lab");
+        add(1, "a3", "Home");
+        add(2, "b1", "Lab");
+        db.execute("INSERT INTO saved_folders (user_id, name, shared) VALUES (1, 'Lab', 0), (2, 'Lab', 1)", []).unwrap();
+        db.execute("INSERT INTO saved_folder_shares (user_id, name, with_user) VALUES (1, 'Lab', 2)", []).unwrap();
+        let group_of = |db: &rusqlite::Connection, label: &str| -> String { db.query_row("SELECT grp FROM saved_hosts WHERE label = ?1", params![label], |r| r.get(0)).unwrap() };
+        let folders = |db: &rusqlite::Connection, user: i64| -> Vec<String> {
+            db.prepare("SELECT name FROM saved_folders WHERE user_id = ?1 UNION ALL SELECT name || '>' || with_user FROM saved_folder_shares WHERE user_id = ?1 ORDER BY 1").unwrap().query_map(params![user], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+
+        // A new name: alice's two hosts move, and who it's shared with goes along.
+        assert_eq!(rename_folder(&db, 1, "Lab", "Lab 2").unwrap(), 2);
+        assert_eq!((group_of(&db, "a1"), group_of(&db, "a2"), group_of(&db, "a3")), ("Lab 2".into(), "Lab 2".into(), "Home".into()));
+        assert_eq!(folders(&db, 1), vec!["Lab 2", "Lab 2>2"]);
+        // Each counts as an edit, so the apps take the new name.
+        let updated: i64 = db.query_row("SELECT updated FROM saved_hosts WHERE label = 'a1'", [], |r| r.get(0)).unwrap();
+        assert!(updated >= now() - 5);
+        // Bob's group of the same name is his own: untouched.
+        assert_eq!(group_of(&db, "b1"), "Lab");
+        assert_eq!(folders(&db, 2), vec!["Lab"]);
+
+        // Into a group that's there: they join it, and its (lack of) sharing
+        // stays, so Home's host isn't opened to bob.
+        assert_eq!(rename_folder(&db, 1, "Lab 2", "Home").unwrap(), 2);
+        assert_eq!(group_of(&db, "a1"), "Home");
+        assert!(folders(&db, 1).is_empty());
+
+        // To nothing: ungrouped. Nothing in it: nothing moves.
+        assert_eq!(rename_folder(&db, 1, "Home", "").unwrap(), 3);
+        assert_eq!(group_of(&db, "a3"), "");
+        assert_eq!(rename_folder(&db, 3, "Lab", "Mine").unwrap(), 0);
+        assert_eq!(group_of(&db, "b1"), "Lab");
+        assert!(valid_group("") && valid_group(&"x".repeat(60)) && !valid_group(&"x".repeat(61)) && !valid_group("a\nb"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_its_owner_forgets_a_hosts_key() {
+        let dir = std::env::temp_dir().join(format!("periscope-forget-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, shared, host_key) VALUES (1, 'box', 'ssh', 'h', 22, '', '', 0, 1, 'SHA256:abc')", []).unwrap();
+        let id = db.last_insert_rowid();
+        let key = |db: &rusqlite::Connection| -> Option<String> { db.query_row("SELECT host_key FROM saved_hosts", [], |r| r.get(0)).unwrap() };
+        let alice = crate::auth::User { id: 1, name: "alice".into(), username: "alice".into(), role: "member".into(), two_step: false };
+        let bob = crate::auth::User { id: 2, name: "bob".into(), username: "bob".into(), role: "member".into(), two_step: false };
+        // Its owner sees the fingerprint; someone it's shared with doesn't.
+        assert_eq!(visible_hosts(&db, &alice, None).unwrap()[0]["fingerprint"], "SHA256:abc");
+        assert!(visible_hosts(&db, &bob, None).unwrap()[0].get("fingerprint").is_none());
+        // Shared with bob, but not his to forget.
+        assert!(!forget_key(&db, 2, id).unwrap());
+        assert_eq!(key(&db).as_deref(), Some("SHA256:abc"));
+        assert!(forget_key(&db, 1, id).unwrap());
+        assert_eq!(key(&db), None);
+        assert_eq!(visible_hosts(&db, &alice, None).unwrap()[0]["trusted"], false);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

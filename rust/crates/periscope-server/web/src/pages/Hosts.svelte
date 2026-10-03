@@ -14,8 +14,16 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
+  import MenuButton from '../lib/MenuButton.svelte';
+  import HostImport from '../lib/HostImport.svelte';
+  import { exportHosts } from '../lib/host-import.js';
+  import { has, matchesHost, parse, tagToken, toggle } from '../lib/filter.js';
+  import { notForShortcuts } from '../lib/shortcuts.js';
 
-  let { user, onOpen, query = '' } = $props();
+  // query: the Computers page's search, which tag pills here change too.
+  // onTags: the tags on this person's hosts, for the page's tag chips.
+  // onOpen(host, view): open it; view 'files' for an SSH host's files.
+  let { user, onOpen, query = $bindable(''), onTags = () => {} } = $props();
   let hosts = $state(null);
   let folders = $state([]);
   let sharingFolder = $state(null);
@@ -63,7 +71,7 @@
   // back into view, and every minute while it's open and in view (never in a
   // hidden tab). Not while a host is being edited, which would pull it away.
   $effect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible' && !editing && !sharingFolder) load(); };
+    const refresh = () => { if (document.visibilityState === 'visible' && !editing && !sharingFolder && !renamingGroup && !importing) load(); };
     const timer = setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
@@ -71,35 +79,65 @@
 
   const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', options: {}, mine: true, shared: false, shared_with: [] });
 
-  // The hosts by group: yours (named groups, then loose ones), then those
-  // others shared with you, each under who shared it.
-  // The Computers page's search box narrows these too: plain words match
-  // name, address, username, group and protocol (a word like tag: only applies to computers).
-  const words = $derived(query.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')));
-  const visible = $derived(
-    (hosts ?? []).filter((h) => {
-      const hay = `${h.label} ${h.address} ${h.username ?? ''} ${h.group ?? ''} ${h.protocol} ${(h.options?.tags ?? []).join(' ')} ${h.options?.notes ?? ''}`.toLowerCase();
-      return words.every((w) => hay.includes(w));
-    }),
-  );
-  // Favorite hosts stay at the top of their group, as in the app.
-  const starred = (list) => [...list].sort((a, b) => Number(b.options?.favorite === true) - Number(a.options?.favorite === true));
+  // The order within each group, as the app's Sort: Recently Used, Name,
+  // Online First or Order Added (favorites first whichever it is). This
+  // browser's choice, kept.
+  const SORTS = [['recent', 'Recently Used'], ['name', 'Name'], ['status', 'Online First'], ['added', 'Order Added']];
+  const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
+  const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+  let sort = $state(SORTS.some(([k]) => k === remembered('periscope-host-sort', '')) ? remembered('periscope-host-sort', '') : 'recent');
+  function setSort(v) {
+    sort = v;
+    remember('periscope-host-sort', v);
+  }
+  const rank = { online: 0, asleep: 1, unknown: 2, offline: 3 };
+  function sorted(list) {
+    const by = {
+      name: (a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
+      recent: (a, b) => (b.last_used ?? -1) - (a.last_used ?? -1),
+      status: (a, b) => rank[statusOf(a)] - rank[statusOf(b)],
+      added: () => 0,
+    }[sort];
+    return [...list].sort((a, b) => Number(b.options?.favorite === true) - Number(a.options?.favorite === true) || by(a, b) || a.id - b.id);
+  }
+
+  // Groups folded away, by section, as the app keeps them (this browser's).
+  let collapsed = $state(new Set((() => { try { return JSON.parse(remembered('periscope-host-groups-collapsed', '[]')); } catch { return []; } })()));
+  function setCollapsed(key, shut) {
+    const next = new Set(collapsed);
+    if (shut) next.add(key); else next.delete(key);
+    collapsed = next;
+    remember('periscope-host-groups-collapsed', JSON.stringify([...next]));
+  }
+
+  // The hosts by group: yours (named groups, then the rest), then those
+  // others shared with you, each under who shared it. The Computers page's
+  // search box narrows these too: words match name, address, username,
+  // group, protocol, tags and notes; tag:, group:, os:, owner: and status:
+  // narrow them as they do the computers.
+  const parsed = $derived(parse(query));
+  const searching = $derived(query.trim() !== '');
+  const visible = $derived((hosts ?? []).filter((h) => matchesHost(h, parsed, statusOf(h))));
   const sections = $derived.by(() => {
     const out = [];
-    const mine = starred(visible.filter((h) => h.mine));
+    const mine = sorted(visible.filter((h) => h.mine));
     for (const name of [...new Set(mine.map((h) => h.group).filter(Boolean))].sort((a, b) => a.localeCompare(b))) {
       out.push({ key: `m:${name}`, title: name, folder: name, hosts: mine.filter((h) => h.group === name) });
     }
     const loose = mine.filter((h) => !h.group);
-    if (loose.length) out.push({ key: 'm:', title: out.length ? 'No Group' : '', folder: null, hosts: loose });
+    if (loose.length) out.push({ key: 'm:', title: out.length ? 'Other Hosts' : '', folder: null, hosts: loose });
     const theirs = new Map();
-    for (const h of visible.filter((x) => !x.mine)) {
+    for (const h of sorted(visible.filter((x) => !x.mine))) {
       const k = `${h.owner}\u0000${h.group}`;
       if (!theirs.has(k)) theirs.set(k, { key: `t:${k}`, title: `${h.group || 'Shared'} (from ${h.owner})`, folder: null, hosts: [] });
       theirs.get(k).hosts.push(h);
     }
     return [...out, ...theirs.values()];
   });
+  // A search shows every match, folded group or not.
+  const shut = (sec) => !!sec.title && !searching && collapsed.has(sec.key);
+  // The tags on your hosts, for the page's chips.
+  $effect(() => { onTags([...new Set((hosts ?? []).filter((h) => h.mine).flatMap((h) => h.options?.tags ?? []))].sort((a, b) => a.localeCompare(b))); });
   const folderOf = (name) => folders.find((f) => f.name === name) ?? { name, shared: false, shared_with: [] };
 
   async function saveFolderShares(close) {
@@ -125,6 +163,7 @@
 
   async function edit(h) {
     error = '';
+    forgetting = false;
     editing = { ...h, options: { ...(h.options ?? {}) }, tagText: (h.options?.tags ?? []).join(', '), shared_with: [...(h.shared_with ?? [])] };
     try {
       people = (await api('GET', '/people/directory')).people;
@@ -166,25 +205,26 @@
   }
 
   // Opening a host that is asleep offers to wake it first, as the app does.
-  async function open(h) {
+  // [view]: 'files' for an SSH host's files rather than its terminal.
+  async function open(h, view) {
     if (h.mine && h.options?.mac && reach[h.id] !== true) {
       const up = await isUp(h);
       reach = { ...reach, [h.id]: up };
       if (!up) {
-        flow = { host: h, mode: 'connect' };
+        flow = { host: h, mode: 'connect', view };
         return;
       }
     }
-    onOpen(h);
+    onOpen(h, view);
   }
 
   function flowDone(result) {
-    const h = flow.host;
+    const { host: h, view } = flow;
     flow = null;
     if (result === 'sent') watch(h);
     else if (result === 'up' || result === 'anyway') {
       if (result === 'up') reach = { ...reach, [h.id]: true };
-      onOpen(h);
+      onOpen(h, view);
     }
   }
 
@@ -295,6 +335,88 @@
     }
     starring = null;
   }
+
+  // A copy of one of your hosts, as the app's Duplicate: the same machine and
+  // choices under "{name} Copy", not a favorite, not shared, never opened.
+  async function duplicate(h) {
+    const options = { ...(h.options ?? {}) };
+    delete options.favorite;
+    try {
+      const label = [...`${h.label} Copy`].slice(0, 60).join('');
+      const { id } = await api('POST', '/hosts', { label, protocol: h.protocol, address: h.address, port: h.port, username: h.username ?? '', group: h.group ?? '', auth: h.auth || 'auto', options });
+      await load();
+      const copy = hosts?.find((x) => x.id === id);
+      toast(`Duplicated as ${label}.`, copy ? { action: { label: 'Edit', run: () => edit(copy) } } : {});
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+  }
+
+  // Rename Group, and Ungroup Hosts (a rename to no group), as the app's.
+  let renamingGroup = $state(null);
+  async function renameGroup(from, to, close) {
+    busy = true;
+    error = '';
+    try {
+      await api('PUT', '/hosts-folders/rename', { from, to });
+      // A folded group stays folded under its new name.
+      if (collapsed.has(`m:${from}`)) { setCollapsed(`m:${from}`, false); if (to) setCollapsed(`m:${to}`, true); }
+      close?.();
+      toast(to ? `Renamed ${from} to ${to}.` : `The hosts in ${from} are ungrouped.`);
+      await load();
+    } catch (e) {
+      if (close) error = e.message;
+      else toast(e.message, { error: true });
+    }
+    busy = false;
+  }
+
+  // The key (or certificate) trusted for the host being edited, forgotten so
+  // the next connection shows it and asks again, as the app's Trusted Servers.
+  let forgetting = $state(false);
+  async function forgetKey() {
+    busy = true;
+    try {
+      await api('DELETE', `/hosts/${editing.id}/key`);
+      editing.trusted = false;
+      editing.fingerprint = null;
+      forgetting = false;
+      toast(`Forgot the key trusted for ${editing.label}. The next connection asks again.`);
+      await load();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    busy = false;
+  }
+  // A certificate's hex fingerprint in pairs, as the app shows it.
+  const fingerprintText = (fp) => (/^[0-9a-f]+$/i.test(fp ?? '') && fp.length % 2 === 0 ? fp.toUpperCase().match(/../g).join(':') : (fp ?? ''));
+
+  // Your hosts as a file (no passwords or keys: the server has none).
+  function exportAll() {
+    const mine = (hosts ?? []).filter((h) => h.mine);
+    if (!mine.length) return toast('No hosts of yours to export yet.');
+    const url = URL.createObjectURL(new Blob([exportHosts(mine)], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `periscope-hosts-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`Exported ${mine.length} host${mine.length === 1 ? '' : 's'}.`);
+  }
+  let importing = $state(false);
+
+  // N adds a host (the app's Ctrl+N), when nothing else has the keys.
+  $effect(() => {
+    if (!enabled || !hosts) return;
+    const key = (e) => {
+      if (e.key !== 'n' && e.key !== 'N') return;
+      if (e.shiftKey || notForShortcuts(e) || editing) return;
+      e.preventDefault();
+      edit(blank());
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
 </script>
 
 <header class="head">
@@ -302,7 +424,23 @@
     <h2>Saved Hosts</h2>
     <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. The server makes the connection, so it has to be able to reach each address. Passwords and keys are never saved: you type them to sign in.</p>
   </div>
-  {#if enabled}<button class="button" type="button" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>{/if}
+  {#if enabled}
+    <div class="head-actions">
+      {#if hosts?.length}
+        <label class="sort" title="Sort">
+          <Icon name="sort" size={18} /><span class="visually-hidden">Sort</span>
+          <select value={sort} onchange={(e) => setSort(e.currentTarget.value)}>
+            {#each SORTS as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <button class="button" type="button" title="Add Host (N)" aria-keyshortcuts="N" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>
+      <MenuButton label="More Host Actions" icon="more" items={[
+        { label: 'Import Hosts', icon: 'upload-file', run: () => (importing = true) },
+        { label: 'Export Hosts', icon: 'download', run: exportAll },
+      ]} />
+    </div>
+  {/if}
 </header>
 
 {#if error && !editing && !sharingFolder}<p class="error" role="alert">{error}</p>{/if}
@@ -325,15 +463,31 @@
 {:else}
   {#each sections as sec (sec.key)}
     {#if sec.title}
+      <!-- As the app's group heading: folds away on a click, its count, and
+           (for your own) Rename, Ungroup and Share behind the "…". -->
       <div class="folder">
-        <h2>{sec.title}</h2>
-        {#if sec.folder}
-          <button class="button small" type="button" onclick={() => shareFolder(sec.folder)}><Icon name="share" size={16} />
-            {folderOf(sec.folder).shared ? 'Shared With Everyone' : folderOf(sec.folder).shared_with.length ? `Shared With ${folderOf(sec.folder).shared_with.length}` : 'Share Group'}
+        <h2>
+          <button class="fold" type="button" aria-expanded={!shut(sec)} disabled={searching}
+            title={searching ? undefined : shut(sec) ? `Show ${sec.title}` : `Hide ${sec.title}`} onclick={() => setCollapsed(sec.key, !shut(sec))}>
+            <span class="chev" class:shut={shut(sec)}><Icon name="chevron-down" size={20} /></span>
+            <span class="name">{sec.title}</span>
+            <span class="count" aria-label="{sec.hosts.length} host{sec.hosts.length === 1 ? '' : 's'}">{sec.hosts.length}</span>
           </button>
+        </h2>
+        {#if sec.folder && (folderOf(sec.folder).shared || folderOf(sec.folder).shared_with.length)}
+          <span class="tag-pill accent">{folderOf(sec.folder).shared ? 'Shared With Everyone' : `Shared With ${folderOf(sec.folder).shared_with.length}`}</span>
+        {/if}
+        <span class="rule" aria-hidden="true"></span>
+        {#if sec.folder}
+          <MenuButton label="{sec.folder} Group Actions" icon="more-horiz" items={[
+            { label: 'Rename Group', icon: 'edit', run: () => { error = ''; renamingGroup = { from: sec.folder, to: sec.folder }; } },
+            { label: 'Ungroup Hosts', icon: 'close', run: () => renameGroup(sec.folder, '') },
+            { label: 'Share Group', icon: 'share', run: () => shareFolder(sec.folder) },
+          ]} />
         {/if}
       </div>
     {/if}
+  {#if !shut(sec)}
   <ul class="list">
     {#each sec.hosts as h (h.id)}
       <li>
@@ -351,7 +505,10 @@
             {#if !h.mine}<span class="tag-pill accent">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag-pill accent">Shared</span>{/if}
           </span>
           <span class="muted small">{protocolNames[h.protocol] ?? h.protocol.toUpperCase()}{h.options?.os?.name ? ` · ${h.options.os.name}` : ''} · {h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
-          {#if h.options?.tags?.length}<span class="chips">{#each h.options.tags as t (t)}<span class="tag-pill">{t}</span>{/each}</span>{/if}
+          {#if h.options?.tags?.length}
+            <span class="chips">{#each h.options.tags as t (t)}<button type="button" class="tag-pill" class:accent={has(query, tagToken(t))}
+              aria-pressed={has(query, tagToken(t))} title="Show Only {t}" onclick={() => (query = toggle(query, tagToken(t)))}>{t}</button>{/each}</span>
+          {/if}
           {#if h.options?.notes}<span class="muted small note-line">{h.options.notes}</span>{/if}
         </span>
         <span class="acts">
@@ -364,14 +521,21 @@
             <button class="button small" type="button" title="Wake It Over Its Network" disabled={!!watching[h.id] || flow?.host.id === h.id} onclick={() => wake(h)}><Icon name="bolt" size={16} />{watching[h.id] ? 'Waking…' : 'Wake'}</button>
           {/if}
           <button class="button primary small" type="button" onclick={() => open(h)}><Icon name={protocolIcons[h.protocol] ?? 'terminal'} size={16} />{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
+          {#if h.protocol === 'ssh'}
+            <button class="button small" type="button" title="Browse Files Without a Terminal" onclick={() => open(h, 'files')}><Icon name="folder" size={16} />Files</button>
+          {/if}
           {#if h.mine}
             <button class="button small" type="button" onclick={() => edit(h)}><Icon name="edit" size={16} />Edit</button>
-            <button class="button small danger-text" type="button" onclick={() => (deleting = h)}><Icon name="trash" size={16} />Delete</button>
+            <MenuButton label="More Actions for {h.label}" items={[
+              { label: 'Duplicate', icon: 'copy', run: () => duplicate(h) },
+              { label: 'Delete', icon: 'trash', danger: true, run: () => (deleting = h) },
+            ]} />
           {/if}
         </span>
       </li>
     {/each}
   </ul>
+  {/if}
   {/each}
 {/if}
 
@@ -405,6 +569,24 @@
           <div class="field"><label for="h-port">Port</label><input id="h-port" type="number" min="1" max="65535" bind:value={editing.port}></div>
           <div class="field"><label for="h-user">Username (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
         </div>
+        {#if editing.id && editing.mine && editing.trusted}
+          <!-- The key this host showed and was trusted with, as the app's
+               Trusted Servers: forgotten, the next connection asks again. -->
+          <div class="trusted">
+            <span class="label">{editing.protocol === 'ssh' ? 'Trusted Key' : 'Trusted Certificate'}</span>
+            {#if editing.fingerprint}<code>{fingerprintText(editing.fingerprint)}</code>{/if}
+            {#if forgetting}
+              <span class="field-hint">Forget it? The next connection will ask you to check and trust it again. If the app trusts it too, forget it there as well (Settings > Trusted Servers), or the app's next sync brings it back.</span>
+              <span class="row-end">
+                <button class="button text small" type="button" onclick={() => (forgetting = false)}>Cancel</button>
+                <button class="button danger small" type="button" disabled={busy} onclick={forgetKey}>Forget</button>
+              </span>
+            {:else}
+              <span class="field-hint">Changed on purpose (a reinstall, say)? Forget it and the next connection asks again.</span>
+              <span class="row-end"><button class="button small" type="button" onclick={() => (forgetting = true)}><Icon name="key" size={16} />Forget</button></span>
+            {/if}
+          </div>
+        {/if}
         {#if editing.mine}
           <div class="field"><label for="h-mac">MAC Address</label>
             <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
@@ -446,6 +628,32 @@
       </form>
     {/snippet}
   </Modal>
+{/if}
+
+{#if renamingGroup}
+  <Modal title={`Rename ${renamingGroup.from}`} onClose={() => (renamingGroup = null)}>
+    {#snippet children(close)}
+      <form class="form" onsubmit={(e) => { e.preventDefault(); renameGroup(renamingGroup.from, renamingGroup.to.trim(), close); }}>
+        <div class="field"><label for="g-name">Group Name</label>
+          <input id="g-name" bind:value={renamingGroup.to} maxlength="60" required autocomplete="off">
+          {#if renamingGroup.to.trim() !== renamingGroup.from && (hosts ?? []).some((x) => x.mine && x.group === renamingGroup.to.trim())}
+            <span class="field-hint">There's a group by that name already: these hosts join it, and are shared the way it is.</span>
+          {:else}
+            <span class="field-hint">Renamed here and in the app. Who it's shared with stays the same.</span>
+          {/if}
+        </div>
+        {#if error}<p class="error" role="alert">{error}</p>{/if}
+        <div class="end">
+          <button class="button text" type="button" onclick={close}>Cancel</button>
+          <button class="button primary" disabled={busy || !renamingGroup.to.trim()}>Rename</button>
+        </div>
+      </form>
+    {/snippet}
+  </Modal>
+{/if}
+
+{#if importing}
+  <HostImport saved={(hosts ?? []).filter((h) => h.mine)} onClose={(n) => { importing = false; if (n) load(); }} />
 {/if}
 
 {#if flow}
@@ -492,8 +700,31 @@
   .head { margin-top: 40px; }
   h2 { margin: 0 0 4px; font-size: 20px; }
   .head p { margin: 0; max-width: 60ch; }
-  .folder { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 8px; }
-  .folder h2 { margin: 0; font-size: 15px; }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sort { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 4px 0 12px; border-radius: var(--radius);
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-3); }
+  .sort:focus-within { border-color: var(--accent); }
+  .sort select { height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; padding-right: 6px; }
+  /* As the app's group heading: chevron, name, count, then a rule to the end. */
+  .folder { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; min-width: 0; }
+  .folder h2 { margin: 0; font-size: 15px; min-width: 0; max-width: 60%; }
+  .fold { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px 4px 2px; border: 0; border-radius: var(--radius); background: none;
+    color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  .fold:hover:not(:disabled) { background: var(--raised); }
+  .fold:disabled { cursor: default; }
+  .fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fold .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { display: inline-flex; color: var(--text-2); transition: transform 200ms var(--ease); }
+  .chev.shut { transform: rotate(-90deg); }
+  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+  .count { flex: none; padding: 1px 7px; border-radius: 99px; background: var(--high); color: var(--text-2); font-size: 12px; font-weight: 500; }
+  .rule { flex: 1; min-width: 12px; height: 1px; background: var(--border); }
+  .trusted { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+  .trusted .label { font-size: 13px; font-weight: 600; }
+  .trusted code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; color: var(--text-2); }
+  .row-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .chips .tag-pill { border: 0; font-family: inherit; cursor: pointer; }
+  .chips .tag-pill:hover { color: var(--text); }
   .list { margin: 0 0 6px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   .list li { display: flex; align-items: center; justify-content: space-between; gap: 12px 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   /* host_card.dart's _ProtocolTile: 44px, accent on accent-muted, radius 10. */

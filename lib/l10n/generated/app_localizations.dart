@@ -10654,6 +10654,12 @@ abstract class AppLocalizations {
   /// **'{who} opened a terminal to {host} ({as}@{address})'**
   String evTerminalOpened(String who, String host, String as, String address);
 
+  /// No description provided for @evFilesOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} opened the files on {host} ({as}@{address})'**
+  String evFilesOpened(String who, String host, String as, String address);
+
   /// No description provided for @evWebTerminalOn.
   ///
   /// In en, this message translates to:
