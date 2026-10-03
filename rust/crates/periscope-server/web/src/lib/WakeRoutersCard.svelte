@@ -35,6 +35,9 @@
   const hostOf = (id) => sshHosts.find((h) => h.client === id);
   // The routers whose saved host is still there, in order.
   const shown = $derived((routers ?? []).map((r) => [r, hostOf(r.id)]).filter(([, h]) => h));
+  // Routers the app sent whose SSH host isn't among your hosts here (the app
+  // doesn't show its hosts in the web console, or keeps that one off it).
+  const missing = $derived((routers ?? []).filter((r) => !hostOf(r.id)).length);
   const addable = $derived(sshHosts.filter((h) => !(routers ?? []).some((r) => r.id === h.client)));
   const endpoint = (h) => `${h.username ? `${h.username}@` : ''}${h.address}${h.port !== 22 ? `:${h.port}` : ''}`;
 
@@ -209,6 +212,9 @@
       </ul>
       <p class="hint">Each machine wakes through the router on its network, VLANs included, unless its own Wake Through says otherwise. Machines on none of the listed networks use the first router.</p>
     {/if}
+    {#if missing}
+      <p class="notice">{missing === 1 ? 'A router from the app is' : `${missing} routers from the app are`} not among your saved hosts here, so {missing === 1 ? "it can't" : "they can't"} be used yet. In the app, turn on Settings > Account > Sync > Show My Hosts in the Web Console, and check the router isn't set to Keep Off the Web Console.</p>
+    {/if}
     <div class="row"><button class="button small" type="button" disabled={busy} onclick={startAdd}><Icon name="plus" size={16} />Add Router</button></div>
   {/if}
 </section>
@@ -265,6 +271,7 @@
 {/if}
 
 <style>
+  .notice { margin: 0; padding: 12px 14px; border: 1px solid var(--asleep); border-radius: var(--radius); font-size: 13.5px; }
   .card { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
   h2 { margin: 0; font-size: 17px; }
   p { margin: 0; }
