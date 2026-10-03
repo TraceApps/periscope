@@ -128,23 +128,43 @@ void main() {
     expect(readImport(Uint8List.fromList(<int>[0xFF, 0xFE, 0x41])), isNull);
   });
 
-  test('duplicates are recognized by address, port and protocol', () {
+  test('duplicates are the same protocol, address, port and username', () {
     final h = parseRemmina(_remminaSsh)!;
+    // As the web console tells them: address and username in any case.
     const same = Host(
       id: 'a',
       label: 'x',
-      address: '198.51.100.1',
+      address: '198.51.100.1 ',
       protocol: Protocol.ssh,
       port: 22,
+      username: 'Admin',
     );
-    const other = Host(
+    const otherProtocol = Host(
       id: 'b',
       label: 'x',
       address: '198.51.100.1',
       protocol: Protocol.rdp,
       port: 3389,
+      username: 'admin',
+    );
+    const otherAccount = Host(
+      id: 'c',
+      label: 'x',
+      address: '198.51.100.1',
+      protocol: Protocol.ssh,
+      port: 22,
+      username: 'root',
+    );
+    const noAccount = Host(
+      id: 'd',
+      label: 'x',
+      address: '198.51.100.1',
+      protocol: Protocol.ssh,
+      port: 22,
     );
     expect(h.sameAs(same), isTrue);
-    expect(h.sameAs(other), isFalse);
+    expect(h.sameAs(otherProtocol), isFalse);
+    expect(h.sameAs(otherAccount), isFalse);
+    expect(h.sameAs(noAccount), isFalse);
   });
 }

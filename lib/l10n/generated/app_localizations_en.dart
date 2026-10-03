@@ -2557,14 +2557,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickConnectToBody => 'Without adding it as a host';
 
   @override
-  String get importGroup => 'From Other Apps';
+  String get importGroup => 'Import and Export';
 
   @override
   String get importFiles => 'Import Hosts';
 
   @override
   String get importFilesBody =>
-      'From .rdp files, Remmina profiles, an aRDP export or an SSH config.';
+      'From .rdp files, Remmina profiles, an aRDP export, an SSH config or a Periscope host list.';
 
   @override
   String get importRemmina => 'Import from Remmina';
@@ -2627,7 +2627,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importNothingBody =>
-      'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings and SSH configs (~/.ssh/config). These files weren\'t any of those, or held no hosts.';
+      'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings, SSH configs (~/.ssh/config) and Periscope host lists. These files weren\'t any of those, or held no hosts.';
+
+  @override
+  String get exportHosts => 'Export Hosts';
+
+  @override
+  String get exportHostsSubtitle =>
+      'Your hosts as a file for the web console or another device. No passwords or keys.';
+
+  @override
+  String exportHostsBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Your $count hosts are saved as a file you can import here or in the web console.',
+      one: 'Your 1 host is saved as a file you can import here or in the web console.',
+    );
+    return '$_temp0 Passwords, keys, jump hosts and tunnels stay on this device and are never in it.';
+  }
+
+  @override
+  String get exportHostsAction => 'Export';
+
+  @override
+  String get exportHostsFileType => 'Periscope Host List';
+
+  @override
+  String exportHostsSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Exported $count hosts.',
+      one: 'Exported 1 host.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exportHostsNone => 'No hosts of yours to export yet.';
+
+  @override
+  String get exportHostsFailed => 'Couldn\'t save the file.';
 
   @override
   String get sharedTitle => 'Shared Files';

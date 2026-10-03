@@ -240,6 +240,10 @@ Map<String, Object?> _appOptions(Object? raw) => <String, Object?>{
         '${e.key}': e.value,
 };
 
+/// The options in [raw] the app has settings for, each of the kind it holds
+/// (as from the server, or a host list the web console exported).
+Map<String, Object?> appOptionsOf(Object? raw) => _appOptions(raw);
+
 Map<String, Object?> _sorted(Map<String, Object?> m) => <String, Object?>{
   for (final k in (m.keys.toList()..sort())) k: m[k],
 };

@@ -14,8 +14,8 @@ import '../keys/key_store.dart';
 import '../lock/app_lock.dart';
 import 'importers.dart';
 
-/// Picks `.rdp` files, Remmina profiles or an aRDP export, and offers what
-/// they hold for import.
+/// Picks `.rdp` files, Remmina profiles, an aRDP export or a Periscope host
+/// list, and offers what they hold for import.
 Future<void> importFromFiles(BuildContext context) async {
   final files = await leavingBriefly(() => openFiles());
   if (files.isEmpty || !context.mounted) return;
@@ -269,8 +269,10 @@ Future<void> showImportPreview(
     return keyIds[path] = id;
   }
 
-  // Hosts made here by label, for a ProxyJump naming one of them.
+  // Hosts made here by label, for a ProxyJump naming one of them, and by the
+  // id a Periscope host list gave them, for a Wake Through naming one.
   final made = <String, Host>{};
+  final madeFrom = <(ImportedHost, Host)>[];
   for (final h in chosen) {
     // An SSH config's key: the first of its files that could be brought in.
     // Hosts that name none use ssh's defaults, which are saved too but not
@@ -293,28 +295,32 @@ Future<void> showImportPreview(
       protocol: h.protocol,
       port: h.port,
       username: h.username,
+      authMode: h.authMode,
       tags: h.tags,
       resolution: h.resolution,
       playAudio: h.playAudio,
       shareClipboard: h.shareClipboard,
     );
+    // A Periscope host list's choices. Its Wake Through names a host by the
+    // list's id, settled below.
+    var full = withListOptions(host, h);
     if (h.gateway != null ||
         h.group != null ||
         keyId != null ||
         h.forwardAgent ||
         h.forwards.isNotEmpty) {
-      await scope.hosts.update(
-        host.copyWith(
-          gateway: h.gateway,
-          group: h.group,
-          sshKeyId: keyId,
-          forwardAgent: h.forwardAgent,
-          forwards: h.forwards.isEmpty ? null : h.forwards,
-        ),
+      full = full.copyWith(
+        gateway: h.gateway,
+        group: h.group,
+        sshKeyId: keyId,
+        forwardAgent: h.forwardAgent,
+        forwards: h.forwards.isEmpty ? null : h.forwards,
       );
     }
+    if (!identical(full, host)) await scope.hosts.update(full);
     if (h.password != null) await scope.vault.setPassword(host.id, h.password);
     made[h.label] = host;
+    madeFrom.add((h, host));
   }
   // Connect Through, once every host it may name exists: one imported
   // now, or an SSH host saved before under that name.
@@ -332,6 +338,32 @@ Future<void> showImportPreview(
           scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
       await scope.hosts.update(latest.copyWith(jumpHostId: jump.id));
     }
+  }
+  // Wake Through, from a Periscope host list: the SSH host its id names, one
+  // imported now or already saved (the same one under its id here, or the
+  // same machine and account the list has under that id).
+  final byExportId = <String, Host>{
+    for (final (h, host) in madeFrom) ?h.exportId: host,
+  };
+  Host? savedAs(String id) =>
+      scope.hosts.hosts.where((s) => s.id == id).firstOrNull ??
+      found
+          .where((f) => f.exportId == id)
+          .map((f) => scope.hosts.hosts.where(f.sameAs).firstOrNull)
+          .nonNulls
+          .firstOrNull;
+  for (final (h, host) in madeFrom) {
+    final via = h.options['wake_via'];
+    if (via is! String || via.isEmpty) continue;
+    final waker = byExportId[via] ?? savedAs(via);
+    if (waker == null ||
+        waker.protocol != Protocol.ssh ||
+        waker.id == host.id) {
+      continue;
+    }
+    final latest =
+        scope.hosts.hosts.where((s) => s.id == host.id).firstOrNull ?? host;
+    await scope.hosts.update(latest.copyWith(wakeViaId: waker.id));
   }
   messenger.showSnackBar(SnackBar(content: Text(l.importDone(chosen.length))));
 }
@@ -355,7 +387,7 @@ class _ImportDialog extends StatefulWidget {
 
 class _ImportDialogState extends State<_ImportDialog> {
   late final List<bool> _picked = <bool>[
-    for (final h in widget.found) !_already(h),
+    for (var i = 0; i < widget.found.length; i++) !_already(i),
   ];
 
   bool _keys = true;
@@ -366,7 +398,13 @@ class _ImportDialogState extends State<_ImportDialog> {
       widget.found.any((f) => f.label == label) ||
       widget.existing.any((e) => e.protocol.overSsh && e.label == label);
 
-  bool _already(ImportedHost h) => widget.existing.any(h.sameAs);
+  /// Whether the [i]th host is in the hosts already, or earlier in this
+  /// import: the same machine, service and account, as the web console tells.
+  bool _already(int i) {
+    final h = widget.found[i];
+    return widget.existing.any(h.sameAs) ||
+        widget.found.take(i).any((f) => f.key == h.key);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +437,7 @@ class _ImportDialogState extends State<_ImportDialog> {
                   final notes = <String>[
                     '${h.protocol.label} · ${h.port == h.protocol.defaultPort ? h.address : '${h.address}:${h.port}'}'
                         '${h.username == null ? '' : ' · ${h.username}'}',
-                    if (_already(h)) l.importAlready,
+                    if (_already(i)) l.importAlready,
                     if (h.gateway != null) l.importGateway(h.gateway!),
                     if (h.keyFiles.isNotEmpty)
                       l.importKey(

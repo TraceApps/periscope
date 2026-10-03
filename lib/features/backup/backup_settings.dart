@@ -16,6 +16,7 @@ import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../lock/app_lock.dart';
 import '../import/import_flow.dart';
+import '../import/host_export.dart';
 import '../server/periscope_server.dart';
 import 'backup.dart';
 import 'sync_merge.dart';
@@ -193,6 +194,12 @@ class BackupSettings extends StatelessWidget {
                 subtitle: l.importSshConfigBody,
                 onTap: () => importFromSshConfig(context),
               ),
+            SettingsLink(
+              icon: Icons.file_download_outlined,
+              title: l.exportHosts,
+              subtitle: l.exportHostsSubtitle,
+              onTap: () => exportHostsToFile(context),
+            ),
           ],
         ),
         SettingsGroup(

@@ -4399,7 +4399,7 @@ abstract class AppLocalizations {
   /// No description provided for @importGroup.
   ///
   /// In en, this message translates to:
-  /// **'From Other Apps'**
+  /// **'Import and Export'**
   String get importGroup;
 
   /// No description provided for @importFiles.
@@ -4411,7 +4411,7 @@ abstract class AppLocalizations {
   /// No description provided for @importFilesBody.
   ///
   /// In en, this message translates to:
-  /// **'From .rdp files, Remmina profiles, an aRDP export or an SSH config.'**
+  /// **'From .rdp files, Remmina profiles, an aRDP export, an SSH config or a Periscope host list.'**
   String get importFilesBody;
 
   /// No description provided for @importRemmina.
@@ -4477,8 +4477,56 @@ abstract class AppLocalizations {
   /// No description provided for @importNothingBody.
   ///
   /// In en, this message translates to:
-  /// **'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings and SSH configs (~/.ssh/config). These files weren\'t any of those, or held no hosts.'**
+  /// **'Periscope can import .rdp files, Remmina profiles (.remmina), aRDP\'s exported settings, SSH configs (~/.ssh/config) and Periscope host lists. These files weren\'t any of those, or held no hosts.'**
   String get importNothingBody;
+
+  /// No description provided for @exportHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Hosts'**
+  String get exportHosts;
+
+  /// No description provided for @exportHostsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hosts as a file for the web console or another device. No passwords or keys.'**
+  String get exportHostsSubtitle;
+
+  /// No description provided for @exportHostsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your 1 host is saved as a file you can import here or in the web console.} other{Your {count} hosts are saved as a file you can import here or in the web console.}} Passwords, keys, jump hosts and tunnels stay on this device and are never in it.'**
+  String exportHostsBody(int count);
+
+  /// No description provided for @exportHostsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get exportHostsAction;
+
+  /// No description provided for @exportHostsFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Host List'**
+  String get exportHostsFileType;
+
+  /// No description provided for @exportHostsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Exported 1 host.} other{Exported {count} hosts.}}'**
+  String exportHostsSaved(int count);
+
+  /// No description provided for @exportHostsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No hosts of yours to export yet.'**
+  String get exportHostsNone;
+
+  /// No description provided for @exportHostsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file.'**
+  String get exportHostsFailed;
 
   /// No description provided for @sharedTitle.
   ///

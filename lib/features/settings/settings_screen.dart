@@ -419,6 +419,7 @@ List<_Entry> _searchIndex(AppLocalizations l, TargetPlatform platform) {
     _Entry(_Section.backup, l.importFiles, l.importFilesBody),
     if (sshConfigFile() != null)
       _Entry(_Section.backup, l.importSshConfig, l.importSshConfigBody),
+    _Entry(_Section.backup, l.exportHosts, l.exportHostsSubtitle),
     _Entry(_Section.about, l.updateCheckNow),
     _Entry(_Section.about, l.updateChannel, l.updateChannelHelp),
     _Entry(_Section.about, l.updateAutoCheck),
