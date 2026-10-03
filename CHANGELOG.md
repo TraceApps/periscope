@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- **A viewer that can't connect leaves a trail in the agent's log:** what addresses it offered (and whether a browser hid its network address) and how many packets from it ever reached the computer, so a firewall or router blocking the connection is told from anything else.
 - **A connection that never gets in now says so:** the browser viewer waited on "Still working…" for good when the computer didn't answer. After 30 seconds it shows "Couldn't Connect" with the likely reasons (asleep or offline, a firewall, a network blocking direct connections) and a Try Again button.
 - **Account page:** the Reduce Motion switch sits on the right like the others, and the subtitle reads "Signed in as jay (admin)".
 - **A host edited in two places no longer loses one of the edits:** the whole host used to go to the server's copy, so a name changed in the app could vanish when the web console had changed anything else. A save in the web console is also refused if the app changed the host since it was opened, and the app doesn't overwrite a host the web console changed while it was sending.

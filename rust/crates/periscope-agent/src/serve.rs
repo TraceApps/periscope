@@ -238,6 +238,9 @@ impl Door {
     ) -> Result<String> {
         let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
         let offer_sdp = offer;
+        // What the viewer says it can be reached at: the first thing to look at
+        // when a connection never forms.
+        eprintln!("viewer offered {}", offered_addresses(offer_sdp));
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
         // The viewer's reports, for fitting the picture to the network.
         let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
@@ -1637,6 +1640,38 @@ mod codec_tests {
     }
 }
 
+/// The addresses an offer lists, by kind, in words: "2 host (1 hidden by the
+/// browser as a .local name), 1 srflx". A browser hides its network address
+/// behind a name this computer can't look up unless it was let see the
+/// camera or microphone, so the viewer may offer nothing it can use.
+fn offered_addresses(sdp: &str) -> String {
+    let (mut host, mut hidden, mut srflx, mut relay, mut other) = (0, 0, 0, 0, 0);
+    for line in sdp.lines().map(str::trim).filter(|l| l.starts_with("a=candidate:")) {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let kind = f.iter().position(|x| *x == "typ").and_then(|i| f.get(i + 1)).copied().unwrap_or("");
+        match kind {
+            "host" => {
+                host += 1;
+                if f.get(4).is_some_and(|a| a.ends_with(".local")) {
+                    hidden += 1;
+                }
+            }
+            "srflx" => srflx += 1,
+            "relay" => relay += 1,
+            _ => other += 1,
+        }
+    }
+    let mut out = format!("{host} host");
+    if hidden > 0 {
+        out.push_str(&format!(" ({hidden} hidden by the browser as a .local name)"));
+    }
+    out.push_str(&format!(", {srflx} public, {relay} relayed"));
+    if other > 0 {
+        out.push_str(&format!(", {other} other"));
+    }
+    out
+}
+
 /// How long a connected viewer may send nothing before it is taken to be gone.
 const VIEWER_SILENT_AFTER: Duration = Duration::from_secs(30);
 
@@ -1653,5 +1688,17 @@ mod silence_tests {
         assert!(!viewer_silent(Duration::from_secs(5)));
         assert!(!viewer_silent(Duration::from_secs(30)));
         assert!(viewer_silent(Duration::from_secs(31)));
+    }
+}
+
+#[cfg(test)]
+mod offer_tests {
+    use super::*;
+
+    #[test]
+    fn an_offers_addresses_are_told_by_kind() {
+        let sdp = "v=0\r\na=candidate:1 1 udp 2113937151 9f1c2d.local 55000 typ host generation 0\r\na=candidate:2 1 udp 2113937151 192.0.2.20 55001 typ host\r\na=candidate:3 1 udp 1677729535 172.59.64.98 55002 typ srflx raddr 0.0.0.0 rport 0\r\n";
+        assert_eq!(offered_addresses(sdp), "2 host (1 hidden by the browser as a .local name), 1 public, 0 relayed");
+        assert_eq!(offered_addresses("v=0\r\n"), "0 host, 0 public, 0 relayed");
     }
 }

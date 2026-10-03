@@ -385,7 +385,12 @@ impl Joining {
                 }
             }
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                eprintln!("viewer left while joining");
+                // How much of it ever reached this computer says where it stopped: none,
+                // and something between (a firewall, the router) never let it through.
+                eprintln!(
+                    "viewer left while joining ({} packets from it reached this computer, {} went out to it)",
+                    self.viewer.peer.received, self.viewer.peer.sent
+                );
                 return Some(Step::Gone);
             }
             _ => {}
