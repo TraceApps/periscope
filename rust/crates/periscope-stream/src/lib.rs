@@ -741,6 +741,17 @@ fn session(
                     }
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
+                    // Never up: the way to the computer was never found, which is
+                    // not the computer going away (and is said so, with how much
+                    // got through, as a timeout would).
+                    if !connected {
+                        bail!(
+                            "the agent at {agent} didn't answer: no way to reach it was found from {local_ip} ({}; {} sent, {} received)",
+                            if reached.is_empty() { "no ICE".to_owned() } else { reached.join(", ") },
+                            peer.sent,
+                            peer.received,
+                        );
+                    }
                     return Ok(Some(WENT_AWAY.to_owned()));
                 }
                 _ => {}

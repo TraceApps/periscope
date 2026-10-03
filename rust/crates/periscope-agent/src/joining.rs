@@ -310,7 +310,10 @@ impl Joining {
         match e {
             Event::MediaAdded(m) if m.kind == MediaKind::Video => self.viewer.mid = Some(m.mid),
             Event::MediaAdded(m) if m.kind == MediaKind::Audio => self.viewer.sound = Some(m.mid),
-            Event::Connected => self.viewer.connected = true,
+            Event::Connected => {
+                eprintln!("viewer: the encrypted connection is up");
+                self.viewer.connected = true;
+            }
             // Files wait until it's let in.
             Event::ChannelOpen(id, label) if label == "files" => self.viewer.files_channel = Some(id),
             Event::ChannelData(d) if Some(d.id) == self.viewer.files_channel => {}
@@ -383,6 +386,10 @@ impl Joining {
                         }
                     }
                 }
+            }
+            // How far the connection got, one line each: found a path, up, lost.
+            Event::IceConnectionStateChange(state) if state != IceConnectionState::Disconnected => {
+                eprintln!("viewer connection: {state:?}");
             }
             Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                 // How much of it ever reached this computer says where it stopped: none,
