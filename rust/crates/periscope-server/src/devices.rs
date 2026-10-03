@@ -695,7 +695,8 @@ pub async fn wake(
         ));
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
-    let (relayed, direct) = pass_wake(&app, &macs, None, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
+    let (relayed, direct) = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
     {
         let db = app.db.lock().unwrap();
         activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct }), &ip);
@@ -703,7 +704,7 @@ pub async fn wake(
     if relayed == 0 && !direct {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
-            format!("No computer on {name}'s network is online to pass the wake on, and the server isn't on it."),
+            format!("No computer on {name}'s network is online to pass the wake on, and this server isn't on that network (run in Docker, it usually isn't). Leave a computer there on with the Periscope agent, or run the server with host networking."),
         ));
     }
     Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
@@ -714,7 +715,7 @@ pub async fn wake(
 /// straight from the server too, for a computer on the server's own network.
 /// [only_owner] limits the agents asked to one person's. Returns how many agents
 /// were asked and whether the server sent it.
-pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
+pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
     let online: Vec<(Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
@@ -737,7 +738,10 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, on_
             }
         }
     }
-    let direct = macs.iter().filter(|mac| send_magic(mac)).count() > 0;
+    // From the server itself only counts where the server is on that network: a
+    // broadcast from a Docker container's own bridge never leaves the machine,
+    // however well it "sends".
+    let direct = server_on_lan && macs.iter().filter(|mac| send_magic(mac)).count() > 0;
     (relayed, direct)
 }
 
@@ -771,6 +775,17 @@ fn networks(machine: &str) -> Vec<Net> {
 fn shares_lan(a: &Net, nets: &[Net]) -> bool {
     let Some(a4) = a.v4 else { return false };
     nets.iter().filter_map(|n| n.v4).any(|b| a4.octets()[..3] == b.octets()[..3])
+}
+
+/// The address this server reaches the network from (a Docker container's own
+/// bridge address when it runs with Docker's usual networking).
+pub(crate) fn server_ip() -> Option<std::net::Ipv4Addr> {
+    let probe = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    probe.connect("10.255.255.255:9").ok()?;
+    match probe.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) => Some(v4),
+        _ => None,
+    }
 }
 
 /// Sends a magic packet for [mac] straight from the server (for a computer

@@ -9,6 +9,10 @@ services:
     image: ghcr.io/thebigjoe1/periscope-server:dev
     container_name: periscope
     restart: unless-stopped
+    # To wake sleeping computers from the web console without an always-on
+    # computer running the agent on their network, the server has to be on that
+    # network itself: replace `ports:` below with `network_mode: host` (the
+    # relay and the web interface then use the same ports on the machine).
     ports:
       # The web interface, the app's API and the agents' connections: point
       # your Cloudflare Tunnel (or reverse proxy) here.

@@ -276,6 +276,15 @@ server itself usually can't reach that network; it also sends one straight
 out when it's on the network itself. So one always-on computer per site is
 enough to wake the rest.
 
+**Why a web wake can fail while the app's works:** the app sends the wake-up from
+your phone, which is on the computer's network. From the web, the *server* has to
+be: either an online computer with the agent on the same network passes the wake on
+(any one will do, so leave one on), or the server itself sends it, which only
+reaches the network the server is really on. A server in Docker's usual networking
+sits on a network of its own, so it can't; the web now says so instead of "sent".
+Either keep an always-on computer with the agent on that network, or run the server
+with host networking (`network_mode: host` in `compose.yml`, in place of `ports`).
+
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** for an hour (it turns itself off after), and **Get
 Log** downloads its agent's log from the last day, from anywhere. Both are

@@ -38,6 +38,7 @@
 
 ### Fixed
 
+- **A wake from the web says when it couldn't have worked:** a server in Docker's usual networking can't reach the computer's network, but used to report the wake as sent. Now it's only "sent" if an online computer on that network passed it on or the server is on that network, and otherwise says what to do (leave a computer with the agent on there, or run the server with host networking).
 - **Found by a code review of this release's work:**
   - **Sync can't delete your hosts after a server reset:** the app's record of what it last agreed with the web console is now tied to its server, and a sync that would drop most of this device's hosts at once (a server restored from an older backup, or a different server) keeps them and sends them back, saying so in What Sync Changed.
   - **Long notes and names stay whole here:** only the fields that really changed are written back, so notes cut to the server's limit don't overwrite longer ones, and a trailing space doesn't make a host send again every sync.

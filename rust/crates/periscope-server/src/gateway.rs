@@ -210,13 +210,14 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
     let lan = ipv4_of(row.address.trim()).await;
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
-    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), |agent_nets| match lan {
+    let server_on_lan = matches!((crate::devices::server_ip(), lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
+    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, |agent_nets| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, json!({ "host": row.label, "relayed": relayed, "direct": direct }), &ip);
     if relayed == 0 && !direct {
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("No computer on {}'s network is online to pass the wake on, and the server isn't on it.", row.label)));
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("None of your computers on {}'s network is online to pass the wake on, and this server isn't on that network (run in Docker, it usually isn't). Leave a computer there on with the Periscope agent, or run the server with host networking.", row.label)));
     }
     Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
 }
