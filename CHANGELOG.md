@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Wake diagnostics, in the app and the web console:** the waking dialog has **Details**, showing what that wake did (the MAC and address it went to, the route and why, a router's interfaces and the command run there with its result, what the server answered, each resend, and how it ended). The server logs every wake as `wake:` lines, and admins can read its latest log lines in **Settings > Diagnostics > Server Log** on the web or **Manage Server > Server Settings > Server Log** in the app, with a filter, Wake Only, Copy, and Download (Save or Share in the app). The app's diagnostics log gets `WAKE` lines too.
 - **Wake Through for agent computers** (the Computer page in the app, the computer's page in the web console): pick one of your SSH hosts, a router say, to send a computer's wake-up from inside its network, as saved hosts already can. Each person who can wake a computer picks their own, and the app and the web console share the choice. Leave it on Automatic for the usual order (an agent computer on its network, this server, or your Wake Routers).
 - **Confirm Before Waking is shared with the web console** (Account > Wake Routers there, Settings > Wake in the app): with it on, both ask before any wake; with it off, both wake straight away.
 - **Every wake shows the waking dialog, in the app and the web console:** Wake on a saved host or a computer, and the Computer page, show the beacon, how many wakes went out and for how long, then "{name} Is Awake" with Connect, or why it may not have arrived with Keep Trying. Closing it keeps watching and says when it's up. In the app, a computer from the server now wakes the same way as a host saved on the device, asking first when Confirm Before Waking is on and sending through your Wake Router when the server needs it.
@@ -51,6 +52,7 @@
 
 ### Fixed
 
+- **A Windows computer with Hyper-V, WSL, VirtualBox or VMware is woken by its real network card:** its agent reported their virtual adapters as wired, so the server could pick a virtual adapter's MAC and address for the wake, which never arrives. They're now reported as Virtual and left out of waking (a Hyper-V external switch carrying the computer's own network still counts), and on Linux taps and VMware and VirtualBox host networks are left out too.
 - **A wake from the web says when it couldn't have worked:** a server in Docker's usual networking can't reach the computer's network, but used to report the wake as sent. Now it's only "sent" if an online computer on that network passed it on or the server is on that network, and otherwise says what to do (leave a computer with the agent on there, or run the server with host networking).
 - **Found by a code review of this release's work:**
   - **Sync can't delete your hosts after a server reset:** the app's record of what it last agreed with the web console is now tied to its server, and a sync that would drop most of this device's hosts at once (a server restored from an older backup, or a different server) keeps them and sends them back, saying so in What Sync Changed.

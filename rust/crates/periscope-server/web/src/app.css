@@ -178,7 +178,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :root .search { background: var(--field); border-color: var(--border); }
 .field .hint { font-size: 13px; color: var(--text-3); }
 
-.error { color: var(--danger); font-size: 14px; }
+.error { color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
 .muted { color: var(--text-2); }
 
 .visually-hidden {

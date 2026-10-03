@@ -7,6 +7,7 @@
   import EmailSettings from '../lib/EmailSettings.svelte';
   import AlertSettings from '../lib/AlertSettings.svelte';
   import BackupSettings from '../lib/BackupSettings.svelte';
+  import ServerLog from '../lib/ServerLog.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
@@ -29,6 +30,7 @@
     { key: 'features', label: 'Features' },
     { key: 'connection', label: 'Connection' },
     { key: 'backups', label: 'Backups' },
+    { key: 'diagnostics', label: 'Diagnostics' },
   ];
   const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
   let tab = $state(fromHash());
@@ -193,6 +195,8 @@
     </section>
     {:else if tab === 'backups'}
     <BackupSettings />
+    {:else if tab === 'diagnostics'}
+    <ServerLog />
     {:else if tab === 'connection'}
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>

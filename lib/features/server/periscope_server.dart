@@ -185,8 +185,12 @@ class SignInOptions {
 
 /// Something the server said no to, in words for a person.
 class ServerException implements Exception {
-  const ServerException(this.message, {this.twoStep = false});
+  const ServerException(this.message, {this.twoStep = false, this.data});
   final String message;
+
+  /// The rest of the server's answer, where it said more than why (a
+  /// wake's `log`, its lines for the waking dialog's Details).
+  final Map<String, Object?>? data;
 
   /// The password was right, and the account has two-step verification
   /// on: sign in again with the code from its authenticator app.
@@ -771,11 +775,21 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     if (r.statusCode < 200 || r.statusCode > 299) {
-      throw ServerException(_why(r));
+      throw ServerException(_why(r), data: _body(r));
     }
     if (r.body.isEmpty) return null;
     try {
       return jsonDecode(r.body);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// An answer's JSON object, if it is one.
+  Map<String, Object?>? _body(http.Response r) {
+    try {
+      final body = jsonDecode(r.body);
+      return body is Map ? body.cast<String, Object?>() : null;
     } on FormatException {
       return null;
     }

@@ -5,6 +5,7 @@ import '../../l10n/l10n.dart';
 import '../hosts/data/reachability_probe.dart';
 import '../hosts/model/host.dart';
 import '../server/periscope_server.dart';
+import 'wake_log.dart';
 import 'wake_sender.dart';
 import 'wake_service.dart';
 
@@ -14,6 +15,10 @@ import 'wake_service.dart';
 abstract class WakeJob {
   /// The machine's name, for the dialog's title.
   String get label;
+
+  /// What this wake did, line by line (the dialog's Details, and the
+  /// diagnostics log).
+  WakeLog get log;
 
   /// Sends the wake: the first time, then the resends while waiting.
   Future<WakeResult> send();
@@ -31,11 +36,16 @@ abstract class WakeJob {
 /// A saved host: woken from this device or through its router, up once its
 /// service port answers.
 class HostWakeJob extends WakeJob {
-  HostWakeJob(BuildContext context, this.host)
-    : _sender = WakeSender(context, host),
+  HostWakeJob(BuildContext context, Host host)
+    : this._(context, host, WakeLog(host.label));
+
+  HostWakeJob._(BuildContext context, this.host, this.log)
+    : _sender = WakeSender(context, host, log: log),
       _probe = AppScope.of(context).probe;
 
   final Host host;
+  @override
+  final WakeLog log;
   final WakeSender _sender;
   final ReachabilityProbe _probe;
 
@@ -58,8 +68,11 @@ class HostWakeJob extends WakeJob {
 }
 
 /// Calls the server's API: [PeriscopeServer.api], or a stand-in in tests.
-typedef ServerApi =
-    Future<Object?> Function(String method, String path, {Object? body});
+typedef ServerApi = Future<Object?> Function(
+  String method,
+  String path, {
+  Object? body,
+});
 
 /// One of the server's computers: the server wakes it (through an agent on
 /// its network, or straight to its address), up once its agent is back
@@ -77,7 +90,8 @@ class ServerWakeJob extends WakeJob {
     required this.sendThrough,
     this.wakeVia,
     this.onUp,
-  });
+    WakeLog? log,
+  }) : log = log ?? WakeLog(label);
 
   /// A job for computer [id] of the signed-in server, from [context].
   /// [wakeVia] is its Wake Through, where the caller has it fresher than
@@ -91,35 +105,46 @@ class ServerWakeJob extends WakeJob {
     final scope = AppScope.of(context);
     final server = scope.server!;
     final senders = <WakeSender>[];
-    return ServerWakeJob(
-      id: id,
-      label: label,
-      api: server.api,
-      hosts: () => scope.hosts.hosts,
-      wakeVia:
-          wakeVia ??
-          server.devices.where((d) => d.id == id).firstOrNull?.wakeVia,
-      sendThrough: (host) {
-        if (!context.mounted) {
-          return Future<WakeResult>.value(
-            const WakeResult(targets: <String>[], arpCaveat: false),
-          );
-        }
-        // Kept for the resends, so the router is signed in to once.
-        if (senders.isEmpty) senders.add(WakeSender(context, host));
-        return senders.first.send();
-      },
-      onUp: () => server.refresh(),
-    ).._closeSenders = () {
-      for (final s in senders) {
-        s.close();
-      }
-    };
+    final log = WakeLog(label);
+    late final ServerWakeJob job;
+    return job =
+        ServerWakeJob(
+            id: id,
+            label: label,
+            log: log,
+            api: server.api,
+            hosts: () => scope.hosts.hosts,
+            wakeVia:
+                wakeVia ??
+                server.devices.where((d) => d.id == id).firstOrNull?.wakeVia,
+            sendThrough: (host) {
+              if (!context.mounted) {
+                return Future<WakeResult>.value(
+                  const WakeResult(targets: <String>[], arpCaveat: false),
+                );
+              }
+              // Kept for the resends, so the router is signed in to once.
+              if (senders.isEmpty) {
+                senders.add(
+                  WakeSender(context, host, log: log, routeWhy: job.routeWhy),
+                );
+              }
+              return senders.first.send();
+            },
+            onUp: () => server.refresh(),
+          )
+          .._closeSenders = () {
+            for (final s in senders) {
+              s.close();
+            }
+          };
   }
 
   final int id;
   @override
   final String label;
+  @override
+  final WakeLog log;
   final ServerApi api;
 
   /// This device's saved hosts, for the router the server names.
@@ -143,6 +168,9 @@ class ServerWakeJob extends WakeJob {
   /// asked for that router's sign-in.
   Host? _viaRouter;
 
+  /// Why it goes through that router from this device, for the log.
+  String? routeWhy;
+
   @override
   Future<WakeResult> send() async {
     final routed = _viaRouter;
@@ -155,10 +183,21 @@ class ServerWakeJob extends WakeJob {
           .firstOrNull;
       if (own != null) {
         _sends++;
+        routeWhy =
+            'its Wake Through, saved here, so from this device without '
+            'asking the server';
         return _through(own);
       }
+      log.add(
+        "its Wake Through ($via) isn't saved here, so the server wakes it",
+      );
     }
     final again = _sends++ > 0;
+    log.add(
+      again
+          ? 'asking the server to send it again'
+          : 'asking the server to wake it',
+    );
     final Object? answer;
     try {
       answer = await api(
@@ -168,6 +207,8 @@ class ServerWakeJob extends WakeJob {
         body: again ? const <String, Object>{'again': true} : null,
       );
     } on ServerException catch (e) {
+      log.add('server: ${e.message}');
+      log.addAll(_lines(e.data?['log']));
       return WakeResult(
         targets: const <String>[],
         arpCaveat: false,
@@ -177,6 +218,8 @@ class ServerWakeJob extends WakeJob {
     final r = answer is Map
         ? answer.cast<String, Object?>()
         : const <String, Object?>{};
+    log.add('server: ${describeWakeAnswer(r)}');
+    log.addAll(_lines(r['log']));
     if (r['ask'] != null) {
       // A resend's answer is only counted as one when it went out.
       if (again) {
@@ -197,12 +240,14 @@ class ServerWakeJob extends WakeJob {
     final via = r['via'] as String? ?? '';
     final router = hosts().where((h) => h.id == routerId).firstOrNull;
     if (router == null) {
+      log.add("$via isn't saved here, so its sign-in can't be used");
       return WakeResult(
         targets: const <String>[],
         arpCaveat: false,
         error: tr.wakeRouterNotHere(via),
       );
     }
+    routeWhy = 'the Wake Router the server chose, with the sign-in saved here';
     return _through(router);
   }
 
@@ -211,6 +256,7 @@ class ServerWakeJob extends WakeJob {
   Future<WakeResult> _through(Host router) async {
     final (address, mac) = await _wakeAddress();
     if (mac == null) {
+      log.add("no MAC in the computer's agent report");
       return WakeResult(
         targets: const <String>[],
         arpCaveat: false,
@@ -293,4 +339,31 @@ String wakeWhere(Map<String, Object?> r) {
   }
   final through = (r['through'] as List?)?.whereType<String>() ?? const [];
   return through.join('  ');
+}
+
+/// The lines of a server answer's `log`, if it has any.
+List<String> _lines(Object? log) =>
+    log is List ? log.whereType<String>().toList() : const <String>[];
+
+/// What the server said it did with one wake, in a few words, for the
+/// wake's log (the web console's wakeAnswer says the same).
+String describeWakeAnswer(Map<String, Object?> r) {
+  List<String> list(String k) =>
+      (r[k] as List?)?.whereType<String>().toList() ?? const <String>[];
+  if (r['ask'] != null) return "asks for ${r['via'] ?? 'the router'}'s sign-in";
+  final via = r['via'] as String?;
+  if (via != null && via.isNotEmpty) {
+    final on = list('on');
+    return on.isEmpty ? 'through $via' : 'through $via on ${on.join(', ')}';
+  }
+  if (r['unicast'] == true) {
+    final to = r['to'] as String?;
+    return 'straight to its address${to == null ? '' : ' ($to)'}, no broadcast';
+  }
+  final through = list('through');
+  if (through.isNotEmpty) {
+    return 'passed on by ${through.join(', ')}'
+        '${r['direct'] == true ? ', and from the server' : ''}';
+  }
+  return r['direct'] == true ? 'from the server' : 'nothing sent';
 }

@@ -12,6 +12,7 @@ import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import '../provider_logo.dart';
 import 'manage_common.dart';
+import 'server_log_screen.dart';
 
 class _Admin {
   const _Admin(this.settings, this.email, this.sso, this.alerts);
@@ -467,6 +468,23 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
               title: l.adminAboutBuilds,
               subtitle: '${s['agents_folder']}',
             ),
+        ],
+      ),
+      SettingsGroup(
+        title: l.adminDiagnostics,
+        children: <Widget>[
+          SettingsLink(
+            icon: Icons.receipt_long_outlined,
+            title: l.adminServerLog,
+            subtitle: l.adminServerLogBody,
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ServerLogScreen(),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     ];

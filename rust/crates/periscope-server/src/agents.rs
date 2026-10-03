@@ -149,7 +149,7 @@ pub async fn leave(State(app): State<Arc<App>>, headers: HeaderMap, ip: crate::a
         );
     }
     app.agents.lock().unwrap().remove(&id);
-    eprintln!("device #{id} uninstalled its agent and left");
+    crate::log_line!("device #{id} uninstalled its agent and left");
     (StatusCode::OK, "Gone.").into_response()
 }
 
@@ -168,7 +168,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             tx,
         },
     );
-    eprintln!("device #{id} online");
+    crate::log_line!("device #{id} online");
     let mut ping = tokio::time::interval(Duration::from_secs(30));
     loop {
         tokio::select! {
@@ -210,7 +210,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
         .lock()
         .unwrap()
         .execute("UPDATE devices SET last_seen = ?1 WHERE id = ?2", params![now(), id]);
-    eprintln!("device #{id} offline");
+    crate::log_line!("device #{id} offline");
 }
 
 fn handle(app: &App, id: i64, text: &str) {

@@ -58,3 +58,51 @@ Host? wakeRelayFor(
 }
 
 bool _isTailscale(int ip) => (ip >> 22) == (100 << 2 | 1);
+
+/// Why [wakeRelayFor] chose [relay] for [host] (or nothing, to wake it from
+/// this device), in a few words for the wake's log; the server's log says
+/// the same of its choice (wake_router::router_reason).
+String wakeRouteReason(
+  Host host,
+  Host? relay,
+  List<Host> hosts,
+  List<WakeRouterEntry> routers, {
+  int? resolved,
+}) {
+  if (host.wakeViaId != null) {
+    return relay == null
+        ? 'its Wake Through is no longer saved here'
+        : 'its Wake Through';
+  }
+  final ip = ipv4ToInt(host.address) ?? resolved;
+  if (relay == null) {
+    if (routers.isEmpty) return 'no Wake Through, and no Wake Routers set up';
+    if (routers.any((r) => r.id == host.id)) {
+      return 'it is a Wake Router itself';
+    }
+    if (ip != null && _isTailscale(ip)) {
+      return 'a Tailscale address is reached directly';
+    }
+    final served = <String>[
+      for (final r in routers)
+        if (hosts.where((h) => h.id == r.id).firstOrNull case final h?)
+          ...r.servedNetworks(h.address).map((n) => '$n'),
+    ];
+    if (served.isEmpty) {
+      return 'none of the Wake Routers is a saved host any more';
+    }
+    return 'no Wake Router serves ${ip == null ? 'it' : intToIpv4(ip)} '
+        '(they serve ${served.join(', ')})';
+  }
+  final entry = routers.where((r) => r.id == relay.id).firstOrNull;
+  if (ip != null && entry != null) {
+    final net = entry
+        .servedNetworks(relay.address)
+        .where((n) => n.contains(ip))
+        .firstOrNull;
+    if (net != null) return 'Wake Router, matched network $net';
+    return "Wake Router, default: the first router, as some routers' "
+        "networks aren't known yet";
+  }
+  return "Wake Router, default: the first router, as its address isn't known";
+}

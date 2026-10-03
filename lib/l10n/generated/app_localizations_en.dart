@@ -1630,6 +1630,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wakeKeepTrying => 'Keep Trying';
 
   @override
+  String get wakeDetails => 'Details';
+
+  @override
+  String get wakeHideDetails => 'Hide Details';
+
+  @override
+  String get wakeDetailsCopy => 'Copy';
+
+  @override
+  String get wakeDetailsCopied => 'Copied';
+
+  @override
   String get wakeConnectAnyway => 'Connect Anyway';
 
   @override
@@ -4434,7 +4446,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manageServerSettingsBody =>
-      'Name, password policy, email and single sign-on.';
+      'Name, password policy, email, single sign-on and the server log.';
 
   @override
   String get manageOpenInBrowser => 'Open Web Console';
@@ -6241,6 +6253,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAboutBuilds => 'Agent Builds';
+
+  @override
+  String get adminDiagnostics => 'Diagnostics';
+
+  @override
+  String get adminServerLog => 'Server Log';
+
+  @override
+  String get adminServerLogBody =>
+      'What the server wrote lately, every wake included';
+
+  @override
+  String get serverLogIntro =>
+      'The latest lines the server wrote, newest at the bottom: every wake (who asked, the MAC and address it went to, the route and what came of it), web terminals and desktops, and errors. Kept in memory only, so a restart clears it. Share it when asking for help with something that doesn\'t work.';
+
+  @override
+  String get serverLogFilter => 'Filter';
+
+  @override
+  String get serverLogWakeOnly => 'Wake Only';
+
+  @override
+  String get serverLogRefresh => 'Refresh';
+
+  @override
+  String get serverLogCopy => 'Copy';
+
+  @override
+  String get serverLogShare => 'Share';
+
+  @override
+  String get serverLogSave => 'Save';
+
+  @override
+  String get serverLogCopied => 'Copied.';
+
+  @override
+  String serverLogSaved(String name) {
+    return 'Saved: $name';
+  }
+
+  @override
+  String get serverLogSaveFailed => 'Couldn\'t save the log.';
+
+  @override
+  String get serverLogNone => 'Nothing logged since the server started.';
+
+  @override
+  String get serverLogNoWakes => 'No wakes since the server started.';
+
+  @override
+  String get serverLogNoMatch => 'No lines match.';
+
+  @override
+  String serverLogLines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$_temp0';
+  }
 
   @override
   String evSyncDeleted(String who) {

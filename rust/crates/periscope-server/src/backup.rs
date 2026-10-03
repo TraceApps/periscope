@@ -118,7 +118,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -462,7 +462,7 @@ async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> an
             Ok(_) => s.last_error = None,
             Err(e) => {
                 s.last_error = Some(format!("{e:#}"));
-                eprintln!("backup failed: {e:#}");
+                crate::log_line!("backup failed: {e:#}");
             }
         }
     }

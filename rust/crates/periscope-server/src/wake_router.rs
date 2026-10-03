@@ -238,6 +238,30 @@ pub fn choose_router(present: &[(RouterEntry, String)], target: Option<Ipv4Addr>
     Some(0)
 }
 
+/// Why [choose_router] chose [chosen] (or none) of [present] for [target],
+/// in a few words, for the server's log.
+pub fn router_reason(present: &[(RouterEntry, String)], target: Option<Ipv4Addr>, chosen: Option<usize>) -> String {
+    let nets = |(r, address): &(RouterEntry, String)| r.served(address).iter().map(Net::to_string).collect::<Vec<_>>().join(", ");
+    if present.is_empty() {
+        return "none of the Wake Routers is a saved SSH host any more".to_owned();
+    }
+    let ip = target.map(u32::from);
+    match (chosen, ip) {
+        (_, Some(ip)) if is_tailscale(ip) => "a Tailscale address is reached directly".to_owned(),
+        (Some(i), Some(ip)) => match present[i].0.served(&present[i].1).into_iter().find(|n| n.contains(ip)) {
+            Some(n) => format!("matched network {n}"),
+            None => "default: the first router, as some routers' networks aren't known yet".to_owned(),
+        },
+        (Some(_), None) => "default: the first router, as the computer's address isn't known".to_owned(),
+        (None, Some(_)) => format!(
+            "none serves {}; they serve {}",
+            target.map(|t| t.to_string()).unwrap_or_default(),
+            present.iter().map(nets).collect::<Vec<_>>().join("; ")
+        ),
+        (None, None) => "none chosen".to_owned(),
+    }
+}
+
 /// Where a router should send a machine's magic packet: the interfaces on the
 /// machine's network, or, where its address isn't known or none match, every
 /// LAN side.
@@ -384,15 +408,44 @@ pub fn normal_mac(mac: &str) -> Option<String> {
 }
 
 /// Sends [mac]'s magic packet from the host [session] is signed in to, on the
-/// interface(s) on [target]'s network, as the app does.
-pub async fn send(session: &Handle<Client>, mac: &str, target: Option<Ipv4Addr>) -> Result<Sent, Failure> {
-    let listed = list_interfaces(session).await.unwrap_or_default();
+/// interface(s) on [target]'s network, as the app does; and says each step in
+/// [trace]: the interfaces it has, the ones chosen, the command, and how it
+/// ended.
+pub async fn send(session: &Handle<Client>, mac: &str, target: Option<Ipv4Addr>, trace: &mut crate::server_log::WakeTrace) -> Result<Sent, Failure> {
+    let listed = match list_interfaces(session).await {
+        Ok(listed) => listed,
+        Err(why) => {
+            trace.line(format!("interfaces: couldn't list them ({why})"));
+            Vec::new()
+        }
+    };
+    let seen: Vec<String> = listed.iter().map(|i| i.to_string()).collect();
+    if !seen.is_empty() {
+        trace.line(format!("interfaces: {}", seen.join("; ")));
+    }
     let on = interfaces_to_wake(&listed, target.map(u32::from));
+    let matched = target.is_some_and(|t| on.iter().any(|i| i.net.contains(u32::from(t))));
+    trace.line(match (on.is_empty(), matched) {
+        (true, _) => "chosen: none, so every tool and interface it has".to_owned(),
+        (false, true) => format!("chosen: {} (on the computer's network)", on.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")),
+        (false, false) => format!("chosen: {} (every LAN side: none is on the computer's network)", on.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ")),
+    });
     let names: Vec<String> = on.iter().map(|i| i.name.clone()).collect();
     let broadcasts: Vec<Ipv4Addr> = on.iter().map(|i| i.net.broadcast()).collect();
     let cmd = wake_command(mac, &names, &broadcasts).ok_or_else(|| Failure::Broken("that MAC address can't be sent to".into()))?;
-    let (status, _, err) = exec(session, &cmd, Duration::from_secs(20)).await.map_err(Failure::Broken)?;
-    let seen = listed.iter().map(|i| i.to_string()).collect();
+    trace.line(format!("command: {cmd}"));
+    let (status, _, err) = match exec(session, &cmd, Duration::from_secs(20)).await {
+        Ok(done) => done,
+        Err(why) => {
+            trace.line(format!("command didn't finish: {why}"));
+            return Err(Failure::Broken(why));
+        }
+    };
+    trace.line(format!(
+        "exit {}{}",
+        status.map(|s| s.to_string()).unwrap_or_else(|| "status unknown".into()),
+        if err.is_empty() { String::new() } else { format!(", stderr: {err}") }
+    ));
     match status {
         Some(0) => Ok(Sent { on: names, seen, listed }),
         Some(127) => Err(Failure::NoTool),
@@ -587,6 +640,18 @@ vlan2     Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
         // A router named rather than at an address has no /24 to guess.
         let named = [(router("n", &[]), "router.lan".to_owned())];
         assert_eq!(choose_router(&named, at("192.168.7.40")), Some(0));
+    }
+
+    #[test]
+    fn the_log_says_why_a_router_was_chosen() {
+        let home = (router("home", &["192.168.1.0/24"]), "192.168.1.1".to_owned());
+        let unread = (router("r", &[]), "router.lan".to_owned());
+        let why = |list: &[(RouterEntry, String)], t: Option<Ipv4Addr>| router_reason(list, t, choose_router(list, t));
+        assert_eq!(why(std::slice::from_ref(&home), at("192.168.1.9")), "matched network 192.168.1.0/24");
+        assert_eq!(why(std::slice::from_ref(&home), at("192.0.2.106")), "none serves 192.0.2.106; they serve 192.168.1.0/24");
+        assert_eq!(why(&[unread.clone(), home.clone()], at("192.0.2.106")), "default: the first router, as some routers' networks aren't known yet");
+        assert_eq!(why(std::slice::from_ref(&home), None), "default: the first router, as the computer's address isn't known");
+        assert_eq!(why(std::slice::from_ref(&home), at("100.101.102.103")), "a Tailscale address is reached directly");
     }
 
     #[test]

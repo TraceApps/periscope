@@ -20,7 +20,7 @@
   import SshSignIn from './SshSignIn.svelte';
   import { toast } from './toast.svelte.js';
   import { appearance } from './appearance.svelte.js';
-  import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf } from './wake.js';
+  import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf, wakeAnswer } from './wake.js';
 
   let { host, hosts = null, mode = 'wake', ask = true, path = null, up = null, onDone } = $props();
 
@@ -47,6 +47,11 @@
   // one went, for the line under the body.
   let caveat = $state(false);
   let where = $state('');
+  // This wait's own lines, for Details: what the server answered each wake,
+  // and the lines its log has for it.
+  let details = $state([]);
+  let showDetails = $state(false);
+  let started = 0;
   let run = 0;
   let finished = false;
 
@@ -116,6 +121,11 @@
     try {
       const r = await sendWake(wakePath, via, { creds, trust });
       l.busy = false;
+      if (r.log?.length && r.ask) {
+        started = Date.now();
+        details = [];
+        note(`wake not sent: ${wakeAnswer(r)}`, r.log);
+      }
       if (r.ask === 'hostkey') {
         l.ask = r;
         return;
@@ -129,6 +139,10 @@
     } catch (e) {
       l.busy = false;
       l.error = e.message;
+      // What the server did with it, for Details under the sign-in.
+      started = Date.now();
+      details = [];
+      note(`wake not sent: ${e.message}`, e.data?.log);
     }
   }
 
@@ -143,7 +157,9 @@
     sent = 0;
     caveat = false;
     where = '';
+    details = [];
     const start = Date.now();
+    started = start;
     let lastSend = start;
     const live = () => mine === run;
     const tick = setInterval(() => { if (live()) elapsed = Date.now() - start; }, 500);
@@ -154,6 +170,7 @@
           r = await sendWake(wakePath, via);
         } catch (e) {
           if (!live()) return;
+          note(`wake 1 not sent: ${e.message}`, e.data?.log);
           phase = 'failed';
           failure = e.message;
           return;
@@ -167,12 +184,14 @@
       }
       sent = 1;
       heardFrom(r);
+      note(`wake 1 sent: ${wakeAnswer(r)}`, r?.log);
       phase = 'waiting';
       while (live() && Date.now() - start < TIMEOUT) {
         await new Promise((ok) => setTimeout(ok, POLL));
         if (!live()) return;
         if (await answers(host)) {
           if (!live()) return;
+          note(`up after ${Math.round((Date.now() - start) / 1000)} s`);
           phase = 'up';
           // A beat so "awake" registers before the session replaces it.
           if (mode === 'connect') setTimeout(() => { if (live()) done('up'); }, 450);
@@ -185,16 +204,39 @@
             if (!again.ask) {
               sent++;
               heardFrom(again);
+              note(`wake ${sent} sent: ${wakeAnswer(again)}`, again.log);
+            } else {
+              note(`resend not sent: ${wakeAnswer(again)}`, again.log);
             }
-          } catch {
+          } catch (e) {
             // Still waiting: the next resend may get through.
+            note(`resend not sent: ${e.message}`, e.data?.log);
           }
         }
       }
-      if (live()) phase = 'timedout';
+      if (live()) {
+        note(`no answer after ${Math.round((Date.now() - start) / 1000)} s, ${sent === 1 ? '1 wake' : `${sent} wakes`} sent`);
+        phase = 'timedout';
+      }
     } finally {
       clearInterval(tick);
       if (live()) elapsed = Date.now() - start;
+    }
+  }
+
+  // A line for Details, with the time into the wait, then the server's own
+  // lines for that wake.
+  function note(text, log = []) {
+    details.push(`${clock(Date.now() - started)} ${text}`);
+    for (const line of log ?? []) details.push(line);
+  }
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(details.join('\n') + '\n');
+      toast('Copied.');
+    } catch {
+      toast("Couldn't copy.", { error: true });
     }
   }
 
@@ -236,6 +278,21 @@
   );
 </script>
 
+<!-- This wake's own lines, behind Details (the app's waking dialog has the same). -->
+{#snippet detailsBlock()}
+  <div class="details-block">
+    <button class="button text details-toggle" type="button" aria-expanded={showDetails} onclick={() => (showDetails = !showDetails)}>
+      {showDetails ? 'Hide Details' : 'Details'}<span class="chev" class:open={showDetails}><Icon name="chevron-down" size={18} /></span>
+    </button>
+    {#if showDetails}
+      <!-- Focusable so it scrolls from the keyboard. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <pre class="details" tabindex="0" aria-label="Details">{details.join('\n')}</pre>
+      <button class="button text copy" type="button" onclick={copyDetails}><Icon name="copy" size={16} />Copy</button>
+    {/if}
+  </div>
+{/snippet}
+
 {#if step === 'confirm'}
   <Modal title={mode === 'connect' ? 'Wake and Connect?' : 'Wake Host?'} onClose={() => done('cancel')}>
     {#snippet children()}
@@ -254,6 +311,7 @@
         submitLabel={login.busy ? 'Waking…' : 'Wake'} trustLabel="Trust and Wake"
         note={`${via.label} wakes it from its own network. Sign in to it; this isn't saved.`}
         onSubmit={() => submitLogin()} onTrust={(fp) => submitLogin(fp)} onDistrust={() => (login.ask = null)} onCancel={close} />
+      {#if details.length}{@render detailsBlock()}{/if}
     {/snippet}
   </Modal>
 {:else if step === 'wait'}
@@ -268,6 +326,7 @@
         <h3>{title}</h3>
         <p class="muted" aria-live="polite">{body}</p>
         {#if phase === 'waiting' && where}<p class="where">{where}</p>{/if}
+        {#if details.length}{@render detailsBlock()}{/if}
       </div>
     {/snippet}
     {#snippet footer()}
@@ -308,4 +367,13 @@
     .r2, .r3 { display: none; }
   }
   .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .details-block { display: flex; flex-direction: column; align-items: center; align-self: stretch; text-align: center; }
+  .details-toggle { margin-top: 12px; height: 36px; font-size: 13px; }
+  .chev { display: inline-flex; transition: transform 200ms; }
+  .chev.open { transform: rotate(180deg); }
+  .details { align-self: stretch; margin: 4px 0 0; max-height: 200px; overflow: auto; padding: 10px 12px; text-align: left;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); color: var(--text-2);
+    font-family: var(--mono); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .copy { height: 32px; font-size: 13px; }
 </style>

@@ -70,7 +70,7 @@ impl Table {
             if let Some(u) = s.agent_ufrag {
                 self.by_ufrag.remove(&u);
             }
-            eprintln!(
+            crate::log_line!(
                 "relay: session over after {} s, {:.1} MB passed",
                 s.created.elapsed().as_secs(),
                 s.bytes as f64 / 1e6
@@ -308,7 +308,7 @@ impl Narrow {
         let (kbps, ms) = v.split_once(',').unwrap_or((&v, "0"));
         let kbps: f64 = kbps.trim().parse().ok()?;
         let ms: u64 = ms.trim().parse().ok()?;
-        eprintln!("relay: agents' packets narrowed to {kbps} kbit/s, {ms} ms (testing)");
+        crate::log_line!("relay: agents' packets narrowed to {kbps} kbit/s, {ms} ms (testing)");
         Some(Self {
             rate: kbps * 1000.0 / 8.0,
             delay: Duration::from_millis(ms),

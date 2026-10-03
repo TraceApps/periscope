@@ -56,6 +56,7 @@ class WakeAndWait {
     this.pollEvery = const Duration(seconds: 2),
     this.resendEvery = const Duration(seconds: 15),
     this.timeout = const Duration(minutes: 2),
+    this.log,
   });
 
   final Future<WakeResult> Function() sendPacket;
@@ -63,6 +64,10 @@ class WakeAndWait {
   final Duration pollEvery;
   final Duration resendEvery;
   final Duration timeout;
+
+  /// Where each send, resend and the ending are written (the wake's
+  /// [WakeLog]), if anywhere.
+  final void Function(String line)? log;
 
   Stream<WakeProgress> run() async* {
     // From package:clock so tests can run the whole wait in fake time.
@@ -81,28 +86,42 @@ class WakeAndWait {
       return result;
     }
 
+    String secs() => '${watch.elapsed.inSeconds} s';
+
     var last = await send();
     if (!last.sent) {
+      log?.call('failed: ${last.error ?? 'no route to send the packet'}');
       yield WakeFailed(
         watch.elapsed,
         last.error ?? 'no route to send the packet',
       );
       return;
     }
+    log?.call('wake 1 sent');
     yield WakeWaiting(watch.elapsed, packetsSent: sent, last: last);
 
     while (watch.elapsed < timeout) {
       await Future<void>.delayed(pollEvery);
       if (await isUp()) {
+        log?.call('up after ${secs()}');
         yield WakeUp(watch.elapsed);
         return;
       }
       if (watch.elapsed - lastSend >= resendEvery) {
+        log?.call('resend after ${secs()}');
         final again = await send();
-        if (again.sent) last = again;
+        if (again.sent) {
+          last = again;
+          log?.call('wake $sent sent');
+        } else {
+          log?.call('resend not sent: ${again.error ?? 'no route'}');
+        }
       }
       yield WakeWaiting(watch.elapsed, packetsSent: sent, last: last);
     }
+    log?.call(
+      'no answer after ${secs()}, ${sent == 1 ? '1 wake' : '$sent wakes'} sent',
+    );
     yield WakeTimedOut(watch.elapsed, arpCaveat: caveat);
   }
 }

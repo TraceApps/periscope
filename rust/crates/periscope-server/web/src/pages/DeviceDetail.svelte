@@ -222,7 +222,7 @@
     }
     return out;
   });
-  const kinds = { wired: 'Wired', wifi: 'Wi-Fi', vpn: 'VPN' };
+  const kinds = { wired: 'Wired', wifi: 'Wi-Fi', vpn: 'VPN', virtual: 'Virtual' };
   const bytes = (n) => {
     if (n == null) return '';
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];

@@ -151,11 +151,15 @@ fn addresses() -> Vec<Value> {
                 continue;
             }
             let name = a.FriendlyName.to_string().unwrap_or_default();
-            let kind = match a.IfType {
-                IF_TYPE_IEEE80211 => "wifi",
-                IF_TYPE_ETHERNET_CSMACD => "wired",
-                _ => "vpn",
-            };
+            // Hyper-V's and WSL's vEthernet, VirtualBox's and VMware's
+            // host-only networks are Ethernet to Windows, but a wake sent to
+            // their MAC address never reaches the computer.
+            let kind = crate::wol::windows_adapter_kind(
+                a.IfType == IF_TYPE_IEEE80211,
+                a.IfType == IF_TYPE_ETHERNET_CSMACD,
+                &name,
+                &a.Description.to_string().unwrap_or_default(),
+            );
             let mac = (a.PhysicalAddressLength == 6)
                 .then(|| a.PhysicalAddress[..6].iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":"))
                 .filter(|m| m != "00:00:00:00:00:00");
@@ -189,5 +193,6 @@ fn addresses() -> Vec<Value> {
             }
         }
     }
+    crate::wol::keep_external_switch(&mut out);
     out
 }

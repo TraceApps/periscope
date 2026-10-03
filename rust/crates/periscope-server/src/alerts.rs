@@ -289,7 +289,7 @@ fn email_admins(app: &App, subject: &str, text: &str) {
 /// Tells whoever's set to hear it, and notes it in Activity.
 async fn announce(app: &Arc<App>, event: &str, id: i64, computer: &str, text: String) {
     let c = config(app);
-    eprintln!("alerts: {text}");
+    crate::log_line!("alerts: {text}");
     if !active(app, &c) {
         return;
     }
@@ -298,7 +298,7 @@ async fn announce(app: &Arc<App>, event: &str, id: i64, computer: &str, text: St
     if !c.webhook.is_empty()
         && let Err(e) = post_webhook(&c, event, &title, &text, computer).await
     {
-        eprintln!("alerts: the webhook failed: {e}");
+        crate::log_line!("alerts: the webhook failed: {e}");
     }
     if c.email && crate::email::enabled(app) {
         email_admins(app, &format!("{title}: {}", if event == "offline" { "offline" } else { "back online" }), &text);

@@ -332,7 +332,7 @@ pub async fn accept(
         };
         activity::record(&tx, Actor::Named(id, &name), what, None, detail, &ip);
         tx.commit()?;
-        eprintln!("{} (#{id})", if kind == "invite" { "person joined" } else { "password reset" });
+        crate::log_line!("{} (#{id})", if kind == "invite" { "person joined" } else { "password reset" });
         id
     };
     let session = start_session(&app, id)?;
@@ -420,7 +420,7 @@ pub async fn remove(
         &ip,
     );
     tx.commit()?;
-    eprintln!("person #{id} removed by {}, {moved} computers moved to them", user.username);
+    crate::log_line!("person #{id} removed by {}, {moved} computers moved to them", user.username);
     Ok(Json(json!({ "moved": moved })))
 }
 

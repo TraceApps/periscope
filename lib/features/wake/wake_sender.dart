@@ -9,6 +9,7 @@ import '../hosts/model/host.dart';
 import '../terminal/ssh_connect_flow.dart';
 import '../terminal/ssh_client_service.dart';
 import 'router_networks.dart';
+import 'wake_log.dart';
 import 'wake_relay.dart';
 import 'wake_router.dart';
 import 'wake_service.dart';
@@ -21,18 +22,28 @@ import 'wake_service.dart';
 /// unicast can arrive, and only while the last router still remembers the
 /// sleeping machine. A relay on the host's own network broadcasts there,
 /// which always works. Keeps the relay's SSH connection for resends, until
-/// [close].
+/// [close]. Every step goes to [log] (the diagnostics log, and the waking
+/// dialog's Details).
 class WakeSender {
-  WakeSender(this.context, this.host);
+  WakeSender(this.context, this.host, {WakeLog? log, this.routeWhy})
+    : log = log ?? WakeLog(host.label);
 
   final BuildContext context;
   final Host host;
+  final WakeLog log;
+
+  /// Why it goes through its relay, where the caller knows better than
+  /// [wakeRouteReason] (the server named the router).
+  final String? routeWhy;
+
   SSHClient? _relayClient;
+  int _sends = 0;
 
   Future<WakeResult> send() async {
+    final first = _sends++ == 0;
     final mac = normalizeMac(host.macAddress ?? '');
     if (mac == null) {
-      debugPrint('WAKE ${host.label}: no usable MAC (${host.macAddress})');
+      log.add('no usable MAC (${host.macAddress ?? 'none'})');
       return WakeResult(
         targets: const <String>[],
         arpCaveat: false,
@@ -45,50 +56,42 @@ class WakeSender {
     if (!context.mounted) {
       return WakeResult(targets: const <String>[], arpCaveat: false);
     }
-    final relay = effectiveWakeRelay(
-      AppScope.of(context),
-      host,
-      resolved: target,
-    );
-    debugPrint(
-      'WAKE ${host.label} ($mac, ${host.address}'
-      '${target == null ? '' : ' = ${intToIpv4(target)}'}): '
-      '${relay == null ? 'from this device' : 'through ${relay.label} '
-                'at ${relay.address}:${relay.port}${host.wakeViaId == null ? ' (router)' : ''}'}',
-    );
+    final scope = AppScope.of(context);
+    final relay = effectiveWakeRelay(scope, host, resolved: target);
+    if (first) {
+      log.add(
+        'MAC $mac (${host.fromServer ? "the computer's agent report" : 'host setting'}), '
+        'address ${addressText(host.address, target)}',
+      );
+      final why =
+          routeWhy ??
+          wakeRouteReason(
+            host,
+            relay,
+            scope.hosts.hosts,
+            scope.settings.wakeRouters,
+            resolved: target,
+          );
+      log.add(
+        relay == null
+            ? 'route: from this device ($why)'
+            : 'route: through ${relay.label} at ${relay.address}:${relay.port} ($why)',
+      );
+    }
     if (relay == null) {
-      return AppScope.of(context).wake
-          .wake(mac: mac, address: host.address, sameSubnet: false);
+      // Straight to its address too, looked up when it's a name.
+      final to = ipv4ToInt(host.address) != null || target == null
+          ? host.address
+          : intToIpv4(target);
+      final r = await scope.wake.wake(mac: mac, address: to, sameSubnet: false);
+      log.add(
+        r.sent
+            ? 'sent from this device to ${r.targets.join(', ')}'
+            : 'not sent from this device: ${r.error}',
+      );
+      return r;
     }
     return _sendThrough(relay, mac, target);
-  }
-
-  /// The relay's interfaces, and what they say about the networks it
-  /// serves, kept for the next choice of router. Empty if it can't say.
-  Future<List<RouterInterface>> _interfaces(
-    SSHClient client,
-    Host relay,
-  ) async {
-    try {
-      final out = await client
-          .run(routerInterfacesCommand())
-          .timeout(const Duration(seconds: 10));
-      final interfaces = parseRouterInterfaces(terminalDecoder.convert(out));
-      debugPrint(
-        'WAKE through ${relay.label}: interfaces ${interfaces.join(', ')}',
-      );
-      if (context.mounted) {
-        await rememberRouterNetworks(
-          AppScope.of(context).settings,
-          relay.id,
-          interfaces,
-        );
-      }
-      return interfaces;
-    } catch (e) {
-      debugPrint('WAKE through ${relay.label}: no interface list ($e)');
-      return const <RouterInterface>[];
-    }
   }
 
   Future<WakeResult> _sendThrough(Host relay, String mac, int? target) async {
@@ -96,70 +99,147 @@ class WakeSender {
     if (client == null || client.isClosed) {
       client = await openSshClient(context, relay);
       if (client == null) {
-        debugPrint('WAKE through ${relay.label}: could not sign in');
+        log.add('could not sign in to ${relay.label}');
         return WakeResult(
           targets: const <String>[],
           arpCaveat: false,
           error: tr.wakeRelayUnreachable(relay.label),
         );
       }
+      log.add('signed in to ${relay.label}');
       _relayClient = client;
     }
-    try {
-      final on = interfacesToWake(await _interfaces(client, relay), target);
-      if (on.isNotEmpty) {
-        debugPrint(
-          'WAKE through ${relay.label}: on ${on.map((i) => '${i.name} (${i.net})').join(', ')}',
-        );
-      }
-      final session = await client.execute(
-        relayWakeCommand(
-          mac,
-          interfaces: <String>[for (final i in on) i.name],
-          broadcasts: <String>[for (final i in on) intToIpv4(i.net.broadcast)],
-        ),
-      );
-      final errors = StringBuffer();
-      final errSub = session.stderr.listen(
-        (d) => errors.write(terminalDecoder.convert(d)),
-      );
-      await session.stdout.drain<void>();
-      await session.done;
-      await errSub.cancel();
-      debugPrint(
-        'WAKE through ${relay.label}: exit ${session.exitCode}'
-        '${errors.isEmpty ? '' : ', stderr: ${errors.toString().trim()}'}',
-      );
-      if (session.exitCode == 127) {
-        return WakeResult(
-          targets: const <String>[],
-          arpCaveat: false,
-          error: tr.wakeRelayNoTool(relay.label),
-        );
-      }
-      if (session.exitCode != 0) {
-        final detail = errors.toString().trim();
-        return WakeResult(
-          targets: const <String>[],
-          arpCaveat: false,
-          error: detail.isEmpty ? tr.wakeRelayFailed(relay.label) : detail,
-        );
-      }
-      return WakeResult(targets: <String>[relay.label], arpCaveat: false);
-    } catch (e) {
-      debugPrint('WAKE through ${relay.label} failed: $e');
-      _relayClient = null;
-      return WakeResult(
-        targets: const <String>[],
-        arpCaveat: false,
-        error: '$e',
-      );
-    }
+    final settings = context.mounted ? AppScope.of(context).settings : null;
+    final result = await wakeThroughShell(
+      _SshShell(client),
+      relay,
+      mac,
+      target,
+      log,
+      remember: settings == null
+          ? null
+          : (interfaces) =>
+                rememberRouterNetworks(settings, relay.id, interfaces),
+    );
+    if (result.error != null && client.isClosed) _relayClient = null;
+    return result;
   }
 
   void close() {
     _relayClient?.close();
     _relayClient = null;
+  }
+}
+
+/// [name] and what it resolved to, for the wake's log.
+String addressText(String name, int? resolved) {
+  if (resolved == null) {
+    return name.isEmpty ? 'none' : '$name (not resolved to IPv4)';
+  }
+  final ip = intToIpv4(resolved);
+  return ip == name ? name : '$name = $ip';
+}
+
+/// What a wake through a router needs from its SSH connection: a command's
+/// output (its interfaces), and a command's exit status and errors (the
+/// wake itself). An SSH client in the app, a stand-in in tests.
+abstract class RouterShell {
+  Future<String> output(String command);
+
+  Future<(int?, String)> run(String command);
+}
+
+class _SshShell implements RouterShell {
+  _SshShell(this.client);
+
+  final SSHClient client;
+
+  @override
+  Future<String> output(String command) async => terminalDecoder.convert(
+    await client.run(command).timeout(const Duration(seconds: 10)),
+  );
+
+  @override
+  Future<(int?, String)> run(String command) async {
+    final session = await client.execute(command);
+    final errors = StringBuffer();
+    final errSub = session.stderr.listen(
+      (d) => errors.write(terminalDecoder.convert(d)),
+    );
+    await session.stdout.drain<void>();
+    await session.done;
+    await errSub.cancel();
+    return (session.exitCode, errors.toString().trim());
+  }
+}
+
+/// Wakes [mac] through [relay] over [shell]: lists its interfaces (kept with
+/// [remember], for the next choice of router), picks those on [target]'s
+/// network, and runs the wake command there, writing each step to [log]:
+/// the interfaces, the ones chosen, the exact command, its exit status and
+/// errors.
+Future<WakeResult> wakeThroughShell(
+  RouterShell shell,
+  Host relay,
+  String mac,
+  int? target,
+  WakeLog log, {
+  Future<void> Function(List<RouterInterface> interfaces)? remember,
+}) async {
+  try {
+    List<RouterInterface> interfaces;
+    try {
+      interfaces = parseRouterInterfaces(
+        await shell.output(routerInterfacesCommand()),
+      );
+      log.add(
+        interfaces.isEmpty
+            ? 'interfaces: none listed'
+            : 'interfaces: ${interfaces.join('; ')}',
+      );
+      if (remember != null) await remember(interfaces);
+    } catch (e) {
+      log.add('interfaces: could not list them ($e)');
+      interfaces = const <RouterInterface>[];
+    }
+    final on = interfacesToWake(interfaces, target);
+    final names = on.map((i) => i.name).join(', ');
+    final matched = target != null && on.any((i) => i.net.contains(target));
+    log.add(
+      on.isEmpty
+          ? 'chosen: none, so every tool and interface it has'
+          : matched
+          ? "chosen: $names (on the computer's network)"
+          : "chosen: $names (every LAN side: none is on the computer's network)",
+    );
+    final command = relayWakeCommand(
+      mac,
+      interfaces: <String>[for (final i in on) i.name],
+      broadcasts: <String>[for (final i in on) intToIpv4(i.net.broadcast)],
+    );
+    log.add('command: $command');
+    final (exit, errors) = await shell.run(command);
+    log.add(
+      'exit ${exit ?? 'status unknown'}${errors.isEmpty ? '' : ', stderr: $errors'}',
+    );
+    if (exit == 127) {
+      return WakeResult(
+        targets: const <String>[],
+        arpCaveat: false,
+        error: tr.wakeRelayNoTool(relay.label),
+      );
+    }
+    if (exit != 0) {
+      return WakeResult(
+        targets: const <String>[],
+        arpCaveat: false,
+        error: errors.isEmpty ? tr.wakeRelayFailed(relay.label) : errors,
+      );
+    }
+    return WakeResult(targets: <String>[relay.label], arpCaveat: false);
+  } catch (e) {
+    log.add('through ${relay.label} failed: $e');
+    return WakeResult(targets: const <String>[], arpCaveat: false, error: '$e');
   }
 }
 

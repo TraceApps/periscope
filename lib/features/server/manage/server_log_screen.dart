@@ -1,0 +1,300 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../app/app_scope.dart';
+import '../../../core/platform/save_file.dart';
+import '../../../core/theme/theme.dart';
+import '../../../core/theme/tokens.dart';
+import '../../../l10n/l10n.dart';
+import '../../lock/app_lock.dart';
+import '../periscope_server.dart';
+import 'manage_common.dart';
+
+/// The latest lines the server wrote to its log (Server Settings,
+/// Diagnostics; admins only): newest at the bottom, with a filter, Wake
+/// Only (every wake's `wake:` lines), Copy, and Share or Save. The web
+/// console's Settings, Diagnostics has the same.
+class ServerLogScreen extends StatefulWidget {
+  const ServerLogScreen({this.fetch, super.key});
+
+  /// Reads the log, `?filter=wake` with [wakeOnly]; the server's, unless a
+  /// test stands in.
+  final Future<String> Function(bool wakeOnly)? fetch;
+
+  @override
+  State<ServerLogScreen> createState() => _ServerLogScreenState();
+}
+
+class _ServerLogScreenState extends State<ServerLogScreen> {
+  final TextEditingController _filter = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  String? _text;
+  String? _error;
+  bool _wakeOnly = false;
+  bool _busy = false;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<String> _read(bool wakeOnly) async {
+    final fetch = widget.fetch;
+    if (fetch != null) return fetch(wakeOnly);
+    final server = AppScope.of(context).server!;
+    final bytes = await server.apiBytes(
+      '/server-log${wakeOnly ? '?filter=wake' : ''}',
+    );
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final text = await _read(_wakeOnly);
+      if (!mounted) return;
+      setState(() => _text = text);
+      // Newest at the bottom, in view.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
+    } on ServerException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<String> get _shown {
+    final lines = (_text ?? '').split('\n').where((l) => l.isNotEmpty);
+    final q = _filter.text.trim().toLowerCase();
+    return q.isEmpty
+        ? lines.toList()
+        : lines.where((l) => l.toLowerCase().contains(q)).toList();
+  }
+
+  String get _report => '${_shown.join('\n')}\n';
+
+  String _fileName() =>
+      'periscope-server-log-'
+      '${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}.txt';
+
+  Future<void> _copy() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    await Clipboard.setData(ClipboardData(text: _report));
+    messenger.showSnackBar(SnackBar(content: Text(l.serverLogCopied)));
+  }
+
+  Future<void> _share() async {
+    final file = File(
+      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
+      '${_fileName()}',
+    );
+    await file.writeAsString(_report, flush: true);
+    if (!mounted) return;
+    final subject = context.l10n.adminServerLog;
+    await leavingBriefly(
+      () => SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[XFile(file.path, mimeType: 'text/plain')],
+          subject: subject,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    try {
+      final saved = await saveFileAs(
+        utf8.encode(_report),
+        _fileName(),
+        mime: 'text/plain',
+        typeLabel: l.diagnosticsFileType,
+        extension: 'txt',
+      );
+      if (saved == null) return;
+      messenger.showSnackBar(SnackBar(content: Text(l.serverLogSaved(saved))));
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(l.serverLogSaveFailed)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    final shown = _shown;
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.adminServerLog),
+        actions: <Widget>[
+          IconButton(
+            tooltip: l.serverLogRefresh,
+            onPressed: _busy ? null : () => unawaited(_load()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(Tk.s4, Tk.s3, Tk.s4, Tk.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    l.serverLogIntro,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: Tk.s4),
+                  Wrap(
+                    spacing: Tk.s4,
+                    runSpacing: Tk.s2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: TextField(
+                          controller: _filter,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            hintText: l.serverLogFilter,
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Switch(
+                            value: _wakeOnly,
+                            onChanged: (v) {
+                              setState(() => _wakeOnly = v);
+                              unawaited(_load());
+                            },
+                          ),
+                          const SizedBox(width: Tk.s2),
+                          Text(l.serverLogWakeOnly),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Tk.s3),
+                  Expanded(child: _body(context, shown)),
+                  if (_text != null && _error == null) ...<Widget>[
+                    const SizedBox(height: Tk.s2),
+                    Text(
+                      l.serverLogLines(shown.length),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.textFaint),
+                    ),
+                  ],
+                  const SizedBox(height: Tk.s3),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: Tk.s2,
+                    runSpacing: Tk.s2,
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        onPressed: shown.isEmpty ? null : _copy,
+                        icon: const Icon(Icons.content_copy_rounded, size: 18),
+                        label: Text(l.serverLogCopy),
+                      ),
+                      if (mobile)
+                        OutlinedButton.icon(
+                          onPressed: shown.isEmpty
+                              ? null
+                              : () => unawaited(_share()),
+                          icon: const Icon(Icons.share_outlined, size: 18),
+                          label: Text(l.serverLogShare),
+                        ),
+                      FilledButton.icon(
+                        onPressed: shown.isEmpty
+                            ? null
+                            : () => unawaited(_save()),
+                        icon: const Icon(Icons.save_alt_outlined, size: 18),
+                        label: Text(l.serverLogSave),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, List<String> shown) {
+    final l = context.l10n;
+    final c = PsColors.of(context);
+    if (_text == null || _error != null) {
+      return LoadState(error: _error, onRetry: () => unawaited(_load()));
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.surfaceRaised,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(Tk.radius),
+      ),
+      child: Scrollbar(
+        controller: _scroll,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Tk.s3,
+            vertical: Tk.s3,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: shown.isEmpty
+                ? Text(
+                    _filter.text.trim().isNotEmpty
+                        ? l.serverLogNoMatch
+                        : _wakeOnly
+                        ? l.serverLogNoWakes
+                        : l.serverLogNone,
+                    style: TextStyle(color: c.textFaint),
+                  )
+                : SelectableText(
+                    shown.join('\n'),
+                    style: monoStyle(context, size: 12, color: c.textPrimary),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}

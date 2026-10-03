@@ -614,6 +614,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                 icon: switch ((a as Map)['kind']) {
                   'wifi' => Icons.wifi_rounded,
                   'vpn' => Icons.vpn_lock_rounded,
+                  'virtual' => Icons.layers_outlined,
                   _ => Icons.lan_outlined,
                 },
                 title: '${a['network']}',

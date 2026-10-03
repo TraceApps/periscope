@@ -106,7 +106,8 @@ fn disks() -> Vec<Value> {
 }
 
 /// Its addresses, by network: not the loopback's, a link's own (fe80::),
-/// or containers' and virtual machines' bridges.
+/// or containers' and virtual machines' bridges and taps (see
+/// wol::linux_interface_kind).
 fn addresses() -> Vec<Value> {
     let mut out = Vec::new();
     let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
@@ -124,9 +125,15 @@ fn addresses() -> Vec<Value> {
         }
         // SAFETY: the name is a C string in the node.
         let name = unsafe { CStr::from_ptr(a.ifa_name) }.to_string_lossy().into_owned();
-        if ["lo", "docker", "veth", "br-", "virbr", "vnet"].iter().any(|p| name.starts_with(p)) {
+        // Not the loopback, or containers' and virtual machines' networks.
+        let sys = std::path::Path::new("/sys/class/net").join(&name);
+        let Some(kind) = crate::wol::linux_interface_kind(
+            &name,
+            sys.join("wireless").exists(),
+            std::fs::read_to_string(sys.join("type")).is_ok_and(|t| t.trim() == "1"),
+        ) else {
             continue;
-        }
+        };
         // SAFETY: the family says which kind of address it is.
         let address = match unsafe { (*a.ifa_addr).sa_family } as i32 {
             libc::AF_INET => {
@@ -146,16 +153,8 @@ fn addresses() -> Vec<Value> {
         if address.is_loopback() || link_local {
             continue;
         }
-        // Its kind, and its hardware address (for waking it over the
-        // network; a VPN's has none).
-        let sys = std::path::Path::new("/sys/class/net").join(&name);
-        let kind = if sys.join("wireless").exists() {
-            "wifi"
-        } else if std::fs::read_to_string(sys.join("type")).is_ok_and(|t| t.trim() == "1") {
-            "wired"
-        } else {
-            "vpn"
-        };
+        // Its hardware address, for waking it over the network (a VPN's
+        // has none).
         let mac = std::fs::read_to_string(sys.join("address"))
             .ok()
             .map(|m| m.trim().to_owned())

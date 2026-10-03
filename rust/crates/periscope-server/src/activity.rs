@@ -93,7 +93,7 @@ pub fn record(
             ip.0
         ],
     ) {
-        eprintln!("activity not recorded ({kind}): {e}");
+        crate::log_line!("activity not recorded ({kind}): {e}");
     }
 }
 
@@ -112,7 +112,7 @@ pub fn start_pruning(app: Arc<App>) {
                     "DELETE FROM events WHERE at < {cutoff}; DELETE FROM uninstalls WHERE created < {cutoff};"
                 ))
             {
-                eprintln!("activity not pruned: {e}");
+                crate::log_line!("activity not pruned: {e}");
             }
         }
     });

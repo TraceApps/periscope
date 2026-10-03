@@ -131,4 +131,33 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets("Details shows this wake's own lines", (tester) async {
+    final probe = _Probe(1000);
+    final wake = _Wake();
+    await open(tester, probe, wake);
+    await tester.pump();
+    expect(find.text('Details'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await tester.pump();
+    expect(find.text('Hide Details'), findsOneWidget);
+    final text = tester.widget<SelectableText>(find.byType(SelectableText));
+    expect(
+      text.data,
+      contains('MAC aa:bb:cc:dd:ee:ff (host setting), address 198.51.100.159'),
+    );
+    expect(
+      text.data,
+      contains(
+        'route: from this device (no Wake Through, and no Wake Routers set '
+        'up)',
+      ),
+    );
+    expect(text.data, contains('sent from this device to 198.51.100.255:9'));
+    expect(text.data, contains('wake 1 sent'));
+    expect(find.text('Copy'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 30));
+  });
 }

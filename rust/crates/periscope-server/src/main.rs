@@ -47,6 +47,7 @@ mod prefs;
 mod pictures;
 mod relay;
 mod screen;
+mod server_log;
 mod sync;
 mod terminal_tools;
 mod settings;
@@ -115,7 +116,7 @@ async fn main() -> Result<()> {
     let relay_port: u16 = env("PERISCOPE_RELAY_PORT").and_then(|p| p.parse().ok()).unwrap_or(port);
     let relay = relay::Relay::start(relay_port)
         .await
-        .inspect_err(|e| eprintln!("no relay: {e:#}"))
+        .inspect_err(|e| log_line!("no relay: {e:#}"))
         .ok();
     // A restore an admin asked for, before anything opens the database.
     backup::apply_pending(&data);
@@ -245,6 +246,7 @@ async fn main() -> Result<()> {
         .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))
         .route("/deploy/update", post(deploy::update))
         .route("/settings", get(settings::get).put(settings::set))
+        .route("/server-log", get(server_log::get))
         .route("/backups", get(backup::overview).post(backup::make_now))
         .route("/backups/schedule", axum::routing::put(backup::set_schedule))
         .route("/backups/upload-restore", axum::routing::put(backup::upload_restore).layer(axum::extract::DefaultBodyLimit::disable()))

@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now};
+use crate::server_log::WakeTrace;
 
 /// Whether the web terminal is on: PERISCOPE_WEB_TERMINAL says so when set
 /// (and locks the setting), else what an admin chose; off until then.
@@ -231,31 +232,48 @@ pub struct WakeLogin {
 /// a host on the server's own network; and when neither could send it, through
 /// the person's Wake Router for its network (Account > Wake Routers), as the
 /// app does.
-pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, login: Option<Json<WakeLogin>>) -> ApiResult<Json<Value>> {
-    require(&app)?;
-    let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
+pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, login: Option<Json<WakeLogin>>) -> Response {
+    let mut trace = WakeTrace::new(format!("host #{id}"));
+    let result = wake_host(&app, &user, &ip, id, login.map(|l| l.0).unwrap_or_default(), &mut trace).await;
+    trace.answer(result)
+}
+
+async fn wake_host(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: WakeLogin, trace: &mut WakeTrace) -> ApiResult<Json<Value>> {
+    require(app)?;
+    let row = usable_host(app, user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
+    trace.named(&row.label);
     // The wake address is the owner's own (it isn't shown to anyone a host is shared with).
     if row.owner != user.id {
         return Err(ApiError::new(StatusCode::FORBIDDEN, "Only the person who saved this host can wake it."));
     }
     let options: Value = serde_json::from_str(&row.options).unwrap_or_else(|_| json!({}));
-    let Some(mac) = options["mac"].as_str().filter(|m| !m.is_empty()).map(str::to_owned) else {
+    let mac = options["mac"].as_str().filter(|m| !m.is_empty()).map(str::to_owned);
+    let lan = ipv4_of(row.address.trim()).await;
+    trace.line(format!(
+        "asked by {} (saved host #{id}{}), MAC {} (host setting), address {}",
+        user.username,
+        if login.again { ", resend" } else { "" },
+        mac.as_deref().unwrap_or("none"),
+        crate::devices::address_text(row.address.trim(), lan),
+    ));
+    let Some(mac) = mac else {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one in Edit."));
     };
-    let lan = ipv4_of(row.address.trim()).await;
-    let login = login.map(|l| l.0).unwrap_or_default();
     if let Some(via) = options["wake_via"].as_str().filter(|v| !v.is_empty()) {
-        let Some(relay) = relay_host(&app, user.id, via)? else {
+        let Some(relay) = relay_host(app, user.id, via)? else {
+            trace.line(format!("its Wake Through ({via}) isn't one of {}'s SSH hosts any more", user.username));
             return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {} is woken through isn't there any more, or isn't an SSH host. Change Wake Through in Edit.", row.label)));
         };
+        trace.line(format!("route: through {} at {}:{} (its Wake Through)", relay.label, relay.address, relay.port));
         let woken = Woken { kind: "host_wake_sent", device: None, detail: json!({ "host": row.label }) };
-        return wake_through(&app, &user, &ip, relay, &row.label, &mac, lan, login, woken).await;
+        return wake_through(app, user, ip, relay, &row.label, &mac, lan, login, woken, trace).await;
     }
     let again = login.again;
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
-    let server_on_lan = matches!((crate::devices::server_ip(), lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
-    let report = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, |agent_nets| match lan {
+    let me = crate::devices::server_ip();
+    let server_on_lan = matches!((me, lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
+    let report = crate::devices::pass_wake(app, std::slice::from_ref(&mac), Some(user.id), server_on_lan, trace, |agent_nets| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
@@ -263,29 +281,29 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
     if !report.sent() {
         // Nothing on its network could send it: the Wake Router for it can.
         let client: Option<String> = app.db.lock().unwrap().query_row("SELECT client_id FROM saved_hosts WHERE id = ?1", params![id], |r| r.get(0)).optional()?.flatten();
-        let (router, has_routers) = wake_router_for(&app, user.id, client.as_deref(), lan)?;
+        let (router, has_routers) = wake_router_for(app, user.id, client.as_deref(), lan, trace)?;
         if let Some(relay) = router {
             let woken = Woken { kind: "host_wake_sent", device: None, detail };
-            return wake_through(&app, &user, &ip, relay, &row.label, &mac, lan, login, woken).await;
+            return wake_through(app, user, ip, relay, &row.label, &mac, lan, login, woken, trace).await;
         }
         // No way onto its network: straight to its address, as the app sends it too.
         if let Some(to) = lan
-            && crate::devices::send_unicast(&mac, to)
+            && crate::devices::send_unicast(&mac, to, trace)
         {
             if !again {
                 let mut detail = detail;
                 detail["unicast"] = json!(to.to_string());
-                activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
+                activity::record(&app.db.lock().unwrap(), Actor::User(user), "host_wake_sent", None, detail, ip);
             }
-            return Ok(Json(json!({ "ok": true, "unicast": true })));
+            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string() })));
         }
         if !again {
-            activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
+            activity::record(&app.db.lock().unwrap(), Actor::User(user), "host_wake_sent", None, detail, ip);
         }
         return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {}. {}", row.label, report.why_not(lan, true, has_routers))));
     }
     if !again {
-        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
+        activity::record(&app.db.lock().unwrap(), Actor::User(user), "host_wake_sent", None, detail, ip);
     }
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
 }
@@ -337,6 +355,13 @@ pub(crate) struct Relay {
     known: Option<String>,
 }
 
+impl Relay {
+    /// `address:port`, for the server's log.
+    pub(crate) fn at(&self) -> String {
+        format!("{}:{}", self.address, self.port)
+    }
+}
+
 /// [user]'s own SSH host the app knows as [client], if it's there.
 pub(crate) fn relay_host(app: &App, user: i64, client: &str) -> rusqlite::Result<Option<Relay>> {
     relay_in(&app.db.lock().unwrap(), user, client)
@@ -357,14 +382,24 @@ pub(crate) fn relay_in(db: &rusqlite::Connection, user: i64, client: &str) -> ru
 /// still there; none for a machine that is itself one of them ([woken], its
 /// saved host's id), as a router never wakes itself. And whether they have
 /// any routers at all, for saying why nothing could wake it.
-pub(crate) fn wake_router_for(app: &App, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>) -> rusqlite::Result<(Option<Relay>, bool)> {
-    wake_router_in(&app.db.lock().unwrap(), user, woken, target)
+pub(crate) fn wake_router_for(app: &App, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>, trace: &mut WakeTrace) -> rusqlite::Result<(Option<Relay>, bool)> {
+    let (router, has, why) = wake_router_in(&app.db.lock().unwrap(), user, woken, target)?;
+    match &router {
+        Some(r) => trace.line(format!("route: through Wake Router {} at {}:{} ({why})", r.label, r.address, r.port)),
+        None => trace.line(format!("no Wake Router: {why}")),
+    }
+    Ok((router, has))
 }
 
-fn wake_router_in(db: &rusqlite::Connection, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>) -> rusqlite::Result<(Option<Relay>, bool)> {
+/// The Wake Router for [target] (see [wake_router_for]), whether there are
+/// any, and why that one (or none), for the server's log.
+fn wake_router_in(db: &rusqlite::Connection, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>) -> rusqlite::Result<(Option<Relay>, bool, String)> {
     let (routers, _) = crate::prefs::wake_routers(db, user);
-    if routers.is_empty() || woken.is_some_and(|w| routers.iter().any(|r| r.id == w)) {
-        return Ok((None, !routers.is_empty()));
+    if routers.is_empty() {
+        return Ok((None, false, "none set up".to_owned()));
+    }
+    if woken.is_some_and(|w| routers.iter().any(|r| r.id == w)) {
+        return Ok((None, true, "it is a Wake Router itself".to_owned()));
     }
     let mut present = Vec::new();
     let mut hosts = Vec::new();
@@ -375,7 +410,9 @@ fn wake_router_in(db: &rusqlite::Connection, user: i64, woken: Option<&str>, tar
         }
     }
     let has = !present.is_empty();
-    Ok((crate::wake_router::choose_router(&present, target).map(|i| hosts.swap_remove(i)), has))
+    let chosen = crate::wake_router::choose_router(&present, target);
+    let why = crate::wake_router::router_reason(&present, target, chosen);
+    Ok((chosen.map(|i| hosts.swap_remove(i)), has, why))
 }
 
 /// Signs in to [relay] with what the page typed. `Err` is the answer when the
@@ -431,14 +468,26 @@ pub(crate) struct Woken<'a> {
 /// kept as the ones it serves (unless they were set by hand), as the app's
 /// rememberRouterNetworks.
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, relay: Relay, label: &str, mac: &str, target: Option<std::net::Ipv4Addr>, login: WakeLogin, woken: Woken<'_>) -> ApiResult<Json<Value>> {
+pub(crate) async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, relay: Relay, label: &str, mac: &str, target: Option<std::net::Ipv4Addr>, login: WakeLogin, woken: Woken<'_>, trace: &mut WakeTrace) -> ApiResult<Json<Value>> {
     let again = login.again;
-    let session = match sign_in_relay(app, &relay, login).await? {
-        Ok(session) => session,
-        Err(ask) => return Ok(Json(ask)),
+    let typed = if !login.key.trim().is_empty() { "a key" } else if !login.password.is_empty() { "a password" } else { "nothing typed" };
+    let session = match sign_in_relay(app, &relay, login).await {
+        Ok(Ok(session)) => {
+            trace.line(format!("signed in to {} at {}:{} with {typed}", relay.label, relay.address, relay.port));
+            session
+        }
+        Ok(Err(ask)) => {
+            trace.line(format!("{} at {}:{}: the page or app has to ask for {}", relay.label, relay.address, relay.port, if ask["ask"] == "hostkey" { "trust in its host key" } else { "its sign-in" }));
+            return Ok(Json(ask));
+        }
+        Err(e) => {
+            trace.line(format!("sign-in to {} at {}:{} failed: {}", relay.label, relay.address, relay.port, e.1));
+            return Err(e);
+        }
     };
     let mac = crate::wake_router::normal_mac(mac).unwrap_or_else(|| mac.to_owned());
-    let result = crate::wake_router::send(&session, &mac, target).await;
+    trace.line(format!("sending MAC {mac} for {} through {}", target.map(|t| t.to_string()).unwrap_or_else(|| "an unknown address".into()), relay.label));
+    let result = crate::wake_router::send(&session, &mac, target, trace).await;
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     let sent = result.as_ref().map(|r| json!({ "on": r.on, "interfaces": r.seen })).unwrap_or_else(|e| json!({ "error": e.to_string() }));
     if let Ok(r) = &result {
@@ -976,7 +1025,7 @@ pub async fn terminal(
     let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
     Ok(ws.on_upgrade(move |socket| async move {
         if let Err(e) = run(app, user, ip, id, saved, socket).await {
-            eprintln!("web terminal: {e:#}");
+            crate::log_line!("web terminal: {e:#}");
         }
     }))
 }
@@ -1121,7 +1170,7 @@ pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, header
     let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
     Ok(ws.on_upgrade(move |socket| async move {
         if let Err(e) = run_files(app, user, ip, id, saved, socket).await {
-            eprintln!("web files: {e:#}");
+            crate::log_line!("web files: {e:#}");
         }
     }))
 }
@@ -1920,7 +1969,7 @@ mod wake_router_tests {
     }
 
     fn chosen(db: &rusqlite::Connection, woken: Option<&str>, target: Option<&str>) -> (Option<String>, bool) {
-        let (r, has) = wake_router_in(db, 1, woken, target.map(|t| t.parse().unwrap())).unwrap();
+        let (r, has, _) = wake_router_in(db, 1, woken, target.map(|t| t.parse().unwrap())).unwrap();
         (r.map(|r| r.client), has)
     }
 

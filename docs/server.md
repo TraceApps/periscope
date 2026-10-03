@@ -346,6 +346,18 @@ SSH hosts, or a new one (filled in with a guess at its address, port 22 and `adm
 **Detect Networks** signs in and reads them; **Edit Networks** sets them by hand
 (empty reads them again); **Make Default** puts one first.
 
+**When a wake doesn't arrive**, the waking dialog's **Details** (web and app alike)
+shows what that wake did: the MAC address and the address it went to, the route and
+why it was chosen (a matched network, the default router, an agent computer on its
+network, or straight to its address), a router's interfaces and the ones it sent on,
+the exact command run there with its exit status and errors, what the server answered
+each send, each resend, and how it ended. The server writes the same as `wake:` lines
+in its log (see [Server Log](#server-log)), and the app's own part goes to its
+diagnostics log as `WAKE` lines. A computer's agent reports its Hyper-V, WSL,
+VirtualBox and VMware adapters as **Virtual**, so a wake never goes to their MAC
+address (a Hyper-V external switch that carries the computer's own network still
+counts as wired).
+
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** for an hour (it turns itself off after), and **Get
 Log** downloads its agent's log from the last day, from anywhere. Both are
@@ -604,6 +616,36 @@ connected to which computer and for how long, computers added and removed,
 people invited, and settings changed, each with the address it came from.
 Filter it by kind.
 
+## Server Log
+
+**Settings > Diagnostics > Server Log** in the web console, and **Manage Server >
+Server Settings > Server Log** in the app (admins): the latest 2,000 lines the server
+wrote to its output, newest at the bottom, with a filter, **Wake Only**, **Copy**,
+**Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
+so a restart starts it empty, and `docker logs` has the same lines.
+
+Every wake writes a set of `wake:` lines: who asked, the computer or host, its MAC
+addresses and the address it's woken at, the networks its agent reported (those a
+wake can't use marked), where the server is and whether that counts as the
+computer's network, which agent computers were asked to pass it on and which were
+skipped (with their addresses), the Wake Router chosen and why, the router's
+interfaces and the ones chosen, the command run there with its exit status and
+errors, the address a unicast went to, and the result. For example:
+
+```
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: asked by jay (computer #3)
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: networks it reported: Ethernet 192.0.2.106 a8:a1:59:00:11:22 wired; vEthernet (Default Switch) 172.20.48.1 00:15:5d:01:02:03 virtual (not used)
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: MACs a8:a1:59:00:11:22 (from the agent's report), target 192.0.2.106
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: server at 172.18.0.2, not on its network, so it doesn't broadcast itself
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: agents: none of the owner's computers with the agent is online
+2026-10-03T14:06:00Z wake: WIN-DESKTOP: route: through Wake Router Router at 192.0.2.1:22 (matched network 192.0.2.0/24)
+2026-10-03T14:06:01Z wake: WIN-DESKTOP: result: sent through Router on br0
+```
+
+`GET /api/server-log` returns the same as plain text (admins only); `?filter=wake`
+keeps the lines that contain it. The answer to a wake (`POST /api/devices/{id}/wake`
+or `/api/hosts/{id}/wake`) carries that wake's lines as `log`, on an error too.
+
 ## Connections: direct or relayed
 
 Each connection first tries to go straight between the device and the
@@ -677,7 +719,8 @@ role can do on the web:
   remove), **Deploy** (agent builds, which computers are behind, update them,
   deploy keys), **Activity** (the same entries and wording as the web page,
   searchable and filtered) and **Server Settings** (name, password policy,
-  email with a test, single sign-on providers, password sign-in on or off).
+  email with a test, single sign-on providers, password sign-in on or off,
+  and the [Server Log](#server-log)).
 
 The app asks the server as you, so it can never do more than the web page
 would let you.

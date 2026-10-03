@@ -140,13 +140,11 @@ class WakeService {
         }
         sentLabels.add('${labels[i]}:${_ports.join('/')}');
       }
-      debugPrint('WAKE packet $mac sent to ${sentLabels.join(', ')}');
       return WakeResult(
         targets: sentLabels,
         arpCaveat: usedUnicast && !sameSubnet,
       );
     } catch (e) {
-      debugPrint('WAKE packet $mac not sent: $e');
       return WakeResult(targets: const <String>[], arpCaveat: false, error: e);
     } finally {
       socket?.close();

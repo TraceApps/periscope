@@ -43,7 +43,7 @@ impl ApiError {
 impl<E: Into<anyhow::Error>> From<E> for ApiError {
     fn from(e: E) -> Self {
         let e = e.into();
-        eprintln!("error: {e:#}");
+        crate::log_line!("error: {e:#}");
         Self(StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong on the server.".into())
     }
 }

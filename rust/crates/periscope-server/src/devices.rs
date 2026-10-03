@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
 use crate::auth::{ApiError, ApiResult, User, now, token};
+use crate::server_log::WakeTrace;
 
 /// How long an install link works, and a help link.
 const LINK_HOURS: i64 = 24;
@@ -387,7 +388,7 @@ pub async fn enroll(State(app): State<Arc<App>>, ip: ClientIp, Json(e): Json<Enr
         &ip,
     );
     tx.commit()?;
-    eprintln!("device {}: {name} (#{id})", if again.is_some() { "joined again" } else { "joined" });
+    crate::log_line!("device {}: {name} (#{id})", if again.is_some() { "joined again" } else { "joined" });
     // Who made the link: for a help session, who's helping.
     Ok(Json(json!({ "device": id, "secret": secret, "owner": owner_name })))
 }
@@ -745,18 +746,27 @@ pub async fn wake(
     ip: ClientIp,
     Path(id): Path<i64>,
     login: Option<Json<crate::gateway::WakeLogin>>,
-) -> ApiResult<Json<Value>> {
-    let login = login.map(|l| l.0).unwrap_or_default();
+) -> Response {
+    let mut trace = WakeTrace::new(format!("computer #{id}"));
+    let result = wake_device(&app, &user, &ip, id, login.map(|l| l.0).unwrap_or_default(), &mut trace).await;
+    trace.answer(result)
+}
+
+/// The wake of computer [id] (see [wake]), each step written to [trace].
+pub(crate) async fn wake_device(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, login: crate::gateway::WakeLogin, trace: &mut WakeTrace) -> ApiResult<Json<Value>> {
     // A resend while the page waits for it: not written to Activity again.
     let again = login.again;
     let (name, machine): (String, String) = {
         let db = app.db.lock().unwrap();
-        manageable(&db, &user, id)?;
+        manageable(&db, user, id)?;
         db.query_row("SELECT name, machine FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
     };
+    trace.named(&name);
+    trace.line(format!("asked by {} (computer #{id}{})", user.username, if again { ", resend" } else { "" }));
     if app.agents.lock().unwrap().contains_key(&id) {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is already on.")));
     }
+    trace.line(format!("networks it reported: {}", reported_networks(&machine)));
     let nets = networks(&machine);
     if nets.iter().all(|n| n.mac.is_none()) {
         return Err(ApiError::new(
@@ -764,51 +774,89 @@ pub async fn wake(
             format!("{name} hasn't reported a network address to wake from. Connect to it once while it's on."),
         ));
     }
+    let (target, wake_mac) = wake_address(&nets);
     // The host this person picked to wake it through comes first.
     let via = wake_via_of(&app.db.lock().unwrap(), user.id, id)?;
     if let Some(via) = via {
-        let Some(relay) = crate::gateway::relay_host(&app, user.id, &via)? else {
+        let Some(relay) = crate::gateway::relay_host(app, user.id, &via)? else {
+            trace.line(format!("its Wake Through ({via}) isn't one of {}'s SSH hosts any more", user.username));
             return Err(ApiError::new(
                 StatusCode::CONFLICT,
                 format!("The host {name} is woken through isn't there any more. Change Wake Through on its page."),
             ));
         };
-        let (target, mac) = wake_address(&nets);
-        let mac = mac.unwrap_or_default();
+        let mac = wake_mac.unwrap_or_default();
+        trace.line(format!("MAC {mac} (from the agent's report), target {}", target.map(|t| t.to_string()).unwrap_or_else(|| "unknown".into())));
+        trace.line(format!("route: through {} at {} (its Wake Through)", relay.label, relay.at()));
         let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail: json!({}) };
-        return crate::gateway::wake_through(&app, &user, &ip, relay, &name, &mac, target, login, woken).await;
+        return crate::gateway::wake_through(app, user, ip, relay, &name, &mac, target, login, woken, trace).await;
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
+    trace.line(format!("MACs {} (from the agent's report), target {}", macs.join(", "), target.map(|t| t.to_string()).unwrap_or_else(|| "unknown".into())));
     let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
-    let report = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    let report = pass_wake(app, &macs, None, server_on_lan, trace, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
     let detail = json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) });
     if !report.sent() {
-        let (target, mac) = wake_address(&nets);
-        let (router, has_routers) = crate::gateway::wake_router_for(&app, user.id, None, target)?;
-        if let (Some(relay), Some(mac)) = (router, mac.clone()) {
+        let (router, has_routers) = crate::gateway::wake_router_for(app, user.id, None, target, trace)?;
+        if let (Some(relay), Some(mac)) = (router, wake_mac.clone()) {
             let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail };
-            return crate::gateway::wake_through(&app, &user, &ip, relay, &name, &mac, target, login, woken).await;
+            return crate::gateway::wake_through(app, user, ip, relay, &name, &mac, target, login, woken, trace).await;
         }
         // No way onto its network: straight to its address, as the app sends it too.
-        if let (Some(to), Some(mac)) = (target, mac)
-            && send_unicast(&mac, to)
+        if let (Some(to), Some(mac)) = (target, wake_mac)
+            && send_unicast(&mac, to, trace)
         {
             if !again {
                 let mut detail = detail;
                 detail["unicast"] = json!(to.to_string());
-                activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
+                activity::record(&app.db.lock().unwrap(), Actor::User(user), "wake_sent", Some((id, &name)), detail, ip);
             }
-            return Ok(Json(json!({ "ok": true, "unicast": true })));
+            return Ok(Json(json!({ "ok": true, "unicast": true, "to": to.to_string() })));
         }
         if !again {
-            activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
+            activity::record(&app.db.lock().unwrap(), Actor::User(user), "wake_sent", Some((id, &name)), detail, ip);
         }
         return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {name}. {}", report.why_not(target, false, has_routers))));
     }
     if !again {
-        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
+        activity::record(&app.db.lock().unwrap(), Actor::User(user), "wake_sent", Some((id, &name)), detail, ip);
     }
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
+}
+
+/// Every network a machine report lists, for the server's log: name,
+/// address, MAC and kind, with those a wake can't use (VPNs, virtual
+/// adapters) marked.
+fn reported_networks(machine: &str) -> String {
+    let parsed: Value = serde_json::from_str(machine).unwrap_or_default();
+    let list: Vec<String> = parsed["addresses"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|n| {
+                    let kind = n["kind"].as_str().unwrap_or("?");
+                    format!(
+                        "{} {} {} {kind}{}",
+                        n["network"].as_str().unwrap_or("?"),
+                        n["address"].as_str().unwrap_or("-"),
+                        n["mac"].as_str().unwrap_or("no MAC"),
+                        if matches!(kind, "wired" | "wifi") { "" } else { " (not used)" }
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if list.is_empty() { "none".to_owned() } else { list.join("; ") }
+}
+
+/// [name] and what it resolved to, for the server's log.
+pub(crate) fn address_text(name: &str, resolved: Option<std::net::Ipv4Addr>) -> String {
+    match resolved {
+        Some(ip) if ip.to_string() == name => name.to_owned(),
+        Some(ip) => format!("{name} = {ip}"),
+        None if name.is_empty() => "none".to_owned(),
+        None => format!("{name} (not resolved to IPv4)"),
+    }
 }
 
 /// Where a router finds a computer: its first wired or Wi-Fi IPv4 address it
@@ -876,7 +924,7 @@ impl WakeReport {
 /// networks [on_lan] accepts (they send it from inside that network), and
 /// straight from the server too, for a computer on the server's own network.
 /// [only_owner] limits the agents asked to one person's.
-pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, on_lan: impl Fn(&[Net]) -> bool) -> WakeReport {
+pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, server_on_lan: bool, trace: &mut WakeTrace, on_lan: impl Fn(&[Net]) -> bool) -> WakeReport {
     let online: Vec<(String, Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
@@ -892,24 +940,42 @@ pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, ser
             .collect()
     };
     let mut asked = Vec::new();
+    let mut asked_at = Vec::new();
     let mut skipped = Vec::new();
     for (name, agent_nets, tx) in &online {
+        let at: Vec<String> = agent_nets.iter().filter_map(|n| n.v4).map(|a| a.to_string()).collect();
+        let at = if at.is_empty() { "no address reported".to_owned() } else { at.join(", ") };
         if !on_lan(agent_nets) {
-            let at: Vec<String> = agent_nets.iter().filter_map(|n| n.v4).map(|a| a.to_string()).collect();
-            skipped.push(format!("{name} ({})", if at.is_empty() { "no address reported".to_owned() } else { at.join(", ") }));
+            skipped.push(format!("{name} ({at})"));
             continue;
         }
         for mac in macs {
             if tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() && !asked.contains(name) {
                 asked.push(name.clone());
+                asked_at.push(format!("{name} ({at})"));
             }
         }
     }
+    let server = server_ip();
+    trace.line(format!(
+        "server at {}, {}",
+        server.map(|s| s.to_string()).unwrap_or_else(|| "an unknown address".into()),
+        if server_on_lan { "on its network (same /24)" } else { "not on its network, so it doesn't broadcast itself" }
+    ));
+    trace.line(match (asked_at.is_empty(), skipped.is_empty()) {
+        (true, true) => "agents: none of the owner's computers with the agent is online".to_owned(),
+        (true, false) => format!("agents: none on its network; skipped {}", skipped.join(", ")),
+        (false, true) => format!("agents: asked {} to broadcast it", asked_at.join(", ")),
+        (false, false) => format!("agents: asked {} to broadcast it; skipped (other networks) {}", asked_at.join(", "), skipped.join(", ")),
+    });
     // From the server itself only counts where the server is on that network: a
     // broadcast from a Docker container's own bridge never leaves the machine,
     // however well it "sends".
     let direct = server_on_lan && macs.iter().filter(|mac| send_magic(mac)).count() > 0;
-    WakeReport { asked, skipped, direct, server: server_ip() }
+    if server_on_lan {
+        trace.line(format!("from the server: broadcast to 255.255.255.255 ports 9/7 {}", if direct { "sent" } else { "failed" }));
+    }
+    WakeReport { asked, skipped, direct, server }
 }
 
 /// A network a computer is on: its IPv4 (for matching a LAN) and MAC (to
@@ -973,7 +1039,13 @@ fn send_magic(mac: &str) -> bool {
 /// as the app does alongside its broadcast. It can cross from one network to
 /// another, which a broadcast can't, and arrives where the computer's router
 /// still remembers it (or its network card answers for it while it sleeps).
-pub(crate) fn send_unicast(mac: &str, to: std::net::Ipv4Addr) -> bool {
+pub(crate) fn send_unicast(mac: &str, to: std::net::Ipv4Addr, trace: &mut WakeTrace) -> bool {
+    let sent = unicast(mac, to);
+    trace.line(format!("unicast: MAC {mac} straight to {to} ports 9/7 {}", if sent { "sent (arrives only while its router remembers it)" } else { "not sent" }));
+    sent
+}
+
+fn unicast(mac: &str, to: std::net::Ipv4Addr) -> bool {
     use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
     let Ok(bytes) = parse_mac(mac) else { return false };
     let mut packet = [0xffu8; 102];
@@ -1212,7 +1284,7 @@ pub async fn remove(
     }
     // Its connection ends with the sender it's read from.
     app.agents.lock().unwrap().remove(&id);
-    eprintln!("device #{id} removed by {}", user.username);
+    crate::log_line!("device #{id} removed by {}", user.username);
     Ok(Json(json!({ "ok": true })))
 }
 
@@ -1247,6 +1319,15 @@ pub struct Bulk {
     uninstall: bool,
 }
 
+/// One computer's wake in a bulk wake, written to the server's log as any wake is.
+async fn bulk_wake(app: &Arc<App>, user: &User, ip: &ClientIp, id: i64, name: &str) -> ApiResult<Json<Value>> {
+    let mut trace = WakeTrace::new(name);
+    trace.line("bulk wake");
+    let result = wake_device(app, user, ip, id, crate::gateway::WakeLogin::default(), &mut trace).await;
+    trace.finish(&result);
+    result
+}
+
 pub async fn bulk(
     State(app): State<Arc<App>>,
     user: User,
@@ -1277,7 +1358,7 @@ pub async fn bulk(
             continue;
         };
         let outcome: ApiResult<String> = match b.action.as_str() {
-            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id), None).await.and_then(|j| {
+            "wake" => bulk_wake(&app, &user, &ip, id, &name).await.and_then(|j| {
                 if let Some(via) = j.0["ask"].as_str().and(j.0["via"].as_str()) {
                     // Its Wake Through's or Wake Router's sign-in is typed for one computer at a time.
                     Err(ApiError::new(StatusCode::CONFLICT, format!("It wakes through {via}, which needs its sign-in. Wake it on its own.")))
@@ -1574,7 +1655,7 @@ pub fn start_help_sweep(app: Arc<App>) {
                 }) {
                 Ok(rows) => rows,
                 Err(e) => {
-                    eprintln!("help sweep: {e}");
+                    crate::log_line!("help sweep: {e}");
                     continue;
                 }
             };
@@ -1589,7 +1670,7 @@ pub fn start_help_sweep(app: Arc<App>) {
                     json!({ "seconds": now() - created }),
                     &ClientIp::default(),
                 );
-                eprintln!("help session over: {name} (#{id})");
+                crate::log_line!("help session over: {name} (#{id})");
             }
         }
     });

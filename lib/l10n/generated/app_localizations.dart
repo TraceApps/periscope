@@ -2878,6 +2878,30 @@ abstract class AppLocalizations {
   /// **'Keep Trying'**
   String get wakeKeepTrying;
 
+  /// No description provided for @wakeDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get wakeDetails;
+
+  /// No description provided for @wakeHideDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Details'**
+  String get wakeHideDetails;
+
+  /// No description provided for @wakeDetailsCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get wakeDetailsCopy;
+
+  /// No description provided for @wakeDetailsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get wakeDetailsCopied;
+
   /// No description provided for @wakeConnectAnyway.
   ///
   /// In en, this message translates to:
@@ -7435,7 +7459,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageServerSettingsBody.
   ///
   /// In en, this message translates to:
-  /// **'Name, password policy, email and single sign-on.'**
+  /// **'Name, password policy, email, single sign-on and the server log.'**
   String get manageServerSettingsBody;
 
   /// No description provided for @manageOpenInBrowser.
@@ -10347,6 +10371,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Agent Builds'**
   String get adminAboutBuilds;
+
+  /// No description provided for @adminDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get adminDiagnostics;
+
+  /// No description provided for @adminServerLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Log'**
+  String get adminServerLog;
+
+  /// No description provided for @adminServerLogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server wrote lately, every wake included'**
+  String get adminServerLogBody;
+
+  /// No description provided for @serverLogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest lines the server wrote, newest at the bottom: every wake (who asked, the MAC and address it went to, the route and what came of it), web terminals and desktops, and errors. Kept in memory only, so a restart clears it. Share it when asking for help with something that doesn\'t work.'**
+  String get serverLogIntro;
+
+  /// No description provided for @serverLogFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get serverLogFilter;
+
+  /// No description provided for @serverLogWakeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake Only'**
+  String get serverLogWakeOnly;
+
+  /// No description provided for @serverLogRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get serverLogRefresh;
+
+  /// No description provided for @serverLogCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get serverLogCopy;
+
+  /// No description provided for @serverLogShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get serverLogShare;
+
+  /// No description provided for @serverLogSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get serverLogSave;
+
+  /// No description provided for @serverLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get serverLogCopied;
+
+  /// No description provided for @serverLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {name}'**
+  String serverLogSaved(String name);
+
+  /// No description provided for @serverLogSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the log.'**
+  String get serverLogSaveFailed;
+
+  /// No description provided for @serverLogNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged since the server started.'**
+  String get serverLogNone;
+
+  /// No description provided for @serverLogNoWakes.
+  ///
+  /// In en, this message translates to:
+  /// **'No wakes since the server started.'**
+  String get serverLogNoWakes;
+
+  /// No description provided for @serverLogNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No lines match.'**
+  String get serverLogNoMatch;
+
+  /// No description provided for @serverLogLines.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 line} other{{count} lines}}'**
+  String serverLogLines(int count);
 
   /// No description provided for @evSyncDeleted.
   ///

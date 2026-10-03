@@ -136,7 +136,7 @@ pub fn send(app: &App, to: &str, subject: &str, text: String, html: String) {
     let (to, subject) = (to.to_owned(), subject.to_owned());
     std::thread::spawn(move || {
         if let Err(e) = send_now(&c, &to, &subject, &text, &html) {
-            eprintln!("email: couldn't send \"{subject}\": {e:#}");
+            crate::log_line!("email: couldn't send \"{subject}\": {e:#}");
         }
     });
 }

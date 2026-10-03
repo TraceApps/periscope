@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/theme/theme.dart';
@@ -117,6 +118,7 @@ class _WakeDialogState extends State<WakeDialog>
   WakeJob? _job;
   WakeProgress? _progress;
   String _label = '';
+  bool _showDetails = false;
 
   @override
   void initState() {
@@ -158,7 +160,11 @@ class _WakeDialogState extends State<WakeDialog>
       _label = job.label;
     });
     _animate();
-    final waiter = WakeAndWait(sendPacket: job.send, isUp: job.isUp);
+    final waiter = WakeAndWait(
+      sendPacket: job.send,
+      isUp: job.isUp,
+      log: job.log.add,
+    );
     _sub = waiter.run().listen((p) {
       if (!mounted) return;
       setState(() => _progress = p);
@@ -285,6 +291,7 @@ class _WakeDialogState extends State<WakeDialog>
                   textAlign: TextAlign.center,
                 ),
               ],
+              if (job != null) _details(context, job),
             ],
           ),
         ),
@@ -293,6 +300,76 @@ class _WakeDialogState extends State<WakeDialog>
             ? _connectActions(context, p, done, stopped)
             : _wakeActions(context, p),
       ),
+    );
+  }
+
+  /// This wake's own lines (see [WakeLog]), behind Details: the route and
+  /// why, a router's interfaces and command, what the server answered and
+  /// its own lines, each resend, and how it ended. The web console's waking
+  /// dialog has the same.
+  Widget _details(BuildContext context, WakeJob job) {
+    final c = PsColors.of(context);
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: job.log,
+      builder: (context, _) {
+        final lines = job.log.lines;
+        if (lines.isEmpty) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            const SizedBox(height: Tk.s2),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => setState(() => _showDetails = !_showDetails),
+                iconAlignment: IconAlignment.end,
+                icon: AnimatedRotation(
+                  turns: _showDetails ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more_rounded, size: 18),
+                ),
+                label: Text(_showDetails ? l.wakeHideDetails : l.wakeDetails),
+              ),
+            ),
+            if (_showDetails) ...<Widget>[
+              Container(
+                constraints: const BoxConstraints(maxHeight: 200),
+                decoration: BoxDecoration(
+                  color: c.surfaceRaised,
+                  border: Border.all(color: c.border),
+                  borderRadius: BorderRadius.circular(Tk.radiusSm),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Tk.s3,
+                    vertical: Tk.s2,
+                  ),
+                  child: SelectableText(
+                    lines.join('\n'),
+                    style: monoStyle(context, size: 11, color: c.textSecondary),
+                  ),
+                ),
+              ),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    await Clipboard.setData(
+                      ClipboardData(text: '${lines.join('\n')}\n'),
+                    );
+                    messenger?.showSnackBar(
+                      SnackBar(content: Text(l.wakeDetailsCopied)),
+                    );
+                  },
+                  icon: const Icon(Icons.content_copy_rounded, size: 16),
+                  label: Text(l.wakeDetailsCopy),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -330,10 +407,7 @@ class _WakeDialogState extends State<WakeDialog>
         child: Text(context.l10n.commonConnect),
       ),
     if (p is WakeTimedOut)
-      FilledButton(
-        onPressed: _start,
-        child: Text(context.l10n.wakeKeepTrying),
-      ),
+      FilledButton(onPressed: _start, child: Text(context.l10n.wakeKeepTrying)),
   ];
 }
 

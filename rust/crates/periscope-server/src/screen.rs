@@ -305,7 +305,7 @@ pub async fn screen(
     }
     Ok(ws.on_upgrade(move |socket| async move {
         if let Err(e) = run(app, user, ip, id, saved, socket).await {
-            eprintln!("web screen: {e:#}");
+            crate::log_line!("web screen: {e:#}");
         }
     }))
 }
