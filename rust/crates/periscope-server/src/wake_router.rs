@@ -50,6 +50,21 @@ impl std::fmt::Display for Net {
     }
 }
 
+impl Net {
+    /// `192.168.1.0/24` (or `192.168.1.7/24`, taken as its network), as the app
+    /// writes a router's networks; None for anything else.
+    pub fn parse(text: &str) -> Option<Net> {
+        let (ip, bits) = text.trim().split_once('/')?;
+        let ip: Ipv4Addr = ip.parse().ok()?;
+        // Digits only: "+24" or " 24" isn't a prefix.
+        if bits.is_empty() || bits.len() > 2 || !bits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let prefix: u8 = bits.parse().ok()?;
+        (prefix <= 32).then(|| Net::around(u32::from(ip), prefix))
+    }
+}
+
 /// One of a router's network interfaces, and the network it's on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Interface {
@@ -162,6 +177,67 @@ fn wakeable(i: &Interface) -> bool {
     is_lan(i.ip) && i.net.prefix < 31 && !virtual_bridge(&i.name)
 }
 
+/// The networks worth waking on, from a router's interfaces: its LAN sides,
+/// each once (the app's `lanNetworks`).
+pub fn lan_networks(interfaces: &[Interface]) -> Vec<Net> {
+    let mut nets: Vec<Net> = Vec::new();
+    for i in interfaces.iter().filter(|i| wakeable(i)) {
+        if !nets.contains(&i.net) {
+            nets.push(i.net);
+        }
+    }
+    nets
+}
+
+/// A router machines wake through (Account, Wake Routers; the app's Settings,
+/// Wake), as a person's `wake_routers` pref keeps it: a saved SSH host's id,
+/// and the networks it serves (none known yet: its own address's /24).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RouterEntry {
+    pub id: String,
+    pub networks: Vec<Net>,
+    /// Set by hand, so reading the router's interfaces doesn't replace them.
+    pub manual: bool,
+}
+
+impl RouterEntry {
+    /// The networks it serves, falling back to [address]'s /24.
+    pub fn served(&self, address: &str) -> Vec<Net> {
+        if !self.networks.is_empty() {
+            return self.networks.clone();
+        }
+        address.trim().parse::<Ipv4Addr>().map(|ip| vec![Net::around(u32::from(ip), 24)]).unwrap_or_default()
+    }
+}
+
+/// Tailscale's range (100.64.0.0/10), reached directly rather than woken
+/// through a router.
+fn is_tailscale(ip: u32) -> bool {
+    ip >> 22 == (100 << 2 | 1)
+}
+
+/// Which of [present] (routers whose saved host is there, in order, each with
+/// its host's address) wakes a machine at [target], as the app's
+/// `wakeRelayFor` decides: the one serving the machine's network; none for a
+/// known address no router serves, unless a router's networks haven't been
+/// read yet, when the first still does; the first for an unknown address; and
+/// none for a Tailscale address.
+pub fn choose_router(present: &[(RouterEntry, String)], target: Option<Ipv4Addr>) -> Option<usize> {
+    let ip = target.map(u32::from);
+    if ip.is_some_and(is_tailscale) || present.is_empty() {
+        return None;
+    }
+    if let Some(ip) = ip {
+        if let Some(i) = present.iter().position(|(r, address)| r.served(address).iter().any(|n| n.contains(ip))) {
+            return Some(i);
+        }
+        if present.iter().all(|(r, _)| !r.networks.is_empty()) {
+            return None;
+        }
+    }
+    Some(0)
+}
+
 /// Where a router should send a machine's magic packet: the interfaces on the
 /// machine's network, or, where its address isn't known or none match, every
 /// LAN side.
@@ -241,6 +317,8 @@ pub struct Sent {
     pub on: Vec<String>,
     /// The interfaces the host has, as it listed them.
     pub seen: Vec<String>,
+    /// The same, to keep the networks a router serves from.
+    pub listed: Vec<Interface>,
 }
 
 /// Why a wake through a host didn't go.
@@ -291,13 +369,24 @@ async fn exec(session: &Handle<Client>, cmd: &str, limit: Duration) -> Result<(O
     Ok((status, out, err.trim().to_owned()))
 }
 
+/// The IPv4 interfaces of the host [session] is signed in to.
+pub async fn list_interfaces(session: &Handle<Client>) -> Result<Vec<Interface>, String> {
+    let (_, out, _) = exec(session, &interfaces_command(), Duration::from_secs(10)).await?;
+    Ok(parse_interfaces(&out))
+}
+
+/// [mac] in the one spelling [wake_command] takes (six lowercase pairs with
+/// colons), from any of the usual ones; None if it isn't a MAC address.
+pub fn normal_mac(mac: &str) -> Option<String> {
+    let hex: String = mac.chars().filter(|c| c.is_ascii_hexdigit()).collect::<String>().to_ascii_lowercase();
+    let only_separators = mac.chars().all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '-' | '.' | ' '));
+    (hex.len() == 12 && only_separators).then(|| hex.as_bytes().chunks(2).map(|p| std::str::from_utf8(p).unwrap()).collect::<Vec<_>>().join(":"))
+}
+
 /// Sends [mac]'s magic packet from the host [session] is signed in to, on the
 /// interface(s) on [target]'s network, as the app does.
 pub async fn send(session: &Handle<Client>, mac: &str, target: Option<Ipv4Addr>) -> Result<Sent, Failure> {
-    let listed = match exec(session, &interfaces_command(), Duration::from_secs(10)).await {
-        Ok((_, out, _)) => parse_interfaces(&out),
-        Err(_) => Vec::new(),
-    };
+    let listed = list_interfaces(session).await.unwrap_or_default();
     let on = interfaces_to_wake(&listed, target.map(u32::from));
     let names: Vec<String> = on.iter().map(|i| i.name.clone()).collect();
     let broadcasts: Vec<Ipv4Addr> = on.iter().map(|i| i.net.broadcast()).collect();
@@ -305,7 +394,7 @@ pub async fn send(session: &Handle<Client>, mac: &str, target: Option<Ipv4Addr>)
     let (status, _, err) = exec(session, &cmd, Duration::from_secs(20)).await.map_err(Failure::Broken)?;
     let seen = listed.iter().map(|i| i.to_string()).collect();
     match status {
-        Some(0) => Ok(Sent { on: names, seen }),
+        Some(0) => Ok(Sent { on: names, seen, listed }),
         Some(127) => Err(Failure::NoTool),
         _ => Err(Failure::Failed(err)),
     }
@@ -405,6 +494,73 @@ lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
         assert_eq!(names(&interfaces_to_wake(&i, Some(ip("192.168.101.23")))), ["br1"]);
         assert_eq!(names(&interfaces_to_wake(&i, None)), ["br0", "br1"]);
         assert_eq!(names(&interfaces_to_wake(&i, Some(ip("172.16.1.1")))), ["br0", "br1"]);
+    }
+
+    #[test]
+    fn networks_parse_as_the_app_writes_them() {
+        assert_eq!(Net::parse("192.168.1.0/24").unwrap().to_string(), "192.168.1.0/24");
+        assert_eq!(Net::parse("192.168.1.7/24").unwrap().to_string(), "192.168.1.0/24");
+        assert_eq!(Net::parse("10.0.0.0/8").unwrap().prefix, 8);
+        for bad in ["192.168.1.0", "192.168.1.0/33", "192.168.1/24", "x/24", "192.168.1.0/+4", "192.168.1.0/", "192.168.1.0/24/1"] {
+            assert!(Net::parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_routers_lan_networks_are_its_lan_sides_once() {
+        let mut i = parse_interfaces(ASUS_IP);
+        i.extend(parse_interfaces(ASUS_IP));
+        let nets: Vec<String> = lan_networks(&i).iter().map(|n| n.to_string()).collect();
+        assert_eq!(nets, ["192.168.50.0/24", "192.168.101.0/24"]);
+    }
+
+    #[test]
+    fn macs_are_spelled_the_one_way() {
+        assert_eq!(normal_mac("AA-BB-CC-DD-EE-0F").as_deref(), Some("aa:bb:cc:dd:ee:0f"));
+        assert_eq!(normal_mac("aabb.ccdd.ee0f").as_deref(), Some("aa:bb:cc:dd:ee:0f"));
+        assert!(normal_mac("aa:bb:cc:dd:ee").is_none());
+        assert!(normal_mac("aa:bb:cc:dd:ee:ff;x").is_none());
+    }
+
+    fn router(id: &str, nets: &[&str]) -> RouterEntry {
+        RouterEntry { id: id.into(), networks: nets.iter().map(|n| Net::parse(n).unwrap()).collect(), manual: false }
+    }
+
+    fn at(s: &str) -> Option<Ipv4Addr> {
+        Some(s.parse().unwrap())
+    }
+
+    /// The same rules as the app's wakeRelayFor (test/wake_relay_test.dart).
+    #[test]
+    fn the_router_serving_a_machines_network_wakes_it() {
+        let home = (router("home", &["192.168.1.0/24", "192.168.20.0/24"]), "192.168.1.1".to_owned());
+        let office = (router("office", &["10.0.5.0/24"]), "10.0.5.1".to_owned());
+        let both = [home.clone(), office.clone()];
+        // Its network's router, VLANs included.
+        assert_eq!(choose_router(&both, at("10.0.5.30")), Some(1));
+        assert_eq!(choose_router(&both, at("192.168.20.9")), Some(0));
+        // A known address on none of them: none (it's on another network).
+        assert_eq!(choose_router(&both, at("172.16.0.4")), None);
+        // An unknown address: the first.
+        assert_eq!(choose_router(&both, None), Some(0));
+        // Tailscale is reached directly.
+        assert_eq!(choose_router(&both, at("100.101.102.103")), None);
+        // No routers, none.
+        assert_eq!(choose_router(&[], at("192.168.1.5")), None);
+    }
+
+    #[test]
+    fn a_router_with_no_networks_read_serves_its_own_24_and_keeps_the_first_as_the_fallback() {
+        let unread = (router("r", &[]), "192.168.7.1".to_owned());
+        let office = (router("office", &["10.0.5.0/24"]), "10.0.5.1".to_owned());
+        let list = [office.clone(), unread.clone()];
+        // Its own address's /24.
+        assert_eq!(choose_router(&list, at("192.168.7.40")), Some(1));
+        // Matching none, while one's networks are unread: the first still does.
+        assert_eq!(choose_router(&list, at("172.16.0.4")), Some(0));
+        // A router named rather than at an address has no /24 to guess.
+        let named = [(router("n", &[]), "router.lan".to_owned())];
+        assert_eq!(choose_router(&named, at("192.168.7.40")), Some(0));
     }
 
     #[test]

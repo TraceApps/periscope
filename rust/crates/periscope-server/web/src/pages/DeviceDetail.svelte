@@ -18,6 +18,8 @@
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
   import { toast } from '../lib/toast.svelte.js';
+  import WakeFlow from '../lib/WakeFlow.svelte';
+  import { deviceUp } from '../lib/wake.js';
 
   let { id, user, onBack } = $props();
   let d = $state(null);
@@ -97,21 +99,32 @@
 
   // Detailed logging, for an hour, and the agent's log.
   let diagnosing = $state(false);
+  // A wake: asked for (WakeFlow, which signs in to its router if that's
+  // needed), then watched until its agent is back, as on the list.
+  let wakeFlow = $state(false);
   let waking = $state(false);
   const canWake = $derived(!d?.online && d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
 
-  async function wake() {
+  function wake() {
+    wakeFlow = true;
+  }
+
+  async function wakeDone(result) {
+    wakeFlow = false;
+    if (result !== 'sent') return;
     waking = true;
-    try {
-      const r = await api('POST', `/devices/${id}/wake`);
-      toast(r.relayed
-        ? 'Wake sent over its network. It should come on shortly.'
-        : 'Wake sent from the server. It should come on shortly if it is on the server\'s network.');
-    } catch (e) {
-      toast(e.message, { error: true });
-    } finally {
-      waking = false;
+    const name = d.name;
+    const since = Date.now();
+    let up = false;
+    while (Date.now() - since < 90_000) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      up = await deviceUp(id);
+      if (up) break;
     }
+    waking = false;
+    load();
+    if (up) toast(`${name} is awake`, { action: { label: 'Connect', run: () => window.open(`/connect/${id}`, '_blank', 'noopener') } });
+    else toast(`${name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: wake } });
   }
 
   async function setDiagnostics(on) {
@@ -257,7 +270,7 @@
         <a class="button primary" href="/connect/{d.id}" target="_blank" rel="noopener"><Icon name="devices" size={18} />Connect</a>
       {:else}
         {#if canWake}
-          <button class="button" type="button" disabled={waking} onclick={wake}><Icon name="bolt" size={18} />{waking ? 'Waking…' : 'Wake'}</button>
+          <button class="button" type="button" disabled={waking || wakeFlow} onclick={wake}><Icon name="bolt" size={18} />{waking ? 'Waking…' : 'Wake'}</button>
         {/if}
         <button class="button primary" type="button" disabled><Icon name="devices" size={18} />Connect</button>
       {/if}
@@ -481,6 +494,10 @@
   </div>
 {:else if !loadError}
   <Spinner />
+{/if}
+
+{#if wakeFlow && d}
+  <WakeFlow host={{ id: d.id, label: d.name }} path={`/devices/${d.id}/wake`} onDone={wakeDone} />
 {/if}
 
 {#if sharing && d}

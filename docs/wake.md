@@ -67,6 +67,11 @@ A router can only wake machines at its own place: two sites joined by a VPN
 still each need their own router, since the wake message can't cross the
 VPN.
 
+Signed in to a Periscope server (with Sync App Settings on), the routers are
+kept with your account: every device you sign in on, and the web console's
+**Account > Wake Routers**, share the same list, and the web console wakes
+through them too.
+
 ## Shortcuts
 
 - **Quick Settings tile** (Android): wakes a chosen host without opening the

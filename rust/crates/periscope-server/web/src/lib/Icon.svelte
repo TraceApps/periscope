@@ -80,6 +80,8 @@
     <path d="M12 3v9M7.5 6.5a7 7 0 1 0 9 0" />
   {:else if name === 'bolt'}
     <path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z" />
+  {:else if name === 'router'}
+    <rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 16.5h.01M10.5 16.5h.01M16 13V9" /><path d="M13 7.2a4.2 4.2 0 0 1 6 0M10.6 4.8a7.6 7.6 0 0 1 10.8 0" />
   {:else if name === 'star'}
     <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5z" fill="currentColor" />
   {:else if name === 'star-outline'}

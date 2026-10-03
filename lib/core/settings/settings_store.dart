@@ -226,27 +226,20 @@ class SettingsStore extends ChangeNotifier {
   /// The routers (saved SSH hosts) that wake machines and look up their
   /// addresses, each for the networks it serves; the first also for
   /// machines on none of them. A host with its own Wake Through overrides
-  /// them. Device-only, as the single router before them was.
+  /// them. One list per account: it syncs (and the web console's Account >
+  /// Wake Routers is the same list, see web_prefs.dart), but a backup leaves
+  /// it out, as it names hosts by this account's ids.
   ///
-  /// Read from the single `wakeRouterId` of earlier versions until the list
-  /// is first saved.
+  /// The single `wakeRouterId` of earlier versions becomes the list on load.
   List<WakeRouterEntry> get wakeRouters {
     final raw = _values['wakeRouters'];
-    if (raw is List) {
-      return <WakeRouterEntry>[
-        for (final e in raw) ?WakeRouterEntry.fromJson(e),
-      ];
-    }
-    final old = _get<String?>('wakeRouterId', null);
-    return old == null
-        ? const <WakeRouterEntry>[]
-        : <WakeRouterEntry>[WakeRouterEntry(old)];
+    return raw is List
+        ? <WakeRouterEntry>[for (final e in raw) ?WakeRouterEntry.fromJson(e)]
+        : const <WakeRouterEntry>[];
   }
 
-  Future<void> setWakeRouters(List<WakeRouterEntry> v) async {
-    _values = <String, Object?>{..._values}..remove('wakeRouterId');
-    await _set('wakeRouters', <Object?>[for (final r in v) r.toJson()], null);
-  }
+  Future<void> setWakeRouters(List<WakeRouterEntry> v) =>
+      _set('wakeRouters', <Object?>[for (final r in v) r.toJson()], null);
 
   bool get confirmBeforeWake => _get('confirmBeforeWake', false);
   Future<void> setConfirmBeforeWake(bool v) =>
@@ -693,6 +686,7 @@ class SettingsStore extends ChangeNotifier {
     'probeOnLaunch',
     'confirmBeforeWake',
     'wakeOnConnect',
+    'wakeRouters',
     'autoReconnect',
     'stayConnected',
     'confirmDisconnect',
@@ -749,7 +743,7 @@ class SettingsStore extends ChangeNotifier {
       final localAt = (mine[k] as num?)?.toInt() ?? 0;
       final has = values.containsKey(k);
       if (has && remoteAt <= localAt) continue;
-      if (has && values[k] == incoming[k]) {
+      if (has && _sameValue(values[k], incoming[k])) {
         stamps[k] = remoteAt;
         continue;
       }
@@ -762,6 +756,15 @@ class SettingsStore extends ChangeNotifier {
     if (changed) notifyListeners();
     await _persist();
   }
+
+  /// Equal settings, a list's (the routers) by what's in it rather than
+  /// being the same list, so a sync that brings the same back changes
+  /// nothing.
+  static bool _sameValue(Object? a, Object? b) =>
+      a == b ||
+      ((a is List || a is Map) &&
+          (b is List || b is Map) &&
+          jsonEncode(a) == jsonEncode(b));
 
   static bool _sameStamps(Map<String, Object?> a, Map<String, Object?> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
@@ -803,6 +806,7 @@ class SettingsStore extends ChangeNotifier {
     try {
       final raw = await _json.read();
       _values = raw is Map<String, Object?> ? raw : <String, Object?>{};
+      if (_migrateWakeRouter()) await _persist();
     } catch (_) {
       // Defaults are always usable, so a damaged file is not worth failing
       // over; it is kept aside rather than overwritten by the next change.
@@ -814,4 +818,23 @@ class SettingsStore extends ChangeNotifier {
   }
 
   Future<void> _persist() => _json.write(() => _values);
+
+  /// The single router of earlier versions (`wakeRouterId`) as the list, so
+  /// it syncs: chosen when it was (or as early as can be, so a list chosen
+  /// anywhere since wins). True if it changed anything.
+  bool _migrateWakeRouter() {
+    final old = _values['wakeRouterId'];
+    if (!_values.containsKey('wakeRouterId')) return false;
+    final stamps = <String, Object?>{
+      ..._get<Map<String, Object?>>(_changedKey, const <String, Object?>{}),
+    };
+    final at = stamps.remove('wakeRouterId');
+    _values = <String, Object?>{..._values}..remove('wakeRouterId');
+    if (old is String && old.isNotEmpty && _values['wakeRouters'] is! List) {
+      _values['wakeRouters'] = <Object?>[WakeRouterEntry(old).toJson()];
+      stamps['wakeRouters'] = at is num && at > 0 ? at.toInt() : 1;
+    }
+    _values[_changedKey] = stamps;
+    return true;
+  }
 }

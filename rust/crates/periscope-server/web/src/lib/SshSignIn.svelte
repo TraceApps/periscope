@@ -13,9 +13,11 @@
   // extra: more buttons beside Connect (Wake and Connect, say).
   let {
     username = $bindable(''), method = $bindable('password'), password = $bindable(''), key = $bindable(''), passphrase = $bindable(''),
-    ask = null, error = '', idPrefix = 's', submitLabel = 'Connect',
+    ask = null, error = '', idPrefix = 's', submitLabel = 'Connect', trustLabel = 'Trust and Connect', busy = false,
     note = "Nothing you type here is saved. It goes to the server only to sign in.",
-    onSubmit, onTrust, onDistrust, extra,
+    // plain: inside a dialog, which is its card already.
+    plain = false,
+    onSubmit, onTrust, onDistrust, onCancel = null, extra,
   } = $props();
   let keyFile = $state();
 
@@ -31,7 +33,7 @@
   }
 </script>
 
-<form class="card" onsubmit={(e) => { e.preventDefault(); onSubmit(); }}>
+<form class="card" class:plain onsubmit={(e) => { e.preventDefault(); onSubmit(); }}>
   {#if ask}
     <div class="warn" role="alert">
       <b>{ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
@@ -39,7 +41,7 @@
       <code>{ask.fingerprint}</code>
       <div class="row">
         <button class="button" type="button" onclick={onDistrust}>Don't Trust</button>
-        <button class="button primary" type="button" onclick={() => onTrust(ask.fingerprint)}>Trust and Connect</button>
+        <button class="button primary" type="button" disabled={busy} onclick={() => onTrust(ask.fingerprint)}>{trustLabel}</button>
       </div>
     </div>
   {/if}
@@ -61,11 +63,12 @@
   {/if}
   <span class="muted small">{note}</span>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <div class="row"><button class="button primary">{submitLabel}</button>{#if extra}{@render extra()}{/if}</div>
+  <div class="row" class:end={plain}>{#if onCancel}<button class="button text" type="button" onclick={onCancel}>Cancel</button>{/if}<button class="button primary" disabled={busy}>{submitLabel}</button>{#if extra}{@render extra()}{/if}</div>
 </form>
 
 <style>
   .card { display: flex; flex-direction: column; gap: 14px; max-width: 520px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+  .card.plain { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; }
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field textarea { font-family: var(--mono); font-size: 12.5px; }
   .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
@@ -74,6 +77,7 @@
   .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
   .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row.end { justify-content: flex-end; }
   .small { font-size: 13px; }
   .key-file { align-self: flex-start; }
   .hidden-file { display: none; }

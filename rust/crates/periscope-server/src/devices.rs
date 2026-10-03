@@ -671,17 +671,21 @@ pub async fn disconnect(
 /// Wakes a sleeping computer with a Wake-on-LAN magic packet: through an
 /// online agent that shares its network (the usual way, since the server
 /// rarely reaches that network), and straight from the server too when the
-/// server is on the same network. Needs a MAC address the computer reported
-/// while it was on, and that it was left set to wake from the network.
+/// server is on the same network; and when neither could send it, through the
+/// person's Wake Router for its network (Account > Wake Routers), whose
+/// sign-in the page types (the same body as a saved host's wake). Needs a MAC
+/// address the computer reported while it was on, and that it was left set to
+/// wake from the network.
 pub async fn wake(
     State(app): State<Arc<App>>,
     user: User,
     ip: ClientIp,
     Path(id): Path<i64>,
-    again: Option<Json<Value>>,
+    login: Option<Json<crate::gateway::WakeLogin>>,
 ) -> ApiResult<Json<Value>> {
+    let login = login.map(|l| l.0).unwrap_or_default();
     // A resend while the page waits for it: not written to Activity again.
-    let again = again.is_some_and(|a| a.0["again"] == true);
+    let again = login.again;
     let (name, machine): (String, String) = {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
@@ -700,15 +704,32 @@ pub async fn wake(
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
     let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
     let report = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
-    if !again {
-        let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) }), &ip);
-    }
+    let detail = json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) });
     if !report.sent() {
-        let target = nets.iter().find_map(|n| n.v4);
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {name}. {}", report.why_not(target))));
+        let (target, mac) = wake_address(&nets);
+        let (router, has_routers) = crate::gateway::wake_router_for(&app, user.id, None, target)?;
+        if let (Some(relay), Some(mac)) = (router, mac) {
+            let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail };
+            return crate::gateway::wake_through(&app, &user, &ip, relay, &name, &mac, target, login, woken).await;
+        }
+        if !again {
+            activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
+        }
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {name}. {}", report.why_not(target, false, has_routers))));
+    }
+    if !again {
+        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
     }
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
+}
+
+/// Where a router finds a computer: its first wired or Wi-Fi IPv4 address it
+/// reported, and the MAC of the network that address is on (else its first
+/// MAC).
+fn wake_address(nets: &[Net]) -> (Option<std::net::Ipv4Addr>, Option<String>) {
+    let target = nets.iter().find_map(|n| n.v4);
+    let mac = nets.iter().find(|n| target.is_some() && n.v4 == target).and_then(|n| n.mac.clone()).or_else(|| nets.iter().find_map(|n| n.mac.clone()));
+    (target, mac)
 }
 
 /// What a wake did, for saying exactly why it did or didn't reach the computer.
@@ -731,7 +752,9 @@ impl WakeReport {
 
     /// Why nothing was sent, in words: who was online and where, and where the
     /// server is, against where the computer is.
-    pub fn why_not(&self, target: Option<std::net::Ipv4Addr>) -> String {
+    /// [host]: a saved host's (which can have a Wake Through of its own);
+    /// [has_routers]: the person has Wake Routers, none of which serves it.
+    pub fn why_not(&self, target: Option<std::net::Ipv4Addr>, host: bool, has_routers: bool) -> String {
         let mut out = String::new();
         match target {
             Some(t) => out += &format!("The computer is at {t}. "),
@@ -746,7 +769,14 @@ impl WakeReport {
         } else {
             format!("Online, but on other networks: {}. ", self.skipped.join(", "))
         };
-        out += "Set Wake Through on the host to a router or another SSH host on its network, or leave a computer with the agent on there.";
+        if has_routers {
+            out += "None of your Wake Routers serves that network. ";
+        }
+        out += if host {
+            "Add a Wake Router on its network (Account > Wake Routers), set Wake Through on the host to a router or another SSH host there, or leave a computer with the agent on there."
+        } else {
+            "Add a Wake Router on its network (Account > Wake Routers), or leave a computer with the agent on there."
+        };
         if std::path::Path::new("/.dockerenv").exists() {
             out += " Or run the server on the host network instead of Docker's own network.";
         }
@@ -1144,11 +1174,16 @@ pub async fn bulk(
             continue;
         };
         let outcome: ApiResult<String> = match b.action.as_str() {
-            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id), None).await.map(|j| {
-                if j.0["relayed"].as_bool().unwrap_or(false) {
-                    "Wake sent over its network.".to_owned()
+            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id), None).await.and_then(|j| {
+                if let Some(via) = j.0["ask"].as_str().and(j.0["via"].as_str()) {
+                    // Its Wake Router's sign-in is typed for one computer at a time.
+                    Err(ApiError::new(StatusCode::CONFLICT, format!("It wakes through {via}, which needs its sign-in. Wake it on its own.")))
+                } else if j.0["via"].is_string() {
+                    Ok(format!("Wake sent through {}.", j.0["via"].as_str().unwrap_or_default()))
+                } else if j.0["relayed"].as_bool().unwrap_or(false) {
+                    Ok("Wake sent over its network.".to_owned())
                 } else {
-                    "Wake sent from the server.".to_owned()
+                    Ok("Wake sent from the server.".to_owned())
                 }
             }),
             "move" => {
@@ -1482,6 +1517,17 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_router_wakes_a_computer_at_its_first_address_with_that_networks_mac() {
+        let machine = r#"{"addresses":[{"kind":"vpn","address":"100.90.1.2"},{"kind":"wifi","mac":"02:00:00:00:00:01"},{"kind":"wired","address":"172.17.0.50","mac":"02:00:00:00:00:51"}]}"#;
+        let (target, mac) = wake_address(&networks(machine));
+        assert_eq!(target.map(|t| t.to_string()).as_deref(), Some("172.17.0.50"));
+        assert_eq!(mac.as_deref(), Some("02:00:00:00:00:51"));
+        // No address: its first MAC, the router's every LAN side.
+        let (target, mac) = wake_address(&networks(r#"{"addresses":[{"kind":"wired","mac":"02:00:00:00:00:01"}]}"#));
+        assert_eq!((target, mac.as_deref()), (None, Some("02:00:00:00:00:01")));
+    }
 
     #[test]
     fn link_tokens_are_two_readable_fives() {

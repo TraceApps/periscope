@@ -316,7 +316,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
       final key = settings.serverKey;
       shared?.setMirrored(mirrored, serverKey: key);
       await shared?.fetch(server, serverKey: key);
-      // The look follows the web console's too (and it follows this).
+      // The look and the Wake routers follow the web console's too (and it
+      // follows these).
       if (settings.syncAppSettings) {
         await mirrorPrefs(server: server, settings: settings);
       }

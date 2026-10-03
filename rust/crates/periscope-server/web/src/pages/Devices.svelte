@@ -17,6 +17,8 @@
   import RemoveDialog from '../lib/RemoveDialog.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import BulkDialog from '../lib/BulkDialog.svelte';
+  import WakeFlow from '../lib/WakeFlow.svelte';
+  import { deviceUp } from '../lib/wake.js';
   import Hosts from './Hosts.svelte';
   import { has, matches, parse, tagToken, toggle } from '../lib/filter.js';
   import { notForShortcuts } from '../lib/shortcuts.js';
@@ -74,15 +76,34 @@
   // Computers just sent a wake, by when: "Waking…" until they answer, or
   // a minute and a half pass.
   let woke = $state({});
-  async function wake(d) {
-    woke = { ...woke, [d.id]: Date.now() };
-    try {
-      const r = await api('POST', `/devices/${d.id}/wake`);
-      toast(`Wake sent to ${d.name}${r?.relayed ? ' over its network' : ''}. It can take a minute to come up.`);
-    } catch (e) {
-      toast(e.message, { error: true });
-      woke = { ...woke, [d.id]: 0 };
+  // A wake under way (see WakeFlow): the computer, while its router's
+  // sign-in is asked for.
+  let flow = $state(null);
+  function wake(d) {
+    flow = d;
+  }
+  function flowDone(result) {
+    const d = flow;
+    flow = null;
+    if (result === 'sent') watch(d);
+  }
+  // After a wake, checks on the computer every couple of seconds until its
+  // agent is back (then says so, with Connect) or a minute and a half goes by
+  // (then says it hasn't, with Wake Again), as the saved hosts do.
+  async function watch(d) {
+    const since = Date.now();
+    woke = { ...woke, [d.id]: since };
+    let up = false;
+    while (Date.now() - since < 90_000 && woke[d.id] === since) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      up = await deviceUp(d.id);
+      if (up) break;
     }
+    if (woke[d.id] !== since) return;
+    woke = { ...woke, [d.id]: 0 };
+    load();
+    if (up) toast(`${d.name} is awake`, { action: { label: 'Connect', run: () => window.open(`/connect/${d.id}`, '_blank', 'noopener') } });
+    else toast(`${d.name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wake(d) } });
   }
   const waking = (d) => !d.online && woke[d.id] && Date.now() - woke[d.id] < 90_000;
   // Reachability as the app's StatusDot shows it: in use counts as online;
@@ -281,7 +302,7 @@
             <!-- In a tab of its own, so the devices stay here. -->
             <a class="button small" class:primary={!d.viewer} href="/connect/{d.id}" target="_blank" rel="noopener">Connect</a>
           {:else if d.can_wake && d.manage && !waking(d)}
-            <button class="button small" type="button" title="Wake It Over Its Network" onclick={() => wake(d)}><Icon name="bolt" size={16} />Wake</button>
+            <button class="button small" type="button" title="Wake It Over Its Network" disabled={flow?.id === d.id} onclick={() => wake(d)}><Icon name="bolt" size={16} />Wake</button>
           {:else}
             <button class="button small" type="button" disabled>{waking(d) ? 'Waking…' : 'Connect'}</button>
           {/if}
@@ -325,6 +346,10 @@
 {#if bulk}
   <BulkDialog action={bulk} devices={chosen} groups={allGroups} tags={bulk === 'tag_remove' ? [...new Set(chosen.flatMap((d) => d.tags ?? []))].sort() : allTags}
     onClose={(done) => { bulk = null; if (done) { picked = {}; load(); } }} />
+{/if}
+
+{#if flow}
+  <WakeFlow host={{ id: flow.id, label: flow.name }} path={`/devices/${flow.id}/wake`} onDone={flowDone} />
 {/if}
 
 {#if sharing}

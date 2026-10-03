@@ -1,6 +1,7 @@
-// Waking a saved host, as the app does (lib/features/wake): the wake itself,
-// whether it has come up, and the sign-in of the router it is woken through,
-// kept only in this tab's memory (never saved) so a second wake doesn't ask.
+// Waking a saved host or an agent computer, as the app does (lib/features/wake):
+// the wake itself, whether it has come up, and the sign-in of the router it is
+// woken through (its Wake Through, or one of your Wake Routers), kept only in
+// this tab's memory (never saved) so a second wake doesn't ask.
 
 import { api } from './api.js';
 
@@ -13,14 +14,22 @@ export function wakeVia(host, hosts) {
   return id ? (hosts ?? []).find((x) => x.client === id && x.mine) ?? null : null;
 }
 
-/** Sends the wake. Returns the server's answer: `{ ok, via, on, relayed,
- *  through }`, or `{ ask: 'login' | 'hostkey', ... }` when the router's
- *  sign-in is needed first. Throws with the reason when it couldn't be sent.
- *  [again] is a resend while waiting (not written to Activity again). */
-export async function sendWake(host, via, { creds = null, trust = null, again = false } = {}) {
+/** The router an answer of the server's asks the sign-in of (`router`, its
+ *  id; `via`, its name), as the page keeps it: a Wake Router the server chose,
+ *  where the page didn't know of one. */
+export function routerOf(r) {
+  return r?.router ? { client: r.router, label: r.via, username: r.username ?? '' } : null;
+}
+
+/** Sends the wake to [path] (`/hosts/{id}/wake` or `/devices/{id}/wake`).
+ *  Returns the server's answer: `{ ok, via, on, relayed, through }`, or
+ *  `{ ask: 'login' | 'hostkey', router, via, ... }` when a router's sign-in is
+ *  needed first. Throws with the reason when it couldn't be sent. [again] is a
+ *  resend while waiting (not written to Activity again). */
+export async function sendWake(path, via, { creds = null, trust = null, again = false } = {}) {
   const body = via ? { ...(creds ?? typed[via.client] ?? {}), trust, again } : { again };
   try {
-    const r = await api('POST', `/hosts/${host.id}/wake`, body);
+    const r = await api('POST', path, body);
     if (r.ask && via) delete typed[via.client];
     else if (via && creds) typed[via.client] = creds;
     return r;
@@ -34,6 +43,15 @@ export async function sendWake(host, via, { creds = null, trust = null, again = 
 export async function isUp(host) {
   try {
     return (await api('GET', `/hosts/${host.id}/reachable`)).up === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether agent computer [id] is online (its agent has connected). */
+export async function deviceUp(id) {
+  try {
+    return (await api('GET', `/devices/${id}`)).online === true;
   } catch {
     return false;
   }

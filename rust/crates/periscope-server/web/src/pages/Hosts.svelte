@@ -10,6 +10,7 @@
   import StatusDot from '../lib/StatusDot.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
   import { isUp } from '../lib/wake.js';
+  import { handoff, goTo, loadRouters, saveRouters, routerAddressNear, ROUTER_NOTE } from '../lib/wake-routers.js';
   import Empty from '../lib/Empty.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -53,11 +54,43 @@
       enabled = r.enabled;
       loadError = '';
       if (r.enabled) probeAll();
+      if (r.enabled) fromAccount();
     } catch (e) {
       loadError = e.message;
     }
   }
   $effect(() => { load(); });
+
+  // Sent here from Account > Wake Routers: a new router to add, in this form
+  // filled in as the app does (a guess at its address, port 22, admin), or a
+  // router's host to edit. Either way the form goes back there when it's done.
+  let backTo = $state(null);
+  let routerForm = $state(false);
+  function fromAccount() {
+    const add = handoff.add;
+    const editId = handoff.edit;
+    handoff.add = handoff.edit = null;
+    if (add) {
+      backTo = '/account';
+      routerForm = true;
+      edit({ ...blank(), label: 'Router', address: routerAddressNear(add.near), port: 22, username: 'admin', options: { notes: ROUTER_NOTE } });
+    } else if (editId) {
+      const h = hosts?.find((x) => x.id === editId && x.mine);
+      if (h) {
+        backTo = '/account';
+        edit(h);
+      }
+    }
+  }
+  function closeEdit() {
+    editing = null;
+    routerForm = false;
+    if (backTo) {
+      const to = backTo;
+      backTo = null;
+      goTo(to);
+    }
+  }
 
   async function probeAll() {
     try {
@@ -293,6 +326,14 @@
       await load();
       editing.modified = hosts?.find((h) => h.id === hostId)?.modified;
       if (editing.mine) await api('PUT', `/hosts/${hostId}/shares`, { everyone: editing.shared, users: editing.shared_with });
+      // A new router: last in the list, its networks read once back on Account.
+      const client = routerForm && editing.protocol === 'ssh' ? hosts?.find((h) => h.id === hostId)?.client : null;
+      if (client) {
+        const list = await loadRouters();
+        await saveRouters([...list.filter((r) => r.id !== client), { id: client, networks: [] }]);
+        handoff.detect = client;
+        routerForm = false;
+      }
       close();
       await load();
     } catch (e) {
@@ -540,10 +581,10 @@
 {/if}
 
 {#if editing}
-  <Modal title={editing.id ? 'Edit Host' : 'Add Host'} onClose={() => (editing = null)}>
+  <Modal title={editing.id ? 'Edit Host' : routerForm ? 'Add a Router' : 'Add Host'} onClose={closeEdit}>
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); save(close); }}>
-        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>
+        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id && !routerForm}<span class="field-hint">Quick Connect opens it without saving, so a name is only needed to save it.</span>{/if}</div>
         <div class="field"><label for="h-protocol">Protocol</label>
           <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
             <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
@@ -622,7 +663,7 @@
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <div class="end">
           <button class="button text" type="button" onclick={close}>Cancel</button>
-          {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>Quick Connect</button>{/if}
+          {#if !editing.id && !routerForm}<button class="button" type="button" disabled={busy} onclick={() => quickConnect(close)}>Quick Connect</button>{/if}
           <button class="button primary" disabled={busy}>Save</button>
         </div>
       </form>

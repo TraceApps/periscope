@@ -10,6 +10,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/backup/web_prefs.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/router_networks.dart';
 
 /// The server's /api/me/prefs, newest choice winning, as prefs.rs keeps it.
 class _Web {
@@ -43,8 +44,115 @@ class _Web {
   }
 }
 
+/// Signed in to a server whose prefs are [web]'s, with settings kept in a
+/// new folder (holding [file] as its settings, when given). Returns the
+/// settings and a mirror pass.
+Future<(SettingsStore, Future<void> Function())> _signedIn(
+  _Web web, {
+  String? file,
+}) async {
+  FlutterSecureStorage.setMockInitialValues(<String, String>{
+    'app.server.token': 't',
+  });
+  final dir = Directory.systemTemp.createTempSync('periscope-prefs');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  if (file != null) File('${dir.path}/settings.json').writeAsStringSync(file);
+  final settings = SettingsStore(directoryOverride: dir);
+  await settings.load();
+  await settings.setServerAccount(
+    url: 'https://s.example.com',
+    username: 'jay',
+    name: 'Jay',
+  );
+  final server = PeriscopeServer(
+    settings: settings,
+    vault: Vault(),
+    client: MockClient((r) async => web.answer(r)),
+  );
+  await server.load();
+  return (settings, () => mirrorPrefs(server: server, settings: settings));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the Wake routers are one list with the web console', () async {
+    final web = _Web();
+    final (settings, run) = await _signedIn(web);
+
+    // Set up here: goes up as the server keeps it.
+    await settings.setWakeRouters(<WakeRouterEntry>[
+      WakeRouterEntry(
+        'b6c1-router',
+        networks: <Ipv4Net>[Ipv4Net.tryParse('192.168.1.0/24')!],
+      ),
+      const WakeRouterEntry('office', manual: true),
+    ]);
+    await run();
+    expect(web.prefs['wake_routers']!['v'], <Object?>[
+      <String, Object?>{
+        'id': 'b6c1-router',
+        'networks': <String>['192.168.1.0/24'],
+      },
+      <String, Object?>{'id': 'office', 'networks': <String>[], 'manual': true},
+    ]);
+    final puts = web.puts;
+    await run();
+    expect(web.puts, puts);
+
+    // The same list back from the server (its keys in its own order), newer:
+    // nothing changes here.
+    var changes = 0;
+    settings.addListener(() => changes++);
+    final later = DateTime.now().millisecondsSinceEpoch + 5000;
+    web.prefs['wake_routers'] = <String, Object?>{
+      'v': <Object?>[
+        <String, Object?>{
+          'networks': <String>['192.168.1.0/24'],
+          'id': 'b6c1-router',
+        },
+        <String, Object?>{'manual': true, 'id': 'office', 'networks': []},
+      ],
+      'at': later,
+    };
+    await run();
+    expect(changes, 0);
+    expect(web.puts, puts);
+
+    // Changed on the web (or networks the server read from a router): taken.
+    web.prefs['wake_routers'] = <String, Object?>{
+      'v': <Object?>[
+        <String, Object?>{
+          'id': 'office',
+          'networks': <String>['172.17.0.0/16'],
+        },
+      ],
+      'at': later + 10,
+    };
+    await run();
+    expect(changes, 1);
+    expect(settings.wakeRouters.map((r) => r.id), <String>['office']);
+    expect('${settings.wakeRouters.single.networks.single}', '172.17.0.0/16');
+    expect(settings.wakeRouters.single.manual, isFalse);
+  });
+
+  test('the single router of earlier versions reaches the server', () async {
+    final web = _Web();
+    final (settings, run) = await _signedIn(
+      web,
+      file: '{"wakeRouterId":"r1","_changed":{"wakeRouterId":1700000000000}}',
+    );
+    expect(settings.wakeRouters.map((r) => r.id), <String>['r1']);
+    await run();
+    expect(web.prefs['wake_routers'], <String, Object?>{
+      'v': <Object?>[
+        <String, Object?>{'id': 'r1', 'networks': <String>[]},
+      ],
+      'at': 1700000000000,
+    });
+    // Still not in a backup.
+    expect(settings.exportable().containsKey('wakeRouters'), isFalse);
+  });
 
   test('the look goes both ways, the newest choice winning', () async {
     FlutterSecureStorage.setMockInitialValues(<String, String>{

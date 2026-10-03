@@ -1,11 +1,12 @@
 import '../../core/settings/settings_store.dart';
 import '../server/periscope_server.dart';
+import '../wake/router_networks.dart';
 
 /// Keeps the look (theme, accent, pure black, less motion, the terminal's
-/// colors) the same here and in the web console, through the server. Each
-/// choice has the time it was made (milliseconds), and the newest wins on both
-/// sides: what's newer on the server is taken, and what's newer here is sent.
-/// Text size and the rest stay per device.
+/// colors) and the Wake routers the same here and in the web console, through
+/// the server. Each choice has the time it was made (milliseconds), and the
+/// newest wins on both sides: what's newer on the server is taken, and what's
+/// newer here is sent. Text size and the rest stay per device.
 Future<void> mirrorPrefs({
   required PeriscopeServer server,
   required SettingsStore settings,
@@ -64,7 +65,25 @@ const _keys = <String, String>{
   'amoled': 'black',
   'reduceMotion': 'calm',
   'terminalTheme': 'terminal_theme',
+  'wakeRouters': 'wake_routers',
 };
+
+/// The routers as both sides write them: `[{id, networks, manual?}]`, in
+/// order, each once, as many and with ids the server takes (prefs.rs).
+List<Object?> _routers(Object? v) {
+  final seen = <String>{};
+  return <Object?>[
+    if (v is List)
+      for (final e in v)
+        if (WakeRouterEntry.fromJson(e) case final r?
+            when _routerId.hasMatch(r.id) &&
+                r.networks.length <= 32 &&
+                seen.add(r.id))
+          r.toJson(),
+  ].take(20).toList();
+}
+
+final RegExp _routerId = RegExp(r'^[A-Za-z0-9._-]{1,64}$');
 
 Object? _fromWire(String key, Object? v) => switch (key) {
   // The accent travels as #rrggbb; here it's an opaque ARGB color, or none.
@@ -72,11 +91,13 @@ Object? _fromWire(String key, Object? v) => switch (key) {
     v is String && v.length == 7 && v.startsWith('#')
         ? 0xFF000000 | (int.tryParse(v.substring(1), radix: 16) ?? 0)
         : null,
+  'wake_routers' => _routers(v),
   _ => v,
 };
 
 Object? _toWire(String key, Object? v) => switch (key) {
   'accent' =>
     v is int ? '#${(v & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}' : '',
+  'wake_routers' => _routers(v),
   _ => v,
 };

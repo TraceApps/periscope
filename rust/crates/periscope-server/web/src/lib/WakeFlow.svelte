@@ -1,25 +1,32 @@
-<!-- Waking a saved host, as the app does (lib/features/wake/wake_dialog.dart):
-     mode 'wake' sends it (signing in to its router first if it's woken
-     through one) and hands back; mode 'connect' asks "Wake and Connect?",
-     then waits with the app's beacon until the host's service answers,
-     resending every 15 seconds, for up to two minutes ([ask] false skips the
-     question, when a Wake and Connect button already asked it). onDone(result, answer):
-     'sent' (wake), 'up' or 'anyway' (connect now), or 'cancel'. -->
+<!-- Waking a saved host or an agent computer, as the app does
+     (lib/features/wake/wake_dialog.dart): mode 'wake' sends it (signing in to
+     its router first if it's woken through one: its Wake Through, or the Wake
+     Router the server picks for its network) and hands back; mode 'connect'
+     asks "Wake and Connect?", then waits with the app's beacon until the
+     host's service answers, resending every 15 seconds, for up to two minutes
+     ([ask] false skips the question, when a Wake and Connect button already
+     asked it). For a computer, [path] is its wake (`/devices/{id}/wake`) and
+     [up] tells whether it's on. onDone(result, answer): 'sent' (wake), 'up' or
+     'anyway' (connect now), or 'cancel'. -->
 <script>
   import { onDestroy } from 'svelte';
   import { api } from './api.js';
   import Modal from './Modal.svelte';
   import Icon from './Icon.svelte';
-  import PasswordInput from './PasswordInput.svelte';
+  import SshSignIn from './SshSignIn.svelte';
   import { toast } from './toast.svelte.js';
-  import { typed, wakeVia, sendWake, isUp, wentThrough } from './wake.js';
-  import { readKeyFile } from './keyfile.js';
+  import { typed, wakeVia, sendWake, isUp, wentThrough, routerOf } from './wake.js';
 
-  let { host, hosts = null, mode = 'wake', ask = true, onDone } = $props();
+  let { host, hosts = null, mode = 'wake', ask = true, path = null, up = null, onDone } = $props();
 
   const POLL = 2000;
   const RESEND = 15000;
   const TIMEOUT = 120000;
+
+  // svelte-ignore state_referenced_locally
+  const wakePath = path ?? `/hosts/${host.id}/wake`;
+  // svelte-ignore state_referenced_locally
+  const answers = up ?? isUp;
 
   let step = $state(null); // 'confirm' | 'login' | 'wait'
   let via = $state(null);
@@ -32,18 +39,6 @@
   let throughRouter = $state(false);
   let run = 0;
   let finished = false;
-  let keyFile = $state();
-
-  async function chooseKey(e) {
-    const file = e.currentTarget.files?.[0];
-    e.currentTarget.value = '';
-    try {
-      const text = await readKeyFile(file);
-      if (text && login) login.key = text;
-    } catch (err) {
-      toast(err.message, { error: true });
-    }
-  }
 
   const protocols = { ssh: 'SSH', rdp: 'RDP', vnc: 'VNC' };
   const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
@@ -56,12 +51,15 @@
   }
 
   async function begin() {
-    const list = hosts ?? (await api('GET', '/hosts').catch(() => ({ hosts: [] }))).hosts;
-    via = wakeVia(host, list);
-    if (host.options?.wake_via && !via) {
-      toast(`The host ${host.label} is woken through isn't there any more. Change Wake Through in Edit.`, { error: true });
-      done('cancel');
-      return;
+    // A computer has no Wake Through: the server says when a router's needed.
+    if (!path) {
+      const list = hosts ?? (await api('GET', '/hosts').catch(() => ({ hosts: [] }))).hosts;
+      via = wakeVia(host, list);
+      if (host.options?.wake_via && !via) {
+        toast(`The host ${host.label} is woken through isn't there any more. Change Wake Through in Edit.`, { error: true });
+        done('cancel');
+        return;
+      }
     }
     if (mode === 'connect' && ask) step = 'confirm';
     else next();
@@ -71,20 +69,41 @@
   // After the question: the router's sign-in if it's needed, else the wake.
   function next() {
     if (via && !typed[via.client]) {
-      login = { username: via.username ?? '', method: 'password', password: '', key: '', passphrase: '', ask: null, error: '', busy: false };
-      step = 'login';
+      openLogin();
       return;
     }
     if (mode === 'connect') wait(false);
     else send();
   }
 
+  function openLogin(hostKey = null) {
+    const t = via ? typed[via.client] : null;
+    login = { username: t?.username || via?.username || '', method: t?.key ? 'key' : 'password', password: t?.password ?? '', key: t?.key ?? '', passphrase: t?.passphrase ?? '', ask: hostKey, error: '', busy: false };
+    step = 'login';
+  }
+
+  // The server asked for a router's sign-in: the router it named is the one to
+  // sign in to (a Wake Router it picked, where none was known here). True if
+  // that's a router whose sign-in was typed already, to send with at once.
+  let retried = false;
+  function heard(r) {
+    const named = routerOf(r);
+    if (named && via?.client !== named.client) via = named;
+    if (r.ask === 'login' && via && typed[via.client] && !retried) {
+      retried = true;
+      return true;
+    }
+    if (r.ask === 'hostkey') openLogin(r);
+    else openLogin();
+    return false;
+  }
+
   // The plain Wake: send it once and say so.
   async function send() {
     try {
-      const r = await sendWake(host, via);
+      const r = await sendWake(wakePath, via);
       if (r.ask) {
-        next();
+        if (heard(r)) send();
         return;
       }
       toast(`Wake sent to ${host.label}${wentThrough(r)}.`);
@@ -101,7 +120,7 @@
     l.error = '';
     const creds = { username: l.username, password: l.method === 'password' ? l.password : '', key: l.method === 'key' ? l.key : '', passphrase: l.method === 'key' ? l.passphrase : '' };
     try {
-      const r = await sendWake(host, via, { creds, trust });
+      const r = await sendWake(wakePath, via, { creds, trust });
       l.busy = false;
       if (r.ask === 'hostkey') {
         l.ask = r;
@@ -140,7 +159,7 @@
       let r = first;
       if (!alreadySent) {
         try {
-          r = await sendWake(host, via);
+          r = await sendWake(wakePath, via);
         } catch (e) {
           if (!live()) return;
           phase = 'failed';
@@ -150,7 +169,7 @@
         if (!live()) return;
         if (r.ask) {
           step = null;
-          next();
+          if (heard(r)) wait(false);
           return;
         }
       }
@@ -160,7 +179,7 @@
       while (live() && Date.now() - start < TIMEOUT) {
         await new Promise((ok) => setTimeout(ok, POLL));
         if (!live()) return;
-        if (await isUp(host)) {
+        if (await answers(host)) {
           if (!live()) return;
           phase = 'up';
           // A beat so "awake" registers before the session replaces it.
@@ -170,7 +189,7 @@
         if (Date.now() - lastSend >= RESEND) {
           lastSend = Date.now();
           try {
-            const again = await sendWake(host, via, { again: true });
+            const again = await sendWake(wakePath, via, { again: true });
             if (!again.ask) sent++;
           } catch {
             // Still waiting: the next resend may get through.
@@ -219,41 +238,11 @@
 {:else if step === 'login'}
   <Modal title={`Wake ${host.label}`} onClose={() => done('cancel')}>
     {#snippet children(close)}
-      <form class="form" onsubmit={(e) => { e.preventDefault(); submitLogin(); }}>
-        <p class="muted small">{via.label} wakes it from its own network. Sign in to it; this isn't saved.</p>
-        {#if login.ask}
-          <div class="warn" role="alert">
-            <b>{login.ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
-            <span>{login.ask.changed ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
-            <code>{login.ask.fingerprint}</code>
-            <div class="end">
-              <button class="button text" type="button" onclick={() => (login.ask = null)}>Don't Trust</button>
-              <button class="button primary" type="button" disabled={login.busy} onclick={() => submitLogin(login.ask.fingerprint)}>Trust and Wake</button>
-            </div>
-          </div>
-        {/if}
-        <div class="field"><label for="wf-user">Username</label><input id="wf-user" bind:value={login.username} autocapitalize="off" autocomplete="username" required></div>
-        <div class="seg" role="group" aria-label="Sign in with">
-          <button type="button" class:on={login.method === 'password'} aria-pressed={login.method === 'password'} onclick={() => (login.method = 'password')}>Password</button>
-          <button type="button" class:on={login.method === 'key'} aria-pressed={login.method === 'key'} onclick={() => (login.method = 'key')}>Private Key</button>
-        </div>
-        {#if login.method === 'password'}
-          <div class="field"><label for="wf-pass">Password</label><PasswordInput id="wf-pass" bind:value={login.password} autocomplete="current-password" /></div>
-        {:else}
-          <div class="field">
-            <label for="wf-key">Private Key</label>
-            <textarea id="wf-key" rows="6" bind:value={login.key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false" autocomplete="off"></textarea>
-            <input class="hidden-file" type="file" bind:this={keyFile} onchange={chooseKey} tabindex="-1" aria-hidden="true">
-            <button class="button key-file" type="button" onclick={() => keyFile?.click()}><Icon name="upload-file" size={18} />Choose Key File</button>
-          </div>
-          <div class="field"><label for="wf-phrase">Passphrase (If It Has One)</label><PasswordInput id="wf-phrase" bind:value={login.passphrase} autocomplete="off" /></div>
-        {/if}
-        {#if login.error}<p class="error" role="alert">{login.error}</p>{/if}
-        <div class="end">
-          <button class="button text" type="button" onclick={close}>Cancel</button>
-          <button class="button primary" disabled={login.busy}>{login.busy ? 'Waking…' : 'Wake'}</button>
-        </div>
-      </form>
+      <SshSignIn plain idPrefix="wf" bind:username={login.username} bind:method={login.method} bind:password={login.password}
+        bind:key={login.key} bind:passphrase={login.passphrase} ask={login.ask} error={login.error} busy={login.busy}
+        submitLabel={login.busy ? 'Waking…' : 'Wake'} trustLabel="Trust and Wake"
+        note={`${via.label} wakes it from its own network. Sign in to it; this isn't saved.`}
+        onSubmit={() => submitLogin()} onTrust={(fp) => submitLogin(fp)} onDistrust={() => (login.ask = null)} onCancel={close} />
     {/snippet}
   </Modal>
 {:else if step === 'wait'}
@@ -280,17 +269,6 @@
 {/if}
 
 <style>
-  .form { display: flex; flex-direction: column; gap: 14px; }
-  .end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-  .small { font-size: 13px; margin: 0; }
-  .key-file { align-self: flex-start; }
-  .hidden-file { display: none; }
-  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; align-self: flex-start; }
-  .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
-  .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep); border-radius: var(--radius); }
-  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
-
   .wake { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; margin: -12px auto 0; }
   .wake h3 { margin: 16px 0 8px; font-size: 17px; text-wrap: balance; }
   .wake p { margin: 0; font-size: 14px; line-height: 1.5; }

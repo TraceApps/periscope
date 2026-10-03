@@ -303,6 +303,23 @@ the LAN sides when it can't tell) and runs whichever tool the host has
 (`ether-wake`, `wakeonlan`, `wol` or Python), then says which one worked. It is in
 Activity with the interfaces it used.
 
+**Wake Routers** (Account > Wake Routers; the app's Settings > Wake > Routers, and the
+same list, kept with your account so the two follow each other): your routers, or any
+SSH hosts on the networks your machines are on, each with the networks it serves, the
+first the default. When neither an agent computer on a machine's network nor the
+server itself could send its wake, the server sends it through the router serving the
+machine's network, for saved hosts and agent computers alike, so a server in Docker
+can wake a computer with no agent computer awake beside it. The router is picked as
+the app picks it: the one whose networks hold the machine's address (VLANs included);
+none for an address no router serves, unless a router's networks haven't been read
+yet, when the first one is used, as it is for an address that can't be told; and a
+Tailscale address is never sent through a router. A host's own Wake Through still
+comes first. Wake asks for the router's sign-in (not saved), and each wake through it
+keeps the networks it lists as the ones it serves. **Add Router** picks one of your
+SSH hosts, or a new one (filled in with a guess at its address, port 22 and `admin`);
+**Detect Networks** signs in and reads them; **Edit Networks** sets them by hand
+(empty reads them again); **Make Default** puts one first.
+
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** for an hour (it turns itself off after), and **Get
 Log** downloads its agent's log from the last day, from anywhere. Both are

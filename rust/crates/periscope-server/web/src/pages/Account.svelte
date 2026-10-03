@@ -1,4 +1,5 @@
-<!-- Your own account: how the page looks, your name, and your password. -->
+<!-- Your own account: how the page looks, your name, your password, and the
+     routers your machines wake through. -->
 <script>
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
@@ -10,6 +11,7 @@
   import AppearanceCard from '../lib/AppearanceCard.svelte';
   import SignInMethods from '../lib/SignInMethods.svelte';
   import SyncCard from '../lib/SyncCard.svelte';
+  import WakeRoutersCard from '../lib/WakeRoutersCard.svelte';
   import { toast } from '../lib/toast.svelte.js';
 
   let { user, onRenamed } = $props();
@@ -162,6 +164,7 @@
 
   <SignInMethods />
   <SyncCard />
+  <WakeRoutersCard {user} />
 
   <form class="card" onsubmit={savePassword}>
     <h2>Password</h2>

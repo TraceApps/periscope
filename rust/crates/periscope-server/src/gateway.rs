@@ -201,23 +201,25 @@ async fn ipv4_of(host: &str) -> Option<std::net::Ipv4Addr> {
 }
 
 /// How to sign in to the router a host is woken through, typed in the Wake
-/// dialog each time (never kept), and the router's key once confirmed.
+/// dialog each time (never kept), and the router's key once confirmed. The
+/// body of a computer's wake too (devices::wake), whose router is a Wake
+/// Router.
 #[derive(Deserialize, Default)]
 pub struct WakeLogin {
     #[serde(default)]
-    username: String,
+    pub(crate) username: String,
     #[serde(default)]
-    password: String,
+    pub(crate) password: String,
     #[serde(default)]
-    key: String,
+    pub(crate) key: String,
     #[serde(default)]
-    passphrase: String,
+    pub(crate) passphrase: String,
     #[serde(default)]
-    trust: Option<String>,
+    pub(crate) trust: Option<String>,
     /// A resend while the page waits for the host to come up: sent the same
     /// way, but not written to Activity again.
     #[serde(default)]
-    again: bool,
+    pub(crate) again: bool,
 }
 
 /// Wakes a saved host with Wake-on-LAN, if it has a MAC address.
@@ -226,7 +228,9 @@ pub struct WakeLogin {
 /// setting the app has) when there is one: the page then types that host's
 /// sign-in. Otherwise through an online agent on its network (the one the
 /// address is on, when it can be told, else any), and from the server too for
-/// a host on the server's own network.
+/// a host on the server's own network; and when neither could send it, through
+/// the person's Wake Router for its network (Account > Wake Routers), as the
+/// app does.
 pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>, login: Option<Json<WakeLogin>>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
@@ -239,10 +243,15 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one in Edit."));
     };
     let lan = ipv4_of(row.address.trim()).await;
+    let login = login.map(|l| l.0).unwrap_or_default();
     if let Some(via) = options["wake_via"].as_str().filter(|v| !v.is_empty()) {
-        return wake_through(&app, &user, &ip, &row.label, &mac, lan, via, login.map(|l| l.0).unwrap_or_default()).await;
+        let Some(relay) = relay_host(&app, user.id, via)? else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {} is woken through isn't there any more, or isn't an SSH host. Change Wake Through in Edit.", row.label)));
+        };
+        let woken = Woken { kind: "host_wake_sent", device: None, detail: json!({ "host": row.label }) };
+        return wake_through(&app, &user, &ip, relay, &row.label, &mac, lan, login, woken).await;
     }
-    let again = login.is_some_and(|l| l.again);
+    let again = login.again;
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
     let server_on_lan = matches!((crate::devices::server_ip(), lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
@@ -250,18 +259,22 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
-    if !again {
-        activity::record(
-            &app.db.lock().unwrap(),
-            Actor::User(&user),
-            "host_wake_sent",
-            None,
-            json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) }),
-            &ip,
-        );
-    }
+    let detail = json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) });
     if !report.sent() {
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {}. {}", row.label, report.why_not(lan))));
+        // Nothing on its network could send it: the Wake Router for it can.
+        let client: Option<String> = app.db.lock().unwrap().query_row("SELECT client_id FROM saved_hosts WHERE id = ?1", params![id], |r| r.get(0)).optional()?.flatten();
+        let (router, has_routers) = wake_router_for(&app, user.id, client.as_deref(), lan)?;
+        if let Some(relay) = router {
+            let woken = Woken { kind: "host_wake_sent", device: None, detail };
+            return wake_through(&app, &user, &ip, relay, &row.label, &mac, lan, login, woken).await;
+        }
+        if !again {
+            activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
+        }
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {}. {}", row.label, report.why_not(lan, true, has_routers))));
+    }
+    if !again {
+        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
     }
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
 }
@@ -300,68 +313,172 @@ pub async fn reachable_all(State(app): State<Arc<App>>, user: User) -> ApiResult
     Ok(Json(Value::Object(out)))
 }
 
-/// Sends the wake from the SSH host [via] (its id as the app keeps it), the way
-/// the app does: lists the host's interfaces, picks those on the computer's
-/// network and runs whichever wake tool it has. `ask` in the answer says what
-/// the page must ask the person for first (the sign-in, or whether to trust
-/// the host's key).
-#[allow(clippy::too_many_arguments)]
-async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, mac: &str, target: Option<std::net::Ipv4Addr>, via: &str, login: WakeLogin) -> ApiResult<Json<Value>> {
-    let relay: Option<(i64, String, String, i64, String, Option<String>)> = app
-        .db
-        .lock()
-        .unwrap()
+/// A saved SSH host a wake is sent through: a host's Wake Through, or a Wake
+/// Router.
+pub(crate) struct Relay {
+    id: i64,
+    /// Its id as the app keeps it (`client_id`).
+    pub(crate) client: String,
+    pub(crate) label: String,
+    address: String,
+    port: i64,
+    username: String,
+    known: Option<String>,
+}
+
+/// [user]'s own SSH host the app knows as [client], if it's there.
+pub(crate) fn relay_host(app: &App, user: i64, client: &str) -> rusqlite::Result<Option<Relay>> {
+    relay_in(&app.db.lock().unwrap(), user, client)
+}
+
+fn relay_in(db: &rusqlite::Connection, user: i64, client: &str) -> rusqlite::Result<Option<Relay>> {
+    db
         .query_row(
-            "SELECT id, label, address, port, username, host_key FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2 AND protocol = 'ssh'",
-            params![user.id, via],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            "SELECT id, label, address, port, username, host_key FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2 AND protocol = 'ssh' AND temp = 0",
+            params![user, client],
+            |r| Ok(Relay { id: r.get(0)?, client: client.to_owned(), label: r.get(1)?, address: r.get(2)?, port: r.get(3)?, username: r.get(4)?, known: r.get(5)? }),
         )
-        .optional()?;
-    let Some((relay_id, relay_label, relay_address, relay_port, relay_user, known)) = relay else {
-        return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {label} is woken through isn't there any more, or isn't an SSH host. Change Wake Through in Edit.")));
-    };
-    let again = login.again;
+        .optional()
+}
+
+/// The Wake Router that wakes a machine at [target] for [user] (see
+/// wake_router::choose_router), among their routers whose saved SSH host is
+/// still there; none for a machine that is itself one of them ([woken], its
+/// saved host's id), as a router never wakes itself. And whether they have
+/// any routers at all, for saying why nothing could wake it.
+pub(crate) fn wake_router_for(app: &App, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>) -> rusqlite::Result<(Option<Relay>, bool)> {
+    wake_router_in(&app.db.lock().unwrap(), user, woken, target)
+}
+
+fn wake_router_in(db: &rusqlite::Connection, user: i64, woken: Option<&str>, target: Option<std::net::Ipv4Addr>) -> rusqlite::Result<(Option<Relay>, bool)> {
+    let (routers, _) = crate::prefs::wake_routers(db, user);
+    if routers.is_empty() || woken.is_some_and(|w| routers.iter().any(|r| r.id == w)) {
+        return Ok((None, !routers.is_empty()));
+    }
+    let mut present = Vec::new();
+    let mut hosts = Vec::new();
+    for r in routers {
+        if let Some(host) = relay_in(db, user, &r.id)? {
+            present.push((r, host.address.clone()));
+            hosts.push(host);
+        }
+    }
+    let has = !present.is_empty();
+    Ok((crate::wake_router::choose_router(&present, target).map(|i| hosts.swap_remove(i)), has))
+}
+
+/// Signs in to [relay] with what the page typed. `Err` is the answer when the
+/// page must ask the person first: for the sign-in, or whether to trust the
+/// host's key (with `router`, the relay's id, so the page knows whose).
+pub(crate) async fn sign_in_relay(app: &App, relay: &Relay, login: WakeLogin) -> ApiResult<Result<client::Handle<Client>, Value>> {
     if login.key.trim().is_empty() && login.password.is_empty() {
-        return Ok(Json(json!({ "ask": "login", "via": relay_label, "username": relay_user })));
+        return Ok(Err(json!({ "ask": "login", "via": relay.label, "router": relay.client, "username": relay.username })));
     }
     let creds = Credentials {
-        username: if login.username.trim().is_empty() { relay_user } else { login.username.trim().to_owned() },
+        username: if login.username.trim().is_empty() { relay.username.clone() } else { login.username.trim().to_owned() },
         password: login.password,
         key: login.key,
         passphrase: login.passphrase,
         trust: login.trust,
     };
-    let (session, fingerprint) = match open_ssh(&relay_address, relay_port, known.clone(), &creds, &mut NoAsker).await {
-        Ok(opened) => opened,
-        Err(OpenError::HostKey { fingerprint, changed }) => return Ok(Json(json!({ "ask": "hostkey", "via": relay_label, "fingerprint": fingerprint, "changed": changed }))),
-        Err(OpenError::Failed { message, fingerprint }) => {
-            if let Some(fp) = fingerprint.filter(|fp| known.as_deref() != Some(fp.as_str())) {
-                let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, relay_id]);
-            }
-            return Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't sign in to {relay_label}. {message}")));
+    let keep_key = |fp: &str| {
+        if relay.known.as_deref() != Some(fp) {
+            let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, relay.id]);
         }
     };
-    if known.as_deref() != Some(fingerprint.as_str()) {
-        let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fingerprint, relay_id]);
+    match open_ssh(&relay.address, relay.port, relay.known.clone(), &creds, &mut NoAsker).await {
+        Ok((session, fingerprint)) => {
+            keep_key(&fingerprint);
+            Ok(Ok(session))
+        }
+        Err(OpenError::HostKey { fingerprint, changed }) => {
+            Ok(Err(json!({ "ask": "hostkey", "via": relay.label, "router": relay.client, "fingerprint": fingerprint, "changed": changed })))
+        }
+        Err(OpenError::Failed { message, fingerprint }) => {
+            if let Some(fp) = fingerprint {
+                keep_key(&fp);
+            }
+            Err(ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't sign in to {}. {message}", relay.label)))
+        }
     }
-    let result = crate::wake_router::send(&session, mac, target).await;
+}
+
+/// What a wake is of, for Activity: its kind (`host_wake_sent` or
+/// `wake_sent`), the computer, and what's known already (the host's name,
+/// the agents that were tried).
+pub(crate) struct Woken<'a> {
+    pub kind: &'static str,
+    pub device: Option<(i64, &'a str)>,
+    pub detail: Value,
+}
+
+/// Sends the wake from the SSH host [relay], the way the app does: lists the
+/// host's interfaces, picks those on the computer's network and runs whichever
+/// wake tool it has. `ask` in the answer says what the page must ask the
+/// person for first (the sign-in, or whether to trust the host's key). Where
+/// the relay is one of the person's Wake Routers, the networks it listed are
+/// kept as the ones it serves (unless they were set by hand), as the app's
+/// rememberRouterNetworks.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, relay: Relay, label: &str, mac: &str, target: Option<std::net::Ipv4Addr>, login: WakeLogin, woken: Woken<'_>) -> ApiResult<Json<Value>> {
+    let again = login.again;
+    let session = match sign_in_relay(app, &relay, login).await? {
+        Ok(session) => session,
+        Err(ask) => return Ok(Json(ask)),
+    };
+    let mac = crate::wake_router::normal_mac(mac).unwrap_or_else(|| mac.to_owned());
+    let result = crate::wake_router::send(&session, &mac, target).await;
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     let sent = result.as_ref().map(|r| json!({ "on": r.on, "interfaces": r.seen })).unwrap_or_else(|e| json!({ "error": e.to_string() }));
+    if let Ok(r) = &result {
+        let nets = crate::wake_router::lan_networks(&r.listed);
+        if !nets.is_empty() {
+            let _ = crate::prefs::set_router_networks(&app.db.lock().unwrap(), user.id, &relay.client, &nets, false, true, crate::auth::now() * 1000);
+        }
+    }
     // A resend that worked isn't written again; one that failed is.
     if !again || result.is_err() {
-        activity::record(
-            &app.db.lock().unwrap(),
-            Actor::User(user),
-            "host_wake_sent",
-            None,
-            json!({ "host": label, "via": relay_label, "target": target.map(|t| t.to_string()), "result": sent }),
-            ip,
-        );
+        let mut detail = if woken.detail.is_object() { woken.detail } else { json!({}) };
+        if woken.device.is_none() {
+            detail["host"] = json!(label);
+        }
+        detail["via"] = json!(relay.label);
+        detail["target"] = json!(target.map(|t| t.to_string()));
+        detail["result"] = sent;
+        activity::record(&app.db.lock().unwrap(), Actor::User(user), woken.kind, woken.device, detail, ip);
     }
     match result {
-        Ok(r) => Ok(Json(json!({ "ok": true, "via": relay_label, "on": r.on }))),
-        Err(e) => Err(ApiError::new(StatusCode::BAD_GATEWAY, e.message(&relay_label))),
+        Ok(r) => Ok(Json(json!({ "ok": true, "via": relay.label, "router": relay.client, "on": r.on }))),
+        Err(e) => Err(ApiError::new(StatusCode::BAD_GATEWAY, e.message(&relay.label))),
     }
+}
+
+/// Reads the networks one of the person's Wake Routers serves, from its
+/// interfaces over SSH (Detect Networks), and keeps them: the router's
+/// sign-in is typed on the page each time, as for a wake (`ask` in the answer
+/// when it's needed). Networks read here replace ones set by hand, as the
+/// app's Detect Networks does.
+pub async fn detect_router(State(app): State<Arc<App>>, user: User, Path(client): Path<String>, login: Option<Json<WakeLogin>>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let Some(relay) = relay_host(&app, user.id, &client)? else {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "That router isn't one of your SSH hosts any more."));
+    };
+    let session = match sign_in_relay(&app, &relay, login.map(|l| l.0).unwrap_or_default()).await? {
+        Ok(session) => session,
+        Err(ask) => return Ok(Json(ask)),
+    };
+    let listed = crate::wake_router::list_interfaces(&session).await;
+    let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
+    let listed = listed.map_err(|why| ApiError::new(StatusCode::BAD_GATEWAY, format!("Couldn't read {}'s networks: {why}.", relay.label)))?;
+    let nets = crate::wake_router::lan_networks(&listed);
+    let saved = !nets.is_empty() && crate::prefs::set_router_networks(&app.db.lock().unwrap(), user.id, &client, &nets, false, false, crate::auth::now() * 1000)?;
+    Ok(Json(json!({
+        "ok": true,
+        "via": relay.label,
+        "networks": nets.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+        "interfaces": listed.iter().map(|i| i.to_string()).collect::<Vec<_>>(),
+        "saved": saved,
+    })))
 }
 
 /// Forgets who a folder was shared with once no host of this person is in it.
@@ -1756,5 +1873,64 @@ mod options_merge_tests {
         assert!(write_mirrored(&db, 1, &h).unwrap());
         assert_eq!(key(&db), None);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod wake_router_tests {
+    use super::wake_router_in;
+    use rusqlite::params;
+    use serde_json::json;
+
+    fn db() -> rusqlite::Connection {
+        let dir = std::env::temp_dir().join(format!("periscope-wake-routers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "a"), (2, "b")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        let host = |user: i64, client: &str, address: &str, protocol: &str, temp: bool| {
+            db.execute(
+                "INSERT INTO saved_hosts (user_id, label, address, protocol, client_id, temp, created) VALUES (?1, ?2, ?3, ?4, ?2, ?5, 0)",
+                params![user, client, address, protocol, temp],
+            )
+            .unwrap();
+        };
+        host(1, "home", "192.168.1.1", "ssh", false);
+        host(1, "office", "10.0.5.1", "ssh", false);
+        host(1, "desk", "10.0.5.1", "rdp", false);
+        host(1, "once", "172.16.0.1", "ssh", true);
+        host(2, "theirs", "172.17.0.1", "ssh", false);
+        db
+    }
+
+    fn routers(db: &rusqlite::Connection, list: serde_json::Value) {
+        db.execute("INSERT OR REPLACE INTO user_prefs (user_id, key, value, at) VALUES (1, 'wake_routers', ?1, 1)", params![list.to_string()]).unwrap();
+    }
+
+    fn chosen(db: &rusqlite::Connection, woken: Option<&str>, target: Option<&str>) -> (Option<String>, bool) {
+        let (r, has) = wake_router_in(db, 1, woken, target.map(|t| t.parse().unwrap())).unwrap();
+        (r.map(|r| r.client), has)
+    }
+
+    #[test]
+    fn only_your_own_saved_ssh_hosts_are_routers() {
+        let db = db();
+        assert_eq!(chosen(&db, None, Some("192.168.1.9")), (None, false));
+        // Another person's host, a desktop, a host opened once, one deleted: none of them.
+        routers(&db, json!([{ "id": "theirs", "networks": [] }, { "id": "desk", "networks": [] }, { "id": "once", "networks": [] }, { "id": "gone", "networks": [] }]));
+        assert_eq!(chosen(&db, None, None), (None, false));
+        routers(&db, json!([{ "id": "gone", "networks": [] }, { "id": "home", "networks": [] }, { "id": "office", "networks": ["10.0.5.0/24"] }]));
+        // The one serving it, its own /24 for one whose networks aren't read yet.
+        assert_eq!(chosen(&db, None, Some("10.0.5.20")), (Some("office".into()), true));
+        assert_eq!(chosen(&db, None, Some("192.168.1.9")), (Some("home".into()), true));
+        // On none, with one unread: the first that's there.
+        assert_eq!(chosen(&db, None, Some("172.20.0.9")), (Some("home".into()), true));
+        // A router isn't woken through a router.
+        assert_eq!(chosen(&db, Some("office"), Some("10.0.5.1")), (None, true));
+        // Every router's networks read, none serving it: none, and it's said why.
+        routers(&db, json!([{ "id": "home", "networks": ["192.168.1.0/24"] }, { "id": "office", "networks": ["10.0.5.0/24"] }]));
+        assert_eq!(chosen(&db, None, Some("172.20.0.9")), (None, true));
+        assert_eq!(chosen(&db, None, Some("100.100.1.2")), (None, true));
     }
 }
