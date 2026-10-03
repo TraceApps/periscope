@@ -117,6 +117,14 @@
     <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
   {:else if name === 'keyboard'}
     <rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
+  {:else if name === 'keyboard-hide'}
+    <rect x="2.5" y="3" width="19" height="11" rx="2" /><path d="M6 7h.01M10 7h.01M14 7h.01M18 7h.01M8.5 10.5h7M9 18l3 3 3-3" />
+  {:else if name === 'command'}
+    <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3" />
+  {:else if name === 'fit-screen'}
+    <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 11.5V9h2.5M17 12.5V15h-2.5" />
+  {:else if name === 'zoom-in-map'}
+    <path d="M4 4l5 5M9 5.5V9H5.5M20 4l-5 5M15 5.5V9h3.5M4 20l5-5M5.5 15H9v3.5M20 20l-5-5M18.5 15H15v3.5" />
   {:else if name === 'more'}
     <circle cx="12" cy="5" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="12" cy="19" r="1.3" />
   {:else if name === 'touch'}

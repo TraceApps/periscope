@@ -10,6 +10,11 @@
   import Modal from '../lib/Modal.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import WakeFlow from '../lib/WakeFlow.svelte';
+  import { DesktopView } from '../lib/desktop-view.js';
+  import { TouchInterpreter } from '../lib/touch.js';
+  import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
+  import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
+  import { keyPacer } from '../lib/key-pacer.js';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -72,7 +77,34 @@
   let info = $state(false);
   let mods = $state({ ctrl: false, alt: false, shift: false, meta: false });
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // A touch screen at all (a tablet with a trackpad, a laptop with a touch
+  // screen): the phone's keyboard is offered.
+  const touchy = coarse || (typeof matchMedia === 'function' && matchMedia('(any-pointer: coarse)').matches);
   let touchMode = $state(coarse ? 'trackpad' : 'direct');
+  // Where the desktop sits in the viewer (zoomed, panned), as the app's.
+  const view = new DesktopView();
+  let shown = $state({ x: 0, y: 0, width: 0, height: 0, fitted: true, scale: 1 });
+  let userZoomed = false;
+  let scalingApplied = false;
+  let areaPortrait = null;
+  let areaObserver = null;
+  // The phone's keyboard: a hidden field that takes its typing.
+  let kbEl = $state(null);
+  let kbFocused = $state(false);
+  // How much of the window the keyboard covers, and how far it has shrunk
+  // the visible part since it opened (which says it's up).
+  let kbOverlay = $state(0);
+  let kbTop = $state(0);
+  let kbShrink = $state(0);
+  let baseHeight = 0;
+  const kbUp = $derived(kbFocused && kbShrink > 80);
+  // Typed keys go one at a time over RDP, as the app sends them.
+  const pacer = keyPacer();
+  // The remote's pointer picture, for the trackpad cursor.
+  let cursorShape = $state(null);
+  // The magnifier over a finger, pointing directly at a desktop drawn small.
+  let loupe = $state(null);
+  let loupeCanvas = $state(null);
   let stats = $state({ fps: 0, kbps: 0 });
   let frames = 0, received = 0, statTimer = null, barTimer = null, noticeTimer = null;
 
@@ -183,6 +215,10 @@
     filesOpen = false;
     observer?.disconnect();
     observer = null;
+    pacer.cancel();
+    interp.dispose();
+    loupe = null;
+    try { kbEl?.blur(); } catch {}
   }
 
   const send = (m) => socket?.readyState === 1 && socket.send(JSON.stringify(m));
@@ -198,6 +234,11 @@
       muted = options.sound === false;
       micMuted = false;
       stage = 'connecting';
+      userZoomed = false;
+      scalingApplied = false;
+      view.setMinZoom(1);
+      view.setZoom(1);
+      applyView();
     }
     const c = creds ?? { username, password, domain, auth, options, gatewayPassword, useDrive };
     // Made in the click that asked to connect, which is what lets it play.
@@ -209,7 +250,7 @@
     socket.binaryType = 'arraybuffer';
     queue = Promise.resolve();
     socket.onopen = () => {
-      const box = holder?.getBoundingClientRect();
+      const box = viewerEl?.getBoundingClientRect();
       socket.send(JSON.stringify({
         username: c.username, password: c.password, domain: c.domain, auth: c.auth, options: c.options, gateway_password: c.gatewayPassword,
         trust: trust ?? null, drive: host?.protocol === 'rdp' && c.useDrive, microphone: host?.protocol === 'rdp' && c.options?.microphone === true,
@@ -229,9 +270,10 @@
             barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 4000);
             frames = 0; received = 0;
             statTimer = setInterval(() => { stats = { fps: frames, kbps: Math.round((received * 8) / 1000) }; frames = 0; received = 0; }, 1000);
-            queueMicrotask(() => { canvas?.focus(); watchSize(); });
+            queueMicrotask(() => { if (!touchy) canvas?.focus(); watchSize(); });
           }
           resizeTo(m.width, m.height);
+          if (!scalingApplied) { scalingApplied = true; defaultScaling(); }
         } else if (m.type === 'size') resizeTo(m.width, m.height);
         else if (m.type === 'clipboard') clipboardText = m.text;
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
@@ -269,19 +311,72 @@
   function resizeTo(width, height) {
     size = { width, height };
     if (canvas) { canvas.width = width; canvas.height = height; ctx = canvas.getContext('2d'); }
+    view.resize({ remote: { width, height } });
+    if (!virtual.x && !virtual.y) virtual = { x: width / 2, y: height / 2 };
+    virtual = { x: Math.min(virtual.x, width - 1), y: Math.min(virtual.y, height - 1) };
+    // A new desktop size decides the default again, until the person has
+    // zoomed for themselves.
+    if (scalingApplied && !userZoomed) defaultScaling();
+    else applyView();
   }
 
-  // The desktop follows the window, after it stops changing.
+  // The desktop follows the window, after it stops changing. Measured from
+  // the window, not the room the picture gets, so the key row or the phone's
+  // keyboard coming and going doesn't resize the computer, as in the app.
   function watchSize() {
-    if (!holder || observer) return;
+    if (!viewerEl || observer) return;
     observer = new ResizeObserver(() => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        const b = holder.getBoundingClientRect();
-        send({ t: 'r', w: Math.round(b.width), h: Math.round(b.height) });
-      }, 500);
+      resizeTimer = setTimeout(requestSize, 500);
     });
-    observer.observe(holder);
+    observer.observe(viewerEl);
+  }
+  function requestSize() {
+    if (kbFocused || !viewerEl) return;
+    const b = viewerEl.getBoundingClientRect();
+    send({ t: 'r', w: Math.round(b.width), h: Math.round(b.height) });
+  }
+
+  // Shows the view as the model has it.
+  function applyView() {
+    const r = view.rect;
+    shown = { ...r, fitted: view.isFitted, scale: view.scale };
+    if (loupe) drawLoupe();
+  }
+
+  // The app's Automatic scaling: fit, unless that wastes most of the screen
+  // (a wide desktop on an upright phone), then fill it.
+  function defaultScaling() {
+    view.setZoom(view.fitWastesArea ? view.coverZoom : 1);
+    applyView();
+  }
+
+  // The room the picture has; turning the phone decides the default again,
+  // until the person has zoomed for themselves.
+  $effect(() => {
+    if (!holder) return;
+    areaObserver = new ResizeObserver(() => {
+      const b = holder.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      view.resize({ area: { width: b.width, height: b.height } });
+      const portrait = b.height > b.width;
+      if (areaPortrait != null && portrait !== areaPortrait && scalingApplied && !userZoomed) view.setZoom(view.fitWastesArea ? view.coverZoom : 1);
+      areaPortrait = portrait;
+      applyView();
+    });
+    areaObserver.observe(holder);
+    return () => { areaObserver?.disconnect(); areaObserver = null; };
+  });
+
+  // Fit to Window and Actual Size (one remote pixel to one screen pixel).
+  function toggleZoom() {
+    userZoomed = true;
+    if (view.isFitted) {
+      const actual = view.actualSizeZoom(window.devicePixelRatio || 1);
+      view.setMinZoom(actual);
+      view.setZoom(actual);
+    } else view.setZoom(1);
+    applyView();
   }
 
   async function inflate(bytes) {
@@ -357,12 +452,14 @@
     if (kind === 4) { play(buffer); return; }
     if (kind === 3) {
       const [w, h, hx, hy] = [1, 3, 5, 7].map((o) => v.getUint16(o, true));
-      if (!w || !h) { if (canvas) canvas.style.cursor = 'default'; return; }
+      if (!w || !h) { if (canvas) canvas.style.cursor = 'default'; cursorShape = null; return; }
       const px = await inflate(new Uint8Array(buffer, 9));
       const tmp = document.createElement('canvas');
       tmp.width = w; tmp.height = h;
       tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0);
-      if (canvas) canvas.style.cursor = `url(${tmp.toDataURL()}) ${hx} ${hy}, default`;
+      const url = tmp.toDataURL();
+      if (canvas) canvas.style.cursor = `url(${url}) ${hx} ${hy}, default`;
+      cursorShape = { url, w, h, hx, hy };
       return;
     }
     const [x, y, w, h] = [1, 3, 5, 7].map((o) => v.getUint16(o, true));
@@ -376,58 +473,230 @@
       ctx.drawImage(bitmap, x, y);
       bitmap.close();
     }
+    if (loupe) drawLoupe();
   }
 
-  // Where the pointer is on the desktop, in its own pixels.
-  function at(e) {
-    const r = canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(size.width - 1, Math.round(((e.clientX - r.left) / r.width) * size.width))),
-      y: Math.max(0, Math.min(size.height - 1, Math.round(((e.clientY - r.top) / r.height) * size.height))),
-    };
+  // Where a pointer is in the viewer, and on the desktop in its own pixels.
+  function local(e) {
+    const r = holder.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
-  // Trackpad touch: a finger moves the pointer by how far it travels, a tap
-  // clicks, two fingers tap for a right click and drag to scroll.
-  const fingers = new Map();
-  let virtual = { x: 0, y: 0 };
-  let tap = null;
-  let scrolled = 0;
-  const trackpad = (e) => e.pointerType === 'touch' && touchMode === 'trackpad';
-  function pointer(e) {
+  function at(e) {
+    const p = local(e);
+    const q = view.toRemote(p.x, p.y);
+    return { x: Math.round(q.x), y: Math.round(q.y) };
+  }
+
+  // The mouse (and a pen) as before: where it is, with its buttons. A zoomed
+  // desktop pans to follow it, as the app's does.
+  function mouse(e) {
+    if (!view.isFitted) {
+      const p = local(e);
+      view.followPointer(p.x, p.y);
+      applyView();
+    }
     if (viewOnly) return;
-    if (trackpad(e)) return touchPad(e);
     buttons = e.buttons;
     send({ t: 'p', ...at(e), b: e.buttons });
   }
-  function touchPad(e) {
-    const r = canvas.getBoundingClientRect();
-    const k = size.width / r.width;
+  function pointerDown(e) {
+    menuOpen = false;
+    if (e.pointerType === 'touch') {
+      // Taps belong to the desktop: the phone's keyboard stays up.
+      e.preventDefault();
+      if (!kbFocused) canvas?.focus({ preventScroll: true });
+      try { holder.setPointerCapture(e.pointerId); } catch {}
+      touch(e);
+      return;
+    }
+    if (e.target !== canvas) return;
+    canvas.focus();
+    canvas.setPointerCapture(e.pointerId);
+    mouse(e);
+  }
+  function pointerMove(e) {
+    if (e.pointerType === 'touch') return touch(e);
+    if (e.target !== canvas) return;
+    mouse(e);
+  }
+  function pointerUp(e) {
+    if (e.pointerType === 'touch') return touch(e);
+    if (e.target !== canvas) return;
+    mouse(e);
+  }
+
+  // Touch, as the app reads it (see touch.js): a tap clicks, a long press
+  // right-clicks, two fingers scroll (or pan a zoomed desktop when pointing
+  // directly), a pinch zooms, three fingers bring up the keyboard. Trackpad
+  // mode moves a cursor; direct mode points where the finger is.
+  let virtual = $state({ x: 0, y: 0 });
+  let wheelAcc = { x: 0, y: 0 };
+  // Button numbers (0 left, 1 middle, 2 right) as the browser's button bits.
+  const BIT = [1, 4, 2];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const sendPointer = () => { if (!viewOnly) send({ t: 'p', x: Math.round(virtual.x), y: Math.round(virtual.y), b: buttons }); };
+  const actions = {
+    pointerAt(x, y) {
+      virtual = view.toRemote(x, y);
+      sendPointer();
+    },
+    pointerBy(dx, dy) {
+      // One to one with what is on screen, plus acceleration for fast strokes
+      // so crossing a large desktop doesn't take several swipes.
+      const accel = 1 + clamp(Math.hypot(dx, dy) / 18, 0, 2);
+      const s = view.scale || 1;
+      virtual = { x: clamp(virtual.x + (dx / s) * accel, 0, Math.max(0, size.width - 1)), y: clamp(virtual.y + (dy / s) * accel, 0, Math.max(0, size.height - 1)) };
+      if (!view.isFitted) { view.ensureVisible(virtual.x, virtual.y); applyView(); }
+      sendPointer();
+    },
+    press(b) { buttons |= BIT[b]; sendPointer(); },
+    release(b) { buttons &= ~BIT[b]; sendPointer(); },
+    click(b, where) {
+      if (where) virtual = view.toRemote(where.x, where.y);
+      actions.press(b);
+      actions.release(b);
+    },
+    twoFingerDrag(dx, dy) {
+      // Pointing directly at a zoomed desktop, two fingers pan the view, as
+      // anything zoomed on a phone. Otherwise they scroll the computer, the
+      // content following the fingers.
+      if (touchMode === 'direct' && !view.isFitted) {
+        userZoomed = true;
+        view.panBy(dx, dy);
+        applyView();
+        return;
+      }
+      if (viewOnly) return;
+      wheelAcc = { x: wheelAcc.x - dx / 40, y: wheelAcc.y - dy / 40 };
+      const notch = (k) => {
+        const n = Math.trunc(wheelAcc[k]);
+        if (!n) return 0;
+        wheelAcc[k] -= n;
+        return n;
+      };
+      const ny = notch('y'), nx = notch('x');
+      const where = { x: Math.round(virtual.x), y: Math.round(virtual.y) };
+      for (let i = 0; i < Math.abs(ny); i++) send({ t: 'w', ...where, dx: 0, dy: Math.sign(ny) });
+      for (let i = 0; i < Math.abs(nx); i++) send({ t: 'w', ...where, dx: Math.sign(nx), dy: 0 });
+    },
+    pinch(scale, fx, fy, dfx, dfy) {
+      userZoomed = true;
+      hideLoupe();
+      view.zoomAt(scale, fx, fy);
+      view.panBy(dfx, dfy);
+      applyView();
+    },
+    longPressArmed() {
+      try { navigator.vibrate?.(15); } catch {}
+      loupeArmed = true;
+      showLoupe(loupeLast);
+    },
+    threeFingerTap() { toggleKeyboard(); },
+  };
+  const interp = new TouchInterpreter(actions);
+  $effect(() => { interp.mode = touchMode; });
+  function touch(e) {
+    const p = local(e);
     if (e.type === 'pointerdown') {
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (fingers.size === 1) { tap = { at: Date.now(), moved: 0, two: false }; }
-      else if (tap) tap.two = true;
-      if (!virtual.x && !virtual.y) virtual = { x: size.width / 2, y: size.height / 2 };
-    } else if (e.type === 'pointermove' && fingers.has(e.pointerId)) {
-      const f = fingers.get(e.pointerId);
-      const dx = e.clientX - f.x, dy = e.clientY - f.y;
-      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (tap) tap.moved += Math.abs(dx) + Math.abs(dy);
-      if (fingers.size === 1) {
-        virtual = { x: Math.max(0, Math.min(size.width - 1, virtual.x + dx * k * 1.6)), y: Math.max(0, Math.min(size.height - 1, virtual.y + dy * k * 1.6)) };
-        send({ t: 'p', x: Math.round(virtual.x), y: Math.round(virtual.y), b: buttons });
-      } else if (fingers.size === 2) {
-        scrolled += dy;
-        if (Math.abs(scrolled) > 24) { send({ t: 'w', x: Math.round(virtual.x), y: Math.round(virtual.y), dx: 0, dy: scrolled > 0 ? -1 : 1 }); scrolled = 0; }
-      }
-    } else if (e.type === 'pointerup' || e.type === 'pointercancel') {
-      if (tap && Date.now() - tap.at < 300 && tap.moved < 14) {
-        const b = tap.two ? 2 : 1, x = Math.round(virtual.x), y = Math.round(virtual.y);
-        send({ t: 'p', x, y, b }); send({ t: 'p', x, y, b: 0 });
-      }
-      fingers.delete(e.pointerId);
-      if (!fingers.size) tap = null;
+      if (!interp.busy) wheelAcc = { x: 0, y: 0 };
+      loupeDown(e.pointerId, p);
+      interp.down(e.pointerId, p.x, p.y);
+    } else if (e.type === 'pointermove') {
+      if (!interp.touches.has(e.pointerId)) return;
+      loupeMove(e.pointerId, p);
+      interp.move(e.pointerId, p.x, p.y);
+    } else {
+      loupeUp(e.pointerId);
+      if (e.type === 'pointercancel') interp.cancel(e.pointerId);
+      else interp.up(e.pointerId);
     }
   }
+  // Where the trackpad cursor is drawn.
+  const cursorAt = $derived.by(() => {
+    void shown;
+    return view.toScreen(virtual.x, virtual.y);
+  });
+
+  // The magnifier: pointing directly at a desktop drawn small, the finger
+  // hides what it aims at, so once it's held there a close-up shows above it
+  // (and follows as it slides on). Not on a plain drag, and not once zoomed in
+  // far enough that what's under the finger is big enough to hit.
+  const LOUPE = 124;
+  let loupeFinger = null, loupeLast = { x: 0, y: 0 }, loupeArmed = false, loupeFrame = 0;
+  const loupeWanted = () => touchMode === 'direct' && stage === 'screen' && view.scale < 0.5;
+  function showLoupe(p) {
+    if (loupeFinger == null || !loupeWanted()) return;
+    loupe = p;
+    drawLoupe();
+  }
+  function hideLoupe() {
+    loupeFinger = null;
+    loupe = null;
+  }
+  function loupeDown(id, p) {
+    // A second finger: a pinch or a scroll, not aiming.
+    if (loupeFinger != null) { hideLoupe(); return; }
+    loupeFinger = id;
+    loupeLast = p;
+    loupeArmed = false;
+  }
+  function loupeMove(id, p) {
+    if (id !== loupeFinger) return;
+    loupeLast = p;
+    if (loupeArmed) showLoupe(p);
+  }
+  function loupeUp(id) {
+    if (id === loupeFinger) hideLoupe();
+  }
+  // The loupe's place: above the finger, unless that runs off the top.
+  const loupeBox = $derived.by(() => {
+    if (!loupe) return null;
+    const lift = 56;
+    let cy = loupe.y - LOUPE / 2 - lift;
+    if (cy - LOUPE / 2 < 8) cy = loupe.y + LOUPE / 2 + lift;
+    const w = holder?.clientWidth ?? 0;
+    const cx = clamp(loupe.x, LOUPE / 2 + 6, Math.max(LOUPE / 2 + 6, w - LOUPE / 2 - 6));
+    return { left: cx - LOUPE / 2, top: cy - LOUPE / 2 };
+  });
+  function drawLoupe() {
+    if (loupeFrame) return;
+    loupeFrame = requestAnimationFrame(() => {
+      loupeFrame = 0;
+      const c = loupeCanvas, p = loupe;
+      if (!c || !p || !canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const px = Math.round(LOUPE * dpr);
+      if (c.width !== px) { c.width = px; c.height = px; }
+      const g = c.getContext('2d');
+      // About 1.6 screen pixels a desktop pixel, between 2 and 6 times.
+      const m = clamp(1.6 / Math.max(view.scale, 0.01), 2, 6);
+      const z = view.scale * m;
+      const rx = (p.x - view.origin.x) / view.scale, ry = (p.y - view.origin.y) / view.scale;
+      const span = LOUPE / z;
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, px, px);
+      g.imageSmoothingEnabled = m < 4;
+      // The part of the desktop under the finger, clipped to the desktop.
+      const sx = Math.max(0, rx - span / 2), sy = Math.max(0, ry - span / 2);
+      const ex = Math.min(size.width, rx + span / 2), ey = Math.min(size.height, ry + span / 2);
+      if (ex > sx && ey > sy) {
+        const k = px / span;
+        g.drawImage(canvas, sx, sy, ex - sx, ey - sy, (sx - (rx - span / 2)) * k, (sy - (ry - span / 2)) * k, (ex - sx) * k, (ey - sy) * k);
+      }
+      // The crosshair, in the accent.
+      const mid = px / 2, gap = 4 * dpr, len = 9 * dpr;
+      g.strokeStyle = '#45d6c6';
+      g.lineWidth = 1.5 * dpr;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(mid - gap - len, mid); g.lineTo(mid - gap, mid);
+      g.moveTo(mid + gap, mid); g.lineTo(mid + gap + len, mid);
+      g.moveTo(mid, mid - gap - len); g.lineTo(mid, mid - gap);
+      g.moveTo(mid, mid + gap); g.lineTo(mid, mid + gap + len);
+      g.stroke();
+    });
+  }
+
   function wheel(e) {
     e.preventDefault();
     if (viewOnly) return;
@@ -438,6 +707,114 @@
     e.preventDefault();
     if (viewOnly) return;
     send({ t: 'k', sym: keysym(e), code: scancode(e), down });
+  }
+
+  // Typing from the phone's keyboard (see soft-keyboard.js). Over RDP a
+  // character goes as the keys that type it on the computer's layout, paced,
+  // and as Unicode only when the layout has no key for it (KDE's remote
+  // desktop ignores Unicode); over VNC as its keysym.
+  const rdp = $derived(host?.protocol === 'rdp');
+  // The host's layout for this session, or a guess from the browser's language.
+  const layoutNow = () => LAYOUTS[(creds?.options ?? options)?.layout] ?? guessLayout();
+  const sendKey = (sym, code, down) => send({ t: 'k', sym, code, down });
+  const releaseAgain = (code) => () => send({ t: 'k', sym: 0, code, down: false, again: true });
+  // The keys behind a character for a shortcut (Ctrl and a letter is a key,
+  // not text: Ctrl plus a Unicode "c" does nothing on Windows).
+  const PUNCT = { '-': 'Minus', '=': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', ';': 'Semicolon', "'": 'Quote', '`': 'Backquote', '\\': 'Backslash', ',': 'Comma', '.': 'Period', '/': 'Slash', ' ': 'Space' };
+  function shortcutCode(ch) {
+    if (/^[a-z]$/i.test(ch)) return `Key${ch.toUpperCase()}`;
+    if (/^[0-9]$/.test(ch)) return `Digit${ch}`;
+    return PUNCT[ch] ?? null;
+  }
+  function typeText(text) {
+    if (viewOnly) return;
+    for (const ch of text) {
+      if (ch === '\t') { press('Tab', 'Tab'); continue; }
+      const code = Object.values(mods).some(Boolean) ? shortcutCode(ch) : null;
+      if (code) { press(ch, code); continue; }
+      const cp = ch.codePointAt(0);
+      if (cp < 0x20 || cp === 0x7f) continue;
+      const sym = keysym({ key: ch });
+      if (!rdp) { sendKey(sym, 0, true); sendKey(sym, 0, false); continue; }
+      const stroke = strokeFor(layoutNow(), cp);
+      if (!stroke) { pacer.tap(() => sendKey(sym, 0, true), () => sendKey(sym, 0, false)); continue; }
+      const held = [...(stroke.altGr ? [[0xffea, ALT_GR]] : []), ...(stroke.shift ? [[0xffe1, SHIFT]] : [])];
+      for (const [s, c] of held) pacer.add(() => sendKey(s, c, true));
+      pacer.tap(() => sendKey(sym, stroke.code, true), () => sendKey(sym, stroke.code, false), releaseAgain(stroke.code));
+      for (const [s, c] of held.reverse()) pacer.add(() => sendKey(s, c, false), { then: releaseAgain(c) });
+    }
+  }
+  // Keys from the phone's keyboard field. Most phone keyboards only change
+  // the text (their keys arrive as 229, "Unidentified"), which the diff
+  // takes; a key that does say what it is goes as that key, a character as
+  // text. A hardware keyboard's shortcuts (Ctrl+C) go as real keys.
+  const kbHeld = new Set();
+  function kbKey(e, down) {
+    if (e.isComposing || e.keyCode === 229 || e.key === 'Unidentified' || e.key === 'Process' || e.key === 'Dead') return;
+    const id = e.code || e.key;
+    if (!down) {
+      e.preventDefault();
+      if (kbHeld.delete(id)) key(e, false);
+      return;
+    }
+    // The keyboard's own Shift: the characters already carry their case.
+    if (e.key === 'Shift' || e.key === 'CapsLock') return;
+    if (e.ctrlKey || e.altKey || e.metaKey || ['Control', 'Alt', 'Meta', 'AltGraph', 'OS'].includes(e.key)) {
+      kbHeld.add(id);
+      key(e, true);
+      return;
+    }
+    e.preventDefault();
+    if ([...e.key].length === 1) { typeText(e.key); return; }
+    if (scancode({ code: e.key })) press(e.key, e.key);
+    else if (scancode(e)) press(e.key, e.code);
+  }
+  // Shows or hides the phone's keyboard (and the key row with it).
+  function toggleKeyboard() {
+    if (!kbEl) return;
+    if (kbUp) {
+      kbEl.blur();
+      canvas?.focus({ preventScroll: true });
+      return;
+    }
+    // Focused but put away (the system's back gesture): ask again.
+    if (kbFocused) kbEl.blur();
+    kbEl.focus({ preventScroll: true });
+    keysOpen = true;
+  }
+  $effect(() => {
+    if (!kbEl) return;
+    return captureKeyboard(kbEl, {
+      onText: typeText,
+      onBackspace: () => press('Backspace', 'Backspace'),
+      onEnter: () => press('Enter', 'Enter'),
+    });
+  });
+  // How much the phone's keyboard covers, so the key row and the desktop sit
+  // above it: browsers lay it over the page and shrink only the visible part.
+  $effect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      if (!kbFocused) baseHeight = Math.max(window.innerHeight, vv.height);
+      kbShrink = Math.max(0, baseHeight - vv.height);
+      kbOverlay = kbFocused ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+      kbTop = kbFocused ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); };
+  });
+  function kbFocus(on) {
+    kbFocused = on;
+    if (!on) {
+      kbOverlay = 0;
+      kbTop = 0;
+      // The window is back to its size: the desktop follows if it changed.
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(requestSize, 500);
+    }
   }
   function paste(e) {
     const t = e.clipboardData?.getData('text');
@@ -454,12 +831,25 @@
   function press(key, code) {
     if (viewOnly) return;
     const on = Object.keys(MODS).filter((m) => mods[m]);
-    const go = (k, c, down) => { const ev = fake(k, c); send({ t: 'k', sym: keysym(ev), code: scancode(ev), down }); };
-    for (const m of on) go(...MODS[m], true);
-    go(key, code, true); go(key, code, false);
-    for (const m of on.reverse()) go(...MODS[m], false);
+    const go = (k, c, down) => () => { const ev = fake(k, c); send({ t: 'k', sym: keysym(ev), code: scancode(ev), down }); };
+    const sc = (c) => scancode({ code: c });
+    if (rdp) {
+      // One at a time, held as a finger holds it (see key-pacer.js).
+      for (const m of on) pacer.add(go(...MODS[m], true));
+      pacer.tap(go(key, code, true), go(key, code, false), sc(code) ? releaseAgain(sc(code)) : null);
+      for (const m of on.reverse()) pacer.add(go(...MODS[m], false), { then: releaseAgain(sc(MODS[m][1])) });
+    } else {
+      for (const m of on) go(...MODS[m], true)();
+      go(key, code, true)(); go(key, code, false)();
+      for (const m of on.reverse()) go(...MODS[m], false)();
+    }
     mods = { ctrl: false, alt: false, shift: false, meta: false };
-    canvas?.focus();
+    refocus();
+  }
+  // Back to where typing goes: the phone's keyboard if it's up, else the desktop.
+  function refocus() {
+    if (kbFocused) kbEl?.focus({ preventScroll: true });
+    else canvas?.focus({ preventScroll: true });
   }
   const KEYS = [
     ['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab'], ['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'],
@@ -583,7 +973,7 @@
     {#if host.protocol === 'rdp' && options.gateway}
       <div class="field"><label for="s-gwpass">Gateway Password</label><PasswordInput id="s-gwpass" bind:value={gatewayPassword} autocomplete="off" /></div>
     {/if}
-    <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} />
+    <DisplayOptions bind:value={options} rdp={host.protocol === 'rdp'} serverSize={host.protocol === 'vnc'} />
     {#if host.protocol === 'rdp'}
       <label class="check"><input type="checkbox" bind:checked={useDrive}> Shared Files <span class="muted small">(a drive named Periscope on the computer)</span></label>
     {/if}
@@ -596,24 +986,42 @@
   <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Reconnect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => { close(); stage = 'form'; waking = true; }}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
 {/if}
 
-<div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation">
-  <div class="holder" bind:this={holder}>
+<div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation"
+  style:top={kbTop ? `${kbTop}px` : null} style:bottom={kbOverlay ? `${kbOverlay}px` : null}>
+  <!-- Takes the phone's keyboard: in the viewer, but not seen or touched. -->
+  <textarea class="kb-capture" bind:this={kbEl} aria-label="Type on the computer" tabindex="-1" rows="1"
+    inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"
+    onfocus={() => kbFocus(true)} onblur={() => kbFocus(false)}
+    onkeydown={(e) => kbKey(e, true)} onkeyup={(e) => kbKey(e, false)} onpaste={paste}></textarea>
+  <div class="holder" bind:this={holder} role="presentation"
+    onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointercancel={pointerUp}
+    oncontextmenu={(e) => e.preventDefault()}>
     <canvas
       bind:this={canvas}
       tabindex="0"
       aria-label="Remote desktop"
       class:hidden={stage !== 'screen'}
       class:view-only={viewOnly}
-      onpointermove={pointer}
-      onpointerdown={(e) => { canvas.focus(); canvas.setPointerCapture(e.pointerId); menuOpen = false; pointer(e); }}
-      onpointerup={pointer}
-      onpointercancel={pointer}
+      style:left="{shown.x}px" style:top="{shown.y}px" style:width="{shown.width}px" style:height="{shown.height}px"
       onwheel={wheel}
-      oncontextmenu={(e) => e.preventDefault()}
       onkeydown={(e) => key(e, true)}
       onkeyup={(e) => key(e, false)}
       onpaste={paste}
     ></canvas>
+    {#if stage === 'screen' && touchy && touchMode === 'trackpad' && size.width}
+      <!-- The trackpad cursor: the computer's pointer picture, or an arrow. -->
+      {#if cursorShape}
+        <img class="cursor" src={cursorShape.url} alt="" width={cursorShape.w} height={cursorShape.h}
+          style:left="{cursorAt.x - cursorShape.hx}px" style:top="{cursorAt.y - cursorShape.hy}px">
+      {:else}
+        <svg class="cursor" width="20" height="24" viewBox="0 0 20 24" aria-hidden="true" style:left="{cursorAt.x}px" style:top="{cursorAt.y}px">
+          <path d="M1.5 1.5v18.5l5-4.6 3.2 7 3.3-1.5-3.2-6.9h6.7z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round" />
+        </svg>
+      {/if}
+    {/if}
+    {#if loupe && loupeBox}
+      <div class="loupe" style:left="{loupeBox.left}px" style:top="{loupeBox.top}px" aria-hidden="true"><canvas bind:this={loupeCanvas}></canvas></div>
+    {/if}
   </div>
   {#if stage === 'connecting'}
     <div class="connecting" role="status">
@@ -634,8 +1042,17 @@
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'touch'} size={22} />
           </button>
         {/if}
+        <button class="icon" type="button" title={shown.fitted ? 'Actual Size' : 'Fit to Window'} aria-label={shown.fitted ? 'Actual Size' : 'Fit to Window'}
+          onclick={toggleZoom}><Icon name={shown.fitted ? 'zoom-in-map' : 'fit-screen'} size={22} /></button>
+        {#if touchy && !keysOpen}
+          <!-- The key row has its own, by the keys. -->
+          <button class="icon" type="button" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
+            onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
+            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={22} /></button>
+        {/if}
         <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label="Special Keys" aria-pressed={keysOpen}
-          onclick={() => { keysOpen = !keysOpen; canvas?.focus(); }}><Icon name="keyboard" size={22} /></button>
+          onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
+          onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="command" size={22} /></button>
         {#if host?.protocol === 'rdp'}
           <button class="icon" type="button" title="Play Sound" aria-label="Play Sound" aria-pressed={!muted}
             onclick={() => { muted = !muted; audio?.resume?.(); }}><Icon name={muted ? 'volume-off' : 'volume'} size={22} /></button>
@@ -670,9 +1087,16 @@
     {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
-      <div class="keybar" aria-label="Special keys">
+      <!-- Pressing a key here keeps the phone's keyboard where it is. -->
+      <div class="keybar" role="toolbar" aria-label="Special keys" tabindex="-1"
+        onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}>
+        {#if touchy}
+          <button type="button" class="kb" title={kbUp ? 'Hide Keyboard' : 'Show Keyboard'} aria-label={kbUp ? 'Hide Keyboard' : 'Show Keyboard'}
+            onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={20} /></button>
+          <span class="sep"></span>
+        {/if}
         {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], ['Win', 'meta']] as [label, m] (m)}
-          <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; canvas?.focus(); }}>{label}</button>
+          <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; refocus(); }}>{label}</button>
         {/each}
         <span class="sep"></span>
         {#each KEYS as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
@@ -743,8 +1167,14 @@
      screen and the agent's browser viewer do. */
   .viewer { display: none; position: fixed; inset: 0; z-index: 40; flex-direction: column; background: #0b0f14; color: #e8edf3; }
   .viewer.on { display: flex; }
-  .holder { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  canvas { max-width: 100%; max-height: 100%; outline: none; touch-action: none; }
+  .holder { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .holder > canvas { position: absolute; outline: none; touch-action: none; }
+  .kb-capture { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; margin: 0; opacity: 0; resize: none; overflow: hidden;
+    color: transparent; background: transparent; caret-color: transparent; pointer-events: none; font-size: 16px; z-index: -1; }
+  .cursor { position: absolute; pointer-events: none; z-index: 1; image-rendering: pixelated; }
+  .loupe { position: absolute; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 1;
+    background: #000; box-shadow: 0 0 0 2.5px #45d6c6, 0 8px 18px rgba(0, 0, 0, 0.5); }
+  .loupe canvas { display: block; width: 100%; height: 100%; }
   canvas.hidden { display: none; }
   canvas.view-only { cursor: not-allowed !important; }
   .connecting { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
@@ -784,6 +1214,7 @@
     font: 600 13px system-ui, sans-serif; touch-action: manipulation; cursor: pointer; }
   .keybar button.on { background: #1d6f66; border-color: #45d6c6; color: #fff; }
   .keybar .sep { flex: none; width: 1px; background: #2d3745; margin: 4px 2px; }
+  .keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
   .files { position: absolute; top: 74px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 100px); overflow: auto; z-index: 2;
     display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid #2d3745; border-radius: 12px; background: #151b24; color: #e8edf3;
     box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); }

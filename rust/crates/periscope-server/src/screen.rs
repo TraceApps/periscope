@@ -12,8 +12,13 @@
 //!   3: w, h, hot x, hot y, then the pointer's RGBA, raw-deflated (w = 0: none).
 //! Messages from the page: JSON {"t":"p","x","y","b"} (pointer, browser button
 //! bits), {"t":"w","dx","dy"} (wheel), {"t":"k","sym","code","down"} (a key by
-//! X keysym and PS/2 scancode, extended as 0xE0xx), {"t":"c","text"}
+//! X keysym and PS/2 scancode, extended as 0xE0xx; with no scancode, RDP types
+//! the keysym's character as Unicode; "again": true is RDP's second release
+//! of a typed key, see `RdpInput::ReleaseAgain`), {"t":"c","text"}
 //! (clipboard), {"t":"r","w","h"} (resize the desktop).
+//!
+//! The session's desktop size "server" (VNC) leaves the desktop as the server
+//! has it; any other size, or the window's, is asked for with the first picture.
 
 use std::io::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -397,10 +402,16 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     let Ok(start) = serde_json::from_str::<Start>(text.as_str()) else { return Ok(()) };
     let username = if start.username.trim().is_empty() { saved.username.clone() } else { start.username.trim().to_owned() };
     let rdp = saved.protocol == "rdp";
-    // The host's display choices, then this session's over them.
+    // The host's display choices, then this session's over them. "server" for
+    // the size is this session's only (VNC: the server's own size).
+    let mut session_options = start.options.clone();
+    let server_size = take_server_size(&mut session_options) && !rdp;
     let mut opts = saved.options.as_object().cloned().unwrap_or_default();
-    if crate::gateway::valid_options(&start.options) {
-        opts.extend(start.options.as_object().cloned().unwrap_or_default());
+    if crate::gateway::valid_options(&session_options) {
+        opts.extend(session_options.as_object().cloned().unwrap_or_default());
+    }
+    if server_size {
+        opts.remove("size");
     }
     // A fixed desktop size, or the window's.
     let fixed = opts.get("size").and_then(Value::as_str).and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse::<u16>().ok()?, h.parse::<u16>().ok()?)));
@@ -499,6 +510,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                         if let Some(fp) = seen.lock().unwrap().clone().or(trusted_by_user.clone()).filter(|_| owns) {
                             let _ = app.db.lock().unwrap().execute("UPDATE saved_hosts SET host_key = ?1 WHERE id = ?2", params![fp, host_id]);
                         }
+                        // For Recent, as a terminal opening does.
+                        crate::gateway::touch_host(&app, host_id);
                         activity::record(
                             &app.db.lock().unwrap(),
                             Actor::Named(user_id, &user_name),
@@ -539,6 +552,8 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
         trust_fp.as_deref() == Some(c.sha256.as_str())
     };
 
+    // The VNC desktop size wanted now (see the first picture, below).
+    let vnc_want: Arc<Mutex<Option<(u16, u16)>>> = Arc::new(Mutex::new(Some((w, h))));
     let input: Box<dyn Fn(Input) + Send> = if rdp {
         let (tx, rx) = std::sync::mpsc::channel::<periscope_rdp::RdpInput>();
         let sink = sink.clone() as Arc<dyn FrameSink>;
@@ -573,6 +588,13 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
     } else {
         let (tx, rx) = mpsc::unbounded_channel::<periscope_vnc::VncInput>();
         let sink = sink.clone() as Arc<dyn FrameSink>;
+        // VNC asks for a size once there's a picture, as the app does: the
+        // one chosen, or the window's, unless it's the server's own. The
+        // server says whether it can resize with or soon after its first
+        // picture, so it's asked then and a few times over the next seconds
+        // (each a no-op once it's that size), for the newest size wanted.
+        // Held weakly, so the session still ends when the page goes.
+        let first_size = (!server_size).then(|| (tx.downgrade(), vnc_want.clone()));
         tokio::spawn(async move {
             let report = report;
             let trust: periscope_vnc::Trust = Box::new(decide);
@@ -582,6 +604,17 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 |u| match u {
                     periscope_vnc::VncUpdate::Connected { width, height } | periscope_vnc::VncUpdate::Resized { width, height } => {
                         report(Update::Ready(width, height))
+                    }
+                    periscope_vnc::VncUpdate::FirstFrame => {
+                        if let Some((tx, want)) = first_size.clone() {
+                            tokio::spawn(async move {
+                                for wait in [0, 500, 1500, 3000] {
+                                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                                    let (Some(tx), Some((width, height))) = (tx.upgrade(), *want.lock().unwrap()) else { return };
+                                    let _ = tx.send(periscope_vnc::VncInput::Resize { width, height });
+                                }
+                            });
+                        }
                     }
                     periscope_vnc::VncUpdate::Clipboard(t) => report(Update::Clipboard(t)),
                     periscope_vnc::VncUpdate::Cursor(c) => report(Update::Cursor(c)),
@@ -618,7 +651,10 @@ async fn run(app: Arc<App>, user: User, ip: ClientIp, id: i64, saved: Saved, mut
                 match message {
                     Message::Text(t) => {
                         let Ok(v) = serde_json::from_str::<Value>(t.as_str()) else { continue };
-                        for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some()) {
+                        for i in translate(&v, rdp, &mut buttons, &mut size, fixed.is_some() || server_size) {
+                            if let Input::Vnc(periscope_vnc::VncInput::Resize { width, height }) = i {
+                                *vnc_want.lock().unwrap() = Some((width, height));
+                            }
                             input(i);
                         }
                     }
@@ -706,11 +742,17 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fix
             let code = num("code").clamp(0, 0xFFFF) as u16;
             let sym = num("sym").clamp(0, i64::from(u32::MAX)) as u32;
             if rdp {
-                if code != 0 {
+                if v["again"].as_bool() == Some(true) {
+                    if code != 0 {
+                        out.push(Input::Rdp(R::ReleaseAgain { scancode: code }));
+                    }
+                } else if code != 0 {
                     out.push(Input::Rdp(R::Key { scancode: code, down }));
-                } else if let Some(c) = char::from_u32(sym).filter(|c| !c.is_control()) {
+                } else if let Some(c) = keysym_char(sym) {
                     out.push(Input::Rdp(R::Unicode { codepoint: c as u32, down }));
                 }
+            } else if v["again"].as_bool() == Some(true) {
+                // VNC keys aren't paced; there is no second release to send.
             } else {
                 // The scancode in QEMU's form: 0xE0xx as 0x80 | xx.
                 let qemu = if code & 0xFF00 == 0xE000 { 0x80 | u32::from(code & 0xFF) } else { u32::from(code) };
@@ -741,6 +783,30 @@ fn translate(v: &Value, rdp: bool, buttons: &mut u64, size: &mut (u32, u32), fix
     out
 }
 
+/// The character a keysym types, for a key with no scancode (a phone's
+/// keyboard): Latin-1 keysyms are their own code points, and the rest of
+/// Unicode is 0x01000000 plus the code point. Other keysyms (Pause, say) are
+/// keys, not characters, and type nothing.
+fn keysym_char(sym: u32) -> Option<char> {
+    let cp = match sym {
+        0x20..=0x7e | 0xa0..=0xff => sym,
+        s if s & 0xff00_0000 == 0x0100_0000 => s & 0x00ff_ffff,
+        _ => return None,
+    };
+    char::from_u32(cp).filter(|c| !c.is_control())
+}
+
+/// Takes a session's "size": "server" out of its options, saying whether it
+/// was there: it isn't a size the host keeps, so the rest are checked without it.
+fn take_server_size(options: &mut Value) -> bool {
+    let Some(o) = options.as_object_mut() else { return false };
+    if o.get("size").and_then(Value::as_str) == Some("server") {
+        o.remove("size");
+        return true;
+    }
+    false
+}
+
 /// A connection failure in words that say what the server tried and where it
 /// stands: the connection is made from the server, not from the browser, so
 /// "refused" or "unreachable" is about the server's view of the host.
@@ -769,6 +835,80 @@ mod explain_tests {
 }
 
 #[cfg(test)]
+mod input_tests {
+    use super::{Input, keysym_char, take_server_size, translate};
+    use periscope_rdp::RdpInput as R;
+    use periscope_vnc::VncInput as V;
+    use serde_json::json;
+
+    fn rdp(v: serde_json::Value) -> Vec<R> {
+        translate(&v, true, &mut 0, &mut (1280, 720), false)
+            .into_iter()
+            .map(|i| match i {
+                Input::Rdp(r) => r,
+                Input::Vnc(_) => panic!("VNC input from an RDP session"),
+            })
+            .collect()
+    }
+
+    fn vnc(v: serde_json::Value, fixed: bool) -> Vec<V> {
+        translate(&v, false, &mut 0, &mut (1280, 720), fixed)
+            .into_iter()
+            .map(|i| match i {
+                Input::Vnc(v) => v,
+                Input::Rdp(_) => panic!("RDP input from a VNC session"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn text_without_a_key_types_its_character_over_rdp() {
+        // Latin-1, and the rest of Unicode as 0x01000000 + the code point.
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0x61, "code": 0, "down": true })), vec![R::Unicode { codepoint: 0x61, down: true }]);
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0xe9, "code": 0, "down": false })), vec![R::Unicode { codepoint: 0xe9, down: false }]);
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0x0100_20ac_u32, "code": 0, "down": true })), vec![R::Unicode { codepoint: 0x20ac, down: true }]);
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0x0101_f600_u32, "code": 0, "down": true })), vec![R::Unicode { codepoint: 0x1f600, down: true }]);
+        // A key that types nothing (Pause) isn't turned into a character.
+        assert!(rdp(json!({ "t": "k", "sym": 0xff13, "code": 0, "down": true })).is_empty());
+        // A key with a scancode goes as the key.
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0xff08, "code": 0x0e, "down": true })), vec![R::Key { scancode: 0x0e, down: true }]);
+        assert_eq!(keysym_char(0x0d), None);
+        assert_eq!(keysym_char(0x0100_0041), Some('A'));
+    }
+
+    #[test]
+    fn a_second_release_goes_as_release_again_over_rdp_only() {
+        assert_eq!(rdp(json!({ "t": "k", "sym": 0x61, "code": 0x1e, "down": false, "again": true })), vec![R::ReleaseAgain { scancode: 0x1e }]);
+        assert!(rdp(json!({ "t": "k", "sym": 0x61, "code": 0, "down": false, "again": true })).is_empty());
+        assert!(vnc(json!({ "t": "k", "sym": 0x61, "code": 0x1e, "down": false, "again": true }), false).is_empty());
+    }
+
+    #[test]
+    fn vnc_text_goes_as_keysyms() {
+        let out = vnc(json!({ "t": "k", "sym": 0x0100_20ac_u32, "code": 0, "down": true }), false);
+        assert!(matches!(out.as_slice(), [V::Key { keysym: 0x0100_20ac, down: true, keycode: 0 }]));
+    }
+
+    #[test]
+    fn a_kept_size_ignores_the_window() {
+        assert!(vnc(json!({ "t": "r", "w": 1000, "h": 700 }), true).is_empty());
+        assert!(matches!(vnc(json!({ "t": "r", "w": 1000, "h": 700 }), false).as_slice(), [V::Resize { width: 1000, height: 700 }]));
+    }
+
+    #[test]
+    fn the_servers_own_size_is_taken_out_of_the_options() {
+        let mut o = json!({ "size": "server", "quality": "best" });
+        assert!(take_server_size(&mut o));
+        assert_eq!(o, json!({ "quality": "best" }));
+        assert!(crate::gateway::valid_options(&o));
+        let mut o = json!({ "size": "1920x1080" });
+        assert!(!take_server_size(&mut o));
+        assert_eq!(o, json!({ "size": "1920x1080" }));
+        assert!(!take_server_size(&mut json!(null)));
+    }
+}
+
+#[cfg(test)]
 mod options_tests {
     use crate::gateway::valid_options;
     use serde_json::json;
@@ -778,6 +918,7 @@ mod options_tests {
         assert!(valid_options(&json!({})));
         assert!(valid_options(&json!({ "quality": "best", "scale": 150, "layout": 1033, "size": "1920x1080", "wallpaper": false })));
         assert!(valid_options(&json!({ "size": "" })));
+        assert!(valid_options(&json!({ "size": "3840x2160" })));
         assert!(!valid_options(&json!({ "quality": "ultra" })));
         assert!(!valid_options(&json!({ "scale": 99 })));
         assert!(!valid_options(&json!({ "size": "100x100" })));
