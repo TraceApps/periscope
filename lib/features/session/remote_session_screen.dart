@@ -1681,7 +1681,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         event is! rust.BridgeEvent_CursorShape &&
         event is! rust.BridgeEvent_CursorDefault &&
         event is! rust.BridgeEvent_AgentPointer) {
-      debugPrint('SESSIONEVENT ${event.runtimeType}');
+      debugPrint(
+        event is rust.BridgeEvent_Error
+            ? 'SESSIONEVENT ${event.runtimeType}: ${event.message}'
+            : 'SESSIONEVENT ${event.runtimeType}',
+      );
     }
     if (!mounted) return;
     switch (event) {
