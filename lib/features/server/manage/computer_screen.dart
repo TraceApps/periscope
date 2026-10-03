@@ -582,7 +582,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             for (final disk in disks)
               fact(
                 Icons.album_outlined,
-                (disk as Map)['path'] as String? ?? l.deviceDisks,
+                diskName(l, disk as Map),
                 l.deviceMemoryUsed(
                   formatBytes((disk['free'] as num?)?.toInt() ?? 0),
                   formatBytes((disk['size'] as num?)?.toInt() ?? 0),
@@ -1183,4 +1183,19 @@ class _LinkDialogState extends State<_LinkDialog> {
       ],
     );
   }
+}
+
+/// A disk's name, as the web console's computer page has it (diskName in
+/// DeviceDetail.svelte): Windows by letter and volume name, the one Windows
+/// is on marked; Linux the system's disk, and the home folder's when it's
+/// another one.
+String diskName(AppLocalizations l, Map<Object?, Object?> disk) {
+  final path = '${disk['path'] ?? ''}';
+  final letter = RegExp(r'^([A-Za-z]:)[\\/]?$').firstMatch(path);
+  if (letter != null) {
+    final label = '${disk['label'] ?? ''}'.trim();
+    final name = '${letter[1]!.toUpperCase()}${label.isEmpty ? '' : ' $label'}';
+    return disk['system'] == true ? l.deviceDiskSystemTag(name) : name;
+  }
+  return path == '/' ? l.deviceDiskSystem : l.deviceDiskHome;
 }

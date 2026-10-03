@@ -8710,6 +8710,24 @@ abstract class AppLocalizations {
   /// **'Disks'**
   String get deviceDisks;
 
+  /// No description provided for @deviceDiskSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System Disk'**
+  String get deviceDiskSystem;
+
+  /// No description provided for @deviceDiskHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Disk'**
+  String get deviceDiskHome;
+
+  /// No description provided for @deviceDiskSystemTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (System)'**
+  String deviceDiskSystemTag(String name);
+
   /// No description provided for @deviceUptime.
   ///
   /// In en, this message translates to:

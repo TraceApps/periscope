@@ -3,6 +3,16 @@
      it; and, for whoever manages it, what's happened with it lately. Kept
      current while it's in sight. -->
 <script>
+  // A disk's name, as the app's computer page has it (diskName in
+  // computer_screen.dart): Windows by letter and volume name, the one Windows
+  // is on marked; Linux the system's disk, and the home folder's when it's
+  // another one.
+  function diskName(disk) {
+    const letter = /^([A-Za-z]:)[\\/]?$/.exec(disk.path ?? '');
+    if (letter) return `${letter[1].toUpperCase()}${disk.label ? ` ${disk.label}` : ''}${disk.system ? ' (System)' : ''}`;
+    return disk.path === '/' ? 'System Disk' : 'Home Disk';
+  }
+
   import { api } from '../lib/api.js';
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
@@ -347,8 +357,7 @@
           </dd>
         {/if}
         {#each m.disks ?? [] as disk (disk.path)}
-          <!-- The agent adds the home folder's disk only when it's another one. -->
-          <dt title={disk.path}>{disk.path === '/' ? 'System Disk' : 'Home Disk'}</dt>
+          <dt title={disk.path}>{diskName(disk)}</dt>
           <dd>
             {bytes(disk.free)} free of {bytes(disk.size)}
             <span class="bar" class:full={used(disk.size, disk.free) >= 90} aria-hidden="true"><span style="width: {used(disk.size, disk.free)}%"></span></span>

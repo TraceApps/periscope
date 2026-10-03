@@ -52,6 +52,7 @@
 
 ### Fixed
 
+- **A Windows computer's disks are named by letter and volume name** ("C: Windows (System)", "D: Games"), in the web console and the app, instead of all showing as Home Disk. The Game Mode item in the app's session menu has its icon.
 - **Connecting to a computer on another of your home networks failed when the relay was off or the public address was a Cloudflare Tunnel.** The relay is now always offered on the server's own networks (and its Tailscale address), and an agent at home is told the server's home address for it, never an internet one it can't reach.
 - **A Windows computer with Hyper-V, WSL, VirtualBox or VMware is woken by its real network card:** its agent reported their virtual adapters as wired, so the server could pick a virtual adapter's MAC and address for the wake, which never arrives. They're now reported as Virtual and left out of waking (a Hyper-V external switch carrying the computer's own network still counts), and on Linux taps and VMware and VirtualBox host networks are left out too.
 - **A wake from the web says when it couldn't have worked:** a server in Docker's usual networking can't reach the computer's network, but used to report the wake as sent. Now it's only "sent" if an online computer on that network passed it on or the server is on that network, and otherwise says what to do (leave a computer with the agent on there, or run the server with host networking).

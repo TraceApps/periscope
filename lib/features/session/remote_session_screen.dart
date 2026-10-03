@@ -3786,10 +3786,20 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   l.sessionPictureInPicture,
                 ),
               if (_isAgent && _agentGameMode && !_viewOnly)
-                CheckedPopupMenuItem<_SessionAction>(
+                // An icon like every other item, and a check while it's on.
+                PopupMenuItem<_SessionAction>(
                   value: _SessionAction.gameMode,
-                  checked: _gameMode,
-                  child: Text(l.sessionGameMode),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(Icons.sports_esports_outlined, size: 18),
+                      const SizedBox(width: Tk.s3),
+                      Expanded(child: Text(l.sessionGameMode)),
+                      if (_gameMode) ...<Widget>[
+                        const SizedBox(width: Tk.s3),
+                        const Icon(Icons.check_rounded, size: 18),
+                      ],
+                    ],
+                  ),
                 ),
               if (_soundSwitchable)
                 item(

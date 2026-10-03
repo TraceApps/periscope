@@ -11,7 +11,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 };
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6};
-use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetLogicalDrives};
+use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetLogicalDrives, GetVolumeInformationW};
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::Registry::{HKEY, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::Win32::System::SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -95,10 +95,12 @@ fn battery() -> Option<Value> {
     Some(json!({ "level": s.BatteryLifePercent, "charging": s.BatteryFlag & 8 != 0 }))
 }
 
-/// Each fixed disk with a letter: its size and what's free.
+/// Each fixed disk with a letter: its size, what's free, its name (the
+/// volume label, "" for none) and whether Windows is on it.
 fn disks() -> Vec<Value> {
     // SAFETY: no arguments.
     let letters = unsafe { GetLogicalDrives() };
+    let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned()).to_ascii_uppercase();
     (0..26u8)
         .filter(|i| letters & (1 << i) != 0)
         .filter_map(|i| {
@@ -112,7 +114,14 @@ fn disks() -> Vec<Value> {
             let (mut free, mut total) = (0u64, 0u64);
             // SAFETY: plain numbers filled in.
             unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), Some(&mut free), Some(&mut total), None) }.ok()?;
-            Some(json!({ "path": root, "size": total, "free": free }))
+            let mut name = [0u16; 261];
+            // SAFETY: a plain path and a buffer of its stated size; the rest left out.
+            let label = unsafe { GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut name), None, None, None, None) }
+                .ok()
+                .map(|_| String::from_utf16_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(name.len())]).trim().to_owned())
+                .unwrap_or_default();
+            let is_system = root[..2].eq_ignore_ascii_case(&system);
+            Some(json!({ "path": root, "size": total, "free": free, "label": label, "system": is_system }))
         })
         .collect()
 }

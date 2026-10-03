@@ -5264,6 +5264,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceDisks => 'Disks';
 
   @override
+  String get deviceDiskSystem => 'System Disk';
+
+  @override
+  String get deviceDiskHome => 'Home Disk';
+
+  @override
+  String deviceDiskSystemTag(String name) {
+    return '$name (System)';
+  }
+
+  @override
   String get deviceUptime => 'Up For';
 
   @override
