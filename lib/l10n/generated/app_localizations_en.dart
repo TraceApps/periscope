@@ -4843,6 +4843,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get evWakeDirect => ', from the server';
 
   @override
+  String get evWakeUnicast => ', straight to its address';
+
+  @override
   String evWakeThrough(String via) {
     return ', through $via';
   }

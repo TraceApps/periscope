@@ -268,6 +268,17 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
             let woken = Woken { kind: "host_wake_sent", device: None, detail };
             return wake_through(&app, &user, &ip, relay, &row.label, &mac, lan, login, woken).await;
         }
+        // No way onto its network: straight to its address, as the app sends it too.
+        if let Some(to) = lan
+            && crate::devices::send_unicast(&mac, to)
+        {
+            if !again {
+                let mut detail = detail;
+                detail["unicast"] = json!(to.to_string());
+                activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
+            }
+            return Ok(Json(json!({ "ok": true, "unicast": true })));
+        }
         if !again {
             activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, detail, &ip);
         }

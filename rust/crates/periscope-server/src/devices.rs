@@ -708,9 +708,20 @@ pub async fn wake(
     if !report.sent() {
         let (target, mac) = wake_address(&nets);
         let (router, has_routers) = crate::gateway::wake_router_for(&app, user.id, None, target)?;
-        if let (Some(relay), Some(mac)) = (router, mac) {
+        if let (Some(relay), Some(mac)) = (router, mac.clone()) {
             let woken = crate::gateway::Woken { kind: "wake_sent", device: Some((id, &name)), detail };
             return crate::gateway::wake_through(&app, &user, &ip, relay, &name, &mac, target, login, woken).await;
+        }
+        // No way onto its network: straight to its address, as the app sends it too.
+        if let (Some(to), Some(mac)) = (target, mac)
+            && send_unicast(&mac, to)
+        {
+            if !again {
+                let mut detail = detail;
+                detail["unicast"] = json!(to.to_string());
+                activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
+            }
+            return Ok(Json(json!({ "ok": true, "unicast": true })));
         }
         if !again {
             activity::record(&app.db.lock().unwrap(), Actor::User(&user), "wake_sent", Some((id, &name)), detail, &ip);
@@ -879,6 +890,21 @@ fn send_magic(mac: &str) -> bool {
     let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else { return false };
     let _ = socket.set_broadcast(true);
     [9u16, 7].iter().any(|port| socket.send_to(&packet, SocketAddr::from((Ipv4Addr::BROADCAST, *port))).is_ok())
+}
+
+/// Sends a magic packet for [mac] straight to [to], the computer's own address,
+/// as the app does alongside its broadcast. It can cross from one network to
+/// another, which a broadcast can't, and arrives where the computer's router
+/// still remembers it (or its network card answers for it while it sleeps).
+pub(crate) fn send_unicast(mac: &str, to: std::net::Ipv4Addr) -> bool {
+    use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+    let Ok(bytes) = parse_mac(mac) else { return false };
+    let mut packet = [0xffu8; 102];
+    for i in 0..16 {
+        packet[6 + i * 6..6 + i * 6 + 6].copy_from_slice(&bytes);
+    }
+    let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else { return false };
+    [9u16, 7].iter().filter(|port| socket.send_to(&packet, SocketAddr::from((to, **port))).is_ok()).count() > 0
 }
 
 /// A MAC address's six bytes.

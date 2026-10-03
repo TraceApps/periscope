@@ -60,6 +60,7 @@ export async function deviceUp(id) {
 /** Where a wake went, for the note: " through Router (br0)". */
 export function wentThrough(r) {
   if (r?.via) return ` through ${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}`;
+  if (r?.unicast) return ' straight to its address';
   if (r?.relayed) return ` through ${r.through?.length ? r.through.join(', ') : 'a computer on its network'}`;
   return '';
 }

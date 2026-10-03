@@ -2118,6 +2118,7 @@
   "@evWake": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}, "extra": {"type": "String"}}},
   "evWakeRelayed": ", through a computer on its network",
   "evWakeDirect": ", from the server",
+  "evWakeUnicast": ", straight to its address",
   "evWakeThrough": ", through {via}",
   "@evWakeThrough": {"placeholders": {"via": {"type": "String"}}},
   "evWakeThroughFailed": ", through {via}, but it couldn't send it",

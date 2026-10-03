@@ -483,6 +483,32 @@ lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
         assert_eq!(parse_interfaces(&format!("{BUSYBOX}\n{BUSYBOX}")).len(), 3);
     }
 
+    /// A real RT-AC68U (Asuswrt) whose LAN is 10.0.2.x and which reaches
+    /// 10.0.1.x through another router: that network isn't one of its own, so
+    /// it isn't offered as one to wake on.
+    #[test]
+    fn an_asus_router_lists_only_its_own_networks() {
+        let out = "\
+1: lo    inet 127.0.0.1/8 brd 127.255.255.255 scope host lo
+1: lo    inet 127.0.1.1/8 brd 127.255.255.255 scope host secondary lo:0
+8: vlan2    inet 192.168.12.103/24 brd 192.168.12.255 scope global vlan2
+10: br0    inet 198.51.100.1/24 brd 198.51.100.255 scope global br0
+
+br0       Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
+          inet addr:198.51.100.1  Bcast:198.51.100.255  Mask:255.255.255.0
+eth0      Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
+lo        Link encap:Local Loopback
+          inet addr:127.0.0.1  Mask:255.0.0.0
+lo:0      Link encap:Local Loopback
+          inet addr:127.0.1.1  Mask:255.0.0.0
+vlan2     Link encap:Ethernet  HWaddr 00:00:5E:00:53:D8
+          inet addr:192.168.12.103  Bcast:192.168.12.255  Mask:255.255.255.0
+";
+        let i = parse_interfaces(out);
+        assert_eq!(names(&interfaces_to_wake(&i, Some(ip("198.51.100.159")))), ["br0"]);
+        assert!(!i.iter().any(|x| x.net.contains(ip("192.0.2.106"))));
+    }
+
     #[test]
     fn a_name_that_could_run_something_is_dropped() {
         assert!(parse_interfaces("3: br0;reboot    inet 192.168.1.1/24 brd 192.168.1.255 scope global x").is_empty());
