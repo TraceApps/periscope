@@ -236,6 +236,9 @@ const STEPS: &[&str] = &[
     // changed in both places can tell which edit is newer.
     "ALTER TABLE saved_hosts ADD COLUMN updated INTEGER NOT NULL DEFAULT 0;
      UPDATE saved_hosts SET updated = created;",
+    // 28: a host opened once without saving it (Connect Once): kept out of the
+    // lists and the app's mirror, and removed after a while.
+    "ALTER TABLE saved_hosts ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// How many steps there are: the newest layout this server knows.

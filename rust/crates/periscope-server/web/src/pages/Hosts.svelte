@@ -146,6 +146,31 @@
     waking = null;
   }
 
+  // Opens a machine without keeping it: the server holds it for an hour (out of
+  // the lists and the app's hosts), enough to open it, reconnect, and trust its key.
+  async function connectOnce(close) {
+    const address = (editing.address ?? '').trim();
+    if (!address) {
+      error = 'Enter an address to connect to.';
+      return;
+    }
+    if (editing.options?.mac && !macOf(editing.options.mac)) {
+      error = 'A MAC address is six pairs of letters and numbers, like aa:bb:cc:dd:ee:ff.';
+      return;
+    }
+    busy = true;
+    error = '';
+    try {
+      const body = { label: (editing.label ?? '').trim() || address, protocol: editing.protocol, address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions(), temporary: true };
+      const { id } = await api('POST', '/hosts', body);
+      close();
+      onOpen({ ...body, id, mine: true });
+    } catch (e) {
+      error = e.message;
+    }
+    busy = false;
+  }
+
   async function save(close) {
     if (editing.options?.mac && !macOf(editing.options.mac)) {
       error = 'A MAC address is six pairs of letters and numbers, like aa:bb:cc:dd:ee:ff.';
@@ -239,7 +264,7 @@
   <Modal title={editing.id ? 'Edit Host' : 'Add Host'} onClose={() => (editing = null)}>
     {#snippet children(close)}
       <form class="form" onsubmit={(e) => { e.preventDefault(); save(close); }}>
-        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required></div>
+        <div class="field"><label for="h-label">Name</label><input id="h-label" bind:value={editing.label} maxlength="60" required>{#if !editing.id}<span class="field-hint">Connect Once opens it without saving, so a name is only needed to save it.</span>{/if}</div>
         <div class="field"><label for="h-protocol">Open As</label>
           <select id="h-protocol" bind:value={editing.protocol} onchange={protocolChanged}>
             <option value="ssh">SSH terminal</option><option value="vnc">VNC desktop</option><option value="rdp">RDP desktop (Windows)</option>
@@ -291,6 +316,7 @@
         {#if error}<p class="error" role="alert">{error}</p>{/if}
         <div class="end">
           <button class="button" type="button" onclick={close}>Cancel</button>
+          {#if !editing.id}<button class="button" type="button" disabled={busy} onclick={() => connectOnce(close)}>Connect Once</button>{/if}
           <button class="button primary" disabled={busy}>Save</button>
         </div>
       </form>

@@ -138,6 +138,7 @@ async fn main() -> Result<()> {
         files: Default::default(),
         drives: Default::default(),
     });
+    gateway::forget_temporary(&app.db.lock().unwrap());
     alerts::start(app.clone());
     backup::start(app.clone());
     share::resume(&app);

@@ -142,7 +142,7 @@
 
 <div class="head">
   <h1>Account</h1>
-  <p class="muted">Signed in as {user.username}, {user.role === 'admin' ? 'an admin' : 'a member'}.</p>
+  <p class="muted">Signed in as {user.username} ({user.role === 'admin' ? 'admin' : 'member'}).</p>
 </div>
 
 <div class="cards">

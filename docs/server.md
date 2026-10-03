@@ -354,6 +354,11 @@ delete files (up to 200 MB each, 1 GB in all). It's deleted when you
 disconnect. VNC has neither. A certificate is confirmed the first time like an SSH key. Up to ten
 desktops are open at once.
 
+**Connect Once:** the Add Host form also has **Connect Once**, which opens an SSH
+terminal or a VNC or RDP desktop to an address without saving it. The server holds
+it for an hour (so you can reconnect or confirm its key), keeps it out of the lists
+and the app's hosts, and then forgets it.
+
 **The app's hosts in the web console:** in the app, **Settings > Account >
 Sync > Show My Hosts in the Web Console** keeps your SSH, VNC
 and RDP hosts and the ones saved here the same list, both ways (an add, edit or

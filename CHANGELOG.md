@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Connect Once** (web console, Add Host): opens a terminal or desktop to an address without saving it. The server keeps it for an hour, out of the lists and the app's hosts, then forgets it.
 - **Server backups in the app** (Manage Server > Backups; admins): the same as the web console's, with the schedule, the kept list (download, restore, delete), Back Up Now, and Restore From File.
 - **Generate A Strong Sync Passphrase, and see it again** (app: Settings > Account > Sync): a made-for-you 25-character passphrase with a note to keep it safe, and a Sync Passphrase screen to copy it, save it to a file, or read it out for another device.
 - **Hosts sync field by field, and say what won** (app: Settings > Account > Sync > What Sync Changed): a name changed on one side and notes on the other both stay. Only the same field changed in both places is a clash, settled by the newer edit (the web console's when the times can't tell), with both values kept, the reason shown, and a button to take the other one back. The history also lists what came in, what went out, and hosts added or deleted. The web host list shows when a host was last edited and refreshes by itself.
@@ -32,6 +33,7 @@
 
 ### Fixed
 
+- **Account page:** the Reduce Motion switch sits on the right like the others, and the subtitle reads "Signed in as jay (admin)".
 - **A host edited in two places no longer loses one of the edits:** the whole host used to go to the server's copy, so a name changed in the app could vanish when the web console had changed anything else. A save in the web console is also refused if the app changed the host since it was opened, and the app doesn't overwrite a host the web console changed while it was sending.
 - **A host option the server doesn't keep no longer makes it refuse the whole host** when the app syncs: it is left out and the rest is kept.
 - **Browser viewer toolbar and menu on a phone:** buttons that weren't due yet (connection quality, monitors, touch, keyboard, chat) drew as empty boxes in the toolbar; the connection bars and the monitors icon now show dimmed until the computer reports in, and the others no longer take room. The More menu is as tall as the screen you can see and scrolls to its last item, with a soft edge and a slim scrollbar showing there is more.

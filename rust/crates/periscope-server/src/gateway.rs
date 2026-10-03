@@ -112,9 +112,9 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
         .prepare(
             "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
-             WHERE h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
+             WHERE h.temp = 0 AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
-                    SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?1))))
+                    SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?1)))))
              ORDER BY h.label COLLATE NOCASE",
         )?
         .query_map(params![user.id], |r| {
@@ -248,6 +248,10 @@ pub struct Host {
     /// is refused rather than written over it.
     #[serde(default)]
     expected: Option<i64>,
+    /// Opened once, not saved: left out of the lists and the app's mirror, and
+    /// removed after an hour (see [forget_temporary]).
+    #[serde(default)]
+    temporary: bool,
 }
 
 /// What a desktop host's options may hold: quality (auto, best, balanced or
@@ -398,11 +402,17 @@ pub async fn add(State(app): State<Arc<App>>, user: User, Json(h): Json<Host>) -
     require(&app)?;
     check(&h)?;
     let db = app.db.lock().unwrap();
+    forget_temporary(&db);
     db.execute(
-        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth, options, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?8)",
-        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), h.group.trim(), now(), auth_of(&h.auth), options_of(&h.options)],
+        "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, auth, options, updated, temp) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?8, ?11)",
+        params![user.id, h.label.trim(), h.protocol, h.address.trim(), h.port(), h.username.trim(), if h.temporary { "" } else { h.group.trim() }, now(), auth_of(&h.auth), options_of(&h.options), h.temporary],
     )?;
     Ok(Json(json!({ "id": db.last_insert_rowid() })))
+}
+
+/// Removes hosts opened once (Connect Once) that are over an hour old.
+pub(crate) fn forget_temporary(db: &rusqlite::Connection) {
+    let _ = db.execute("DELETE FROM saved_hosts WHERE temp = 1 AND created < ?1", params![now() - 3600]);
 }
 
 /// Changes a host. A new address or port forgets its host key.
@@ -690,7 +700,7 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
         "UPDATE saved_hosts SET client_id = lower(hex(randomblob(16))) WHERE user_id = ?1 AND client_id IS NULL",
         params![user],
     )?;
-    db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options, updated FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
+    db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options, updated FROM saved_hosts WHERE user_id = ?1 AND temp = 0 ORDER BY id")?
         .query_map(params![user], |r| {
             Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 2, modified: r.get(9)?, expected: None })
         })?
@@ -708,7 +718,7 @@ pub async fn mirror_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Js
 /// the server has changed since the app last saw it. Whether it was written.
 fn write_mirrored(tx: &rusqlite::Connection, user: i64, h: &Mirrored) -> rusqlite::Result<bool> {
     // Each option is checked on its own below: one the server doesn't keep is left out, not a reason to refuse the host.
-    let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone(), options: json!({}), expected: None };
+    let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone(), options: json!({}), expected: None, temporary: false };
     if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
         return Ok(false);
     }
@@ -834,7 +844,8 @@ mod tests {
 
 #[cfg(test)]
 mod options_merge_tests {
-    use super::{Mirrored, merge_app_options, options_of, write_mirrored};
+    use super::{Mirrored, forget_temporary, merge_app_options, mirrored_list, options_of, write_mirrored};
+    use rusqlite::params;
     use serde_json::json;
 
     #[test]
@@ -892,6 +903,24 @@ mod options_merge_tests {
         // A time in the future is never kept.
         assert!(write_mirrored(&db, 1, &host("later", i64::MAX, None)).unwrap());
         assert!(updated(&db) <= crate::auth::now());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_host_opened_once_is_unlisted_and_forgotten_after_an_hour() {
+        let dir = std::env::temp_dir().join(format!("periscope-temp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (1, 'a', 'a', 'x', 'member', 0)", []).unwrap();
+        let now = crate::auth::now();
+        for (label, temp, created) in [("kept", 0, 0), ("fresh", 1, now), ("stale", 1, now - 7200)] {
+            db.execute("INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, temp) VALUES (1, ?1, 'ssh', 'h', 22, '', '', ?2, ?3)", params![label, created, temp]).unwrap();
+        }
+        // Not in what the app mirrors.
+        assert_eq!(mirrored_list(&db, 1).unwrap().len(), 1);
+        forget_temporary(&db);
+        let left: Vec<String> = db.prepare("SELECT label FROM saved_hosts ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(left, vec!["kept", "fresh"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

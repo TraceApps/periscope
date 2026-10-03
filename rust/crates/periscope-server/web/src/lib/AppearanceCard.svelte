@@ -97,7 +97,7 @@
     background: var(--surface); }
   .setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .setting.column { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .what { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 0; }
   .label { font-weight: 600; }
   .hint { font-size: 13px; color: var(--text-3); }
   .swatches { display: flex; flex-wrap: wrap; gap: 12px; }
