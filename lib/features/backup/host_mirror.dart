@@ -414,8 +414,9 @@ bool noFolderServer(List<Object?> hosts) =>
 /// Keeps this device's SSH, VNC and RDP hosts and the ones saved in the
 /// server's web console the same list, by what changed since they were last
 /// matched: an add, edit or delete on either side goes to the other, and a host
-/// edited on both keeps the server's version.
-Future<void> mirrorHosts({
+/// edited on both keeps the server's version. Returns the ids of the hosts the
+/// server holds afterwards (the ones that can be shared from here).
+Future<Set<String>> mirrorHosts({
   required PeriscopeServer server,
   required HostStore hosts,
   required File baseFile,
@@ -662,6 +663,7 @@ Future<void> mirrorHosts({
       'hosts': <Object?>[for (final h in agreed.values) h.toJson()],
     }),
   );
+  return agreed.keys.toSet();
 }
 
 /// A note about something that happened here, whether or not the server got

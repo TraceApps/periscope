@@ -870,6 +870,73 @@ pub async fn share(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>,
     Ok(Json(json!({ "ok": true })))
 }
 
+/// The hosts other people shared with [user] (on their own, through a shared
+/// group, or with everyone), as an app lists them: theirs to open, not to
+/// change, with the owner's private options already left out.
+fn shared_with(db: &rusqlite::Connection, user: &User) -> rusqlite::Result<Vec<Value>> {
+    Ok(visible_hosts(db, user, None)?
+        .into_iter()
+        .filter(|h| h["mine"] == json!(false))
+        .map(|h| {
+            json!({
+                "id": h["id"], "label": h["label"], "protocol": h["protocol"], "address": h["address"], "port": h["port"],
+                "username": h["username"], "group": h["group"], "auth": h["auth"], "options": h["options"], "owner": h["owner"],
+            })
+        })
+        .collect())
+}
+
+/// The app's ids of [user]'s own hosts that are shared on their own (with
+/// everyone or with people), for the Shared tag the web console shows too.
+fn shared_out(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<String>> {
+    db.prepare(
+        "SELECT client_id FROM saved_hosts h WHERE user_id = ?1 AND temp = 0 AND client_id IS NOT NULL
+         AND (shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id)) ORDER BY id",
+    )?
+    .query_map(params![user], |r| r.get(0))?
+    .collect()
+}
+
+/// The hosts others shared with this person, for an app to list beside its
+/// own, and which of this person's own hosts are shared.
+pub async fn shared_get(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let db = app.db.lock().unwrap();
+    let list = shared_with(&db, &user)?;
+    let mine = shared_out(&db, user.id)?;
+    Ok(Json(json!({ "hosts": list, "mine_shared": mine })))
+}
+
+/// The server's id of this person's host the app knows as [client_id].
+fn mirrored_id(db: &rusqlite::Connection, user: i64, client_id: &str) -> ApiResult<i64> {
+    db.query_row("SELECT id FROM saved_hosts WHERE user_id = ?1 AND client_id = ?2 AND temp = 0", params![user, client_id], |r| r.get(0))
+        .optional()?
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))
+}
+
+/// Who one of this person's mirrored hosts is shared with, by the app's id.
+pub async fn mirror_shares_get(State(app): State<Arc<App>>, user: User, Path(client_id): Path<String>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let db = app.db.lock().unwrap();
+    let id = mirrored_id(&db, user.id, &client_id)?;
+    let everyone: bool = db.query_row("SELECT shared FROM saved_hosts WHERE id = ?1", params![id], |r| r.get(0))?;
+    let users: Vec<i64> = db
+        .prepare("SELECT user_id FROM saved_host_shares WHERE host_id = ?1 ORDER BY user_id")?
+        .query_map(params![id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(Json(json!({ "everyone": everyone, "users": users })))
+}
+
+/// Shares one of this person's mirrored hosts, by the app's id: the same as
+/// sharing it from the web.
+pub async fn mirror_shares_put(State(app): State<Arc<App>>, user: User, Path(client_id): Path<String>, s: Json<Shares>) -> ApiResult<Json<Value>> {
+    let id = {
+        require(&app)?;
+        mirrored_id(&app.db.lock().unwrap(), user.id, &client_id)?
+    };
+    share(State(app), user, Path(id), s).await
+}
+
 /// One of the apps' hosts, as mirrored here (no passwords or keys, ever):
 /// [client_id] is the app's own id for it, so the two lists can be matched.
 #[derive(Deserialize, serde::Serialize)]
@@ -1159,6 +1226,55 @@ mod options_merge_tests {
         forget_temporary(&db);
         let left: Vec<String> = db.prepare("SELECT label FROM saved_hosts ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
         assert_eq!(left, vec!["kept", "fresh"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_shared_list_holds_only_others_hosts_without_their_private_options() {
+        let dir = std::env::temp_dir().join(format!("periscope-shared-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = crate::db::open(&dir).unwrap();
+        for (id, name) in [(1, "alice"), (2, "bob"), (3, "carol")] {
+            db.execute("INSERT INTO users (id, name, username, password, role, created) VALUES (?1, ?2, ?2, 'x', 'member', 0)", params![id, name]).unwrap();
+        }
+        let add = |owner: i64, label: &str, grp: &str, shared: bool, temp: bool| {
+            db.execute(
+                "INSERT INTO saved_hosts (user_id, label, protocol, address, port, username, grp, created, shared, temp, options) VALUES (?1, ?2, 'ssh', 'h', 22, 'u', ?3, 0, ?4, ?5, ?6)",
+                params![owner, label, grp, shared, temp, r#"{"notes":"private","favorite":true,"quality":"best"}"#],
+            )
+            .unwrap();
+            db.last_insert_rowid()
+        };
+        add(2, "mine", "", false, false);
+        let to_me = add(1, "to bob", "", false, false);
+        db.execute("INSERT INTO saved_host_shares (host_id, user_id) VALUES (?1, 2)", params![to_me]).unwrap();
+        add(1, "to everyone", "", true, false);
+        add(1, "in a shared group", "Lab", false, false);
+        db.execute("INSERT INTO saved_folders (user_id, name, shared) VALUES (1, 'Lab', 0)", []).unwrap();
+        db.execute("INSERT INTO saved_folder_shares (user_id, name, with_user) VALUES (1, 'Lab', 2)", []).unwrap();
+        add(1, "not shared", "", false, false);
+        let to_carol = add(3, "to carol", "", false, false);
+        db.execute("INSERT INTO saved_host_shares (host_id, user_id) VALUES (?1, 3)", params![to_carol]).unwrap();
+        add(1, "opened once", "", true, true);
+
+        let bob = crate::auth::User { id: 2, name: "bob".into(), username: "bob".into(), role: "member".into(), two_step: false };
+        let list = super::shared_with(&db, &bob).unwrap();
+        let labels: Vec<&str> = list.iter().map(|h| h["label"].as_str().unwrap()).collect();
+        assert_eq!(labels, vec!["in a shared group", "to bob", "to everyone"]);
+        for h in &list {
+            assert_eq!(h["owner"], "alice");
+            assert_eq!(h["options"], json!({ "quality": "best" }));
+            assert!(h.get("shared_with").is_none() && h.get("mine").is_none());
+        }
+        // Alice's own hosts shared on their own (not through a group), by the app's id.
+        db.execute("UPDATE saved_hosts SET client_id = 'c' || id WHERE user_id = 1 AND temp = 0", []).unwrap();
+        let out = super::shared_out(&db, 1).unwrap();
+        assert_eq!(out, vec![format!("c{to_me}"), format!("c{}", to_me + 1)]);
+        assert!(super::shared_out(&db, 2).unwrap().is_empty());
+        // Sharing by the app's id: only the owner finds the host.
+        assert_eq!(super::mirrored_id(&db, 1, &format!("c{to_me}")).ok(), Some(to_me));
+        assert!(super::mirrored_id(&db, 2, &format!("c{to_me}")).is_err());
+        assert!(super::mirrored_id(&db, 1, "nope").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

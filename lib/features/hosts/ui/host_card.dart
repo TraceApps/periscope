@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../core/format.dart';
 import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../app/app_scope.dart';
 import '../../../core/widgets/launch_reveal.dart';
+import '../../backup/host_mirror.dart';
 import '../model/host.dart';
 import 'status_dot.dart';
 import '../../../l10n/l10n.dart';
@@ -30,7 +32,25 @@ enum HostAction {
   computerPage,
   openRelated,
   viaServer,
+
+  /// Who one of this person's hosts is shared with on the server.
+  share,
+
+  /// A host shared with this person, added to their own hosts.
+  saveCopy,
   delete,
+}
+
+/// Whether [host] can be shared from here: one of this person's, on the
+/// server they're signed in to with the web console's hosts kept in step.
+bool canShareHost(BuildContext context, Host host) {
+  final scope = AppScope.of(context);
+  return !host.fromServer &&
+      !host.sharedWithMe &&
+      MirrorHost.mirrors(host) &&
+      scope.settings.syncWeb &&
+      (scope.server?.signedIn ?? false) &&
+      (scope.shared?.isMirrored(host.id) ?? false);
 }
 
 /// In place of a status dot while a machine is being woken: a small
@@ -145,11 +165,19 @@ class HostCard extends StatefulWidget {
     this.activeTunnels = 0,
     this.via,
     this.connected = false,
+    this.sharedBy,
+    this.sharedOut = false,
     super.key,
   });
 
   /// A session to this host is open.
   final bool connected;
+
+  /// Who shared this host with this person (a host of someone else's).
+  final String? sharedBy;
+
+  /// This person shares this host of theirs with others.
+  final bool sharedOut;
 
   final Host host;
   final Reachability status;
@@ -428,6 +456,8 @@ class _HostCardState extends State<HostCard> {
                       host: host,
                       activeTunnels: widget.activeTunnels,
                       connected: widget.connected,
+                      sharedBy: widget.sharedBy,
+                      sharedOut: widget.sharedOut,
                     ),
                   ],
                 ),
@@ -501,6 +531,8 @@ class _HostCardState extends State<HostCard> {
                   child: _MetaLine(
                     host: host,
                     activeTunnels: widget.activeTunnels,
+                    sharedBy: widget.sharedBy,
+                    sharedOut: widget.sharedOut,
                   ),
                 ),
               ],
@@ -625,6 +657,8 @@ class _HostCardState extends State<HostCard> {
                   activeTunnels: widget.activeTunnels,
                   withProtocol: true,
                   connected: widget.connected,
+                  sharedBy: widget.sharedBy,
+                  sharedOut: widget.sharedOut,
                 ),
               ],
             ),
@@ -684,8 +718,9 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         ),
       );
   // A server's computer has only its session: nothing about it is kept
-  // here to edit, move or delete.
-  if (host.fromServer) {
+  // here to edit, move or delete. Nor is a host someone shared, which can
+  // be saved as a copy of one's own instead.
+  if (host.fromServer || host.sharedWithMe) {
     return <PopupMenuEntry<HostAction>>[
       if (connected) ...<PopupMenuEntry<HostAction>>[
         item(
@@ -704,6 +739,14 @@ List<PopupMenuEntry<HostAction>> _menuItems(
           Icons.play_arrow_rounded,
           context.l10n.commonConnect,
         ),
+      if (host.sharedWithMe) ...<PopupMenuEntry<HostAction>>[
+        const PopupMenuDivider(),
+        item(
+          HostAction.saveCopy,
+          Icons.library_add_outlined,
+          context.l10n.hostSaveCopy,
+        ),
+      ],
     ];
   }
   // In groups, most used first: the session, the machine, its files, where
@@ -771,6 +814,8 @@ List<PopupMenuEntry<HostAction>> _menuItems(
         Icons.copy_all_outlined,
         context.l10n.commonDuplicate,
       ),
+      if (canShareHost(context, host))
+        item(HostAction.share, Icons.share_outlined, context.l10n.commonShare),
       if (Theme.of(context).platform == TargetPlatform.android)
         item(
           HostAction.addToHome,
@@ -859,12 +904,16 @@ class _MetaLine extends StatelessWidget {
     required this.activeTunnels,
     this.withProtocol = false,
     this.connected = false,
+    this.sharedBy,
+    this.sharedOut = false,
   });
 
   final Host host;
   final int activeTunnels;
   final bool withProtocol;
   final bool connected;
+  final String? sharedBy;
+  final bool sharedOut;
 
   @override
   Widget build(BuildContext context) {
@@ -874,6 +923,11 @@ class _MetaLine extends StatelessWidget {
     final parts = <Widget>[
       if (withProtocol) _ProtocolBadge(protocol: host.protocol),
       if (connected) _Tag(label: context.l10n.hostCardConnected, accent: true),
+      // Whose it is, as the web console's tag says.
+      if (sharedBy case final owner?)
+        _Tag(label: context.l10n.hostSharedBy(owner), accent: true)
+      else if (sharedOut)
+        _Tag(label: context.l10n.hostShared, accent: true),
       if (activeTunnels > 0)
         _Tag(label: context.l10n.hostCardForwards(activeTunnels), accent: true),
       // What it runs, in words; the logo on the preview says it at a glance,

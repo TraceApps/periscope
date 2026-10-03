@@ -186,6 +186,8 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/wake", post(devices::wake))
         .route("/devices/{id}/share-links", get(share::list).post(share::make))
         .route("/hosts/mirror", get(gateway::mirror_get).put(gateway::mirror_put))
+        .route("/hosts/mirror/{client_id}/shares", get(gateway::mirror_shares_get).put(gateway::mirror_shares_put))
+        .route("/hosts/shared", get(gateway::shared_get))
         .route("/hosts", get(gateway::list).post(gateway::add))
         .route("/hosts/{id}", get(gateway::one).put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/wake", post(gateway::wake))

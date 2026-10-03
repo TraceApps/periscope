@@ -12,6 +12,7 @@ import '../features/updates/update_controller.dart';
 import '../features/vault/vault.dart';
 import '../features/wake/wake_service.dart';
 import '../features/terminal/snippets.dart';
+import '../features/backup/shared_hosts.dart';
 import '../features/backup/sync_service.dart';
 import '../features/server/periscope_server.dart';
 
@@ -38,6 +39,7 @@ class AppScope extends InheritedWidget {
     this.snippets,
     this.server,
     this.sync,
+    this.shared,
     super.key,
   });
 
@@ -68,6 +70,10 @@ class AppScope extends InheritedWidget {
   /// screenshots.
   final SyncService? sync;
 
+  /// The hosts others shared with this person on the server; absent in tests
+  /// and screenshots unless given.
+  final SharedHosts? shared;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');
@@ -89,5 +95,6 @@ class AppScope extends InheritedWidget {
       lock != oldWidget.lock ||
       snippets != oldWidget.snippets ||
       server != oldWidget.server ||
-      sync != oldWidget.sync;
+      sync != oldWidget.sync ||
+      shared != oldWidget.shared;
 }

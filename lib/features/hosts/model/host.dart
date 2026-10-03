@@ -220,6 +220,14 @@ class Host {
   /// reached through it: not saved here, so nothing about it is edited.
   bool get fromServer => id.startsWith('server:');
 
+  /// The id prefix of a host someone else shared with this person in the
+  /// server's web console (see SharedHosts).
+  static const String sharedPrefix = 'shared:';
+
+  /// A host someone else shared with this person: opened as it is, never
+  /// edited, moved or deleted here.
+  bool get sharedWithMe => id.startsWith(sharedPrefix);
+
   /// What a user would type to reach this host, e.g. `198.51.100.159:33892`.
   /// The port is shown whenever it is not the protocol default, because a
   /// non-default port is exactly the detail people forget.

@@ -6509,6 +6509,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareFolderEveryone => 'Everyone on this server';
 
   @override
+  String get shareHostBody =>
+      'People you share this host with can open it, in the web console and in the app. Each types their own password.';
+
+  @override
+  String get hostsSharedWithYou => 'Shared with You';
+
+  @override
+  String hostSharedBy(String owner) {
+    return 'Shared by $owner';
+  }
+
+  @override
+  String get hostShared => 'Shared';
+
+  @override
+  String hostSharedReadOnly(String owner) {
+    return '$owner shared this host with you. Save a copy to change it.';
+  }
+
+  @override
+  String get hostSaveCopy => 'Save a Copy';
+
+  @override
+  String hostSavedCopy(String name) {
+    return 'Saved a copy of $name to your hosts.';
+  }
+
+  @override
   String get deviceFeatures => 'Features';
 
   @override

@@ -17,6 +17,7 @@ import '../vault/vault.dart';
 import 'backup.dart';
 import 'host_mirror.dart';
 import 'mirror_merge.dart';
+import 'shared_hosts.dart';
 import 'sync_merge.dart';
 import 'web_prefs.dart';
 
@@ -46,6 +47,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     @visibleForTesting this.directoryOverride,
     this.wait = const Duration(seconds: 5),
     this.deviceName = 'Periscope',
+    this.shared,
   });
 
   final PeriscopeServer server;
@@ -60,6 +62,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   final Directory? directoryOverride;
   final Duration wait;
   final String deviceName;
+
+  /// The hosts others shared with this person, fetched with each mirror pass;
+  /// kept apart from [hosts] and never mirrored back.
+  final SharedHosts? shared;
 
   /// Hosts edited both here and on the server, waiting for someone to choose
   /// (Settings > Backup and Restore > On the Server).
@@ -96,6 +102,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _every = Timer.periodic(const Duration(minutes: 10), (_) => syncSoon());
     unawaited(loadConflicts());
+    unawaited(shared?.load(serverKey: settings.serverKey));
     if (enabled) syncSoon(after: Duration.zero);
   }
 
@@ -127,6 +134,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   void _serverChanged() {
     // Signed in (or back after a restart): a pass.
     if (server.signedIn && !_wasSignedIn) syncSoon();
+    // Signed out: what others shared is theirs to show only while signed in.
+    if (!server.signedIn && _wasSignedIn) unawaited(shared?.clear());
     _wasSignedIn = server.signedIn;
   }
 
@@ -173,7 +182,11 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       if (settings.syncAuto) await _pass();
-      if (settings.syncWeb) await _mirror();
+      if (settings.syncWeb) {
+        await _mirror();
+      } else {
+        await shared?.clear();
+      }
       _error = null;
       _lastSynced = DateTime.now();
     } on ServerException catch (e) {
@@ -285,7 +298,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     final base = await _baseFile();
     _applying = true;
     try {
-      await mirrorHosts(
+      final mirrored = await mirrorHosts(
         server: server,
         hosts: hosts,
         baseFile: File(
@@ -298,6 +311,11 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           File('${base.parent.path}${Platform.pathSeparator}mirror_log.json'),
         ),
       );
+      // What others shared with this person, in the same pass; and which of
+      // this person's hosts the server holds, to share from here.
+      final key = settings.serverKey;
+      shared?.setMirrored(mirrored, serverKey: key);
+      await shared?.fetch(server, serverKey: key);
       // The look follows the web console's too (and it follows this).
       if (settings.syncAppSettings) {
         await mirrorPrefs(server: server, settings: settings);

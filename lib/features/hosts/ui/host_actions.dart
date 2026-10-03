@@ -63,6 +63,10 @@ class _HostActions extends StatelessWidget {
         status != Reachability.reachable &&
         (AppScope.of(context).server?.deviceFor(host)?.canWake ?? false);
 
+    // Someone else's host: opened, or saved as a copy, never changed here.
+    final owner = host.sharedWithMe ? scope.shared?.ownerOf(host.id) : null;
+    final mineOnly = !host.fromServer && !host.sharedWithMe;
+
     final big = <Widget>[
       if (connected)
         _Big(
@@ -88,8 +92,7 @@ class _HostActions extends StatelessWidget {
         ),
       // Nothing to wake while it answers. A server's computer has only
       // its session: nothing about it is kept here.
-      if (!host.fromServer &&
-          !(host.canWake && status == Reachability.reachable))
+      if (mineOnly && !(host.canWake && status == Reachability.reachable))
         _Big(
           icon: Icons.bolt_rounded,
           label: host.canWake ? l.commonWake : l.hostSetUpWake,
@@ -104,13 +107,13 @@ class _HostActions extends StatelessWidget {
           tint: c.sleeping,
           onTap: () => pick(HostAction.wake),
         ),
-      if (host.protocol != Protocol.sftp && !host.fromServer)
+      if (host.protocol != Protocol.sftp && mineOnly)
         _Big(
           icon: Icons.folder_open_outlined,
           label: l.navFiles,
           onTap: () => pick(HostAction.files),
         ),
-      if (!host.fromServer)
+      if (mineOnly)
         _Big(
           icon: Icons.settings_power_rounded,
           label: l.powerMenu,
@@ -212,6 +215,13 @@ class _HostActions extends StatelessWidget {
             ),
             const SizedBox(height: Tk.s3),
             const Divider(),
+            if (owner != null)
+              ListTile(
+                leading: const Icon(Icons.people_outline_rounded),
+                title: Text(l.hostSharedBy(owner)),
+                subtitle: Text(l.hostSharedReadOnly(owner)),
+                visualDensity: VisualDensity.compact,
+              ),
             if (related.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.link_rounded),
@@ -246,7 +256,13 @@ class _HostActions extends StatelessWidget {
                 Icons.logout_rounded,
                 l.commonDisconnect,
               ),
-            if (!host.fromServer) ...<Widget>[
+            if (host.sharedWithMe)
+              row(
+                HostAction.saveCopy,
+                Icons.library_add_outlined,
+                l.hostSaveCopy,
+              ),
+            if (mineOnly) ...<Widget>[
               if (host.protocol == Protocol.ssh)
                 row(
                   HostAction.tunnels,
@@ -269,6 +285,8 @@ class _HostActions extends StatelessWidget {
                 Icons.copy_all_outlined,
                 l.commonDuplicate,
               ),
+              if (canShareHost(context, host))
+                row(HostAction.share, Icons.share_outlined, l.commonShare),
               if (Theme.of(context).platform == TargetPlatform.android)
                 row(
                   HostAction.addToHome,

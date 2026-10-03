@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../server/help_someone.dart';
 import '../../server/manage/computer_screen.dart';
@@ -41,6 +42,7 @@ import '../../../l10n/l10n.dart';
 import 'quick_connect.dart';
 import '../../shortcuts/launcher_shortcuts.dart';
 import '../../backup/backup_settings.dart';
+import '../../backup/shared_hosts.dart';
 import '../../import/import_flow.dart';
 import '../../../core/widgets/adaptive.dart';
 
@@ -166,14 +168,17 @@ class _HostsScreenState extends State<HostsScreen> {
   Future<void> _refresh() async {
     final scope = AppScope.of(context);
     unawaited(scope.server?.refresh());
-    if (scope.hosts.hosts.isEmpty) return;
+    final shared = <Host>[for (final s in _sharedHere()) s.host];
+    if (scope.hosts.hosts.isEmpty && shared.isEmpty) return;
     setState(() => _probing = true);
     final results = await scope.probe.probeAll(scope.hosts.hosts);
+    final theirs = await scope.probe.probeAll(shared);
     if (!mounted) return;
     setState(() {
       _status
         ..clear()
-        ..addAll(results);
+        ..addAll(results)
+        ..addAll(theirs);
       _probing = false;
     });
     unawaited(LauncherShortcuts.reportStatus(results));
@@ -527,23 +532,56 @@ class _HostsScreenState extends State<HostsScreen> {
     List<Host> hosts,
     Set<String> collapsed,
     List<Host> fromServer,
+    List<Host> shared,
   ) {
     final saved = _savedSections(hosts, collapsed);
     final server = AppScope.of(context).server;
-    if (fromServer.isEmpty || server == null) return saved;
-    final start = saved.fold(0, (n, s) => n + s.hosts.length);
-    final name = server.title;
-    return <_Section>[
-      ...saved.where((s) => s.hosts.isNotEmpty),
-      _Section(
-        null,
-        name,
-        fromServer,
-        collapsed.contains(name),
-        start,
-        fromServer: true,
-      ),
-    ];
+    final more = <_Section>[];
+    var start = saved.fold(0, (n, s) => n + s.hosts.length);
+    if (fromServer.isNotEmpty && server != null) {
+      final name = server.title;
+      more.add(
+        _Section(
+          null,
+          name,
+          fromServer,
+          collapsed.contains(name),
+          start,
+          fromServer: true,
+        ),
+      );
+      start += fromServer.length;
+    }
+    // Others' hosts last, in their own section, by who shared them.
+    if (shared.isNotEmpty) {
+      final name = tr.hostsSharedWithYou;
+      more.add(
+        _Section(
+          null,
+          name,
+          shared,
+          collapsed.contains(name),
+          start,
+          shared: true,
+        ),
+      );
+    }
+    if (more.isEmpty) return saved;
+    return <_Section>[...saved.where((s) => s.hosts.isNotEmpty), ...more];
+  }
+
+  /// The hosts others shared with this person, while signed in with the web
+  /// console's hosts kept in step (what fetches them).
+  List<SharedHost> _sharedHere() =>
+      _sharingOn ? AppScope.of(context).shared!.shared : const <SharedHost>[];
+
+  bool get _sharingOn {
+    final scope = AppScope.of(context);
+    final shared = scope.shared;
+    return shared != null &&
+        (scope.server?.signedIn ?? false) &&
+        scope.settings.syncWeb &&
+        shared.heldFor(scope.settings.serverKey);
   }
 
   List<_Section> _savedSections(List<Host> hosts, Set<String> collapsed) {
@@ -892,6 +930,28 @@ class _HostsScreenState extends State<HostsScreen> {
         if (!await LauncherShortcuts.pin(host, context.l10n)) {
           messenger.showSnackBar(SnackBar(content: Text(failed)));
         }
+      case HostAction.share:
+        final server = scope.server;
+        if (server == null) return;
+        final on = await showShareHost(context, server, host);
+        if (on != null) scope.shared?.markSharedOut(host.id, on);
+      case HostAction.saveCopy:
+        // The owner's host, as one's own: where it is and who to sign in as,
+        // under a new id, in no group (theirs mean nothing here).
+        final copy = Host.fromJson(<String, Object?>{
+          ...host.toJson(),
+          'id': const Uuid().v4(),
+          'group': null,
+          'lastConnected': null,
+          'modified': DateTime.now().toUtc().toIso8601String(),
+        });
+        await scope.hosts.restore(<Host>[copy]);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(context.l10n.hostSavedCopy(host.label))),
+          );
       case HostAction.delete:
         final go = await showDialog<bool>(
           context: context,
@@ -942,6 +1002,7 @@ class _HostsScreenState extends State<HostsScreen> {
             // For the Connected tag.
             scope.sessions,
             ?scope.server,
+            ?scope.shared,
           ]),
           builder: (context, _) {
             if (!scope.hosts.isLoaded) {
@@ -957,11 +1018,25 @@ class _HostsScreenState extends State<HostsScreen> {
             final fromServer = _filtered(serverAll);
             final hosts = _filtered(all);
             final byId = <String, Host>{for (final h in all) h.id: h};
+            // Others' hosts, kept together by who shared them.
+            final sharedHere = _sharedHere();
+            final owners = <String, String>{
+              for (final s in sharedHere) s.host.id: s.owner,
+            };
+            final sharedAll = <Host>[for (final s in sharedHere) s.host];
+            final order = <String, int>{
+              for (final (i, h) in sharedAll.indexed) h.id: i,
+            };
+            final shared = _filtered(sharedAll)
+              ..sort((a, b) => order[a.id]!.compareTo(order[b.id]!));
             final sections = _sections(
               hosts,
               scope.settings.collapsedGroups,
               fromServer,
+              shared,
             );
+            // The Shared tag on this person's own hosts, as on the web.
+            final sharesOut = _sharingOn ? scope.shared : null;
 
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -1010,10 +1085,12 @@ class _HostsScreenState extends State<HostsScreen> {
 
                 Widget card(Host host) => _draggableHost(
                   host,
-                  enabled: draggable && !host.fromServer,
+                  enabled: draggable && !host.fromServer && !host.sharedWithMe,
                   child: HostCard(
                     key: ValueKey<String>(host.id),
                     host: host,
+                    sharedBy: owners[host.id],
+                    sharedOut: sharesOut?.isSharedOut(host.id) ?? false,
                     status: _status[host.id] ?? Reachability.unknown,
                     preview: showPreviews && !host.protocol.overSsh
                         ? scope.previews.previewFor(host.id)
@@ -1062,7 +1139,9 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                             ),
                           ),
-                          if (all.isEmpty && serverAll.isEmpty)
+                          if (all.isEmpty &&
+                              serverAll.isEmpty &&
+                              sharedAll.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
                               child: _EmptyState(
@@ -1110,6 +1189,7 @@ class _HostsScreenState extends State<HostsScreen> {
                               ),
                             if (hosts.isEmpty &&
                                 fromServer.isEmpty &&
+                                shared.isEmpty &&
                                 QuickTarget.parse(_search.text) == null)
                               SliverFillRemaining(
                                 hasScrollBody: false,
@@ -1132,6 +1212,8 @@ class _HostsScreenState extends State<HostsScreen> {
                                         group: section.group,
                                         icon: section.fromServer
                                             ? Icons.dns_outlined
+                                            : section.shared
+                                            ? Icons.people_outline_rounded
                                             : null,
                                         badge:
                                             section.fromServer && server != null
@@ -1146,7 +1228,10 @@ class _HostsScreenState extends State<HostsScreen> {
                                                 ),
                                               )
                                             : null,
-                                        onDrop: draggable && !section.fromServer
+                                        onDrop:
+                                            draggable &&
+                                                !section.fromServer &&
+                                                !section.shared
                                             ? (host) => _dropInGroup(
                                                 host,
                                                 section.group,
@@ -2025,10 +2110,14 @@ class _Section {
     this.collapsed,
     this.start, {
     this.fromServer = false,
+    this.shared = false,
   });
 
   /// The Periscope Server's computers: listed by it, not saved here.
   final bool fromServer;
+
+  /// Hosts others shared with this person: theirs, not saved here.
+  final bool shared;
 
   /// The group's name, or null for hosts in none.
   final String? group;

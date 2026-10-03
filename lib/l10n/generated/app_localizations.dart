@@ -10798,6 +10798,48 @@ abstract class AppLocalizations {
   /// **'Everyone on this server'**
   String get shareFolderEveryone;
 
+  /// No description provided for @shareHostBody.
+  ///
+  /// In en, this message translates to:
+  /// **'People you share this host with can open it, in the web console and in the app. Each types their own password.'**
+  String get shareHostBody;
+
+  /// No description provided for @hostsSharedWithYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with You'**
+  String get hostsSharedWithYou;
+
+  /// No description provided for @hostSharedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by {owner}'**
+  String hostSharedBy(String owner);
+
+  /// No description provided for @hostShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get hostShared;
+
+  /// No description provided for @hostSharedReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{owner} shared this host with you. Save a copy to change it.'**
+  String hostSharedReadOnly(String owner);
+
+  /// No description provided for @hostSaveCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a Copy'**
+  String get hostSaveCopy;
+
+  /// No description provided for @hostSavedCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved a copy of {name} to your hosts.'**
+  String hostSavedCopy(String name);
+
   /// No description provided for @deviceFeatures.
   ///
   /// In en, this message translates to:
