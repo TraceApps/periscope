@@ -20,6 +20,7 @@ import 'backup.dart';
 import 'sync_merge.dart';
 import 'sync_service.dart';
 import 'host_mirror.dart';
+import 'mirror_history.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -281,6 +282,22 @@ class BackupSettings extends StatelessWidget {
                       builder: (_) => _ConflictsDialog(sync),
                     ),
                   ),
+          ),
+        if (sync != null)
+          ListenableBuilder(
+            listenable: scope.settings,
+            builder: (context, _) => scope.settings.syncWeb
+                ? SettingsLink(
+                    icon: Icons.history_rounded,
+                    title: l.mhLink,
+                    subtitle: l.mhLinkBody,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MirrorHistoryScreen(sync: sync),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
         SettingsLink(
           icon: Icons.cloud_upload_outlined,

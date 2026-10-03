@@ -110,10 +110,16 @@ class Host {
     this.visualStyles,
     this.fontSmoothing,
     this.allMonitors = false,
+    this.modified,
   });
 
   final String id;
   final String label;
+
+  /// When the host was last edited (not connected to): what tells which of two
+  /// copies, here and on the server, is the newer edit. Null for a host from
+  /// before it was kept.
+  final DateTime? modified;
 
   /// Hostname or IP. Kept as typed; resolution happens at connect time.
   final String address;
@@ -272,6 +278,7 @@ class Host {
     bool? fontSmoothing,
     bool clearFontSmoothing = false,
     bool? allMonitors,
+    DateTime? modified,
     bool clearMac = false,
     bool clearUsername = false,
     bool clearSshKey = false,
@@ -322,6 +329,7 @@ class Host {
           ? null
           : (fontSmoothing ?? this.fontSmoothing),
       allMonitors: allMonitors ?? this.allMonitors,
+      modified: modified ?? this.modified,
     );
   }
 
@@ -361,6 +369,7 @@ class Host {
     'visualStyles': visualStyles,
     'fontSmoothing': fontSmoothing,
     'allMonitors': allMonitors,
+    'modified': modified?.toUtc().toIso8601String(),
   };
 
   factory Host.fromJson(Map<String, Object?> json) {
@@ -413,6 +422,10 @@ class Host {
       visualStyles: json['visualStyles'] as bool?,
       fontSmoothing: json['fontSmoothing'] as bool?,
       allMonitors: json['allMonitors'] as bool? ?? false,
+      modified: switch (json['modified']) {
+        final String s => DateTime.tryParse(s)?.toLocal(),
+        _ => null,
+      },
     );
   }
 

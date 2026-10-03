@@ -34,6 +34,16 @@
   }
   $effect(() => { load(); });
 
+  // Changes made in the app show up here without a reload: when this tab comes
+  // back into view, and every minute while it's open and in view (never in a
+  // hidden tab). Not while a host is being edited, which would pull it away.
+  $effect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible' && !editing && !sharingFolder) load(); };
+    const timer = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  });
+
   const blank = () => ({ id: null, label: '', protocol: 'ssh', address: '', port: 22, username: '', group: '', auth: 'auto', options: {}, mine: true, shared: false, shared_with: [] });
 
   // The hosts by folder: yours (named folders, then loose ones), then those
@@ -88,6 +98,7 @@
   }
 
   async function edit(h) {
+    error = '';
     editing = { ...h, options: { ...(h.options ?? {}) }, tagText: (h.options?.tags ?? []).join(', '), shared_with: [...(h.shared_with ?? [])] };
     try {
       people = (await api('GET', '/people/directory')).people;
@@ -143,7 +154,7 @@
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions() };
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions(), expected: editing.id ? editing.modified : undefined };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
       else hostId = (await api('POST', '/hosts', body)).id;
@@ -152,9 +163,13 @@
       await load();
     } catch (e) {
       error = e.message;
+      // Changed elsewhere meanwhile: the list shows the new copy.
+      if (e.status === 409) await load();
     }
     busy = false;
   }
+
+  const edited = (secs) => (secs ? new Date(secs * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
   async function remove(h) {
     try {
@@ -272,6 +287,8 @@
             <span class="muted small">People you share a host with can open it; each types their own password.</span>
           </fieldset>
         {/if}
+        {#if editing.id && editing.modified}<span class="field-hint">Last edited {edited(editing.modified)}, here or in the app. If it changes elsewhere while this is open, saving is refused so nothing is overwritten.</span>{/if}
+        {#if error}<p class="error" role="alert">{error}</p>{/if}
         <div class="end">
           <button class="button" type="button" onclick={close}>Cancel</button>
           <button class="button primary" disabled={busy}>Save</button>

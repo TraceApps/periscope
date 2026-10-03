@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/backup/host_mirror.dart';
+import 'package:periscope/features/backup/mirror_merge.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/model/host.dart';
 import 'package:periscope/features/hosts/model/host_os.dart';
@@ -27,6 +28,10 @@ class _Web {
   /// A server from before sign-in security: it says nothing of it.
   bool noAuth = false;
 
+  /// Runs once as an app's PUT arrives, before it is applied: an edit made
+  /// on the web in between the app reading and sending.
+  void Function()? beforePut;
+
   http.Response answer(http.Request r) {
     if (r.url.path == '/api/me') {
       return http.Response(
@@ -42,10 +47,19 @@ class _Web {
     }
     if (r.url.path == '/api/hosts/mirror' && r.method == 'PUT') {
       final body = jsonDecode(r.body) as Map;
+      beforePut?.call();
+      beforePut = null;
       for (final h in body['hosts'] as List) {
         final host = (h as Map).cast<String, Object?>();
         if (refuses(host)) continue;
-        hosts[host['client_id'] as String] = host;
+        final held = hosts[host['client_id'] as String];
+        // As the server does: a host changed since the app saw it is kept.
+        if (held != null &&
+            host['expected'] != null &&
+            held['modified'] != host['expected']) {
+          continue;
+        }
+        hosts[host['client_id'] as String] = {...host}..remove('expected');
       }
       for (final id in body['deleted'] as List) {
         hosts.remove(id);
@@ -97,8 +111,10 @@ class _App {
     await hosts.load();
   }
 
+  late final MirrorLog log = MirrorLog(File('${dir.path}/mirror_log.json'));
+
   Future<void> run() =>
-      mirrorHosts(server: server, hosts: hosts, baseFile: base);
+      mirrorHosts(server: server, hosts: hosts, baseFile: base, log: log);
 }
 
 void main() {
@@ -487,4 +503,124 @@ void main() {
       'os': {'id': 'arch', 'name': 'Arch Linux'},
     });
   });
+
+  int secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+  test('a name changed here and notes changed on the web both stay', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+    );
+    await app.run();
+    expect(web.hosts[h.id]!['label'], 'Desk');
+
+    // Both sides edit different things before the next sync.
+    await app.hosts.update(app.hosts.hosts.single.copyWith(label: 'Phone'));
+    web.hosts[h.id] = {
+      ...web.hosts[h.id]!,
+      'options': {'notes': 'from the web'},
+      'modified': secs(DateTime.now()) + 5,
+    };
+    await app.run();
+    final mine = app.hosts.hosts.single;
+    expect(mine.label, 'Phone');
+    expect(mine.notes, 'from the web');
+    expect(web.hosts[h.id]!['label'], 'Phone');
+    expect((web.hosts[h.id]!['options'] as Map)['notes'], 'from the web');
+    final kinds = [for (final n in app.log.read()) n.kind];
+    expect(kinds, containsAll(['in', 'out']));
+    expect(kinds, isNot(contains('clash')));
+  });
+
+  test('the same field changed on both: newest wins, it is logged, and the '
+      'loser can come back', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+    );
+    await app.run();
+
+    // The web edit is newer than the one here.
+    await app.hosts.update(app.hosts.hosts.single.copyWith(label: 'Phone'));
+    web.hosts[h.id] = {
+      ...web.hosts[h.id]!,
+      'label': 'Web',
+      'modified': secs(DateTime.now()) + 60,
+    };
+    await app.run();
+    expect(app.hosts.hosts.single.label, 'Web');
+    final clash = app.log.read().singleWhere((n) => n.kind == 'clash');
+    expect((clash.field, clash.kept), ('label', Side.web));
+    expect((clash.keptValue, clash.otherValue), ('Web', 'Phone'));
+    expect(clash.byTime, isTrue);
+
+    // Turning it around: this device's value is edited back in, newest now.
+    await app.hosts.update(
+      hostWith(
+        app.hosts.hosts.single,
+        withField(
+          MirrorHost.of(app.hosts.hosts.single),
+          'label',
+          clash.otherValue,
+        ),
+      ),
+    );
+    await app.run();
+    expect(app.hosts.hosts.single.label, 'Phone');
+    expect(web.hosts[h.id]!['label'], 'Phone');
+  });
+
+  test(
+    'a host the web changed while the app was sending is not overwritten',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final web = _Web();
+      final app = _App(web, dir);
+      await app.start();
+      final h = await app.hosts.add(
+        label: 'Desk',
+        address: '10.0.0.5',
+        protocol: Protocol.rdp,
+      );
+      await app.run();
+      await app.hosts.update(app.hosts.hosts.single.copyWith(label: 'Phone'));
+      web.beforePut = () {
+        web.hosts[h.id] = {
+          ...web.hosts[h.id]!,
+          'options': {'notes': 'changed meanwhile'},
+          'modified': secs(DateTime.now()) + 5,
+        };
+      };
+      await app.run();
+      // The web's edit stands, and nothing was claimed as sent.
+      expect(web.hosts[h.id]!['label'], 'Desk');
+      expect(
+        (web.hosts[h.id]!['options'] as Map)['notes'],
+        'changed meanwhile',
+      );
+      expect(app.log.read().where((n) => n.kind == 'out'), isEmpty);
+      // The next run merges the two: both edits end up on both sides.
+      await app.run();
+      expect(app.hosts.hosts.single.label, 'Phone');
+      expect(app.hosts.hosts.single.notes, 'changed meanwhile');
+      expect(web.hosts[h.id]!['label'], 'Phone');
+      expect(
+        (web.hosts[h.id]!['options'] as Map)['notes'],
+        'changed meanwhile',
+      );
+    },
+  );
 }

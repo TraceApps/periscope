@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
@@ -104,6 +105,7 @@ class HostStore extends ChangeNotifier {
       playAudio: playAudio,
       shareClipboard: shareClipboard,
       keyboardLayout: keyboardLayout,
+      modified: DateTime.now(),
     );
     _hosts = <Host>[..._hosts, host];
     notifyListeners();
@@ -111,12 +113,28 @@ class HostStore extends ChangeNotifier {
     return host;
   }
 
-  Future<void> update(Host host) async {
+  /// Saves [host]. An edit (anything but when it was connected to or what
+  /// it runs, which change by themselves) is stamped with the time, so the
+  /// newer of two copies can be told; [stamp] false keeps the host's own
+  /// time, for one that came in from the server.
+  Future<void> update(Host host, {bool stamp = true}) async {
     final i = _hosts.indexWhere((h) => h.id == host.id);
     if (i < 0) return;
+    if (stamp && _editKey(_hosts[i]) != _editKey(host)) {
+      host = host.copyWith(modified: DateTime.now());
+    }
     _hosts = <Host>[..._hosts]..[i] = host;
     notifyListeners();
     await _persist();
+  }
+
+  /// What counts as an edit of a host.
+  static String _editKey(Host h) {
+    final json = Map<String, Object?>.of(h.toJson())
+      ..remove('lastConnected')
+      ..remove('os')
+      ..remove('modified');
+    return jsonEncode(json);
   }
 
   /// Adds a copy of [host] under a new id, right after the original, with
@@ -127,6 +145,7 @@ class HostStore extends ChangeNotifier {
       'id': _uuid.v4(),
       'label': '${host.label} Copy',
       'lastConnected': null,
+      'modified': DateTime.now().toUtc().toIso8601String(),
     };
     final copy = Host.fromJson(json);
     final i = _hosts.indexWhere((h) => h.id == host.id);

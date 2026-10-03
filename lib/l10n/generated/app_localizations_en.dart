@@ -6650,4 +6650,173 @@ class AppLocalizationsEn extends AppLocalizations {
   String evBackupRestored(String who, String name) {
     return '$who restored the server from a backup ($name)';
   }
+
+  @override
+  String get mhTitle => 'Host Sync History';
+
+  @override
+  String get mhLink => 'What Sync Changed';
+
+  @override
+  String get mhLinkBody =>
+      'Edits that came in from the web console, went to it, or clashed, and which won';
+
+  @override
+  String get mhEmpty =>
+      'Nothing yet. When a host changes on the web console or here, or is edited in both places, it shows here.';
+
+  @override
+  String mhIn(String host, String fields) {
+    return '$host: $fields changed on the web console and came in';
+  }
+
+  @override
+  String mhOut(String host, String fields) {
+    return '$host: $fields changed here and went to the web console';
+  }
+
+  @override
+  String mhAddedDevice(String host) {
+    return '$host was added here and sent to the web console';
+  }
+
+  @override
+  String mhAddedWeb(String host) {
+    return '$host was added on the web console and came in';
+  }
+
+  @override
+  String mhRemovedDevice(String host) {
+    return '$host was deleted here, so it was removed from the web console';
+  }
+
+  @override
+  String mhRemovedWeb(String host) {
+    return '$host was deleted on the web console, so it was removed here';
+  }
+
+  @override
+  String mhKeptDevice(String host) {
+    return '$host was deleted on the web console but edited here, so it stays';
+  }
+
+  @override
+  String mhKeptWeb(String host) {
+    return '$host was deleted here but edited on the web console, so it stays';
+  }
+
+  @override
+  String mhClash(String host, String field) {
+    return '$host: $field';
+  }
+
+  @override
+  String mhClashKept(String side, String kept, String other) {
+    return 'Kept $side: “$kept”. Not kept: “$other”.';
+  }
+
+  @override
+  String get mhSideDevice => 'this device\'s';
+
+  @override
+  String get mhSideWeb => 'the web console\'s';
+
+  @override
+  String mhWhyTime(String keptAt, String otherAt) {
+    return 'Its edit was newer ($keptAt; the other $otherAt).';
+  }
+
+  @override
+  String get mhWhyTie =>
+      'The two edits can\'t be told apart by time, so the web console\'s was kept: it\'s the one copy every device shares.';
+
+  @override
+  String get mhUseDevice => 'Use This Device\'s';
+
+  @override
+  String get mhUseWeb => 'Use the Web Console\'s';
+
+  @override
+  String get mhUndone => 'Turned around';
+
+  @override
+  String get mhClear => 'Clear History';
+
+  @override
+  String get mhNone => 'none';
+
+  @override
+  String get mhOn => 'on';
+
+  @override
+  String get mhOff => 'off';
+
+  @override
+  String get mhFieldLabel => 'Name';
+
+  @override
+  String get mhFieldProtocol => 'Type';
+
+  @override
+  String get mhFieldAddress => 'Address';
+
+  @override
+  String get mhFieldPort => 'Port';
+
+  @override
+  String get mhFieldUsername => 'User';
+
+  @override
+  String get mhFieldGroup => 'Folder';
+
+  @override
+  String get mhFieldAuth => 'Sign-In Security';
+
+  @override
+  String get mhFieldQuality => 'Quality';
+
+  @override
+  String get mhFieldLayout => 'Keyboard Layout';
+
+  @override
+  String get mhFieldSize => 'Desktop Size';
+
+  @override
+  String get mhFieldWallpaper => 'Wallpaper';
+
+  @override
+  String get mhFieldAnimations => 'Animations';
+
+  @override
+  String get mhFieldVisualStyles => 'Visual Styles';
+
+  @override
+  String get mhFieldFontSmoothing => 'Font Smoothing';
+
+  @override
+  String get mhFieldGateway => 'Gateway';
+
+  @override
+  String get mhFieldGatewayUser => 'Gateway User';
+
+  @override
+  String get mhFieldSound => 'Sound';
+
+  @override
+  String get mhFieldDrive => 'Session Folder';
+
+  @override
+  String get mhFieldViewOnly => 'View Only';
+
+  @override
+  String get mhFieldMac => 'MAC Address';
+
+  @override
+  String get mhFieldFavorite => 'Star';
+
+  @override
+  String get mhFieldNotes => 'Notes';
+
+  @override
+  String get mhFieldTags => 'Tags';
 }

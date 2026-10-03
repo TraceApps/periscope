@@ -11030,6 +11030,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} restored the server from a backup ({name})'**
   String evBackupRestored(String who, String name);
+
+  /// No description provided for @mhTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Host Sync History'**
+  String get mhTitle;
+
+  /// No description provided for @mhLink.
+  ///
+  /// In en, this message translates to:
+  /// **'What Sync Changed'**
+  String get mhLink;
+
+  /// No description provided for @mhLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Edits that came in from the web console, went to it, or clashed, and which won'**
+  String get mhLinkBody;
+
+  /// No description provided for @mhEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet. When a host changes on the web console or here, or is edited in both places, it shows here.'**
+  String get mhEmpty;
+
+  /// No description provided for @mhIn.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: {fields} changed on the web console and came in'**
+  String mhIn(String host, String fields);
+
+  /// No description provided for @mhOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: {fields} changed here and went to the web console'**
+  String mhOut(String host, String fields);
+
+  /// No description provided for @mhAddedDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was added here and sent to the web console'**
+  String mhAddedDevice(String host);
+
+  /// No description provided for @mhAddedWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was added on the web console and came in'**
+  String mhAddedWeb(String host);
+
+  /// No description provided for @mhRemovedDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was deleted here, so it was removed from the web console'**
+  String mhRemovedDevice(String host);
+
+  /// No description provided for @mhRemovedWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was deleted on the web console, so it was removed here'**
+  String mhRemovedWeb(String host);
+
+  /// No description provided for @mhKeptDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was deleted on the web console but edited here, so it stays'**
+  String mhKeptDevice(String host);
+
+  /// No description provided for @mhKeptWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was deleted here but edited on the web console, so it stays'**
+  String mhKeptWeb(String host);
+
+  /// No description provided for @mhClash.
+  ///
+  /// In en, this message translates to:
+  /// **'{host}: {field}'**
+  String mhClash(String host, String field);
+
+  /// No description provided for @mhClashKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept {side}: “{kept}”. Not kept: “{other}”.'**
+  String mhClashKept(String side, String kept, String other);
+
+  /// No description provided for @mhSideDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'this device\'s'**
+  String get mhSideDevice;
+
+  /// No description provided for @mhSideWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'the web console\'s'**
+  String get mhSideWeb;
+
+  /// No description provided for @mhWhyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Its edit was newer ({keptAt}; the other {otherAt}).'**
+  String mhWhyTime(String keptAt, String otherAt);
+
+  /// No description provided for @mhWhyTie.
+  ///
+  /// In en, this message translates to:
+  /// **'The two edits can\'t be told apart by time, so the web console\'s was kept: it\'s the one copy every device shares.'**
+  String get mhWhyTie;
+
+  /// No description provided for @mhUseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use This Device\'s'**
+  String get mhUseDevice;
+
+  /// No description provided for @mhUseWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the Web Console\'s'**
+  String get mhUseWeb;
+
+  /// No description provided for @mhUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned around'**
+  String get mhUndone;
+
+  /// No description provided for @mhClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear History'**
+  String get mhClear;
+
+  /// No description provided for @mhNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none'**
+  String get mhNone;
+
+  /// No description provided for @mhOn.
+  ///
+  /// In en, this message translates to:
+  /// **'on'**
+  String get mhOn;
+
+  /// No description provided for @mhOff.
+  ///
+  /// In en, this message translates to:
+  /// **'off'**
+  String get mhOff;
+
+  /// No description provided for @mhFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get mhFieldLabel;
+
+  /// No description provided for @mhFieldProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get mhFieldProtocol;
+
+  /// No description provided for @mhFieldAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get mhFieldAddress;
+
+  /// No description provided for @mhFieldPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get mhFieldPort;
+
+  /// No description provided for @mhFieldUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get mhFieldUsername;
+
+  /// No description provided for @mhFieldGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get mhFieldGroup;
+
+  /// No description provided for @mhFieldAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-In Security'**
+  String get mhFieldAuth;
+
+  /// No description provided for @mhFieldQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get mhFieldQuality;
+
+  /// No description provided for @mhFieldLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Layout'**
+  String get mhFieldLayout;
+
+  /// No description provided for @mhFieldSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop Size'**
+  String get mhFieldSize;
+
+  /// No description provided for @mhFieldWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get mhFieldWallpaper;
+
+  /// No description provided for @mhFieldAnimations.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get mhFieldAnimations;
+
+  /// No description provided for @mhFieldVisualStyles.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual Styles'**
+  String get mhFieldVisualStyles;
+
+  /// No description provided for @mhFieldFontSmoothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Smoothing'**
+  String get mhFieldFontSmoothing;
+
+  /// No description provided for @mhFieldGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway'**
+  String get mhFieldGateway;
+
+  /// No description provided for @mhFieldGatewayUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway User'**
+  String get mhFieldGatewayUser;
+
+  /// No description provided for @mhFieldSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get mhFieldSound;
+
+  /// No description provided for @mhFieldDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Folder'**
+  String get mhFieldDrive;
+
+  /// No description provided for @mhFieldViewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'View Only'**
+  String get mhFieldViewOnly;
+
+  /// No description provided for @mhFieldMac.
+  ///
+  /// In en, this message translates to:
+  /// **'MAC Address'**
+  String get mhFieldMac;
+
+  /// No description provided for @mhFieldFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get mhFieldFavorite;
+
+  /// No description provided for @mhFieldNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get mhFieldNotes;
+
+  /// No description provided for @mhFieldTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get mhFieldTags;
 }
 
 class _AppLocalizationsDelegate

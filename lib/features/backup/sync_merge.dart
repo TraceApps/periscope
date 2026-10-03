@@ -169,7 +169,9 @@ Map<String, Object?> mergeSettings(
 /// What a host is, for telling edits from none: everything but when it was
 /// last connected to, which changes with every connection.
 String _hostKey(Host h) {
-  final json = Map<String, Object?>.of(h.toJson())..remove('lastConnected');
+  final json = Map<String, Object?>.of(h.toJson())
+    ..remove('lastConnected')
+    ..remove('modified');
   return jsonEncode(json);
 }
 

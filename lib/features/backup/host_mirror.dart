@@ -6,7 +6,7 @@ import '../hosts/model/host.dart';
 import '../hosts/model/host_os.dart';
 import '../session/keyboard_layouts.dart';
 import '../server/periscope_server.dart';
-import 'sync_merge.dart';
+import 'mirror_merge.dart';
 
 /// A host as the server's web console keeps it (no passwords, keys or
 /// anything private: where it is, and who to sign in as).
@@ -21,6 +21,7 @@ class MirrorHost {
     this.group = '',
     this.auth = 'auto',
     this.options = const <String, Object?>{},
+    this.modified = 0,
   });
 
   final String id;
@@ -40,6 +41,10 @@ class MirrorHost {
   /// size, wallpaper, animations, visual_styles, font_smoothing), as the web
   /// console keeps them.
   final Map<String, Object?> options;
+
+  /// When the host was last edited (Unix seconds, 0 if not known), on this
+  /// side or the server's: how a clash is settled (see mirror_merge.dart).
+  final int modified;
 
   /// SSH, VNC and RDP hosts, unless kept off: what the web console opens. A
   /// host marked private is left out of both sides, so marking one that was
@@ -71,6 +76,7 @@ class MirrorHost {
     group: _clip(h.group ?? '', 60),
     auth: h.protocol == Protocol.rdp ? authToWire(h.authMode) : 'auto',
     options: optionsOf(h),
+    modified: (h.modified?.millisecondsSinceEpoch ?? 0) ~/ 1000,
   );
 
   factory MirrorHost.fromJson(Map<String, Object?> j) => MirrorHost(
@@ -85,6 +91,7 @@ class MirrorHost {
         ? j['auth']! as String
         : 'auto',
     options: _appOptions(j['options']),
+    modified: (j['modified'] as num?)?.toInt() ?? 0,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -97,45 +104,39 @@ class MirrorHost {
     'group': group,
     'auth': auth,
     'options': options,
+    'modified': modified,
     // Sends the longer list of options (see the server's APP_OPTIONS).
     'rev': 2,
   };
 
-  MirrorHost inFolder(String folder) => MirrorHost(
+  MirrorHost copy({
+    String? label,
+    String? protocol,
+    String? address,
+    int? port,
+    String? username,
+    String? group,
+    String? auth,
+    Map<String, Object?>? options,
+    int? modified,
+  }) => MirrorHost(
     id: id,
-    label: label,
-    protocol: protocol,
-    address: address,
-    port: port,
-    username: username,
-    group: folder,
-    auth: auth,
-    options: options,
+    label: label ?? this.label,
+    protocol: protocol ?? this.protocol,
+    address: address ?? this.address,
+    port: port ?? this.port,
+    username: username ?? this.username,
+    group: group ?? this.group,
+    auth: auth ?? this.auth,
+    options: options ?? this.options,
+    modified: modified ?? this.modified,
   );
 
-  MirrorHost withAuth(String a) => MirrorHost(
-    id: id,
-    label: label,
-    protocol: protocol,
-    address: address,
-    port: port,
-    username: username,
-    group: group,
-    auth: a,
-    options: options,
-  );
+  MirrorHost inFolder(String folder) => copy(group: folder);
 
-  MirrorHost withOptions(Map<String, Object?> o) => MirrorHost(
-    id: id,
-    label: label,
-    protocol: protocol,
-    address: address,
-    port: port,
-    username: username,
-    group: group,
-    auth: auth,
-    options: o,
-  );
+  MirrorHost withAuth(String a) => copy(auth: a);
+
+  MirrorHost withOptions(Map<String, Object?> o) => copy(options: o);
 
   /// What the app found the machine runs ({id, name}): carried along so the
   /// web console can show its logo, but never a reason to call two copies
@@ -343,6 +344,7 @@ Future<void> mirrorHosts({
   required PeriscopeServer server,
   required HostStore hosts,
   required File baseFile,
+  MirrorLog? log,
 }) async {
   Map<String, MirrorHost> read(Object? list) => <String, MirrorHost>{
     for (final h in (list as List? ?? const <Object?>[]))
@@ -395,12 +397,9 @@ Future<void> mirrorHosts({
     for (final h in hosts.hosts)
       if (MirrorHost.mirrors(h)) h.id: MirrorHost.of(h),
   };
-  final settled = mergeById<MirrorHost>(
-    base,
-    local,
-    remote,
-    same: (a, b) => a.sameAs(b),
-  ).items;
+  final decided = mergeMirror(base, local, remote);
+  final settled = decided.hosts;
+  var notes = decided.notes;
   // The system a host runs travels with whichever copy is kept: this device's
   // finding, else the server's.
   final merged = <String, MirrorHost>{
@@ -416,40 +415,23 @@ Future<void> mirrorHosts({
       await hosts.remove(h.id);
     } else if (!want.sameAs(MirrorHost.of(h)) ||
         (h.os == null && want.os != null)) {
-      await hosts.update(
-        Host.fromJson(<String, Object?>{
-          ...hostJsonWithOptions(h, want.options),
-          'label': want.label,
-          'address': want.address,
-          'port': want.port,
-          'protocol': want.protocol,
-          'username': want.username.isEmpty ? null : want.username,
-          'group': want.group.isEmpty ? null : want.group,
-          if (Protocol.fromName(want.protocol) == Protocol.rdp)
-            'authMode': authFromWire(want.auth).name,
-        }),
-      );
+      await hosts.update(hostWith(h, want), stamp: false);
     }
   }
   final have = <String>{for (final h in hosts.hosts) h.id};
   final incoming = <Host>[
     for (final e in merged.values)
       if (!have.contains(e.id))
-        Host.fromJson(<String, Object?>{
-          ...hostJsonWithOptions(
-            Host(
-              id: e.id,
-              label: e.label,
-              address: e.address,
-              protocol: Protocol.fromName(e.protocol),
-              port: e.port,
-              username: e.username.isEmpty ? null : e.username,
-              group: e.group.isEmpty ? null : e.group,
-              authMode: authFromWire(e.auth),
-            ),
-            e.options,
+        hostWith(
+          Host(
+            id: e.id,
+            label: e.label,
+            address: e.address,
+            protocol: Protocol.fromName(e.protocol),
+            port: e.port,
           ),
-        }),
+          e,
+        ),
   ];
   if (incoming.isNotEmpty) await hosts.restore(incoming);
 
@@ -471,32 +453,96 @@ Future<void> mirrorHosts({
   // there the next time.
   var agreed = merged;
   if (up.isNotEmpty || gone.isNotEmpty) {
-    final answer = await server.api(
-      'PUT',
-      '/hosts/mirror',
-      body: <String, Object?>{
-        'hosts': <Object?>[for (final h in up) h.toJson()],
-        'deleted': gone,
-      },
-    ) as Map?;
-    final held = read(answer?['hosts']);
-    if (answer?['hosts'] is List) {
+    Object? answer;
+    try {
+      answer = await server.api(
+        'PUT',
+        '/hosts/mirror',
+        body: <String, Object?>{
+          'hosts': <Object?>[
+            for (final h in up)
+              <String, Object?>{
+                ...h.toJson(),
+                // The server's copy this was merged against: if it has
+                // changed since, it keeps its own and this is merged again
+                // next time.
+                if ((remote[h.id]?.modified ?? 0) > 0)
+                  'expected': remote[h.id]!.modified,
+              },
+          ],
+          'deleted': gone,
+        },
+      );
+    } on Object {
+      // Nothing reached the server: what was to be sent is not reported as
+      // sent (it is decided again next time).
+      final unsent = <String>{for (final h in up) h.id, ...gone};
+      await log?.add(<MirrorNote>[
+        for (final n in notes)
+          if (!(unsent.contains(n.hostId) && n.kind != 'in')) n,
+      ]);
+      rethrow;
+    }
+    final list = (answer as Map?)?['hosts'];
+    final held = read(list);
+    if (list is List) {
       agreed = <String, MirrorHost>{
         for (final e in held.entries)
           e.key: _kept(
             e.value,
             merged[e.key],
-            noFolders: noFolderServer(answer!['hosts'] as List),
-            noAuth: noAuthServer(answer['hosts'] as List),
-            noOptions: noOptionsServer(answer['hosts'] as List),
+            noFolders: noFolderServer(list),
+            noAuth: noAuthServer(list),
+            noOptions: noOptionsServer(list),
           ),
       };
+      // A host the server kept as it was (it had changed since) wasn't sent:
+      // what was decided about it is decided again next time.
+      final skipped = <String>{
+        for (final h in up)
+          if (held[h.id] == null || !held[h.id]!.sameAs(h)) h.id,
+      };
+      notes = <MirrorNote>[
+        for (final n in notes)
+          if (!(skipped.contains(n.hostId) && n.kind != 'in')) n,
+      ];
+      // Both sides agree on nothing new about such a host: its last agreed
+      // copy stays the base, so the web's change reads as the web's (and this
+      // device's as this device's) next time, not as a deletion here.
+      for (final id in skipped) {
+        final before = base[id];
+        if (before == null) {
+          agreed.remove(id);
+        } else {
+          agreed[id] = before;
+        }
+      }
     }
   }
+  await log?.add(notes);
   await baseFile.writeAsString(
     jsonEncode(<Object?>[for (final h in agreed.values) h.toJson()]),
   );
 }
+
+/// [h] (a host here, or the start of one that has come in) as [want] says:
+/// its name, place and choices, and the time it was last edited.
+Host hostWith(Host h, MirrorHost want) => Host.fromJson(<String, Object?>{
+  ...hostJsonWithOptions(h, want.options),
+  'label': want.label,
+  'address': want.address,
+  'port': want.port,
+  'protocol': want.protocol,
+  'username': want.username.isEmpty ? null : want.username,
+  'group': want.group.isEmpty ? null : want.group,
+  if (Protocol.fromName(want.protocol) == Protocol.rdp)
+    'authMode': authFromWire(want.auth).name,
+  if (want.modified > 0)
+    'modified': DateTime.fromMillisecondsSinceEpoch(
+      want.modified * 1000,
+      isUtc: true,
+    ).toIso8601String(),
+});
 
 /// What the server holds of a host, with what an older server leaves out kept
 /// as this side has it.

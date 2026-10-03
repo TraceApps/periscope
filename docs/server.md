@@ -378,6 +378,23 @@ not shown to people a host is shared with. Passwords, keys, jump hosts, tunnels 
 wake relays stay on the device. An app from before these choices syncs only the
 display options and leaves the rest as the web console has it.
 
+**When a host changes on both sides:** the app and the web console agree on each
+host field by field, against what they last agreed on, so a name changed on your
+phone and notes changed on the web both stay. Only when the **same field** was
+changed in both places is there a winner: the **newer edit** (each side knows when
+it last edited the host). When the times can't tell them apart, the web console's
+wins, since it's the one copy every device shares. The loser is never lost:
+**Settings > Account > Sync > What Sync Changed** in the app lists what came in,
+what went out, and each clash with both values, which won and why, and a button to
+**take the other value back**. A host deleted on one side is deleted on the other
+unless it was edited there since, in which case it stays. Saving a host in the
+web console is refused if the app changed it since you opened it (the list then
+shows the new copy), and the app's sync leaves a host the web console changed
+while it was sending as it is and merges the two on the next pass, so an edit is
+never silently written over. The app checks every 10 minutes, when it opens and
+5 seconds after you change a host; the web list refreshes every minute while the
+tab is in view.
+
 **Folders:** a host can be kept in a folder (the app's group), and a whole
 folder shared with everyone or chosen people: everything in it opens for them, now
 or added later, each with their own password. Folders sync with the app's groups

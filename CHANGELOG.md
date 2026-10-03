@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Hosts sync field by field, and say what won** (app: Settings > Account > Sync > What Sync Changed): a name changed on one side and notes on the other both stay. Only the same field changed in both places is a clash, settled by the newer edit (the web console's when the times can't tell), with both values kept, the reason shown, and a button to take the other one back. The history also lists what came in, what went out, and hosts added or deleted. The web host list shows when a host was last edited and refreshes by itself.
 - **A host looks and works the same in the app and the web console:** its MAC address, star, tags, notes, Remote Desktop Gateway, sound, session folder and view only now sync both ways along with the rest, and the system it runs shows as its logo on the web. The web list sorts starred hosts first and shows tags and notes, and the host form has the same fields (MAC address, tags, notes, star).
 - **Wake a saved host from the web console:** a host with a MAC address has a Wake button, sent through a computer on its network (or from the server if it's on it) and recorded in Activity.
 - **Server backups** (web console: Settings > Backups; admins): a copy of everything the server keeps, made on a schedule (daily, weekly or monthly at a time you choose, keeping the last 1 to 99) or with Back Up Now, each one downloadable and deletable. **Restore** puts the server back to a kept backup or a file you bring (it checks the file, backs the server up first, then restarts), and a brand-new server's first-run page can **Restore From A Backup Instead** with the setup code. Recorded in Activity. `PERISCOPE_BACKUP_SCHEDULE`, `_TIME`, `_RETENTION` and `_PATH` set it from the environment.
@@ -29,6 +30,7 @@
 
 ### Fixed
 
+- **A host edited in two places no longer loses one of the edits:** the whole host used to go to the server's copy, so a name changed in the app could vanish when the web console had changed anything else. A save in the web console is also refused if the app changed the host since it was opened, and the app doesn't overwrite a host the web console changed while it was sending.
 - **A host option the server doesn't keep no longer makes it refuse the whole host** when the app syncs: it is left out and the rest is kept.
 - **Browser viewer toolbar and menu on a phone:** buttons that weren't due yet (connection quality, monitors, touch, keyboard, chat) drew as empty boxes in the toolbar; the connection bars and the monitors icon now show dimmed until the computer reports in, and the others no longer take room. The More menu is as tall as the screen you can see and scrolls to its last item, with a soft edge and a slim scrollbar showing there is more.
 - **A web desktop remembers the certificate you trust:** "Trust and Connect" is kept for the host, so it isn't asked about every time.

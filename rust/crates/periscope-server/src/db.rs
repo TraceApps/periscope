@@ -232,6 +232,10 @@ const STEPS: &[&str] = &[
     // Picture and connection choices for a desktop host (quality, scaling,
     // keyboard layout, desktop size, effects), as JSON; see gateway::valid_options.
     "ALTER TABLE saved_hosts ADD COLUMN options TEXT NOT NULL DEFAULT '{}';",
+    // 27: when a saved host was last edited (by the web or the app), so a host
+    // changed in both places can tell which edit is newer.
+    "ALTER TABLE saved_hosts ADD COLUMN updated INTEGER NOT NULL DEFAULT 0;
+     UPDATE saved_hosts SET updated = created;",
 ];
 
 /// How many steps there are: the newest layout this server knows.
