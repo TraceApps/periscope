@@ -44,7 +44,10 @@ use serde_json::{Value, json};
 
 use crate::App;
 use crate::activity::{self, Actor, ClientIp};
-use crate::auth::{ApiError, ApiResult, SESSION_DAYS, User, now, session_cookie, start_session};
+use crate::auth::{ApiError, ApiResult, SESSION_DAYS, User, now, session_cookie, start_session, token as random_token};
+use base64::Engine;
+use openidconnect::OAuth2TokenResponse;
+use sha2::{Digest, Sha256};
 use crate::devices::base_url;
 use crate::guard::Guess;
 
@@ -114,6 +117,11 @@ struct Pending {
     /// desktop app listening for it). Nowhere else.
     app: bool,
     ret: Option<String>,
+    /// The app's SHA-256 (base64url) of a secret only it holds: the session
+    /// then comes back as a one-time code that only the secret redeems (see
+    /// [redeem]), not as the session itself. Apps from before this send
+    /// none and still get the session in the link.
+    challenge: Option<String>,
     /// Adding this provider to someone already signed in.
     link: Option<i64>,
     at: Instant,
@@ -132,6 +140,48 @@ fn tickets() -> &'static Mutex<HashMap<String, (i64, Instant)>> {
     TICKETS.get_or_init(Mutex::default)
 }
 
+/// Sessions waiting for the app that started the sign-in to collect them:
+/// one-time code -> (session token, the app's challenge, when).
+type Handoffs = Mutex<HashMap<String, (String, String, Instant)>>;
+
+fn handoffs() -> &'static Handoffs {
+    static HANDOFFS: OnceLock<Handoffs> = OnceLock::new();
+    HANDOFFS.get_or_init(Mutex::default)
+}
+
+const HANDOFF_FOR: Duration = Duration::from_secs(120);
+
+/// A challenge an app may send: base64url of a SHA-256, unpadded.
+fn challenge_ok(c: &str) -> bool {
+    c.len() == 43 && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn challenge_of(verifier: &str) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+}
+
+#[derive(Deserialize)]
+pub struct Redeem {
+    code: String,
+    verifier: String,
+}
+
+/// The app swaps the one-time code from its link, and the secret whose
+/// SHA-256 it sent when it started, for its session. The link can reach
+/// another app on the phone (anything can claim periscope://); the secret
+/// can't.
+pub async fn redeem(Json(r): Json<Redeem>) -> ApiResult<Json<Value>> {
+    let found = {
+        let mut all = handoffs().lock().unwrap();
+        all.retain(|_, (_, _, at)| at.elapsed() < HANDOFF_FOR);
+        all.remove(&r.code)
+    };
+    match found {
+        Some((token, challenge, _)) if challenge_of(&r.verifier) == challenge => Ok(Json(json!({ "token": token }))),
+        _ => Err(ApiError::new(StatusCode::BAD_REQUEST, "That sign-in ran out. Try again.")),
+    }
+}
+
 pub async fn link_ticket(user: User) -> ApiResult<Json<Value>> {
     let ticket = crate::auth::token(24);
     let mut all = tickets().lock().unwrap();
@@ -148,10 +198,32 @@ fn http() -> anyhow::Result<openidconnect::reqwest::Client> {
         .build()?)
 }
 
+/// A provider's details, found by asking it (discovery). The issuer it
+/// names must match the address exactly, trailing slash and all: Authentik
+/// (https://host/application/o/<slug>/) and Auth0 (https://tenant/) end in
+/// one, most others don't. Asked as typed first, then with the slash the
+/// other way, so either form works (and addresses saved before this, with
+/// the slash taken off, keep working).
+async fn discover(issuer: &str, http: &openidconnect::reqwest::Client) -> anyhow::Result<CoreProviderMetadata> {
+    match CoreProviderMetadata::discover_async(IssuerUrl::new(issuer.to_owned())?, http).await {
+        Ok(found) => Ok(found),
+        Err(first) => {
+            let other = match issuer.strip_suffix('/') {
+                Some(bare) => bare.to_owned(),
+                None => format!("{issuer}/"),
+            };
+            match CoreProviderMetadata::discover_async(IssuerUrl::new(other)?, http).await {
+                Ok(found) => Ok(found),
+                Err(_) => Err(first.into()),
+            }
+        }
+    }
+}
+
 /// The client for [provider]: its details found by asking it (discovery).
 macro_rules! client {
     ($p:expr, $redirect:expr, $http:expr) => {{
-        let metadata = CoreProviderMetadata::discover_async(IssuerUrl::new($p.issuer.clone())?, $http).await?;
+        let metadata = discover(&$p.issuer, $http).await?;
         CoreClient::from_provider_metadata(
             metadata,
             ClientId::new($p.client_id.clone()),
@@ -203,11 +275,15 @@ pub fn password_login(app: &App) -> bool {
         Some(false) => return providers == 0 || admin_linked == 0,
         None => {}
     }
-    db.query_row("SELECT value FROM settings WHERE key = 'password_login'", [], |r| r.get::<_, String>(0))
+    // Turned off in Settings: the same rule as the environment's "off", so
+    // disabling the provider an admin signs in by can't leave nobody a way in.
+    let off = db
+        .query_row("SELECT value FROM settings WHERE key = 'password_login'", [], |r| r.get::<_, String>(0))
         .optional()
         .ok()
         .flatten()
-        .is_none_or(|v| v != "off")
+        .is_some_and(|v| v == "off");
+    !off || providers == 0 || admin_linked == 0
 }
 
 fn env(name: &str) -> Option<String> {
@@ -233,7 +309,7 @@ fn env_provider() -> Option<Provider> {
     Some(Provider {
         id: 0,
         name: env("PERISCOPE_OIDC_NAME").unwrap_or_else(|| "Single Sign-On".to_owned()).chars().take(40).collect(),
-        issuer: env("PERISCOPE_OIDC_ISSUER")?.trim_end_matches('/').to_owned(),
+        issuer: env("PERISCOPE_OIDC_ISSUER")?,
         client_id: env("PERISCOPE_OIDC_CLIENT_ID")?,
         client_secret: secret,
         scopes: env("PERISCOPE_OIDC_SCOPES").unwrap_or_else(default_scopes),
@@ -350,6 +426,9 @@ pub struct StartQuery {
     /// From [link_ticket]: who is adding it, when the browser has no session.
     #[serde(default)]
     ticket: Option<String>,
+    /// See [Pending::challenge].
+    #[serde(default)]
+    challenge: Option<String>,
 }
 
 /// Sends the browser to the provider to sign in (or, with ?link=1 and a
@@ -363,33 +442,38 @@ pub async fn start(
     ip: ClientIp,
 ) -> Response {
     let for_app = q.app.as_deref() == Some("1");
-    if app.limits.check(&ip, Guess::SignIn).is_err() {
-        return failed(for_app, None, "Too many tries. Wait a minute, then try again.");
-    }
-    let Some(p) = load(&app, id).filter(|p| p.enabled) else {
-        return failed(for_app, None, "That sign-in isn't set up.");
-    };
-    let link = if q.link.as_deref() == Some("1") {
-        let ticketed = q
-            .ticket
-            .as_ref()
-            .and_then(|t| tickets().lock().unwrap().remove(t))
-            .filter(|(_, at)| at.elapsed() < Duration::from_secs(120))
-            .map(|(uid, _)| uid);
-        match (&user, ticketed) {
-            (_, Some(uid)) => Some(uid),
-            (Ok(u), None) => Some(u.id),
-            (Err(_), None) => return failed(for_app, None, "Sign in first, to add another way to."),
-        }
-    } else {
-        None
-    };
+    // Where an app is sent back to, worked out first, so every error below
+    // reaches it too (a desktop app waits on its own loopback port, not on
+    // the periscope:// link).
     let ret = q.ret.clone().filter(|r| for_app && return_ok(r));
     if for_app && q.ret.is_some() && ret.is_none() {
         return failed(for_app, None, "That isn't somewhere the app can be sent back to.");
     }
+    if app.limits.check(&ip, Guess::SignIn).is_err() {
+        return failed(for_app, ret.as_deref(), "Too many tries. Wait a minute, then try again.");
+    }
+    let Some(p) = load(&app, id).filter(|p| p.enabled) else {
+        return failed(for_app, ret.as_deref(), "That sign-in isn't set up.");
+    };
+    let link = if q.link.as_deref() == Some("1") {
+        // A ticket, when there is one, decides who it's for: never fall back
+        // to whoever this browser happens to be signed in as.
+        match &q.ticket {
+            Some(t) => match tickets().lock().unwrap().remove(t).filter(|(_, at)| at.elapsed() < Duration::from_secs(120)) {
+                Some((uid, _)) => Some(uid),
+                None => return failed(for_app, ret.as_deref(), "That ran out. Try adding it again."),
+            },
+            None => match &user {
+                Ok(u) => Some(u.id),
+                Err(_) => return failed(for_app, ret.as_deref(), "Sign in first, to add another way to."),
+            },
+        }
+    } else {
+        None
+    };
+    let challenge = q.challenge.clone().filter(|c| for_app && challenge_ok(c));
     let redirect = redirect_url(&app, &headers);
-    match begin(&p, &redirect, for_app, ret.clone(), link).await {
+    match begin(&p, &redirect, for_app, ret.clone(), challenge, link).await {
         Ok(url) => Redirect::to(&url).into_response(),
         Err(e) => {
             eprintln!("sso: couldn't start {}: {e:#}", p.name);
@@ -413,7 +497,14 @@ fn return_ok(ret: &str) -> bool {
     matches!(name, "127.0.0.1" | "localhost" | "[::1]") && port.parse::<u16>().is_ok_and(|p| p >= 1024)
 }
 
-async fn begin(p: &Provider, redirect: &String, app: bool, ret: Option<String>, link: Option<i64>) -> anyhow::Result<String> {
+async fn begin(
+    p: &Provider,
+    redirect: &String,
+    app: bool,
+    ret: Option<String>,
+    app_challenge: Option<String>,
+    link: Option<i64>,
+) -> anyhow::Result<String> {
     let http = http()?;
     let client = client!(p, redirect, &http);
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
@@ -435,6 +526,7 @@ async fn begin(p: &Provider, redirect: &String, app: bool, ret: Option<String>, 
             nonce: nonce.secret().clone(),
             app,
             ret,
+            challenge: app_challenge,
             link,
             at: Instant::now(),
         },
@@ -537,6 +629,11 @@ pub async fn callback(
     if for_app {
         let back = ret.unwrap_or(APP_RETURN);
         let join = if back.contains('?') { '&' } else { '?' };
+        if let Some(challenge) = wait.challenge.clone() {
+            let code = random_token(32);
+            handoffs().lock().unwrap().insert(code.clone(), (token, challenge, Instant::now()));
+            return Redirect::to(&format!("{back}{join}code={code}")).into_response();
+        }
         return Redirect::to(&format!("{back}{join}token={token}")).into_response();
     }
     let mut response = Redirect::to("/").into_response();
@@ -560,14 +657,51 @@ async fn exchange(p: &Provider, redirect: &String, code: String, wait: &Pending)
     let id_token = tokens.id_token().ok_or_else(|| anyhow::anyhow!("no ID token"))?;
     let nonce = Nonce::new(wait.nonce.clone());
     let claims = id_token.claims(&client.id_token_verifier(), &nonce)?;
-    Ok(Who {
+    let mut who = Who {
         subject: claims.subject().as_str().to_owned(),
         email: claims.email().map(|e| e.as_str().to_owned()).filter(|e| !e.is_empty()),
         email_verified: claims.email_verified().unwrap_or(false),
         name: claims.name().and_then(|n| n.get(None)).map(|n| n.as_str().to_owned()),
         username: claims.preferred_username().map(|u| u.as_str().to_owned()),
         claims: payload(&id_token.to_string()),
-    })
+    };
+    // Some providers keep email, names and groups out of the ID token and
+    // only give them from userinfo (Authelia 4.39 and later, by default).
+    // Fill in what the ID token lacks; it wins where both say something,
+    // and userinfo only counts when it's about the same person.
+    let had_verified = claims.email_verified().is_some();
+    if let Ok(info) = userinfo(p, &http, tokens.access_token().secret()).await
+        && info["sub"].as_str() == Some(who.subject.as_str())
+    {
+        let text = |k: &str| info[k].as_str().map(str::to_owned).filter(|v| !v.is_empty());
+        if who.email.is_none() {
+            who.email = text("email");
+        }
+        if !had_verified {
+            who.email_verified = info["email_verified"].as_bool().unwrap_or(false);
+        }
+        if who.name.is_none() {
+            who.name = text("name");
+        }
+        if who.username.is_none() {
+            who.username = text("preferred_username");
+        }
+        if let (Value::Object(have), Value::Object(more)) = (&mut who.claims, info) {
+            for (k, v) in more {
+                have.entry(k).or_insert(v);
+            }
+        }
+    }
+    Ok(who)
+}
+
+/// The provider's userinfo for [access_token], as JSON (nothing if it has
+/// no such endpoint, or answers with something else).
+async fn userinfo(p: &Provider, http: &openidconnect::reqwest::Client, access_token: &str) -> anyhow::Result<Value> {
+    let metadata = discover(&p.issuer, http).await?;
+    let url = metadata.userinfo_endpoint().ok_or_else(|| anyhow::anyhow!("no userinfo endpoint"))?;
+    let body = http.get(url.url().as_str()).bearer_auth(access_token).send().await?.error_for_status()?.bytes().await?;
+    Ok(serde_json::from_slice(&body)?)
 }
 
 /// A JWT's claims, read (not checked: the library already did).
@@ -679,6 +813,21 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
     // 3. A new person, if this provider is let add them: never the first
     // account, which is the admin's, made at setup with the code in the log
     // (or whoever the provider's door was open to would own the server).
+    // An address someone here already has, that couldn't be linked to them
+    // above (the provider didn't say it's verified, which is Authentik's
+    // default since 2025.10, or linking by email is off): never a second
+    // account with it. They add the provider from Account instead.
+    if let Some(email) = &who.email {
+        let taken: i64 = db
+            .query_row("SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE", params![email], |r| r.get(0))
+            .map_err(sql_err)?;
+        if taken > 0 {
+            return Err(format!(
+                "Someone here already has the address your {} account uses. Sign in the usual way, then add {} from Account.",
+                p.name, p.name
+            ));
+        }
+    }
     if p.auto_register {
         let admins: i64 = db
             .query_row("SELECT COUNT(*) FROM users WHERE role = 'admin'", [], |r| r.get(0))
@@ -707,9 +856,12 @@ fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static 
             n += 1;
         }
         let admin = !p.admin_claim.is_empty() && has_claim(&who.claims, &p.admin_claim, &p.admin_value);
+        // Only an address the provider vouches for, or a later sign-in by
+        // another provider could be linked here on its say-so.
+        let email = who.email.clone().filter(|_| who.email_verified);
         db.execute(
             "INSERT INTO users (name, username, password, role, created, email) VALUES (?1, ?2, '', ?3, ?4, ?5)",
-            params![name, username, if admin { "admin" } else { "member" }, now(), who.email],
+            params![name, username, if admin { "admin" } else { "member" }, now(), email],
         )
         .map_err(sql_err)?;
         let id = db.last_insert_rowid();
@@ -833,12 +985,12 @@ fn yes() -> bool {
 async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64) -> ApiResult<Provider> {
     let bad = |m: &str| Err(ApiError::new(StatusCode::BAD_REQUEST, m));
     let name = e.name.trim().to_owned();
-    let issuer = e.issuer.trim().trim_end_matches('/').to_owned();
+    let issuer = e.issuer.trim().to_owned();
     if name.is_empty() || name.chars().count() > 40 {
         return bad("The name on the button is 1 to 40 characters.");
     }
     if !(issuer.starts_with("https://") || issuer.starts_with("http://")) {
-        return bad("The Issuer Address starts with https://.");
+        return bad("The Issuer Address starts with https:// (or http:// on a private network).");
     }
     if e.client_id.trim().is_empty() || secret.is_empty() {
         return bad("A provider needs a Client ID and a Client Secret.");
@@ -978,7 +1130,8 @@ pub async fn set_password_login(
     let db = app.db.lock().unwrap();
     if !b.on {
         let linked: i64 = db.query_row(
-            "SELECT COUNT(*) FROM oidc_links l JOIN users u ON u.id = l.user_id WHERE u.role = 'admin'",
+            "SELECT COUNT(*) FROM oidc_links l JOIN users u ON u.id = l.user_id JOIN oidc_providers p ON p.id = l.provider_id
+             WHERE u.role = 'admin' AND p.enabled = 1",
             [],
             |r| r.get(0),
         )?;
@@ -1075,6 +1228,34 @@ pub async fn unlink(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_app_challenge_is_pkce_s256() {
+        // RFC 7636, appendix B.
+        assert_eq!(challenge_of("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        assert!(challenge_ok("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"));
+        assert!(!challenge_ok("short"));
+        assert!(!challenge_ok(&"a".repeat(44)));
+        assert!(!challenge_ok("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw+cM"));
+    }
+
+    #[tokio::test]
+    async fn a_code_works_once_and_only_with_its_secret() {
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        let put = |code: &str| {
+            handoffs().lock().unwrap().insert(code.to_owned(), ("session".to_owned(), challenge_of(verifier), Instant::now()));
+        };
+        let ask = |code: &str, v: &str| redeem(Json(Redeem { code: code.to_owned(), verifier: v.to_owned() }));
+        put("c1");
+        assert!(ask("c1", "not-the-secret-not-the-secret-not-the-secret").await.is_err());
+        assert!(ask("c1", verifier).await.is_err(), "a wrong try uses the code up");
+        put("c2");
+        match ask("c2", verifier).await {
+            Ok(Json(v)) => assert_eq!(v["token"], "session"),
+            Err(_) => panic!("the right secret should redeem it"),
+        }
+        assert!(ask("c2", verifier).await.is_err(), "and so does a right one");
+    }
 
     #[test]
     fn an_app_is_only_sent_back_to_itself() {

@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/l10n.dart';
@@ -17,6 +20,11 @@ import 'periscope_server.dart';
 /// and Windows listen for a moment on this computer's own loopback, a port
 /// of the app's choosing that the server only ever redirects to (it checks
 /// the address is loopback, so a token can't be sent anywhere else).
+///
+/// Either way the link carries a one-time code, not the session: any app
+/// can claim `periscope://`, so the session is collected afterwards with a
+/// secret only this app holds (it sends the server that secret's SHA-256
+/// when it starts, PKCE-style, see [run]).
 class SsoFlow {
   SsoFlow._();
   static final SsoFlow instance = SsoFlow._();
@@ -27,6 +35,52 @@ class SsoFlow {
   @visibleForTesting
   Future<bool> Function(Uri) open = (uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  /// Swaps the one-time code at the server at [base] for the session;
+  /// replaced in tests.
+  @visibleForTesting
+  Future<String> Function(String base, String code, String verifier) redeem =
+      _redeem;
+
+  static Future<String> _redeem(
+    String base,
+    String code,
+    String verifier,
+  ) async {
+    final http.Response r;
+    try {
+      r = await http
+          .post(
+            Uri.parse('$base/api/auth/redeem'),
+            headers: const <String, String>{'Content-Type': 'application/json'},
+            body: jsonEncode(<String, String>{
+              'code': code,
+              'verifier': verifier,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on Object {
+      throw ServerException(tr.serverSsoFailed);
+    }
+    final body = r.statusCode == 200 ? jsonDecode(r.body) : null;
+    final token = body is Map ? body['token'] : null;
+    if (token is! String || token.isEmpty) {
+      throw ServerException(tr.serverSsoFailed);
+    }
+    return token;
+  }
+
+  /// A random secret, and its SHA-256 for the server (both base64url).
+  static ({String verifier, String challenge}) _secret() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    String b64(List<int> v) => base64Url.encode(v).replaceAll('=', '');
+    final verifier = b64(bytes);
+    return (
+      verifier: verifier,
+      challenge: b64(sha256.convert(utf8.encode(verifier)).bytes),
+    );
+  }
 
   Completer<Uri>? _link;
   HttpServer? _loopback;
@@ -50,7 +104,15 @@ class SsoFlow {
   /// the session token it brings back; throws [ServerException] with why
   /// not (declined, ran out, closed).
   Future<String> run(String address, SsoProvider provider) async {
-    final done = await _go(address, provider, const <String, String>{});
+    final secret = _secret();
+    final done = await _go(address, provider, <String, String>{
+      'challenge': secret.challenge,
+    });
+    final code = done.queryParameters['code'];
+    if (code != null && code.isNotEmpty) {
+      return redeem(PeriscopeServer.normalize(address), code, secret.verifier);
+    }
+    // A server from before the one-time code sends the session itself.
     final token = done.queryParameters['token'];
     if (token == null || token.isEmpty) {
       throw ServerException(tr.serverSsoFailed);
@@ -135,7 +197,8 @@ class SsoFlow {
       final ours =
           request.method == 'GET' &&
           uri.path == '/done' &&
-          (uri.queryParameters.containsKey('token') ||
+          (uri.queryParameters.containsKey('code') ||
+              uri.queryParameters.containsKey('token') ||
               uri.queryParameters.containsKey('linked') ||
               uri.queryParameters.containsKey('error'));
       request.response.headers

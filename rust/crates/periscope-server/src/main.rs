@@ -164,6 +164,7 @@ async fn main() -> Result<()> {
         .route("/logout", post(auth::logout))
         .route("/me", get(auth::me))
         .route("/auth/providers", get(oidc::providers_public))
+        .route("/auth/redeem", post(oidc::redeem))
         .route("/forgot", post(email::forgot))
         .route("/email", get(email::get).put(email::set))
         .route("/email/test", post(email::test))

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/server/sso_flow.dart';
@@ -74,6 +76,46 @@ void main() {
       return true;
     };
     expect(await flow.run('periscope.example.com', provider), 'xyz');
+  });
+
+  test(
+    'a one-time code is swapped for the session with the app\'s secret',
+    () async {
+      String? challenge;
+      flow.open = (uri) async {
+        challenge = uri.queryParameters['challenge'];
+        final back = Uri.parse(uri.queryParameters['return']!);
+        await _get(back.replace(queryParameters: {'code': 'once'}));
+        return true;
+      };
+      String? asked;
+      flow.redeem = (base, code, verifier) async {
+        asked = base;
+        expect(code, 'once');
+        // The server only gives the session to whoever holds the secret
+        // whose SHA-256 the app sent when it started.
+        final hashed = base64Url
+            .encode(sha256.convert(utf8.encode(verifier)).bytes)
+            .replaceAll('=', '');
+        expect(hashed, challenge);
+        return 'the-session';
+      };
+      expect(await flow.run('periscope.example.com', provider), 'the-session');
+      expect(asked, 'https://periscope.example.com');
+      expect(challenge, hasLength(43));
+    },
+  );
+
+  test('on Android the link carries the code too', () async {
+    flow.forceLink = true;
+    flow.open = (uri) async {
+      Future<void>.delayed(Duration.zero, () {
+        flow.deliver(Uri.parse('periscope://oidc-callback/?code=once'));
+      });
+      return true;
+    };
+    flow.redeem = (base, code, verifier) async => 'from-code';
+    expect(await flow.run('periscope.example.com', provider), 'from-code');
   });
 
   test('the callback link is recognized', () {

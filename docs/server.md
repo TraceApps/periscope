@@ -38,6 +38,12 @@ volumes:
   periscope-data:
 ```
 
+This passes the container only the two settings it needs. For anything from
+the table below (single sign-on, email, backups), list it under
+`environment:` the same way, or add `env_file: .env` to the service; a
+variable that's only in `.env` doesn't reach the server otherwise. The full
+`compose.yml` in `rust/crates/periscope-server/` already lists them all.
+
 ```sh
 PERISCOPE_PUBLIC_URL=https://periscope.example.com
 PERISCOPE_RELAY_ADDRESS=yourname.example.net:28740
@@ -56,8 +62,8 @@ The step-by-step guide, with the tunnel, the router and every setting, is
 ## Settings from the environment
 
 Everything here is optional except the first two, and works from a `.env`
-beside the compose file (`rust/crates/periscope-server/.env.example` has
-them all). Anything set in the environment wins over the web page's
+beside the compose file, as long as the compose file passes it on (see
+above; `rust/crates/periscope-server/.env.example` has them all). Anything set in the environment wins over the web page's
 Settings, which then shows it locked; take the variable away and the
 setting is yours to change again.
 
@@ -172,16 +178,21 @@ already have: Authentik, Authelia, Keycloak, Pocket ID, Google, or any
 provider that speaks OpenID Connect. Register Periscope with the provider
 first (the dialog shows the redirect address to give it, which is your
 server's address + `/auth/oidc/callback`), then **Add Provider** with its
-issuer address, client ID and client secret. The server asks the provider
-for the rest when you save, so a wrong address is refused with a message.
+issuer address, client ID and client secret. Use the issuer address exactly
+as the provider shows it; with or without a trailing slash both work
+(Authentik's and Auth0's end in one). The server asks the provider for the
+rest when you save, so a wrong address is refused with a message. Details
+some providers only give from their userinfo endpoint (Authelia 4.39 and
+later keeps email, name and groups there) are read from it.
 Each provider gets a **Sign in with ...** button on the sign-in page (with
 its logo when the name or issuer says Authentik, Authelia, Keycloak, Pocket ID,
 Auth0 or Google; the logos are bundled, nothing is fetched), and
 the apps use the same buttons: the provider's page opens in the device's
 browser (so a password manager or passkey is there), and the server hands the
-session back to the app. Android is brought back by a `periscope://` link;
-Linux and Windows listen for a moment on the computer's own loopback
-address, which is the only other place the server will send a session.
+app a one-time code that only the app that started the sign-in can turn into
+a session. Android is brought back by a `periscope://` link; Linux and
+Windows listen for a moment on the computer's own loopback address, which is
+the only other place the server will send one.
 The apps also show **Forgot password?** when the server can send email.
 
 How someone is found when they come back from the provider, in order:
@@ -189,9 +200,14 @@ How someone is found when they come back from the provider, in order:
 1. **Linked before:** they added it from Account, or came in by it already.
 2. **By email:** with **Link people by email** on (it is by default), the
    provider says their address is verified and exactly one person here has
-   that address (Account > Sign-In Methods).
+   that address (Account > Sign-In Methods). Authentik (2025.10 and later)
+   says every address is unverified unless its email mapping is changed, so
+   with it people add the provider from Account instead. An address someone
+   here already has is never given a second account: that sign-in is refused
+   and says so.
 3. **Added as new:** with **Add new people** on (off by default), anyone
-   the provider lets in gets a member account with no password.
+   the provider lets in gets a member account with no password (and their
+   address, if the provider says it's verified).
 
 Nobody else gets in, and the page says why. Under **More**, a provider can
 make people admins by a claim (`groups` contains `periscope-admins`, say).
@@ -200,12 +216,14 @@ admin out.
 
 Two-step verification here is for passwords; with a provider, it's the
 provider's to ask for. Once an admin has signed in by a provider, **Turn
-off password sign-in** makes the provider the only way in. If the provider
-is ever the thing that's broken, start the server with
-`PERISCOPE_PASSWORD_LOGIN=on` to bring passwords back, or open the sign-in
-page as `/?password=1` to show its form. (From the environment,
-`PERISCOPE_PASSWORD_LOGIN=off` waits until an admin has signed in by the
-provider, so it can't lock everyone out.) A provider can also come from the
+off password sign-in** makes the provider the only way in; it stays off only
+while an admin can still sign in by an enabled provider, so turning that
+provider off brings passwords back. If the provider is ever the thing that's
+broken, start the server with `PERISCOPE_PASSWORD_LOGIN=on` to bring
+passwords back. That helps only someone with a password: an account the
+provider created has none, so keep at least one admin who has one. (From
+the environment, `PERISCOPE_PASSWORD_LOGIN=off` waits until an admin has
+signed in by the provider, so it can't lock everyone out.) A provider can also come from the
 environment: see [the table above](#settings-from-the-environment). Client secrets are kept in the
 server's database (as the computers' secrets are) and never sent back out.
 
