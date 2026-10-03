@@ -4,7 +4,7 @@
   import CustomColorDialog from './CustomColorDialog.svelte';
   import Icon from './Icon.svelte';
   import Segmented from './Segmented.svelte';
-  import { ACCENTS, appearance, resolvedTheme, save } from './appearance.svelte.js';
+  import { ACCENTS, appearance, chose, resolvedTheme, save } from './appearance.svelte.js';
 
   const themes = [{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
   // Periscope's own accent is the first; none chosen is it too.
@@ -27,6 +27,7 @@
   function set(key, value) {
     appearance[key] = value;
     save();
+    chose(key);
   }
 </script>
 

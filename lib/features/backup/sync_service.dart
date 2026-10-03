@@ -18,6 +18,7 @@ import 'backup.dart';
 import 'host_mirror.dart';
 import 'mirror_merge.dart';
 import 'sync_merge.dart';
+import 'web_prefs.dart';
 
 /// Where the sync passphrase is kept on this device (its vault).
 const syncPassphraseSecret = 'sync.passphrase';
@@ -296,6 +297,10 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
           File('${base.parent.path}${Platform.pathSeparator}mirror_log.json'),
         ),
       );
+      // The look follows the web console's too (and it follows this).
+      if (settings.syncAppSettings) {
+        await mirrorPrefs(server: server, settings: settings);
+      }
     } finally {
       _applying = false;
     }

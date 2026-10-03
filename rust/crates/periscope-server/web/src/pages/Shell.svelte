@@ -17,9 +17,19 @@
   import Terminal from './Terminal.svelte';
   import Screen from './Screen.svelte';
   import { server } from '../lib/server.svelte.js';
+  import { syncPrefs } from '../lib/appearance.svelte.js';
   import Soon from './Soon.svelte';
 
   let { user, onSignedOut, onRenamed } = $props();
+
+  // The look follows the app's: taken when this opens and when the tab comes
+  // back into view (never polled in a hidden tab).
+  $effect(() => {
+    syncPrefs();
+    const back = () => { if (document.visibilityState === 'visible') syncPrefs(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  });
 
   const pages = [
     { path: '/devices', label: 'Computers', icon: 'devices' },

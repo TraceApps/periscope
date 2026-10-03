@@ -370,6 +370,13 @@ passes it on; a microphone button in the toolbar mutes it and shows when it's li
 It needs the page served over HTTPS (or localhost), as browsers require, and your
 voice passes through the server without being kept.
 
+**The look follows you:** with the app's **Sync App Settings** and **Show My Hosts in
+the Web Console** on, the theme (system, light or dark), the accent, pure black, less
+motion and the terminal's color scheme are the same in the app and the web console:
+choose one in either and the other takes it, the newest choice winning. They're kept
+on the server as plain choices (nothing secret). Text size and spacing stay per
+device.
+
 **Trusted keys:** an SSH host key (or an RDP or VNC certificate) trusted in the app
 or on the web is trusted on the other side too, where that side has none. Two
 different ones are never swapped: each keeps its own, and **What Sync Changed** says

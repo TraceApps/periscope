@@ -9,6 +9,8 @@
 // hue, so it stays legible; a muted shade of it behind selected things;
 // dark or white text on it, whichever reads.
 
+import { api } from './api.js';
+
 const KEY = 'periscope-appearance';
 
 /** The accents offered, the first Periscope's own, as the app's. */
@@ -149,4 +151,75 @@ export function fromHsv({ h, s, v }) {
     return v - v * s * Math.max(0, Math.min(at, 4 - at, 1));
   };
   return `#${[f(5), f(3), f(1)].map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Kept in step with the app (through the server): the theme, accent, pure black,
+// less motion and the terminal's colors. Each has the time it was chosen here,
+// and the newest choice, here or in the app, wins. Text size and spacing stay
+// per device, as the app keeps them.
+
+const AT_KEY = 'periscope-appearance-at';
+const SHARED = ['theme', 'accent', 'black', 'calm', 'terminal_theme'];
+
+const ats = () => {
+  try {
+    return JSON.parse(localStorage.getItem(AT_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+
+const mine = (key) => {
+  if (key === 'accent') return appearance.accent ?? '';
+  if (key === 'terminal_theme') {
+    try { return localStorage.getItem('terminal.theme') ?? 'periscope'; } catch { return 'periscope'; }
+  }
+  return appearance[key];
+};
+
+function adopt(key, value) {
+  if (key === 'accent') appearance.accent = value || null;
+  else if (key === 'terminal_theme') {
+    try { localStorage.setItem('terminal.theme', value); } catch { /* private window */ }
+  } else appearance[key] = value;
+}
+
+/** Takes what's newer in the app, and sends what's newer here. */
+export async function syncPrefs() {
+  try {
+    const remote = (await api('GET', '/me/prefs')).prefs ?? {};
+    const at = ats();
+    let taken = false;
+    for (const key of SHARED) {
+      const r = remote[key];
+      if (r && r.at > (at[key] ?? 0)) {
+        adopt(key, r.v);
+        at[key] = r.at;
+        taken = true;
+      }
+    }
+    if (taken) {
+      try { localStorage.setItem(AT_KEY, JSON.stringify(at)); } catch { /* private window */ }
+      save();
+    }
+    const send = {};
+    for (const key of SHARED) {
+      if ((at[key] ?? 0) > (remote[key]?.at ?? 0)) send[key] = { v: mine(key), at: at[key] };
+    }
+    if (Object.keys(send).length) await api('PUT', '/me/prefs', { prefs: send });
+  } catch {
+    // Not signed in yet, or the server is old: the choices stay as they are here.
+  }
+}
+
+let pushing;
+
+/** A shared choice was just made here: note when, and send it shortly. */
+export function chose(key) {
+  if (!SHARED.includes(key)) return;
+  const at = ats();
+  at[key] = Date.now();
+  try { localStorage.setItem(AT_KEY, JSON.stringify(at)); } catch { /* private window */ }
+  clearTimeout(pushing);
+  pushing = setTimeout(syncPrefs, 600);
 }

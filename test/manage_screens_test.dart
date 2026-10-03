@@ -331,8 +331,6 @@ class _Fake {
         return ok({'ok': true});
       case ('POST', '/api/backups/periscope-20261002-030000.db.gz/restore'):
         return ok({'ok': true, 'restarting': true});
-      case ('GET', '/api/setup'):
-        return ok({'needed': false});
       case ('GET', '/api/activity'):
         return ok({
           'events': [

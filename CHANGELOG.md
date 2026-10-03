@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The look follows you between the app and the web console:** theme, accent, pure black, less motion and the terminal's color scheme, the newest choice winning (with Sync App Settings and the web console's hosts on). Text size and spacing stay per device.
 - **Microphone in web RDP desktops:** an RDP host's Connection Options has Send my microphone (the same choice as the app's). When the computer asks for a microphone, the browser asks to use yours and sends it, with a toolbar button to mute it.
 - **Trusted keys and certificates are shared between the app and the web console:** trusting an SSH host key or a certificate on one side trusts it on the other where it has none, so you aren't asked twice. Different ones are never swapped, and What Sync Changed says so.
 - **The web terminal has the app's conveniences:** Find, text size, the app's seven color schemes, Copy, Paste, Clear, Full Screen, and on a touch screen a key row with sticky Ctrl and Alt, Esc, Tab, arrows, Home, End and paging.

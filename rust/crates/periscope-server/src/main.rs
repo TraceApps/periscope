@@ -43,6 +43,7 @@ mod gateway;
 mod guard;
 mod oidc;
 mod people;
+mod prefs;
 mod pictures;
 mod relay;
 mod screen;
@@ -169,6 +170,7 @@ async fn main() -> Result<()> {
         .route("/me/email", axum::routing::put(oidc::set_email))
         .route("/me/sync", get(sync::status).put(sync::put).delete(sync::delete).layer(axum::extract::DefaultBodyLimit::max(sync::max_bytes().max(1_000_000) + 1_000)))
         .route("/me/sync/{version}", get(sync::get))
+        .route("/me/prefs", get(prefs::get).put(prefs::put))
         .route("/oidc/providers", get(oidc::list).post(oidc::add))
         .route("/oidc/providers/{id}", axum::routing::put(oidc::edit).delete(oidc::remove))
         .route("/oidc/password-login", axum::routing::put(oidc::set_password_login))

@@ -239,6 +239,16 @@ const STEPS: &[&str] = &[
     // 28: a host opened once without saving it (Connect Once): kept out of the
     // lists and the app's mirror, and removed after a while.
     "ALTER TABLE saved_hosts ADD COLUMN temp INTEGER NOT NULL DEFAULT 0;",
+    // 29: a person's look (theme, accent, pure black, less motion, terminal
+    // colors), kept so the app and the web console follow each other. Each choice
+    // has the time (milliseconds) it was made, and the newest wins.
+    "CREATE TABLE user_prefs (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, key)
+    );",
 ];
 
 /// How many steps there are: the newest layout this server knows.

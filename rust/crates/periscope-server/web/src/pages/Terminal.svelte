@@ -10,6 +10,7 @@
   import PasswordInput from '../lib/PasswordInput.svelte';
   import Icon from '../lib/Icon.svelte';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
+  import { chose, syncPrefs } from '../lib/appearance.svelte.js';
 
   // The look is a per-browser choice, like the app's per-device terminal settings.
   const remembered = (k, fallback) => { try { return localStorage.getItem(k) ?? fallback; } catch { return fallback; } };
@@ -40,6 +41,14 @@
   let ctrl = $state('off');
   let alt = $state('off');
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+  // The app's choice of colors, if it chose later than this browser did.
+  $effect(() => {
+    syncPrefs().then(() => {
+      const k = remembered('terminal.theme', DEFAULT_THEME);
+      if (THEMES[k] && k !== themeKey) { themeKey = k; if (term) term.options.theme = THEMES[k].theme; }
+    });
+  });
 
   $effect(() => {
     api('GET', '/hosts').then((r) => {
@@ -140,6 +149,7 @@
   function setTheme(key) {
     themeKey = key;
     remember('terminal.theme', key);
+    chose('terminal_theme');
     if (term) term.options.theme = THEMES[key].theme;
   }
   function sendSize() {
