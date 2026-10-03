@@ -112,18 +112,6 @@ abstract class AppLocalizations {
   /// **'Wake sent to {host}.'**
   String hostsWakeSent(String host);
 
-  /// No description provided for @hostsWakeFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t send: {error}'**
-  String hostsWakeFailed(String error);
-
-  /// No description provided for @hostsArpCaveat.
-  ///
-  /// In en, this message translates to:
-  /// **'If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.'**
-  String get hostsArpCaveat;
-
   /// No description provided for @hostsDeleteTitle.
   ///
   /// In en, this message translates to:
@@ -2895,6 +2883,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect Anyway'**
   String get wakeConnectAnyway;
+
+  /// No description provided for @wakeWaitingComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {host} to come online. {count, plural, =1{1 wake} other{{count} wakes}} sent, {elapsed} so far.'**
+  String wakeWaitingComputer(String host, int count, String elapsed);
+
+  /// No description provided for @wakeReadyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s ready.'**
+  String get wakeReadyBody;
+
+  /// No description provided for @wakeRouterNotHere.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s woken through {router}, which isn\'t saved on this device. Wake it from the web console, or save {router} here too.'**
+  String wakeRouterNotHere(String router);
 
   /// No description provided for @sshConnecting.
   ///
@@ -8871,12 +8877,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wake'**
   String get deviceWake;
-
-  /// No description provided for @deviceWakeSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Wake sent.'**
-  String get deviceWakeSent;
 
   /// No description provided for @deviceDiag.
   ///

@@ -4,7 +4,7 @@ import 'package:clock/clock.dart';
 
 import 'wake_service.dart';
 
-/// Where a wake-then-connect attempt has got to.
+/// Where a wake (and the wait for the machine) has got to.
 sealed class WakeProgress {
   const WakeProgress(this.elapsed);
 
@@ -73,7 +73,9 @@ class WakeAndWait {
 
     Future<WakeResult> send() async {
       final result = await sendPacket();
-      sent++;
+      // Counted only when it went out (a resend can fail, and the wait
+      // goes on).
+      if (result.sent) sent++;
       lastSend = watch.elapsed;
       caveat = caveat || result.arpCaveat;
       return result;

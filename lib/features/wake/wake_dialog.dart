@@ -8,43 +8,115 @@ import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../hosts/model/host.dart';
 import 'wake_and_wait.dart';
-import 'wake_sender.dart';
+import 'wake_job.dart';
 import '../../l10n/l10n.dart';
 
-/// Wakes [host] and waits for it, showing progress.
+/// Wakes [host] and waits for it, showing progress, to connect once it's
+/// up.
 ///
 /// Resolves true when the host came up, or the user chose to connect anyway;
 /// false when they gave up.
 Future<bool> wakeAndWaitFor(BuildContext context, Host host) async {
-  final result = await showDialog<bool>(
+  final result = await showDialog<WakeOutcome>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _WakeDialog(host: host),
+    builder: (ctx) =>
+        WakeDialog(job: () => HostWakeJob(ctx, host), connecting: true),
   );
-  return result ?? false;
+  return result == WakeOutcome.connect;
 }
 
-class _WakeDialog extends StatefulWidget {
-  const _WakeDialog({required this.host});
+/// How a wake shown in the waking dialog ended.
+enum WakeOutcome {
+  /// Connect now: it came up and Connect was pressed (or, for a
+  /// wake-then-connect, it came up, or Connect Anyway was pressed).
+  connect,
 
-  final Host host;
+  /// It came up, and the dialog was closed without connecting.
+  awake,
+
+  /// Closed while still waiting: the caller keeps watching in the
+  /// background, so nothing is lost.
+  waiting,
+
+  /// Closed after it didn't answer, or the wake couldn't be sent.
+  closed,
+}
+
+/// Wakes a machine and shows it happening, for a plain Wake: the beacon
+/// while it waits, with the wakes sent and the time so far; "Is Awake" with
+/// Connect once it's up; why it didn't answer, with Keep Trying, after two
+/// minutes. [job] makes the wake (a fresh one for each wait).
+Future<WakeOutcome> showWake(
+  BuildContext context,
+  WakeJob Function() job,
+) async {
+  final result = await showDialog<WakeOutcome>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => WakeDialog(job: job),
+  );
+  return result ?? WakeOutcome.closed;
+}
+
+/// Asks first when the user has turned that on (Settings > Confirm Before
+/// Waking). A machine waking on its own is surprising enough that some
+/// people want every wake to be deliberate.
+Future<bool> confirmWake(
+  BuildContext context,
+  String label, {
+  required bool thenConnect,
+}) async {
+  if (!AppScope.of(context).settings.confirmBeforeWake) return true;
+  final l = context.l10n;
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(thenConnect ? l.hostsWakeAndConnectTitle : l.hostsWakeTitle),
+      content: Text(
+        thenConnect ? l.hostsWakeAndConnectBody(label) : l.hostsWakeBody(label),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: Text(l.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(thenConnect ? l.hostsWakeAndConnect : l.commonWake),
+        ),
+      ],
+    ),
+  );
+  return go == true && context.mounted;
+}
+
+/// The waking dialog. [connecting]: a wake-then-connect, which connects by
+/// itself once the machine is up and offers Connect Anyway; otherwise a
+/// plain Wake, which says it's awake and offers Connect.
+class WakeDialog extends StatefulWidget {
+  const WakeDialog({required this.job, this.connecting = false, super.key});
+
+  final WakeJob Function() job;
+  final bool connecting;
 
   @override
-  State<_WakeDialog> createState() => _WakeDialogState();
+  State<WakeDialog> createState() => _WakeDialogState();
 }
 
-class _WakeDialogState extends State<_WakeDialog>
+class _WakeDialogState extends State<WakeDialog>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
-  )..repeat();
+  );
 
   StreamSubscription<WakeProgress>? _sub;
 
   /// Kept for the resends, so a relay is signed in to once per wait.
-  WakeSender? _sender;
+  WakeJob? _job;
   WakeProgress? _progress;
+  String _label = '';
 
   @override
   void initState() {
@@ -55,42 +127,58 @@ class _WakeDialogState extends State<_WakeDialog>
   @override
   void dispose() {
     _sub?.cancel();
-    _sender?.close();
+    _job?.close();
     _pulse.dispose();
     super.dispose();
   }
 
+  /// The rings move while the wait is live, unless motion is turned down.
+  void _animate() {
+    final live = _progress == null || _progress is WakeWaiting;
+    if (live && !MediaQuery.disableAnimationsOf(context)) {
+      if (!_pulse.isAnimating) _pulse.repeat();
+    } else {
+      _pulse.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animate();
+  }
+
   void _start() {
-    final scope = AppScope.of(context);
-    final host = widget.host;
+    if (!mounted) return;
     _sub?.cancel();
-    setState(() => _progress = null);
-    _pulse.repeat();
-    _sender?.close();
-    final sender = _sender = WakeSender(context, host);
-    final waiter = WakeAndWait(
-      sendPacket: sender.send,
-      isUp: () async => await scope.probe.probe(host) == Reachability.reachable,
-    );
+    _job?.close();
+    final job = _job = widget.job();
+    setState(() {
+      _progress = null;
+      _label = job.label;
+    });
+    _animate();
+    final waiter = WakeAndWait(sendPacket: job.send, isUp: job.isUp);
     _sub = waiter.run().listen((p) {
       if (!mounted) return;
       setState(() => _progress = p);
-      switch (p) {
-        case WakeUp():
-          // A beat so the change to "awake" registers before the session
-          // screen replaces it.
-          Future<void>.delayed(const Duration(milliseconds: 450), () {
-            if (mounted) Navigator.of(context).pop(true);
-          });
-          _pulse.stop();
-        case WakeTimedOut():
-        case WakeFailed():
-          _pulse.stop();
-        case WakeWaiting():
-          break;
+      _animate();
+      if (p is WakeUp && widget.connecting) {
+        // A beat so the change to "awake" registers before the session
+        // screen replaces it.
+        Future<void>.delayed(const Duration(milliseconds: 450), () {
+          if (mounted) Navigator.of(context).pop(WakeOutcome.connect);
+        });
       }
     });
   }
+
+  /// Closing: while it still waits, the caller watches on in the background.
+  void _close() => Navigator.of(context).pop(switch (_progress) {
+    null || WakeWaiting() => WakeOutcome.waiting,
+    WakeUp() => WakeOutcome.awake,
+    WakeTimedOut() || WakeFailed() => WakeOutcome.closed,
+  });
 
   String _clock(Duration d) {
     final m = d.inMinutes;
@@ -103,23 +191,22 @@ class _WakeDialogState extends State<_WakeDialog>
     final c = PsColors.of(context);
     final t = Theme.of(context).textTheme;
     final p = _progress;
-    final host = widget.host;
+    final job = _job;
+    final label = _label;
 
     final l = context.l10n;
     final (String title, String body) = switch (p) {
-      null => (l.wakeTitle(host.label), l.wakeSending),
+      null => (l.wakeTitle(label), l.wakeSending),
       WakeWaiting(:final elapsed, :final packetsSent) => (
-        l.wakeTitle(host.label),
-        l.wakeWaiting(
-          host.protocol.label,
-          '${host.port}',
-          packetsSent,
-          _clock(elapsed),
-        ),
+        l.wakeTitle(label),
+        job?.waiting(l, packetsSent, _clock(elapsed)) ?? '',
       ),
-      WakeUp() => (l.wakeAwakeTitle(host.label), l.wakeAwakeBody),
+      WakeUp() => (
+        l.wakeAwakeTitle(label),
+        widget.connecting ? l.wakeAwakeBody : l.wakeReadyBody,
+      ),
       WakeTimedOut(:final arpCaveat) => (
-        l.wakeTimedOutTitle(host.label),
+        l.wakeTimedOutTitle(label),
         arpCaveat ? l.wakeTimedOutArp : l.wakeTimedOutFirmware,
       ),
       WakeFailed(:final error) => (l.wakeFailedTitle, '$error'),
@@ -128,95 +215,143 @@ class _WakeDialogState extends State<_WakeDialog>
     final done = p is WakeUp;
     final stopped = p is WakeTimedOut || p is WakeFailed;
     final beaconColor = done ? c.reachable : (stopped ? c.danger : c.accent);
+    final where = p is WakeWaiting
+        ? p.last.targets.where((t) => t.isNotEmpty).join('  ')
+        : '';
 
-    return AlertDialog(
-      contentPadding: const EdgeInsets.fromLTRB(Tk.s5, Tk.s5, Tk.s5, 0),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            SizedBox(
-              width: 120,
-              height: 120,
-              child: AnimatedBuilder(
-                animation: _pulse,
-                builder: (context, _) => CustomPaint(
-                  painter: _BeaconPainter(
-                    progress: _pulse.value,
-                    color: beaconColor,
-                    active: !done && !stopped,
-                  ),
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      child: Icon(
-                        done
-                            ? Icons.check_rounded
-                            : stopped
-                            ? Icons.timer_off_outlined
-                            : Icons.bolt_rounded,
-                        key: ValueKey<bool>(done || stopped),
-                        size: 36,
-                        color: beaconColor,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (widget.connecting) {
+          Navigator.of(context).pop(WakeOutcome.closed);
+        } else {
+          _close();
+        }
+      },
+      child: AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(Tk.s5, Tk.s5, Tk.s5, 0),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: AnimatedBuilder(
+                  animation: _pulse,
+                  builder: (context, _) => CustomPaint(
+                    painter: _BeaconPainter(
+                      progress: _pulse.value,
+                      color: beaconColor,
+                      active: !done && !stopped,
+                      still: MediaQuery.disableAnimationsOf(context),
+                    ),
+                    child: Center(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: Icon(
+                          done
+                              ? Icons.check_rounded
+                              : stopped
+                              ? Icons.timer_off_outlined
+                              : Icons.bolt_rounded,
+                          key: ValueKey<bool>(done || stopped),
+                          size: 36,
+                          color: beaconColor,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: Tk.s4),
-            Text(title, style: t.titleMedium, textAlign: TextAlign.center),
-            const SizedBox(height: Tk.s2),
-            Text(
-              body,
-              style: t.bodyMedium?.copyWith(color: c.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            if (p is WakeWaiting) ...<Widget>[
-              const SizedBox(height: Tk.s3),
-              Text(
-                p.last.targets.join('  '),
-                style: monoStyle(context, size: 11, color: c.textFaint),
-                textAlign: TextAlign.center,
+              const SizedBox(height: Tk.s4),
+              Text(title, style: t.titleMedium, textAlign: TextAlign.center),
+              const SizedBox(height: Tk.s2),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  body,
+                  style: t.bodyMedium?.copyWith(color: c.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
               ),
+              if (where.isNotEmpty) ...<Widget>[
+                const SizedBox(height: Tk.s3),
+                Text(
+                  where,
+                  style: monoStyle(context, size: 11, color: c.textFaint),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ],
-          ],
+          ),
         ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: widget.connecting
+            ? _connectActions(context, p, done, stopped)
+            : _wakeActions(context, p),
       ),
-      actionsAlignment: MainAxisAlignment.center,
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(context.l10n.commonCancel),
-        ),
-        if (stopped && p is WakeTimedOut)
-          FilledButton.tonal(
-            onPressed: _start,
-            child: Text(context.l10n.wakeKeepTrying),
-          ),
-        if (!done)
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(context.l10n.wakeConnectAnyway),
-          ),
-      ],
     );
   }
+
+  /// Wake and Connect: Cancel, Keep Trying once it timed out, and Connect
+  /// Anyway until it's up.
+  List<Widget> _connectActions(
+    BuildContext context,
+    WakeProgress? p,
+    bool done,
+    bool stopped,
+  ) => <Widget>[
+    TextButton(
+      onPressed: () => Navigator.of(context).pop(WakeOutcome.closed),
+      child: Text(context.l10n.commonCancel),
+    ),
+    if (stopped && p is WakeTimedOut)
+      FilledButton.tonal(
+        onPressed: _start,
+        child: Text(context.l10n.wakeKeepTrying),
+      ),
+    if (!done)
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(WakeOutcome.connect),
+        child: Text(context.l10n.wakeConnectAnyway),
+      ),
+  ];
+
+  /// A plain Wake: Close throughout; Connect once it's up; Keep Trying once
+  /// it timed out.
+  List<Widget> _wakeActions(BuildContext context, WakeProgress? p) => <Widget>[
+    TextButton(onPressed: _close, child: Text(context.l10n.commonClose)),
+    if (p is WakeUp)
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(WakeOutcome.connect),
+        child: Text(context.l10n.commonConnect),
+      ),
+    if (p is WakeTimedOut)
+      FilledButton(
+        onPressed: _start,
+        child: Text(context.l10n.wakeKeepTrying),
+      ),
+  ];
 }
 
 /// Rings expanding from the center, like a sonar ping, for as long as the
-/// wait is live; one still ring once it has ended.
+/// wait is live; one still ring once it has ended. With motion turned down,
+/// one faint ring stands still while it waits.
 class _BeaconPainter extends CustomPainter {
   _BeaconPainter({
     required this.progress,
     required this.color,
     required this.active,
+    required this.still,
   });
 
   final double progress;
   final Color color;
   final bool active;
+  final bool still;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -230,12 +365,12 @@ class _BeaconPainter extends CustomPainter {
       Paint()..color = color.withValues(alpha: 0.14),
     );
 
-    if (!active) {
+    if (!active || still) {
       canvas.drawCircle(
         center,
         inner,
         Paint()
-          ..color = color.withValues(alpha: 0.6)
+          ..color = color.withValues(alpha: active ? 0.3 : 0.6)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
@@ -258,5 +393,8 @@ class _BeaconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BeaconPainter old) =>
-      old.progress != progress || old.color != color || old.active != active;
+      old.progress != progress ||
+      old.color != color ||
+      old.active != active ||
+      old.still != still;
 }

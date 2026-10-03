@@ -1,13 +1,17 @@
 <!-- Waking a saved host or an agent computer, as the app does
-     (lib/features/wake/wake_dialog.dart): mode 'wake' sends it (signing in to
-     its router first if it's woken through one: its Wake Through, or the Wake
-     Router the server picks for its network) and hands back; mode 'connect'
-     asks "Wake and Connect?", then waits with the app's beacon until the
-     host's service answers, resending every 15 seconds, for up to two minutes
-     ([ask] false skips the question, when a Wake and Connect button already
-     asked it). For a computer, [path] is its wake (`/devices/{id}/wake`) and
-     [up] tells whether it's on. onDone(result, answer): 'sent' (wake), 'up' or
-     'anyway' (connect now), or 'cancel'. -->
+     (lib/features/wake/wake_dialog.dart), signing in to its router first if
+     it's woken through one (its Wake Through, or the Wake Router the server
+     picks for its network), then waiting with the app's beacon until it's up
+     (the host's service answers, or the computer's agent is back online),
+     resending every 15 seconds, for up to two minutes. Mode 'wake' (a plain
+     Wake) says it's awake and offers Connect; mode 'connect' asks "Wake and
+     Connect?" first ([ask] false skips the question, when a Wake and Connect
+     button already asked it) and connects once it's up. For a computer,
+     [path] is its wake (`/devices/{id}/wake`) and [up] tells whether it's on
+     (deviceUp). onDone(result): 'connect' (it's up and Connect was pressed),
+     'awake' (up, closed), 'waiting' (closed while still waiting: the page
+     watches on), 'closed' (after it didn't answer or couldn't be sent);
+     'up' or 'anyway' (connect mode: connect now), or 'cancel'. -->
 <script>
   import { onDestroy } from 'svelte';
   import { api } from './api.js';
@@ -15,7 +19,7 @@
   import Icon from './Icon.svelte';
   import SshSignIn from './SshSignIn.svelte';
   import { toast } from './toast.svelte.js';
-  import { typed, wakeVia, sendWake, isUp, wentThrough, routerOf } from './wake.js';
+  import { typed, wakeVia, sendWake, isUp, deviceUp, routerOf } from './wake.js';
 
   let { host, hosts = null, mode = 'wake', ask = true, path = null, up = null, onDone } = $props();
 
@@ -25,8 +29,9 @@
 
   // svelte-ignore state_referenced_locally
   const wakePath = path ?? `/hosts/${host.id}/wake`;
+  // A computer is up once its agent is back online; a host, once its service answers.
   // svelte-ignore state_referenced_locally
-  const answers = up ?? isUp;
+  const answers = up ?? (path ? (h) => deviceUp(h.id) : isUp);
 
   let step = $state(null); // 'confirm' | 'login' | 'wait'
   let via = $state(null);
@@ -36,7 +41,11 @@
   let elapsed = $state(0);
   let sent = $state(0);
   let failure = $state('');
-  let throughRouter = $state(false);
+  // Whether a wake went straight to its address (the server says `unicast`),
+  // which only works while the last router remembers it; and where the last
+  // one went, for the line under the body.
+  let caveat = $state(false);
+  let where = $state('');
   let run = 0;
   let finished = false;
 
@@ -72,8 +81,7 @@
       openLogin();
       return;
     }
-    if (mode === 'connect') wait(false);
-    else send();
+    wait(false);
   }
 
   function openLogin(hostKey = null) {
@@ -98,22 +106,6 @@
     return false;
   }
 
-  // The plain Wake: send it once and say so.
-  async function send() {
-    try {
-      const r = await sendWake(wakePath, via);
-      if (r.ask) {
-        if (heard(r)) send();
-        return;
-      }
-      toast(`Wake sent to ${host.label}${wentThrough(r)}.`);
-      done('sent', r);
-    } catch (e) {
-      toast(e.message, { error: true });
-      done('cancel');
-    }
-  }
-
   async function submitLogin(trust = null) {
     const l = login;
     l.busy = true;
@@ -131,11 +123,7 @@
         return;
       }
       // That was the first wake.
-      if (mode === 'connect') wait(true, r);
-      else {
-        toast(`Wake sent to ${host.label}${wentThrough(r)}.`);
-        done('sent', r);
-      }
+      wait(true, r);
     } catch (e) {
       l.busy = false;
       l.error = e.message;
@@ -151,6 +139,8 @@
     failure = '';
     elapsed = 0;
     sent = 0;
+    caveat = false;
+    where = '';
     const start = Date.now();
     let lastSend = start;
     const live = () => mine === run;
@@ -174,7 +164,7 @@
         }
       }
       sent = 1;
-      throughRouter = !!r?.via;
+      heardFrom(r);
       phase = 'waiting';
       while (live() && Date.now() - start < TIMEOUT) {
         await new Promise((ok) => setTimeout(ok, POLL));
@@ -183,14 +173,17 @@
           if (!live()) return;
           phase = 'up';
           // A beat so "awake" registers before the session replaces it.
-          setTimeout(() => { if (live()) done('up'); }, 450);
+          if (mode === 'connect') setTimeout(() => { if (live()) done('up'); }, 450);
           return;
         }
         if (Date.now() - lastSend >= RESEND) {
           lastSend = Date.now();
           try {
             const again = await sendWake(wakePath, via, { again: true });
-            if (!again.ask) sent++;
+            if (!again.ask) {
+              sent++;
+              heardFrom(again);
+            }
           } catch {
             // Still waiting: the next resend may get through.
           }
@@ -201,6 +194,19 @@
       clearInterval(tick);
       if (live()) elapsed = Date.now() - start;
     }
+  }
+
+  // What an answer says about the wake: straight to its address (the
+  // server's `unicast`), through a router, or through computers on its network.
+  function heardFrom(r) {
+    caveat = caveat || r?.unicast === true;
+    where = r?.via ? `${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : (r?.through ?? []).join('  ');
+  }
+
+  // Closing a plain Wake: while it still waits, the page watches on.
+  function close() {
+    if (mode === 'connect') done('cancel');
+    else done(phase === 'up' ? 'awake' : phase === 'sending' || phase === 'waiting' ? 'waiting' : 'closed');
   }
 
   onDestroy(() => { run++; });
@@ -215,12 +221,15 @@
   );
   const body = $derived(
     phase === 'sending' ? 'Sending the wake.'
-    : phase === 'waiting' ? `Waiting for ${protocols[host.protocol] ?? host.protocol} on port ${host.port} to answer. ${sent === 1 ? '1 wake' : `${sent} wakes`} sent, ${clock(elapsed)} so far.`
-    : phase === 'up' ? 'Connecting now.'
+    : phase === 'waiting'
+      ? path
+        ? `Waiting for ${host.label} to come online. ${sent === 1 ? '1 wake' : `${sent} wakes`} sent, ${clock(elapsed)} so far.`
+        : `Waiting for ${protocols[host.protocol] ?? host.protocol} on port ${host.port} to answer. ${sent === 1 ? '1 wake' : `${sent} wakes`} sent, ${clock(elapsed)} so far.`
+    : phase === 'up' ? (mode === 'connect' ? 'Connecting now.' : "It's ready.")
     : phase === 'timedout'
-      ? throughRouter
-        ? "The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings."
-        : 'The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.'
+      ? caveat
+        ? 'The wake went out, but nothing answered in time. If the host is on another network, the router may have forgotten its address while it slept. Waking it through a router on its network makes it reliable.'
+        : "The wake went out, but nothing answered in time. Check that Wake-on-LAN is enabled in the host's firmware and network settings."
       : failure,
   );
 </script>
@@ -246,7 +255,7 @@
     {/snippet}
   </Modal>
 {:else if step === 'wait'}
-  <Modal title="" onClose={() => done('cancel')}>
+  <Modal title="" onClose={close}>
     {#snippet children()}
       <div class="wake" style:--beacon={color}>
         <div class="beacon" class:active aria-hidden="true">
@@ -256,13 +265,20 @@
         </div>
         <h3>{title}</h3>
         <p class="muted" aria-live="polite">{body}</p>
+        {#if phase === 'waiting' && where}<p class="where">{where}</p>{/if}
       </div>
     {/snippet}
     {#snippet footer()}
       <div class="actions">
-        <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
-        {#if phase === 'timedout'}<button class="button" type="button" onclick={() => wait(false)}>Keep Trying</button>{/if}
-        {#if phase !== 'up'}<button class="button primary" type="button" onclick={() => done('anyway')}>Connect Anyway</button>{/if}
+        {#if mode === 'connect'}
+          <button class="button text" type="button" onclick={() => done('cancel')}>Cancel</button>
+          {#if phase === 'timedout'}<button class="button" type="button" onclick={() => wait(false)}>Keep Trying</button>{/if}
+          {#if phase !== 'up'}<button class="button primary" type="button" onclick={() => done('anyway')}>Connect Anyway</button>{/if}
+        {:else}
+          <button class="button text" type="button" onclick={close}>Close</button>
+          {#if phase === 'up'}<button class="button primary" type="button" onclick={() => done('connect')}>Connect</button>{/if}
+          {#if phase === 'timedout'}<button class="button primary" type="button" onclick={() => wait(false)}>Keep Trying</button>{/if}
+        {/if}
       </div>
     {/snippet}
   </Modal>
@@ -272,6 +288,7 @@
   .wake { display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 380px; margin: -12px auto 0; }
   .wake h3 { margin: 16px 0 8px; font-size: 17px; text-wrap: balance; }
   .wake p { margin: 0; font-size: 14px; line-height: 1.5; }
+  .wake .where { margin-top: 12px; font-family: var(--mono); font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
   .beacon { position: relative; width: 120px; height: 120px; color: var(--beacon); }
   .beacon > span { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
   .core { width: 60px; height: 60px; background: color-mix(in srgb, var(--beacon) 14%, transparent); }

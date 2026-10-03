@@ -99,8 +99,8 @@
 
   // Detailed logging, for an hour, and the agent's log.
   let diagnosing = $state(false);
-  // A wake: asked for (WakeFlow, which signs in to its router if that's
-  // needed), then watched until its agent is back, as on the list.
+  // A wake: in WakeFlow's dialog (which signs in to its router if that's
+  // needed) until its agent is back; closed early, watched, as on the list.
   let wakeFlow = $state(false);
   let waking = $state(false);
   const canWake = $derived(!d?.online && d?.manage && (m.addresses ?? []).some((a) => a.mac && (a.kind === 'wired' || a.kind === 'wifi')));
@@ -111,7 +111,11 @@
 
   async function wakeDone(result) {
     wakeFlow = false;
-    if (result !== 'sent') return;
+    if (result === 'awake' || result === 'connect') {
+      load();
+      if (result === 'connect') window.open(`/connect/${id}`, '_blank', 'noopener');
+    }
+    if (result !== 'waiting') return;
     waking = true;
     const name = d.name;
     const since = Date.now();

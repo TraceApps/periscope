@@ -77,17 +77,22 @@
   // a minute and a half pass.
   let woke = $state({});
   // A wake under way (see WakeFlow): the computer, while its router's
-  // sign-in is asked for.
+  // sign-in is asked for and the dialog waits for it.
   let flow = $state(null);
   function wake(d) {
     flow = d;
   }
+  // Connect once it's up; closed while it still waits, the list watches on.
   function flowDone(result) {
     const d = flow;
     flow = null;
-    if (result === 'sent') watch(d);
+    if (result === 'waiting') watch(d);
+    else if (result === 'awake' || result === 'connect') {
+      load();
+      if (result === 'connect') window.open(`/connect/${d.id}`, '_blank', 'noopener');
+    }
   }
-  // After a wake, checks on the computer every couple of seconds until its
+  // After a wake whose dialog was closed early, checks on the computer every couple of seconds until its
   // agent is back (then says so, with Connect) or a minute and a half goes by
   // (then says it hasn't, with Wake Again), as the saved hosts do.
   async function watch(d) {

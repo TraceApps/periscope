@@ -24,15 +24,6 @@
       }
     }
   },
-  "hostsWakeFailed": "Couldn't send: {error}",
-  "@hostsWakeFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "hostsArpCaveat": "If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.",
   "hostsDeleteTitle": "Delete {host}?",
   "@hostsDeleteTitle": {
     "placeholders": {
@@ -895,6 +886,29 @@
   "wakeFailedTitle": "Couldn't Send the Wake",
   "wakeKeepTrying": "Keep Trying",
   "wakeConnectAnyway": "Connect Anyway",
+  "wakeWaitingComputer": "Waiting for {host} to come online. {count, plural, =1{1 wake} other{{count} wakes}} sent, {elapsed} so far.",
+  "@wakeWaitingComputer": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "wakeReadyBody": "It's ready.",
+  "wakeRouterNotHere": "It's woken through {router}, which isn't saved on this device. Wake it from the web console, or save {router} here too.",
+  "@wakeRouterNotHere": {
+    "placeholders": {
+      "router": {
+        "type": "String"
+      }
+    }
+  },
   "sshConnecting": "Connecting",
   "sshNoUsername": "No username set for this host",
   "sshKeyUnloadable": "The key for this host couldn't be loaded, so only the password will be tried.",
@@ -2298,7 +2312,6 @@
   "shareViewOnly": "View Only",
   "deviceActions": "Actions",
   "deviceWake": "Wake",
-  "deviceWakeSent": "Wake sent.",
   "deviceDiag": "Detailed Logging",
   "deviceDiagOff": "Off",
   "deviceDiagOn": "On for an Hour",

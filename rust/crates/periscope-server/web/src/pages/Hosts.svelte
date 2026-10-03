@@ -251,17 +251,20 @@
     onOpen(h, view);
   }
 
+  // A plain Wake's dialog: Connect once it's up; closed while it still
+  // waits, the list watches on. Wake and Connect: connect once it's up.
   function flowDone(result) {
     const { host: h, view } = flow;
     flow = null;
-    if (result === 'sent') watch(h);
-    else if (result === 'up' || result === 'anyway') {
-      if (result === 'up') reach = { ...reach, [h.id]: true };
+    if (result === 'waiting') watch(h);
+    else if (result === 'awake') reach = { ...reach, [h.id]: true };
+    else if (result === 'up' || result === 'anyway' || result === 'connect') {
+      if (result !== 'anyway') reach = { ...reach, [h.id]: true };
       onOpen(h, view);
     }
   }
 
-  // After a wake, checks on the host every couple of seconds until it answers
+  // After a wake whose dialog was closed early, checks on the host every couple of seconds until it answers
   // (then says so, with Connect) or a minute and a half goes by (then says it
   // hasn't, with Wake Again): so it's never a guess whether the wake worked.
   async function watch(h) {

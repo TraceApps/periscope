@@ -25,15 +25,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String hostsWakeFailed(String error) {
-    return 'Couldn\'t send: $error';
-  }
-
-  @override
-  String get hostsArpCaveat =>
-      'If nothing happens, the router may have forgotten this host while it slept. Waking it through a router on its network makes it reliable.';
-
-  @override
   String hostsDeleteTitle(String host) {
     return 'Delete $host?';
   }
@@ -1640,6 +1631,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wakeConnectAnyway => 'Connect Anyway';
+
+  @override
+  String wakeWaitingComputer(String host, int count, String elapsed) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wakes',
+      one: '1 wake',
+    );
+    return 'Waiting for $host to come online. $_temp0 sent, $elapsed so far.';
+  }
+
+  @override
+  String get wakeReadyBody => 'It\'s ready.';
+
+  @override
+  String wakeRouterNotHere(String router) {
+    return 'It\'s woken through $router, which isn\'t saved on this device. Wake it from the web console, or save $router here too.';
+  }
 
   @override
   String get sshConnecting => 'Connecting';
@@ -5344,9 +5354,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceWake => 'Wake';
-
-  @override
-  String get deviceWakeSent => 'Wake sent.';
 
   @override
   String get deviceDiag => 'Detailed Logging';

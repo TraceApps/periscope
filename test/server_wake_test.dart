@@ -1,0 +1,246 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:periscope/app/app_scope.dart';
+import 'package:periscope/core/settings/settings_store.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/hosts/data/host_store.dart';
+import 'package:periscope/features/hosts/data/reachability_probe.dart';
+import 'package:periscope/features/keys/key_store.dart';
+import 'package:periscope/features/previews/preview_store.dart';
+import 'package:periscope/features/server/manage/computer_screen.dart';
+import 'package:periscope/features/server/periscope_server.dart';
+import 'package:periscope/features/sessions/session_manager.dart';
+import 'package:periscope/features/tunnels/tunnel_manager.dart';
+import 'package:periscope/features/vault/vault.dart';
+import 'package:periscope/features/wake/wake_service.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+/// A server with one sleeping computer, Laptop, that comes online after
+/// [upAfter] checks of it once woken; its wake goes straight to the
+/// computer's address (`unicast`).
+class _Fake {
+  _Fake({this.upAfter = 1 << 30});
+
+  final int upAfter;
+  final List<String> wakes = <String>[];
+  int checks = 0;
+
+  bool get online => wakes.isNotEmpty && checks >= upAfter;
+
+  Map<String, Object?> get laptop => <String, Object?>{
+    'id': 2,
+    'name': 'Laptop',
+    'owner': 'Jay',
+    'owner_id': 1,
+    'group': '',
+    'tags': <String>[],
+    'about': <String, Object?>{'id': 'arch', 'name': 'Arch Linux'},
+    'fingerprint': 'AB:CD',
+    'mine': true,
+    'manage': true,
+    'temporary': false,
+    'agent': 'current',
+    'online': online,
+    'viewer': null,
+    'last_seen': 1790000000,
+    'can_wake': !online,
+  };
+
+  late final MockClient client = MockClient((r) async {
+    final json = <String, String>{'content-type': 'application/json'};
+    http.Response ok(Object? body) =>
+        http.Response(jsonEncode(body), 200, headers: json);
+    switch ((r.method, r.url.path)) {
+      case ('GET', '/api/setup'):
+        return ok({'needed': false, 'name': 'Home Lab'});
+      case ('GET', '/api/me'):
+        return ok({'id': 1, 'name': 'Jay', 'username': 'jay', 'role': 'admin'});
+      case ('GET', '/api/devices'):
+        return ok({
+          'devices': [laptop],
+        });
+      case ('GET', '/api/devices/2'):
+        if (wakes.isNotEmpty) checks++;
+        return ok({
+          ...laptop,
+          'machine': {
+            'addresses': [
+              {
+                'network': 'eno1',
+                'address': '192.168.1.5',
+                'kind': 'wired',
+                'mac': 'aa:bb:cc:dd:ee:ff',
+              },
+            ],
+          },
+          'address': '10.0.0.2',
+          'notes': '',
+          'diagnostics_until': null,
+          'shared_names': <String>[],
+          'history': <Object>[],
+        });
+      case ('POST', '/api/devices/2/wake'):
+        wakes.add(r.body);
+        return ok({'ok': true, 'unicast': true});
+    }
+    return http.Response('{"error":"Not found."}', 404, headers: json);
+  });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('periscope-server-wake');
+    FlutterSecureStorage.setMockInitialValues(<String, String>{
+      'server.token': 't0k3n',
+    });
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<SessionManager> open(WidgetTester tester, _Fake fake) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = await tester.runAsync(() async {
+      final settings = SettingsStore(directoryOverride: dir);
+      await settings.load();
+      await settings.setConfirmBeforeWake(true);
+      await settings.setServerAccount(
+        url: 'http://srv',
+        username: 'jay',
+        name: 'Jay',
+      );
+      final s = PeriscopeServer(
+        settings: settings,
+        vault: Vault(),
+        client: fake.client,
+      );
+      await s.load();
+      await s.signInWithToken('http://srv', 't0k3n');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return s;
+    });
+    final sessions = SessionManager();
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: server!.settings,
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: sessions,
+        previews: PreviewStore(directoryOverride: dir),
+        server: server,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const ComputerScreen(2),
+        ),
+      ),
+    );
+    await settle(tester);
+    return sessions;
+  }
+
+  /// Wake, then the question Settings > Confirm Before Waking asks.
+  Future<void> wake(WidgetTester tester, _Fake fake) async {
+    await tester.tap(find.widgetWithText(FilledButton, 'Wake'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(fake.wakes, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Wake').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('asks, waits in the dialog, and times out with the '
+      'address caveat when it went straight to the address', (tester) async {
+    final fake = _Fake();
+    await open(tester, fake);
+    await wake(tester, fake);
+    expect(find.text('Waking Laptop'), findsOneWidget);
+    expect(
+      find.text('Waiting for Laptop to come online. 1 wake sent, 0:00 so far.'),
+      findsOneWidget,
+    );
+    expect(fake.wakes.single, isEmpty);
+
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    // The resend tells the server not to write it to Activity again.
+    expect(fake.wakes, hasLength(2));
+    expect(jsonDecode(fake.wakes[1]), {'again': true});
+    expect(find.textContaining('2 wakes sent'), findsOneWidget);
+
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    expect(find.text('Laptop Did Not Answer'), findsOneWidget);
+    expect(find.textContaining('forgotten its address'), findsOneWidget);
+    expect(find.text('Keep Trying'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('awake offers Connect, which opens its desktop', (tester) async {
+    final fake = _Fake(upAfter: 2);
+    final sessions = await open(tester, fake);
+    await wake(tester, fake);
+    expect(find.text('Waking Laptop'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    await tester.pump();
+    expect(find.text('Laptop Is Awake'), findsOneWidget);
+    expect(find.text("It's ready."), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(sessions.sessions.single.host.id, 'server:2');
+    expect(sessions.sessions.single.kind, SessionKind.desktop);
+  });
+
+  testWidgets('closed early, the page watches on and says when it is up', (
+    tester,
+  ) async {
+    final fake = _Fake(upAfter: 4);
+    await open(tester, fake);
+    await wake(tester, fake);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Waking Laptop'), findsNothing);
+    expect(find.text('Waking…'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 2));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Laptop is awake'), findsOneWidget);
+    expect(find.widgetWithText(SnackBarAction, 'Connect'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+}

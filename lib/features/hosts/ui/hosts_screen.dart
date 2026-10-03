@@ -26,10 +26,10 @@ import '../../discovery/discovery_screen.dart';
 import '../../sessions/session_manager.dart';
 import '../../tunnels/tunnels_screen.dart';
 import '../../wake/wake_dialog.dart';
+import '../../wake/wake_job.dart';
 import '../../wake/mac_finder.dart';
 import '../../wake/mac_learning.dart';
 import '../../wake/wake_screen.dart';
-import '../../wake/wake_sender.dart';
 import '../../wake/wake_setup.dart';
 import 'host_editor.dart';
 import '../../power/power_sheet.dart';
@@ -204,94 +204,42 @@ class _HostsScreenState extends State<HostsScreen> {
     }
   }
 
-  /// Asks first when the user has turned that on. A machine waking on its own
-  /// is surprising enough that some people want every wake to be deliberate.
-  Future<bool> _confirmWake(Host host, {required bool thenConnect}) async {
-    if (!AppScope.of(context).settings.confirmBeforeWake) return true;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          thenConnect
-              ? context.l10n.hostsWakeAndConnectTitle
-              : context.l10n.hostsWakeTitle,
-        ),
-        content: Text(
-          thenConnect
-              ? context.l10n.hostsWakeAndConnectBody(host.label)
-              : context.l10n.hostsWakeBody(host.label),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(context.l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              thenConnect
-                  ? context.l10n.hostsWakeAndConnect
-                  : context.l10n.commonWake,
-            ),
-          ),
-        ],
-      ),
-    );
-    return go == true && mounted;
+  /// A saved host, or one of the server's computers.
+  Future<void> _wakeAny(Host host) =>
+      host.fromServer ? _wakeServer(host) : _wake(host);
+
+  /// Wakes a saved host, in the waking dialog: once it's up, Connect; if it's
+  /// closed before then, the card goes on watching (see [_watchWake]).
+  Future<void> _wake(Host host) async {
+    if (!await confirmWake(context, host.label, thenConnect: false)) return;
+    if (!mounted) return;
+    final outcome = await showWake(context, () => HostWakeJob(context, host));
+    if (mounted) await _afterWake(host, outcome);
   }
 
-  Future<void> _wake(Host host) async {
-    final messenger = ScaffoldMessenger.of(context);
-
-    if (!await _confirmWake(host, thenConnect: false)) return;
-    if (!mounted) return;
-
-    final sender = WakeSender(context, host);
-    final result = await sender.send();
-    sender.close();
-
-    if (!mounted) return;
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 6),
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              result.sent
-                  ? context.l10n.hostsWakeSent(host.label)
-                  : context.l10n.hostsWakeFailed('${result.error}'),
-            ),
-            if (result.sent) ...<Widget>[
-              const SizedBox(height: 2),
-              Text(
-                result.targets.join('  '),
-                style: monoStyle(context, size: 11),
-              ),
-              if (result.arpCaveat) ...<Widget>[
-                const SizedBox(height: Tk.s1),
-                Text(
-                  context.l10n.hostsArpCaveat,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ],
-          ],
-        ),
-      ),
-    );
-    if (result.sent) unawaited(_watchWake(host));
+  /// What a closed waking dialog leaves to do: connect, show it's up, or
+  /// keep watching for it.
+  Future<void> _afterWake(Host host, WakeOutcome outcome) async {
+    switch (outcome) {
+      case WakeOutcome.connect:
+      case WakeOutcome.awake:
+        setState(() => _status[host.id] = Reachability.reachable);
+        if (outcome == WakeOutcome.connect) await _connect(host);
+      case WakeOutcome.waiting:
+        unawaited(_watchWake(host));
+      case WakeOutcome.closed:
+        break;
+    }
   }
 
   /// Hosts woken and not yet answering: their cards say so.
   final Set<String> _waking = <String>{};
 
-  /// After a wake packet, checks on [host] every couple of seconds until it
-  /// answers (then says so, with Connect) or a minute and a half goes by
-  /// (then says it hasn't, with Wake Again): so it's never a guess whether
-  /// the wake worked.
+  /// After a wake whose dialog was closed early, checks on [host] every
+  /// couple of seconds until it answers (then says so, with Connect) or a
+  /// minute and a half goes by (then says it hasn't, with Wake Again): so
+  /// it's never a guess whether the wake worked. A server's computer is up
+  /// once the server lists it online.
   Future<void> _watchWake(Host host) async {
     if (!_waking.add(host.id)) return;
     setState(() {});
@@ -303,7 +251,13 @@ class _HostsScreenState extends State<HostsScreen> {
     while (mounted && DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(seconds: 2));
       if (!mounted) return;
-      state = await scope.probe.probe(host);
+      final server = scope.server;
+      if (host.fromServer && server != null) {
+        await server.refresh();
+        state = server.statusOf(host);
+      } else {
+        state = await scope.probe.probe(host);
+      }
       if (!mounted) return;
       setState(() => _status[host.id] = state);
       if (state == Reachability.reachable) break;
@@ -325,7 +279,7 @@ class _HostsScreenState extends State<HostsScreen> {
               content: Text(l.hostsNotAwake(host.label)),
               action: SnackBarAction(
                 label: l.hostsWakeAgain,
-                onPressed: () => _wake(host),
+                onPressed: () => _wakeAny(host),
               ),
             ),
     );
@@ -350,7 +304,9 @@ class _HostsScreenState extends State<HostsScreen> {
     setState(() => _status[host.id] = state);
     if (state == Reachability.reachable) return true;
 
-    if (!await _confirmWake(host, thenConnect: true)) return false;
+    if (!await confirmWake(context, host.label, thenConnect: true)) {
+      return false;
+    }
     if (!mounted) return false;
     final go = await wakeAndWaitFor(context, host);
     if (!mounted) return false;
@@ -429,33 +385,21 @@ class _HostsScreenState extends State<HostsScreen> {
     });
   }
 
-  /// Asks the server to wake one of its computers, then watches the list for
-  /// it to come up.
+  /// Wakes one of the server's computers, as a saved host is woken: asked
+  /// first if that's on, then the waking dialog until its agent is back
+  /// online (see [ServerWakeJob]), then the same watch if it's closed early.
   Future<void> _wakeServer(Host host) async {
-    final server = AppScope.of(context).server;
     final id = int.tryParse(
       host.id.substring(PeriscopeServer.hostPrefix.length),
     );
-    if (server == null || id == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final l = context.l10n;
-    try {
-      await server.api('POST', '/devices/$id/wake');
-    } on ServerException catch (e) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
-      return;
-    }
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(l.deviceWakeSent)));
-    // The list refreshes by itself while it shows; this just asks sooner.
-    for (var i = 0; i < 24 && mounted; i++) {
-      await Future<void>.delayed(const Duration(seconds: 5));
-      await server.refresh();
-      if (server.deviceFor(host)?.online ?? false) return;
-    }
+    if (AppScope.of(context).server == null || id == null) return;
+    if (!await confirmWake(context, host.label, thenConnect: false)) return;
+    if (!mounted) return;
+    final outcome = await showWake(
+      context,
+      () => ServerWakeJob.of(context, id, host.label),
+    );
+    if (mounted) await _afterWake(host, outcome);
   }
 
   Future<void> _openFiles(Host host) async {
@@ -839,7 +783,7 @@ class _HostsScreenState extends State<HostsScreen> {
           await requestCloseSession(context, s);
         }
       case HostAction.wake:
-        await (host.fromServer ? _wakeServer(host) : _wake(host));
+        await _wakeAny(host);
       case HostAction.openRelated:
         final device = scope.server?.deviceFor(host);
         if (device == null) return;

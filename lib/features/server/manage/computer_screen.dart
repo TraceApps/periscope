@@ -11,6 +11,10 @@ import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
+import '../../hosts/model/host.dart';
+import '../../sessions/session_manager.dart';
+import '../../wake/wake_dialog.dart';
+import '../../wake/wake_job.dart';
 import '../periscope_server.dart';
 import 'events.dart';
 import 'manage_common.dart';
@@ -105,15 +109,92 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (notes != null) await _patch({'notes': notes});
   }
 
+  /// Wakes it as a saved host is woken: asked first if that's on, then the
+  /// waking dialog until its agent is back online; closed early, the page
+  /// watches on and says when it's up.
   Future<void> _wake() async {
-    final l = context.l10n;
-    setState(() => _busy = true);
-    await attempt(
+    final name = data!['name'] as String;
+    if (!await confirmWake(context, name, thenConnect: false)) return;
+    if (!mounted) return;
+    final outcome = await showWake(
       context,
-      () => _server.api('POST', '/devices/${widget.id}/wake'),
-      done: l.deviceWakeSent,
+      () => ServerWakeJob.of(context, widget.id, name),
     );
-    if (mounted) setState(() => _busy = false);
+    if (!mounted) return;
+    switch (outcome) {
+      case WakeOutcome.connect:
+        await _connect();
+      case WakeOutcome.awake:
+        await reload();
+      case WakeOutcome.waiting:
+        unawaited(_watchWake(name));
+      case WakeOutcome.closed:
+        break;
+    }
+  }
+
+  /// Watching for it after a wake whose dialog was closed early.
+  bool _waking = false;
+
+  /// Checks every couple of seconds until its agent is back (then says so,
+  /// with Connect) or a minute and a half goes by (then says it hasn't, with
+  /// Wake Again), as the host list does.
+  Future<void> _watchWake(String name) async {
+    if (_waking) return;
+    setState(() => _waking = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final server = _server;
+    var up = false;
+    final until = DateTime.now().add(const Duration(seconds: 90));
+    while (mounted && DateTime.now().isBefore(until)) {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      try {
+        final d = await server.api('GET', '/devices/${widget.id}');
+        up = d is Map && d['online'] == true;
+      } on ServerException {
+        up = false;
+      }
+      if (up) break;
+    }
+    if (!mounted) return;
+    setState(() => _waking = false);
+    await reload();
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      up
+          ? SnackBar(
+              content: Text(l.hostsAwake(name)),
+              action: SnackBarAction(
+                label: l.commonConnect,
+                onPressed: () => unawaited(_connect()),
+              ),
+            )
+          : SnackBar(
+              duration: const Duration(seconds: 10),
+              content: Text(l.hostsNotAwake(name)),
+              action: SnackBarAction(
+                label: l.hostsWakeAgain,
+                onPressed: () => unawaited(_wake()),
+              ),
+            ),
+    );
+  }
+
+  /// Opens its desktop, as Connect on the host list does (the session view
+  /// comes forward over this page).
+  Future<void> _connect() async {
+    final scope = AppScope.of(context);
+    final server = _server;
+    Host? find() => server.hosts
+        .where((h) => h.id == '${PeriscopeServer.hostPrefix}${widget.id}')
+        .firstOrNull;
+    var host = find();
+    if (host == null || !(server.deviceFor(host)?.online ?? false)) {
+      await server.refresh();
+      host = find();
+    }
+    if (host != null) scope.sessions.open(host, SessionKind.desktop);
   }
 
   Future<void> _update() async {
@@ -315,8 +396,10 @@ class _ComputerScreenState extends State<ComputerScreen>
                   ),
             trailing: !online && d['can_wake'] == true && manage
                 ? FilledButton.tonal(
-                    onPressed: _busy ? null : () => unawaited(_wake()),
-                    child: Text(l.deviceWake),
+                    onPressed: _busy || _waking
+                        ? null
+                        : () => unawaited(_wake()),
+                    child: Text(_waking ? l.statusWaking : l.deviceWake),
                   )
                 : null,
           ),
