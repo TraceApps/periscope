@@ -6617,4 +6617,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncWebOfferYes => 'Show My Hosts';
+
+  @override
+  String get evBackupScheduled => 'The server made a scheduled backup';
+
+  @override
+  String evBackupMade(String who) {
+    return '$who made a backup';
+  }
+
+  @override
+  String evBackupOff(String who) {
+    return '$who turned off scheduled backups';
+  }
+
+  @override
+  String evBackupSchedule(
+    String who,
+    String schedule,
+    String time,
+    String keep,
+  ) {
+    return '$who set backups to $schedule at $time UTC, keeping $keep';
+  }
+
+  @override
+  String evBackupDeleted(String who) {
+    return '$who deleted a backup';
+  }
+
+  @override
+  String evBackupRestored(String who, String name) {
+    return '$who restored the server from a backup ($name)';
+  }
 }

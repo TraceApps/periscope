@@ -6,6 +6,7 @@
   import SsoCard from '../lib/SsoCard.svelte';
   import EmailSettings from '../lib/EmailSettings.svelte';
   import AlertSettings from '../lib/AlertSettings.svelte';
+  import BackupSettings from '../lib/BackupSettings.svelte';
 
   let info = $state(null);
   let name = $state('');
@@ -25,6 +26,7 @@
     { key: 'notifications', label: 'Notifications' },
     { key: 'features', label: 'Features' },
     { key: 'connection', label: 'Connection' },
+    { key: 'backups', label: 'Backups' },
   ];
   const fromHash = () => tabs.find((t) => `#${t.key}` === location.hash)?.key ?? 'general';
   let tab = $state(fromHash());
@@ -187,6 +189,8 @@
         <span><b>Web Terminal and Remote Desktops</b><span class="muted">Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the browser (under Computers). The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.{info.web_terminal_locked ? ' Set by PERISCOPE_WEB_TERMINAL.' : ''}</span></span>
       </label>
     </section>
+    {:else if tab === 'backups'}
+    <BackupSettings />
     {:else if tab === 'connection'}
     <section class="card" aria-labelledby="connections">
       <h2 id="connections">Connections</h2>

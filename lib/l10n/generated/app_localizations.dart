@@ -10989,6 +10989,47 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show My Hosts'**
   String get syncWebOfferYes;
+
+  /// No description provided for @evBackupScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'The server made a scheduled backup'**
+  String get evBackupScheduled;
+
+  /// No description provided for @evBackupMade.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} made a backup'**
+  String evBackupMade(String who);
+
+  /// No description provided for @evBackupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned off scheduled backups'**
+  String evBackupOff(String who);
+
+  /// No description provided for @evBackupSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} set backups to {schedule} at {time} UTC, keeping {keep}'**
+  String evBackupSchedule(
+    String who,
+    String schedule,
+    String time,
+    String keep,
+  );
+
+  /// No description provided for @evBackupDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} deleted a backup'**
+  String evBackupDeleted(String who);
+
+  /// No description provided for @evBackupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} restored the server from a backup ({name})'**
+  String evBackupRestored(String who, String name);
 }
 
 class _AppLocalizationsDelegate

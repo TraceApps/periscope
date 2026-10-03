@@ -16,3 +16,36 @@ export async function api(method, path, body) {
   }
   return data;
 }
+
+// A file as the whole body (a backup to restore), with its progress.
+export function sendFile(method, path, file, { headers = {}, onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, `/api${path}`);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded, e.total);
+    xhr.onload = () => {
+      let data = {};
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      const error = new Error(data.error || `The server answered ${xhr.status}.`);
+      error.status = xhr.status;
+      reject(error);
+    };
+    xhr.onerror = () => reject(new Error('The upload broke off.'));
+    xhr.send(file);
+  });
+}
+
+// After a restore the server restarts: waits until it answers again.
+export async function whenBack() {
+  await new Promise((r) => setTimeout(r, 2500));
+  for (let i = 0; i < 90; i++) {
+    try {
+      const res = await fetch('/api/setup', { cache: 'no-store' });
+      if (res.ok) return true;
+    } catch { /* still restarting */ }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}

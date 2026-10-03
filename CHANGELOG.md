@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Server backups** (web console: Settings > Backups; admins): a copy of everything the server keeps, made on a schedule (daily, weekly or monthly at a time you choose, keeping the last 1 to 99) or with Back Up Now, each one downloadable and deletable. **Restore** puts the server back to a kept backup or a file you bring (it checks the file, backs the server up first, then restarts), and a brand-new server's first-run page can **Restore From A Backup Instead** with the setup code. Recorded in Activity. `PERISCOPE_BACKUP_SCHEDULE`, `_TIME`, `_RETENTION` and `_PATH` set it from the environment.
 - **Hosts in the web console, asked once, and a way to keep one off** (app): the first time a device is signed in to a server that has the web terminal on, it asks whether to show its SSH, VNC and RDP hosts in the web console (you can change it in Settings > Account > Sync), and a host's settings have **Keep Off the Web Console** for one only that device can reach or one you'd rather the server not list. The web Saved Hosts page now says the server has to be able to reach each address.
 - **A home and a remote address for the server** (app: Settings > Periscope Server > Server Addresses): set the address you use at home and the one you use everywhere else, change either whenever you like, and the app uses Home when the server answers there and Remote when it doesn't, switching by itself as you come and go. A Home or Remote pill says which is in use, in Settings and on the server's heading in the host list. With one address, nothing changes.
 

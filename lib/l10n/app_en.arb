@@ -2721,5 +2721,16 @@
   "syncWebOfferTitle": "Show Your Hosts in the Web Console?",
   "syncWebOfferBody": "Open your SSH, VNC and RDP hosts from the browser too. The server sees where each host is and its user name, never passwords or keys, and it makes the connection itself, so it has to be able to reach them. Keep any host off with Keep Off the Web Console in its settings. You can change this in Settings > Account > Sync.",
   "syncWebOfferNo": "Not Now",
-  "syncWebOfferYes": "Show My Hosts"
+  "syncWebOfferYes": "Show My Hosts",
+  "evBackupScheduled": "The server made a scheduled backup",
+  "evBackupMade": "{who} made a backup",
+  "@evBackupMade": {"placeholders": {"who": {"type": "String"}}},
+  "evBackupOff": "{who} turned off scheduled backups",
+  "@evBackupOff": {"placeholders": {"who": {"type": "String"}}},
+  "evBackupSchedule": "{who} set backups to {schedule} at {time} UTC, keeping {keep}",
+  "@evBackupSchedule": {"placeholders": {"who": {"type": "String"}, "schedule": {"type": "String"}, "time": {"type": "String"}, "keep": {"type": "String"}}},
+  "evBackupDeleted": "{who} deleted a backup",
+  "@evBackupDeleted": {"placeholders": {"who": {"type": "String"}}},
+  "evBackupRestored": "{who} restored the server from a backup ({name})",
+  "@evBackupRestored": {"placeholders": {"who": {"type": "String"}, "name": {"type": "String"}}}
 }

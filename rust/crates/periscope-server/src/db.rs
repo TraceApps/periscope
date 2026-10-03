@@ -234,6 +234,11 @@ const STEPS: &[&str] = &[
     "ALTER TABLE saved_hosts ADD COLUMN options TEXT NOT NULL DEFAULT '{}';",
 ];
 
+/// How many steps there are: the newest layout this server knows.
+pub fn steps() -> usize {
+    STEPS.len()
+}
+
 pub fn open(dir: &Path) -> Result<Connection> {
     std::fs::create_dir_all(dir).with_context(|| format!("can't make {}", dir.display()))?;
     let path = dir.join("periscope.db");

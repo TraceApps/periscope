@@ -74,6 +74,8 @@ setting is yours to change again.
 | `PERISCOPE_OIDC_AUTO_REGISTER` | Off by default: add anyone the provider lets in, as a member. Never makes the first account: finish setup first. |
 | `PERISCOPE_OIDC_ADMIN_CLAIM`, `_ADMIN_VALUE` | Make people admins when the claim has the value. Promotes only. |
 | `PERISCOPE_ALERT_WEBHOOK` | Where [alerts](#alerts) go (a webhook address). `_ALERT_FORMAT` is `ntfy`, `gotify`, `apprise`, `discord`, `slack` or `generic` (JSON); `_ALERT_TOPIC` is ntfy's topic or Apprise's tag, `_ALERT_TOKEN` (or `_TOKEN_FILE`) Gotify's application token or ntfy's access token; `_ALERT_EMAIL` on also emails the admins; `_ALERT_GRACE_MINUTES` (default 5). |
+| `PERISCOPE_BACKUP_SCHEDULE`, `_BACKUP_TIME`, `_BACKUP_RETENTION` | [Server backups](#backups-and-updates): `off`, `daily`, `weekly` or `monthly`; the time of day as `HH:MM` in UTC (default 03:00); how many to keep, 1 to 99 (default 7). Any of them set locks Settings > Backups. |
+| `PERISCOPE_BACKUP_PATH` | The folder backups are kept in (default `backups` inside the data folder). Point it at another disk or share. |
 | `PERISCOPE_SYNC_MAX_MB` | The most one [synced backup](#syncing-connections) of a person's connections may weigh (default 8; 0 turns syncing off). |
 | `PERISCOPE_WEB_TERMINAL` | `on` or `off`: [the web terminal](#hosts-and-the-web-terminal) (default off; set, it locks the Settings switch). |
 | `PERISCOPE_PASSWORD_LOGIN` | `off` stops passwords signing in, but only once an admin has signed in by the provider, so it can't lock everyone out. `on` brings them back, if the provider is down. |
@@ -533,14 +535,49 @@ would let you.
 
 ## Backups and updates
 
-Everything the server keeps is one SQLite file in its data folder
-(`/data/periscope.db`); back up that folder. To update:
+**Settings > Backups** (admins) keeps copies of everything the server holds:
+people, computers, hosts, settings, Activity, and each person's encrypted
+synced connections. A backup is one gzipped SQLite file named for when it was
+made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the
+running server, so nothing stops while it's made.
+
+- **Schedule:** Off, Daily, Weekly (Sundays) or Monthly (the 1st), at a time
+  you choose (UTC; the page shows what that is for you) and how many to keep
+  (the newest 1 to 99; the older ones are deleted). A server that was off at
+  the scheduled time makes its backup as it starts. Turning a schedule on
+  makes the first backup right away.
+- **Back Up Now, Download and Delete** for each kept backup. The files are
+  readable only by the server's user.
+- **Restore** puts the server back to how it was at a backup, from the list or
+  from a file you bring (**Restore From File**: a backup you downloaded, or a
+  bare `periscope.db`). It checks the file first (a Periscope database,
+  undamaged, not from a newer server), backs the server up as it is now (so a
+  wrong choice can be undone by restoring that one), then restarts. Everyone
+  is signed out; computers reconnect by themselves. **It needs the server to
+  start itself again** (Docker's `restart: unless-stopped`, as in
+  `compose.yml`).
+- **A new server restores too:** on the first-run page, **Restore From A
+  Backup Instead** takes a backup file and the setup code, so moving or
+  rebuilding a server doesn't mean setting it up again.
+- Every backup, schedule change, deletion and restore is in
+  [Activity](#activity).
+
+Where backups live matters: by default they're in the `backups` folder of the
+data folder, so the same disk has them. A copy elsewhere is what protects you
+from losing the disk: set `PERISCOPE_BACKUP_PATH` to another disk or a share
+(and mount it into the container), or download them now and then. A backup
+holds password hashes and sign-in secrets, so keep the files like the
+server's own data. (Synced connections inside it stay locked with each
+person's sync passphrase, which the server never has.)
+
+To update:
 
 ```sh
 docker compose pull && docker compose up -d
 ```
 
-then **Deploy > Update All** for the agents.
+then **Deploy > Update All** for the agents. Back up first if the release
+notes say the data changes.
 
 ## Security
 

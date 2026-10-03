@@ -162,6 +162,14 @@ export function describe(e) {
       return { icon: 'settings', text: `${who} turned on computer pictures` };
     case 'pictures_off':
       return { icon: 'settings', text: `${who} turned off computer pictures and deleted them` };
+    case 'backup_made':
+      return { icon: 'settings', text: d.scheduled ? 'The server made a scheduled backup' : `${who} made a backup` };
+    case 'backup_schedule':
+      return { icon: 'settings', text: d.schedule === 'off' ? `${who} turned off scheduled backups` : `${who} set backups to ${d.schedule} at ${d.time} UTC, keeping ${d.retention}` };
+    case 'backup_deleted':
+      return { icon: 'settings', text: `${who} deleted a backup`, warn: true };
+    case 'backup_restored':
+      return { icon: 'settings', text: `${who} restored the server from a backup (${d.name})`, warn: true };
     case 'server_renamed':
       return { icon: 'settings', text: d.to ? `${who} named this server “${d.to}”` : `${who} took this server's name off` };
     case 'help_link_made':

@@ -306,6 +306,30 @@ EventLine describeEvent(
           d['policy'] == 'strong' ? l.evPolicyStrong : l.evPolicyStandard,
         ),
       );
+    case 'backup_made':
+      return EventLine(
+        Icons.settings_outlined,
+        d['scheduled'] == true ? l.evBackupScheduled : l.evBackupMade(who),
+      );
+    case 'backup_schedule':
+      return EventLine(
+        Icons.settings_outlined,
+        s('schedule') == 'off'
+            ? l.evBackupOff(who)
+            : l.evBackupSchedule(who, s('schedule'), s('time'), s('retention')),
+      );
+    case 'backup_deleted':
+      return EventLine(
+        Icons.settings_outlined,
+        l.evBackupDeleted(who),
+        warn: true,
+      );
+    case 'backup_restored':
+      return EventLine(
+        Icons.settings_outlined,
+        l.evBackupRestored(who, s('name')),
+        warn: true,
+      );
     case 'server_renamed':
       return EventLine(
         Icons.settings_outlined,

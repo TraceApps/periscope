@@ -32,6 +32,7 @@ mod alerts;
 mod browse;
 mod agents;
 mod auth;
+mod backup;
 mod connect;
 mod db;
 mod deploy;
@@ -111,6 +112,8 @@ async fn main() -> Result<()> {
         .await
         .inspect_err(|e| eprintln!("no relay: {e:#}"))
         .ok();
+    // A restore an admin asked for, before anything opens the database.
+    backup::apply_pending(&data);
     let app = Arc::new(App {
         db: Mutex::new(db::open(&data)?),
         secure: public.as_deref().is_some_and(|u| u.starts_with("https://")),
@@ -136,6 +139,7 @@ async fn main() -> Result<()> {
         drives: Default::default(),
     });
     alerts::start(app.clone());
+    backup::start(app.clone());
     share::resume(&app);
     drive::clear_stale(&app);
     // A sign-in provider the environment describes, as it says.
@@ -217,6 +221,13 @@ async fn main() -> Result<()> {
         .route("/deploy/keys/{token}", axum::routing::delete(deploy::revoke_key))
         .route("/deploy/update", post(deploy::update))
         .route("/settings", get(settings::get).put(settings::set))
+        .route("/backups", get(backup::overview).post(backup::make_now))
+        .route("/backups/schedule", axum::routing::put(backup::set_schedule))
+        .route("/backups/upload-restore", axum::routing::put(backup::upload_restore).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/backups/{name}", axum::routing::delete(backup::remove))
+        .route("/backups/{name}/download", get(backup::download))
+        .route("/backups/{name}/restore", post(backup::restore))
+        .route("/setup/restore", axum::routing::put(backup::setup_restore).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/devices/{id}/connect", post(connect::connect))
         .route("/join-links", post(devices::new_link))
         .route("/join-links/{token}", get(devices::link_status))

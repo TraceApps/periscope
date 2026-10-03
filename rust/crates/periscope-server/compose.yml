@@ -56,6 +56,14 @@ services:
       PERISCOPE_ALERT_EMAIL: ${PERISCOPE_ALERT_EMAIL:-}
       PERISCOPE_ALERT_GRACE_MINUTES: ${PERISCOPE_ALERT_GRACE_MINUTES:-}
       PERISCOPE_SYNC_MAX_MB: ${PERISCOPE_SYNC_MAX_MB:-}
+      # Optional: scheduled backups of the server (off, daily, weekly or
+      # monthly; a time like 03:00 in UTC; how many to keep). Set, they lock
+      # Settings > Backups. The folder defaults to backups inside /data:
+      # point it at another disk or share to survive losing this one.
+      PERISCOPE_BACKUP_SCHEDULE: ${PERISCOPE_BACKUP_SCHEDULE:-}
+      PERISCOPE_BACKUP_TIME: ${PERISCOPE_BACKUP_TIME:-}
+      PERISCOPE_BACKUP_RETENTION: ${PERISCOPE_BACKUP_RETENTION:-}
+      PERISCOPE_BACKUP_PATH: ${PERISCOPE_BACKUP_PATH:-}
       PERISCOPE_WEB_TERMINAL: ${PERISCOPE_WEB_TERMINAL:-}
       PERISCOPE_PASSWORD_LOGIN: ${PERISCOPE_PASSWORD_LOGIN:-}
     volumes:
