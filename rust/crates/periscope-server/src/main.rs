@@ -180,6 +180,7 @@ async fn main() -> Result<()> {
         .route("/hosts/mirror", get(gateway::mirror_get).put(gateway::mirror_put))
         .route("/hosts", get(gateway::list).post(gateway::add))
         .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
+        .route("/hosts/{id}/wake", post(gateway::wake))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
         .route("/hosts/{id}/screen", get(screen::screen))
         .route("/screen-drive/{token}", get(drive::list))

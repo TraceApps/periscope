@@ -366,6 +366,18 @@ for one only that device can reach (the server makes the connection itself, so i
 has to be able to reach each address) or one you'd rather the server not list;
 marking a host that was shown takes it off the server and keeps it on the device.
 
+**What a mirrored host carries:** the same on both sides, so a host looks and
+works alike in the app and the web console: name, address, port, user, folder,
+sign-in security, the display options (quality, desktop size, keyboard layout,
+desktop effects), how it connects (Remote Desktop Gateway and its user, sound,
+session folder, start view only), its **MAC address** (a **Wake** button on the
+web, from a computer on its network or the server), the **star** (kept at the top
+of its folder), **tags**, **notes**, and the system it runs (shown as its logo,
+found out by the app). Notes, tags, the star and the MAC address are yours alone,
+not shown to people a host is shared with. Passwords, keys, jump hosts, tunnels and
+wake relays stay on the device. An app from before these choices syncs only the
+display options and leaves the rest as the web console has it.
+
 **Folders:** a host can be kept in a folder (the app's group), and a whole
 folder shared with everyone or chosen people: everything in it opens for them, now
 or added later, each with their own password. Folders sync with the app's groups

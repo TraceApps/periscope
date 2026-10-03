@@ -272,6 +272,19 @@ EventLine describeEvent(
               : '',
         ),
       );
+    case 'host_wake_sent':
+      return EventLine(
+        Icons.power_settings_new_rounded,
+        l.evWake(
+          who,
+          s('host'),
+          (d['relayed'] as num? ?? 0) > 0
+              ? l.evWakeRelayed
+              : d['direct'] == true
+              ? l.evWakeDirect
+              : '',
+        ),
+      );
     case 'diagnostics_on':
       return EventLine(Icons.show_chart_rounded, l.evDiagOn(who, pc));
     case 'diagnostics_off':

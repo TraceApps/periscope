@@ -6,6 +6,7 @@
   import Modal from '../lib/Modal.svelte';
   import Icon from '../lib/Icon.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
+  import OsBadge from '../lib/OsBadge.svelte';
 
   let { user, onOpen, query = '' } = $props();
   let hosts = $state(null);
@@ -16,6 +17,8 @@
   let editing = $state(null);
   let busy = $state(false);
   let people = $state([]);
+  let note = $state('');
+  let waking = $state(null);
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
 
   async function load() {
@@ -40,13 +43,15 @@
   const words = $derived(query.toLowerCase().split(/\s+/).filter((w) => w && !w.includes(':')));
   const visible = $derived(
     (hosts ?? []).filter((h) => {
-      const hay = `${h.label} ${h.address} ${h.username ?? ''} ${h.group ?? ''} ${h.protocol}`.toLowerCase();
+      const hay = `${h.label} ${h.address} ${h.username ?? ''} ${h.group ?? ''} ${h.protocol} ${(h.options?.tags ?? []).join(' ')} ${h.options?.notes ?? ''}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     }),
   );
+  // Starred hosts stay at the top of their folder, as in the app.
+  const starred = (list) => [...list].sort((a, b) => Number(b.options?.favorite === true) - Number(a.options?.favorite === true));
   const sections = $derived.by(() => {
     const out = [];
-    const mine = visible.filter((h) => h.mine);
+    const mine = starred(visible.filter((h) => h.mine));
     for (const name of [...new Set(mine.map((h) => h.group).filter(Boolean))].sort((a, b) => a.localeCompare(b))) {
       out.push({ key: `m:${name}`, title: name, folder: name, hosts: mine.filter((h) => h.group === name) });
     }
@@ -83,7 +88,7 @@
   }
 
   async function edit(h) {
-    editing = { ...h, shared_with: [...(h.shared_with ?? [])] };
+    editing = { ...h, options: { ...(h.options ?? {}) }, tagText: (h.options?.tags ?? []).join(', '), shared_with: [...(h.shared_with ?? [])] };
     try {
       people = (await api('GET', '/people/directory')).people;
     } catch {
@@ -96,11 +101,49 @@
     if (Object.values(defaults).includes(Number(editing.port))) editing.port = defaults[editing.protocol];
   }
 
+  // The MAC address in the one spelling the app keeps, or null if it isn't one.
+  const macOf = (text) => {
+    const hex = (text ?? '').replace(/[^0-9a-f]/gi, '').toLowerCase();
+    return hex.length === 12 ? hex.match(/../g).join(':') : null;
+  };
+  // What's saved with the host: the picture and connection choices for a
+  // desktop (an SSH host has none), and the wake address, star, notes, tags.
+  const DESKTOP_ONLY = ['quality', 'size', 'scale', 'layout', 'wallpaper', 'animations', 'visual_styles', 'font_smoothing', 'gateway', 'gateway_user', 'sound', 'drive', 'view_only'];
+  function cleanOptions() {
+    const o = { ...(editing.options ?? {}) };
+    if (editing.protocol === 'ssh') for (const k of DESKTOP_ONLY) delete o[k];
+    if (editing.mine === false) return o;
+    const mac = macOf(editing.options?.mac);
+    if (mac) o.mac = mac; else delete o.mac;
+    if (o.favorite !== true) delete o.favorite;
+    if (!(o.notes ?? '').trim()) delete o.notes; else o.notes = o.notes.trim().slice(0, 1000);
+    const tags = [...new Set((editing.tagText ?? '').split(',').map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
+    if (tags.length) o.tags = tags; else delete o.tags;
+    return o;
+  }
+
+  async function wake(h) {
+    waking = h.id;
+    note = '';
+    error = '';
+    try {
+      const r = await api('POST', `/hosts/${h.id}/wake`);
+      note = `Sent a wake-up to ${h.label}${r.relayed ? ' through a computer on its network' : ''}. It can take a minute to come up.`;
+    } catch (e) {
+      error = e.message;
+    }
+    waking = null;
+  }
+
   async function save(close) {
+    if (editing.options?.mac && !macOf(editing.options.mac)) {
+      error = 'A MAC address is six pairs of letters and numbers, like aa:bb:cc:dd:ee:ff.';
+      return;
+    }
     busy = true;
     error = '';
     try {
-      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: editing.protocol === 'ssh' ? {} : (editing.options ?? {}) };
+      const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions() };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
       else hostId = (await api('POST', '/hosts', body)).id;
@@ -128,10 +171,11 @@
     <h2>Saved Hosts</h2>
     <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. The server makes the connection, so it has to be able to reach each address. Passwords and keys are typed each time and never kept.</p>
   </div>
-  {#if enabled}<button class="button" type="button" onclick={() => { editing = blank(); edit(blank()); }}><Icon name="plus" size={18} />Add Host</button>{/if}
+  {#if enabled}<button class="button" type="button" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>{/if}
 </header>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if note}<p class="saved" role="status">{note}</p>{/if}
 {#if !enabled}
   <p class="notice">The web terminal is off.{user.role === 'admin' ? ' Turn it on in Settings, under Security.' : ' An admin can turn it on.'}</p>
 {:else if hosts && !hosts.length}
@@ -153,11 +197,17 @@
   <ul class="list">
     {#each sec.hosts as h (h.id)}
       <li>
+        {#if h.options?.os}<OsBadge id={h.options.os.id} size={38} />{/if}
         <span class="stack">
-          <b>{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
+          <b>{#if h.options?.favorite}<span class="star" title="Starred" aria-label="Starred">&#9733;</span> {/if}{h.label} <span class="tag">{h.protocol.toUpperCase()}</span>{#if !h.mine}<span class="tag shared">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag shared">Shared</span>{/if}</b>
           <span class="muted small">{h.username ? `${h.username}@` : ''}{h.address}{h.port !== defaults[h.protocol] ? `:${h.port}` : ''}</span>
+          {#if h.options?.tags?.length}<span class="chips">{#each h.options.tags as t (t)}<span class="chip">{t}</span>{/each}</span>{/if}
+          {#if h.options?.notes}<span class="muted small note-line">{h.options.notes}</span>{/if}
         </span>
         <span class="acts">
+          {#if h.mine && h.options?.mac}
+            <button class="button small" type="button" title="Send a wake-up over its network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="power" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
+          {/if}
           <button class="button primary small" type="button" onclick={() => onOpen(h)}>{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
           {#if h.mine}
             <button class="button small" type="button" onclick={() => edit(h)}>Edit</button>
@@ -201,6 +251,15 @@
           <div class="field"><label for="h-user">User (Optional)</label><input id="h-user" bind:value={editing.username} autocapitalize="off" maxlength="64"></div>
         </div>
         {#if editing.mine}
+          <div class="field"><label for="h-mac">MAC Address (For Wake)</label>
+            <input id="h-mac" value={editing.options.mac ?? ''} oninput={(e) => (editing.options = { ...editing.options, mac: e.currentTarget.value })} placeholder="aa:bb:cc:dd:ee:ff" autocapitalize="off" spellcheck="false" maxlength="17">
+            <span class="field-hint">Adds a Wake button when it's asleep. The wake-up goes out through a computer on its network, or the server if it's on it.</span></div>
+          <div class="field"><label for="h-tags">Tags (Optional)</label>
+            <input id="h-tags" bind:value={editing.tagText} placeholder="lab, windows, nas" autocapitalize="off"></div>
+          <div class="field"><label for="h-notes">Notes (Optional)</label>
+            <textarea id="h-notes" rows="3" maxlength="1000" value={editing.options.notes ?? ''} oninput={(e) => (editing.options = { ...editing.options, notes: e.currentTarget.value })} placeholder="Living room PC, BIOS is F2"></textarea>
+            <span class="field-hint">Never a place for passwords.</span></div>
+          <label class="check"><input type="checkbox" checked={editing.options.favorite === true} onchange={(e) => (editing.options = { ...editing.options, favorite: e.currentTarget.checked })}> Star this host (kept at the top of its folder)</label>
           <fieldset class="share">
             <legend>Share With</legend>
             <label class="check"><input type="checkbox" bind:checked={editing.shared}> Everyone on this server</label>
@@ -262,6 +321,13 @@
   .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
   .field select { height: 44px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 400; }
   .tag { margin-left: 8px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600; color: var(--text-3); letter-spacing: 0.3px; }
+  .star { color: var(--asleep, #d9a400); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+  .chip { padding: 1px 8px; border-radius: 999px; background: var(--raised); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+  .note-line { max-width: 60ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved { margin: 0 0 12px; color: var(--online); font-size: 14px; }
+  .field textarea { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 400; resize: vertical; }
+  .list li > .stack { flex: 1; }
   .tag.shared { color: var(--accent); border-color: var(--accent); }
   .share { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
   .share legend { font-size: 13px; font-weight: 600; padding: 0 6px; }

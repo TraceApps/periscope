@@ -60,6 +60,7 @@ const Map<String, List<String>> _filters = <String, List<String>>{
     'device_shared',
     'device_changed',
     'wake_sent',
+    'host_wake_sent',
     'diagnostics_on',
     'diagnostics_off',
     'logs_fetched',

@@ -694,8 +694,26 @@ pub async fn wake(
             format!("{name} hasn't reported a network address to wake from. Connect to it once while it's on."),
         ));
     }
-    // Ask every online agent that shares one of this computer's networks to
-    // send the packet, and send it straight from the server too.
+    let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
+    let (relayed, direct) = pass_wake(&app, &macs, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    {
+        let db = app.db.lock().unwrap();
+        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct }), &ip);
+    }
+    if relayed == 0 && !direct {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            format!("No computer on {name}'s network is online to pass the wake on, and the server isn't on it."),
+        ));
+    }
+    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
+}
+
+/// Sends a wake packet for each of [macs]: through every online agent whose
+/// networks [on_lan] accepts (they send it from inside that network), and
+/// straight from the server too, for a computer on the server's own network.
+/// Returns how many agents were asked and whether the server sent it.
+pub(crate) fn pass_wake(app: &App, macs: &[String], on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
     let online: Vec<(Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
@@ -708,31 +726,21 @@ pub async fn wake(
             .collect()
     };
     let mut relayed = 0;
-    for mac in nets.iter().filter_map(|n| n.mac.as_deref()) {
+    for mac in macs {
         for (agent_nets, tx) in &online {
-            if agent_nets.iter().any(|a| shares_lan(a, &nets)) && tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() {
+            if on_lan(agent_nets) && tx.send(json!({ "type": "wake", "mac": mac }).to_string()).is_ok() {
                 relayed += 1;
             }
         }
     }
-    let direct = nets.iter().filter_map(|n| n.mac.as_deref()).filter(|mac| send_magic(mac)).count();
-    {
-        let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct > 0 }), &ip);
-    }
-    if relayed == 0 && direct == 0 {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            format!("No computer on {name}'s network is online to pass the wake on, and the server isn't on it."),
-        ));
-    }
-    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct > 0 })))
+    let direct = macs.iter().filter(|mac| send_magic(mac)).count() > 0;
+    (relayed, direct)
 }
 
 /// A network a computer is on: its IPv4 (for matching a LAN) and MAC (to
 /// wake it).
-struct Net {
-    v4: Option<std::net::Ipv4Addr>,
+pub(crate) struct Net {
+    pub(crate) v4: Option<std::net::Ipv4Addr>,
     mac: Option<String>,
 }
 
@@ -776,7 +784,7 @@ fn send_magic(mac: &str) -> bool {
 }
 
 /// A MAC address's six bytes.
-fn parse_mac(mac: &str) -> Result<[u8; 6], ()> {
+pub(crate) fn parse_mac(mac: &str) -> Result<[u8; 6], ()> {
     let parts: Vec<&str> = mac.split([':', '-']).collect();
     if parts.len() != 6 {
         return Err(());

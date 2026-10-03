@@ -130,6 +130,14 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     let mut out = Vec::new();
     for (id, owner, mut v) in hosts {
         v["mine"] = json!(owner == user.id);
+        if owner != user.id {
+            // Their notes, tags, star and wake address are theirs.
+            if let Some(o) = v["options"].as_object_mut() {
+                for k in PRIVATE_OPTIONS {
+                    o.remove(k);
+                }
+            }
+        }
         if owner == user.id {
             let people: Vec<i64> = db
                 .prepare("SELECT user_id FROM saved_host_shares WHERE host_id = ?1")?
@@ -154,6 +162,42 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
     }
     drop(db);
     Ok(Json(json!({ "enabled": enabled(&app), "hosts": out, "folders": folders })))
+}
+
+/// The first IPv4 address [host] is (an address, or a name that resolves), if
+/// it can be told.
+async fn ipv4_of(host: &str) -> Option<std::net::Ipv4Addr> {
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return Some(ip);
+    }
+    let found = tokio::time::timeout(std::time::Duration::from_secs(2), tokio::net::lookup_host((host, 0))).await.ok()?.ok()?;
+    found.into_iter().find_map(|a| match a.ip() {
+        std::net::IpAddr::V4(v4) => Some(v4),
+        _ => None,
+    })
+}
+
+/// Wakes a saved host with a Wake-on-LAN packet, if it has a MAC address:
+/// through an online agent on its network (the one the address is on, when it
+/// can be told, else any), and from the server too for a host on the server's
+/// own network.
+pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
+    let options: Value = serde_json::from_str(&row.options).unwrap_or_else(|_| json!({}));
+    let Some(mac) = options["mac"].as_str().filter(|m| !m.is_empty()).map(str::to_owned) else {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one under Edit."));
+    };
+    let lan = ipv4_of(row.address.trim()).await;
+    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), |agent_nets| match lan {
+        Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
+        None => true,
+    });
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_wake_sent", None, json!({ "host": row.label, "relayed": relayed, "direct": direct }), &ip);
+    if relayed == 0 && !direct {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("No computer on {}'s network is online to pass the wake on, and the server isn't on it.", row.label)));
+    }
+    Ok(Json(json!({ "ok": true, "relayed": relayed > 0, "direct": direct })))
 }
 
 /// Forgets who a folder was shared with once no host of this person is in it.
@@ -222,25 +266,52 @@ pub(crate) fn valid_options(v: &Value) -> bool {
         // its user name; the password is typed each time), with sound, with a
         // session folder, and whether it starts view only.
         "gateway" | "gateway_user" => val.as_str().is_some_and(|s| s.chars().count() <= 255 && !s.chars().any(char::is_control)),
-        "sound" | "drive" | "view_only" => val.is_boolean(),
+        "sound" | "drive" | "view_only" | "favorite" => val.is_boolean(),
+        // Wake-on-LAN: the machine's MAC address ("" for none).
+        "mac" => val.as_str().is_some_and(|m| m.is_empty() || crate::devices::parse_mac(m).is_ok()),
+        // The person's own description, and tags (both private to them).
+        "notes" => val.as_str().is_some_and(|n| n.chars().count() <= 1000 && !n.chars().any(|c| c.is_control() && c != '\n' && c != '\t')),
+        "tags" => val.as_array().is_some_and(|t| {
+            t.len() <= 20 && t.iter().all(|x| x.as_str().is_some_and(|x| (1..=40).contains(&x.chars().count()) && !x.chars().any(char::is_control)))
+        }),
+        // What the machine runs, as the app found out: a logo id and a name.
+        "os" => val.as_object().is_some_and(|o| {
+            o.len() == 2
+                && o.get("id").and_then(Value::as_str).is_some_and(|i| (1..=40).contains(&i.len()) && i.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')))
+                && o.get("name").and_then(Value::as_str).is_some_and(|n| n.chars().count() <= 80 && !n.chars().any(char::is_control))
+        }),
         _ => false,
     })
 }
 
-/// The options the app has settings for; the web's own (text size) stay when
-/// the app writes the rest.
-const APP_OPTIONS: [&str; 7] = ["quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing"];
+/// The options the app held before it kept the rest: the display choices.
+const APP_OPTIONS_V1: [&str; 7] = ["quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing"];
 
-/// [old] with the app's keys replaced by [new]'s (those it left out are gone),
-/// and the keys only the web keeps left alone.
-fn merge_app_options(old: &Value, new: &Value) -> Value {
+/// The options the app has settings for (a newer app's: also how it connects
+/// and what it knows of the machine); the web's own (text size) stay when the
+/// app writes the rest.
+const APP_OPTIONS: [&str; 17] = [
+    "quality", "layout", "size", "wallpaper", "animations", "visual_styles", "font_smoothing",
+    "gateway", "gateway_user", "sound", "drive", "view_only", "mac", "favorite", "notes", "tags", "os",
+];
+
+/// Options a person keeps for themselves: not shown to the people a host is
+/// shared with.
+const PRIVATE_OPTIONS: [&str; 4] = ["mac", "favorite", "notes", "tags"];
+
+/// [old] with the app's keys replaced by [new]'s (those it left out are gone,
+/// and those that aren't valid are left out), and the keys only the web keeps
+/// left alone. An app from before it knew the longer list ([newer] false)
+/// only writes the first seven, so what the web set beyond them stays.
+fn merge_app_options(old: &Value, new: &Value, newer: bool) -> Value {
+    let keys: &[&str] = if newer { &APP_OPTIONS } else { &APP_OPTIONS_V1 };
     let mut out = old.as_object().cloned().unwrap_or_default();
-    for k in APP_OPTIONS {
-        out.remove(k);
+    for k in keys {
+        out.remove(*k);
     }
     if let Some(n) = new.as_object() {
         for (k, v) in n {
-            if APP_OPTIONS.contains(&k.as_str()) && !v.is_null() {
+            if keys.contains(&k.as_str()) && !v.is_null() && valid_options(&json!({ k.clone(): v.clone() })) {
                 out.insert(k.clone(), v.clone());
             }
         }
@@ -250,7 +321,20 @@ fn merge_app_options(old: &Value, new: &Value) -> Value {
 
 /// The stored form of options: an object, `{}` for none.
 fn options_of(v: &Value) -> String {
-    if v.is_object() { v.to_string() } else { "{}".to_owned() }
+    let Some(o) = v.as_object() else { return "{}".to_owned() };
+    let mut o = o.clone();
+    // One spelling of an address, as the app keeps it, so the two never differ in form alone.
+    if let Some(mac) = o.get("mac").and_then(Value::as_str).map(str::to_owned) {
+        match crate::devices::parse_mac(&mac) {
+            Ok(b) if !mac.is_empty() => {
+                o.insert("mac".into(), json!(b.iter().map(|x| format!("{x:02x}")).collect::<Vec<_>>().join(":")));
+            }
+            _ => {
+                o.remove("mac");
+            }
+        }
+    }
+    Value::Object(o).to_string()
 }
 
 /// The stored form of a sign-in security choice.
@@ -571,9 +655,12 @@ pub struct Mirrored {
     group: String,
     #[serde(default)]
     auth: String,
-    /// What the app holds of the display options (see [APP_OPTIONS]).
+    /// What the app holds of the options (see [APP_OPTIONS]).
     #[serde(default)]
     options: Value,
+    /// 2 from an app that sends the longer list of options (0 before).
+    #[serde(default)]
+    rev: u32,
 }
 
 fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<Mirrored>> {
@@ -584,7 +671,7 @@ fn mirrored_list(db: &rusqlite::Connection, user: i64) -> rusqlite::Result<Vec<M
     )?;
     db.prepare("SELECT client_id, label, protocol, address, port, username, grp, auth, options FROM saved_hosts WHERE user_id = ?1 ORDER BY id")?
         .query_map(params![user], |r| {
-            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})) })
+            Ok(Mirrored { client_id: r.get(0)?, label: r.get(1)?, protocol: r.get(2)?, address: r.get(3)?, port: r.get(4)?, username: r.get(5)?, group: r.get(6)?, auth: r.get(7)?, options: serde_json::from_str(&r.get::<_, String>(8)?).unwrap_or_else(|_| json!({})), rev: 2 })
         })?
         .collect()
 }
@@ -614,7 +701,8 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
     let db = app.db.lock().unwrap();
     let tx = db.unchecked_transaction()?;
     for h in &m.hosts {
-        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone(), options: h.options.clone() };
+        // Each option is checked on its own below: one the server doesn't keep is left out, not a reason to refuse the host.
+        let check_as = Host { label: h.label.clone(), protocol: h.protocol.clone(), address: h.address.clone(), port: Some(h.port), username: h.username.clone(), group: h.group.clone(), auth: h.auth.clone(), options: json!({}) };
         if h.client_id.is_empty() || h.client_id.len() > 64 || check(&check_as).is_err() {
             continue;
         }
@@ -624,7 +712,7 @@ pub async fn mirror_put(State(app): State<Arc<App>>, user: User, Json(m): Json<M
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_else(|| json!({}));
-        let merged = merge_app_options(&old, &h.options);
+        let merged = merge_app_options(&old, &h.options, h.rev >= 2);
         tx.execute(
             "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, grp, created, auth, options) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8, ?10, ?11)
              ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE SET
@@ -712,13 +800,36 @@ mod tests {
 
 #[cfg(test)]
 mod options_merge_tests {
-    use super::merge_app_options;
+    use super::{merge_app_options, options_of};
     use serde_json::json;
 
     #[test]
     fn the_app_writes_its_keys_and_the_webs_stay() {
         let old = json!({ "quality": "best", "scale": 150, "wallpaper": false });
-        let merged = merge_app_options(&old, &json!({ "quality": "bandwidth", "layout": 1033 }));
+        let merged = merge_app_options(&old, &json!({ "quality": "bandwidth", "layout": 1033 }), true);
         assert_eq!(merged, json!({ "quality": "bandwidth", "layout": 1033, "scale": 150 }));
+    }
+
+    #[test]
+    fn a_newer_app_owns_how_it_connects_and_an_older_one_leaves_it() {
+        let old = json!({ "gateway": "gw.example.com", "sound": false, "scale": 150, "quality": "best" });
+        // Newer: what it leaves out goes, the web's text size stays.
+        let newer = merge_app_options(&old, &json!({ "mac": "AA:BB:CC:DD:EE:FF", "favorite": true, "tags": ["lab"] }), true);
+        assert_eq!(newer, json!({ "scale": 150, "mac": "AA:BB:CC:DD:EE:FF", "favorite": true, "tags": ["lab"] }));
+        // Older: only the display choices are its to write.
+        let older = merge_app_options(&old, &json!({ "layout": 1033, "mac": "aa:bb:cc:dd:ee:ff" }), false);
+        assert_eq!(older, json!({ "gateway": "gw.example.com", "sound": false, "scale": 150, "layout": 1033 }));
+    }
+
+    #[test]
+    fn what_isnt_valid_is_left_out_of_the_merge() {
+        let merged = merge_app_options(&json!({}), &json!({ "mac": "nope", "notes": "x".repeat(1001), "tags": [""], "favorite": "yes", "quality": "best", "os": { "id": "arch", "name": "Arch Linux" } }), true);
+        assert_eq!(merged, json!({ "quality": "best", "os": { "id": "arch", "name": "Arch Linux" } }));
+    }
+
+    #[test]
+    fn a_mac_has_one_spelling() {
+        assert_eq!(options_of(&json!({ "mac": "AA-BB-CC-DD-EE-0F" })), r#"{"mac":"aa:bb:cc:dd:ee:0f"}"#);
+        assert_eq!(options_of(&json!({ "mac": "" })), "{}");
     }
 }

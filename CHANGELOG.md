@@ -4,6 +4,8 @@
 
 ### Added
 
+- **A host looks and works the same in the app and the web console:** its MAC address, star, tags, notes, Remote Desktop Gateway, sound, session folder and view only now sync both ways along with the rest, and the system it runs shows as its logo on the web. The web list sorts starred hosts first and shows tags and notes, and the host form has the same fields (MAC address, tags, notes, star).
+- **Wake a saved host from the web console:** a host with a MAC address has a Wake button, sent through a computer on its network (or from the server if it's on it) and recorded in Activity.
 - **Server backups** (web console: Settings > Backups; admins): a copy of everything the server keeps, made on a schedule (daily, weekly or monthly at a time you choose, keeping the last 1 to 99) or with Back Up Now, each one downloadable and deletable. **Restore** puts the server back to a kept backup or a file you bring (it checks the file, backs the server up first, then restarts), and a brand-new server's first-run page can **Restore From A Backup Instead** with the setup code. Recorded in Activity. `PERISCOPE_BACKUP_SCHEDULE`, `_TIME`, `_RETENTION` and `_PATH` set it from the environment.
 - **Hosts in the web console, asked once, and a way to keep one off** (app): the first time a device is signed in to a server that has the web terminal on, it asks whether to show its SSH, VNC and RDP hosts in the web console (you can change it in Settings > Account > Sync), and a host's settings have **Keep Off the Web Console** for one only that device can reach or one you'd rather the server not list. The web Saved Hosts page now says the server has to be able to reach each address.
 - **A home and a remote address for the server** (app: Settings > Periscope Server > Server Addresses): set the address you use at home and the one you use everywhere else, change either whenever you like, and the app uses Home when the server answers there and Remote when it doesn't, switching by itself as you come and go. A Home or Remote pill says which is in use, in Settings and on the server's heading in the host list. With one address, nothing changes.
@@ -27,6 +29,7 @@
 
 ### Fixed
 
+- **A host option the server doesn't keep no longer makes it refuse the whole host** when the app syncs: it is left out and the rest is kept.
 - **Browser viewer toolbar and menu on a phone:** buttons that weren't due yet (connection quality, monitors, touch, keyboard, chat) drew as empty boxes in the toolbar; the connection bars and the monitors icon now show dimmed until the computer reports in, and the others no longer take room. The More menu is as tall as the screen you can see and scrolls to its last item, with a soft edge and a slim scrollbar showing there is more.
 - **A web desktop remembers the certificate you trust:** "Trust and Connect" is kept for the host, so it isn't asked about every time.
 - **Every password field can be shown:** the web terminal and desktop sign-in (password and key passphrase), the single sign-on client secret, and the app's SSH sign-in prompts and agent password box now have the eye to show what's typed.

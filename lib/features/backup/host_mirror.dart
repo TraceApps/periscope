@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../hosts/data/host_store.dart';
-import '../../core/settings/settings_store.dart' show QualityPreset;
 import '../hosts/model/host.dart';
+import '../hosts/model/host_os.dart';
 import '../session/keyboard_layouts.dart';
 import '../server/periscope_server.dart';
 import 'sync_merge.dart';
@@ -70,9 +70,7 @@ class MirrorHost {
     username: _clip(h.username ?? '', 64),
     group: _clip(h.group ?? '', 60),
     auth: h.protocol == Protocol.rdp ? authToWire(h.authMode) : 'auto',
-    options: h.protocol == Protocol.ssh
-        ? const <String, Object?>{}
-        : optionsOf(h),
+    options: optionsOf(h),
   );
 
   factory MirrorHost.fromJson(Map<String, Object?> j) => MirrorHost(
@@ -99,6 +97,8 @@ class MirrorHost {
     'group': group,
     'auth': auth,
     'options': options,
+    // Sends the longer list of options (see the server's APP_OPTIONS).
+    'rev': 2,
   };
 
   MirrorHost inFolder(String folder) => MirrorHost(
@@ -137,6 +137,16 @@ class MirrorHost {
     options: o,
   );
 
+  /// What the app found the machine runs ({id, name}): carried along so the
+  /// web console can show its logo, but never a reason to call two copies
+  /// different (each device finds it out for itself).
+  Object? get os => options['os'];
+
+  MirrorHost withOs(Object? os) => withOptions(
+    <String, Object?>{...options, 'os': ?os}
+      ..removeWhere((k, v) => k == 'os' && os == null),
+  );
+
   bool sameAs(MirrorHost o) =>
       label == o.label &&
       protocol == o.protocol &&
@@ -145,7 +155,8 @@ class MirrorHost {
       username == o.username &&
       group == o.group &&
       auth == o.auth &&
-      jsonEncode(_sorted(options)) == jsonEncode(_sorted(o.options));
+      jsonEncode(_sorted(_without(options, 'os'))) ==
+          jsonEncode(_sorted(_without(o.options, 'os')));
 }
 
 /// The keys of a host's display options that the app has settings for.
@@ -157,7 +168,23 @@ const _appKeys = <String>{
   'animations',
   'visual_styles',
   'font_smoothing',
+  'gateway',
+  'gateway_user',
+  'sound',
+  'drive',
+  'view_only',
+  'mac',
+  'favorite',
+  'notes',
+  'tags',
+  'os',
 };
+
+Map<String, Object?> _without(Map<String, Object?> m, String key) =>
+    <String, Object?>{
+      for (final e in m.entries)
+        if (e.key != key) e.key: e.value,
+    };
 
 Map<String, Object?> _appOptions(Object? raw) => <String, Object?>{
   if (raw is Map)
@@ -169,23 +196,66 @@ Map<String, Object?> _sorted(Map<String, Object?> m) => <String, Object?>{
   for (final k in (m.keys.toList()..sort())) k: m[k],
 };
 
-/// A host's display choices as the web console keeps them.
+/// Cut to what the server keeps, as for names (see [MirrorHost._clip]), but
+/// notes keep their line breaks and tabs.
+String _clipText(String v, int max) {
+  final clean = v.replaceAll(RegExp(r'[\u0000-\u0008\u000b-\u001f\u007f]'), '');
+  return clean.runes.length <= max
+      ? clean
+      : String.fromCharCodes(clean.runes.take(max));
+}
+
+/// What a host carries to the web console besides where it is: its display
+/// choices, how it connects (gateway, sound, session folder, view only), its
+/// MAC address for Wake-on-LAN, and the star, notes, tags and system the app
+/// keeps. Left out on purpose: passwords, keys, jump hosts, tunnels and wake
+/// relays, which belong to this device.
 Map<String, Object?> optionsOf(Host h) {
   final size = h.resolution;
+  final rdp = h.protocol == Protocol.rdp;
+  final desktop = rdp || h.protocol == Protocol.vnc;
+  final mac = h.macAddress == null ? null : normalizeMac(h.macAddress!);
+  final notes = _clipText(h.notes ?? '', 1000);
+  final tags = <String>[
+    for (final t in h.tags)
+      if (MirrorHost._clip(t.trim(), 40).isNotEmpty)
+        MirrorHost._clip(t.trim(), 40),
+  ].take(20).toList();
+  final gateway = MirrorHost._clip(h.gateway ?? '', 255);
+  final gatewayUser = MirrorHost._clip(h.gatewayUsername ?? '', 255);
+  final os = h.os;
+  final osId = os?.id;
   return <String, Object?>{
-    if (h.quality != null) 'quality': h.quality!.name,
-    if (h.keyboardLayout != null) 'layout': h.keyboardLayout!.lcid,
-    if (size != null && size != Resolution.server)
+    if (desktop && h.quality != null) 'quality': h.quality!.name,
+    if (desktop && h.keyboardLayout != null) 'layout': h.keyboardLayout!.lcid,
+    if (desktop && size != null && size != Resolution.server)
       'size': '${size.width}x${size.height}',
-    if (h.wallpaper != null) 'wallpaper': h.wallpaper,
-    if (h.animations != null) 'animations': h.animations,
-    if (h.visualStyles != null) 'visual_styles': h.visualStyles,
-    if (h.fontSmoothing != null) 'font_smoothing': h.fontSmoothing,
+    if (desktop && h.wallpaper != null) 'wallpaper': h.wallpaper,
+    if (desktop && h.animations != null) 'animations': h.animations,
+    if (desktop && h.visualStyles != null) 'visual_styles': h.visualStyles,
+    if (desktop && h.fontSmoothing != null) 'font_smoothing': h.fontSmoothing,
+    if (rdp && gateway.isNotEmpty) 'gateway': gateway,
+    if (rdp && gatewayUser.isNotEmpty) 'gateway_user': gatewayUser,
+    if (rdp && h.playAudio != null) 'sound': h.playAudio,
+    if (rdp && h.shareFolder != null) 'drive': h.shareFolder,
+    if (desktop && h.viewOnly) 'view_only': true,
+    'mac': ?mac,
+    if (h.favorite) 'favorite': true,
+    if (notes.isNotEmpty) 'notes': notes,
+    if (tags.isNotEmpty) 'tags': tags,
+    if (os != null &&
+        osId != null &&
+        RegExp(r'^[a-z0-9._-]{1,40}$').hasMatch(osId))
+      'os': <String, Object?>{
+        'id': osId,
+        'name': _clipText(os.name.replaceAll('\n', ' '), 80),
+      },
   };
 }
 
-/// [h]'s JSON with the display [o]ptions from the web console put in: what
-/// the options leave out is cleared, the rest set.
+/// [h]'s JSON with the choices from the web console put in: what the options
+/// leave out is cleared, the rest set. A system the web console knows is
+/// taken only when this device hasn't found it out.
 Map<String, Object?> hostJsonWithOptions(Host h, Map<String, Object?> o) {
   final json = Map<String, Object?>.of(h.toJson());
   final layout = RemoteLayout.values
@@ -199,6 +269,40 @@ Map<String, Object?> hostJsonWithOptions(Host h, Map<String, Object?> o) {
   json['animations'] = o['animations'];
   json['visualStyles'] = o['visual_styles'];
   json['fontSmoothing'] = o['font_smoothing'];
+  if (h.protocol == Protocol.rdp) {
+    String? text(Object? v) => v is String && v.isNotEmpty ? v : null;
+    json['gateway'] = text(o['gateway']);
+    json['gatewayUsername'] = text(o['gateway_user']);
+    json['playAudio'] = o['sound'] as bool?;
+    json['shareFolder'] = o['drive'] as bool?;
+  }
+  if (h.protocol == Protocol.rdp || h.protocol == Protocol.vnc) {
+    json['viewOnly'] = o['view_only'] == true;
+  }
+  json['macAddress'] = o['mac'] is String
+      ? normalizeMac(o['mac']! as String)
+      : null;
+  json['favorite'] = o['favorite'] == true;
+  final notes = o['notes'];
+  json['notes'] = notes is String && notes.isNotEmpty ? notes : null;
+  json['tags'] = <String>[
+    if (o['tags'] is List)
+      for (final t in o['tags']! as List)
+        if (t is String && t.isNotEmpty) t,
+  ];
+  if (h.os == null &&
+      HostOs.fromJson(<String, Object?>{
+            ...?(o['os'] as Map?)?.cast<String, Object?>(),
+          }) !=
+          null) {
+    final os = (o['os']! as Map).cast<String, Object?>();
+    json['os'] = HostOs(
+      id: os['id']! as String,
+      name: os['name']! as String,
+      source: OsSource.hint,
+      checked: DateTime.now(),
+    ).toJson();
+  }
   return json;
 }
 
@@ -291,12 +395,18 @@ Future<void> mirrorHosts({
     for (final h in hosts.hosts)
       if (MirrorHost.mirrors(h)) h.id: MirrorHost.of(h),
   };
-  final merged = mergeById<MirrorHost>(
+  final settled = mergeById<MirrorHost>(
     base,
     local,
     remote,
     same: (a, b) => a.sameAs(b),
   ).items;
+  // The system a host runs travels with whichever copy is kept: this device's
+  // finding, else the server's.
+  final merged = <String, MirrorHost>{
+    for (final e in settled.entries)
+      e.key: e.value.withOs(local[e.key]?.os ?? remote[e.key]?.os),
+  };
 
   // This device: what the web console added or changed comes in, and what it
   // removed goes.
@@ -304,7 +414,8 @@ Future<void> mirrorHosts({
     final want = merged[h.id];
     if (want == null) {
       await hosts.remove(h.id);
-    } else if (!want.sameAs(MirrorHost.of(h))) {
+    } else if (!want.sameAs(MirrorHost.of(h)) ||
+        (h.os == null && want.os != null)) {
       await hosts.update(
         Host.fromJson(<String, Object?>{
           ...hostJsonWithOptions(h, want.options),
@@ -324,31 +435,31 @@ Future<void> mirrorHosts({
   final incoming = <Host>[
     for (final e in merged.values)
       if (!have.contains(e.id))
-        Host(
-          id: e.id,
-          label: e.label,
-          address: e.address,
-          protocol: Protocol.fromName(e.protocol),
-          port: e.port,
-          username: e.username.isEmpty ? null : e.username,
-          group: e.group.isEmpty ? null : e.group,
-          authMode: authFromWire(e.auth),
-        ).copyWith(
-          quality: _quality(e.options['quality']),
-          keyboardLayout: _layout(e.options['layout']),
-          resolution: Resolution.tryParse(e.options['size'] as String?),
-          wallpaper: e.options['wallpaper'] as bool?,
-          animations: e.options['animations'] as bool?,
-          visualStyles: e.options['visual_styles'] as bool?,
-          fontSmoothing: e.options['font_smoothing'] as bool?,
-        ),
+        Host.fromJson(<String, Object?>{
+          ...hostJsonWithOptions(
+            Host(
+              id: e.id,
+              label: e.label,
+              address: e.address,
+              protocol: Protocol.fromName(e.protocol),
+              port: e.port,
+              username: e.username.isEmpty ? null : e.username,
+              group: e.group.isEmpty ? null : e.group,
+              authMode: authFromWire(e.auth),
+            ),
+            e.options,
+          ),
+        }),
   ];
   if (incoming.isNotEmpty) await hosts.restore(incoming);
 
   // The server: what this device added or changed goes up, and what it removed.
   final up = <MirrorHost>[
     for (final e in merged.values)
-      if (remote[e.id] == null || !remote[e.id]!.sameAs(e)) e,
+      if (remote[e.id] == null ||
+          !remote[e.id]!.sameAs(e) ||
+          (e.os != null && remote[e.id]!.os == null))
+        e,
   ];
   final gone = <String>[
     for (final id in remote.keys)
@@ -402,9 +513,3 @@ MirrorHost _kept(
   if (noOptions) h = h.withOptions(mine?.options ?? const <String, Object?>{});
   return h;
 }
-
-QualityPreset? _quality(Object? name) =>
-    QualityPreset.values.where((q) => q.name == name).firstOrNull;
-
-RemoteLayout? _layout(Object? lcid) =>
-    RemoteLayout.values.where((l) => l.lcid == lcid).firstOrNull;

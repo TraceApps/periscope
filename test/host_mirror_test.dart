@@ -9,6 +9,7 @@ import 'package:periscope/core/settings/settings_store.dart';
 import 'package:periscope/features/backup/host_mirror.dart';
 import 'package:periscope/features/hosts/data/host_store.dart';
 import 'package:periscope/features/hosts/model/host.dart';
+import 'package:periscope/features/hosts/model/host_os.dart';
 import 'package:periscope/features/session/keyboard_layouts.dart';
 import 'package:periscope/features/server/periscope_server.dart';
 import 'package:periscope/features/vault/vault.dart';
@@ -360,5 +361,130 @@ void main() {
     expect(mine.keyboardLayout, RemoteLayout.german);
     expect(mine.resolution?.width, 1920);
     expect(mine.wallpaper, isNull);
+  });
+
+  test('wake address, star, notes, tags, how it connects and the system '
+      'go both ways', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Desk',
+      address: '10.0.0.5',
+      protocol: Protocol.rdp,
+      macAddress: 'AA-BB-CC-DD-EE-FF',
+    );
+    await app.hosts.update(
+      h.copyWith(
+        favorite: true,
+        notes: 'Living room PC\nBIOS is F2',
+        tags: const ['lab', 'tv'],
+        gateway: 'gw.example.com:443',
+        gatewayUsername: 'jay',
+        playAudio: false,
+        shareFolder: false,
+        viewOnly: true,
+        os: HostOs(
+          id: 'windows',
+          name: 'Windows 11',
+          source: OsSource.ssh,
+          checked: DateTime(2026, 10, 2),
+        ),
+      ),
+    );
+    await app.run();
+    expect(web.hosts[h.id]!['rev'], 2);
+    expect(web.hosts[h.id]!['options'], {
+      'gateway': 'gw.example.com:443',
+      'gateway_user': 'jay',
+      'sound': false,
+      'drive': false,
+      'view_only': true,
+      'mac': 'aa:bb:cc:dd:ee:ff',
+      'favorite': true,
+      'notes': 'Living room PC\nBIOS is F2',
+      'tags': ['lab', 'tv'],
+      'os': {'id': 'windows', 'name': 'Windows 11'},
+    });
+
+    // Changed on the web: the wake address, the star, notes and tags come
+    // in, and the system this device found stays.
+    web.hosts[h.id] = {
+      ...web.hosts[h.id]!,
+      'options': {
+        'mac': '11:22:33:44:55:66',
+        'notes': 'Moved to the office',
+        'tags': ['office'],
+      },
+    };
+    await app.run();
+    final mine = app.hosts.hosts.single;
+    expect(mine.macAddress, '11:22:33:44:55:66');
+    expect(mine.favorite, isFalse);
+    expect(mine.notes, 'Moved to the office');
+    expect(mine.tags, ['office']);
+    expect(mine.gateway, isNull);
+    expect(mine.playAudio, isNull);
+    expect(mine.viewOnly, isFalse);
+    expect(mine.os?.name, 'Windows 11');
+
+    // A host made on the web arrives with its wake address, star and system.
+    web.hosts['made-on-web'] = {
+      'client_id': 'made-on-web',
+      'label': 'Nas',
+      'protocol': 'ssh',
+      'address': '10.0.0.9',
+      'port': 22,
+      'username': 'root',
+      'group': '',
+      'auth': 'auto',
+      'options': {
+        'mac': 'de:ad:be:ef:00:01',
+        'favorite': true,
+        'tags': ['storage'],
+        'os': {'id': 'unraid', 'name': 'Unraid'},
+      },
+    };
+    await app.run();
+    final nas = app.hosts.hosts.firstWhere((x) => x.id == 'made-on-web');
+    expect(nas.macAddress, 'de:ad:be:ef:00:01');
+    expect(nas.favorite, isTrue);
+    expect(nas.tags, ['storage']);
+    expect(nas.os?.id, 'unraid');
+    // Nothing differs now, so nothing is sent again.
+    final before = jsonEncode(web.hosts['made-on-web']);
+    await app.run();
+    expect(jsonEncode(web.hosts['made-on-web']), before);
+  });
+
+  test('an unknown system never makes two copies conflict', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Box',
+      address: '10.0.0.7',
+      protocol: Protocol.ssh,
+    );
+    await app.run();
+    // This device finds the system out after the hosts were matched.
+    await app.hosts.update(
+      h.copyWith(
+        os: HostOs(
+          id: 'arch',
+          name: 'Arch Linux',
+          source: OsSource.ssh,
+          checked: DateTime(2026, 10, 2),
+        ),
+      ),
+    );
+    await app.run();
+    expect(web.hosts[h.id]!['options'], {
+      'os': {'id': 'arch', 'name': 'Arch Linux'},
+    });
   });
 }

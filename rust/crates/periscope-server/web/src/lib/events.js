@@ -117,6 +117,8 @@ export function describe(e) {
       return { icon: 'key', text: `${who} asked for a password reset link by email` };
     case 'wake_sent':
       return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
+    case 'host_wake_sent':
+      return { icon: 'power', text: `${who} sent a wake-up to ${d.host}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
     case 'diagnostics_on':
       return { icon: 'activity', text: `${who} turned on detailed logging on ${pc}, for an hour` };
     case 'diagnostics_off':
