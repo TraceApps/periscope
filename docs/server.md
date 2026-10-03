@@ -285,6 +285,14 @@ sits on a network of its own, so it can't. When nothing could send it, the web s
 exactly why: where the computer is, where the server is, and which of your agent
 computers are online and on which networks.
 
+**Waking a saved host** works as in the app: each saved host shows whether it
+answers the server (a dot: online, asleep when it has a MAC address, offline).
+Wake sends the wake, then keeps checking for a minute and a half and says when it's
+up (with Connect). Opening a host that is asleep, or a session that couldn't reach
+one, offers **Wake and Connect**: it wakes the host, resends every 15 seconds, and
+connects by itself once its SSH, RDP or VNC port answers (up to two minutes, then
+Keep Trying or Connect Anyway).
+
 **Wake Through** (a saved host's Edit form, with a MAC address): pick one of your SSH
 hosts, a router say, and it sends the wake from inside the computer's network,
 exactly as the app does with the same setting (it is mirrored, so it is the same

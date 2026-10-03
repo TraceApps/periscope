@@ -7,7 +7,9 @@
   import Icon from '../lib/Icon.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
-  import PasswordInput from '../lib/PasswordInput.svelte';
+  import StatusDot from '../lib/StatusDot.svelte';
+  import WakeFlow from '../lib/WakeFlow.svelte';
+  import { isUp } from '../lib/wake.js';
   import Empty from '../lib/Empty.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import LoadError from '../lib/LoadError.svelte';
@@ -24,11 +26,12 @@
   let busy = $state(false);
   let people = $state([]);
   let loadError = $state('');
-  let waking = $state(null);
-  // Waking through a router: its sign-in is typed once and kept only in this
-  // tab's memory (never saved), so the next wake in this tab doesn't ask again.
-  let routerLogin = $state(null);
-  const typed = {};
+  // A wake under way (see WakeFlow): { host, mode }.
+  let flow = $state(null);
+  // Whether each host's service answers the server (by id), as the app's
+  // status dots; and the hosts being watched after a wake.
+  let reach = $state({});
+  let watching = $state({});
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
   // The app's protocol glyphs (host_card.dart protocolIcon).
   const protocolIcons = { ssh: 'terminal', sftp: 'folder-copy', rdp: 'desktop', vnc: 'screen-share', agent: 'cast-connected' };
@@ -41,11 +44,20 @@
       folders = r.folders ?? [];
       enabled = r.enabled;
       loadError = '';
+      if (r.enabled) probeAll();
     } catch (e) {
       loadError = e.message;
     }
   }
   $effect(() => { load(); });
+
+  async function probeAll() {
+    try {
+      reach = { ...(await api('GET', '/hosts-reachable')) };
+    } catch {
+      // The dots stay as they were.
+    }
+  }
 
   // Changes made in the app show up here without a reload: when this tab comes
   // back into view, and every minute while it's open and in view (never in a
@@ -147,59 +159,53 @@
     return o;
   }
 
-  // The SSH host a host is woken through (the same setting the app has), if any.
-  const wakeHost = (h) => (h.options?.wake_via ? (hosts ?? []).find((x) => x.client === h.options.wake_via && x.mine) : null);
+  const statusOf = (h) => (reach[h.id] === undefined ? 'unknown' : reach[h.id] ? 'online' : h.options?.mac ? 'asleep' : 'offline');
 
-  async function wake(h) {
-    const via = wakeHost(h);
-    if (h.options?.wake_via && !via) {
-      toast(`The host ${h.label} is woken through isn't there any more. Change Wake Through in Edit.`, { error: true });
-      return;
-    }
-    if (via && !typed[via.client]) {
-      routerLogin = { host: h, via, username: via.username ?? '', method: 'password', password: '', key: '', passphrase: '', ask: null, error: '', busy: false };
-      return;
-    }
-    await sendWake(h, via, via ? typed[via.client] : null);
+  function wake(h) {
+    flow = { host: h, mode: 'wake' };
   }
 
-  // Sends it; true once the host was told (or false with the reason shown).
-  async function sendWake(h, via, creds, trust = null) {
-    waking = h.id;
-    try {
-      const r = await api('POST', `/hosts/${h.id}/wake`, via ? { ...creds, trust } : undefined);
-      if (r.ask === 'hostkey') {
-        waking = null;
-        return { ask: r };
+  // Opening a host that is asleep offers to wake it first, as the app does.
+  async function open(h) {
+    if (h.mine && h.options?.mac && reach[h.id] !== true) {
+      const up = await isUp(h);
+      reach = { ...reach, [h.id]: up };
+      if (!up) {
+        flow = { host: h, mode: 'connect' };
+        return;
       }
-      if (r.ask) {
-        waking = null;
-        delete typed[via?.client];
-        return { error: 'Sign in to wake it.' };
-      }
-      if (via) typed[via.client] = creds;
-      const where = r.via ? ` through ${r.via}${r.on?.length ? ` (${r.on.join(', ')})` : ''}` : r.relayed ? ` through ${r.through?.length ? r.through.join(', ') : 'a computer on its network'}` : '';
-      toast(`Wake sent to ${h.label}${where}. It can take a minute to come up.`);
-      waking = null;
-      return { ok: true };
-    } catch (e) {
-      waking = null;
-      if (via && e.status === 502 && /sign in/i.test(e.message)) delete typed[via.client];
-      if (!routerLogin) toast(e.message, { error: true });
-      return { error: e.message };
+    }
+    onOpen(h);
+  }
+
+  function flowDone(result) {
+    const h = flow.host;
+    flow = null;
+    if (result === 'sent') watch(h);
+    else if (result === 'up' || result === 'anyway') {
+      if (result === 'up') reach = { ...reach, [h.id]: true };
+      onOpen(h);
     }
   }
 
-  async function submitLogin(trust = null) {
-    const l = routerLogin;
-    l.busy = true;
-    l.error = '';
-    const creds = { username: l.username, password: l.method === 'password' ? l.password : '', key: l.method === 'key' ? l.key : '', passphrase: l.method === 'key' ? l.passphrase : '' };
-    const r = await sendWake(l.host, l.via, creds, trust);
-    l.busy = false;
-    if (r.ask) l.ask = r.ask;
-    else if (r.error) l.error = r.error;
-    else routerLogin = null;
+  // After a wake, checks on the host every couple of seconds until it answers
+  // (then says so, with Connect) or a minute and a half goes by (then says it
+  // hasn't, with Wake Again): so it's never a guess whether the wake worked.
+  async function watch(h) {
+    if (watching[h.id]) return;
+    watching = { ...watching, [h.id]: true };
+    const until = Date.now() + 90_000;
+    let up = false;
+    while (Date.now() < until) {
+      await new Promise((ok) => setTimeout(ok, 2000));
+      up = await isUp(h);
+      reach = { ...reach, [h.id]: up };
+      if (up) break;
+    }
+    const { [h.id]: _, ...rest } = watching;
+    watching = rest;
+    if (up) toast(`${h.label} is awake`, { action: { label: 'Connect', run: () => onOpen(h) } });
+    else toast(`${h.label} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: () => wake(h) } });
   }
 
   // Quick Connect opens a machine without keeping it: the server holds it for an hour (out of
@@ -339,6 +345,7 @@
         </span>
         <span class="stack">
           <span class="title">
+            <StatusDot status={statusOf(h)} pulse={!!watching[h.id]} />
             {#if h.options?.favorite && !h.mine}<span class="star" title="Favorite"><Icon name="star" size={15} /><span class="visually-hidden">Favorite</span></span>{/if}
             <b>{h.label}</b>
             {#if !h.mine}<span class="tag-pill accent">Shared by {h.owner}</span>{:else if h.shared || h.shared_with?.length}<span class="tag-pill accent">Shared</span>{/if}
@@ -350,13 +357,13 @@
         <span class="acts">
           {#if h.mine}
             <button class="icon" class:starred={h.options?.favorite === true} type="button" aria-pressed={h.options?.favorite === true}
-              aria-label="Favorite {h.label}" title={h.options?.favorite ? 'Remove From Favorites' : 'Add to Favorites'}
+              aria-label="Favorite {h.label}" title={h.options?.favorite ? 'Remove from Favorites' : 'Add to Favorites'}
               disabled={starring === h.id} onclick={() => toggleFavorite(h)}><Icon name={h.options?.favorite ? 'star' : 'star-outline'} size={18} /></button>
           {/if}
-          {#if h.mine && h.options?.mac}
-            <button class="button small" type="button" title="Wake It Over Its Network" disabled={waking === h.id} onclick={() => wake(h)}><Icon name="bolt" size={16} />{waking === h.id ? 'Waking…' : 'Wake'}</button>
+          {#if h.mine && h.options?.mac && reach[h.id] !== true}
+            <button class="button small" type="button" title="Wake It Over Its Network" disabled={!!watching[h.id] || flow?.host.id === h.id} onclick={() => wake(h)}><Icon name="bolt" size={16} />{watching[h.id] ? 'Waking…' : 'Wake'}</button>
           {/if}
-          <button class="button primary small" type="button" onclick={() => onOpen(h)}><Icon name={protocolIcons[h.protocol] ?? 'terminal'} size={16} />{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
+          <button class="button primary small" type="button" onclick={() => open(h)}><Icon name={protocolIcons[h.protocol] ?? 'terminal'} size={16} />{h.protocol === 'ssh' ? 'Open Terminal' : 'Open Desktop'}</button>
           {#if h.mine}
             <button class="button small" type="button" onclick={() => edit(h)}><Icon name="edit" size={16} />Edit</button>
             <button class="button small danger-text" type="button" onclick={() => (deleting = h)}><Icon name="trash" size={16} />Delete</button>
@@ -441,41 +448,8 @@
   </Modal>
 {/if}
 
-{#if routerLogin}
-  <Modal title={`Wake ${routerLogin.host.label}`} onClose={() => (routerLogin = null)}>
-    {#snippet children(close)}
-      <form class="form" onsubmit={(e) => { e.preventDefault(); submitLogin(); }}>
-        <p class="muted small">{routerLogin.via.label} wakes it from its own network. Sign in to it; this isn't saved.</p>
-        {#if routerLogin.ask}
-          <div class="warn" role="alert">
-            <b>{routerLogin.ask.changed ? "This host's key has changed." : 'A new host key.'}</b>
-            <span>{routerLogin.ask.changed ? 'It could be a reinstall, or someone in the way. Only trust it if you know why.' : 'This is the first time here. Check the fingerprint if you can.'}</span>
-            <code>{routerLogin.ask.fingerprint}</code>
-            <div class="end">
-              <button class="button" type="button" onclick={() => (routerLogin.ask = null)}>Don't Trust</button>
-              <button class="button primary" type="button" disabled={routerLogin.busy} onclick={() => submitLogin(routerLogin.ask.fingerprint)}>Trust and Wake</button>
-            </div>
-          </div>
-        {/if}
-        <div class="field"><label for="w-user">Username</label><input id="w-user" bind:value={routerLogin.username} autocapitalize="off" autocomplete="off" required></div>
-        <div class="seg" role="group" aria-label="Sign in with">
-          <button type="button" class:on={routerLogin.method === 'password'} aria-pressed={routerLogin.method === 'password'} onclick={() => (routerLogin.method = 'password')}>Password</button>
-          <button type="button" class:on={routerLogin.method === 'key'} aria-pressed={routerLogin.method === 'key'} onclick={() => (routerLogin.method = 'key')}>Private Key</button>
-        </div>
-        {#if routerLogin.method === 'password'}
-          <div class="field"><label for="w-pass">Password</label><PasswordInput id="w-pass" bind:value={routerLogin.password} autocomplete="off" /></div>
-        {:else}
-          <div class="field"><label for="w-key">Private Key</label><textarea id="w-key" rows="6" bind:value={routerLogin.key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
-          <div class="field"><label for="w-phrase">Passphrase (If It Has One)</label><PasswordInput id="w-phrase" bind:value={routerLogin.passphrase} autocomplete="off" /></div>
-        {/if}
-        {#if routerLogin.error}<p class="error" role="alert">{routerLogin.error}</p>{/if}
-        <div class="end">
-          <button class="button text" type="button" onclick={close}>Cancel</button>
-          <button class="button primary" disabled={routerLogin.busy}>{routerLogin.busy ? 'Waking…' : 'Wake'}</button>
-        </div>
-      </form>
-    {/snippet}
-  </Modal>
+{#if flow}
+  <WakeFlow host={flow.host} {hosts} mode={flow.mode} onDone={flowDone} />
 {/if}
 
 {#if deleting}
@@ -546,11 +520,6 @@
   .check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; }
   .two { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
   .end { display: flex; justify-content: flex-end; gap: 8px; }
-  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; align-self: flex-start; }
-  .seg button { padding: 8px 14px; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
-  .seg button.on { background: var(--accent-soft, var(--high)); color: var(--accent); font-weight: 600; }
-  .warn { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid var(--asleep, #c80); border-radius: var(--radius); }
-  .warn code { font-size: 12.5px; overflow-wrap: anywhere; }
   .field-hint { font-size: 12.5px; font-weight: 400; color: var(--text-3); }
   .small { font-size: 13px; }
   .button.small { height: 34px; padding: 0 14px; font-size: 14px; white-space: nowrap; }

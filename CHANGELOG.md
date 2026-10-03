@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Waking on the web works as in the app:** saved hosts show whether they answer (online, asleep, offline), Wake keeps checking until the host is up and then offers Connect, and opening a sleeping host (or a session that couldn't reach one) offers Wake and Connect: the same beacon, wake count and clock as the app, resending every 15 seconds for up to two minutes, then connecting by itself when it answers.
 - **Hosts shared with you, in the app too** (with web console hosts sync on): a Shared with You section lists hosts other people on the server shared with you, read only, with Save a Copy. Your own hosts get Share (Everyone on this server, or chosen people), the same as the web console, and the server switch for the web terminal is in the app's Server Settings.
 - **Files, Power and several sessions in the web terminal:** a Files button browses the host over SFTP (open, download, upload, make folders, rename, delete), a Power button sleeps, restarts or shuts it down over the same connection (asking for the `sudo` password if needed), and the **+** opens more sessions as tabs, to the same host without signing in again or to another host. File actions and power changes are in Activity.
 - **The look follows you between the app and the web console:** theme, accent, pure black, less motion and the terminal's color scheme, the newest choice winning (with Sync App Settings and the web console's hosts on). Text size and spacing stay per device.

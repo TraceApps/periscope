@@ -9,9 +9,12 @@
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
   import DisplayOptions from '../lib/DisplayOptions.svelte';
+  import WakeFlow from '../lib/WakeFlow.svelte';
 
   let { id, onBack } = $props();
   let host = $state(null);
+  // Waking the host after it didn't answer, as the app's Wake and Connect.
+  let waking = $state(false);
   let stage = $state('form');
   let username = $state('');
   let password = $state('');
@@ -586,11 +589,11 @@
     {/if}
     <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in, and stays in this tab only to sign in again if the connection drops.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div><button class="button primary">Connect</button></div>
+    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
   </form>
 {:else if stage === 'ended'}
   <p>The session ended.{error ? ` ${error}` : ''}</p>
-  <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Reconnect</button></div>
+  <div class="row"><button class="button primary" type="button" onclick={() => { close(); error = ''; stage = 'form'; }}>Reconnect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => { close(); stage = 'form'; waking = true; }}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
 {/if}
 
 <div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation">
@@ -713,6 +716,10 @@
       <div class="row"><button class="button primary" type="button" onclick={close}>Close</button></div>
     {/snippet}
   </Modal>
+{/if}
+
+{#if waking}
+  <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
 {/if}
 
 <style>

@@ -13,6 +13,10 @@
         onmouseenter={() => hold(true)} onmouseleave={() => hold(false)} onfocusin={() => hold(true)} onfocusout={() => hold(false)}>
         {#if toasts.current.error}<span class="mark"><Icon name="warning" size={18} /></span>{/if}
         <span class="message">{toasts.current.message}</span>
+        {#if toasts.current.action}
+          {@const action = toasts.current.action}
+          <button type="button" class="act" onclick={() => { dismiss(); action.run(); }}>{action.label}</button>
+        {/if}
         <button type="button" class="close" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="close" size={16} /></button>
       </div>
     {/key}
@@ -27,6 +31,9 @@
   .toast.error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong)); }
   .mark { display: inline-flex; color: var(--danger); }
   .message { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+  .act { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--accent);
+    font: inherit; font-weight: 600; cursor: pointer; }
+  .act:hover { background: var(--raised); }
   .close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 0;
     border-radius: var(--radius-sm); background: transparent; color: var(--text-2); cursor: pointer; }
   .close:hover { background: var(--raised); color: var(--text); }

@@ -136,6 +136,8 @@
   {:else if name === 'mic-off'}
     <path d="M15 10V6a3 3 0 0 0-5.6-1.5M9 9v2a3 3 0 0 0 5 2.2" /><path d="M5.5 11a6.5 6.5 0 0 0 10.9 4.8M18.5 11a6.5 6.5 0 0 1-.5 2.5M12 17.5V21M9 21h6" />
     <path d="M3 3l18 18" />
+  {:else if name === 'timer-off'}
+    <path d="M10 2.5h4M12 8v3M7.2 7.4A8 8 0 0 0 18.6 18.6M9.4 5.4A8 8 0 0 1 20 14M3 3l18 18" />
   {:else if name === 'clipboard'}
     <rect x="5" y="4.5" width="14" height="16.5" rx="2" /><path d="M9 4.5V3.5h6v1M8.5 11h7M8.5 15h5" />
   {/if}

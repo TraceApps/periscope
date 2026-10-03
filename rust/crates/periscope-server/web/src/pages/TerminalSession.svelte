@@ -14,6 +14,7 @@
   import Modal from '../lib/Modal.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import Spinner from '../lib/Spinner.svelte';
+  import WakeFlow from '../lib/WakeFlow.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import { THEMES, DEFAULT_THEME } from '../lib/terminal-themes.js';
   import { chose, syncPrefs } from '../lib/appearance.svelte.js';
@@ -34,6 +35,8 @@
   let key = $state('');
   let passphrase = $state('');
   let error = $state('');
+  // Waking the host after it didn't answer, as the app's Wake and Connect.
+  let waking = $state(false);
   let ask = $state(null);
   let screen;
   let socket = null;
@@ -310,7 +313,7 @@
     {/if}
     <span class="muted small">Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div><button class="button primary">Connect</button></div>
+    <div class="row"><button class="button primary">Connect</button>{#if error && host?.mine && host.options?.mac}<button class="button" type="button" onclick={() => (waking = true)}><Icon name="bolt" size={16} />Wake and Connect</button>{/if}</div>
   </form>
 {:else if stage === 'connecting'}
   <Spinner label="Connecting…" />
@@ -386,6 +389,10 @@
       {/if}
     {/snippet}
   </Modal>
+{/if}
+
+{#if waking}
+  <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
 {/if}
 
 <style>
