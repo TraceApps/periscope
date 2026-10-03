@@ -6151,6 +6151,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonContinue => 'Continue';
 
   @override
+  String get adminWebTerminal => 'Web Terminal and Remote Desktops';
+
+  @override
+  String get adminWebTerminalBody =>
+      'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console. The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.';
+
+  @override
+  String get adminWebTerminalLocked =>
+      'Set by PERISCOPE_WEB_TERMINAL on the server.';
+
+  @override
   String get adminPictures => 'Computer Pictures';
 
   @override

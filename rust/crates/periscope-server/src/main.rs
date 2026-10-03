@@ -189,6 +189,8 @@ async fn main() -> Result<()> {
         .route("/hosts", get(gateway::list).post(gateway::add))
         .route("/hosts/{id}", get(gateway::one).put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/wake", post(gateway::wake))
+        .route("/hosts/{id}/reachable", get(gateway::reachable))
+        .route("/hosts-reachable", get(gateway::reachable_all))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
         .route("/terminal/{token}/files", get(terminal_tools::list))
         .route("/terminal/{token}/files/download", get(terminal_tools::download))

@@ -678,7 +678,10 @@ pub async fn wake(
     user: User,
     ip: ClientIp,
     Path(id): Path<i64>,
+    again: Option<Json<Value>>,
 ) -> ApiResult<Json<Value>> {
+    // A resend while the page waits for it: not written to Activity again.
+    let again = again.is_some_and(|a| a.0["again"] == true);
     let (name, machine): (String, String) = {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
@@ -697,7 +700,7 @@ pub async fn wake(
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
     let server_on_lan = server_ip().is_some_and(|me| nets.iter().filter_map(|n| n.v4).any(|b| me.octets()[..3] == b.octets()[..3]));
     let report = pass_wake(&app, &macs, None, server_on_lan, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
-    {
+    if !again {
         let db = app.db.lock().unwrap();
         activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()) }), &ip);
     }
@@ -1141,7 +1144,7 @@ pub async fn bulk(
             continue;
         };
         let outcome: ApiResult<String> = match b.action.as_str() {
-            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id)).await.map(|j| {
+            "wake" => wake(State(app.clone()), user.clone(), ip.clone(), Path(id), None).await.map(|j| {
                 if j.0["relayed"].as_bool().unwrap_or(false) {
                     "Wake sent over its network.".to_owned()
                 } else {

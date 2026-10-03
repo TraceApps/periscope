@@ -10228,6 +10228,24 @@ abstract class AppLocalizations {
   /// **'Continue'**
   String get commonContinue;
 
+  /// No description provided for @adminWebTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Web Terminal and Remote Desktops'**
+  String get adminWebTerminal;
+
+  /// No description provided for @adminWebTerminalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets people open an SSH terminal, or a VNC or RDP desktop, to their saved hosts from the web console. The server makes the connection, so it can reach anything the server can: turn it on only if everyone who signs in may do that.'**
+  String get adminWebTerminalBody;
+
+  /// No description provided for @adminWebTerminalLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Set by PERISCOPE_WEB_TERMINAL on the server.'**
+  String get adminWebTerminalLocked;
+
   /// No description provided for @adminPictures.
   ///
   /// In en, this message translates to:

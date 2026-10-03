@@ -361,6 +361,7 @@ class _Fake {
         return ok({
           'name': null,
           'password_policy': 'standard',
+          'web_terminal': false,
           'version': '0.1.0',
           'address': 'http://srv',
           'public_url': null,
@@ -873,6 +874,16 @@ void main() {
       'PUT',
       '/api/settings',
       '{"password_policy":"strong"}',
+    ));
+    // The web terminal is switched on here as on the web console.
+    final terminal = find.text('Web Terminal and Remote Desktops');
+    await tester.scrollUntilVisible(terminal, 200);
+    await tester.tap(terminal);
+    await settle(tester);
+    expect(fake.changes.last, (
+      'PUT',
+      '/api/settings',
+      '{"web_terminal":true}',
     ));
   });
 

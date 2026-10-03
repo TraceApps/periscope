@@ -207,6 +207,10 @@ pub struct WakeLogin {
     passphrase: String,
     #[serde(default)]
     trust: Option<String>,
+    /// A resend while the page waits for the host to come up: sent the same
+    /// way, but not written to Activity again.
+    #[serde(default)]
+    again: bool,
 }
 
 /// Wakes a saved host with Wake-on-LAN, if it has a MAC address.
@@ -231,6 +235,7 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
     if let Some(via) = options["wake_via"].as_str().filter(|v| !v.is_empty()) {
         return wake_through(&app, &user, &ip, &row.label, &mac, lan, via, login.map(|l| l.0).unwrap_or_default()).await;
     }
+    let again = login.is_some_and(|l| l.again);
     // Through this person's own computers only (never another person's), on the
     // host's network when it's known, else any of theirs.
     let server_on_lan = matches!((crate::devices::server_ip(), lan), (Some(me), Some(host)) if me.octets()[..3] == host.octets()[..3]);
@@ -238,18 +243,54 @@ pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
-    activity::record(
-        &app.db.lock().unwrap(),
-        Actor::User(&user),
-        "host_wake_sent",
-        None,
-        json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) }),
-        &ip,
-    );
+    if !again {
+        activity::record(
+            &app.db.lock().unwrap(),
+            Actor::User(&user),
+            "host_wake_sent",
+            None,
+            json!({ "host": row.label, "asked": report.asked, "skipped": report.skipped, "direct": report.direct, "server": report.server.map(|s| s.to_string()), "target": lan.map(|t| t.to_string()) }),
+            &ip,
+        );
+    }
     if !report.sent() {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("Couldn't wake {}. {}", row.label, report.why_not(lan))));
     }
     Ok(Json(json!({ "ok": true, "relayed": !report.asked.is_empty(), "direct": report.direct, "through": report.asked })))
+}
+
+/// Whether the service a saved host is opened with answers (its port takes a
+/// TCP connection from the server, which is where the session will come from).
+/// Waiting for the port rather than a ping, as the app does: a machine answers
+/// ping seconds into waking, long before its desktop or SSH is ready.
+async fn answers(address: &str, port: i64, wait: Duration) -> bool {
+    let Ok(port) = u16::try_from(port) else { return false };
+    matches!(tokio::time::timeout(wait, tokio::net::TcpStream::connect((address.trim(), port))).await, Ok(Ok(_)))
+}
+
+/// Whether one host answers, for the page waiting for it to wake.
+pub async fn reachable(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
+    Ok(Json(json!({ "up": answers(&row.address, row.port, Duration::from_secs(2)).await })))
+}
+
+/// Which of the hosts this person may open answer right now, all at once, for
+/// the dots on the list (by id: true or false).
+pub async fn reachable_all(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let hosts: Vec<(i64, String, i64)> = {
+        let db = app.db.lock().unwrap();
+        visible_hosts(&db, &user, None)?
+            .into_iter()
+            .filter_map(|h| Some((h["id"].as_i64()?, h["address"].as_str()?.to_owned(), h["port"].as_i64()?)))
+            .take(200)
+            .collect()
+    };
+    let checks = hosts.into_iter().map(|(id, address, port)| async move { (id, answers(&address, port, Duration::from_millis(1500)).await) });
+    let found = futures_util::future::join_all(checks).await;
+    let out: serde_json::Map<String, Value> = found.into_iter().map(|(id, up)| (id.to_string(), json!(up))).collect();
+    Ok(Json(Value::Object(out)))
 }
 
 /// Sends the wake from the SSH host [via] (its id as the app keeps it), the way
@@ -272,6 +313,7 @@ async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, m
     let Some((relay_id, relay_label, relay_address, relay_port, relay_user, known)) = relay else {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("The host {label} is woken through isn't there any more, or isn't an SSH host. Change Wake Through in Edit.")));
     };
+    let again = login.again;
     if login.key.trim().is_empty() && login.password.is_empty() {
         return Ok(Json(json!({ "ask": "login", "via": relay_label, "username": relay_user })));
     }
@@ -298,14 +340,17 @@ async fn wake_through(app: &Arc<App>, user: &User, ip: &ClientIp, label: &str, m
     let result = crate::wake_router::send(&session, mac, target).await;
     let _ = session.disconnect(Disconnect::ByApplication, "", "en").await;
     let sent = result.as_ref().map(|r| json!({ "on": r.on, "interfaces": r.seen })).unwrap_or_else(|e| json!({ "error": e.to_string() }));
-    activity::record(
-        &app.db.lock().unwrap(),
-        Actor::User(user),
-        "host_wake_sent",
-        None,
-        json!({ "host": label, "via": relay_label, "target": target.map(|t| t.to_string()), "result": sent }),
-        ip,
-    );
+    // A resend that worked isn't written again; one that failed is.
+    if !again || result.is_err() {
+        activity::record(
+            &app.db.lock().unwrap(),
+            Actor::User(user),
+            "host_wake_sent",
+            None,
+            json!({ "host": label, "via": relay_label, "target": target.map(|t| t.to_string()), "result": sent }),
+            ip,
+        );
+    }
     match result {
         Ok(r) => Ok(Json(json!({ "ok": true, "via": relay_label, "on": r.on }))),
         Err(e) => Err(ApiError::new(StatusCode::BAD_GATEWAY, e.message(&relay_label))),

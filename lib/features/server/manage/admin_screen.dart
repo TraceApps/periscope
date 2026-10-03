@@ -244,6 +244,17 @@ class _ServerAdminScreenState extends State<ServerAdminScreen>
             ),
           ),
           SettingsSwitch(
+            icon: Icons.terminal_rounded,
+            title: l.adminWebTerminal,
+            subtitle: s['web_terminal_locked'] == true
+                ? '${l.adminWebTerminalBody} ${l.adminWebTerminalLocked}'
+                : l.adminWebTerminalBody,
+            value: s['web_terminal'] == true,
+            onChanged: s['web_terminal_locked'] == true
+                ? null
+                : (v) => unawaited(_put({'web_terminal': v})),
+          ),
+          SettingsSwitch(
             icon: Icons.photo_outlined,
             title: l.adminPictures,
             subtitle: l.adminPicturesBody,
