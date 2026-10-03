@@ -672,7 +672,15 @@
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
   .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: 12px;
     background: #151b24; border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
-    padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+    scrollbar-width: thin; scrollbar-color: #2d3745 transparent;
+    /* A soft edge shows when there is more above or below to scroll to. */
+    background:
+      linear-gradient(#151b24 30%, rgba(21, 27, 36, 0)) top / 100% 28px no-repeat local,
+      linear-gradient(rgba(21, 27, 36, 0), #151b24 70%) bottom / 100% 28px no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)) top / 100% 12px no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)) bottom / 100% 12px no-repeat scroll,
+      #151b24; }
   .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: #e8edf3;
     font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .item:hover:not(:disabled) { background: #1c2430; }
