@@ -11318,6 +11318,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tags'**
   String get mhFieldTags;
+
+  /// No description provided for @manageBackups.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups'**
+  String get manageBackups;
+
+  /// No description provided for @manageBackupsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of everything the server keeps, on a schedule or now'**
+  String get manageBackupsBody;
+
+  /// No description provided for @bkIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of everything this server keeps: people, computers, hosts, settings and Activity, and each person\'s encrypted synced connections. A backup holds password hashes and sign-in secrets, so treat the files like the server itself.'**
+  String get bkIntro;
+
+  /// No description provided for @bkLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule is set by the server\'s environment (PERISCOPE_BACKUP_...), so it can\'t be changed here.'**
+  String get bkLocked;
+
+  /// No description provided for @bkSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get bkSchedule;
+
+  /// No description provided for @bkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get bkOff;
+
+  /// No description provided for @bkDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get bkDaily;
+
+  /// No description provided for @bkWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get bkWeekly;
+
+  /// No description provided for @bkMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get bkMonthly;
+
+  /// No description provided for @bkTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time (UTC)'**
+  String get bkTime;
+
+  /// No description provided for @bkTimeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{utc} UTC ({local} here)'**
+  String bkTimeValue(String utc, String local);
+
+  /// No description provided for @bkKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep The Last'**
+  String get bkKeep;
+
+  /// No description provided for @bkKeepValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} backups'**
+  String bkKeepValue(String n);
+
+  /// No description provided for @bkKeepAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep how many backups? (1 to 99)'**
+  String get bkKeepAsk;
+
+  /// No description provided for @bkNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next backup: {when}'**
+  String bkNext(String when);
+
+  /// No description provided for @bkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last backup failed: {why}'**
+  String bkFailed(String why);
+
+  /// No description provided for @bkKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept Backups'**
+  String get bkKept;
+
+  /// No description provided for @bkNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups yet. Back up now, or turn on a schedule.'**
+  String get bkNone;
+
+  /// No description provided for @bkNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back Up Now'**
+  String get bkNow;
+
+  /// No description provided for @bkNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes a copy right away'**
+  String get bkNowBody;
+
+  /// No description provided for @bkNowDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backed up.'**
+  String get bkNowDone;
+
+  /// No description provided for @bkFromFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore From File'**
+  String get bkFromFile;
+
+  /// No description provided for @bkFromFileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup you downloaded earlier'**
+  String get bkFromFileBody;
+
+  /// No description provided for @bkRowInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{ago} · {size}'**
+  String bkRowInfo(String ago, String size);
+
+  /// No description provided for @bkDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get bkDownload;
+
+  /// No description provided for @bkRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get bkRestore;
+
+  /// No description provided for @bkDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bkDelete;
+
+  /// No description provided for @bkSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {name}'**
+  String bkSaved(String name);
+
+  /// No description provided for @bkFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Periscope Server backup'**
+  String get bkFileType;
+
+  /// No description provided for @bkRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore This Backup?'**
+  String get bkRestoreTitle;
+
+  /// No description provided for @bkRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything on the server goes back to how it was on {when}: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.'**
+  String bkRestoreBody(String when);
+
+  /// No description provided for @bkRestoreFileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore From This File?'**
+  String get bkRestoreFileTitle;
+
+  /// No description provided for @bkRestoreFileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything on the server is replaced with what\'s in {name} ({size}). Anything changed since it was made is lost, and everyone is signed out. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.'**
+  String bkRestoreFileBody(String name, String size);
+
+  /// No description provided for @bkDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete This Backup?'**
+  String get bkDeleteTitle;
+
+  /// No description provided for @bkDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup from {when} is removed from the server for good.'**
+  String bkDeleteBody(String when);
+
+  /// No description provided for @bkRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring. The server is backing itself up first, then restarting.'**
+  String get bkRestoring;
+
+  /// No description provided for @bkRestarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Restarting the server. This takes a few seconds.'**
+  String get bkRestarting;
+
+  /// No description provided for @bkRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is back with the restored data. Sign in again to carry on.'**
+  String get bkRestored;
+
+  /// No description provided for @bkNotBack.
+  ///
+  /// In en, this message translates to:
+  /// **'The server hasn\'t come back. Start it again if it doesn\'t restart by itself.'**
+  String get bkNotBack;
+
+  /// No description provided for @syncGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate A Strong One'**
+  String get syncGenerate;
+
+  /// No description provided for @syncGeneratedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Write this down or keep it in a password manager. Nobody, including the server\'s admins, can reset it, and without it the synced connections can\'t be opened.'**
+  String get syncGeneratedNote;
+
+  /// No description provided for @syncKeyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Passphrase'**
+  String get syncKeyLink;
+
+  /// No description provided for @syncKeyLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'See it to keep it safe, or to type it on another device'**
+  String get syncKeyLinkBody;
+
+  /// No description provided for @syncKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Sync Passphrase'**
+  String get syncKeyTitle;
+
+  /// No description provided for @syncKeyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This opens your synced connections on any device. Keep a copy somewhere safe: nobody, including the server\'s admins, can reset it.'**
+  String get syncKeyBody;
+
+  /// No description provided for @syncKeyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This device doesn\'t have it saved. Turn on syncing or back up to set one.'**
+  String get syncKeyNone;
+
+  /// No description provided for @syncKeySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save To File'**
+  String get syncKeySave;
+
+  /// No description provided for @syncKeyCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get syncKeyCopy;
+
+  /// No description provided for @syncKeyCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get syncKeyCopied;
+
+  /// No description provided for @syncKeyFileType.
+  ///
+  /// In en, this message translates to:
+  /// **'Text file'**
+  String get syncKeyFileType;
 }
 
 class _AppLocalizationsDelegate

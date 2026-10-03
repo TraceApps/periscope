@@ -308,6 +308,31 @@ class _Fake {
         });
       case ('POST', '/api/deploy/update'):
         return ok({'sent': 1});
+      case ('GET', '/api/backups'):
+        return ok({
+          'schedule': 'daily',
+          'time': '03:00',
+          'retention': 7,
+          'locked': false,
+          'folder': '/data/backups',
+          'next': 1790100000,
+          'last_error': null,
+          'running': false,
+          'backups': [
+            {
+              'name': 'periscope-20261002-030000.db.gz',
+              'at': 1790000000,
+              'size': 4096,
+            },
+          ],
+        });
+      case ('PUT', '/api/backups/schedule'):
+      case ('POST', '/api/backups'):
+        return ok({'ok': true});
+      case ('POST', '/api/backups/periscope-20261002-030000.db.gz/restore'):
+        return ok({'ok': true, 'restarting': true});
+      case ('GET', '/api/setup'):
+        return ok({'needed': false});
       case ('GET', '/api/activity'):
         return ok({
           'events': [
@@ -783,6 +808,42 @@ void main() {
     await tester.tap(find.text('Update All That Are Behind'));
     await settle(tester);
     expect(fake.changes.last, ('POST', '/api/deploy/update', '{}'));
+  });
+
+  testWidgets('backups: schedule, kept list, back up now and restore', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Backups'));
+    await settle(tester);
+    expect(find.text('Kept Backups'), findsOneWidget);
+    expect(find.textContaining('4.0 KB'), findsOneWidget);
+    expect(find.textContaining('03:00 UTC'), findsOneWidget);
+
+    await tester.tap(find.text('Weekly'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'PUT',
+      '/api/backups/schedule',
+      '{"schedule":"weekly"}',
+    ));
+
+    await tester.tap(find.text('Back Up Now'));
+    await settle(tester);
+    expect(fake.changes.last, ('POST', '/api/backups', '{}'));
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await settle(tester);
+    await tester.tap(find.text('Restore').last);
+    await settle(tester);
+    expect(find.text('Restore This Backup?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/backups/periscope-20261002-030000.db.gz/restore',
+      '{}',
+    ));
   });
 
   testWidgets('activity words entries as the web console does', (tester) async {

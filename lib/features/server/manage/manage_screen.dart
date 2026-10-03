@@ -11,6 +11,7 @@ import '../periscope_server.dart';
 import 'account_screen.dart';
 import 'activity_screen.dart';
 import 'admin_screen.dart';
+import 'backups_screen.dart';
 import 'computers_screen.dart';
 import 'deploy_screen.dart';
 import 'people_screen.dart';
@@ -94,6 +95,13 @@ class ManageServerScreen extends StatelessWidget {
                       subtitle: l.manageActivityBody,
                       onTap: () =>
                           unawaited(_go(context, const ActivityScreen())),
+                    ),
+                    SettingsLink(
+                      icon: Icons.backup_outlined,
+                      title: l.manageBackups,
+                      subtitle: l.manageBackupsBody,
+                      onTap: () =>
+                          unawaited(_go(context, const BackupsScreen())),
                     ),
                     SettingsLink(
                       icon: Icons.settings_outlined,

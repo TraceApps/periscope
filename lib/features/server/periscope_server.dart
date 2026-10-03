@@ -772,6 +772,42 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Sends [bytes] as the whole body (a backup to restore): [method] [path]
+  /// under /api. Returns the decoded JSON answer, as [api] does.
+  Future<Object?> apiFile(
+    String method,
+    String path,
+    Uint8List bytes, {
+    Map<String, String>? headers,
+  }) async {
+    final base = url;
+    if (base == null) throw ServerException(tr.serverSignedOut);
+    final r = await _send(() async {
+      final request = http.Request(method, Uri.parse('$base/api$path'))
+        ..headers.addAll(<String, String>{
+          ..._auth,
+          'Content-Type': 'application/octet-stream',
+          ...?headers,
+        })
+        ..bodyBytes = bytes;
+      return http.Response.fromStream(await _client.send(request));
+    });
+    if (r.statusCode == 401 && !_asksTwoStep(r)) {
+      _signedOut = true;
+      _error = tr.serverSignedOutAt(base);
+      notifyListeners();
+    }
+    if (r.statusCode < 200 || r.statusCode > 299) {
+      throw ServerException(_why(r));
+    }
+    if (r.body.isEmpty) return null;
+    try {
+      return jsonDecode(r.body);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// A file the server answers with (a computer's log), as its bytes.
   Future<List<int>> apiBytes(String path) async {
     final base = url;

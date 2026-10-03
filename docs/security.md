@@ -35,6 +35,16 @@ Apps shows no picture of it.
 A forgotten PIN can't be recovered. The only way back in is **Erase
 Everything**, which removes all of Periscope's data from the device.
 
+## Sync passphrase
+
+The passphrase that locks your synced connections can be made for you:
+**Generate A Strong One** in the sync passphrase box makes a 25-character key
+(about 125 bits, no look-alike characters) to write down or keep in a password
+manager. **Settings > Account > Sync > Sync Passphrase** shows the one this device
+holds, to copy, save to a file, or type on another device. Nobody, the server's
+admins included, can reset it: without it the synced connections can't be opened
+(the hosts you still have on a device are untouched).
+
 ## Backup and restore
 
 **Settings > Backup and Restore > Back Up Periscope** saves your hosts, and

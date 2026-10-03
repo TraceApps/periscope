@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Server backups in the app** (Manage Server > Backups; admins): the same as the web console's, with the schedule, the kept list (download, restore, delete), Back Up Now, and Restore From File.
+- **Generate A Strong Sync Passphrase, and see it again** (app: Settings > Account > Sync): a made-for-you 25-character passphrase with a note to keep it safe, and a Sync Passphrase screen to copy it, save it to a file, or read it out for another device.
 - **Hosts sync field by field, and say what won** (app: Settings > Account > Sync > What Sync Changed): a name changed on one side and notes on the other both stay. Only the same field changed in both places is a clash, settled by the newer edit (the web console's when the times can't tell), with both values kept, the reason shown, and a button to take the other one back. The history also lists what came in, what went out, and hosts added or deleted. The web host list shows when a host was last edited and refreshes by itself.
 - **A host looks and works the same in the app and the web console:** its MAC address, star, tags, notes, Remote Desktop Gateway, sound, session folder and view only now sync both ways along with the rest, and the system it runs shows as its logo on the web. The web list sorts starred hosts first and shows tags and notes, and the host form has the same fields (MAC address, tags, notes, star).
 - **Wake a saved host from the web console:** a host with a MAC address has a Wake button, sent through a computer on its network (or from the server if it's on it) and recorded in Activity.

@@ -6819,4 +6819,182 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mhFieldTags => 'Tags';
+
+  @override
+  String get manageBackups => 'Backups';
+
+  @override
+  String get manageBackupsBody =>
+      'A copy of everything the server keeps, on a schedule or now';
+
+  @override
+  String get bkIntro =>
+      'A copy of everything this server keeps: people, computers, hosts, settings and Activity, and each person\'s encrypted synced connections. A backup holds password hashes and sign-in secrets, so treat the files like the server itself.';
+
+  @override
+  String get bkLocked =>
+      'The schedule is set by the server\'s environment (PERISCOPE_BACKUP_...), so it can\'t be changed here.';
+
+  @override
+  String get bkSchedule => 'Schedule';
+
+  @override
+  String get bkOff => 'Off';
+
+  @override
+  String get bkDaily => 'Daily';
+
+  @override
+  String get bkWeekly => 'Weekly';
+
+  @override
+  String get bkMonthly => 'Monthly';
+
+  @override
+  String get bkTime => 'Time (UTC)';
+
+  @override
+  String bkTimeValue(String utc, String local) {
+    return '$utc UTC ($local here)';
+  }
+
+  @override
+  String get bkKeep => 'Keep The Last';
+
+  @override
+  String bkKeepValue(String n) {
+    return '$n backups';
+  }
+
+  @override
+  String get bkKeepAsk => 'Keep how many backups? (1 to 99)';
+
+  @override
+  String bkNext(String when) {
+    return 'Next backup: $when';
+  }
+
+  @override
+  String bkFailed(String why) {
+    return 'The last backup failed: $why';
+  }
+
+  @override
+  String get bkKept => 'Kept Backups';
+
+  @override
+  String get bkNone => 'No backups yet. Back up now, or turn on a schedule.';
+
+  @override
+  String get bkNow => 'Back Up Now';
+
+  @override
+  String get bkNowBody => 'Makes a copy right away';
+
+  @override
+  String get bkNowDone => 'Backed up.';
+
+  @override
+  String get bkFromFile => 'Restore From File';
+
+  @override
+  String get bkFromFileBody => 'A backup you downloaded earlier';
+
+  @override
+  String bkRowInfo(String ago, String size) {
+    return '$ago · $size';
+  }
+
+  @override
+  String get bkDownload => 'Download';
+
+  @override
+  String get bkRestore => 'Restore';
+
+  @override
+  String get bkDelete => 'Delete';
+
+  @override
+  String bkSaved(String name) {
+    return 'Saved $name';
+  }
+
+  @override
+  String get bkFileType => 'Periscope Server backup';
+
+  @override
+  String get bkRestoreTitle => 'Restore This Backup?';
+
+  @override
+  String bkRestoreBody(String when) {
+    return 'Everything on the server goes back to how it was on $when: people, computers, hosts and settings. Anything changed since is lost, and everyone is signed out (computers reconnect by themselves). The server backs itself up first, so this can be undone, and restarts for a few seconds: it needs to be set to restart on its own.';
+  }
+
+  @override
+  String get bkRestoreFileTitle => 'Restore From This File?';
+
+  @override
+  String bkRestoreFileBody(String name, String size) {
+    return 'Everything on the server is replaced with what\'s in $name ($size). Anything changed since it was made is lost, and everyone is signed out. The server backs itself up first, checks the file before it does anything, and restarts for a few seconds.';
+  }
+
+  @override
+  String get bkDeleteTitle => 'Delete This Backup?';
+
+  @override
+  String bkDeleteBody(String when) {
+    return 'The backup from $when is removed from the server for good.';
+  }
+
+  @override
+  String get bkRestoring =>
+      'Restoring. The server is backing itself up first, then restarting.';
+
+  @override
+  String get bkRestarting => 'Restarting the server. This takes a few seconds.';
+
+  @override
+  String get bkRestored =>
+      'The server is back with the restored data. Sign in again to carry on.';
+
+  @override
+  String get bkNotBack =>
+      'The server hasn\'t come back. Start it again if it doesn\'t restart by itself.';
+
+  @override
+  String get syncGenerate => 'Generate A Strong One';
+
+  @override
+  String get syncGeneratedNote =>
+      'Write this down or keep it in a password manager. Nobody, including the server\'s admins, can reset it, and without it the synced connections can\'t be opened.';
+
+  @override
+  String get syncKeyLink => 'Sync Passphrase';
+
+  @override
+  String get syncKeyLinkBody =>
+      'See it to keep it safe, or to type it on another device';
+
+  @override
+  String get syncKeyTitle => 'Your Sync Passphrase';
+
+  @override
+  String get syncKeyBody =>
+      'This opens your synced connections on any device. Keep a copy somewhere safe: nobody, including the server\'s admins, can reset it.';
+
+  @override
+  String get syncKeyNone =>
+      'This device doesn\'t have it saved. Turn on syncing or back up to set one.';
+
+  @override
+  String get syncKeySave => 'Save To File';
+
+  @override
+  String get syncKeyCopy => 'Copy';
+
+  @override
+  String get syncKeyCopied => 'Copied';
+
+  @override
+  String get syncKeyFileType => 'Text file';
 }

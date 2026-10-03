@@ -564,7 +564,7 @@ would let you.
 
 ## Backups and updates
 
-**Settings > Backups** (admins) keeps copies of everything the server holds:
+**Settings > Backups** in the web console, and **Manage Server > Backups** in the app (admins, the same schedule, list, download, restore and restore from a file), keeps copies of everything the server holds:
 people, computers, hosts, settings, Activity, and each person's encrypted
 synced connections. A backup is one gzipped SQLite file named for when it was
 made (UTC), like `periscope-20261002-030000.db.gz`, and it's taken from the

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:file_selector/file_selector.dart';
@@ -21,6 +22,7 @@ import 'sync_merge.dart';
 import 'sync_service.dart';
 import 'host_mirror.dart';
 import 'mirror_history.dart';
+import 'recovery_key.dart';
 
 /// Restores from a backup file: picks it, asks for its password, shows what
 /// it holds and brings it in. For places other than Settings (the Hosts
@@ -49,6 +51,7 @@ Future<void> turnServerSync(BuildContext context, bool on) async {
       initialSecrets: scope.settings.syncSecrets,
       initialSettings: false,
       showSettings: false,
+      canGenerate: remembered == null || remembered.isEmpty,
     ),
   );
   if (choice == null) return;
@@ -299,6 +302,16 @@ class BackupSettings extends StatelessWidget {
                   )
                 : const SizedBox.shrink(),
           ),
+        if (sync != null)
+          SettingsLink(
+            icon: Icons.key_rounded,
+            title: l.syncKeyLink,
+            subtitle: l.syncKeyLinkBody,
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => const _SyncKeyDialog(),
+            ),
+          ),
         SettingsLink(
           icon: Icons.cloud_upload_outlined,
           title: l.syncBackUp,
@@ -388,6 +401,7 @@ class BackupSettings extends StatelessWidget {
         initialPassword: remembered,
         initialSecrets: scope.settings.syncSecrets,
         initialSettings: scope.settings.syncSettings,
+        canGenerate: remembered == null || remembered.isEmpty,
       ),
     );
     if (choice == null || !context.mounted) return;
@@ -689,7 +703,11 @@ class _BackupDialog extends StatefulWidget {
     this.initialSecrets = true,
     this.initialSettings = true,
     this.showSettings = true,
+    this.canGenerate = false,
   });
+
+  /// Offers to make a strong passphrase (a sync one that isn't set yet).
+  final bool canGenerate;
 
   /// Whether to offer including the app's settings (a sync keeps to hosts).
   final bool showSettings;
@@ -709,6 +727,7 @@ class _BackupDialog extends StatefulWidget {
 class _BackupDialogState extends State<_BackupDialog> {
   late final _password = TextEditingController(text: widget.initialPassword);
   late final _confirm = TextEditingController(text: widget.initialPassword);
+  String? _generated;
   late bool _secrets = widget.initialSecrets;
   late bool _settings = widget.initialSettings;
 
@@ -767,6 +786,36 @@ class _BackupDialogState extends State<_BackupDialog> {
                 helperText: l.backupPasswordHelp(_minLength),
                 autofocus: true,
               ),
+              if (widget.canGenerate) ...<Widget>[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final key = generateRecoveryKey();
+                      setState(() {
+                        _generated = key;
+                        _password.text = key;
+                        _confirm.text = key;
+                      });
+                    },
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: Text(l.syncGenerate),
+                  ),
+                ),
+                if (_generated != null &&
+                    _generated == _password.text) ...<Widget>[
+                  SelectableText(
+                    _generated!,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontFamily: 'monospace', letterSpacing: 1),
+                  ),
+                  const SizedBox(height: Tk.s1),
+                  Text(
+                    l.syncGeneratedNote,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ],
               const SizedBox(height: Tk.s3),
               PasswordField(
                 controller: _confirm,
@@ -795,6 +844,98 @@ class _BackupDialogState extends State<_BackupDialog> {
     if (!_ready) return;
     Navigator.of(context).pop(
       _BackupChoice(_password.text, secrets: _secrets, settings: _settings),
+    );
+  }
+}
+
+/// The sync passphrase this device holds, to keep a copy somewhere safe or
+/// type on another device.
+class _SyncKeyDialog extends StatefulWidget {
+  const _SyncKeyDialog();
+
+  @override
+  State<_SyncKeyDialog> createState() => _SyncKeyDialogState();
+}
+
+class _SyncKeyDialogState extends State<_SyncKeyDialog> {
+  String? _key;
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    unawaited(
+      AppScope.of(context).vault.secret(_syncSecret).then((v) {
+        if (mounted) setState(() => _key = (v == null || v.isEmpty) ? '' : v);
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final key = _key;
+    return AlertDialog(
+      icon: const Icon(Icons.key_rounded),
+      title: Text(l.syncKeyTitle),
+      content: SizedBox(
+        width: 420,
+        child: key == null
+            ? const SizedBox(height: 48)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (key.isEmpty)
+                    Text(l.syncKeyNone)
+                  else ...<Widget>[
+                    Text(l.syncKeyBody),
+                    const SizedBox(height: Tk.s3),
+                    SelectableText(
+                      key,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontFamily: 'monospace', letterSpacing: 1),
+                    ),
+                  ],
+                ],
+              ),
+      ),
+      actions: <Widget>[
+        if (key != null && key.isNotEmpty) ...<Widget>[
+          TextButton(
+            onPressed: () async {
+              final saved = await saveFileAs(
+                Uint8List.fromList(utf8.encode('$key\n')),
+                'periscope-sync-passphrase.txt',
+                mime: 'text/plain',
+                typeLabel: l.syncKeyFileType,
+                extension: 'txt',
+              );
+              if (saved != null && context.mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(l.bkSaved(saved))));
+              }
+            },
+            child: Text(l.syncKeySave),
+          ),
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: key));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(l.syncKeyCopied)));
+              }
+            },
+            child: Text(l.syncKeyCopy),
+          ),
+        ],
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.commonClose),
+        ),
+      ],
     );
   }
 }
