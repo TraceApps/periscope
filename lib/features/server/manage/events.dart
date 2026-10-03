@@ -32,7 +32,11 @@ EventLine describeEvent(
 }) {
   final who = (e['actor'] as String?) ?? l.evSomeone;
   final d = (e['detail'] as Map?)?.cast<String, Object?>() ?? const {};
-  final pc = (e['device'] as String?) ?? device ?? l.evAComputer;
+  final pc =
+      (e['device'] as String?) ??
+      device ??
+      (d['host'] as String?) ??
+      l.evAComputer;
   String s(String key, [String fallback = '']) {
     final v = d[key];
     return v == null ? fallback : '$v';
@@ -284,6 +288,16 @@ EventLine describeEvent(
               ? l.evWakeDirect
               : '',
         ),
+      );
+    case 'host_power':
+      return EventLine(
+        Icons.power_settings_new_rounded,
+        switch (s('action')) {
+          'sleep' => l.evPowerSleep(who, s('host')),
+          'restart' => l.evPowerRestart(who, s('host')),
+          _ => l.evPowerShutDown(who, s('host')),
+        },
+        warn: true,
       );
     case 'diagnostics_on':
       return EventLine(Icons.show_chart_rounded, l.evDiagOn(who, pc));

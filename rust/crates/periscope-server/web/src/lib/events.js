@@ -14,7 +14,7 @@ const role = (r) => (r === 'admin' ? 'an admin' : 'a member');
 export function describe(e) {
   const who = e.actor ?? 'Someone';
   const d = e.detail ?? {};
-  const pc = e.device ?? 'a computer';
+  const pc = e.device ?? d.host ?? 'a computer';
   switch (e.kind) {
     case 'connect':
       return { icon: 'devices', text: `${d.from ?? who} connected to ${pc}${d.relay ? ', through the server' : ''}` };
@@ -119,6 +119,8 @@ export function describe(e) {
       return { icon: 'power', text: `${who} sent a wake-up to ${pc}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
     case 'host_wake_sent':
       return { icon: 'power', text: `${who} sent a wake-up to ${d.host}${d.relayed ? ', through a computer on its network' : d.direct ? ', from the server' : ''}` };
+    case 'host_power':
+      return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
     case 'diagnostics_on':
       return { icon: 'activity', text: `${who} turned on detailed logging on ${pc}, for an hour` };
     case 'diagnostics_off':

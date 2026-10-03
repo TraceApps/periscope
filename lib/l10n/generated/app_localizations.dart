@@ -11642,6 +11642,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Microphone'**
   String get mhFieldMicrophone;
+
+  /// No description provided for @evPowerSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} put {pc} to sleep'**
+  String evPowerSleep(String who, String pc);
+
+  /// No description provided for @evPowerRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} restarted {pc}'**
+  String evPowerRestart(String who, String pc);
+
+  /// No description provided for @evPowerShutDown.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} shut down {pc}'**
+  String evPowerShutDown(String who, String pc);
 }
 
 class _AppLocalizationsDelegate

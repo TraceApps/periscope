@@ -5,7 +5,9 @@
   import { api } from './api.js';
   import { ago } from './time.js';
 
-  let { id, name } = $props();
+  // [base] is where its calls go (under /api): a computer's by default, or a
+  // terminal session's files; [openNow] skips the button that opens it.
+  let { id, name, base = `/devices/${id}/browse`, openNow = false } = $props();
   let open = $state(false);
   let path = $state('');
   let entries = $state([]);
@@ -43,7 +45,7 @@
     busy = true;
     error = '';
     try {
-      const r = await api('GET', `/devices/${id}/browse${to ? `?path=${encodeURIComponent(to)}` : ''}`);
+      const r = await api('GET', `${base}${to ? `?path=${encodeURIComponent(to)}` : ''}`);
       path = r.path;
       entries = r.entries;
     } catch (e) {
@@ -56,6 +58,7 @@
     open = true;
     load('');
   }
+  $effect(() => { if (openNow && !open) start(); });
 
   const size = (n) => {
     if (n == null) return '';
@@ -81,7 +84,7 @@
     busy = true;
     error = '';
     try {
-      await api('POST', `/devices/${id}/browse/op`, body);
+      await api('POST', `${base}/op`, body);
       await load(path);
     } catch (e) {
       error = e.message;
@@ -109,7 +112,7 @@
     for (const file of files) {
       progress = { name: file.name, done: 0, total: file.size };
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', `/api/devices/${id}/browse/upload?path=${encodeURIComponent(join(path, file.name))}`);
+      xhr.open('PUT', `/api${base}/upload?path=${encodeURIComponent(join(path, file.name))}`);
       xhr.upload.onprogress = (e) => { progress = { ...progress, done: e.loaded }; };
       xhr.onload = async () => {
         progress = null;
@@ -165,7 +168,7 @@
             {#if e.dir}
               <button type="button" class="name dir" onclick={() => load(join(path, e.name))}>{e.name}</button>
             {:else}
-              <a class="name" href="/api/devices/{id}/browse/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}>{e.name}</a>
+              <a class="name" href="/api{base}/download?path={encodeURIComponent(join(path, e.name))}" download={e.name}>{e.name}</a>
             {/if}
             <span class="meta muted small">{e.dir ? '' : size(e.size)}{e.modified ? ` ${e.dir ? '' : '· '}${ago(e.modified, false)}` : ''}</span>
             <span class="acts">

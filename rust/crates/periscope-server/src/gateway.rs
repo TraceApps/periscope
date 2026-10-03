@@ -456,7 +456,7 @@ struct Seen {
     fingerprint: Option<String>,
 }
 
-struct Client {
+pub(crate) struct Client {
     /// The key this host was trusted with, and the one the person just
     /// confirmed.
     known: Option<String>,
@@ -494,7 +494,8 @@ pub async fn terminal(
     // A host shared with someone: its key is confirmed by each person, and kept
     // only for its owner.
     let keeps = row.owner == user.id;
-    let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps);
+    let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
+    let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
     Ok(ws.on_upgrade(move |socket| async move {
         if let Err(e) = run(app, user, ip, id, saved, socket).await {
             eprintln!("web terminal: {e:#}");
@@ -527,7 +528,7 @@ async fn run(
     user: User,
     ip: ClientIp,
     id: i64,
-    (label, address, port, saved_user, known, keeps): (String, String, i64, String, Option<String>, bool),
+    (label, address, port, saved_user, known, keeps, os): (String, String, i64, String, Option<String>, bool, Option<String>),
     mut socket: WebSocket,
 ) -> anyhow::Result<()> {
     // The first message: how to sign in, and how big the window is.
@@ -586,11 +587,20 @@ async fn run(
         say(&mut socket, json!({ "type": "error", "error": "The host refused that sign-in." })).await;
         return Ok(());
     }
+    let session = Arc::new(session);
+    // The page can browse files and power the machine off through this same
+    // connection while the session is open.
+    let token = crate::auth::token(16);
+    app.terminals.lock().unwrap().insert(
+        token.clone(),
+        Arc::new(crate::terminal_tools::Live::new(user.id, label.clone(), session.clone(), os.clone(), (start.key.trim().is_empty() && !start.password.is_empty()).then(|| start.password.clone()))),
+    );
+    let _forget = crate::terminal_tools::Forget(app.clone(), token.clone());
     let mut channel = session.channel_open_session().await?;
     channel.request_pty(false, "xterm-256color", start.cols.unwrap_or(80), start.rows.unwrap_or(24), 0, 0, &[]).await?;
     channel.request_shell(true).await?;
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "terminal_opened", None, json!({ "host": label, "address": format!("{address}:{port}"), "as": username }), &ip);
-    say(&mut socket, json!({ "type": "ready" })).await;
+    say(&mut socket, json!({ "type": "ready", "session": token, "power": crate::terminal_tools::actions_for(os.as_deref()) })).await;
     loop {
         tokio::select! {
             incoming = socket.recv() => {

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Files, Power and several sessions in the web terminal:** a Files button browses the host over SFTP (open, download, upload, make folders, rename, delete), a Power button sleeps, restarts or shuts it down over the same connection (asking for the `sudo` password if needed), and the **+** opens more sessions as tabs, to the same host without signing in again or to another host. File actions and power changes are in Activity.
 - **The look follows you between the app and the web console:** theme, accent, pure black, less motion and the terminal's color scheme, the newest choice winning (with Sync App Settings and the web console's hosts on). Text size and spacing stay per device.
 - **Microphone in web RDP desktops:** an RDP host's Connection Options has Send my microphone (the same choice as the app's). When the computer asks for a microphone, the browser asks to use yours and sends it, with a toolbar button to mute it.
 - **Trusted keys and certificates are shared between the app and the web console:** trusting an SSH host key or a certificate on one side trusts it on the other where it has none, so you aren't asked twice. Different ones are never swapped, and What Sync Changed says so.

@@ -339,6 +339,24 @@ Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury.
 The text size and scheme are remembered per browser, as the app keeps them per
 device.
 
+**Sessions as tabs:** the **+** above the terminal opens another session, to the same
+host or any other saved SSH host, each in its own tab with its own connection and a
+dot for how it's doing. What you typed to sign in to a host stays in this page's
+memory (and is gone when you leave it), so another session to that host opens
+without asking again.
+
+**Files:** the **Files** button browses the host over SFTP, through the same
+connection: open folders, download, upload (up to 1 GB), make folders, rename and
+delete (a folder with all in it). It needs the host to offer SFTP (most do). Each
+action is in [Activity](#activity) as the same entries a computer's files make.
+
+**Power:** the **Power** button sleeps, restarts or shuts the machine down over the
+same connection, as the app's power menu does: the commands for the machine's system
+(Windows included), each tried as the user and then with `sudo`, and the account's
+password asked for if `sudo` wants it (the one you signed in with is tried first).
+Routers only restart, NAS boxes restart or shut down, and network gear with no shell
+has none. It's in Activity too.
+
 Off by default. An admin turns it on under Settings > Security > **Web Terminal**
 (or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
 person saves machines there (name, address, port, user) and opens an **SSH

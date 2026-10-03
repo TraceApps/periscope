@@ -7015,4 +7015,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mhFieldMicrophone => 'Microphone';
+
+  @override
+  String evPowerSleep(String who, String pc) {
+    return '$who put $pc to sleep';
+  }
+
+  @override
+  String evPowerRestart(String who, String pc) {
+    return '$who restarted $pc';
+  }
+
+  @override
+  String evPowerShutDown(String who, String pc) {
+    return '$who shut down $pc';
+  }
 }

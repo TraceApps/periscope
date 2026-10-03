@@ -2857,5 +2857,11 @@
   "@mhTrustOut": {"placeholders": {"host": {"type": "String"}}},
   "mhTrustDiffers": "{host}: this device and the web console trust different keys. Each keeps its own, and asks if the host's key doesn't match it.",
   "@mhTrustDiffers": {"placeholders": {"host": {"type": "String"}}},
-  "mhFieldMicrophone": "Microphone"
+  "mhFieldMicrophone": "Microphone",
+  "evPowerSleep": "{who} put {pc} to sleep",
+  "@evPowerSleep": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
+  "evPowerRestart": "{who} restarted {pc}",
+  "@evPowerRestart": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
+  "evPowerShutDown": "{who} shut down {pc}",
+  "@evPowerShutDown": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}}
 }

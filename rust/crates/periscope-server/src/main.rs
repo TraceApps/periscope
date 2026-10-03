@@ -48,6 +48,7 @@ mod pictures;
 mod relay;
 mod screen;
 mod sync;
+mod terminal_tools;
 mod settings;
 mod share;
 mod two_step;
@@ -97,6 +98,8 @@ pub struct App {
     pub files: browse::Pending,
     /// The folders web remote desktops share this session (drive.rs).
     pub drives: drive::Open,
+    /// Web terminal sessions that are open, for browsing their files and powering them off.
+    pub terminals: terminal_tools::Open,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -138,6 +141,7 @@ async fn main() -> Result<()> {
         two_step: two_step::Pending::default(),
         files: Default::default(),
         drives: Default::default(),
+        terminals: Default::default(),
     });
     gateway::forget_temporary(&app.db.lock().unwrap());
     alerts::start(app.clone());
@@ -185,6 +189,11 @@ async fn main() -> Result<()> {
         .route("/hosts/{id}", axum::routing::put(gateway::change).delete(gateway::remove))
         .route("/hosts/{id}/wake", post(gateway::wake))
         .route("/hosts/{id}/terminal", get(gateway::terminal))
+        .route("/terminal/{token}/files", get(terminal_tools::list))
+        .route("/terminal/{token}/files/download", get(terminal_tools::download))
+        .route("/terminal/{token}/files/upload", axum::routing::put(terminal_tools::upload).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/terminal/{token}/files/op", post(terminal_tools::change))
+        .route("/terminal/{token}/power", post(terminal_tools::power))
         .route("/hosts/{id}/screen", get(screen::screen))
         .route("/screen-drive/{token}", get(drive::list))
         .route(

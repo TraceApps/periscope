@@ -1,0 +1,520 @@
+//! What a web terminal session can do besides show a shell: browse and move
+//! files over SFTP, and switch the machine off or restart it, both through the
+//! SSH connection the session already has (so nothing is asked for again, and
+//! it only ever has the access the person signed in with).
+//!
+//! A session is registered under a token while it's open ([Open]); the page
+//! names it in each request, and only the person who opened it may.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use axum::Json;
+use axum::body::{Body, Bytes};
+use axum::extract::{Path, Query, State};
+use axum::http::{StatusCode, header};
+use axum::response::Response;
+use futures_util::StreamExt;
+use russh::ChannelMsg;
+use russh::client::Handle;
+use russh_sftp::client::SftpSession;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+use crate::App;
+use crate::activity::{self, Actor, ClientIp};
+use crate::auth::{ApiError, ApiResult, User};
+use crate::gateway::Client;
+
+/// The most one upload may weigh.
+const UPLOAD_MAX: u64 = 1_000_000_000;
+const PIECE: usize = 64 * 1024;
+/// Where Linux keeps the commands that power a machine off, for a shell whose
+/// path leaves them out.
+const SBIN: &str = "/usr/sbin:/sbin:/usr/local/sbin";
+
+pub struct Live {
+    user: i64,
+    label: String,
+    handle: Arc<Handle<Client>>,
+    /// What the machine runs (a logo id), if the app or the page knew.
+    os: Option<String>,
+    /// The password this session signed in with, for `sudo` (kept only while
+    /// the session is open, as the app does for its own power menu).
+    password: Option<String>,
+    sftp: tokio::sync::Mutex<Option<Arc<SftpSession>>>,
+}
+
+/// The open sessions, by token.
+pub type Open = Mutex<HashMap<String, Arc<Live>>>;
+
+impl Live {
+    pub fn new(user: i64, label: String, handle: Arc<Handle<Client>>, os: Option<String>, password: Option<String>) -> Self {
+        Self { user, label, handle, os, password, sftp: tokio::sync::Mutex::new(None) }
+    }
+}
+
+/// Takes the session off the list however its function is left.
+pub struct Forget(pub Arc<App>, pub String);
+
+impl Drop for Forget {
+    fn drop(&mut self) {
+        self.0.terminals.lock().unwrap().remove(&self.1);
+    }
+}
+
+fn live(app: &App, user: &User, token: &str) -> ApiResult<Arc<Live>> {
+    app.terminals
+        .lock()
+        .unwrap()
+        .get(token)
+        .filter(|l| l.user == user.id)
+        .cloned()
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That session has ended."))
+}
+
+fn failed(e: impl std::fmt::Display) -> ApiError {
+    ApiError::new(StatusCode::BAD_GATEWAY, format!("{e}"))
+}
+
+/// The session's SFTP channel, opened the first time it's wanted.
+async fn sftp(live: &Live) -> ApiResult<Arc<SftpSession>> {
+    let mut slot = live.sftp.lock().await;
+    if let Some(s) = slot.as_ref() {
+        return Ok(s.clone());
+    }
+    let channel = live.handle.channel_open_session().await.map_err(failed)?;
+    channel
+        .request_subsystem(true, "sftp")
+        .await
+        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file transfer (SFTP)."))?;
+    let session = SftpSession::new(channel.into_stream())
+        .await
+        .map_err(|_| ApiError::new(StatusCode::BAD_GATEWAY, "This host doesn't offer file transfer (SFTP)."))?;
+    let session = Arc::new(session);
+    *slot = Some(session.clone());
+    Ok(session)
+}
+
+/// Forgets the channel after it failed, so the next request opens a fresh one.
+async fn reset(live: &Live) {
+    *live.sftp.lock().await = None;
+}
+
+#[derive(Deserialize)]
+pub struct Where {
+    #[serde(default)]
+    path: String,
+}
+
+fn name_of(path: &str) -> &str {
+    path.trim_end_matches('/').rsplit('/').next().unwrap_or("file")
+}
+
+/// A folder's entries, folders first; with no path, the sign-in's home.
+pub async fn list(State(app): State<Arc<App>>, user: User, Path(token): Path<String>, Query(w): Query<Where>) -> ApiResult<Json<Value>> {
+    let live = live(&app, &user, &token)?;
+    let s = sftp(&live).await?;
+    let path = if w.path.is_empty() { s.canonicalize(".").await.map_err(failed)? } else { w.path };
+    let read = match s.read_dir(path.clone()).await {
+        Ok(r) => r,
+        Err(e) => {
+            reset(&live).await;
+            return Err(failed(e));
+        }
+    };
+    let mut entries = Vec::new();
+    for e in read {
+        let name = e.file_name();
+        if name == "." || name == ".." {
+            continue;
+        }
+        let meta = e.metadata();
+        let mut dir = e.file_type().is_dir();
+        let mut size = meta.len();
+        let mut modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
+        // A link is what it points at.
+        if e.file_type().is_symlink()
+            && let Ok(target) = s.metadata(e.path()).await
+        {
+            dir = target.file_type().is_dir();
+            size = target.len();
+            modified = target.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
+        }
+        entries.push(json!({ "name": name, "dir": dir, "size": if dir { Value::Null } else { json!(size) }, "modified": modified }));
+    }
+    entries.sort_by(|a, b| {
+        let (da, db) = (a["dir"].as_bool().unwrap_or(false), b["dir"].as_bool().unwrap_or(false));
+        db.cmp(&da).then_with(|| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()))
+    });
+    Ok(Json(json!({ "path": path, "entries": entries })))
+}
+
+fn urlencode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// Noted in Activity as the same entries a computer's files make, with the
+/// saved host's name where the computer's would be.
+fn note(app: &App, user: &User, ip: &ClientIp, live: &Live, op: &str, detail: Value) {
+    let mut d = detail;
+    d["host"] = json!(live.label);
+    let kind = match op {
+        "download" => "file_downloaded",
+        "upload" => "file_uploaded",
+        "mkdir" => "folder_made",
+        "rename" => "file_renamed",
+        _ => "file_deleted",
+    };
+    activity::record(&app.db.lock().unwrap(), Actor::User(user), kind, None, d, ip);
+}
+
+/// A file's bytes, streamed from the host.
+pub async fn download(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Query(w): Query<Where>) -> ApiResult<Response> {
+    let live = live(&app, &user, &token)?;
+    let s = sftp(&live).await?;
+    let file = s.open(w.path.clone()).await.map_err(failed)?;
+    let size = file.metadata().await.ok().map(|m| m.len());
+    note(&app, &user, &ip, &live, "download", json!({ "path": w.path, "size": size }));
+    let stream = futures_util::stream::unfold(Some(file), |state| async move {
+        let mut file = state?;
+        let mut buf = vec![0u8; PIECE];
+        match file.read(&mut buf).await {
+            Ok(0) => None,
+            Ok(n) => {
+                buf.truncate(n);
+                Some((Ok::<Bytes, std::io::Error>(Bytes::from(buf)), Some(file)))
+            }
+            Err(e) => Some((Err(e), None)),
+        }
+    });
+    let leaf: String = name_of(&w.path).chars().filter(|c| !c.is_control() && *c != '"' && *c != '\\').collect();
+    let ascii: String = leaf.chars().map(|c| if c.is_ascii() { c } else { '_' }).collect();
+    let mut response = Response::builder()
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CONTENT_DISPOSITION, format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{}", urlencode(&leaf)));
+    if let Some(n) = size {
+        response = response.header(header::CONTENT_LENGTH, n);
+    }
+    response.body(Body::from_stream(stream)).map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't start the download."))
+}
+
+/// A file sent to the host, to the full path in `path`: written beside it and
+/// moved into place once whole.
+pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Query(w): Query<Where>, body: Body) -> ApiResult<Json<Value>> {
+    let live = live(&app, &user, &token)?;
+    if w.path.is_empty() || w.path.ends_with('/') {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Where should it go?"));
+    }
+    let s = sftp(&live).await?;
+    let part = format!("{}.periscope-{}.part", w.path, crate::auth::token(6));
+    let mut file = s.create(part.clone()).await.map_err(failed)?;
+    let mut stream = body.into_data_stream();
+    let mut total = 0u64;
+    let mut problem: Option<ApiError> = None;
+    while let Some(chunk) = stream.next().await {
+        let chunk = match chunk {
+            Ok(c) => c,
+            Err(_) => {
+                problem = Some(ApiError::new(StatusCode::BAD_REQUEST, "The upload broke off."));
+                break;
+            }
+        };
+        total += chunk.len() as u64;
+        if total > UPLOAD_MAX {
+            problem = Some(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, format!("Up to {} MB at a time.", UPLOAD_MAX / 1_000_000)));
+            break;
+        }
+        if let Err(e) = file.write_all(&chunk).await {
+            problem = Some(failed(e));
+            break;
+        }
+    }
+    let closed = file.shutdown().await;
+    if problem.is_none()
+        && let Err(e) = closed
+    {
+        problem = Some(failed(e));
+    }
+    if problem.is_none() {
+        // SFTP's rename won't replace a file, so the old one goes first.
+        let _ = s.remove_file(w.path.clone()).await;
+        if let Err(e) = s.rename(part.clone(), w.path.clone()).await {
+            problem = Some(failed(e));
+        }
+    }
+    if let Some(e) = problem {
+        let _ = s.remove_file(part).await;
+        return Err(e);
+    }
+    note(&app, &user, &ip, &live, "upload", json!({ "path": w.path, "size": total }));
+    Ok(Json(json!({ "ok": true, "size": total })))
+}
+
+#[derive(Deserialize)]
+pub struct Change {
+    op: String,
+    #[serde(default)]
+    path: String,
+    #[serde(default)]
+    from: String,
+    #[serde(default)]
+    to: String,
+}
+
+/// A folder and everything in it, deepest first.
+async fn remove_tree(s: &SftpSession, root: &str) -> Result<(), russh_sftp::client::error::Error> {
+    let mut dirs = vec![root.to_owned()];
+    let mut at = 0;
+    while at < dirs.len() {
+        let dir = dirs[at].clone();
+        at += 1;
+        for e in s.read_dir(dir.clone()).await? {
+            let name = e.file_name();
+            if name == "." || name == ".." {
+                continue;
+            }
+            let full = format!("{}/{}", dir.trim_end_matches('/'), name);
+            // A link is removed as a link, never followed.
+            if e.file_type().is_dir() {
+                dirs.push(full);
+            } else {
+                s.remove_file(full).await?;
+            }
+        }
+    }
+    for dir in dirs.into_iter().rev() {
+        s.remove_dir(dir).await?;
+    }
+    Ok(())
+}
+
+/// Makes a folder, renames, or deletes (a folder with all in it).
+pub async fn change(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Json(c): Json<Change>) -> ApiResult<Json<Value>> {
+    let live = live(&app, &user, &token)?;
+    let s = sftp(&live).await?;
+    match c.op.as_str() {
+        "mkdir" => {
+            s.create_dir(c.path.clone()).await.map_err(failed)?;
+            note(&app, &user, &ip, &live, "mkdir", json!({ "path": c.path }));
+        }
+        "rename" => {
+            s.rename(c.from.clone(), c.to.clone()).await.map_err(failed)?;
+            note(&app, &user, &ip, &live, "rename", json!({ "from": c.from, "to": c.to }));
+        }
+        "delete" => {
+            if c.path.trim_matches('/').is_empty() {
+                return Err(ApiError::new(StatusCode::BAD_REQUEST, "Not the whole disk."));
+            }
+            let meta = s.symlink_metadata(c.path.clone()).await.map_err(failed)?;
+            if meta.file_type().is_dir() {
+                remove_tree(&s, &c.path).await.map_err(failed)?;
+            } else {
+                s.remove_file(c.path.clone()).await.map_err(failed)?;
+            }
+            note(&app, &user, &ip, &live, "delete", json!({ "path": c.path }));
+        }
+        _ => return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something to do to a file.")),
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+// Power ----------------------------------------------------------------------
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Action {
+    Sleep,
+    Restart,
+    Shutdown,
+}
+
+impl Action {
+    fn parse(s: &str) -> Option<Self> {
+        match s {
+            "sleep" => Some(Self::Sleep),
+            "restart" => Some(Self::Restart),
+            "shutdown" => Some(Self::Shutdown),
+            _ => None,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Sleep => "sleep",
+            Self::Restart => "restart",
+            Self::Shutdown => "shutdown",
+        }
+    }
+}
+
+/// The power actions that make sense for a machine running [os]: routers only
+/// restart, NAS boxes restart or shut down, network gear with its own command
+/// line none (as the app's power menu has it).
+pub fn actions_for(os: Option<&str>) -> Vec<&'static str> {
+    const ROUTERS: [&str; 9] = ["asus", "ddwrt", "openwrt", "turrisos", "ubiquiti", "edgeos", "pfsense", "opnsense", "firewalla"];
+    const NAS: [&str; 2] = ["synology", "qnap"];
+    const NO_SHELL: [&str; 4] = ["mikrotik", "cisco", "huawei", "fortinet"];
+    match os {
+        Some(o) if NO_SHELL.contains(&o) => vec![],
+        Some(o) if ROUTERS.contains(&o) => vec!["restart"],
+        Some(o) if NAS.contains(&o) => vec!["restart", "shutdown"],
+        _ => vec!["sleep", "restart", "shutdown"],
+    }
+}
+
+fn posix(action: Action) -> &'static [&'static str] {
+    match action {
+        Action::Sleep => &["systemctl suspend", "loginctl suspend", "pmset sleepnow", "pm-suspend", "zzz"],
+        Action::Restart => &["systemctl reboot", "shutdown -r now", "reboot"],
+        Action::Shutdown => &["systemctl poweroff", "shutdown -h now", "poweroff"],
+    }
+}
+
+/// The exit status of [command] when every way needs a password.
+const NEEDS_PASSWORD: u32 = 77;
+
+/// A command that carries out [action] without asking for anything: each way
+/// as the user and then with `sudo -n`. Exits 0 once one works, or
+/// [NEEDS_PASSWORD] when they all need a password.
+fn command(action: Action, os: Option<&str>) -> String {
+    if os == Some("windows") {
+        return match action {
+            Action::Sleep => "rundll32.exe powrprof.dll,SetSuspendState 0,1,0",
+            Action::Restart => "shutdown /r /t 0",
+            Action::Shutdown => "shutdown /s /t 0",
+        }
+        .to_owned();
+    }
+    let tries: Vec<String> = posix(action).iter().map(|c| format!("{c} >/dev/null 2>&1 && exit 0; $S {c} >/dev/null 2>&1 && exit 0")).collect();
+    format!("PATH=\"$PATH:{SBIN}\"; export PATH; if [ \"$(id -u)\" = 0 ]; then S=; else S=\"sudo -n\"; fi; {}; exit {NEEDS_PASSWORD}", tries.join("; "))
+}
+
+/// The same with `sudo`, reading the password from standard input.
+fn command_with_password(action: Action) -> String {
+    let tries: Vec<String> = posix(action).iter().map(|c| format!("{c} >/dev/null 2>&1")).collect();
+    format!("PATH=\"$PATH:{SBIN}\"; export PATH; sudo -S -p '' sh -c '{}'", tries.join(" || "))
+}
+
+fn password_rejected(stderr: &str) -> bool {
+    let s = stderr.to_lowercase();
+    s.contains("incorrect password") || s.contains("sorry, try again") || s.contains("authentication failure")
+}
+
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    Done,
+    NeedsPassword,
+    WrongPassword,
+    Failed,
+}
+
+/// Runs [cmd] on the host and reads how it went. The connection dropping, or
+/// the command still running after ten seconds, is the machine going down.
+async fn execute(live: &Live, cmd: &str, password: Option<&str>) -> (Outcome, String) {
+    let Ok(mut channel) = live.handle.channel_open_session().await else { return (Outcome::Failed, "The connection to the host is gone.".into()) };
+    if channel.exec(true, cmd).await.is_err() {
+        return (Outcome::Failed, "The host wouldn't run that.".into());
+    }
+    if let Some(p) = password {
+        let _ = channel.data(format!("{p}\n").as_bytes()).await;
+    }
+    let _ = channel.eof().await;
+    let mut err = String::new();
+    let mut status: Option<u32> = None;
+    let read = async {
+        loop {
+            match channel.wait().await {
+                Some(ChannelMsg::ExtendedData { data, .. }) => err.push_str(&String::from_utf8_lossy(&data)),
+                Some(ChannelMsg::ExitStatus { exit_status }) => status = Some(exit_status),
+                Some(ChannelMsg::Close) | None => break,
+                _ => {}
+            }
+        }
+    };
+    if tokio::time::timeout(Duration::from_secs(10), read).await.is_err() {
+        return (Outcome::Done, String::new());
+    }
+    // What sudo says last is the reason, not the lecture before it.
+    let err = if password.is_some() && !password_rejected(&err) { err.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or_default().to_owned() } else { err.trim().to_owned() };
+    let outcome = match status {
+        Some(0) | None => Outcome::Done,
+        Some(NEEDS_PASSWORD) if password.is_none() => Outcome::NeedsPassword,
+        _ if password.is_some() && password_rejected(&err) => Outcome::WrongPassword,
+        _ => Outcome::Failed,
+    };
+    (outcome, err)
+}
+
+#[derive(Deserialize)]
+pub struct Power {
+    action: String,
+    #[serde(default)]
+    password: String,
+}
+
+/// Sleeps, restarts or shuts down the machine, over the session's SSH
+/// connection. `done` once the machine accepted it; `password` when it needs
+/// the account's password for `sudo` (the page asks, and sends it again).
+pub async fn power(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Json(p): Json<Power>) -> ApiResult<Json<Value>> {
+    let live = live(&app, &user, &token)?;
+    let action = Action::parse(&p.action).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "Sleep, restart or shut down."))?;
+    if !actions_for(live.os.as_deref()).contains(&action.name()) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something this machine can be asked to do."));
+    }
+    let (mut outcome, mut detail) = if p.password.is_empty() { execute(&live, &command(action, live.os.as_deref()), None).await } else { execute(&live, &command_with_password(action), Some(&p.password)).await };
+    // The login's own password is usually the one sudo wants too.
+    if outcome == Outcome::NeedsPassword
+        && let Some(saved) = live.password.as_deref().filter(|s| !s.is_empty())
+    {
+        (outcome, detail) = execute(&live, &command_with_password(action), Some(saved)).await;
+        if outcome == Outcome::WrongPassword {
+            outcome = Outcome::NeedsPassword;
+        }
+    }
+    let result = match outcome {
+        Outcome::Done => "done",
+        Outcome::NeedsPassword => "password",
+        Outcome::WrongPassword => "wrong_password",
+        Outcome::Failed => "failed",
+    };
+    if outcome == Outcome::Done {
+        activity::record(&app.db.lock().unwrap(), Actor::User(&user), "host_power", None, json!({ "host": live.label, "action": action.name() }), &ip);
+    }
+    Ok(Json(json!({ "result": result, "message": detail })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_a_machine_can_be_asked_to_do() {
+        assert_eq!(actions_for(None), vec!["sleep", "restart", "shutdown"]);
+        assert_eq!(actions_for(Some("openwrt")), vec!["restart"]);
+        assert_eq!(actions_for(Some("synology")), vec!["restart", "shutdown"]);
+        assert!(actions_for(Some("mikrotik")).is_empty());
+        assert_eq!(actions_for(Some("windows")), vec!["sleep", "restart", "shutdown"]);
+    }
+
+    #[test]
+    fn the_commands_are_the_apps() {
+        let c = command(Action::Restart, Some("arch"));
+        assert!(c.contains("systemctl reboot >/dev/null 2>&1 && exit 0; $S systemctl reboot"));
+        assert!(c.ends_with("exit 77"));
+        assert_eq!(command(Action::Shutdown, Some("windows")), "shutdown /s /t 0");
+        let w = command_with_password(Action::Sleep);
+        assert!(w.starts_with("PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; sudo -S -p '' sh -c 'systemctl suspend"));
+        assert!(password_rejected("Sorry, try again."));
+        assert!(!password_rejected("permission denied"));
+    }
+
+    #[test]
+    fn names_come_off_the_end_of_a_path() {
+        assert_eq!(name_of("/home/jay/notes.txt"), "notes.txt");
+        assert_eq!(name_of("/home/jay/"), "jay");
+        assert_eq!(urlencode("a b&é"), "a%20b%26%C3%A9");
+    }
+}

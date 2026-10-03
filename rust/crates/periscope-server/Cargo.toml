@@ -39,3 +39,4 @@ periscope-vnc = { path = "../periscope-vnc" }
 periscope-rdp = { path = "../periscope-rdp" }
 jpeg-encoder = "0.6"
 flate2 = "1"
+russh-sftp = "3.0.1"
