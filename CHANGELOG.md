@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The web terminal has the app's conveniences:** Find, text size, the app's seven color schemes, Copy, Paste, Clear, Full Screen, and on a touch screen a key row with sticky Ctrl and Alt, Esc, Tab, arrows, Home, End and paging.
 - **Connect Once** (web console, Add Host): opens a terminal or desktop to an address without saving it. The server keeps it for an hour, out of the lists and the app's hosts, then forgets it.
 - **Server backups in the app** (Manage Server > Backups; admins): the same as the web console's, with the schedule, the kept list (download, restore, delete), Back Up Now, and Restore From File.
 - **Generate A Strong Sync Passphrase, and see it again** (app: Settings > Account > Sync): a made-for-you 25-character passphrase with a note to keep it safe, and a Sync Passphrase screen to copy it, save it to a file, or read it out for another device.

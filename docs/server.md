@@ -331,6 +331,14 @@ too many, codes pause for a few minutes, and the link still works.
 
 ## Hosts and the web terminal
 
+The terminal has the app's conveniences: **Find** in the scrollback, **A− and A+**
+for the text size, the same seven **color schemes** as the app (Periscope, Midnight,
+Solarized Dark and Light, Gruvbox, Nord, Paper), **Copy**, **Paste**, **Clear** and
+**Full Screen**, and on a touch screen a key row with sticky **Ctrl** and **Alt**,
+Esc, Tab, the arrows, Home, End, paging and the characters phone keyboards bury.
+The text size and scheme are remembered per browser, as the app keeps them per
+device.
+
 Off by default. An admin turns it on under Settings > Security > **Web Terminal**
 (or `PERISCOPE_WEB_TERMINAL=on`); **Saved Hosts** then appears under Computers for everyone. Each
 person saves machines there (name, address, port, user) and opens an **SSH
