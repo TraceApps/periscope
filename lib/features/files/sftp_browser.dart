@@ -75,40 +75,56 @@ class SftpBrowser implements RemoteFiles {
   @override
   Future<String> home() => _sftp.absolute('.');
 
-  /// A path that is a Windows computer's: a drive (`C:\Users`) or a network
-  /// share (`\\\\host\\share`), the only ones where `\` separates folders.
-  static final RegExp _windows = RegExp(r'^([A-Za-z]:|\\\\)');
+  // A Windows computer's paths come in three forms: `C:\Users`, `C:/Users`, and
+  // `/C:/Users` (what Windows OpenSSH's SFTP gives), and a network share's is
+  // `\\host\share`. They are told once, here, not on every rebuild.
+  static final RegExp _driveFirst = RegExp(r'^([A-Za-z]:|\\\\)');
+  static final RegExp _driveSlashFirst = RegExp(r'^/[A-Za-z]:(/|$)');
+  static final RegExp _driveTop = RegExp(r'^/?[A-Za-z]:[\\/]?$');
+  static final RegExp _driveOnly = RegExp(r'^/?[A-Za-z]:$');
+  static final RegExp _shareTop = RegExp(r'^\\\\[^\\/]+([\\/][^\\/]+)?[\\/]?$');
+  static final RegExp _separators = RegExp(r'[\\/]+$');
+  static final RegExp _separator = RegExp(r'[\\/]');
 
-  static bool isWindowsPath(String path) => _windows.hasMatch(path);
+  /// Whether [path] is a Windows computer's (a drive, or a network share).
+  static bool isWindowsPath(String path) =>
+      _driveFirst.hasMatch(path) || _driveSlashFirst.hasMatch(path);
 
   static String join(String dir, String name) {
     if (isWindowsPath(dir)) {
+      final slash = dir.contains('\\') ? '\\' : '/';
       return dir.endsWith('\\') || dir.endsWith('/')
           ? '$dir$name'
-          : '$dir\\$name';
+          : '$dir$slash$name';
     }
     return dir.endsWith('/') ? '$dir$name' : '$dir/$name';
   }
 
-  /// Whether there is nothing above [path]: `/`, a drive's top (`C:\`), or a
-  /// network share's (`\\host\share`).
+  /// Whether there is nothing above [path]: `/`, a drive's top (`C:\`, `/C:/`),
+  /// or a network share's (`\\host\share`).
   static bool isRoot(String path) =>
       path.isEmpty ||
       path == '/' ||
-      RegExp(r'^[A-Za-z]:[\\/]?$').hasMatch(path) ||
-      RegExp(r'^\\\\[^\\/]+([\\/][^\\/]+)?[\\/]?$').hasMatch(path);
+      _driveTop.hasMatch(path) ||
+      _shareTop.hasMatch(path);
+
+  /// Whether going up from [path] leads nowhere: a root, or a path this can't
+  /// take above (an odd spelling), so back can always leave.
+  static bool atTop(String path) => isRoot(path) || parent(path) == path;
 
   /// The directory above [path], or [path] itself at the root.
   static String parent(String path) {
     if (path.isEmpty) return '/';
     if (isRoot(path)) return path;
     if (isWindowsPath(path)) {
-      final t = path.replaceFirst(RegExp(r'[\\/]+$'), '');
-      final i = t.lastIndexOf(RegExp(r'[\\/]'));
+      final t = path.replaceFirst(_separators, '');
+      final i = t.lastIndexOf(_separator);
       if (i < 0) return path;
       final up = t.substring(0, i);
-      // A drive's folder goes up to the drive's top, which keeps its slash.
-      if (RegExp(r'^[A-Za-z]:$').hasMatch(up)) return '$up\\';
+      // A drive's folder goes up to the drive's top, in the same spelling.
+      if (_driveOnly.hasMatch(up)) {
+        return path.contains('\\') ? '$up\\' : '$up/';
+      }
       return up.isEmpty || up == '\\' ? path : up;
     }
     final trimmed = path.endsWith('/')

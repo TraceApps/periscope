@@ -38,6 +38,15 @@
 
 ### Fixed
 
+- **Found by a code review of this release's work:**
+  - **Sync can't delete your hosts after a server reset:** the app's record of what it last agreed with the web console is now tied to its server, and a sync that would drop most of this device's hosts at once (a server restored from an older backup, or a different server) keeps them and sends them back, saying so in What Sync Changed.
+  - **Long notes and names stay whole here:** only the fields that really changed are written back, so notes cut to the server's limit don't overwrite longer ones, and a trailing space doesn't make a host send again every sync.
+  - **Edits made by the app itself no longer win clashes:** a learned MAC address, a found system, a key or a tunnel don't count as an edit.
+  - **Connect Once now connects** (the page used to say "No such host"), closing a terminal tab keeps it closed, the Power dialog no longer sticks after an action, and the microphone is released when a session ends or reconnects.
+  - **A backup or restore can't be left half done by a browser that leaves:** they run to the end on the server, and a restore is staged only once it can finish. The backup copy no longer holds the live database, a future-dated backup file can't push out the real newest ones, an unpacked backup is capped, and two restores can't run at once.
+  - **Wake only through your own computers, and only for the host's owner;** SFTP delete refuses a disk's top however it's spelled, and an upload keeps the file it replaces until the new one is in place.
+  - **The 30-second give-up in the browser viewer no longer fires while someone is typing a password or being asked to allow the connection.**
+  - **Windows files:** `/C:/…` paths and odd spellings are understood, back no longer leaves the Files screen after one failed folder, and a path keeps its slash style going up.
 - **Back no longer gets stuck in a Windows computer's files (app):** the files screen only knew `/` as the top, so on a Windows computer (`C:\Users\…`) back tried to go up from a path it didn't understand and never left. Windows drives and network shares are understood now, and with a folder that wouldn't open showing, back leaves.
 - **A viewer that can't connect leaves a trail in the agent's log:** what addresses it offered (and whether a browser hid its network address), how far the connection got (a path found, encrypted, lost) and how many packets from it ever reached the computer, so a firewall or router blocking the connection is told from anything else.
 - **The app says "no way to reach it was found" when a connection never came up,** with how much got through, instead of "the agent went away" (which means a connection that worked and then stopped).

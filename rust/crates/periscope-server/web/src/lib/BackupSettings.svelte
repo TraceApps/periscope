@@ -23,10 +23,14 @@
 
   async function load() {
     try {
+      // Edits not yet saved stay as typed when the list is refreshed.
+      const dirty = info && (schedule !== info.schedule || time !== info.time || Number(retention) !== info.retention);
       info = await api('GET', '/backups');
-      schedule = info.schedule;
-      time = info.time;
-      retention = info.retention;
+      if (!dirty) {
+        schedule = info.schedule;
+        time = info.time;
+        retention = info.retention;
+      }
     } catch (e) {
       error = e.message;
     }
@@ -111,7 +115,7 @@
   // The scheduled time is UTC (the server has no time zone of its own).
   const local = $derived.by(() => {
     const [h, m] = time.split(':').map(Number);
-    if (Number.isNaN(h)) return '';
+    if (Number.isNaN(h) || Number.isNaN(m)) return '';
     const d = new Date();
     return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   });

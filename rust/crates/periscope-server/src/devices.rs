@@ -695,7 +695,7 @@ pub async fn wake(
         ));
     }
     let macs: Vec<String> = nets.iter().filter_map(|n| n.mac.clone()).collect();
-    let (relayed, direct) = pass_wake(&app, &macs, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
+    let (relayed, direct) = pass_wake(&app, &macs, None, |agent_nets| agent_nets.iter().any(|a| shares_lan(a, &nets)));
     {
         let db = app.db.lock().unwrap();
         activity::record(&db, Actor::User(&user), "wake_sent", Some((id, &name)), json!({ "relayed": relayed, "direct": direct }), &ip);
@@ -712,15 +712,19 @@ pub async fn wake(
 /// Sends a wake packet for each of [macs]: through every online agent whose
 /// networks [on_lan] accepts (they send it from inside that network), and
 /// straight from the server too, for a computer on the server's own network.
-/// Returns how many agents were asked and whether the server sent it.
-pub(crate) fn pass_wake(app: &App, macs: &[String], on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
+/// [only_owner] limits the agents asked to one person's. Returns how many agents
+/// were asked and whether the server sent it.
+pub(crate) fn pass_wake(app: &App, macs: &[String], only_owner: Option<i64>, on_lan: impl Fn(&[Net]) -> bool) -> (usize, bool) {
     let online: Vec<(Vec<Net>, tokio::sync::mpsc::UnboundedSender<String>)> = {
         let agents = app.agents.lock().unwrap();
         let db = app.db.lock().unwrap();
         agents
             .iter()
             .filter_map(|(aid, live)| {
-                let m: String = db.query_row("SELECT machine FROM devices WHERE id = ?1", params![aid], |r| r.get(0)).ok()?;
+                let (m, owner): (String, i64) = db.query_row("SELECT machine, owner_id FROM devices WHERE id = ?1", params![aid], |r| Ok((r.get(0)?, r.get(1)?))).ok()?;
+                if only_owner.is_some_and(|o| o != owner) {
+                    return None;
+                }
                 Some((networks(&m), live.tx.clone()))
             })
             .collect()

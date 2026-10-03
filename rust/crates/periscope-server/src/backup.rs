@@ -42,6 +42,8 @@ const SCHEDULES: [&str; 4] = ["off", "daily", "weekly", "monthly"];
 const DEFAULT_RETENTION: i64 = 7;
 /// What an uploaded backup may weigh.
 const UPLOAD_MAX: u64 = 2_000_000_000;
+/// The most a backup may weigh once unpacked (a small gzip file can claim far more).
+const UNPACKED_MAX: u64 = 8_000_000_000;
 
 /// What the last scheduled or manual backup said, for Settings.
 #[derive(Default)]
@@ -239,8 +241,16 @@ fn clean(name: &str) -> ApiResult<&str> {
     }
 }
 
+/// A backup named for a time well ahead of now (the clock stepped back, or a
+/// file was copied in) is left alone: it would sort as the newest and have the
+/// real newest ones pruned in its place.
+fn from_the_future(e: &Entry, now: i64) -> bool {
+    e.at > now + 3600
+}
+
 fn keep_only(dir: &FsPath, keep: i64) {
-    for old in list(dir).into_iter().skip(keep.max(1) as usize) {
+    let now = now();
+    for old in list(dir).into_iter().filter(|e| !from_the_future(e, now)).skip(keep.max(1) as usize) {
         let _ = std::fs::remove_file(dir.join(old.name));
     }
 }
@@ -266,9 +276,11 @@ fn make(app: &App, at: i64) -> anyhow::Result<String> {
     let name = name_for(at);
     let snapshot = dir.join(format!(".{name}.db.part"));
     let _ = std::fs::remove_file(&snapshot);
+    // Its own read-only connection, so a big database being copied never holds
+    // up everything else that wants the live one (WAL lets it read beside the writers).
     {
-        let db = app.db.lock().unwrap();
-        db.execute("VACUUM INTO ?1", params![snapshot.to_string_lossy()]).context("couldn't copy the database")?;
+        let reader = Connection::open_with_flags(app.data_dir.join("periscope.db"), OpenFlags::SQLITE_OPEN_READ_ONLY).context("couldn't open the database to copy it")?;
+        reader.execute("VACUUM INTO ?1", params![snapshot.to_string_lossy()]).context("couldn't copy the database")?;
     }
     let target = dir.join(&name);
     let part = dir.join(format!(".{name}.part"));
@@ -322,7 +334,7 @@ fn restore_path(data: &FsPath) -> PathBuf {
 /// restore file, checks it, and leaves it there for the next start.
 fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
     let target = restore_path(data);
-    let part = data.join("periscope.db.restore.part");
+    let part = data.join(format!("periscope.db.restore.{}.part", crate::auth::token(6)));
     let result = (|| -> Result<(), String> {
         let mut file = std::fs::File::open(source).map_err(|_| "Couldn't read that file.".to_owned())?;
         let mut magic = [0u8; 2];
@@ -331,10 +343,13 @@ fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
         let file = std::fs::File::open(source).map_err(|_| "Couldn't read that file.".to_owned())?;
         let mut options = std::fs::OpenOptions::new();
         let mut out = private(options.write(true).create(true).truncate(true)).open(&part).map_err(|_| "Couldn't write the restore file.".to_owned())?;
-        if n == 2 && magic == [0x1f, 0x8b] {
-            std::io::copy(&mut GzDecoder::new(file), &mut out).map_err(|_| "That backup is damaged.".to_owned())?;
+        let wrote = if n == 2 && magic == [0x1f, 0x8b] {
+            std::io::copy(&mut GzDecoder::new(file).take(UNPACKED_MAX + 1), &mut out).map_err(|_| "That backup is damaged.".to_owned())?
         } else {
-            std::io::copy(&mut &file, &mut out).map_err(|_| "Couldn't write the restore file.".to_owned())?;
+            std::io::copy(&mut (&file).take(UNPACKED_MAX + 1), &mut out).map_err(|_| "Couldn't write the restore file.".to_owned())?
+        };
+        if wrote > UNPACKED_MAX {
+            return Err("That backup is far too big to be one.".into());
         }
         out.flush().ok();
         drop(out);
@@ -351,6 +366,13 @@ fn stage(data: &FsPath, source: &FsPath) -> Result<(), String> {
 /// restore that doesn't check out is set aside and the current database is
 /// used as it was.
 pub fn apply_pending(data: &FsPath) {
+    // Leftovers of uploads and stagings that were cut off.
+    for e in std::fs::read_dir(data).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.starts_with("periscope.db.upload") || (name.starts_with("periscope.db.restore.") && name.ends_with(".part")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
     let restore = restore_path(data);
     if !restore.exists() {
         return;
@@ -362,22 +384,29 @@ pub fn apply_pending(data: &FsPath) {
         return;
     }
     let old = data.join("periscope.db.replaced");
+    let old_wal = data.join("periscope.db.replaced-wal");
+    let wal = data.join("periscope.db-wal");
     let _ = std::fs::remove_file(&old);
+    let _ = std::fs::remove_file(&old_wal);
     if db.exists() && std::fs::rename(&db, &old).is_err() {
         println!("Not restoring: couldn't move the current database aside.");
         return;
     }
-    // The old database's journal is its own: left beside the new file it
-    // would be replayed into it.
-    for extra in ["periscope.db-wal", "periscope.db-shm"] {
-        let _ = std::fs::remove_file(data.join(extra));
-    }
+    // The old database's journal is its own: left beside the new file it would
+    // be replayed into it. It's moved aside with it (not deleted), so a swap
+    // that fails puts back everything, the writes not yet folded in included.
+    let had_wal = wal.exists() && std::fs::rename(&wal, &old_wal).is_ok();
+    let _ = std::fs::remove_file(data.join("periscope.db-shm"));
     if std::fs::rename(&restore, &db).is_err() {
         let _ = std::fs::rename(&old, &db);
+        if had_wal {
+            let _ = std::fs::rename(&old_wal, &wal);
+        }
         println!("Not restoring: couldn't put the backup in place.");
         return;
     }
     let _ = std::fs::remove_file(&old);
+    let _ = std::fs::remove_file(&old_wal);
     println!("Restored the database from a backup.");
 }
 
@@ -399,8 +428,24 @@ fn entry_json(e: &Entry) -> Value {
     json!({ "name": e.name, "at": e.at, "size": e.size })
 }
 
-/// Runs a backup off the async threads and records how it went.
+/// Whether a backup is running, put back however its task ends.
+struct Running;
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        status().lock().unwrap().running = false;
+    }
+}
+
+/// Runs a backup and records how it went. It runs as a task of its own, so a
+/// browser that leaves mid-request (a closed tab, a dropped connection) can't
+/// stop it halfway, or leave it marked as running for good.
 async fn run(app: &Arc<App>, by: Option<&User>, ip: &ClientIp) -> anyhow::Result<String> {
+    let who = by.map(|u| (u.id, u.name.clone()));
+    tokio::spawn(run_task(app.clone(), who, ip.clone())).await.map_err(anyhow::Error::from)?
+}
+
+async fn run_task(app: Arc<App>, who: Option<(i64, String)>, ip: ClientIp) -> anyhow::Result<String> {
     {
         let mut s = status().lock().unwrap();
         if s.running {
@@ -408,22 +453,26 @@ async fn run(app: &Arc<App>, by: Option<&User>, ip: &ClientIp) -> anyhow::Result
         }
         s.running = true;
     }
+    let _running = Running;
     let a = app.clone();
     let result = tokio::task::spawn_blocking(move || make(&a, now())).await.map_err(anyhow::Error::from).and_then(|r| r);
-    let mut s = status().lock().unwrap();
-    s.running = false;
-    match &result {
-        Ok(_) => s.last_error = None,
-        Err(e) => {
-            s.last_error = Some(format!("{e:#}"));
-            eprintln!("backup failed: {e:#}");
+    {
+        let mut s = status().lock().unwrap();
+        match &result {
+            Ok(_) => s.last_error = None,
+            Err(e) => {
+                s.last_error = Some(format!("{e:#}"));
+                eprintln!("backup failed: {e:#}");
+            }
         }
     }
-    drop(s);
     if let Ok(name) = &result {
         let db = app.db.lock().unwrap();
-        let actor = by.map(Actor::User).unwrap_or(Actor::Nobody);
-        activity::record(&db, actor, "backup_made", None, json!({ "name": name, "scheduled": by.is_none() }), ip);
+        let actor = match &who {
+            Some((id, name)) => Actor::Named(*id, name),
+            None => Actor::Nobody,
+        };
+        activity::record(&db, actor, "backup_made", None, json!({ "name": name, "scheduled": who.is_none() }), &ip);
     }
     result
 }
@@ -437,7 +486,8 @@ pub fn start(app: Arc<App>) {
         loop {
             let s = schedule(&app.db.lock().unwrap());
             if let Some(slot) = last_slot(&s, now()) {
-                let newest = list(&folder(&app)).first().map(|e| e.at).unwrap_or(0);
+                let now_at = now();
+                let newest = list(&folder(&app)).into_iter().find(|e| !from_the_future(e, now_at)).map(|e| e.at).unwrap_or(0);
                 let failing = status().lock().unwrap().last_error.is_some();
                 // After a failure, try again every few minutes, not every minute.
                 let hold = failing && now() % 600 > 60;
@@ -560,6 +610,64 @@ pub async fn remove(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
     Ok(Json(json!({ "ok": true })))
 }
 
+/// One restore at a time: staging uses one file beside the database.
+static STAGING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+struct Staging;
+
+impl Staging {
+    fn take() -> ApiResult<Self> {
+        if STAGING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return Err(ApiError::new(StatusCode::CONFLICT, "A restore is already being prepared."));
+        }
+        Ok(Self)
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        STAGING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// From a file in hand to a restarting server: it's checked and staged, the
+/// server is backed up as it is, and the restart is set going. As a task of its
+/// own, so a browser leaving partway can't leave a restore staged that nobody
+/// finished (which the next unrelated restart would then swap in).
+async fn restore_task(app: Arc<App>, who: (i64, String), ip: ClientIp, source: PathBuf, remove_source: bool, label: String, _held: Staging) -> ApiResult<()> {
+    let data = app.data_dir.clone();
+    // Look it over before the server is backed up and restarts.
+    let staged = {
+        let (data, source) = (data.clone(), source.clone());
+        tokio::task::spawn_blocking(move || {
+            let r = stage(&data, &source);
+            if remove_source {
+                let _ = std::fs::remove_file(&source);
+            }
+            r
+        })
+        .await
+        .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
+    };
+    staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))?;
+    // The server as it is now, kept (a failed backup stops the restore).
+    if let Err(e) = run_task(app.clone(), Some(who.clone()), ip.clone()).await {
+        let _ = std::fs::remove_file(restore_path(&data));
+        return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't back up the server first, so nothing was restored: {e:#}")));
+    }
+    {
+        let db = app.db.lock().unwrap();
+        activity::record(&db, Actor::Named(who.0, &who.1), "backup_restored", None, json!({ "name": label }), &ip);
+    }
+    restart_soon();
+    Ok(())
+}
+
+async fn finish(task: tokio::task::JoinHandle<ApiResult<()>>) -> ApiResult<Json<Value>> {
+    task.await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "The restore stopped."))??;
+    Ok(Json(json!({ "ok": true, "restarting": true })))
+}
+
 /// Restores a kept backup: backs the server up as it is, stages the choice,
 /// and restarts. Everyone is signed out (the restored database has its own
 /// sessions), and computers reconnect on their own.
@@ -570,40 +678,16 @@ pub async fn restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path
     if !source.exists() {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That backup is gone."));
     }
-    let data = app.data_dir.clone();
-    // Look it over before the server is backed up and restarts.
-    let staged = {
-        let (data, source) = (data.clone(), source.clone());
-        tokio::task::spawn_blocking(move || stage(&data, &source)).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
-    };
-    staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))?;
-    // The server as it is now, kept (a failed backup stops the restore).
-    if let Err(e) = run(&app, Some(&user), &ip).await {
-        let _ = std::fs::remove_file(restore_path(&data));
-        return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't back up the server first, so nothing was restored: {e:#}")));
-    }
-    {
-        let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::User(&user), "backup_restored", None, json!({ "name": name }), &ip);
-    }
-    restart_soon();
-    Ok(Json(json!({ "ok": true, "restarting": true })))
+    let held = Staging::take()?;
+    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, source, false, name, held))).await
 }
 
 /// Restores from a file the admin brings (a backup downloaded earlier).
 pub async fn upload_restore(State(app): State<Arc<App>>, user: User, ip: ClientIp, body: Body) -> ApiResult<Json<Value>> {
     admin_only(&user)?;
-    receive(&app, body).await?;
-    if let Err(e) = run(&app, Some(&user), &ip).await {
-        let _ = std::fs::remove_file(restore_path(&app.data_dir));
-        return Err(ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, format!("Couldn't back up the server first, so nothing was restored: {e:#}")));
-    }
-    {
-        let db = app.db.lock().unwrap();
-        activity::record(&db, Actor::User(&user), "backup_restored", None, json!({ "name": "an uploaded file" }), &ip);
-    }
-    restart_soon();
-    Ok(Json(json!({ "ok": true, "restarting": true })))
+    let held = Staging::take()?;
+    let upload = receive(&app, body).await?;
+    finish(tokio::spawn(restore_task(app, (user.id, user.name.clone()), ip, upload, true, "an uploaded file".to_owned(), held))).await
 }
 
 /// A new server's first page can restore too, with the setup code: the only
@@ -624,15 +708,34 @@ pub async fn setup_restore(State(app): State<Arc<App>>, ip: ClientIp, headers: H
     if users > 0 {
         return Err(ApiError::new(StatusCode::CONFLICT, "This server is set up already."));
     }
-    receive(&app, body).await?;
-    restart_soon();
-    Ok(Json(json!({ "ok": true, "restarting": true })))
+    let held = Staging::take()?;
+    let upload = receive(&app, body).await?;
+    // Nothing to back up on a server with no one on it: staged, then restarted.
+    let task = tokio::spawn(async move {
+        let _held = held;
+        let data = app.data_dir.clone();
+        let staged = {
+            let upload = upload.clone();
+            tokio::task::spawn_blocking(move || {
+                let r = stage(&data, &upload);
+                let _ = std::fs::remove_file(&upload);
+                r
+            })
+            .await
+            .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
+        };
+        staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))?;
+        restart_soon();
+        Ok(())
+    });
+    finish(task).await
 }
 
-/// Streams an uploaded backup to a file, then stages it.
-async fn receive(app: &Arc<App>, body: Body) -> ApiResult<()> {
+/// Streams an uploaded backup to a file of its own beside the database, and
+/// gives its path (the caller stages it).
+async fn receive(app: &Arc<App>, body: Body) -> ApiResult<PathBuf> {
     let data = app.data_dir.clone();
-    let part = data.join("periscope.db.upload");
+    let part = data.join(format!("periscope.db.upload-{}", crate::auth::token(6)));
     let mut file = tokio::fs::File::create(&part).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't make the file."))?;
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
@@ -661,17 +764,7 @@ async fn receive(app: &Arc<App>, body: Body) -> ApiResult<()> {
         let _ = std::fs::remove_file(&part);
         return Err(e);
     }
-    let staged = {
-        let (data, part) = (data.clone(), part.clone());
-        tokio::task::spawn_blocking(move || {
-            let r = stage(&data, &part);
-            let _ = std::fs::remove_file(&part);
-            r
-        })
-        .await
-        .map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't prepare the restore."))?
-    };
-    staged.map_err(|why| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, why))
+    Ok(part)
 }
 
 #[cfg(test)]
@@ -741,13 +834,17 @@ mod tests {
     fn only_the_newest_are_kept_and_only_ours() {
         let dir = scratch("keep");
         for day in 1..=5 {
-            std::fs::write(dir.join(name_for(at(2026, 10, day, 3, 0))), b"x").unwrap();
+            std::fs::write(dir.join(name_for(at(2026, 9, day, 3, 0))), b"x").unwrap();
         }
+        // One named for a time far ahead (a clock stepped back, a copied file) is
+        // left alone and doesn't push the real newest out.
+        let future = name_for(now() + 30 * 86_400);
+        std::fs::write(dir.join(&future), b"x").unwrap();
         std::fs::write(dir.join("notes.txt"), b"mine").unwrap();
         keep_only(&dir, 3);
-        let names: Vec<String> = list(&dir).into_iter().map(|e| e.name).collect();
-        assert_eq!(names, vec![name_for(at(2026, 10, 5, 3, 0)), name_for(at(2026, 10, 4, 3, 0)), name_for(at(2026, 10, 3, 3, 0))]);
-        assert!(dir.join("notes.txt").exists());
+        let names: Vec<String> = list(&dir).into_iter().map(|e| e.name).filter(|n| *n != future).collect();
+        assert_eq!(names, vec![name_for(at(2026, 9, 5, 3, 0)), name_for(at(2026, 9, 4, 3, 0)), name_for(at(2026, 9, 3, 3, 0))]);
+        assert!(dir.join("notes.txt").exists() && dir.join(&future).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

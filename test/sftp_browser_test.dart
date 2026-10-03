@@ -42,6 +42,26 @@ void main() {
       expect(SftpBrowser.isRoot(r'\\nas\media'), isTrue);
       expect(SftpBrowser.isRoot(r'\\nas'), isTrue);
       expect(SftpBrowser.isRoot(r'\\nas\media\films'), isFalse);
+      // What Windows OpenSSH's SFTP gives, and forward slashes, keep their spelling.
+      expect(SftpBrowser.join('/C:/Users/jay', 'x'), '/C:/Users/jay/x');
+      expect(SftpBrowser.parent('/C:/Users/jay'), '/C:/Users');
+      expect(SftpBrowser.parent('/C:/Users'), '/C:/');
+      expect(SftpBrowser.parent('C:/Users/jay'), 'C:/Users');
+      expect(SftpBrowser.parent('C:/Users'), 'C:/');
+      expect(SftpBrowser.isRoot('/C:'), isTrue);
+      expect(SftpBrowser.isRoot('/C:/'), isTrue);
+      expect(SftpBrowser.isRoot('/C:/Users'), isFalse);
+      // Odd spellings that can't be taken higher still let back leave.
+      for (final odd in <String>['C:foo', r'\\', r'\\?\C:\x']) {
+        expect(
+          SftpBrowser.atTop(odd) || SftpBrowser.parent(odd) != odd,
+          isTrue,
+          reason: odd,
+        );
+      }
+      expect(SftpBrowser.atTop('C:foo'), isTrue);
+      expect(SftpBrowser.atTop(r'C:\Users'), isFalse);
+      expect(SftpBrowser.atTop('/'), isTrue);
       // Unix paths are as they were, whatever is in a name.
       expect(SftpBrowser.isRoot('/'), isTrue);
       expect(SftpBrowser.isRoot('/home'), isFalse);
@@ -55,12 +75,15 @@ void main() {
         r'C:\Users/jay',
         '/a/b/c/d',
         r'\\nas\media\a\b',
+        '/C:/Users/jay/Deep',
+        'C:/a/b',
+        'C:foo',
       ]) {
         var path = start;
-        for (var i = 0; i < 20 && !SftpBrowser.isRoot(path); i++) {
+        for (var i = 0; i < 20 && !SftpBrowser.atTop(path); i++) {
           path = SftpBrowser.parent(path);
         }
-        expect(SftpBrowser.isRoot(path), isTrue, reason: start);
+        expect(SftpBrowser.atTop(path), isTrue, reason: start);
       }
     });
 

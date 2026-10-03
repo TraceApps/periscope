@@ -697,21 +697,32 @@ class _FilesScreenState extends State<FilesScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         _twoPane = constraints.maxWidth >= _twoPaneWidth;
-        final remoteAtRoot = SftpBrowser.isRoot(_path);
+        final remoteAtRoot = SftpBrowser.atTop(_path);
         final localAtRoot = _local?.isRoot(_localPath) ?? true;
         return PopScope(
           // Back goes up a directory before it leaves the screen, as in any
           // file manager. A tab in the background must not swallow back
           // presses meant for the one in front.
-          // And never a trap: with the last folder that wouldn't open showing,
-          // back leaves, rather than trying the same way up again.
+          // And never a trap: when the way up is itself what wouldn't open,
+          // back leaves rather than trying it again; when a folder below this
+          // one didn't open, back just clears that and stays.
           canPop:
               remoteAtRoot ||
               !ready ||
-              _failedPath != null ||
+              (_failedPath != null &&
+                  _failedPath == SftpBrowser.parent(_path)) ||
               !isSessionVisible(context),
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) unawaited(_open(SftpBrowser.parent(_path)));
+            if (didPop) return;
+            final up = SftpBrowser.parent(_path);
+            if (_failedPath != null && _failedPath != up) {
+              setState(() {
+                _failedPath = null;
+                _error = null;
+              });
+            } else {
+              unawaited(_open(up));
+            }
           },
           child: Scaffold(
             appBar: AppBar(

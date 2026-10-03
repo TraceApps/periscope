@@ -128,13 +128,42 @@ class HostStore extends ChangeNotifier {
     await _persist();
   }
 
-  /// What counts as an edit of a host.
+  /// What counts as an edit of a host, for telling which of two copies is the
+  /// newer: what a person chooses and what is kept in step with the web console
+  /// (its name, place, sign-in and display choices, notes and tags, star).
+  /// Not what the app works out or does for itself (a MAC address learned, the
+  /// system found out, a tunnel, a key, a jump host, when it was connected to),
+  /// which would otherwise make this device's copy look newer than the web's.
+  static const _chosen = <String>{
+    'label',
+    'address',
+    'protocol',
+    'port',
+    'username',
+    'authMode',
+    'tags',
+    'group',
+    'quality',
+    'keyboardLayout',
+    'resolution',
+    'playAudio',
+    'shareClipboard',
+    'shareFolder',
+    'microphone',
+    'gateway',
+    'gatewayUsername',
+    'favorite',
+    'notes',
+    'viewOnly',
+    'wallpaper',
+    'animations',
+    'visualStyles',
+    'fontSmoothing',
+  };
+
   static String _editKey(Host h) {
-    final json = Map<String, Object?>.of(h.toJson())
-      ..remove('lastConnected')
-      ..remove('os')
-      ..remove('modified');
-    return jsonEncode(json);
+    final json = h.toJson();
+    return jsonEncode(<String, Object?>{for (final k in _chosen) k: json[k]});
   }
 
   /// Adds a copy of [host] under a new id, right after the original, with

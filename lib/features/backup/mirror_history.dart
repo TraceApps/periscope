@@ -91,6 +91,7 @@ class _MirrorHistoryScreenState extends State<MirrorHistoryScreen> {
       'added' => device ? l.mhAddedDevice(n.host) : l.mhAddedWeb(n.host),
       'removed' => device ? l.mhRemovedDevice(n.host) : l.mhRemovedWeb(n.host),
       'kept' => device ? l.mhKeptDevice(n.host) : l.mhKeptWeb(n.host),
+      'blocked' => l.mhBlocked('${n.fields.length}'),
       'trusted_in' => l.mhTrustIn(n.host),
       'trusted_out' => l.mhTrustOut(n.host),
       'trust_differs' => l.mhTrustDiffers(n.host),

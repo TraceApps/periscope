@@ -11660,6 +11660,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{who} shut down {pc}'**
   String evPowerShutDown(String who, String pc);
+
+  /// No description provided for @mhBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} hosts are gone from the web console, which looks like a server that was reset or restored, not that many deletions. They stay here and go back to it.'**
+  String mhBlocked(String count);
 }
 
 class _AppLocalizationsDelegate

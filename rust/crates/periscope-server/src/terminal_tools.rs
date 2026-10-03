@@ -51,7 +51,7 @@ pub struct Live {
 pub type Open = Mutex<HashMap<String, Arc<Live>>>;
 
 impl Live {
-    pub fn new(user: i64, label: String, handle: Arc<Handle<Client>>, os: Option<String>, password: Option<String>) -> Self {
+    pub(crate) fn new(user: i64, label: String, handle: Arc<Handle<Client>>, os: Option<String>, password: Option<String>) -> Self {
         Self { user, label, handle, os, password, sftp: tokio::sync::Mutex::new(None) }
     }
 }
@@ -204,14 +204,24 @@ pub async fn download(State(app): State<Arc<App>>, user: User, ip: ClientIp, Pat
 }
 
 /// A file sent to the host, to the full path in `path`: written beside it and
-/// moved into place once whole.
+/// moved into place once whole, the file it replaces kept until then.
 pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(token): Path<String>, Query(w): Query<Where>, body: Body) -> ApiResult<Json<Value>> {
     let live = live(&app, &user, &token)?;
     if w.path.is_empty() || w.path.ends_with('/') {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "Where should it go?"));
     }
     let s = sftp(&live).await?;
-    let part = format!("{}.periscope-{}.part", w.path, crate::auth::token(6));
+    // As a task of its own: a browser that leaves partway ends the body with an
+    // error, which this then cleans up after, instead of being dropped with its
+    // half-written file left on the host.
+    let path = w.path.clone();
+    let total = tokio::spawn(receive_file(s, path, body)).await.map_err(|_| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "The upload stopped."))??;
+    note(&app, &user, &ip, &live, "upload", json!({ "path": w.path, "size": total }));
+    Ok(Json(json!({ "ok": true, "size": total })))
+}
+
+async fn receive_file(s: Arc<SftpSession>, path: String, body: Body) -> ApiResult<u64> {
+    let part = format!("{path}.periscope-{}.part", crate::auth::token(6));
     let mut file = s.create(part.clone()).await.map_err(failed)?;
     let mut stream = body.into_data_stream();
     let mut total = 0u64;
@@ -241,18 +251,29 @@ pub async fn upload(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
         problem = Some(failed(e));
     }
     if problem.is_none() {
-        // SFTP's rename won't replace a file, so the old one goes first.
-        let _ = s.remove_file(w.path.clone()).await;
-        if let Err(e) = s.rename(part.clone(), w.path.clone()).await {
-            problem = Some(failed(e));
+        // SFTP's rename won't replace a file: the old one steps aside first, and
+        // comes back if the new one can't take its place.
+        let old = format!("{path}.periscope-{}.old", crate::auth::token(6));
+        let had = s.rename(path.clone(), old.clone()).await.is_ok();
+        match s.rename(part.clone(), path.clone()).await {
+            Ok(()) => {
+                if had {
+                    let _ = s.remove_file(old).await;
+                }
+            }
+            Err(e) => {
+                if had {
+                    let _ = s.rename(old, path.clone()).await;
+                }
+                problem = Some(failed(e));
+            }
         }
     }
     if let Some(e) = problem {
         let _ = s.remove_file(part).await;
         return Err(e);
     }
-    note(&app, &user, &ip, &live, "upload", json!({ "path": w.path, "size": total }));
-    Ok(Json(json!({ "ok": true, "size": total })))
+    Ok(total)
 }
 
 #[derive(Deserialize)]
@@ -307,7 +328,10 @@ pub async fn change(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
             note(&app, &user, &ip, &live, "rename", json!({ "from": c.from, "to": c.to }));
         }
         "delete" => {
-            if c.path.trim_matches('/').is_empty() {
+            // Never a disk's top, however it's spelled (`/`, `/.`, `/..`, `/a/..`): the
+            // path as the host itself resolves it is what's checked.
+            let resolved = s.canonicalize(c.path.clone()).await.map_err(failed)?;
+            if is_top(&resolved) || c.path.split('/').any(|part| part == "." || part == "..") {
                 return Err(ApiError::new(StatusCode::BAD_REQUEST, "Not the whole disk."));
             }
             let meta = s.symlink_metadata(c.path.clone()).await.map_err(failed)?;
@@ -321,6 +345,12 @@ pub async fn change(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(
         _ => return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't something to do to a file.")),
     }
     Ok(Json(json!({ "ok": true })))
+}
+
+/// A path with nothing above it: `/`, or a drive's top (`/C:/`, `C:\\`).
+fn is_top(path: &str) -> bool {
+    let p = path.trim_end_matches(['/', '\\']);
+    p.is_empty() || (p.len() == 2 && p.as_bytes()[1] == b':') || (p.len() == 3 && p.starts_with('/') && p.as_bytes()[2] == b':')
 }
 
 // Power ----------------------------------------------------------------------
@@ -509,6 +539,16 @@ mod tests {
         assert!(w.starts_with("PATH=\"$PATH:/usr/sbin:/sbin:/usr/local/sbin\"; export PATH; sudo -S -p '' sh -c 'systemctl suspend"));
         assert!(password_rejected("Sorry, try again."));
         assert!(!password_rejected("permission denied"));
+    }
+
+    #[test]
+    fn a_disks_top_is_told_however_it_is_spelled() {
+        for top in ["/", "//", "/C:", "/C:/", "C:\\", "C:", "d:/"] {
+            assert!(is_top(top), "{top}");
+        }
+        for not in ["/home", "/C:/Users", "C:\\Users", "/a/b"] {
+            assert!(!is_top(not), "{not}");
+        }
     }
 
     #[test]

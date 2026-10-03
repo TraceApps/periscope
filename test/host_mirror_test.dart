@@ -112,6 +112,8 @@ class _App {
     await hosts.load();
   }
 
+  /// Which server this is, as the app keys what it last agreed on.
+  String? serverKey;
   late final MirrorLog log = MirrorLog(File('${dir.path}/mirror_log.json'));
   late final KnownHosts known = KnownHosts(directoryOverride: dir);
   late final KnownHosts certs = KnownHosts.certificates(directoryOverride: dir);
@@ -691,4 +693,169 @@ void main() {
       expect(app.log.read().where((n) => n.kind == 'trust_differs').length, 1);
     },
   );
+
+  test('another server never reads as every host deleted', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir)..serverKey = 'https://one.example.com';
+    await app.start();
+    final a = await app.hosts.add(
+      label: 'A',
+      address: '10.0.0.1',
+      protocol: Protocol.ssh,
+    );
+    final b = await app.hosts.add(
+      label: 'B',
+      address: '10.0.0.2',
+      protocol: Protocol.ssh,
+    );
+    await app.run();
+    expect(web.hosts.keys, containsAll([a.id, b.id]));
+    // Signed in to a different server, which has none of them: they stay here and
+    // go up to it, instead of being deleted as if it had removed them.
+    web.hosts.clear();
+    app.serverKey = 'https://two.example.com';
+    await app.run();
+    expect(app.hosts.hosts.map((h) => h.label).toSet(), {'A', 'B'});
+    expect(web.hosts.keys, containsAll([a.id, b.id]));
+  });
+
+  test(
+    'a server reset that empties the list does not empty this device',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final web = _Web();
+      final app = _App(web, dir);
+      await app.start();
+      for (final n in ['A', 'B', 'C']) {
+        await app.hosts.add(
+          label: n,
+          address: '10.0.0.${n.codeUnitAt(0)}',
+          protocol: Protocol.ssh,
+        );
+      }
+      await app.run();
+      // The server is restored from an older backup: the same server, none of them.
+      web.hosts.clear();
+      await app.run();
+      expect(app.hosts.hosts.length, 3);
+      expect(web.hosts.length, 3, reason: 'sent back up');
+      expect(app.log.read().any((n) => n.kind == 'blocked'), isTrue);
+      // One real deletion on the web still goes through.
+      web.hosts.remove(app.hosts.hosts.first.id);
+      await app.run();
+      expect(app.hosts.hosts.length, 2);
+    },
+  );
+
+  test('notes longer than the server keeps stay whole here', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Box',
+      address: '10.0.0.7',
+      protocol: Protocol.ssh,
+    );
+    final long = 'n' * 1500;
+    await app.hosts.update(
+      app.hosts.hosts.single.copyWith(notes: long, label: 'Box '),
+    );
+    await app.run();
+    expect(
+      ((web.hosts[h.id]!['options'] as Map)['notes'] as String).length,
+      1000,
+    );
+    expect(
+      web.hosts[h.id]!['label'],
+      'Box',
+      reason: 'trimmed as the server keeps it',
+    );
+    // The web renames it: the device's own notes are not cut to match.
+    web.hosts[h.id] = {
+      ...web.hosts[h.id]!,
+      'label': 'Renamed',
+      'modified': secs(DateTime.now()) + 9,
+    };
+    await app.run();
+    expect(app.hosts.hosts.single.label, 'Renamed');
+    expect(app.hosts.hosts.single.notes, long);
+    // And a trailing space doesn't make it send again every time.
+    final before = jsonEncode(web.hosts[h.id]);
+    await app.run();
+    expect(jsonEncode(web.hosts[h.id]), before);
+  });
+
+  test('wrong-typed values from the server are left out, not fatal', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final web = _Web();
+    final app = _App(web, dir);
+    await app.start();
+    web.hosts['w1'] = {
+      'client_id': 'w1',
+      'label': 'Odd',
+      'protocol': 'rdp',
+      'address': '10.0.0.9',
+      'port': '3389',
+      'username': '',
+      'group': '',
+      'auth': 'auto',
+      'modified': 'yesterday',
+      'options': <String, Object?>{
+        'sound': 'yes',
+        'tags': 5,
+        'drive': false,
+        'notes': 7,
+      },
+    };
+    web.hosts['w2'] = {
+      'client_id': 'w2',
+      'label': 'Fine',
+      'protocol': 'ssh',
+      'address': '10.0.0.10',
+      'port': 22,
+      'username': '',
+      'group': '',
+      'auth': 'auto',
+      'options': <String, Object?>{},
+    };
+    await app.run();
+    final labels = {for (final h in app.hosts.hosts) h.label: h};
+    expect(labels.keys, containsAll(['Odd', 'Fine']));
+    expect(labels['Odd']!.playAudio, isNull);
+    expect(labels['Odd']!.shareFolder, isFalse);
+    expect(labels['Odd']!.port, 3389);
+  });
+
+  test('only what a person chooses stamps a host as edited', () async {
+    final dir = Directory.systemTemp.createTempSync('periscope-mirror');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final app = _App(_Web(), dir);
+    await app.start();
+    final h = await app.hosts.add(
+      label: 'Box',
+      address: '10.0.0.7',
+      protocol: Protocol.ssh,
+    );
+    final stamped = app.hosts.hosts.single.modified;
+    expect(stamped, isNotNull);
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    // The app learning the MAC, finding the system, adding a tunnel's key: not edits.
+    await app.hosts.update(
+      app.hosts.hosts.single.copyWith(
+        macAddress: 'aa:bb:cc:dd:ee:ff',
+        sshKeyId: 'k1',
+      ),
+    );
+    expect(app.hosts.hosts.single.modified, stamped);
+    // The person renaming it is.
+    await app.hosts.update(app.hosts.hosts.single.copyWith(label: 'Renamed'));
+    expect(app.hosts.hosts.single.modified!.isAfter(stamped!), isTrue);
+    expect(h.id, app.hosts.hosts.single.id);
+  });
 }

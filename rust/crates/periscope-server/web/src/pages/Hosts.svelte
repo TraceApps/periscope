@@ -18,6 +18,7 @@
   let busy = $state(false);
   let people = $state([]);
   let note = $state('');
+  let loadFailed = false;
   let waking = $state(null);
   const defaults = { ssh: 22, vnc: 5900, rdp: 3389 };
 
@@ -27,9 +28,11 @@
       hosts = r.hosts;
       folders = r.folders ?? [];
       enabled = r.enabled;
-      error = '';
+      // Only a failure to load is cleared by a load that works (not a wake's).
+      if (loadFailed) { error = ''; loadFailed = false; }
     } catch (e) {
       error = e.message;
+      loadFailed = true;
     }
   }
   $effect(() => { load(); });
@@ -182,7 +185,14 @@
       const body = { label: editing.label, protocol: editing.protocol, address: editing.address, port: Number(editing.port) || defaults[editing.protocol], username: editing.username, group: editing.group ?? '', auth: editing.protocol === 'rdp' ? (editing.auth || 'auto') : 'auto', options: cleanOptions(), expected: editing.id ? editing.modified : undefined };
       let hostId = editing.id;
       if (hostId) await api('PUT', `/hosts/${hostId}`, body);
-      else hostId = (await api('POST', '/hosts', body)).id;
+      else {
+        hostId = (await api('POST', '/hosts', body)).id;
+        // Saved: a retry after a later step fails changes this host, not a second one.
+        editing.id = hostId;
+      }
+      // And its new edit time, so that retry isn't refused as stale against its own save.
+      await load();
+      editing.modified = hosts?.find((h) => h.id === hostId)?.modified;
       if (editing.mine) await api('PUT', `/hosts/${hostId}/shares`, { everyone: editing.shared, users: editing.shared_with });
       close();
       await load();
@@ -209,7 +219,7 @@
 <header class="head">
   <div>
     <h2>Saved Hosts</h2>
-    <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. The server makes the connection, so it has to be able to reach each address. Passwords and keys are typed each time and never kept.</p>
+    <p class="muted">Machines you open from the browser as a terminal or a desktop, with no agent on them. The server makes the connection, so it has to be able to reach each address. Passwords and keys are never saved: you type them to sign in.</p>
   </div>
   {#if enabled}<button class="button" type="button" onclick={() => edit(blank())}><Icon name="plus" size={18} />Add Host</button>{/if}
 </header>

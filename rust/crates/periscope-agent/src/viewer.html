@@ -2558,6 +2558,7 @@ document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 
 const stage = text => { if (!conn && !reconnecting) say(text); };
 // The connection being made now, so one that never gets in can be closed.
 let pendingPc = null;
+let connectDeadline = null;
 async function open(ready) {
   stage('Getting ready…');
   // Through a server, its public address services, to connect straight
@@ -2591,6 +2592,9 @@ async function open(ready) {
         c.expected = { w, h, at: Date.now(), refreshed: false };
       }
       else if (line.startsWith('h ')) {
+        // The computer answered (it may now be asking for a password, or for someone
+        // at it to allow this): no longer a connection that never got through.
+        clearTimeout(connectDeadline);
         hello(line);
         if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; ready(c); }
       }
@@ -3042,7 +3046,7 @@ async function connect() {
   // than left on "Still working" for good. (The connection that never got in
   // is closed so it can't join later, behind a new one.)
   let gaveUp = false;
-  const giveUp = setTimeout(() => {
+  const giveUp = connectDeadline = setTimeout(() => {
     gaveUp = true;
     clearTimeout(slow);
     try { pendingPc?.close(); } catch {}
@@ -3051,7 +3055,7 @@ async function connect() {
     showEnded(`${COMPUTER} didn’t answer in 30 seconds. It may be asleep or offline, its firewall may be blocking the connection, or this network may be blocking a direct one.`, 'Couldn’t Connect', 'Try Again');
   }, 30000);
   conn = await new Promise((resolve, reject) => {
-    open(c => { if (!conn && !gaveUp) { clearTimeout(giveUp); resolve(c); } }).catch(e => { clearTimeout(giveUp); reject(e); });
+    open(c => { if (!conn && !gaveUp) { clearTimeout(giveUp); resolve(c); } }).catch(e => { clearTimeout(giveUp); if (!gaveUp) reject(e); });
   });
   stage('Setting up the connection…');
   video.srcObject = conn.media;

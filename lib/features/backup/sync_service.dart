@@ -293,6 +293,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
         ),
         knownHosts: knownHosts,
         knownCertificates: knownCertificates,
+        serverKey: settings.serverKey,
         log: MirrorLog(
           File('${base.parent.path}${Platform.pathSeparator}mirror_log.json'),
         ),

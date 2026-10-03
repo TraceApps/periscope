@@ -19,6 +19,10 @@ use ironrdp_rdpsnd::pdu::{AudioFormat, WaveFormat};
 pub type MicState = Option<(u32, u16)>;
 
 struct Inner {
+    /// The channel that has the sink now (see [FeedMic]): another's closing
+    /// must not take it away.
+    owner: u64,
+    next_owner: u64,
     sink: Option<AudioPacketSink>,
     packet: usize,
     rate: u32,
@@ -40,6 +44,8 @@ impl MicFeed {
     pub fn new(on_state: impl FnMut(MicState) + Send + 'static) -> Self {
         Self {
             inner: Arc::new(Mutex::new(Inner {
+                owner: 0,
+                next_owner: 0,
                 sink: None,
                 packet: 0,
                 rate: 0,
@@ -51,9 +57,10 @@ impl MicFeed {
     }
 
     /// Mono 16-bit little-endian PCM at the rate the remote asked for. Whole
-    /// packets go out as they fill; nothing is kept while the channel is
-    /// closed, and no more than a second waits (a late word is worse than a
-    /// missing one).
+    /// packets go out as they fill, and nothing is kept while the channel is
+    /// closed. A push longer than a second is cut to its last second (a late
+    /// word is worse than a missing one); a link that stalls after packets are
+    /// handed on is the session's own queue to bound, not this one's.
     pub fn push(&self, mono: &[u8]) {
         let mut g = self.inner.lock().unwrap();
         if g.sink.is_none() || g.packet == 0 {
@@ -86,26 +93,39 @@ impl MicFeed {
         }
     }
 
-    fn opened(&self, rate: u32, channels: u16, packet: usize, sink: AudioPacketSink) {
+    /// A new channel's: it takes the sink, and says so to whoever's listening.
+    fn opened(&self, owner: u64, rate: u32, channels: u16, packet: usize, sink: AudioPacketSink) {
         let mut g = self.inner.lock().unwrap();
+        g.owner = owner;
         g.sink = Some(sink);
-        g.packet = packet;
-        g.rate = rate;
         g.channels = channels;
+        g.packet = whole_frames(packet, channels);
+        g.rate = rate;
         g.pending.clear();
         (g.on_state)(Some((rate, channels)));
     }
 
-    fn retuned(&self, rate: u32, channels: u16) {
+    fn retuned(&self, owner: u64, rate: u32, channels: u16) {
         let mut g = self.inner.lock().unwrap();
+        if g.owner != owner {
+            return;
+        }
         g.rate = rate;
         g.channels = channels;
+        // A packet is a whole number of frames in the new format too.
+        g.packet = whole_frames(g.packet, channels);
         g.pending.clear();
         (g.on_state)(Some((rate, channels)));
     }
 
-    fn closed(&self) {
+    /// Only the channel that has the sink may take it away: Windows can open a
+    /// second one before the first closes, and the first's closing must not
+    /// silence the second.
+    fn closed(&self, owner: u64) {
         let mut g = self.inner.lock().unwrap();
+        if g.owner != owner {
+            return;
+        }
         let was_open = g.sink.take().is_some();
         g.pending.clear();
         g.packet = 0;
@@ -113,6 +133,18 @@ impl MicFeed {
             (g.on_state)(None);
         }
     }
+
+    fn claim(&self) -> u64 {
+        let mut g = self.inner.lock().unwrap();
+        g.next_owner += 1;
+        g.next_owner
+    }
+}
+
+/// [bytes] cut down to whole frames of [channels] 16-bit samples (at least one).
+fn whole_frames(bytes: usize, channels: u16) -> usize {
+    let frame = usize::from(channels.max(1)) * 2;
+    (bytes - bytes % frame).max(frame)
 }
 
 /// The capture handler the AUDIO_INPUT channel is given, reading from a
@@ -121,10 +153,13 @@ pub struct FeedMic {
     formats: Vec<AudioFormat>,
     feed: MicFeed,
     open: Option<AudioFormat>,
+    /// This channel's number: what it may close or retune is only its own.
+    id: u64,
 }
 
 impl FeedMic {
     pub fn new(feed: MicFeed) -> Self {
+        let id = feed.claim();
         Self {
             // Mono first, at the rates browsers and Windows both like.
             formats: vec![
@@ -139,6 +174,7 @@ impl FeedMic {
             ],
             feed,
             open: None,
+            id,
         }
     }
 }
@@ -161,7 +197,7 @@ impl RdpeaiCaptureHandler for FeedMic {
         if !same_pcm(capture_format, encode_format) || packet_size == 0 || packet_size > MAX_DATA_PACKET_SIZE {
             return OpenReplyPdu::E_FAIL;
         }
-        self.feed.opened(capture_format.n_samples_per_sec, capture_format.n_channels, packet_size, sink);
+        self.feed.opened(self.id, capture_format.n_samples_per_sec, capture_format.n_channels, packet_size, sink);
         self.open = Some(capture_format.clone());
         OpenReplyPdu::S_OK
     }
@@ -171,21 +207,21 @@ impl RdpeaiCaptureHandler for FeedMic {
             return false;
         }
         if self.open.as_ref().is_some_and(|o| !same_pcm(o, encode_format)) {
-            self.feed.retuned(encode_format.n_samples_per_sec, encode_format.n_channels);
+            self.feed.retuned(self.id, encode_format.n_samples_per_sec, encode_format.n_channels);
             self.open = Some(encode_format.clone());
         }
         true
     }
 
     fn close(&mut self) {
-        self.feed.closed();
+        self.feed.closed(self.id);
         self.open = None;
     }
 }
 
 impl Drop for FeedMic {
     fn drop(&mut self) {
-        self.feed.closed();
+        self.feed.closed(self.id);
     }
 }
 
@@ -271,5 +307,36 @@ mod tests {
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].len(), 30_000);
         assert!(feed.inner.lock().unwrap().pending.is_empty());
+    }
+
+    #[test]
+    fn an_older_channel_closing_does_not_silence_a_newer_one() {
+        let (feed, states, out) = feed();
+        let mut first = FeedMic::new(feed.clone());
+        let mut second = FeedMic::new(feed.clone());
+        let f = pcm_format(1, 48000, 16);
+        first.open(&f, &f, 8, sink(&out));
+        // The remote opens another before the first closes.
+        second.open(&f, &f, 8, sink(&out));
+        first.close();
+        feed.push(&[1, 0, 2, 0, 3, 0, 4, 0]);
+        assert_eq!(out.lock().unwrap().len(), 1, "the second channel still hears");
+        assert_eq!(*states.lock().unwrap(), vec![Some((48000, 1)), Some((48000, 1))], "and the page was not told it stopped");
+        second.close();
+        assert_eq!(states.lock().unwrap().last(), Some(&None));
+    }
+
+    #[test]
+    fn packets_stay_whole_frames_after_a_retune() {
+        let (feed, _, out) = feed();
+        let mut mic = FeedMic::new(feed.clone());
+        let mono = pcm_format(1, 44100, 16);
+        // 441 frames of mono: 882 bytes, which stereo's 4-byte frames don't divide.
+        assert_eq!(mic.open(&mono, &mono, 882, sink(&out)), OpenReplyPdu::S_OK);
+        assert!(mic.set_format(&pcm_format(2, 44100, 16), 882));
+        feed.push(&vec![1u8; 882]);
+        let sent = out.lock().unwrap();
+        assert!(!sent.is_empty());
+        assert!(sent.iter().all(|p| p.len() % 4 == 0), "{:?}", sent.iter().map(Vec::len).collect::<Vec<_>>());
     }
 }

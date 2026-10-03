@@ -357,9 +357,12 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
+  Future<http.Response> _send(
+    Future<http.Response> Function() request, {
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
     try {
-      return await request().timeout(const Duration(seconds: 20));
+      return await request().timeout(timeout);
     } on TimeoutException {
       throw ServerException(tr.serverNoAnswer);
     } on Exception catch (e) {
@@ -791,7 +794,7 @@ class PeriscopeServer extends ChangeNotifier with WidgetsBindingObserver {
         })
         ..bodyBytes = bytes;
       return http.Response.fromStream(await _client.send(request));
-    });
+    }, timeout: Duration(minutes: 2 + bytes.length ~/ (1 << 20)));
     if (r.statusCode == 401 && !_asksTwoStep(r)) {
       _signedOut = true;
       _error = tr.serverSignedOutAt(base);

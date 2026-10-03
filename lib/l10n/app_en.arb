@@ -2863,5 +2863,7 @@
   "evPowerRestart": "{who} restarted {pc}",
   "@evPowerRestart": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
   "evPowerShutDown": "{who} shut down {pc}",
-  "@evPowerShutDown": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}}
+  "@evPowerShutDown": {"placeholders": {"who": {"type": "String"}, "pc": {"type": "String"}}},
+  "mhBlocked": "{count} hosts are gone from the web console, which looks like a server that was reset or restored, not that many deletions. They stay here and go back to it.",
+  "@mhBlocked": {"placeholders": {"count": {"type": "String"}}}
 }

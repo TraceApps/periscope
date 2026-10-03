@@ -3,6 +3,7 @@
      this page's memory (gone when it's left) so another session to that host
      opens without asking again. -->
 <script>
+  import { untrack } from 'svelte';
   import { api } from '../lib/api.js';
   import Icon from '../lib/Icon.svelte';
   import TerminalSession from './TerminalSession.svelte';
@@ -23,11 +24,15 @@
   });
   // Opened from a link to another host: a tab for it.
   $effect(() => {
-    if (!tabs.some((t) => t.hostId === id)) {
-      const t = open(id);
-      tabs.push(t);
-      active = t.key;
-    }
+    const want = id;
+    // Only when the address names another host: closing a tab must not bring it back.
+    untrack(() => {
+      if (!tabs.some((t) => t.hostId === want)) {
+        const t = open(want);
+        tabs.push(t);
+        active = t.key;
+      }
+    });
   });
   $effect(() => {
     const t = tabs.find((x) => x.key === active);

@@ -42,7 +42,6 @@
   let muted = $state(false);
   // The microphone (RDP): the computer asks for it and says the rate; this page
   // then sends what the browser hears, in 20 ms pieces, until it's closed or muted.
-  let mic = null;
   let micOn = $state(false);
   let micMuted = $state(false);
   let micError = $state('');
@@ -75,8 +74,8 @@
   let frames = 0, received = 0, statTimer = null, barTimer = null, noticeTimer = null;
 
   $effect(() => {
-    api('GET', '/hosts').then((r) => {
-      host = r.hosts.find((h) => h.id === id) ?? null;
+    api('GET', `/hosts/${id}`).then((r) => {
+      host = r;
       if (host) {
         username = host.username;
         auth = host.auth || 'auto';
@@ -88,19 +87,31 @@
     return () => close();
   });
 
+  // Each start has a number; a stop (or a newer start) while one is waiting on the
+  // browser's permission or the worklet cancels it, so a microphone is never
+  // turned on after it was told to stop.
+  let micGen = 0;
+  let micStream = null;
+  let micCtx = null;
+  let micNode = null;
+
   async function micStart(rate) {
     micStop(false);
+    const gen = micGen;
     micError = '';
+    let ctx = null;
     try {
-      mic ??= {};
-      mic.stream ??= await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-      const ctx = new AudioContext({ sampleRate: rate });
+      micStream ??= await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      if (gen !== micGen) { if (!micCtx) micRelease(); return; }
+      ctx = new AudioContext({ sampleRate: rate });
       await ctx.audioWorklet.addModule('/mic-worklet.js');
+      if (gen !== micGen) { ctx.close().catch(() => {}); return; }
       const node = new AudioWorkletNode(ctx, 'mic', { numberOfInputs: 1, numberOfOutputs: 0 });
-      ctx.createMediaStreamSource(mic.stream).connect(node);
+      ctx.createMediaStreamSource(micStream).connect(node);
       const piece = Math.round(rate / 50);
       let held = new Float32Array(0);
       node.port.onmessage = (e) => {
+        if (gen !== micGen) return;
         const f = e.data;
         const next = new Float32Array(held.length + f.length);
         next.set(held);
@@ -120,22 +131,33 @@
           held = held.slice(piece);
         }
       };
-      mic.ctx = ctx;
-      mic.node = node;
+      micCtx = ctx;
+      micNode = node;
       micOn = true;
     } catch (e) {
+      try { ctx?.close(); } catch {}
+      if (gen !== micGen) return;
       console.warn('microphone:', e?.name, e?.message);
       micOn = false;
       micError = e?.name === 'NotAllowedError' ? 'The browser blocked the microphone, so the computer hears nothing.' : 'No microphone could be opened.';
     }
   }
 
-  // Stops sending; [release] also lets go of the microphone itself (the browser's recording light).
+  // Lets go of the microphone itself (the browser's recording light).
+  function micRelease() {
+    micStream?.getTracks().forEach((t) => t.stop());
+    micStream = null;
+  }
+
+  // Stops sending, and cancels a start still waiting; [release] also lets go of
+  // the microphone itself.
   function micStop(release = true) {
-    try { mic?.node?.disconnect(); } catch {}
-    try { mic?.ctx?.close(); } catch {}
-    if (mic) { mic.node = null; mic.ctx = null; }
-    if (release) { mic?.stream?.getTracks().forEach((t) => t.stop()); mic = null; }
+    micGen++;
+    try { micNode?.disconnect(); } catch {}
+    try { micCtx?.close(); } catch {}
+    micNode = null;
+    micCtx = null;
+    if (release) micRelease();
     micOn = false;
   }
 
@@ -212,8 +234,8 @@
         else if (m.type === 'drive') { drive = m.token; loadFiles(); }
         else if (m.type === 'mic') { if (m.rate > 0) micStart(m.rate); else micStop(false); }
         else if (m.type === 'hostkey') { ask = m; stage = 'form'; }
-        else if (m.type === 'error') { error = m.error; reconnecting = false; creds = null; stage = stage === 'screen' ? 'ended' : 'form'; }
-        else if (m.type === 'closed') stage = 'ended';
+        else if (m.type === 'error') { micStop(true); error = m.error; reconnecting = false; creds = null; stage = stage === 'screen' ? 'ended' : 'form'; }
+        else if (m.type === 'closed') { micStop(true); stage = 'ended'; }
       } else {
         const data = e.data;
         received += data.byteLength;
@@ -234,6 +256,8 @@
     if (!creds || attempts >= 3) { reconnecting = false; creds = null; stage = 'ended'; error ||= 'The connection was lost.'; return; }
     attempts++;
     reconnecting = true;
+    // The old session's microphone stops with it; the new one asks for it again.
+    micStop(false);
     clearInterval(driveTimer);
     drive = null; filesOpen = false;
     retryTimer = setTimeout(() => connect(null, true), 1500 * attempts);

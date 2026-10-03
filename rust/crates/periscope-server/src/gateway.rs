@@ -106,18 +106,19 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
 }
 
 /// The hosts this person may open: their own, and those shared with them.
-pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
-    let db = app.db.lock().unwrap();
+/// The hosts [user] may open, as the pages see them; with [only], just that
+/// one (a host opened once, which the list leaves out, is found this way).
+fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
             "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
-             WHERE h.temp = 0 AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
+             WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
                     SELECT 1 FROM saved_folder_shares s WHERE s.user_id = f.user_id AND s.name = f.name AND s.with_user = ?1)))))
              ORDER BY h.label COLLATE NOCASE",
         )?
-        .query_map(params![user.id], |r| {
+        .query_map(params![user.id, only.unwrap_or(-1)], |r| {
             let id: i64 = r.get(0)?;
             Ok((id, r.get::<_, i64>(7)?, json!({
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
@@ -148,6 +149,19 @@ pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Val
         }
         out.push(v);
     }
+    Ok(out)
+}
+
+/// One host, for the page that opens it (including one opened once).
+pub async fn one(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    require(&app)?;
+    let db = app.db.lock().unwrap();
+    visible_hosts(&db, &user, Some(id))?.into_iter().next().map(Json).ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "No such host."))
+}
+
+pub async fn list(State(app): State<Arc<App>>, user: User) -> ApiResult<Json<Value>> {
+    let db = app.db.lock().unwrap();
+    let out = visible_hosts(&db, &user, None)?;
     // The folders you share, and who with.
     let mut folders = Vec::new();
     for name in own_folders(&db, user.id)? {
@@ -185,12 +199,18 @@ async fn ipv4_of(host: &str) -> Option<std::net::Ipv4Addr> {
 pub async fn wake(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
     require(&app)?;
     let row = usable_host(&app, &user, id)?.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."))?;
+    // The wake address is the owner's own (it isn't shown to anyone a host is shared with).
+    if row.owner != user.id {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only the person who saved this host can wake it."));
+    }
     let options: Value = serde_json::from_str(&row.options).unwrap_or_else(|_| json!({}));
     let Some(mac) = options["mac"].as_str().filter(|m| !m.is_empty()).map(str::to_owned) else {
         return Err(ApiError::new(StatusCode::BAD_REQUEST, "This host has no MAC address to wake it with. Add one under Edit."));
     };
     let lan = ipv4_of(row.address.trim()).await;
-    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), |agent_nets| match lan {
+    // Through this person's own computers only (never another person's), on the
+    // host's network when it's known, else any of theirs.
+    let (relayed, direct) = crate::devices::pass_wake(&app, std::slice::from_ref(&mac), Some(user.id), |agent_nets| match lan {
         Some(ip) => agent_nets.iter().filter_map(|n| n.v4).any(|a| a.octets()[..3] == ip.octets()[..3]),
         None => true,
     });
@@ -750,6 +770,9 @@ fn write_mirrored(tx: &rusqlite::Connection, user: i64, h: &Mirrored) -> rusqlit
     let merged = merge_app_options(&old, &h.options, h.rev >= 2);
     // The time of the newest edit it holds: the app's, if it says, never in the future.
     let at = if h.modified > 0 { h.modified.min(now()) } else { now() };
+    // Never earlier than what the server already holds, so an edit's time can't
+    // go backwards and make the next web save look stale.
+    let at = at.max(current.as_ref().map_or(0, |(_, updated)| *updated));
     tx.execute(
         "INSERT INTO saved_hosts (user_id, client_id, label, protocol, address, port, username, grp, created, auth, options, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8, ?10, ?11, ?12)
          ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO UPDATE SET

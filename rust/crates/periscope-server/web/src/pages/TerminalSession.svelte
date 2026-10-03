@@ -70,8 +70,11 @@
   });
 
   $effect(() => {
-    api('GET', '/hosts').then((r) => {
-      host = r.hosts.find((h) => h.id === id) ?? null;
+    let gone = false;
+    api('GET', `/hosts/${id}`).then((r) => {
+      // The tab was closed while this was on its way: nothing to connect.
+      if (gone) return;
+      host = r;
       if (host) {
         username = host.username;
         onTitle(host.label);
@@ -82,8 +85,8 @@
       } else {
         error = 'No such host.';
       }
-    }).catch((e) => (error = e.message));
-    return () => close();
+    }).catch((e) => { if (!gone) error = e.message; });
+    return () => { gone = true; close(); };
   });
 
   function close() {
@@ -225,6 +228,10 @@
       if (r.result === 'done') {
         const verb = { sleep: 'is going to sleep', restart: 'is restarting', shutdown: 'is shutting down' }[powerAsk.a];
         say(`${host?.label} ${verb}.`);
+        powerBusy = false;
+        powerNeeds = false;
+        powerWrong = false;
+        powerPassword = '';
         close();
         return;
       }
@@ -293,7 +300,7 @@
       <div class="field"><label for="t-key">Private Key</label><textarea id="t-key" rows="6" bind:value={key} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" spellcheck="false"></textarea></div>
       <div class="field"><label for="t-phrase">Passphrase (If It Has One)</label><PasswordInput id="t-phrase" bind:value={passphrase} autocomplete="off" /></div>
     {/if}
-    <span class="muted small">Nothing you type here is kept. It goes to the server only to sign in.</span>
+    <span class="muted small">Nothing you type here is saved. It goes to the server only to sign in, and this page keeps it only to open more sessions to this host until you leave.</span>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div><button class="button primary">Connect</button></div>
   </form>
@@ -346,7 +353,7 @@
 </div>
 
 {#if powerOpen}
-  <Modal title="Power" onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; }}>
+  <Modal title="Power" onClose={() => { powerOpen = false; powerAsk = null; powerNote = ''; powerPassword = ''; powerBusy = false; powerNeeds = false; powerWrong = false; }}>
     {#snippet children(close)}
       {#if powerAsk}
         <p>{powerAsk.verb} <b>{host?.label}</b>? Your sessions to it will end.</p>

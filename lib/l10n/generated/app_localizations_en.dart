@@ -7030,4 +7030,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String evPowerShutDown(String who, String pc) {
     return '$who shut down $pc';
   }
+
+  @override
+  String mhBlocked(String count) {
+    return '$count hosts are gone from the web console, which looks like a server that was reset or restored, not that many deletions. They stay here and go back to it.';
+  }
 }

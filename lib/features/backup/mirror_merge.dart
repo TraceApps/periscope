@@ -222,6 +222,7 @@ MirrorMerge mergeMirror(
   final at = now ?? DateTime.now();
   final out = <String, MirrorHost>{};
   final notes = <MirrorNote>[];
+  final goneFromWeb = <String>[];
   for (final id in <String>{...base.keys, ...local.keys, ...remote.keys}) {
     final b = base[id], l = local[id], r = remote[id];
     if (l == null && r == null) continue;
@@ -241,9 +242,12 @@ MirrorMerge mergeMirror(
       } else if (edited) {
         out[id] = h;
         note('kept', here);
+      } else if (onDevice) {
+        // Gone from the web console while unedited here: held for the check below.
+        goneFromWeb.add(id);
       } else {
-        // The side that deleted it is the one it's missing from.
-        note('removed', onDevice ? Side.web : Side.device);
+        // Deleted here while unedited on the web: the web console's copy goes.
+        note('removed', Side.device);
       }
       continue;
     }
@@ -310,6 +314,37 @@ MirrorMerge mergeMirror(
           hostId: id,
           host: merged.label,
           fields: wentOut,
+        ),
+      );
+    }
+  }
+  // Many hosts gone from the web console at once is a server that was reset or
+  // restored from an older backup, not that many deletions: they stay here (and
+  // go back up to it), and it's said. A few really are deleted there.
+  final flood =
+      goneFromWeb.length >= 2 && goneFromWeb.length * 2 >= local.length;
+  if (flood) {
+    for (final id in goneFromWeb) {
+      out[id] = local[id]!;
+    }
+    notes.add(
+      MirrorNote(
+        at: at,
+        kind: 'blocked',
+        hostId: '',
+        host: '',
+        fields: <String>[for (final id in goneFromWeb) local[id]!.label],
+      ),
+    );
+  } else {
+    for (final id in goneFromWeb) {
+      notes.add(
+        MirrorNote(
+          at: at,
+          kind: 'removed',
+          hostId: id,
+          host: local[id]!.label,
+          kept: Side.web,
         ),
       );
     }
