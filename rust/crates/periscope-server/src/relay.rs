@@ -256,12 +256,23 @@ pub fn ice_ufrag(sdp: &str) -> Option<String> {
 /// [sdp] with the relay at [addr] as one more way in, at the lowest
 /// priority, in each section that lists candidates. With [only], the
 /// section's own candidates go, leaving the relay (for testing it).
+#[cfg(test)]
 pub fn with_relay(sdp: &str, addr: SocketAddr, only: bool) -> String {
-    let ours = format!(
-        "a=candidate:psrelay 1 udp 1 {} {} typ host",
-        addr.ip(),
-        addr.port()
-    );
+    with_relays(sdp, &[addr], only)
+}
+
+/// The same with several ways in to the relay (the server's address outside,
+/// and on its own networks), the first preferred.
+pub fn with_relays(sdp: &str, addrs: &[SocketAddr], only: bool) -> String {
+    let ours = addrs
+        .iter()
+        .enumerate()
+        .map(|(i, addr)| {
+            let foundation = if i == 0 { String::new() } else { i.to_string() };
+            format!("a=candidate:psrelay{foundation} 1 udp {} {} {} typ host", addrs.len() - i, addr.ip(), addr.port())
+        })
+        .collect::<Vec<_>>()
+        .join("\r\n");
     let mut out: Vec<&str> = Vec::new();
     let mut pending = false;
     for line in sdp.lines() {

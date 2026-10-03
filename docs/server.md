@@ -70,7 +70,7 @@ setting is yours to change again.
 | Variable | What it does |
 |---|---|
 | `PERISCOPE_PUBLIC_URL` | The address people open. |
-| `PERISCOPE_RELAY_ADDRESS` | The relay's address and UDP port from outside, or `off`. |
+| `PERISCOPE_RELAY_ADDRESS` | The relay's address and UDP port from outside, or `off` (behind a Cloudflare Tunnel, which carries no UDP). Off or not, the relay is still offered on the server's own networks (its home network, a Tailscale one), so connections inside them always have it. |
 | `PERISCOPE_PORT`, `PERISCOPE_DATA`, `PERISCOPE_AGENTS` | The port (28740), the data folder, and the folder of agent builds. |
 | `PERISCOPE_SMTP_HOST` `_PORT` `_SECURE` `_USER` `_PASS` `_FROM` | The mail server, for [email](#email). `_PASS_FILE` reads the password from a file (a Docker secret). `_SECURE` is on for port 465. |
 | `PERISCOPE_OIDC_ISSUER` `_CLIENT_ID` `_CLIENT_SECRET` | A [single sign-on](#single-sign-on) provider (all three make it). `_CLIENT_SECRET_FILE` reads the secret from a file. |

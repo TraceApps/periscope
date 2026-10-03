@@ -72,30 +72,108 @@ fn host_of(url: &str) -> &str {
     }
 }
 
-/// Where viewers and agents reach the relay: PERISCOPE_RELAY_ADDRESS
-/// ("relay.example.com" or with its port, when it's forwarded to another),
-/// or else the address people reach the server by, on the relay's port.
-async fn relay_addr(app: &App, headers: &HeaderMap) -> Option<SocketAddr> {
-    let relay = app.relay.as_ref()?;
-    // Off: no UDP forwarded yet (a Cloudflare Tunnel carries none).
-    if relay_off(app) {
-        return None;
+/// Where viewers reach the relay, best first: PERISCOPE_RELAY_ADDRESS
+/// ("relay.example.com" or with its port, when it's forwarded to another);
+/// else the public address the server is known by, unless the relay is off
+/// for the outside (a Cloudflare Tunnel carries no UDP); then the address
+/// this viewer reached the server at, and every network the server is on
+/// itself (its home network, a Tailscale one), which need no forwarding.
+/// Each is a way in; the two ends use whichever answers.
+async fn relay_addrs(app: &App, headers: &HeaderMap) -> Vec<SocketAddr> {
+    let Some(relay) = app.relay.as_ref() else { return Vec::new() };
+    let mut out: Vec<SocketAddr> = Vec::new();
+    if !relay_off(app) {
+        let (host, port) = match &app.relay_address {
+            Some(a) => match a.rsplit_once(':') {
+                Some((h, p)) if !h.contains(':') && p.parse::<u16>().is_ok() => (h.to_owned(), p.parse().unwrap()),
+                _ => (a.trim_matches(['[', ']']).to_owned(), relay.port),
+            },
+            None => (host_of(&base_url(app, headers)).to_owned(), relay.port),
+        };
+        if let Ok(found) = tokio::net::lookup_host((host.as_str(), port)).await {
+            let found: Vec<SocketAddr> = found.collect();
+            if let Some(a) = found.iter().find(|a| a.is_ipv4()).or(found.first()) {
+                out.push(*a);
+            }
+        }
     }
-    let configured = app.relay_address.clone();
-    let (host, port) = match &configured {
-        Some(a) => match a.rsplit_once(':') {
-            Some((h, p)) if !h.contains(':') && p.parse::<u16>().is_ok() => (h.to_owned(), p.parse().unwrap()),
-            _ => (a.trim_matches(['[', ']']).to_owned(), relay.port),
-        },
-        None => (host_of(&base_url(app, headers)).to_owned(), relay.port),
-    };
-    let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port)).await.ok()?.collect();
-    addrs.iter().find(|a| a.is_ipv4()).or(addrs.first()).copied()
+    // The address this request came to (not the public URL's): at home, the
+    // server's own.
+    let asked = headers.get("host").and_then(|h| h.to_str().ok()).map(|h| host_of(&format!("http://{h}")).trim_matches(['[', ']']).to_owned());
+    if let Some(ip) = asked.and_then(|h| h.parse::<std::net::IpAddr>().ok())
+        && !ip.is_loopback()
+    {
+        out.push(SocketAddr::new(ip, relay.port));
+    }
+    for ip in own_addresses() {
+        out.push(SocketAddr::new(std::net::IpAddr::V4(ip), relay.port));
+    }
+    let mut seen = Vec::new();
+    out.retain(|a| {
+        let new = !seen.contains(a);
+        seen.push(*a);
+        new
+    });
+    out
 }
 
-/// Whether PERISCOPE_RELAY_ADDRESS says the relay is off.
+/// The relay address the agent on a computer is told: the server's own
+/// address on the computer's network when they share one (an agent at home
+/// reaches the server there, never through an internet address it can't loop
+/// back to), else the first way in.
+fn agent_relay(addrs: &[SocketAddr], theirs: &[std::net::Ipv4Addr]) -> Option<SocketAddr> {
+    let v4 = |a: &SocketAddr| match a.ip() {
+        std::net::IpAddr::V4(ip) => Some(ip),
+        _ => None,
+    };
+    addrs
+        .iter()
+        .find(|a| v4(a).is_some_and(|me| theirs.iter().any(|t| t.octets()[..3] == me.octets()[..3])))
+        .or_else(|| addrs.iter().find(|a| v4(a).is_some_and(|me| me.is_private())))
+        .or(addrs.first())
+        .copied()
+}
+
+/// The server's own IPv4 addresses on real networks: not loopback, link
+/// local, or the bridges Docker and virtual machines make on its machine (a
+/// Tailscale address is kept: viewers on the tailnet reach the relay there).
+pub(crate) fn own_addresses() -> Vec<std::net::Ipv4Addr> {
+    let mut out = Vec::new();
+    #[cfg(unix)]
+    // SAFETY: getifaddrs hands back a list, read while it's alive and freed
+    // with freeifaddrs.
+    unsafe {
+        let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+        if libc::getifaddrs(&mut list) != 0 {
+            return out;
+        }
+        let mut at = list;
+        while !at.is_null() {
+            let a = &*at;
+            at = a.ifa_next;
+            if a.ifa_addr.is_null() || i32::from((*a.ifa_addr).sa_family) != libc::AF_INET {
+                continue;
+            }
+            let name = std::ffi::CStr::from_ptr(a.ifa_name).to_string_lossy();
+            if ["lo", "docker", "br-", "veth", "virbr", "vnet", "cni", "podman"].iter().any(|p| name.starts_with(p)) {
+                continue;
+            }
+            let sin = &*(a.ifa_addr as *const libc::sockaddr_in);
+            let ip = std::net::Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr));
+            if !ip.is_loopback() && !ip.is_link_local() && !out.contains(&ip) {
+                out.push(ip);
+            }
+        }
+        libc::freeifaddrs(list);
+    }
+    out
+}
+
+/// Whether the relay is off for the outside (PERISCOPE_RELAY_ADDRESS "off",
+/// or "false", "no", "none", "0", "disabled"): no internet address is offered
+/// for it, but the server's own networks still are.
 pub fn relay_off(app: &App) -> bool {
-    app.relay_address.as_deref().is_some_and(|a| a.eq_ignore_ascii_case("off"))
+    app.relay_address.as_deref().is_some_and(|a| ["off", "false", "no", "none", "0", "disabled"].iter().any(|o| a.trim().eq_ignore_ascii_case(o)))
 }
 
 /// A viewer's offer, for device [id]; the agent's answer back.
@@ -152,7 +230,9 @@ pub(crate) async fn open_session(
         .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
     let viewer_ufrag = relay::ice_ufrag(&offer)
         .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, "That isn't a WebRTC offer."))?;
-    let addr = relay_addr(app, headers).await;
+    let addrs = relay_addrs(app, headers).await;
+    let machine: String = app.db.lock().unwrap().query_row("SELECT machine FROM devices WHERE id = ?1", rusqlite::params![id], |r| r.get(0)).unwrap_or_default();
+    let addr = agent_relay(&addrs, &crate::devices::lan_addresses(&machine));
     let token = addr.map(|_| app.relay.as_ref().unwrap().open(&viewer_ufrag));
 
     let session = SESSIONS.fetch_add(1, Ordering::Relaxed);
@@ -194,11 +274,12 @@ pub(crate) async fn open_session(
     crate::log_line!("{by} connecting to {name}{}", if addr.is_some() { "" } else { " (no relay)" });
     note("connect", json!({ "from": by, "relay": addr.is_some() }));
     let sdp = match (addr, &token) {
-        (Some(addr), Some(token)) => {
+        (Some(addr), Some(token)) if !addrs.is_empty() => {
             if let Some(ufrag) = relay::ice_ufrag(&sdp) {
                 app.relay.as_ref().unwrap().answered(token, &ufrag);
             }
-            relay::with_relay(&sdp, addr, app.relay_only)
+            crate::log_line!("relay for {name}: agent told {addr}, viewer offered {}", addrs.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", "));
+            relay::with_relays(&sdp, &addrs, app.relay_only)
         }
         _ => sdp,
     };
@@ -261,5 +342,42 @@ mod tests {
         assert_eq!(host_of("https://remote.example.com"), "remote.example.com");
         assert_eq!(host_of("http://198.51.100.159:8090"), "198.51.100.159");
         assert_eq!(host_of("http://[::1]:8080/x"), "::1");
+    }
+}
+
+#[cfg(test)]
+mod relay_choice_tests {
+    use super::*;
+
+    fn a(s: &str) -> SocketAddr {
+        s.parse().unwrap()
+    }
+
+    /// At home the agent is told the server's address on its own network,
+    /// not the one on the internet it can't loop back to.
+    #[test]
+    fn the_agent_gets_the_server_on_its_own_network() {
+        let addrs = [a("203.0.113.9:28740"), a("192.0.2.4:28740"), a("100.90.1.2:28740")];
+        assert_eq!(agent_relay(&addrs, &["192.0.2.106".parse().unwrap()]), Some(a("192.0.2.4:28740")));
+        // Away: the first way in.
+        assert_eq!(agent_relay(&addrs, &["192.168.7.20".parse().unwrap()]), Some(a("192.0.2.4:28740")));
+        assert_eq!(agent_relay(&[a("203.0.113.9:28740")], &[]), Some(a("203.0.113.9:28740")));
+        assert_eq!(agent_relay(&[], &[]), None);
+    }
+
+    #[test]
+    fn every_way_in_is_a_candidate_the_first_preferred() {
+        let sdp = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=candidate:1 1 udp 2130706431 10.0.0.2 5000 typ host\r\na=end-of-candidates\r\n";
+        let out = relay::with_relays(sdp, &[a("192.0.2.4:28740"), a("100.90.1.2:28740")], false);
+        assert!(out.contains("a=candidate:psrelay 1 udp 2 192.0.2.4 28740 typ host"));
+        assert!(out.contains("a=candidate:psrelay1 1 udp 1 100.90.1.2 28740 typ host"));
+        assert!(out.contains("10.0.0.2 5000"));
+    }
+
+    #[test]
+    fn the_servers_own_addresses_leave_out_loopback_and_bridges() {
+        for ip in own_addresses() {
+            assert!(!ip.is_loopback() && !ip.is_link_local());
+        }
     }
 }

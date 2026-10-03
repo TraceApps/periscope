@@ -1003,6 +1003,11 @@ fn networks(machine: &str) -> Vec<Net> {
         .unwrap_or_default()
 }
 
+/// The IPv4 addresses a computer reported on its wired and Wi-Fi networks.
+pub(crate) fn lan_addresses(machine: &str) -> Vec<std::net::Ipv4Addr> {
+    networks(machine).iter().filter_map(|n| n.v4).collect()
+}
+
 /// Whether network [a] is on the same LAN as any of [nets]: same IPv4 /24,
 /// the common home and office case.
 fn shares_lan(a: &Net, nets: &[Net]) -> bool {
