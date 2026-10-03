@@ -2556,11 +2556,14 @@ document.addEventListener('visibilitychange', () => send(`p ${document.hidden ? 
 // How far connecting has got, said while there's no picture yet (not on a
 // reconnect, which says its own).
 const stage = text => { if (!conn && !reconnecting) say(text); };
+// The connection being made now, so one that never gets in can be closed.
+let pendingPc = null;
 async function open(ready) {
   stage('Getting ready…');
   // Through a server, its public address services, to connect straight
   // across the internet where the routers allow it.
   const pc = new RTCPeerConnection({ certificates: [await identity()], iceServers: CONFIG.iceServers || [] });
+  pendingPc = pc;
   // Mouse, touch and keys go back on this, in order.
   // The monitor chosen before, when connecting again: in the channel's
   // name, so the computer's first picture is of it.
@@ -2589,7 +2592,7 @@ async function open(ready) {
       }
       else if (line.startsWith('h ')) {
         hello(line);
-        if (line.startsWith('h ok')) { c.heard = Date.now(); ready(c); }
+        if (line.startsWith('h ok')) { c.heard = Date.now(); if (pendingPc === pc) pendingPc = null; ready(c); }
       }
       // Another device connected in this one's place: over, and not taken
       // back by connecting again.
@@ -2796,10 +2799,10 @@ async function takeOver(next) {
   say('');
 }
 
-function showEnded(why) {
-  document.getElementById('endedTitle').textContent = 'Disconnected';
+function showEnded(why, title = 'Disconnected', button = 'Connect Again') {
+  document.getElementById('endedTitle').textContent = title;
   document.getElementById('endedText').textContent = why;
-  document.getElementById('again').textContent = 'Connect Again';
+  document.getElementById('again').textContent = button;
   document.getElementById('ended').hidden = false;
 }
 
@@ -3035,8 +3038,20 @@ async function connect() {
     }
   }, 9000);
   video.addEventListener('playing', () => clearTimeout(slow), { once: true });
+  // Not in after half a minute: said plainly, with a way to try again, rather
+  // than left on "Still working" for good. (The connection that never got in
+  // is closed so it can't join later, behind a new one.)
+  let gaveUp = false;
+  const giveUp = setTimeout(() => {
+    gaveUp = true;
+    clearTimeout(slow);
+    try { pendingPc?.close(); } catch {}
+    pendingPc = null;
+    say('');
+    showEnded(`${COMPUTER} didn’t answer in 30 seconds. It may be asleep or offline, its firewall may be blocking the connection, or this network may be blocking a direct one.`, 'Couldn’t Connect', 'Try Again');
+  }, 30000);
   conn = await new Promise((resolve, reject) => {
-    open(c => { if (!conn) resolve(c); }).catch(reject);
+    open(c => { if (!conn && !gaveUp) { clearTimeout(giveUp); resolve(c); } }).catch(e => { clearTimeout(giveUp); reject(e); });
   });
   stage('Setting up the connection…');
   video.srcObject = conn.media;
