@@ -2582,21 +2582,47 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     return handled;
   }
 
-  /// Keys pressed while Ctrl+V's V waits for the clipboard (V's release,
-  /// Ctrl's), sent after it in order; null when no paste is waiting.
-  List<KeyEvent>? _afterPaste;
+  /// Keys and mouse buttons pressed while a paste waits for the clipboard
+  /// (V's release, Ctrl's, the right button's), sent after it in order;
+  /// null when no paste is waiting.
+  List<VoidCallback>? _afterPaste;
 
   /// How long the remote's programs are given to see a new clipboard
-  /// before V: Windows Terminal, pasting at once, gets the one before.
+  /// before the paste: Windows Terminal, pasting at once, gets the one
+  /// before.
   static const Duration _pasteSettle = Duration(milliseconds: 150);
 
+  /// What's copied here goes to the remote first (if it's new since the
+  /// last look, every 2 seconds), then [paste], then whatever was pressed
+  /// meanwhile, as the browser viewer does.
+  void _clipboardFirst(VoidCallback paste) {
+    _afterPaste = <VoidCallback>[];
+    unawaited(() async {
+      try {
+        if (await _clip.check()) await Future<void>.delayed(_pasteSettle);
+      } catch (_) {
+        // Pasted with what the remote had.
+      } finally {
+        final queued = _afterPaste ?? const <VoidCallback>[];
+        _afterPaste = null;
+        if (mounted) {
+          paste();
+          for (final then in queued) {
+            then();
+          }
+        }
+      }
+    }());
+  }
+
   /// Ctrl+V (Cmd+V on a Mac) pastes what's copied here, not what was
-  /// copied when the clipboard was last looked at (every 2 seconds): it's
-  /// sent first, then V goes down there, as the browser viewer does.
+  /// copied when the clipboard was last looked at.
   bool _holdForPaste(SessionInput input, KeyEvent event) {
     final later = _afterPaste;
     if (later != null) {
-      later.add(event);
+      later.add(() {
+        if (identical(_input, input)) _forwardKey(input, event);
+      });
       return true;
     }
     final keys = HardwareKeyboard.instance;
@@ -2609,23 +2635,29 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         keys.isAltPressed) {
       return false;
     }
-    _afterPaste = <KeyEvent>[];
-    unawaited(() async {
-      try {
-        if (await _clip.check()) await Future<void>.delayed(_pasteSettle);
-      } catch (_) {
-        // Pasted with what the remote had.
-      } finally {
-        final queued = _afterPaste ?? const <KeyEvent>[];
-        _afterPaste = null;
-        if (mounted && identical(_input, input)) {
-          _forwardKey(input, event);
-          for (final e in queued) {
-            _forwardKey(input, e);
-          }
-        }
-      }
-    }());
+    _clipboardFirst(() {
+      if (identical(_input, input)) _forwardKey(input, event);
+    });
+    return true;
+  }
+
+  /// A right click (which pastes in Windows Terminal, and opens the menu
+  /// with Paste elsewhere) sends what's copied here first, as Ctrl+V does.
+  /// Mouse buttons pressed while a paste waits wait too.
+  bool _holdMouseForPaste(PointerEvent e) {
+    final later = _afterPaste;
+    if (later != null) {
+      later.add(() => _mouseButtons(e));
+      return true;
+    }
+    if (e is! PointerDownEvent ||
+        e.buttons & kSecondaryMouseButton == 0 ||
+        _isTouchPlatform ||
+        !_hasFrame ||
+        !_sharingClipboard) {
+      return false;
+    }
+    _clipboardFirst(() => _mouseButtons(e));
     return true;
   }
 
@@ -4587,7 +4619,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 if (_isTouch(e)) {
                   _loupeDown(e);
                   _touchDown(e);
-                } else {
+                } else if (!_holdMouseForPaste(e)) {
                   _mouseButtons(e);
                 }
               },
@@ -4605,7 +4637,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 if (_isTouch(e)) {
                   _touch.up(e.pointer);
                   _loupeUp(e);
-                } else {
+                } else if (!_holdMouseForPaste(e)) {
                   _mouseButtons(e);
                 }
               },

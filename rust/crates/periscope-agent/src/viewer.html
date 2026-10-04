@@ -1428,19 +1428,36 @@ function wireInput(send, backlog, files) {
     const p = spot(e);
     if (!p) return;
     video.setPointerCapture(e.pointerId);
-    move = null;
-    sendMove(p, true);
-    // A finger or pen is the left button.
-    send(`b ${e.pointerType === 'mouse' ? e.button : 0} 1`);
     e.preventDefault();
+    // A finger or pen is the left button.
+    const button = e.pointerType === 'mouse' ? e.button : 0;
+    const press = () => { move = null; sendMove(p, true); send(`b ${button} 1`); };
+    if (clicking) { clicking.later.push(press); return; }
+    // A right click (which pastes in Windows Terminal, and opens the menu
+    // with Paste elsewhere) sends what's copied here first, as Ctrl+V
+    // does, where the browser lets the page read it; the first one asks.
+    if (button === 2 && clip.readable === 'granted') {
+      clicking = { later: [] };
+      clip.fresh().then(sent => setTimeout(() => {
+        press();
+        for (const then of clicking.later) then();
+        clicking = null;
+      }, sent ? PASTE_SETTLE : 0));
+      return;
+    }
+    if (button === 2 && clip.readable === 'prompt') clip.fresh();
+    press();
   });
+  // A right click waiting for the clipboard: buttons pressed and let go
+  // meanwhile wait behind it.
+  let clicking = null;
   const up = e => {
     if (e.pointerType === 'touch') { (e.type === 'pointercancel' ? touched.cancel : touched.up)(e); return; }
     if (captured()) { heldButtons(e.buttons); return; }
     const p = spot(e);
-    move = null;
-    if (p) sendMove(p, true);
-    send(`b ${e.pointerType === 'mouse' ? e.button : 0} 0`);
+    const button = e.pointerType === 'mouse' ? e.button : 0;
+    const release = () => { move = null; if (p) sendMove(p, true); send(`b ${button} 0`); };
+    if (clicking) clicking.later.push(release); else release();
   };
   video.addEventListener('pointerup', up);
   video.addEventListener('pointercancel', up);
@@ -1976,16 +1993,26 @@ const clip = {
     msg.set(bytes, 1);
     clip.send(msg);
   },
+  // Whether the browser lets this page read what's copied here: 'granted',
+  // 'prompt' or 'denied'; null where it can't say (Firefox, Safari).
+  readable: null,
+  // Reads what's copied here and sends it if it's new: whether it went.
+  async fresh() {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text && text !== clip.last) { clip.text(text); return true; }
+    } catch {}
+    return false;
+  },
   async sync() {
     if (clip.owed) { clip.put(clip.owed); return; }
-    try {
-      const allowed = await navigator.permissions?.query({ name: 'clipboard-read' });
-      if (allowed?.state !== 'granted') return;
-      const text = await navigator.clipboard.readText();
-      if (text && text !== clip.last) clip.text(text);
-    } catch {}
+    if (clip.readable === 'granted') clip.fresh();
   },
 };
+navigator.permissions?.query({ name: 'clipboard-read' }).then(s => {
+  clip.readable = s.state;
+  s.onchange = () => { clip.readable = s.state; };
+}).catch(() => {});
 addEventListener('focus', () => clip.sync());
 addEventListener('pointerdown', () => { if (clip.owed) clip.put(clip.owed); }, true);
 
