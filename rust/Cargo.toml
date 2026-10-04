@@ -34,6 +34,15 @@ strip = true
 # For trying changes here: optimized, so a test agent streams as a real one
 # does, but without release's whole-program pass, which takes minutes on
 # any change. What's shipped (the server image, APKs, releases) is release.
+# Dev server images (tool/build_server_image.sh): optimized as release, but
+# thin LTO across 16 units and incremental, so rebuilding after a change takes
+# seconds, not minutes; releases (tags, CI) keep `release`.
+[profile.image]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+incremental = true
+
 [profile.quick]
 inherits = "release"
 lto = false

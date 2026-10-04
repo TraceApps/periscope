@@ -23,7 +23,7 @@ if [ -z "${IN_CONTAINER:-}" ]; then
   # keeps the image, so this is instant after the first time.
   docker build -q -t periscope-linux-builder -f tool/linux-builder.Dockerfile tool >/dev/null
   exec docker run --rm \
-    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER \
+    -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e WITH_SERVER -e PROFILE \
     -v "$PWD":/src -w /src \
     -v periscope-agent-cargo:/root/.cargo \
     -v periscope-agent-rustup:/root/.rustup \
@@ -66,15 +66,17 @@ if [ ! -f "/opt/ffmpeg/$FFMPEG/lib/libavcodec.a" ]; then
   )
 fi
 
-echo "Building the agent"
+# PROFILE=image (dev server images) builds fast; release by default.
+PROFILE="${PROFILE:-release}"
+echo "Building the agent ($PROFILE)"
 export PKG_CONFIG_PATH="/opt/ffmpeg/$FFMPEG/lib/pkgconfig"
 export CARGO_TARGET_DIR=/target
-(cd rust && cargo build --release -p periscope-agent --features portable)
+(cd rust && cargo build --profile "$PROFILE" -p periscope-agent --features portable)
 
 arch=$(uname -m)
 out="build/periscope-agent-linux-$arch"
 mkdir -p build
-cp /target/release/periscope-agent "$out"
+cp "/target/$PROFILE/periscope-agent" "$out"
 strip "$out"
 chown "$HOST_UID:$HOST_GID" build "$out"
 echo "What it needs from the system:"
@@ -85,9 +87,9 @@ ls -la "$out"
 # web interface is built in beside it (web/dist, built first on the host).
 if [ -n "${WITH_SERVER:-}" ]; then
   echo "Building the server"
-  (cd rust && cargo build --release -p periscope-server)
+  (cd rust && cargo build --profile "$PROFILE" -p periscope-server)
   server="build/periscope-server-linux-$arch"
-  cp /target/release/periscope-server "$server"
+  cp "/target/$PROFILE/periscope-server" "$server"
   strip "$server"
   chown "$HOST_UID:$HOST_GID" "$server"
   ls -la "$server"

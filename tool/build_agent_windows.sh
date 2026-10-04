@@ -9,7 +9,7 @@ MODE="${1:-build}"
 
 if [ -z "${IN_CONTAINER:-}" ]; then
   docker build -q -t periscope-windows-builder -f tool/windows-builder.Dockerfile tool >/dev/null
-  exec docker run --rm -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MODE="$MODE" \
+  exec docker run --rm -e IN_CONTAINER=1 -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e MODE="$MODE" -e PROFILE \
     -v "$PWD":/src -w /src \
     -v periscope-win-cargo:/root/.cargo \
     -v periscope-win-rustup:/root/.rustup \
@@ -44,17 +44,24 @@ if [ "$MODE" = "check" ]; then
   cargo check --profile quick --target x86_64-pc-windows-gnu -p periscope-agent --features portable
   exit 0
 fi
-# Rebuild libopus with the flags above (its cached object predates them).
-rm -rf /target/x86_64-pc-windows-gnu/*/build/*opus* /target/x86_64-pc-windows-gnu/*/deps/*opus* 2>/dev/null || true
+# Rebuild libopus with the flags above once, when its cached object predates
+# them (a marker says it's been done); not on every build, which cost a
+# C compile of the whole library each time.
+if [ ! -f /target/.opus-flags-v1 ]; then
+  rm -rf /target/x86_64-pc-windows-gnu/*/build/*opus* /target/x86_64-pc-windows-gnu/*/deps/*opus* 2>/dev/null || true
+  touch /target/.opus-flags-v1
+fi
+# PROFILE=image (dev server images) builds fast; release by default.
+PROFILE="${PROFILE:-release}"
 # -lstrmiids again at the end: FFmpeg's Media Foundation encoder references
 # IID_ICodecAPI from it, and a single-pass linker needs it after avcodec.
-cargo rustc --release --target x86_64-pc-windows-gnu -p periscope-agent --features portable \
+cargo rustc --profile "$PROFILE" --target x86_64-pc-windows-gnu -p periscope-agent --features portable \
   -- -C link-arg=-Wl,-Bstatic -C link-arg=-lssp -C link-arg=-Wl,-Bdynamic \
      -C link-arg=-ladvapi32 -C link-arg=-lmingwex -C link-arg=-lmsvcrt \
      -C link-arg=-lstrmiids -C link-arg=-lmfuuid -C link-arg=-lole32
 out=../build/periscope-agent-windows-x64.exe
 mkdir -p ../build
-cp /target/x86_64-pc-windows-gnu/release/periscope-agent.exe "$out"
+cp "/target/x86_64-pc-windows-gnu/$PROFILE/periscope-agent.exe" "$out"
 x86_64-w64-mingw32-strip "$out" || true
 chown "$HOST_UID:$HOST_GID" ../build "$out"
 ls -la "$out"

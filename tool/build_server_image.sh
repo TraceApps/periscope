@@ -33,7 +33,10 @@ echo "==> Web interface"
   npm run build
 )
 
-echo "==> Server and agent"
+# A dev image builds with the fast profile (see rust/Cargo.toml's
+# [profile.image]); a tagged one, PROFILE=release, the slow, smallest one.
+if [ "$TAG" = "dev" ]; then export PROFILE="${PROFILE:-image}"; else export PROFILE="${PROFILE:-release}"; fi
+echo "==> Server and agent ($PROFILE)"
 WITH_SERVER=1 tool/build_agent.sh
 
 # The Windows agent too, so a Windows computer's install link has something
