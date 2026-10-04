@@ -2790,14 +2790,17 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _recordingTexture = id;
     _recordingPath = path;
     _recordedFor.value = Duration.zero;
-    _recordingTick = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      _recordedFor.value = DateTime.now().difference(started);
-    });
+    // Set before anything can return: finishing needs it, and the screen
+    // may have closed while the recording was starting.
+    _recordingSince = started;
     if (!mounted || _disposed) {
       unawaited(_finishRecording());
       return;
     }
-    setState(() => _recordingSince = started);
+    _recordingTick = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      _recordedFor.value = DateTime.now().difference(started);
+    });
+    setState(() {});
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -2886,6 +2889,16 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// Video in the menu: the next codec preference, told to the computer at
   /// once, as the browser viewer's; remembered on this device.
   Future<void> _cycleVideo() async {
+    // A recording keeps the pictures as they come, in one format: the
+    // change waits until it's saved (the browser re-encodes, so it needn't).
+    if (_recording) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.sessionVideoWhileRecording)),
+        );
+      return;
+    }
     final settings = AppScope.of(context).settings;
     final next = VideoPref.parse(settings.videoCodec).next;
     agent.setVideoCodec(pref: next.name);

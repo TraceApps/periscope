@@ -6376,6 +6376,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverLogCopied => 'Copied.';
 
   @override
+  String get serverLogCopiedPart =>
+      'Copied the newest part. The whole log is too big for this device\'s clipboard: use Share or Save for all of it.';
+
+  @override
+  String get serverLogCopyFailed =>
+      'Couldn\'t copy the log. Use Share or Save instead.';
+
+  @override
+  String get serverLogShareFailed => 'Couldn\'t share the log.';
+
+  @override
   String serverLogSaved(String name) {
     return 'Saved: $name';
   }
@@ -7354,6 +7365,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionRecordingFailed(String error) {
     return 'Couldn\'t start recording ($error).';
   }
+
+  @override
+  String get sessionVideoWhileRecording =>
+      'Stop recording first: a recording keeps one video format.';
 
   @override
   String sessionRecordingSaved(String where) {

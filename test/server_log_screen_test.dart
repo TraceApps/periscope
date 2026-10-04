@@ -61,13 +61,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(asked, <bool>[false]);
-    String shown() =>
-        tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    // The lines laid out in the list (all of them, at this size).
+    String shown() => tester
+        .widgetList<Text>(
+          find.descendant(of: find.byType(ListView), matching: find.byType(Text)),
+        )
+        .map((t) => t.data)
+        .join('\n');
     expect(shown(), contains('device #3 online'));
     expect(find.text('4 lines'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'den pc');
-    await tester.pump();
+    // Filtered once typing pauses.
+    await tester.pump(const Duration(milliseconds: 200));
     expect(shown(), isNot(contains('online')));
     expect(find.text('1 line'), findsOneWidget);
 

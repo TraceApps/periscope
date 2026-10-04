@@ -362,8 +362,8 @@ pub struct Summary {
 
 /// A recording in progress: pictures in, an MP4 file out. It starts with a
 /// keyframe that carries its parameter sets; pictures before one are left
-/// out, as are any in another codec than the first (the agent changed what
-/// it sends partway through).
+/// out, and it ends where the codec or the size changes (the file has one of
+/// each).
 pub struct Recorder {
     path: PathBuf,
     writer: Option<Mp4Writer>,
@@ -376,6 +376,9 @@ pub struct Recorder {
     started: Option<Instant>,
     frames: u64,
     error: Option<String>,
+    /// The picture changed codec or size partway (the H.265 fallback, a
+    /// remote desktop resized): the file, which has one of each, ends there.
+    cut: bool,
 }
 
 impl Recorder {
@@ -383,7 +386,7 @@ impl Recorder {
     pub fn create(path: impl Into<PathBuf>) -> Result<Self, String> {
         let path = path.into();
         let writer = Mp4Writer::create(&path).map_err(|e| format!("couldn't create {}: {e}", path.display()))?;
-        Ok(Self { path, writer: Some(writer), config: None, first: None, last: 0, started: None, frames: 0, error: None })
+        Ok(Self { path, writer: Some(writer), config: None, first: None, last: 0, started: None, frames: 0, error: None, cut: false })
     }
 
     /// Whether a keyframe is still needed to start from.
@@ -394,7 +397,7 @@ impl Recorder {
     /// One access unit (Annex B) at [micros] on the caller's clock, shown
     /// at [size] when known.
     pub fn push(&mut self, data: &[u8], codec: Codec, micros: u64, size: Option<(u32, u32)>) {
-        if self.error.is_some() {
+        if self.error.is_some() || self.cut {
             return;
         }
         let nals = nal_units(data);
@@ -406,7 +409,8 @@ impl Recorder {
             let Some((width, height)) = size.filter(|_| key && complete) else { return };
             self.config = Some(Config { codec, width, height, vps, sps, pps });
         }
-        if self.config.as_ref().is_some_and(|c| c.codec != codec) {
+        if self.config.as_ref().is_some_and(|c| c.codec != codec || size.is_some_and(|s| s != (c.width, c.height))) {
+            self.cut = true;
             return;
         }
         let first = *self.first.get_or_insert(micros);
@@ -441,7 +445,9 @@ impl Recorder {
         // the time since the first, less the time the pictures cover.
         let covered = self.last - self.first.unwrap_or(self.last);
         let wall = self.started.map_or(0, |s| s.elapsed().as_micros() as u64);
-        let last_us = wall.saturating_sub(covered).max(1_000_000 / 30);
+        // Cut short, it ends with the last picture it has (not that picture
+        // held for the rest of the session).
+        let last_us = if self.cut { 1_000_000 / 30 } else { wall.saturating_sub(covered).max(1_000_000 / 30) };
         let seconds = (covered + last_us) as f64 / 1e6;
         let last = last_us * TIMESCALE / 1_000_000;
         writer
@@ -559,6 +565,22 @@ mod tests {
         // Both pictures, length-prefixed: SPS, PPS and IDR, then the P.
         let (_, mdat) = top_boxes(&bytes)[1].clone();
         assert_eq!(mdat, 16 + (4 + 8) + (4 + 4) + (4 + 4) + (4 + 3));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_new_size_ends_the_recording_without_a_frozen_tail() {
+        let path = temp("cut.mp4");
+        let mut r = Recorder::create(&path).unwrap();
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 1, 2, 3]]), Codec::H264, 0, Some((640, 480)));
+        r.push(&annexb(&[&[0x41, 4, 5]]), Codec::H264, 33_333, Some((640, 480)));
+        // Resized: the file ends here, even when the old size comes back.
+        r.push(&annexb(&[&SPS, &PPS, &[0x65, 6]]), Codec::H264, 66_666, Some((800, 600)));
+        r.push(&annexb(&[&[0x41, 7]]), Codec::H264, 99_999, Some((640, 480)));
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let summary = r.finish().unwrap();
+        assert_eq!(summary.frames, 2);
+        assert!(summary.seconds < 0.1, "{} s: the last picture was held on", summary.seconds);
         let _ = std::fs::remove_file(&path);
     }
 

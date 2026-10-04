@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/file_names.dart';
 import '../../core/theme/theme.dart';
 import '../../core/theme/tokens.dart';
 import '../../l10n/l10n.dart';
@@ -77,7 +78,10 @@ String recordedFor(Duration d) =>
 String recordingName(String host, DateTime started) {
   String two(int n) => n.toString().padLeft(2, '0');
   final s = started;
-  return '$host ${s.year}-${two(s.month)}-${two(s.day)}-'
+  // A name that's one file, wherever it's saved (a host label can hold
+  // a slash or a colon).
+  final name = safeFileName(host.replaceAll(RegExp(r'[/\\]'), '-'));
+  return '$name ${s.year}-${two(s.month)}-${two(s.day)}-'
       '${two(s.hour)}-${two(s.minute)}-${two(s.second)}.mp4';
 }
 

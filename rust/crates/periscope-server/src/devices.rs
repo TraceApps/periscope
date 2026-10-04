@@ -667,8 +667,13 @@ pub async fn diagnostics(
         activity::record(&db, Actor::User(&user), kind, Some((id, &name)), detail, &ip);
     }
     // Now, if it's online; when it's next on, otherwise (agents.rs).
-    if let Some(live) = app.agents.lock().unwrap().get(&id) {
-        let _ = live.tx.send(diagnostics_message(until, now()).to_string());
+    match app.agents.lock().unwrap().get(&id) {
+        Some(live) => {
+            let _ = live.tx.send(diagnostics_message(until, now()).to_string());
+        }
+        None => {
+            app.diagnostics_pending.lock().unwrap().insert(id);
+        }
     }
     Ok(Json(json!({ "ok": true, "until": until, "keep": until == Some(DIAGNOSTICS_KEEP) })))
 }

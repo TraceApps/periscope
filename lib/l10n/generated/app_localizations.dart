@@ -10576,6 +10576,24 @@ abstract class AppLocalizations {
   /// **'Copied.'**
   String get serverLogCopied;
 
+  /// No description provided for @serverLogCopiedPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied the newest part. The whole log is too big for this device\'s clipboard: use Share or Save for all of it.'**
+  String get serverLogCopiedPart;
+
+  /// No description provided for @serverLogCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the log. Use Share or Save instead.'**
+  String get serverLogCopyFailed;
+
+  /// No description provided for @serverLogShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t share the log.'**
+  String get serverLogShareFailed;
+
   /// No description provided for @serverLogSaved.
   ///
   /// In en, this message translates to:
@@ -12146,6 +12164,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start recording ({error}).'**
   String sessionRecordingFailed(String error);
+
+  /// No description provided for @sessionVideoWhileRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording first: a recording keeps one video format.'**
+  String get sessionVideoWhileRecording;
 
   /// No description provided for @sessionRecordingSaved.
   ///

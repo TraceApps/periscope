@@ -13,6 +13,11 @@
 - **Installing controller support can't stay stuck:** an approval prompt nobody answers at the computer is given up on after 10 minutes (an answer that comes later is still reported), the computer's page takes an install it hears nothing about for 15 minutes as failed and offers Try Again, an install under way when the agent reconnects shows where it is, and the page says Installed when controllers work but Windows lists no version. The installer is checked again once saved and can't be changed until it has run.
 - The app's computer page stops checking on an install or update while the app is in the background.
 - The browser viewer no longer reloads the picture when the sound starts.
+- **The web console's Agent Log stays put:** it fetched the log again every few seconds while open (back to the bottom each time, and an Activity entry each time).
+- **The app's log viewer handles a large log:** filtering waits for a pause in typing and only the lines in view are drawn; Copy on a phone takes the newest part when the whole log is too big for the clipboard (and says so), and Copy and Share say when they fail.
+- **Keep On set at the computer while the server couldn't be reached is kept** when the agent connects again, instead of the computer's page turning it off; a change made on the page while the computer was away still reaches it.
+- **A recording in the app ends cleanly where the picture changes size or format** (a remote desktop resized, a fallback from H.265), instead of a frozen or broken file, and Video waits until a recording is saved. Closing the session while a recording is starting no longer leaves it running.
+- Recording and log file names are made safe for any host or computer name.
 
 ## [1.0.0-dev09] - 2026-10-04
 

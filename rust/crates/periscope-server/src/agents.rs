@@ -263,10 +263,16 @@ fn handle(app: &App, id: i64, text: &str) {
                 db.query_row("SELECT diagnostics_until FROM devices WHERE id = ?1", params![id], |r| r.get(0))
                     .unwrap_or(None)
             };
-            // Detailed logging as its page has it: on again after a restart,
-            // for what's left of it or kept on, and off if it was turned off
-            // while the agent was away (it keeps Keep On itself).
-            if let Some(live) = app.agents.lock().unwrap().get(&id) {
+            // Detailed logging as its page has it, when that says on (on
+            // again after a restart, for what's left of it) or was changed
+            // there while the agent was away. Otherwise the agent's own word
+            // stands: Keep On or an hour turned on at the computer while the
+            // server couldn't be reached isn't undone by the page's "off".
+            let changed = app.diagnostics_pending.lock().unwrap().remove(&id);
+            let on = until.is_some_and(|u| u > now());
+            if (on || changed)
+                && let Some(live) = app.agents.lock().unwrap().get(&id)
+            {
                 let _ = live.tx.send(crate::devices::diagnostics_message(until, now()).to_string());
             }
         }

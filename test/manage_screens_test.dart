@@ -969,12 +969,18 @@ void main() {
     await tester.tap(get);
     await settle(tester);
     expect(find.text('Agent Log'), findsOneWidget);
-    String shown() =>
-        tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    // The lines laid out in the log's list.
+    String shown() => tester
+        .widgetList<Text>(
+          find.descendant(of: find.byType(ListView), matching: find.byType(Text)),
+        )
+        .map((t) => t.data)
+        .join('\n');
     expect(shown(), contains('connected to http://srv'));
     expect(find.text('3 lines'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'pixel');
-    await tester.pump();
+    // Filtered once typing pauses.
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('1 line'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
     await tester.tap(find.text('Copy'));

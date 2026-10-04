@@ -3,7 +3,7 @@
      box, Copy and Download from the same text, as the Server Log has them
      and the app's computer page shows them. -->
 <script>
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
   import Spinner from './Spinner.svelte';
@@ -33,14 +33,16 @@
     }
     busy = false;
   }
-  $effect(() => {
-    load();
-  });
+  // Once on opening, not on every refresh of the page behind (which hands
+  // the dialog a new device every few seconds).
+  onMount(load);
 
+  // Split and lowered once per log, not on every key in the filter.
+  const lines = $derived((text ?? '').split('\n').filter((l) => l !== ''));
+  const lowered = $derived(lines.map((l) => l.toLowerCase()));
   const shown = $derived.by(() => {
-    const lines = (text ?? '').split('\n').filter((l) => l !== '');
     const q = query.trim().toLowerCase();
-    return q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines;
+    return q ? lines.filter((_, i) => lowered[i].includes(q)) : lines;
   });
 
   async function copy() {

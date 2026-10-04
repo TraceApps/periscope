@@ -102,6 +102,9 @@ pub struct App {
     pub drives: drive::Open,
     /// Web terminal sessions that are open, for browsing their files and powering them off.
     pub terminals: terminal_tools::Open,
+    /// Computers whose detailed logging was changed on their page while they
+    /// were away: told when they're next on (agents.rs).
+    pub diagnostics_pending: Mutex<std::collections::HashSet<i64>>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -144,6 +147,7 @@ async fn main() -> Result<()> {
         files: Default::default(),
         drives: Default::default(),
         terminals: Default::default(),
+        diagnostics_pending: Default::default(),
     });
     gateway::forget_temporary(&app.db.lock().unwrap());
     alerts::start(app.clone());

@@ -280,8 +280,8 @@ it off, through restarts and updates. On Windows the log file is kept to the
 last 10 MB (the current file and the one before it); on Linux the system
 journal keeps it within its own size limits. **Copy Log** and **Save Log**
 (on the settings page) and **Get Log** (on the server, which shows it to
-read, filter, copy or download) give you the last day's log, to send to
-whoever's helping.
+read, filter, copy or download) give you the newest part of the log (up to
+2 MB, a few hours with detailed logging on), to send to whoever's helping.
 
 Each second's `agent:` line also says how long a picture took to get out:
 from the screen to the encoder, in the encoder, and onto the network (the
