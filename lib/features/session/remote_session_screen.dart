@@ -2561,6 +2561,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (event.synthesized && _lockKeys.contains(event.logicalKey)) {
       return KeyEventResult.ignored;
     }
+    if (_holdForPaste(input, event)) return KeyEventResult.handled;
+    return _forwardKey(input, event)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
+  /// Sends [event] to the remote; whether it could be.
+  bool _forwardKey(SessionInput input, KeyEvent event) {
     _logInput('key ${_describe(event)}');
     final handled = input.keyEvent(event);
     if (handled && event is KeyDownEvent) {
@@ -2571,7 +2579,54 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     if (handled && event is KeyDownEvent && !_isModifier(event.logicalKey)) {
       _latch.consumeOnce();
     }
-    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+    return handled;
+  }
+
+  /// Keys pressed while Ctrl+V's V waits for the clipboard (V's release,
+  /// Ctrl's), sent after it in order; null when no paste is waiting.
+  List<KeyEvent>? _afterPaste;
+
+  /// How long the remote's programs are given to see a new clipboard
+  /// before V: Windows Terminal, pasting at once, gets the one before.
+  static const Duration _pasteSettle = Duration(milliseconds: 150);
+
+  /// Ctrl+V (Cmd+V on a Mac) pastes what's copied here, not what was
+  /// copied when the clipboard was last looked at (every 2 seconds): it's
+  /// sent first, then V goes down there, as the browser viewer does.
+  bool _holdForPaste(SessionInput input, KeyEvent event) {
+    final later = _afterPaste;
+    if (later != null) {
+      later.add(event);
+      return true;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (event is! KeyDownEvent ||
+        event.physicalKey != PhysicalKeyboardKey.keyV ||
+        _isTouchPlatform ||
+        !_hasFrame ||
+        !_sharingClipboard ||
+        !(keys.isControlPressed || keys.isMetaPressed) ||
+        keys.isAltPressed) {
+      return false;
+    }
+    _afterPaste = <KeyEvent>[];
+    unawaited(() async {
+      try {
+        if (await _clip.check()) await Future<void>.delayed(_pasteSettle);
+      } catch (_) {
+        // Pasted with what the remote had.
+      } finally {
+        final queued = _afterPaste ?? const <KeyEvent>[];
+        _afterPaste = null;
+        if (mounted && identical(_input, input)) {
+          _forwardKey(input, event);
+          for (final e in queued) {
+            _forwardKey(input, e);
+          }
+        }
+      }
+    }());
+    return true;
   }
 
   /// A key event from the on-screen keyboard, which some keyboards (Samsung

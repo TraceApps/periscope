@@ -37,7 +37,8 @@ class ClipboardSync {
   /// The remote clipboard changed to [text]. The caller writes it locally.
   void remoteChanged(String text) => _lastRemote = text;
 
-  Future<void> check() async {
+  /// Sends what's copied here if it's new; true when something went.
+  Future<bool> check() async {
     final readFiles = this.readFiles;
     final sendFiles = this.sendFiles;
     if (readFiles != null && sendFiles != null) {
@@ -49,13 +50,13 @@ class ClipboardSync {
       }
       if (files.isNotEmpty) {
         final key = files.join('\n');
-        if (key == _lastFiles) return;
+        if (key == _lastFiles) return false;
         _lastFiles = key;
-        if (files.any(fromRemote ?? (_) => false)) return;
+        if (files.any(fromRemote ?? (_) => false)) return false;
         // What the remote pastes now is these, not text offered before.
         _lastSent = null;
         sendFiles(files);
-        return;
+        return true;
       }
       _lastFiles = null;
     }
@@ -64,11 +65,12 @@ class ClipboardSync {
     try {
       text = await read();
     } catch (_) {
-      return;
+      return false;
     }
-    if (text == null || text.isEmpty) return;
-    if (text == _lastRemote || text == _lastSent) return;
+    if (text == null || text.isEmpty) return false;
+    if (text == _lastRemote || text == _lastSent) return false;
     _lastSent = text;
     send(text);
+    return true;
   }
 }

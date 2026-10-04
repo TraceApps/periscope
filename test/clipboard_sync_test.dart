@@ -14,8 +14,8 @@ void main() {
 
   test('sends a local copy once', () async {
     local = 'hello';
-    await sync.check();
-    await sync.check();
+    expect(await sync.check(), isTrue);
+    expect(await sync.check(), isFalse);
     expect(sent, <String>['hello']);
   });
 

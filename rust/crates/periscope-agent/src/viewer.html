@@ -1468,9 +1468,13 @@ function wireInput(send, backlog, files) {
     !!e.target.closest('input, textarea, select, #auth, #bar, #files, #fileAsk, #rowMenu, #filesOptionsMenu, #copied, #chatPanel');
   // Ctrl+V (Cmd+V on a Mac) pastes what's copied here: the key is let
   // through for the browser's paste, which brings this device's clipboard;
-  // that goes to the computer's, and then V goes down there. Its release
-  // waits for its press.
+  // that goes to the computer's, and then V goes down there. Keys pressed
+  // meanwhile (V's release, Ctrl's) wait for it, in order.
   let pasting = null;
+  // How long the computer's programs are given to see the new clipboard
+  // before V: Windows Terminal, pasting at once, gets the one before.
+  const PASTE_SETTLE = 150;
+  const settleThenV = () => { if (pasting) { clearTimeout(pasting.timer); pasting.timer = setTimeout(pressV, PASTE_SETTLE); } };
   const pressV = () => {
     if (!pasting || pasting.sent) return;
     clearTimeout(pasting.timer);
@@ -1479,7 +1483,8 @@ function wireInput(send, backlog, files) {
     // the computer quietly pasting what it had.
     if (!pasting.heard) notice(`This browser didn't share what you copied, so ${COMPUTER} pastes what it had. Type Clipboard Text (in the menu) types it instead.`);
     send('k KeyV 1');
-    if (pasting.up) { send('k KeyV 0'); pasting = null; }
+    for (const [code, down] of pasting.later) sendKey(code, down);
+    if (pasting.up) pasting = null;
   };
   document.addEventListener('paste', e => {
     if (!pasting || ours(e)) return;
@@ -1493,15 +1498,14 @@ function wireInput(send, backlog, files) {
     const text = e.clipboardData?.getData('text/plain');
     if (copiedFiles && pasted.length && files.ready) {
       pasting.timer = setTimeout(pressV, 600000);
-      files.pasteFiles(pasted).catch(() => {}).finally(pressV);
+      files.pasteFiles(pasted).catch(() => {}).finally(settleThenV);
     } else if (picture && files.ready) {
       // On the computer's clipboard before V, or nothing new is pasted;
       // a moment at most.
       pasting.timer = setTimeout(pressV, 3000);
-      files.clipboardImage(picture.getAsFile()).catch(() => {}).finally(pressV);
+      files.clipboardImage(picture.getAsFile()).catch(() => {}).finally(settleThenV);
     } else {
-      if (text) clip.text(text);
-      pressV();
+      if (text) { clip.text(text); settleThenV(); } else pressV();
     }
   });
   const key = down => e => {
@@ -1511,16 +1515,19 @@ function wireInput(send, backlog, files) {
     if (e.target === softkb && (e.key.length === 1 || e.keyCode === 229)) return;
     unmute();
     if (e.code === 'KeyV' && down && (e.ctrlKey || e.metaKey) && !e.altKey) {
-      if (!pasting) pasting = { sent: false, up: false, timer: setTimeout(pressV, 300) };
+      if (!pasting) pasting = { sent: false, up: false, later: [], timer: setTimeout(pressV, 300) };
       return;
     }
     if (e.code === 'KeyV' && !down && pasting) {
       e.preventDefault();
       pasting.up = true;
-      if (pasting.sent) { send('k KeyV 0'); pasting = null; }
+      if (!pasting.sent) { pasting.later.push(['KeyV', false]); return; }
+      send('k KeyV 0');
+      pasting = null;
       return;
     }
     e.preventDefault();
+    if (pasting && !pasting.sent) { pasting.later.push([e.code, down]); return; }
     // A modifier that's down there but not here (its release went to
     // another window: the desktop's launcher on Meta, a shortcut that took
     // focus) is let go first, or every key after it would be a shortcut.
@@ -1528,8 +1535,12 @@ function wireInput(send, backlog, files) {
       ['AltLeft', e.altKey], ['AltRight', e.altKey], ['ShiftLeft', e.shiftKey], ['ShiftRight', e.shiftKey]]) {
       if (!on && code !== e.code && keysDown.delete(code)) send(`k ${code} 0`);
     }
-    send(`k ${e.code} ${down ? 1 : 0}`);
-    if (down) keysDown.add(e.code); else keysDown.delete(e.code);
+    sendKey(e.code, down);
+  };
+  const sendKey = (code, down) => {
+    send(`k ${code} ${down ? 1 : 0}`);
+    if (code === 'KeyV' && pasting) return;
+    if (down) keysDown.add(code); else keysDown.delete(code);
   };
   // The keys this page has down on the computer, let go when the page is
   // left (its releases would go to another window), so none stays down.
