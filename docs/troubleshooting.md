@@ -67,6 +67,14 @@ numbers. On the same network, check the computer's graphics card is AMD or
 Intel (VA-API); the agent's log (`journalctl --user -u periscope-agent`)
 says which it's using.
 
+**Netflix (or another streaming service) plays as a black box.** Those
+services protect their video, and the computer then hands any screen
+capture a black area where the video plays, while the rest of the screen
+shows as usual. It's the service's copy protection working as intended, the
+same for screen recorders and other remote desktop apps, and Periscope
+doesn't get around it. Watch it in the service's own app on the device
+you're holding instead.
+
 **"Another device connected to …"** Someone (or another of your devices)
 connected to the same computer; one device at a time is shown the screen.
 Connect again to take it back.
