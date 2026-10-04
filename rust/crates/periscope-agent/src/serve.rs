@@ -1547,11 +1547,17 @@ fn stream(
                 }
                 // Copied at the viewer: onto this computer's clipboard.
                 Event::ChannelData(d) if d.binary => {
-                    if v.rights & crate::joining::rights::CLIPBOARD != 0
-                        && let Some(text) = input::parse_clipboard(&d.data)
-                        && let Some(c) = &clipboard
-                    {
-                        c.set(Clip::Text(text));
+                    if let Some(text) = input::parse_clipboard(&d.data) {
+                        if v.rights & crate::joining::rights::CLIPBOARD == 0 {
+                            logln!("clipboard from the viewer not taken: it isn't allowed the clipboard here");
+                        } else if let Some(c) = &clipboard {
+                            if crate::diagnostics::on() {
+                                logln!("clipboard from the viewer: {} characters, for this computer's", text.chars().count());
+                            }
+                            c.set(Clip::Text(text));
+                        } else {
+                            logln!("clipboard from the viewer not taken: this computer's clipboard couldn't be reached at start");
+                        }
                     }
                 }
                 Event::ChannelData(d) => {
@@ -2049,6 +2055,13 @@ fn stream(
             // Nothing of it for one shared this computer without the clipboard.
             if v.rights & crate::joining::rights::CLIPBOARD == 0 {
                 continue;
+            }
+            if crate::diagnostics::on() {
+                logln!("clipboard: copied here, to the viewer ({})", match &clip {
+                    Clip::Text(t) => format!("{} characters", t.chars().count()),
+                    Clip::Image(png) => format!("a picture, {} KB", png.len() / 1024),
+                    Clip::Files(f) => format!("{} files", f.len()),
+                });
             }
             match clip {
                 Clip::Text(text) => {

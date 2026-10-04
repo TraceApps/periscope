@@ -134,6 +134,11 @@ fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<(), 
                         Ok(clip) => {
                             if write(hwnd, &formats, &clip) {
                                 own = GetClipboardSequenceNumber();
+                                if crate::diagnostics::on() {
+                                    logln!("clipboard: set here");
+                                }
+                            } else {
+                                logln!("clipboard: couldn't set it here (another program held it)");
                             }
                         }
                         Err(TryRecvError::Empty) => break,
