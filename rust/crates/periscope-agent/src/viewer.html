@@ -1475,11 +1475,15 @@ function wireInput(send, backlog, files) {
     if (!pasting || pasting.sent) return;
     clearTimeout(pasting.timer);
     pasting.sent = true;
+    // The browser never handed over what's copied here: said, rather than
+    // the computer quietly pasting what it had.
+    if (!pasting.heard) notice(`This browser didn't share what you copied, so ${COMPUTER} pastes what it had. Type Clipboard Text (in the menu) types it instead.`);
     send('k KeyV 1');
     if (pasting.up) { send('k KeyV 0'); pasting = null; }
   };
   document.addEventListener('paste', e => {
     if (!pasting || ours(e)) return;
+    pasting.heard = true;
     e.preventDefault();
     clearTimeout(pasting.timer);
     const pasted = [...(e.clipboardData?.files || [])];
