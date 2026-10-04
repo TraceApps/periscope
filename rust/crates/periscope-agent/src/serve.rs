@@ -304,6 +304,10 @@ impl Viewer {
             sign_in_told: false,
             changed_at: None,
             sharpen_left: 0,
+            changes: std::collections::VecDeque::new(),
+            boost: 1.0,
+            boost_since: None,
+            sent_rate: 60,
             virtual_job: None,
             chat_acks: Vec::new(),
             game: false,
@@ -413,6 +417,19 @@ pub(crate) struct Viewer {
     /// picture is sent to sharpen it (see [SHARPEN_FRAMES]).
     pub(crate) changed_at: Option<Instant>,
     pub(crate) sharpen_left: u8,
+    /// When the picture changed, over the last second: the content's own
+    /// frame rate (a video's 24 on a 60 Hz screen), for [Viewer::boost].
+    pub(crate) changes: std::collections::VecDeque<Instant>,
+    /// How much more bitrate the encoder is given than is meant to be sent,
+    /// when fewer frames come than it's set for: at a constant bitrate it
+    /// budgets each frame for the screen's rate, so a 24 fps video would use
+    /// 40% of what's allowed. Given more, each frame gets what the network
+    /// has room for. 1.0 for a busy screen, a still one, and Game Mode.
+    pub(crate) boost: f64,
+    /// A higher boost waiting to have held long enough, and since when.
+    pub(crate) boost_since: Option<(f64, Instant)>,
+    /// The frame rate the picture went at, last time round.
+    pub(crate) sent_rate: u32,
     /// Its chat messages to acknowledge, by id.
     pub(crate) chat_acks: Vec<String>,
     /// Game Mode (see InputEvent::GameMode).
@@ -662,7 +679,10 @@ struct EncodeJob {
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Quality {
     rate: u32,
+    /// What the encoder is set to, and what's meant to go out (less, when
+    /// it's boosted for content slower than [rate]).
     bitrate: i64,
+    sends: i64,
     max_out: (u32, u32),
     game: bool,
     codec: VideoCodec,
@@ -690,7 +710,10 @@ fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
         (Adapt::max_rate, Adapt::max_side)
     };
     let rate = rate.min(max_rate(v.adapt.bitrate(wanted(base, rate)))).max(1);
-    let bitrate = v.adapt.bitrate(wanted(base, rate));
+    let sends = v.adapt.bitrate(wanted(base, rate));
+    // What the encoder is set to: more, when fewer frames come than it's set
+    // for, so what's sent is still about [sends] (see Viewer::boost).
+    let bitrate = ((sends as f64 * v.boost) as i64).min(MAX_BITRATE).max(sends);
     // Its screen's longer side, either way up (a phone turned sideways).
     let mut max_out = match v.display {
         Some((w, h)) => {
@@ -699,10 +722,67 @@ fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
         }
         None => MAX_OUTPUT,
     };
-    if let Some(side) = max_side(bitrate) {
+    if let Some(side) = max_side(sends) {
         max_out = (max_out.0.min(side), max_out.1.min(side));
     }
-    Quality { rate, bitrate, max_out, game: v.game, codec: v.codec }
+    Quality { rate, bitrate, sends, max_out, game: v.game, codec: v.codec }
+}
+
+/// The content's frame rate, from when the picture changed lately: the last
+/// second's count, or the last quarter second's four times over when motion
+/// has just picked up (so a boost comes off at once, before the extra
+/// bitrate goes out with every frame).
+fn content_rate(changes: &mut std::collections::VecDeque<Instant>, now: Instant) -> f64 {
+    while changes.front().is_some_and(|t| now.duration_since(*t) > Duration::from_secs(1)) {
+        changes.pop_front();
+    }
+    let quarter = changes.iter().filter(|t| now.duration_since(**t) <= Duration::from_millis(250)).count() * 4;
+    changes.len().max(quarter) as f64
+}
+
+/// The boost [rate] frames a second of encoder settings needs for [fps] of
+/// content: in quarter steps, at most 2.5; none for a busy screen or a still
+/// one (fewer than 5 changes a second: the still picture is sharpened).
+fn boost_for(rate: u32, fps: f64) -> f64 {
+    if fps < 5.0 || fps >= f64::from(rate) * 0.8 {
+        return 1.0;
+    }
+    ((f64::from(rate) / fps).min(2.5) * 4.0).floor() / 4.0
+}
+
+/// The encoder in use takes a new bitrate in place (Encoder::set_bitrate).
+static DYNAMIC_BITRATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How long a higher boost has to hold before it's taken: a new one means
+/// a new encoder where it can't change in place, and a keyframe.
+const BOOST_AFTER: Duration = Duration::from_secs(2);
+
+/// [Viewer::boost], from the content's frame rate: down at once (more
+/// frames are coming), up once it's held for [BOOST_AFTER]. Never in Game
+/// Mode, where the frame rate is the point.
+fn update_boost(v: &mut Viewer) {
+    let now = Instant::now();
+    let fps = content_rate(&mut v.changes, now);
+    // Only where the encoder takes a new bitrate in place: elsewhere each
+    // change would be a keyframe, and the boost comes off just as motion
+    // picks up, the worst moment for one.
+    let want = if v.game || !DYNAMIC_BITRATE.load(std::sync::atomic::Ordering::Relaxed) { 1.0 } else { boost_for(v.sent_rate, fps) };
+    if want < v.boost {
+        v.boost = want;
+        v.boost_since = None;
+    } else if want > v.boost {
+        match v.boost_since {
+            Some((w, since)) if w == want => {
+                if now.duration_since(since) >= BOOST_AFTER {
+                    v.boost = want;
+                    v.boost_since = None;
+                }
+            }
+            _ => v.boost_since = Some((want, now)),
+        }
+    } else {
+        v.boost_since = None;
+    }
 }
 
 /// A frame, encoded.
@@ -812,7 +892,18 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     max_out: job.max_out,
                     game: job.game,
                     codec: job.codec,
+                    sends: 0,
                 };
+                // Only the bitrate: changed in place where the encoder can.
+                let buffered = if q.game { 1 } else { 2 };
+                if let Some((enc, w, h, was)) = encoder.as_mut()
+                    && (*w, *h) == (f.width, f.height)
+                    && q.bitrate != was.bitrate
+                    && (Quality { bitrate: was.bitrate, ..q }) == *was
+                    && enc.set_bitrate(q.bitrate, q.rate, buffered)
+                {
+                    *was = q;
+                }
                 if encoder.as_ref().is_none_or(|(_, w, h, was)| {
                     (*w, *h) != (f.width, f.height)
                         || q.rate.abs_diff(was.rate) * 5 > was.rate
@@ -834,10 +925,10 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         },
                         if q.game { ", for games" } else { "" }
                     );
-                    let buffered = if q.game { 1 } else { 2 };
                     match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
                             logln!("encoder: {}", e.name());
+                            DYNAMIC_BITRATE.store(e.name().contains("nvenc"), std::sync::atomic::Ordering::Relaxed);
                             encoder = Some((e, f.width, f.height, q));
                         }
                         Err(e) => {
@@ -1655,15 +1746,17 @@ fn stream(
                 v.started = false;
             }
         }
+        update_boost(v);
         let q = quality(v, v.aim, bitrate);
+        v.sent_rate = q.rate;
         let rate = q.rate;
         tally.rate = rate;
         last_rate = rate;
         // How the connection is doing: whenever the picture changes for it,
         // and every couple of seconds for the round trip.
         let full = wanted(bitrate, v.aim);
-        let level = v.adapt.level(q.bitrate, full);
-        let side = if v.game { Adapt::max_side_for_games(q.bitrate) } else { Adapt::max_side(q.bitrate) };
+        let level = v.adapt.level(q.sends, full);
+        let side = if v.game { Adapt::max_side_for_games(q.sends) } else { Adapt::max_side(q.sends) };
         let due = v.told_quality.as_ref().is_none_or(|(was, at)| {
             at.elapsed() > Duration::from_secs(2) || (was.level.as_str(), was.fps, was.side) != (level, q.rate, side)
         });
@@ -1672,7 +1765,7 @@ fn stream(
                 level: level.to_owned(),
                 rtt: v.adapt.rtt().map(|d| d.as_millis() as u32),
                 loss: (v.adapt.loss() * 1000.0).round() as u32,
-                kbps: (q.bitrate / 1000) as u32,
+                kbps: (q.sends / 1000) as u32,
                 full_kbps: (full / 1000) as u32,
                 fps: q.rate,
                 full_fps: v.aim,
@@ -1691,6 +1784,7 @@ fn stream(
             Some(f) => {
                 v.changed_at = Some(Instant::now());
                 v.sharpen_left = SHARPEN_FRAMES;
+                v.changes.push_back(Instant::now());
                 Some(f)
             }
             // Still for a moment: the same picture a few more times. At a
@@ -1989,5 +2083,44 @@ mod offer_tests {
         let sdp = "v=0\r\na=candidate:1 1 udp 2130706175 192.168.1.20 50000 typ host\r\na=candidate:2 1 udp 1686109951 203.0.113.7 41000 typ srflx raddr 0.0.0.0 rport 0\r\nm=audio 9\r\na=candidate:1 1 udp 2130706175 192.168.1.20 50000 typ host\r\n";
         assert_eq!(answered_addresses(sdp), "192.168.1.20:50000 (host), 203.0.113.7:41000 (public)");
         assert_eq!(answered_addresses("v=0\r\n"), "no addresses");
+    }
+}
+
+#[cfg(test)]
+mod boost_tests {
+    use super::*;
+
+    #[test]
+    fn slower_content_gets_the_bits_a_busy_screen_would() {
+        // A 24 fps video on a 60 fps encoder: 2.5 times (the most).
+        assert_eq!(boost_for(60, 24.0), 2.5);
+        // 30 fps: twice.
+        assert_eq!(boost_for(60, 30.0), 2.0);
+        // 40 fps: one and a half, in quarter steps.
+        assert_eq!(boost_for(60, 40.0), 1.5);
+        // A busy screen, and a still one: none.
+        assert_eq!(boost_for(60, 55.0), 1.0);
+        assert_eq!(boost_for(60, 2.0), 1.0);
+        // Against the rate it's actually sent at (30 on a slow network).
+        assert_eq!(boost_for(30, 20.0), 1.5);
+    }
+
+    #[test]
+    fn the_content_rate_rises_at_once_and_falls_after_a_second() {
+        let start = Instant::now();
+        let mut changes = std::collections::VecDeque::new();
+        // 24 a second for a second.
+        for i in 0..24 {
+            changes.push_back(start + Duration::from_millis(i * 1000 / 24));
+        }
+        let now = start + Duration::from_millis(999);
+        assert_eq!(content_rate(&mut changes, now), 24.0);
+        // Motion picks up: 15 in a quarter second reads as 60 at once.
+        for i in 0..15 {
+            changes.push_back(now + Duration::from_millis(i * 16));
+        }
+        assert_eq!(content_rate(&mut changes, now + Duration::from_millis(240)), 60.0);
+        // Gone still: nothing after a second.
+        assert_eq!(content_rate(&mut changes, now + Duration::from_secs(3)), 0.0);
     }
 }

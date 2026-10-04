@@ -344,6 +344,23 @@ impl Encoder {
     }
 
     /// The size of the pictures it makes.
+    /// A new bitrate without a new encoder, and so without a keyframe (and
+    /// the stutter one brings), where the encoder can: NVENC reconfigures
+    /// between frames (FFmpeg's nvenc reads these each frame). False where
+    /// it can't (VAAPI, AMF, Media Foundation): a new encoder is needed.
+    pub fn set_bitrate(&mut self, bitrate: i64, fps: u32, buffered: i64) -> bool {
+        if !self.name.contains("nvenc") {
+            return false;
+        }
+        // SAFETY: the context is this encoder's own, and nothing else uses it now.
+        unsafe {
+            (*self.ctx).bit_rate = bitrate;
+            (*self.ctx).rc_max_rate = bitrate;
+            (*self.ctx).rc_buffer_size = (bitrate / i64::from(fps.max(1)) * buffered.max(1)) as i32;
+        }
+        true
+    }
+
     pub fn output_size(&self) -> (u32, u32) {
         self.out
     }
