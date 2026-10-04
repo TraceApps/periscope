@@ -72,11 +72,23 @@
   let menuOpen = $state(false);
   let isFull = $state(false);
   let viewOnly = $state(false);
-  let keysOpen = $state(false);
   let notice = $state('');
   let info = $state(false);
   let mods = $state({ ctrl: false, alt: false, shift: false, meta: false });
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // Special Keys: shown from the start on a touch screen, as the app's key bar.
+  let keysOpen = $state(coarse);
+  // What the browser can do: full screen (not on an iPhone) and
+  // picture-in-picture (not in Firefox), the latter on the bar where there's
+  // room and in More on a phone, as the app's.
+  const canFull = typeof document !== 'undefined' && !!document.fullscreenEnabled;
+  const canPip = typeof document !== 'undefined' && !!document.pictureInPictureEnabled;
+  let wide = $state(typeof innerWidth === 'number' ? innerWidth >= 520 : true);
+  $effect(() => {
+    const r = () => { wide = innerWidth >= 520; };
+    addEventListener('resize', r);
+    return () => removeEventListener('resize', r);
+  });
   // A touch screen at all (a tablet with a trackpad, a laptop with a touch
   // screen): the phone's keyboard is offered.
   const touchy = coarse || (typeof matchMedia === 'function' && matchMedia('(any-pointer: coarse)').matches);
@@ -851,10 +863,14 @@
     if (kbFocused) kbEl?.focus({ preventScroll: true });
     else canvas?.focus({ preventScroll: true });
   }
+  // In the app's order and groups (key_bar.dart); the modifiers go between
+  // the first two.
   const KEYS = [
-    ['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab'], ['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'],
-    ['←', 'ArrowLeft', 'ArrowLeft'], ['↑', 'ArrowUp', 'ArrowUp'], ['↓', 'ArrowDown', 'ArrowDown'], ['→', 'ArrowRight', 'ArrowRight'], ['Del', 'Delete', 'Delete'], ['Ins', 'Insert', 'Insert'],
-    ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
+    [['Esc', 'Escape', 'Escape'], ['Tab', 'Tab', 'Tab']],
+    [['←', 'ArrowLeft', 'ArrowLeft'], ['↑', 'ArrowUp', 'ArrowUp'], ['↓', 'ArrowDown', 'ArrowDown'], ['→', 'ArrowRight', 'ArrowRight']],
+    [['Home', 'Home', 'Home'], ['End', 'End', 'End'], ['PgUp', 'PageUp', 'PageUp'], ['PgDn', 'PageDown', 'PageDown'], ['Ins', 'Insert', 'Insert'], ['Del', 'Delete', 'Delete']],
+    Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`, `F${i + 1}`]),
+    [['PrtSc', 'PrintScreen', 'PrintScreen']],
   ];
   async function fullscreen() {
     try {
@@ -925,7 +941,6 @@
       await pipVideo.requestPictureInPicture();
     } catch (e) { say(`Picture-in-picture didn't start (${e?.message || e}).`); }
   }
-  function disconnect() { close(); creds = null; stage = 'ended'; }
   $effect(() => {
     const changed = () => { isFull = !!document.fullscreenElement; if (!isFull) { try { navigator.keyboard?.unlock?.(); } catch {} } };
     document.addEventListener('fullscreenchange', changed);
@@ -1035,10 +1050,17 @@
       onclick={() => { barOpen = !barOpen; menuOpen = false; clearTimeout(barTimer); }}></button>
     {#if barOpen}
       <div class="bar" role="toolbar" aria-label="Remote desktop">
-        <button class="icon" type="button" title="Back to Computers" aria-label="Back to Computers" onclick={() => { close(); onBack(); }}><Icon name="back" size={22} /></button>
+        <!-- As the app's: the computer's name, then View Only, Touch Mode, Fit,
+             the keyboard, Full Screen, Picture-in-Picture, Special Keys, More. -->
+        <span class="host"><i class:live={size.width > 0} aria-hidden="true"></i><span>{host?.label ?? ''}</span></span>
+        <span class="divider" aria-hidden="true"></span>
+        {#if viewOnly}
+          <button class="icon" type="button" title="View Only (Select to Take Control)" aria-label="View Only (Select to Take Control)" aria-pressed="true"
+            onclick={() => { viewOnly = false; say('Your mouse, keyboard and clipboard reach the computer again.'); }}><Icon name="eye-view" size={22} /></button>
+        {/if}
         {#if coarse}
-          <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Trackpad Touch (Tap for Direct)' : 'Direct Touch (Tap for Trackpad)'}
-            aria-label="Touch Mode" onclick={() => { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }}>
+          <button class="icon" type="button" title={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'}
+            aria-label={touchMode === 'trackpad' ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct'} onclick={() => { touchMode = touchMode === 'trackpad' ? 'direct' : 'trackpad'; say(touchMode === 'trackpad' ? 'Trackpad: drag to move, tap to click, two fingers to right-click or scroll.' : 'Direct: touch where you mean.'); }}>
             <Icon name={touchMode === 'trackpad' ? 'mouse' : 'touch'} size={22} />
           </button>
         {/if}
@@ -1050,36 +1072,50 @@
             onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label="Special Keys" aria-pressed={keysOpen}
+        {#if canFull}
+          <button class="icon" type="button" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
+            <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>
+        {/if}
+        {#if canPip && wide}
+          <button class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" onclick={pip}><Icon name="pip" size={22} /></button>
+        {/if}
+        <button class="icon" type="button" title={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-label={keysOpen ? 'Hide Special Keys' : 'Show Special Keys'} aria-pressed={keysOpen}
           onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
           onclick={() => { keysOpen = !keysOpen; refocus(); }}><Icon name="command" size={22} /></button>
-        {#if host?.protocol === 'rdp'}
-          <button class="icon" type="button" title="Play Sound" aria-label="Play Sound" aria-pressed={!muted}
-            onclick={() => { muted = !muted; audio?.resume?.(); }}><Icon name={muted ? 'volume-off' : 'volume'} size={22} /></button>
-        {/if}
         {#if host?.protocol === 'rdp' && creds?.options?.microphone}
-          <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'muted' : micOn ? 'on' : 'waiting for the computer to ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
+          <!-- The browser's own (the app sends it all session long): on and off here. -->
+          <button class="icon" type="button" title={micError || `Send Microphone (${micMuted ? 'Muted' : micOn ? 'On' : 'Waiting for the Computer to Ask'})`} aria-label="Send Microphone" aria-pressed={micOn && !micMuted}
             onclick={() => { micMuted = !micMuted; }}><Icon name={micMuted || !micOn ? 'mic-off' : 'mic'} size={22} /></button>
         {/if}
-        <button class="icon" type="button" title={isFull ? 'Leave Full Screen' : 'Full Screen'} aria-label="Full Screen" onclick={fullscreen}>
-          <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={22} /></button>
         <button class="icon" type="button" title="More" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" size={22} /></button>
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
-          <button class="item" role="menuitemcheckbox" aria-checked={viewOnly} type="button" onclick={() => { viewOnly = !viewOnly; menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
-            <Icon name="eye-view" size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
-          <button class="item" role="menuitem" type="button" disabled={viewOnly} onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="keyboard" size={20} />Send Ctrl+Alt+Del</button>
-          <button class="item" role="menuitem" type="button" disabled={viewOnly} onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="clipboard" size={20} />Send My Clipboard</button>
-          {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="clipboard" size={20} />Copy the Computer's Clipboard</button>{/if}
-          {#if drive}<button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder" size={20} />Shared Files</button>{/if}
+          <!-- In the app's groups: keys, files, what you see, and leaving. -->
+          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
+            <Icon name={viewOnly ? 'mouse' : 'eye-view'} size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
+          <!-- Keys that would go nowhere while only watching. -->
+          {#if !viewOnly}
+            <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="keyboard-alt" size={20} />Send Ctrl+Alt+Del</button>
+            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="content-paste-go" size={20} />Send My Clipboard</button>
+          {/if}
+          {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="copy" size={20} />Copy the Computer's Clipboard</button>{/if}
+          {#if drive}
+            <hr>
+            <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-shared" size={20} />Shared Files</button>
+          {/if}
           <hr>
+          {#if canPip && !wide}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="pip" size={20} />Picture-in-Picture</button>{/if}
+          {#if host?.protocol === 'rdp'}
+            <button class="item" role="menuitem" type="button" onclick={() => { muted = !muted; audio?.resume?.(); menuOpen = false; }}>
+              <Icon name={muted ? 'volume' : 'volume-off'} size={20} />{muted ? 'Unmute' : 'Mute'}</button>
+          {/if}
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name="camera" size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
-          {#if typeof document !== 'undefined' && document.pictureInPictureEnabled}<button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; pip(); }}><Icon name="fullscreen" size={20} />Picture-in-Picture</button>{/if}
-          <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="info" size={20} />Session Info</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'stop' : 'videocam'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />Session Info</button>
           <hr>
-          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; disconnect(); }}><Icon name="logout" size={20} />Disconnect</button>
+          <!-- As the app's: the session ends and the computers are back. -->
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="logout" size={20} />Disconnect</button>
         </div>
       {/if}
     {/if}
@@ -1095,12 +1131,15 @@
             onclick={toggleKeyboard}><Icon name={kbUp ? 'keyboard-hide' : 'keyboard'} size={20} /></button>
           <span class="sep"></span>
         {/if}
+        {#each KEYS[0] as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
+        <span class="sep"></span>
         {#each [['Ctrl', 'ctrl'], ['Alt', 'alt'], ['Shift', 'shift'], ['Win', 'meta']] as [label, m] (m)}
           <button type="button" class:on={mods[m]} aria-pressed={mods[m]} onclick={() => { mods = { ...mods, [m]: !mods[m] }; refocus(); }}>{label}</button>
         {/each}
-        <span class="sep"></span>
-        {#each KEYS as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
-        <span class="sep"></span>
+        {#each KEYS.slice(1) as group, g (g)}
+          <span class="sep"></span>
+          {#each group as [label, k, c] (c)}<button type="button" onclick={() => press(k, c)}>{label}</button>{/each}
+        {/each}
         <button type="button" onclick={ctrlAltDel}>Ctrl+Alt+Del</button>
       </div>
     {/if}
@@ -1185,10 +1224,21 @@
     border-radius: 0 0 10px 10px; background: rgba(69, 214, 198, 0.55); cursor: pointer; z-index: 2; }
   .tab:hover, .tab:focus-visible { background: #45d6c6; }
   .bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px;
-    border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); }
+    border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 2; max-width: calc(100vw - 16px); box-sizing: border-box; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px;
     background: transparent; color: #e8edf3; cursor: pointer; }
-  .icon:hover, .icon[aria-expanded='true'], .icon[aria-pressed='true'] { background: #1c2430; }
+  .icon:hover, .icon[aria-expanded='true'] { background: #1c2430; }
+  /* On (the special keys shown, only watching), as the app's selected buttons. */
+  .icon[aria-pressed='true'] { color: #45d6c6; }
+  .icon { flex: none; }
+  /* The computer's name first, as on the app's toolbar: a dot that's green
+     once the picture is here, then a line before the buttons. */
+  .bar .host { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 0 10px; }
+  .bar .host i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #6b7686; }
+  .bar .host i.live { background: #3fb950; }
+  .bar .host span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+  .bar .divider { flex: none; width: 1px; height: 22px; margin-right: 2px; background: #2d3745; }
+  @media (max-width: 519px) { .bar .host span { max-width: 120px; } }
   .icon:focus-visible, .item:focus-visible, .tab:focus-visible, .keybar button:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
   .menu { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); min-width: 260px; max-width: calc(100vw - 16px); padding: 6px 0; border-radius: 12px;
     background: #151b24; border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 3; max-height: calc(100dvh - 90px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;

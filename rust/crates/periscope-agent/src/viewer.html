@@ -65,12 +65,29 @@
   #notice.gone { opacity: 0; }
   #notice[hidden] { display: none; }
   #bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center;
-    gap: 2px; padding: 4px; border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745;
+    max-width: calc(100vw - 16px); box-sizing: border-box; gap: 2px; padding: 4px; border-radius: 14px; background: rgba(21, 27, 36, 0.96); border: 1px solid #2d3745;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
     border: 0; border-radius: 10px; background: transparent; color: #e8edf3; cursor: pointer; }
   .icon[hidden] { display: none; }
   .icon:hover, .icon[aria-expanded="true"] { background: #1c2430; }
+  /* On (the special keys shown, only watching), as the app's selected buttons. */
+  .icon[aria-pressed="true"] { color: #45d6c6; }
+  /* The computer's name at the start, as on the app's toolbar: a dot that's
+     green once the picture is here, then a line before the buttons. */
+  #bar .host { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px 0 10px; }
+  #bar .host i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #6b7686; }
+  #bar .host i.live { background: #3fb950; }
+  #bar .host span { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+  #bar .divider { flex: none; width: 1px; height: 22px; margin-right: 2px; background: #2d3745; }
+  #bar .icon { flex: none; }
+  @media (max-width: 519px) { #bar .host span { max-width: 120px; } }
+  #keybar button.kb { display: inline-flex; align-items: center; justify-content: center; }
+  #keybar button.kb svg { width: 20px; height: 20px; fill: currentColor; }
+  /* The special keys take the bottom of the window, as the app's key bar
+     does, rather than covering the picture there. */
+  body.keys video { height: calc(100% - 51px); }
+  body.keys #stats { bottom: 59px; }
   /* Until the computer says how the connection is and which monitors it has,
      the buttons are there dimmed instead of a gap. */
   .icon.pending { opacity: 0.4; cursor: default; }
@@ -224,14 +241,22 @@
 <div id="keybar" role="toolbar" aria-label="Extra keys" hidden></div>
 <div id="notice" role="status" hidden></div>
 <button id="tab" aria-label="Show the toolbar" title="Toolbar" aria-expanded="false" aria-controls="bar"></button>
+<!-- In the app's order: how the connection is, Chat, View Only, Touch Mode,
+     Monitors, the keyboard, Full Screen, Picture-in-Picture, Special Keys, More. -->
 <div id="bar" role="toolbar" aria-label="Session" hidden>
+  <span class="host"><i id="hostDot" aria-hidden="true"></i><span id="hostName"></span></span>
+  <span class="divider" aria-hidden="true"></span>
   <button id="signalBtn" class="icon unknown" type="button" title="Checking the connection…" aria-label="Checking the connection…"></button>
+  <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
+  <button id="viewOnlyBtn" class="icon" type="button" title="View Only (Select to Take Control)"
+    aria-label="View Only (Select to Take Control)" aria-pressed="true" hidden></button>
   <button id="touchBtn" class="icon" type="button" hidden></button>
   <button id="monitorsBtn" class="icon pending" type="button" aria-haspopup="menu" aria-expanded="false" title="Monitors"
     aria-label="Monitors"></button>
-  <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
   <button id="keyboardBtn" class="icon" type="button" hidden></button>
-  <button id="chatBtn" class="icon" type="button" title="Chat" aria-label="Chat" hidden></button>
+  <button id="full" class="icon" type="button" title="Full Screen" aria-label="Full Screen"></button>
+  <button id="pipBtn" class="icon" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture" hidden></button>
+  <button id="keysBtn" class="icon" type="button" title="Show Special Keys" aria-label="Show Special Keys" aria-pressed="false"></button>
   <button id="moreBtn" class="icon" type="button" aria-haspopup="menu" aria-expanded="false" title="More"
     aria-label="More"></button>
 </div>
@@ -300,7 +325,7 @@ function say(text) {
 
 // The app's own icons (Material Icons, as Flutter draws them), so the two
 // look the same.
-const ICONS = {"monitor_outlined":"M427 448H85C62 448 43 429 43 405V171C43 147 62 128 85 128H149L128 107V64H384V107L363 128H427C450 128 469 147 469 171V405C469 429 450 448 427 448ZM427 171H85V405H427V171Z","view_quilt_outlined":"M64 405V107H448V405H64ZM178 149H107V363H178V149ZM292 149H221V235H292V149ZM405 149H334V235H405V149ZM405 277H220V363H405V277Z","sports_esports_outlined":"M460 169 437 332C431 374 395 405 353 405H159C117 405 81 374 75 332L52 169C47 136 72 107 105 107C120 107 134 112 144 123L192 171H320L368 123C378 112 392 107 406 107C440 107 465 136 460 169ZM416 153C414 151 411 149 407 149C403 149 400 151 398 153L338 213H174L114 153C112 151 109 149 105 149C101 149 98 151 96 153C95 155 93 158 94 163L117 326C120 347 138 363 159 363H353C374 363 392 347 395 326L418 163C419 158 417 155 416 153ZM192 341H171V299H128V277H171V235H192V277H235V299H192V341ZM341 256C341 268 351 277 363 277C374 277 384 268 384 256C384 244 374 235 363 235C351 235 341 244 341 256ZM299 320C299 332 308 341 320 341C332 341 341 332 341 320C341 308 332 299 320 299C308 299 299 308 299 320Z","chat_bubble_outline":"M427 469H85C62 469 43 450 43 427V43L128 128H427C450 128 469 147 469 171V427C469 450 450 469 427 469ZM427 171H128L85 128V427H427V171Z","send":"M43 64 491 256 43 448V299L363 256L43 213V64Z","fit_screen_outlined":"M128 171H384V341H128V171ZM171 299H341V213H171V299ZM85 192H43V128C43 105 62 85 85 85H149V128H85V192ZM85 384H149V427H85C62 427 43 407 43 384V320H85V384ZM427 427H363V384H427V320H469V384C469 407 450 427 427 427ZM427 128H363V85H427C450 85 469 105 469 128V192H427V128Z","fullscreen":"M149 213H107V107H213V149H149V213ZM107 299H149V363H213V405H107V299ZM363 149H299V107H405V213H363V149ZM299 405V363H363V299H405V405H299Z","fullscreen_exit":"M107 171H171V107H213V213H107V171ZM171 341H107V299H213V405H171V341ZM299 107H341V171H405V213H299V107ZM341 341V405H299V299H405V341H341Z","more_vert":"M256 341C279 341 299 361 299 384C299 407 279 427 256 427C233 427 213 407 213 384C213 361 233 341 256 341ZM256 299C233 299 213 279 213 256C213 233 233 213 256 213C279 213 299 233 299 256C299 279 279 299 256 299ZM256 171C233 171 213 151 213 128C213 105 233 85 256 85C279 85 299 105 299 128C299 151 279 171 256 171Z","visibility_outlined":"M256 384C337 384 409 339 444 267C409 195 337 149 256 149C175 149 103 195 68 267C103 339 175 384 256 384ZM256 427C149 427 58 360 21 267C58 173 149 107 256 107C363 107 454 173 491 267C454 360 363 427 256 427ZM256 320C285 320 309 296 309 267C309 237 285 213 256 213C227 213 203 237 203 267C203 296 227 320 256 320ZM256 363C203 363 160 320 160 267C160 214 203 171 256 171C309 171 352 214 352 267C352 320 309 363 256 363Z","mouse_outlined":"M427 320C426 414 350 489 256 489C162 489 86 414 85 320V192C85 98 162 21 256 21C350 21 427 98 427 192V320ZM384 320H277V445C337 435 383 383 384 320ZM235 445V320H128C129 383 175 435 235 445ZM384 192C384 121 327 64 256 64C185 64 128 121 128 192V277H384V192Z","keyboard_alt_outlined":"M448 427H64C41 427 21 407 21 384V107C21 83 41 64 64 64H448C471 64 491 83 491 107V384C491 407 471 427 448 427ZM448 107H64V384H448V107ZM192 341H235V299H192V341ZM107 341H149V299H107V341ZM171 171H341V149H171V171ZM277 341H320V299H277V341ZM192 256H235V213H192V256ZM107 256H149V213H107V256ZM277 256H320V213H277V256ZM363 341H405V299H363V341ZM363 256H405V213H363V256Z","content_paste_go_outlined":"M107 405H149V341H363V405H405V277H448V405C448 429 429 448 405 448H316C307 473 284 491 256 491C228 491 205 473 196 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H213V107H107V405ZM256 448C268 448 277 438 277 427C277 415 268 405 256 405C244 405 235 415 235 427C235 438 244 448 256 448ZM384 235 354 205 388 171H256V128H388L354 94L384 64L469 150L384 235Z","picture_in_picture_alt_outlined":"M405 277H235V149H405V277ZM363 192H277V235H363V192ZM448 448H64C41 448 21 429 21 406V107C21 83 41 64 64 64H448C471 64 491 83 491 107V406C491 429 471 448 448 448ZM448 106H64V406H448V106Z","volume_off_outlined":"M93 449 63 419 156 326 149 320H64V192H149L256 85V226L345 137C331 126 316 118 299 113V69C327 76 353 89 376 106L419 63L449 93L93 449ZM213 188 167 235H107V277H167L186 296L213 269V188ZM405 256C405 239 402 222 397 206L429 173C441 198 448 226 448 256C448 347 384 424 299 443V399C360 381 405 324 405 256ZM256 427 216 387 256 346V427ZM352 256C352 294 330 326 299 342V304L352 251C352 253 352 254 352 256Z","volume_up_outlined":"M64 320V192H149L256 85V427L149 320H64ZM213 324V188L167 235H107V277H167L213 324ZM352 256C352 294 330 326 299 342V170C330 186 352 218 352 256ZM299 443V399C360 381 405 324 405 256C405 188 360 131 299 113V69C384 88 448 165 448 256C448 347 384 424 299 443Z","photo_camera_outlined":"M301 427 340 384H427V128H85V384H172L211 427H301ZM320 469H192L153 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V384C469 407 450 427 427 427H359L320 469ZM256 320C291 320 320 291 320 256C320 221 291 192 256 192C221 192 192 221 192 256C192 291 221 320 256 320ZM256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256C363 315 315 363 256 363Z","insights_outlined":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","article_outlined":"M405 405V107H107V405H405ZM405 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H405C429 64 448 83 448 107V405C448 429 429 448 405 448ZM299 149H149V192H299V149ZM363 235H149V277H363V235ZM363 320H149V363H363V320Z","logout":"M363 363 333 333 388 277H171V235H388L333 180L363 149L469 256L363 363ZM85 405H256V448H85C62 448 43 429 43 405V107C43 83 62 64 85 64H256V107H85V405Z","check":"M192 167 103 256 73 226 192 107 448 363 418 393 192 167Z","touch_app_outlined":"M388 247 319 281C346 303 364 336 364 373C364 438 311 491 247 491C182 491 129 438 129 373C129 328 156 288 193 269V199C148 209 150 209 145 209C134 209 123 204 115 196L85 166L194 57C203 48 216 43 229 43H364C384 43 402 58 406 78L423 179C427 207 413 234 388 247ZM381 186 364 85H229C227 85 225 86 224 87L145 166L236 147V373C236 379 241 384 247 384C253 384 257 379 257 373V245H295L369 208C377 204 382 195 381 186ZM172 373C172 415 206 448 247 448C288 448 321 415 321 373C321 353 313 335 300 321V373C300 403 276 427 247 427C217 427 193 403 193 373V321C180 335 172 353 172 373Z","keyboard_outlined":"M427 363V149H85V363H427ZM427 405H85C62 405 43 386 43 363V149C43 126 62 107 85 107H427C450 107 469 126 469 149V363C469 386 450 405 427 405ZM235 341H277V299H235V341ZM235 277H277V235H235V277ZM171 341H213V299H171V341ZM171 277H213V235H171V277ZM107 277H149V235H107V277ZM107 341H149V299H107V341ZM171 213H341V171H171V213ZM299 277H341V235H299V277ZM299 341H341V299H299V341ZM363 277H405V235H363V277ZM363 341H405V299H363V341Z","keyboard_hide_outlined":"M427 448H85C62 448 43 429 43 405V192C43 169 62 149 85 149H427C450 149 469 169 469 192V405C469 429 450 448 427 448ZM427 192H85V405H427V192ZM235 384H277V341H235V384ZM235 320H277V277H235V320ZM171 384H213V341H171V384ZM171 320H213V277H171V320ZM107 320H149V277H107V320ZM107 384H149V341H107V384ZM171 256H341V213H171V256ZM299 320H341V277H299V320ZM299 384H341V341H299V384ZM363 320H405V277H363V320ZM363 384H405V341H363V384ZM256 21 341 107H171L256 21Z","upload_file_outlined":"M299 469H128C105 469 86 450 86 427L85 85C85 62 104 43 128 43H384C407 43 427 62 427 85V341L299 469ZM384 85H128V427H277V320H384V85ZM171 192 201 162 235 195V107H277V195L311 161L341 192L256 277L171 192Z","folder_open_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V341H427V128Z","folder_outlined":"M196 384 238 341H427V128H85V384H196ZM213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384H256L213 427Z","folder_special_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM279 212 264 149 320 182 376 149 361 212 410 255 345 260 320 320 295 260 230 255 279 212Z","insert_drive_file_outlined":"M299 469H128C105 469 86 450 86 427L85 85C85 62 104 43 128 43H384C407 43 427 62 427 85V341L299 469ZM128 85V427H277V320H384V85H128Z","create_new_folder_outlined":"M427 384H256L213 427H85C62 427 43 408 43 384V128C43 104 62 85 85 85H427C450 85 469 104 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM256 213H299V171H341V213H384V256H341V299H299V256H256V213Z","upload_outlined":"M192 171H320V299H405L256 448L107 299H192V171ZM256 388 302 341H277V213H235V341H210L256 388ZM107 128H405V85H107V128Z","refresh":"M377 377C346 407 303 427 256 427C162 427 86 350 86 256C86 162 162 85 256 85C336 85 402 140 421 213H377C359 164 312 128 256 128C185 128 128 185 128 256C128 327 185 384 256 384C291 384 323 369 346 346L277 277H427V427L377 377Z","drive_folder_upload_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM201 204 235 238V149H277V238L311 204L341 234L256 320L171 234L201 204Z","download":"M107 85H405V128H107V85ZM405 320H320V448H192V320H107L256 171L405 320Z","upload":"M107 85H405V128H107V85ZM107 299H192V171H320V299H405L256 448L107 299Z","check_circle_outline":"M354 350 213 210 137 286 107 256 213 149 384 320 354 350ZM256 469C138 469 43 374 43 256C43 138 138 43 256 43C374 43 469 138 469 256C469 374 374 469 256 469ZM256 85C162 85 85 162 85 256C85 350 162 427 256 427C350 427 427 350 427 256C427 162 350 85 256 85Z","error_outline":"M235 192H277V149H235V192ZM235 363H277V235H235V363ZM256 469C138 469 43 374 43 256C43 138 138 43 256 43C374 43 469 138 469 256C469 374 374 469 256 469ZM256 85C162 85 85 162 85 256C85 350 162 427 256 427C350 427 427 350 427 256C427 162 350 85 256 85Z","file_upload_rounded":"M158 299H192V192C192 180 201 171 213 171H298C310 171 320 180 320 192V299H354C373 299 382 322 369 335L271 433C263 441 249 441 241 433L143 335C129 322 139 299 158 299ZM107 107C107 95 116 85 128 85H384C396 85 405 95 405 107C405 118 396 128 384 128H128C116 128 107 118 107 107Z","close":"M405 375 375 405 256 286 137 405 107 375 226 256 107 137 137 107 256 226 375 107 405 137 286 256 405 375Z","signal_cellular_alt":"M363 427H427V85H363V427ZM107 213H171V85H107V213ZM235 320H299V85H235V320Z","signal_cellular_alt_2_bar":"M107 213H171V85H107V213ZM235 320H299V85H235V320Z","signal_cellular_alt_1_bar":"M107 213H171V85H107V213Z","movie_outlined":"M64 107H448V405H64V107ZM107 149V363H405V149H107ZM208 192L320 256L208 320V192Z","videocam_outlined":"M341 235V128H64V384H341V277L448 384V128L341 235ZM299 171V341H107V171H299Z","stop_outlined":"M128 128H384V384H128V128ZM171 171V341H341V171H171Z","speed_outlined":"M256 85C150 85 64 171 64 277C64 331 86 380 122 416H390C426 380 448 331 448 277C448 171 362 85 256 85ZM256 128C339 128 405 194 405 277C405 306 397 333 383 356H129C115 333 107 306 107 277C107 194 173 128 256 128ZM235 235L300 170L320 190L267 256L235 235Z"};
+const ICONS = {"monitor_outlined":"M427 448H85C62 448 43 429 43 405V171C43 147 62 128 85 128H149L128 107V64H384V107L363 128H427C450 128 469 147 469 171V405C469 429 450 448 427 448ZM427 171H85V405H427V171Z","view_quilt_outlined":"M64 405V107H448V405H64ZM178 149H107V363H178V149ZM292 149H221V235H292V149ZM405 149H334V235H405V149ZM405 277H220V363H405V277Z","sports_esports_outlined":"M460 169 437 332C431 374 395 405 353 405H159C117 405 81 374 75 332L52 169C47 136 72 107 105 107C120 107 134 112 144 123L192 171H320L368 123C378 112 392 107 406 107C440 107 465 136 460 169ZM416 153C414 151 411 149 407 149C403 149 400 151 398 153L338 213H174L114 153C112 151 109 149 105 149C101 149 98 151 96 153C95 155 93 158 94 163L117 326C120 347 138 363 159 363H353C374 363 392 347 395 326L418 163C419 158 417 155 416 153ZM192 341H171V299H128V277H171V235H192V277H235V299H192V341ZM341 256C341 268 351 277 363 277C374 277 384 268 384 256C384 244 374 235 363 235C351 235 341 244 341 256ZM299 320C299 332 308 341 320 341C332 341 341 332 341 320C341 308 332 299 320 299C308 299 299 308 299 320Z","chat_bubble_outline":"M427 469H85C62 469 43 450 43 427V43L128 128H427C450 128 469 147 469 171V427C469 450 450 469 427 469ZM427 171H128L85 128V427H427V171Z","send":"M43 64 491 256 43 448V299L363 256L43 213V64Z","fit_screen_outlined":"M128 171H384V341H128V171ZM171 299H341V213H171V299ZM85 192H43V128C43 105 62 85 85 85H149V128H85V192ZM85 384H149V427H85C62 427 43 407 43 384V320H85V384ZM427 427H363V384H427V320H469V384C469 407 450 427 427 427ZM427 128H363V85H427C450 85 469 105 469 128V192H427V128Z","fullscreen":"M149 213H107V107H213V149H149V213ZM107 299H149V363H213V405H107V299ZM363 149H299V107H405V213H363V149ZM299 405V363H363V299H405V405H299Z","fullscreen_exit":"M107 171H171V107H213V213H107V171ZM171 341H107V299H213V405H171V341ZM299 107H341V171H405V213H299V107ZM341 341V405H299V299H405V341H341Z","more_vert":"M256 341C279 341 299 361 299 384C299 407 279 427 256 427C233 427 213 407 213 384C213 361 233 341 256 341ZM256 299C233 299 213 279 213 256C213 233 233 213 256 213C279 213 299 233 299 256C299 279 279 299 256 299ZM256 171C233 171 213 151 213 128C213 105 233 85 256 85C279 85 299 105 299 128C299 151 279 171 256 171Z","visibility_outlined":"M256 384C337 384 409 339 444 267C409 195 337 149 256 149C175 149 103 195 68 267C103 339 175 384 256 384ZM256 427C149 427 58 360 21 267C58 173 149 107 256 107C363 107 454 173 491 267C454 360 363 427 256 427ZM256 320C285 320 309 296 309 267C309 237 285 213 256 213C227 213 203 237 203 267C203 296 227 320 256 320ZM256 363C203 363 160 320 160 267C160 214 203 171 256 171C309 171 352 214 352 267C352 320 309 363 256 363Z","mouse_outlined":"M427 320C426 414 350 489 256 489C162 489 86 414 85 320V192C85 98 162 21 256 21C350 21 427 98 427 192V320ZM384 320H277V445C337 435 383 383 384 320ZM235 445V320H128C129 383 175 435 235 445ZM384 192C384 121 327 64 256 64C185 64 128 121 128 192V277H384V192Z","keyboard_alt_outlined":"M448 427H64C41 427 21 407 21 384V107C21 83 41 64 64 64H448C471 64 491 83 491 107V384C491 407 471 427 448 427ZM448 107H64V384H448V107ZM192 341H235V299H192V341ZM107 341H149V299H107V341ZM171 171H341V149H171V171ZM277 341H320V299H277V341ZM192 256H235V213H192V256ZM107 256H149V213H107V256ZM277 256H320V213H277V256ZM363 341H405V299H363V341ZM363 256H405V213H363V256Z","content_paste_go_outlined":"M107 405H149V341H363V405H405V277H448V405C448 429 429 448 405 448H316C307 473 284 491 256 491C228 491 205 473 196 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H213V107H107V405ZM256 448C268 448 277 438 277 427C277 415 268 405 256 405C244 405 235 415 235 427C235 438 244 448 256 448ZM384 235 354 205 388 171H256V128H388L354 94L384 64L469 150L384 235Z","picture_in_picture_alt_outlined":"M405 277H235V149H405V277ZM363 192H277V235H363V192ZM448 448H64C41 448 21 429 21 406V107C21 83 41 64 64 64H448C471 64 491 83 491 107V406C491 429 471 448 448 448ZM448 106H64V406H448V106Z","volume_off_outlined":"M93 449 63 419 156 326 149 320H64V192H149L256 85V226L345 137C331 126 316 118 299 113V69C327 76 353 89 376 106L419 63L449 93L93 449ZM213 188 167 235H107V277H167L186 296L213 269V188ZM405 256C405 239 402 222 397 206L429 173C441 198 448 226 448 256C448 347 384 424 299 443V399C360 381 405 324 405 256ZM256 427 216 387 256 346V427ZM352 256C352 294 330 326 299 342V304L352 251C352 253 352 254 352 256Z","volume_up_outlined":"M64 320V192H149L256 85V427L149 320H64ZM213 324V188L167 235H107V277H167L213 324ZM352 256C352 294 330 326 299 342V170C330 186 352 218 352 256ZM299 443V399C360 381 405 324 405 256C405 188 360 131 299 113V69C384 88 448 165 448 256C448 347 384 424 299 443Z","photo_camera_outlined":"M301 427 340 384H427V128H85V384H172L211 427H301ZM320 469H192L153 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V384C469 407 450 427 427 427H359L320 469ZM256 320C291 320 320 291 320 256C320 221 291 192 256 192C221 192 192 221 192 256C192 291 221 320 256 320ZM256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256C363 315 315 363 256 363Z","insights_outlined":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","article_outlined":"M405 405V107H107V405H405ZM405 448H107C83 448 64 429 64 405V107C64 83 83 64 107 64H405C429 64 448 83 448 107V405C448 429 429 448 405 448ZM299 149H149V192H299V149ZM363 235H149V277H363V235ZM363 320H149V363H363V320Z","logout":"M363 363 333 333 388 277H171V235H388L333 180L363 149L469 256L363 363ZM85 405H256V448H85C62 448 43 429 43 405V107C43 83 62 64 85 64H256V107H85V405Z","check":"M192 167 103 256 73 226 192 107 448 363 418 393 192 167Z","touch_app_outlined":"M388 247 319 281C346 303 364 336 364 373C364 438 311 491 247 491C182 491 129 438 129 373C129 328 156 288 193 269V199C148 209 150 209 145 209C134 209 123 204 115 196L85 166L194 57C203 48 216 43 229 43H364C384 43 402 58 406 78L423 179C427 207 413 234 388 247ZM381 186 364 85H229C227 85 225 86 224 87L145 166L236 147V373C236 379 241 384 247 384C253 384 257 379 257 373V245H295L369 208C377 204 382 195 381 186ZM172 373C172 415 206 448 247 448C288 448 321 415 321 373C321 353 313 335 300 321V373C300 403 276 427 247 427C217 427 193 403 193 373V321C180 335 172 353 172 373Z","keyboard_outlined":"M427 363V149H85V363H427ZM427 405H85C62 405 43 386 43 363V149C43 126 62 107 85 107H427C450 107 469 126 469 149V363C469 386 450 405 427 405ZM235 341H277V299H235V341ZM235 277H277V235H235V277ZM171 341H213V299H171V341ZM171 277H213V235H171V277ZM107 277H149V235H107V277ZM107 341H149V299H107V341ZM171 213H341V171H171V213ZM299 277H341V235H299V277ZM299 341H341V299H299V341ZM363 277H405V235H363V277ZM363 341H405V299H363V341Z","keyboard_hide_outlined":"M427 448H85C62 448 43 429 43 405V192C43 169 62 149 85 149H427C450 149 469 169 469 192V405C469 429 450 448 427 448ZM427 192H85V405H427V192ZM235 384H277V341H235V384ZM235 320H277V277H235V320ZM171 384H213V341H171V384ZM171 320H213V277H171V320ZM107 320H149V277H107V320ZM107 384H149V341H107V384ZM171 256H341V213H171V256ZM299 320H341V277H299V320ZM299 384H341V341H299V384ZM363 320H405V277H363V320ZM363 384H405V341H363V384ZM256 21 341 107H171L256 21Z","upload_file_outlined":"M299 469H128C105 469 86 450 86 427L85 85C85 62 104 43 128 43H384C407 43 427 62 427 85V341L299 469ZM384 85H128V427H277V320H384V85ZM171 192 201 162 235 195V107H277V195L311 161L341 192L256 277L171 192Z","folder_open_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V341H427V128Z","folder_outlined":"M196 384 238 341H427V128H85V384H196ZM213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384H256L213 427Z","folder_special_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM279 212 264 149 320 182 376 149 361 212 410 255 345 260 320 320 295 260 230 255 279 212Z","insert_drive_file_outlined":"M299 469H128C105 469 86 450 86 427L85 85C85 62 104 43 128 43H384C407 43 427 62 427 85V341L299 469ZM128 85V427H277V320H384V85H128Z","create_new_folder_outlined":"M427 384H256L213 427H85C62 427 43 408 43 384V128C43 104 62 85 85 85H427C450 85 469 104 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM256 213H299V171H341V213H384V256H341V299H299V256H256V213Z","upload_outlined":"M192 171H320V299H405L256 448L107 299H192V171ZM256 388 302 341H277V213H235V341H210L256 388ZM107 128H405V85H107V128Z","refresh":"M377 377C346 407 303 427 256 427C162 427 86 350 86 256C86 162 162 85 256 85C336 85 402 140 421 213H377C359 164 312 128 256 128C185 128 128 185 128 256C128 327 185 384 256 384C291 384 323 369 346 346L277 277H427V427L377 377Z","drive_folder_upload_outlined":"M427 384H256L213 427H85C62 427 43 407 43 384V128C43 105 62 85 85 85H427C450 85 469 105 469 128V341C469 365 450 384 427 384ZM427 128H85V384H196L238 341H427V128ZM201 204 235 238V149H277V238L311 204L341 234L256 320L171 234L201 204Z","download":"M107 85H405V128H107V85ZM405 320H320V448H192V320H107L256 171L405 320Z","upload":"M107 85H405V128H107V85ZM107 299H192V171H320V299H405L256 448L107 299Z","check_circle_outline":"M354 350 213 210 137 286 107 256 213 149 384 320 354 350ZM256 469C138 469 43 374 43 256C43 138 138 43 256 43C374 43 469 138 469 256C469 374 374 469 256 469ZM256 85C162 85 85 162 85 256C85 350 162 427 256 427C350 427 427 350 427 256C427 162 350 85 256 85Z","error_outline":"M235 192H277V149H235V192ZM235 363H277V235H235V363ZM256 469C138 469 43 374 43 256C43 138 138 43 256 43C374 43 469 138 469 256C469 374 374 469 256 469ZM256 85C162 85 85 162 85 256C85 350 162 427 256 427C350 427 427 350 427 256C427 162 350 85 256 85Z","file_upload_rounded":"M158 299H192V192C192 180 201 171 213 171H298C310 171 320 180 320 192V299H354C373 299 382 322 369 335L271 433C263 441 249 441 241 433L143 335C129 322 139 299 158 299ZM107 107C107 95 116 85 128 85H384C396 85 405 95 405 107C405 118 396 128 384 128H128C116 128 107 118 107 107Z","close":"M405 375 375 405 256 286 137 405 107 375 226 256 107 137 137 107 256 226 375 107 405 137 286 256 405 375Z","signal_cellular_alt":"M363 427H427V85H363V427ZM107 213H171V85H107V213ZM235 320H299V85H235V320Z","signal_cellular_alt_2_bar":"M107 213H171V85H107V213ZM235 320H299V85H235V320Z","signal_cellular_alt_1_bar":"M107 213H171V85H107V213Z","movie_outlined":"M64 107H448V405H64V107ZM107 149V363H405V149H107ZM208 192L320 256L208 320V192Z","videocam_outlined":"M341 235V128H64V384H341V277L448 384V128L341 235ZM299 171V341H107V171H299Z","stop_outlined":"M128 128H384V384H128V128ZM171 171V341H341V171H171Z","keyboard_command_key":"M373 448C332 448 299 415 299 373V341H213V373C213 415 180 448 139 448C97 448 64 415 64 373C64 332 97 299 139 299H171V213H139C97 213 64 180 64 139C64 97 97 64 139 64C180 64 213 97 213 139V171H299V139C299 97 332 64 373 64C415 64 448 97 448 139C448 180 415 213 373 213H341V299H373C415 299 448 332 448 373C448 415 415 448 373 448ZM341 341V373C341 391 356 405 373 405C391 405 405 391 405 373C405 356 391 341 373 341H341ZM139 341C121 341 107 356 107 373C107 391 121 405 139 405C156 405 171 391 171 373V341H139ZM213 213V299H299V213H213ZM373 107C356 107 341 121 341 139V171H373C391 171 405 156 405 139C405 121 391 107 373 107ZM139 107C121 107 107 121 107 139C107 156 121 171 139 171H171V139C171 121 156 107 139 107Z","chat_bubble_outline_rounded":"M427 427V171H110L85 146V427H427ZM427 469H85C62 469 43 450 43 427V94C43 75 66 65 79 79L128 128H427C450 128 469 147 469 171V427C469 450 450 469 427 469Z","insights_rounded":"M448 341C417 341 400 311 407 288L331 212C325 214 315 214 309 212L255 266C262 289 244 320 213 320C182 320 165 289 172 266L75 169C52 176 21 159 21 128C21 105 41 85 64 85C95 85 112 116 105 139L202 236C209 234 218 234 224 236L279 182C272 159 289 128 320 128C351 128 368 159 361 182L437 257C460 250 491 268 491 299C491 322 471 341 448 341ZM320 320 340 364 384 384 340 404 320 448 300 404 256 384 300 364 320 320ZM75 277 85 320 128 331 85 341 75 384 64 341 21 331 64 320 75 277Z","check_rounded":"M192 167 118 241C110 249 96 249 88 241C80 233 80 219 88 211L177 122C185 113 199 113 207 122L433 348C441 356 441 369 433 378C425 386 411 386 403 378L192 167Z","center_focus_strong_outlined":"M363 256C363 315 315 363 256 363C197 363 149 315 149 256C149 197 197 149 256 149C315 149 363 197 363 256ZM256 192C221 192 192 221 192 256C192 291 221 320 256 320C291 320 320 291 320 256C320 221 291 192 256 192ZM107 192H64V107C64 83 83 64 107 64H192V107H107V192ZM107 405H192V448H107C83 448 64 429 64 405V320H107V405ZM405 448H320V405H405V320H448V405C448 429 429 448 405 448ZM405 107H320V64H405C429 64 448 83 448 107V192H405V107Z","speed_outlined":"M256 85C150 85 64 171 64 277C64 331 86 380 122 416H390C426 380 448 331 448 277C448 171 362 85 256 85ZM256 128C339 128 405 194 405 277C405 306 397 333 383 356H129C115 333 107 306 107 277C107 194 173 128 256 128ZM235 235L300 170L320 190L267 256L235 235Z"};
 function svg(name) {
   return `<svg viewBox="0 0 512 512" aria-hidden="true"><path transform="matrix(1 0 0 -1 0 512)" d="${ICONS[name]}"/></svg>`;
 }
@@ -311,6 +336,7 @@ let closing;
 const menus = () => ['monitorsMenu', 'moreMenu', 'filesOptionsMenu'].map(id => document.getElementById(id));
 function openBar() {
   clearTimeout(closing);
+  refreshBar();
   bar.hidden = false;
   tab.hidden = true;
   tab.setAttribute('aria-expanded', 'true');
@@ -352,7 +378,7 @@ function openMenu(menu, button, rows) {
     if (row.checked !== undefined) b.setAttribute('aria-checked', String(row.checked));
     b.innerHTML = svg(row.icon) + '<span></span>';
     b.querySelector('span').textContent = row.label;
-    if (row.checked) b.insertAdjacentHTML('beforeend', `<span class="check">${svg('check')}</span>`);
+    if (row.checked) b.insertAdjacentHTML('beforeend', `<span class="check">${svg('check_rounded')}</span>`);
     b.addEventListener('click', () => { closeMenus(); row.act(); });
     menu.append(b);
   }
@@ -368,6 +394,7 @@ for (const m of menus()) {
 }
 
 full.innerHTML = svg('fullscreen');
+full.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 // A browser can turn full screen down (a phone's that didn't take the tap
 // as the person's own, say): it says why, and the next tap on the picture
 // tries again, as that one's sure to be.
@@ -920,7 +947,7 @@ function applyView() {
   drawPointer();
 }
 function clampView() {
-  const W = innerWidth, H = innerHeight;
+  const W = video.clientWidth || innerWidth, H = video.clientHeight || innerHeight;
   view.x = Math.min(0, Math.max(W - W * view.s, view.x));
   view.y = Math.min(0, Math.max(H - H * view.s, view.y));
 }
@@ -1044,13 +1071,37 @@ function updateTouchButtons() {
   touchBtn.title = trackpad ? 'Touch Mode: Trackpad' : 'Touch Mode: Direct';
   touchBtn.setAttribute('aria-label', touchBtn.title);
   const up = keyboardShown();
-  keyboardBtn.innerHTML = svg(up ? 'keyboard_hide_outlined' : 'keyboard_outlined');
-  keyboardBtn.title = up ? 'Hide Keyboard' : 'Show Keyboard';
-  keyboardBtn.setAttribute('aria-label', keyboardBtn.title);
-  // The extra keys come with the keyboard.
-  document.getElementById('keybar').hidden = !up;
-  if (up) placeKeyBar();
+  for (const b of [keyboardBtn, document.querySelector('#keybar .kb')]) {
+    if (!b) continue;
+    b.innerHTML = svg(up ? 'keyboard_hide_outlined' : 'keyboard_outlined');
+    b.title = up ? 'Hide Keyboard' : 'Show Keyboard';
+    b.setAttribute('aria-label', b.title);
+  }
+  // The key bar has its own keyboard button, by the keys.
+  keyboardBtn.hidden = !touchScreen || keysShown;
+  updateKeysButton();
 }
+
+// Special Keys, as the app's: a bar of the keys a keyboard may lack, shown
+// from the start on a touch screen, with its own keyboard button there.
+const keysBtn = document.getElementById('keysBtn');
+const touchScreen = matchMedia('(pointer: coarse)').matches;
+let keysShown = touchScreen;
+keysBtn.innerHTML = svg('keyboard_command_key');
+function updateKeysButton() {
+  keysBtn.title = keysShown ? 'Hide Special Keys' : 'Show Special Keys';
+  keysBtn.setAttribute('aria-label', keysBtn.title);
+  keysBtn.setAttribute('aria-pressed', String(keysShown));
+  document.getElementById('keybar').hidden = !keysShown;
+  document.body.classList.toggle('keys', keysShown);
+  if (keysShown) placeKeyBar();
+  if (typeof clampView === 'function') { clampView(); applyView(); }
+}
+keysBtn.addEventListener('click', () => {
+  keysShown = !keysShown;
+  updateTouchButtons();
+  updateKeysButton();
+});
 
 // The keys a phone keyboard lacks, in a row above it while it's up: Esc,
 // Tab, the arrows and paging keys, F1-F12, Ctrl+Alt+Del, and sticky Ctrl,
@@ -1059,16 +1110,27 @@ function updateTouchButtons() {
 const KEYBAR = [
   ['Esc', 'Escape'], ['Tab', 'Tab'], '|',
   ['Ctrl', 'ControlLeft', true], ['Alt', 'AltLeft', true], ['Shift', 'ShiftLeft', true], ['Meta', 'MetaLeft', true], '|',
-  ['\u2190', 'ArrowLeft'], ['\u2193', 'ArrowDown'], ['\u2191', 'ArrowUp'], ['\u2192', 'ArrowRight'], '|',
-  ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'], ['Del', 'Delete'], ['Ins', 'Insert'], '|',
+  ['\u2190', 'ArrowLeft'], ['\u2191', 'ArrowUp'], ['\u2193', 'ArrowDown'], ['\u2192', 'ArrowRight'], '|',
+  ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'], ['Ins', 'Insert'], ['Del', 'Delete'], '|',
   ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`]), '|',
-  ['Ctrl+Alt+Del', 'cad'],
+  ['PrtSc', 'PrintScreen'], ['Ctrl+Alt+Del', 'cad'],
 ];
 const heldMods = new Set();
 function buildKeyBar(send) {
   const bar = document.getElementById('keybar');
   bar.replaceChildren();
   const releaseMods = () => { for (const m of heldMods) send(`k ${m} 0`); heldMods.clear(); bar.querySelectorAll('.on').forEach(b => b.classList.remove('on')); };
+  // On a touch screen, the keyboard's button by the keys, as the app's.
+  if (touchScreen) {
+    const kb = document.createElement('button');
+    kb.type = 'button';
+    kb.className = 'kb';
+    kb.addEventListener('pointerdown', e => e.preventDefault());
+    kb.addEventListener('click', () => toggleKeyboard());
+    const d = document.createElement('span');
+    d.className = 'sep';
+    bar.append(kb, d);
+  }
   for (const item of KEYBAR) {
     if (item === '|') { const d = document.createElement('span'); d.className = 'sep'; bar.append(d); continue; }
     const [label, code, mod] = item;
@@ -1175,8 +1237,7 @@ function wireTouch(send) {
   keyboardBtn.addEventListener('click', toggleKeyboard);
   softkb.addEventListener('blur', updateTouchButtons);
   // A touch screen: its buttons in the toolbar, as the app's.
-  const coarse = matchMedia('(pointer: coarse)').matches;
-  touchBtn.hidden = keyboardBtn.hidden = !coarse;
+  touchBtn.hidden = !touchScreen;
   updateTouchButtons();
   addEventListener('resize', () => { clampView(); applyView(); });
   return {
@@ -1602,13 +1663,39 @@ function signIn(dc, code, name) {
 }
 
 // The More menu, as the app's (its order and groups), with what a browser
-// can do: View Only, Send Ctrl+Alt+Del, Type Clipboard Text;
-// Picture-in-Picture, Mute, Save Screenshot; Performance, Session Info;
-// Disconnect.
+// can do: View Only, Capture Mouse, Send Ctrl+Alt+Del, Type Clipboard Text;
+// Send Files, Browse Files; Picture-in-Picture (on a phone), Game Mode,
+// Mute, Save Screenshot, Performance, Session Info; then the browser's own
+// Frame Pacing and Video; Disconnect.
 let viewOnly = false;
 let about = {};
 // What this viewer isn't allowed on this computer (see About.limits).
 let limits = new Set();
+
+// The toolbar's parts that change while it's closed: the computer's name
+// and whether the picture is here; View Only while only watching (a tap
+// takes control); Picture-in-Picture on the bar where there's room, in More
+// on a phone, as the app's.
+const viewOnlyBtn = document.getElementById('viewOnlyBtn');
+const pipBtn = document.getElementById('pipBtn');
+const pipOnBar = () => !!document.pictureInPictureEnabled && innerWidth >= 520;
+viewOnlyBtn.innerHTML = svg('visibility_outlined');
+pipBtn.innerHTML = svg('picture_in_picture_alt_outlined');
+function refreshBar() {
+  document.getElementById('hostName').textContent = COMPUTER;
+  document.getElementById('hostDot').classList.toggle('live', video.readyState >= 2);
+  viewOnlyBtn.hidden = !viewOnly;
+  pipBtn.hidden = !pipOnBar();
+}
+viewOnlyBtn.addEventListener('click', () => {
+  if (limits.has('control')) { notice('You can look at this computer, not control it.'); return; }
+  viewOnly = false;
+  refreshBar();
+});
+const togglePip = () => (document.pictureInPictureElement
+  ? document.exitPictureInPicture() : video.requestPictureInPicture()).catch(() => {});
+pipBtn.addEventListener('click', togglePip);
+addEventListener('resize', () => { if (!bar.hidden) refreshBar(); });
 function wireMore(send, pcNow, files) {
   const moreBtn = document.getElementById('moreBtn');
   const keys = (codes, down) => codes.forEach(c => send(`k ${c} ${down ? 1 : 0}`));
@@ -1638,20 +1725,18 @@ function wireMore(send, pcNow, files) {
   };
   moreBtn.addEventListener('click', () => openMenu(document.getElementById('moreMenu'), moreBtn, [
     ...(limits.has('control') ? [] : [viewOnly
-      ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; } }
-      : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; } }]),
+      ? { label: 'Take Control', icon: 'mouse_outlined', act: () => { viewOnly = false; refreshBar(); } }
+      : { label: 'View Only', icon: 'visibility_outlined', act: () => { viewOnly = true; refreshBar(); } }]),
     // With any mouse at all: a phone's or tablet's main pointer is its
     // touchscreen even with one plugged in.
-    ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [{ label: 'Capture Mouse', icon: 'mouse_outlined', act: captureMouse }]),
-    ...(viewOnly || !about.game_mode ? [] : [{
-      label: 'Game Mode', icon: 'sports_esports_outlined', checked: gameMode, act: () => setGameMode(!gameMode, true),
-    }]),
-    { label: 'Send Ctrl+Alt+Del', icon: 'keyboard_alt_outlined', act: () => {
+    ...(viewOnly || !matchMedia('(any-pointer: fine)').matches ? [] : [{ label: 'Capture Mouse', icon: 'center_focus_strong_outlined', act: captureMouse }]),
+    // Keys that would go nowhere while only watching.
+    ...(viewOnly ? [] : [{ label: 'Send Ctrl+Alt+Del', icon: 'keyboard_alt_outlined', act: () => {
       keys(['ControlLeft', 'AltLeft', 'Delete'], true);
       keys(['Delete', 'AltLeft', 'ControlLeft'], false);
-    } },
+    } }]),
     // Reading the clipboard needs a secure page (HTTPS).
-    ...(navigator.clipboard?.readText && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'content_paste_go_outlined',
+    ...(navigator.clipboard?.readText && !viewOnly && !limits.has('control') ? [{ label: 'Type Clipboard Text', icon: 'content_paste_go_outlined',
       act: () => navigator.clipboard.readText().then(type).catch(() => {}) }] : []),
     '-',
     ...(files.ready ? [
@@ -1659,15 +1744,22 @@ function wireMore(send, pcNow, files) {
       { label: 'Browse Files', icon: 'folder_open_outlined', act: () => files.show() },
       '-',
     ] : []),
-    ...(document.pictureInPictureEnabled ? [{ label: 'Picture-in-Picture', icon: 'picture_in_picture_alt_outlined',
-      act: () => video.requestPictureInPicture().catch(() => {}) }] : []),
+    ...(document.pictureInPictureEnabled && !pipOnBar() ? [{ label: 'Picture-in-Picture', icon: 'picture_in_picture_alt_outlined',
+      act: togglePip }] : []),
+    ...(viewOnly || !about.game_mode ? [] : [{
+      label: 'Game Mode', icon: 'sports_esports_outlined', checked: gameMode, act: () => setGameMode(!gameMode, true),
+    }]),
     video.muted
       ? { label: 'Unmute', icon: 'volume_up_outlined', act: () => { unmute(); send('a 1'); } }
       : { label: 'Mute', icon: 'volume_off_outlined', act: () => { video.muted = true; send('a 0'); } },
     { label: 'Save Screenshot', icon: 'photo_camera_outlined', act: screenshot },
     { label: recorder ? `Stop Recording (${recordedFor()})` : 'Record Session', icon: recorder ? 'stop_outlined' : 'videocam_outlined',
       act: () => (recorder ? stopRecording() : startRecording()) },
+    { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: stats.hidden ? 'insights_outlined' : 'insights_rounded',
+      act: () => showStats(stats.hidden) },
+    { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pcNow()) },
     '-',
+    // The browser's own: how the picture is paced and coded.
     { label: `Frame Pacing: ${PACING[pacing].label}`, icon: 'speed_outlined', act: () => {
       const order = Object.keys(PACING);
       setPacing(order[(order.indexOf(pacing) + 1) % order.length]);
@@ -1676,9 +1768,6 @@ function wireMore(send, pcNow, files) {
       const order = Object.keys(CODECS);
       setCodec(order[(order.indexOf(codecPref) + 1) % order.length]);
     } },
-    { label: stats.hidden ? 'Show Performance' : 'Hide Performance', icon: 'insights_outlined',
-      act: () => showStats(stats.hidden) },
-    { label: 'Session Info', icon: 'article_outlined', act: () => sessionInfo(pcNow()) },
     '-',
     { label: 'Disconnect', icon: 'logout', act: () => {
       leaving = true;
@@ -1891,7 +1980,7 @@ function wireChat() {
   const list = document.getElementById('chatList');
   const input = document.getElementById('chatInput');
   const button = document.getElementById('chatBtn');
-  button.innerHTML = svg('chat_bubble_outline');
+  button.innerHTML = svg('chat_bubble_outline_rounded');
   document.getElementById('chatSend').innerHTML = svg('send');
   document.getElementById('chatClose').innerHTML = svg('close');
   document.getElementById('chatTitle').textContent = `Chat with ${COMPUTER}`;

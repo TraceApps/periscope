@@ -69,6 +69,24 @@
   let filesOpen = $state(false);
   let powerOpen = $state(false);
   let finding = $state(false);
+  // Full screen where the browser has it (not on an iPhone), and the More
+  // menu that holds Find, Browse Files and Power on a phone, as the app's.
+  const canFull = typeof document !== 'undefined' && !!document.fullscreenEnabled;
+  let isFull = $state(false);
+  let moreOpen = $state(false);
+  $effect(() => {
+    const changed = () => { isFull = !!document.fullscreenElement; };
+    document.addEventListener('fullscreenchange', changed);
+    return () => document.removeEventListener('fullscreenchange', changed);
+  });
+  $effect(() => {
+    if (!moreOpen) return;
+    const away = (e) => { if (!e.target?.closest?.('.more')) moreOpen = false; };
+    const esc = (e) => { if (e.key === 'Escape') moreOpen = false; };
+    addEventListener('pointerdown', away);
+    addEventListener('keydown', esc);
+    return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc); };
+  });
   let query = $state('');
   let note = $state('');
   // Ctrl and Alt on the key row: off, for the next key, or until tapped again.
@@ -279,11 +297,13 @@
   const latch = (v) => (v === 'off' ? 'once' : v === 'once' ? 'locked' : 'off');
   // Arrow and paging keys in the form the shell asked for (cursor keys can be "application" mode).
   const cursor = (c) => `${term?.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b['}${c}`;
+  // In the app's order (terminal_key_bar.dart): Esc and Tab, then Ctrl and
+  // Alt (in the markup), then these.
+  const firstKeys = [['Esc', () => '\x1b'], ['Tab', () => '\t']];
   const keys = [
-    ['Esc', () => '\x1b'], ['Tab', () => '\t'],
-    ['↑', () => cursor('A')], ['↓', () => cursor('B')], ['←', () => cursor('D')], ['→', () => cursor('C')],
+    ['←', () => cursor('D')], ['↑', () => cursor('A')], ['↓', () => cursor('B')], ['→', () => cursor('C')],
+    ['|', () => '|'], ['/', () => '/'], ['~', () => '~'], ['-', () => '-'], ['$', () => '$'], ['*', () => '*'],
     ['Home', () => cursor('H')], ['End', () => cursor('F')], ['PgUp', () => '\x1b[5~'], ['PgDn', () => '\x1b[6~'],
-    ['|', () => '|'], ['~', () => '~'], ['/', () => '/'], ['-', () => '-'],
   ];
   function press(make) {
     typed(make());
@@ -422,21 +442,47 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="wrap" class:hidden={stage !== 'terminal'} bind:this={wrap} style="--term-bg: {THEMES[themeKey].theme.background}" onkeydown={findKey}>
   <div class="tools" role="toolbar" aria-label="Terminal">
-    <button type="button" class="tool" title="Find (Ctrl+Shift+F)" aria-label="Find" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="search" size={18} /></button>
+    <!-- The browser's own: text size and colors (the app's are a pinch and its
+         settings), copy, paste and clear. -->
     <button type="button" class="tool" title="Smaller Text" aria-label="Smaller Text" onclick={() => setFont(-1)}>A−</button>
     <button type="button" class="tool" title="Larger Text" aria-label="Larger Text" onclick={() => setFont(1)}>A+</button>
     <select class="tool theme" aria-label="Color Scheme" value={themeKey} onchange={(e) => setTheme(e.currentTarget.value)}>
       {#each Object.entries(THEMES) as [k, t] (k)}<option value={k}>{t.name}</option>{/each}
     </select>
-    <button type="button" class="tool" title="Copy Selection" aria-label="Copy" onclick={copy}><Icon name="clipboard" size={18} /></button>
+    <button type="button" class="tool" title="Copy Selection" aria-label="Copy Selection" onclick={copy}><Icon name="copy" size={18} /></button>
     <button type="button" class="tool" title="Paste" aria-label="Paste" onclick={paste}>Paste</button>
-    <button type="button" class="tool" title="Clear Screen" aria-label="Clear" onclick={() => { term?.clear(); term?.focus(); }}>Clear</button>
-    <button type="button" class="tool" title="Full Screen" aria-label="Full Screen" onclick={fullscreen}><Icon name="fullscreen" size={18} /></button>
-    {#if session}
-      <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse and Send Files" aria-label="Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder" size={18} />Files</button>
-      {#if actions.length}<button type="button" class="tool" title="Sleep, Restart or Shut Down" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="power" size={18} />Power</button>{/if}
-    {/if}
+    <button type="button" class="tool" title="Clear Screen" aria-label="Clear Screen" onclick={() => { term?.clear(); term?.focus(); }}>Clear</button>
     {#if note}<span class="note" role="status">{note}</span>{/if}
+    <!-- As the app's title bar: Full Screen, Find in Terminal, Browse Files,
+         Power; on a phone the last three wait in More. -->
+    <span class="end">
+      {#if canFull}
+        <button type="button" class="tool" title={isFull ? 'Exit Full Screen' : 'Full Screen'} aria-label={isFull ? 'Exit Full Screen' : 'Full Screen'} onclick={fullscreen}>
+          <Icon name={isFull ? 'fullscreen-exit' : 'fullscreen'} size={18} /></button>
+      {/if}
+      <span class="wide">
+        <button type="button" class="tool" title="Find in Terminal (Ctrl+Shift+F)" aria-label="Find in Terminal" aria-keyshortcuts="Control+Shift+F" onclick={() => { if (finding) closeFind(); else openFind(); }}><Icon name="search" size={18} /></button>
+        {#if session}
+          <button type="button" class="tool" class:on={filesOpen} aria-pressed={filesOpen} title="Browse Files" aria-label="Browse Files" onclick={() => { filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /></button>
+          {#if actions.length}<button type="button" class="tool" title="Power" aria-label="Power" onclick={() => { powerOpen = true; }}><Icon name="settings-power" size={18} /></button>{/if}
+        {/if}
+      </span>
+      <span class="more">
+        <button type="button" class="tool" title="More" aria-label="More" aria-haspopup="menu" aria-expanded={moreOpen} onclick={() => { moreOpen = !moreOpen; }}><Icon name="more" size={18} /></button>
+        {#if moreOpen}
+          <div class="menu" role="menu">
+            <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; openFind(); }}><Icon name="search" size={18} /><span>Find in Terminal</span></button>
+            {#if session}
+              <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; filesOpen = !filesOpen; }}><Icon name="folder-open" size={18} /><span>Browse Files</span></button>
+              {#if actions.length}
+                <hr>
+                <button type="button" class="item" role="menuitem" onclick={() => { moreOpen = false; powerOpen = true; }}><Icon name="settings-power" size={18} /><span>Power</span></button>
+              {/if}
+            {/if}
+          </div>
+        {/if}
+      </span>
+    </span>
   </div>
   {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
   {#if finding}
@@ -454,6 +500,7 @@
   {/if}
   {#if coarse}
     <div class="keys" role="toolbar" aria-label="Extra Keys">
+      {#each firstKeys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
       <button type="button" class="key" class:on={ctrl !== 'off'} class:locked={ctrl === 'locked'} aria-pressed={ctrl !== 'off'} onclick={() => { ctrl = latch(ctrl); }}>Ctrl</button>
       <button type="button" class="key" class:on={alt !== 'off'} class:locked={alt === 'locked'} aria-pressed={alt !== 'off'} onclick={() => { alt = latch(alt); }}>Alt</button>
       {#each keys as [label, make] (label)}<button type="button" class="key" onclick={() => press(make)}>{label}</button>{/each}
@@ -508,6 +555,17 @@
     background: var(--raised); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .tool:hover { border-color: var(--border-hover); }
   .theme { padding-right: 4px; }
+  /* The app's title bar buttons, at the end of the row as there. */
+  .end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+  .wide { display: inline-flex; gap: 6px; }
+  .more { position: relative; display: none; }
+  @media (max-width: 599px) { .wide { display: none; } .more { display: inline-flex; } }
+  .menu { position: absolute; top: 40px; right: 0; z-index: 5; min-width: 220px; padding: 6px 0; border-radius: 12px; border: 1px solid var(--border-strong);
+    background: var(--raised); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
+  .item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--text);
+    font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .item:hover { background: var(--accent-muted); }
+  .menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border-strong); }
   .note { font-size: 13px; color: var(--text-2); margin-left: 6px; }
   .find { display: flex; gap: 6px; }
   .find input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; }

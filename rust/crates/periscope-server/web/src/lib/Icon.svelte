@@ -156,5 +156,21 @@
     <path d="M6 9l6 6 6-6" />
   {:else if name === 'more-horiz'}
     <circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" />
+  {:else if name === 'keyboard-alt'}
+    <rect x="2" y="4.5" width="20" height="15" rx="2" /><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
+  {:else if name === 'content-paste-go'}
+    <path d="M9 4.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5" /><path d="M9 3h4.5v3H9z" /><path d="M14.5 10H21M18.5 7.5L21 10l-2.5 2.5" />
+  {:else if name === 'folder-open'}
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /><path d="M3 10.5h18" />
+  {:else if name === 'folder-shared'}
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /><circle cx="15" cy="11.5" r="1.8" /><path d="M11.75 16.5a3.25 3.25 0 0 1 6.5 0" />
+  {:else if name === 'article'}
+    <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 8.5h6M8 12h8M8 15.5h8" />
+  {:else if name === 'videocam'}
+    <rect x="3" y="6.5" width="13" height="11" rx="1.5" /><path d="M16 10.5l5-3.5v10l-5-3.5" />
+  {:else if name === 'stop'}
+    <rect x="6" y="6" width="12" height="12" rx="1" />
+  {:else if name === 'settings-power'}
+    <path d="M12 2.5v7M8 5.5a6 6 0 1 0 8 0" /><path d="M8 21h.01M12 21h.01M16 21h.01" />
   {/if}
 </svg>
