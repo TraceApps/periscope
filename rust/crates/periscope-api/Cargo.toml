@@ -4,7 +4,7 @@
 # underscores in the library filename, so a hyphenated name is never found
 # and the .so is silently never copied to where CMake links from.
 name = "periscope_api"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -15,8 +15,8 @@ crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
 periscope-core = { path = "../periscope-core" }
-periscope-rdp = { version = "0.1.0", path = "../periscope-rdp" }
-periscope-vnc = { version = "0.1.0", path = "../periscope-vnc" }
+periscope-rdp = { path = "../periscope-rdp" }
+periscope-vnc = { path = "../periscope-vnc" }
 periscope-stream = { path = "../periscope-stream" }
 anyhow.workspace = true
 tracing.workspace = true

@@ -11,6 +11,8 @@ members = [
 ]
 
 [workspace.package]
+# One version for the whole product (tool/set_version.sh).
+version = "1.0.0-dev09"
 edition = "2024"
 rust-version = "1.94"
 license = "AGPL-3.0-only"

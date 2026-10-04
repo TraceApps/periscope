@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev09] - 2026-10-04
+
 ### Added
 
+- **Install Controller Support, when you choose:** a Windows computer's page, on the web console and in the app, shows its controller support driver (ViGEmBus) with Install Controller Support or Update Controller Support, and follows the install as it goes. Nothing installs on its own. A computer running Periscope as a service installs it quietly; otherwise Windows asks for an administrator's approval at that computer. Only its owner or an admin can start it, and it shows in Activity.
 - **Logs can be copied, not only downloaded, and detailed logging can stay on:** a computer's agent log opens in a viewer with Filter, Copy and Download (Save in the app), on the web console and the app alike; Detailed Logging offers For an Hour or Keep On (until turned off, the log kept to its last 10 MB on Windows).
 - **The app has the web console's session extras:** Record Session (MP4, saved on the device; the computer shows a notice), Frame Pacing and Video codec choice for Periscope computers, a live Send Microphone button in RDP, Copy the Computer's Clipboard, and in the terminal Smaller Text, Larger Text, Color Scheme, Copy, Paste and Clear.
 - **Wake diagnostics, in the app and the web console:** the waking dialog has **Details**, showing what that wake did (the MAC and address it went to, the route and why, a router's interfaces and the command run there with its result, what the server answered, each resend, and how it ended). The server logs every wake as `wake:` lines, and admins can read its latest log lines in **Settings > Diagnostics > Server Log** on the web or **Manage Server > Server Settings > Server Log** in the app, with a filter, Wake Only, Copy, and Download (Save or Share in the app). The app's diagnostics log gets `WAKE` lines too.
@@ -36,6 +39,7 @@
 
 ### Changed
 
+- **One version for all of Periscope:** the agent, the server and the web console now carry the release's version, the same as the app (1.0.0-dev09), instead of 0.1.0. Updates to an agent are still offered by its build, so a rebuild is offered too.
 - **The app and the web console use the same words:** hosts are kept in Groups, Favorite replaces Star, Connect Once is Quick Connect, a saved host is deleted (after asking), and Reconnect, Shared Files, Play Sound, Send Microphone, Low Bandwidth, Tight Spacing and Special Keys read the same on both. The web console also asks before deleting a file or undoing a change, uses the app's Title Case labels, and its server messages are plainer.
 - **More of the app's session screen in the web desktop viewer:** it signs in again by itself (three tries) when the connection drops, records the session to a WebM file with the computer's sound, goes Picture-in-Picture, and connects through a Remote Desktop Gateway. A host can also start view only, without sound or without a session folder. They're in the host's Connection Options.
 - **A desktop host's display choices are the same in the app and the web console:** quality, keyboard layout, desktop size and the desktop effects set on the host in either place reach the other (the web's text size stays on the web). They go with Show My Hosts in the Web Console.
@@ -54,6 +58,14 @@
 
 ### Fixed
 
+- **The picture froze when a game or a monitor change switched the computer's resolution mid-session** (clicks stopped working too, until someone connected again). The agent now takes the screen again within a second.
+- **A browser's picture could stop changing on a phone while the computer kept sending it.** The browser viewer now notices frames that are decoded but never reach the screen and attaches the video again (then reconnects if that isn't enough). Like the app, it now reports what it decodes and shows to the computer's log every two seconds.
+- **On a phone, the browser's picture froze for a moment on the first tap.** That tap turns the sound on, and the sound played from the same element as the picture, which held the picture still while it lined up. Sound now plays from its own element, so the picture never stops. The browser viewer also no longer restyles the video for the computer's pointer shape on a touch screen, applies shape changes at most ten times a second, and shows trackpad mode's pointer from the first picture. The agent's detailed log counts pointer shapes sent.
+- **Reconnect did nothing after Disconnect** in the browser viewer (or after another device or the server took the session). It now connects again, and Disconnect says "You disconnected from {computer}."
+- **Quality dropped sharply after a single slow round trip on Wi-Fi** (15 Mbit/s down to under 2, with no loss). The agent now backs off only when the delay is still there in the next report.
+- **Game controllers say why they aren't working:** the agent's log says at startup whether controllers can be plugged in (on Windows they need the ViGEmBus driver), and checks again for each connection, so installing the driver no longer needs a restart (the computer's page shows Game Controllers once the agent next checks in with the server). The browser viewer reports each controller it finds to the computer's log, names the missing driver in its notice, and no longer says a computer can't take controllers when a button was pressed before the computer had answered.
+- **On a phone, the bottom of the session menu (Disconnect) couldn't be reached** when the special keys were showing. The menu now ends above them and scrolls, in the browser viewer and on the web console's desktop page.
+- A viewer that hangs up is let go at once, instead of the computer sending it the screen for 30 more seconds.
 - **Browsers couldn't connect to a computer when the web console was opened from a public address (a Cloudflare Tunnel, say):** Chrome-based browsers block a public page from reaching your home network unless you allow Local network access for the site. The viewer now says so and how to allow it. Also: the relay answers from the address it was reached at (a server on several networks lost its replies), an agent lets several viewers join at once (a browser retrying no longer knocks out the app), waits 20 seconds before giving up on a dropped connection, and logs exactly why a join failed. Agent viewers get Fit to Window and Actual Size.
 - **A Windows computer's disks are named by letter and volume name** ("C: Windows (System)", "D: Games"), in the web console and the app, instead of all showing as Home Disk. The Game Mode item in the app's session menu has its icon.
 - **Connecting to a computer on another of your home networks failed when the relay was off or the public address was a Cloudflare Tunnel.** The relay is now always offered on the server's own networks (and its Tailscale address), and an agent at home is told the server's home address for it, never an internet one it can't reach.

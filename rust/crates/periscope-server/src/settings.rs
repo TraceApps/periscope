@@ -135,3 +135,18 @@ pub async fn set(
     }
     Ok(Json(json!({ "ok": true })))
 }
+
+#[cfg(test)]
+mod version_tests {
+    /// The app, the agent, the server and its web console carry one version
+    /// (tool/set_version.sh); a hand edit to one of them shows up here.
+    #[test]
+    fn every_part_carries_one_version() {
+        let version = env!("CARGO_PKG_VERSION");
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
+        let pubspec = std::fs::read_to_string(format!("{root}/pubspec.yaml")).unwrap();
+        assert!(pubspec.lines().any(|l| l.starts_with(&format!("version: {version}+"))), "pubspec.yaml is not {version}");
+        let web = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/web/package.json")).unwrap();
+        assert!(web.contains(&format!("\"version\": \"{version}\"")), "web/package.json is not {version}");
+    }
+}

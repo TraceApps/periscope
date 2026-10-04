@@ -66,6 +66,11 @@ jobs:
           "$HOME/flutter/bin/flutter" config --enable-linux-desktop
           "$HOME/flutter/bin/flutter" precache --linux
 
+      # A tag must match the version every part carries (tool/set_version.sh).
+      - name: Check the version
+        if: github.ref_type == 'tag'
+        run: ./tool/set_version.sh --check "${GITHUB_REF_NAME#v}"
+
       # The agent, standalone: in a Debian 12 container, so it runs on any
       # Linux from Debian 12 on. The AppImage carries it (Settings > This
       # Computer), and the release has it on its own too.
