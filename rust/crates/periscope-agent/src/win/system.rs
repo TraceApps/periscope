@@ -178,7 +178,7 @@ pub fn install(join: Option<&str>) -> Result<()> {
 
 /// A folder only SYSTEM and Administrators can open: no inheritance, so
 /// nothing a standard user can do reaches the device's secret.
-fn lock_down(dir: &std::path::Path) -> Result<()> {
+pub(crate) fn lock_down(dir: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     // By SID, so a localized Windows reads it the same: S-1-5-18 is SYSTEM,
     // S-1-5-32-544 the Administrators group.

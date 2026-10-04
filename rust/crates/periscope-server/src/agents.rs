@@ -303,7 +303,7 @@ fn handle(app: &App, id: i64, text: &str) {
         // going, and how it ended, for the page and Activity.
         Some("controller_support_status") => {
             let state = message["state"].as_str().unwrap_or("").to_owned();
-            let status = serde_json::json!({ "state": state, "detail": message["detail"] });
+            let status = serde_json::json!({ "state": state, "detail": message["detail"], "at": crate::auth::now() });
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
                 live.controller_support = Some(status);
             }

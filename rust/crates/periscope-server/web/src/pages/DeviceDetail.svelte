@@ -424,8 +424,8 @@
           {@const cs = controllerSupportStatus(d.controller_support, d.name)}
           <dt>Controller Support</dt>
           <dd>
-            <span>{d.about.gamepad_driver ? `ViGEmBus ${d.about.gamepad_driver}` : 'Not installed'}</span>
-            {#if d.about.gamepad_driver_action && d.manage && d.online}
+            <span>{d.about.gamepad_driver ? `ViGEmBus ${d.about.gamepad_driver}` : d.about.gamepads ? 'Installed' : 'Not installed'}</span>
+            {#if d.about.gamepad_driver_action && user.role === 'admin' && d.online}
               <button class="button small" type="button" disabled={askingControllers || cs?.running} onclick={installControllers}>
                 {cs?.failed ? 'Try Again' : d.about.gamepad_driver_action === 'update' ? 'Update Controller Support' : 'Install Controller Support'}
               </button>

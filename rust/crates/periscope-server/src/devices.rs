@@ -538,7 +538,7 @@ fn listed_in(
                 watch: r.get(14)?,
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
-                controller_support: live.and_then(|a| a.controller_support.clone()),
+                controller_support: live.and_then(|a| a.controller_support.as_ref()).map(controller_status),
                 wake_via: r.get(16)?,
             })
         })?
@@ -746,6 +746,11 @@ pub async fn controller_support(
         manageable(&db, &user, id)?;
         db.query_row("SELECT name, about FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
     };
+    // A driver for the whole computer: an admin's call, as updating its
+    // agent is.
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
     let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
     let Some(action) = about["gamepad_driver_action"].as_str().map(str::to_owned) else {
         return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} has controller support already, or its agent can't install it.")));
@@ -755,14 +760,29 @@ pub async fn controller_support(
         let Some(live) = agents.get_mut(&id) else {
             return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
         };
-        if live.controller_support.as_ref().is_some_and(|s| !matches!(s["state"].as_str(), Some("done" | "failed"))) {
+        if live.controller_support.as_ref().is_some_and(|s| !matches!(controller_status(s)["state"].as_str(), Some("done" | "failed"))) {
             return Err(ApiError::new(StatusCode::CONFLICT, format!("Controller support is being installed on {name} already.")));
         }
-        live.controller_support = Some(json!({ "state": "sent" }));
+        live.controller_support = Some(json!({ "state": "sent", "at": crate::auth::now() }));
         let _ = live.tx.send(json!({ "type": "controller_support", "by": user.name }).to_string());
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "controller_support", Some((id, &name)), json!({ "action": action }), &ip);
     Ok(Json(json!({ "ok": true })))
+}
+
+/// How long an install can go without word from the agent before it's
+/// taken as failed: an agent too old to take the ask never answers "sent",
+/// and its own wait for an approval gives up after 10 minutes.
+const CONTROLLER_SUPPORT_GIVE_UP: i64 = 15 * 60;
+
+/// Where installing controller support has got to, as last said; one with
+/// no word for too long, failed (so the page offers Try Again).
+fn controller_status(s: &Value) -> Value {
+    let under_way = !matches!(s["state"].as_str(), Some("done" | "failed"));
+    if under_way && crate::auth::now() - s["at"].as_i64().unwrap_or(0) > CONTROLLER_SUPPORT_GIVE_UP {
+        return json!({ "state": "failed", "detail": "the computer stopped answering about it" });
+    }
+    s.clone()
 }
 
 /// Which of their saved SSH hosts [user] wakes computer [id] through (its
@@ -1938,5 +1958,22 @@ mod tests {
         let third = add(&db);
         assert!(first < second && second < third, "{first} {second} {third}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod controller_support_tests {
+    use super::*;
+
+    #[test]
+    fn an_install_without_word_for_long_is_taken_as_failed() {
+        let now = crate::auth::now();
+        let fresh = json!({ "state": "approval", "at": now - 60 });
+        assert_eq!(controller_status(&fresh)["state"], "approval");
+        let stale = json!({ "state": "sent", "at": now - CONTROLLER_SUPPORT_GIVE_UP - 1 });
+        assert_eq!(controller_status(&stale)["state"], "failed");
+        // Done stays done, however long ago.
+        let done = json!({ "state": "done", "detail": "", "at": now - 99_999 });
+        assert_eq!(controller_status(&done)["state"], "done");
     }
 }

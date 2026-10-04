@@ -10192,6 +10192,12 @@ abstract class AppLocalizations {
   /// **'Not installed'**
   String get deviceControllerSupportNone;
 
+  /// No description provided for @deviceControllerSupportInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get deviceControllerSupportInstalled;
+
   /// No description provided for @deviceControllerSupportVersion.
   ///
   /// In en, this message translates to:

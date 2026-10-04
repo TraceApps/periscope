@@ -31,12 +31,20 @@ pub struct Progress {
 
 static PROGRESS: Mutex<Progress> = Mutex::new(Progress { revision: 0, state: "", detail: String::new() });
 static UNDER_WAY: AtomicBool = AtomicBool::new(false);
+/// The installer itself is still running (or still asking for approval at
+/// the computer), past the wait that gave up on it.
+#[cfg(windows)]
+static INSTALLER_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// How long an install is waited for: an approval prompt nobody at the
+/// computer sees would otherwise keep it "under way" for good.
+#[cfg(windows)]
+const GIVE_UP_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
 pub fn progress() -> Progress {
     PROGRESS.lock().unwrap().clone()
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
 fn report(state: &'static str, detail: &str) {
     let mut p = PROGRESS.lock().unwrap();
     p.revision += 1;
@@ -79,9 +87,18 @@ fn older(a: &str, b: &str) -> bool {
     a < b
 }
 
-/// Starts installing (or updating) the driver; nothing if it's under way.
+/// Starts installing (or updating) the driver. Under way already, where it
+/// has got to is said again (the page that asked shows "sent" till then).
 pub fn start() {
     if UNDER_WAY.swap(true, Ordering::SeqCst) {
+        let p = progress();
+        report(p.state, &p.detail);
+        return;
+    }
+    #[cfg(windows)]
+    if INSTALLER_RUNNING.load(Ordering::SeqCst) {
+        report("failed", "the last install is still waiting for approval at the computer: approve or cancel it there first");
+        UNDER_WAY.store(false, Ordering::SeqCst);
         return;
     }
     let _ = std::thread::Builder::new().name("controller-support".into()).spawn(|| {
@@ -124,21 +141,64 @@ fn install() -> anyhow::Result<&'static str> {
     if sum != SHA256 {
         bail!("the downloaded installer isn't the one expected (its checksum differs), so it wasn't run");
     }
-    // In the agent's own folder (ProgramData for the service, which a
-    // standard user can't change between the check and the run).
-    let dir = crate::os::config_dir();
-    std::fs::create_dir_all(&dir).ok();
+    // In a folder of its own in the agent's (ProgramData for the service),
+    // only administrators' when the agent runs as one, so a standard
+    // program can't swap the installer or put a DLL beside it.
+    let elevated = crate::win::system::elevated();
+    let dir = crate::os::config_dir().join("controller-support");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).with_context(|| format!("couldn't make {}", dir.display()))?;
+    if elevated {
+        crate::win::system::lock_down(&dir)?;
+    }
     let path = dir.join(format!("ViGEmBus_{LATEST}.exe"));
     std::fs::write(&path, &bytes).with_context(|| format!("couldn't save {}", path.display()))?;
-    let elevated = crate::win::system::elevated();
+    // Opened again so nothing can change it until it has run (others may
+    // only read it), and checked once more as it now is.
+    let mut held = {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(windows::Win32::Storage::FileSystem::FILE_SHARE_READ.0)
+            .open(&path)
+            .with_context(|| format!("couldn't open {}", path.display()))?
+    };
+    let mut again = Vec::new();
+    held.read_to_end(&mut again)?;
+    if Sha256::digest(&again)[..] != Sha256::digest(&bytes)[..] {
+        bail!("the saved installer changed before it could run, so it wasn't run");
+    }
     report(if elevated { "installing" } else { "approval" }, "");
-    let code = crate::gamepad::run_installer(&path, elevated);
-    let _ = std::fs::remove_file(&path);
+    // Run on a thread of its own, waited for only so long: an approval
+    // prompt can wait unseen. An answer that comes after is said then.
+    let (tx, rx) = std::sync::mpsc::channel();
+    INSTALLER_RUNNING.store(true, Ordering::SeqCst);
+    std::thread::spawn(move || {
+        let code = crate::gamepad::run_installer(&path, elevated);
+        INSTALLER_RUNNING.store(false, Ordering::SeqCst);
+        drop(held);
+        let _ = std::fs::remove_dir_all(&dir);
+        if let Err(std::sync::mpsc::SendError(code)) = tx.send(code) {
+            match outcome(code) {
+                Ok(note) => report("done", note),
+                Err(e) => report("failed", &format!("{e:#}")),
+            }
+        }
+    });
+    match rx.recv_timeout(GIVE_UP_AFTER) {
+        Ok(code) => outcome(code),
+        Err(_) => bail!("nobody approved it at the computer within 10 minutes (the request is still open there)"),
+    }
+}
+
+/// What an installer's exit code means.
+#[cfg(windows)]
+fn outcome(code: anyhow::Result<u32>) -> anyhow::Result<&'static str> {
     match code? {
         0 => Ok(""),
         3010 => Ok("Restart Windows to finish."),
-        1602 => bail!("the install was canceled at the computer"),
-        code => bail!("the installer ended with code {code}"),
+        1602 => anyhow::bail!("the install was canceled at the computer"),
+        code => anyhow::bail!("the installer ended with code {code}"),
     }
 }
 

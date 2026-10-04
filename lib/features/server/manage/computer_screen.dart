@@ -43,7 +43,10 @@ class _ComputerScreenState extends State<ComputerScreen>
     // While an update or controller support install is under way, follow it
     // (the web page does the same).
     _poll = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _running(data)) unawaited(reload());
+      // Not while the app is in the background (the web page waits too).
+      final shown =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      if (mounted && shown && _running(data)) unawaited(reload());
     });
   }
 
@@ -710,7 +713,7 @@ class _ComputerScreenState extends State<ComputerScreen>
             if (d['update'] is Map && d['agent'] == 'behind')
               _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
             if (about['id'] == 'windows') ...<Widget>[
-              _controllerSupportRow(l, d, about, manage && online),
+              _controllerSupportRow(l, d, about, admin && online),
               if (d['controller_support'] is Map)
                 _controllerSupportStatusRow(
                   l,
@@ -875,9 +878,11 @@ class _ComputerScreenState extends State<ComputerScreen>
     return SettingsRow(
       icon: Icons.sports_esports_outlined,
       title: l.deviceControllerSupport,
-      subtitle: version == null
-          ? l.deviceControllerSupportNone
-          : l.deviceControllerSupportVersion(version),
+      subtitle: version != null
+          ? l.deviceControllerSupportVersion(version)
+          : about['gamepads'] == true
+          ? l.deviceControllerSupportInstalled
+          : l.deviceControllerSupportNone,
       trailing: action != null && canAsk
           ? FilledButton.tonal(
               onPressed: _busy || running

@@ -23,12 +23,18 @@ fi
 cargo=rust/Cargo.toml
 web=rust/crates/periscope-server/web/package.json
 
-if (( check )); then
-  bad=0
+# Whether every version file says $version.
+check_all() {
+  local bad=0
   grep -q "^version = \"$version\"$" "$cargo" || { echo "$cargo: not $version" >&2; bad=1; }
   grep -q "^version: $version+" pubspec.yaml || { echo "pubspec.yaml: not $version" >&2; bad=1; }
   grep -q "^  \"version\": \"$version\",$" "$web" || { echo "$web: not $version" >&2; bad=1; }
-  exit $bad
+  return $bad
+}
+
+if (( check )); then
+  check_all
+  exit $?
 fi
 
 # The build number after "+" is left as it is: release builds stamp their own.
@@ -38,5 +44,5 @@ sed -i "0,/^  \"version\": \".*\",$/ s//  \"version\": \"$version\",/" "$web"
 # The lock file carries the crates' versions too.
 (cd rust && cargo update --workspace --offline >/dev/null 2>&1 || cargo metadata --format-version 1 >/dev/null)
 (cd rust/crates/periscope-server/web && npm version "$version" --no-git-tag-version --allow-same-version >/dev/null)
-"$0" --check "$version"
+check_all
 echo "Periscope is now $version"

@@ -5,7 +5,14 @@
 ### Changed
 
 - **Pictures, sound and input go out the moment they're ready:** the agent used to look for a finished picture every half millisecond or so, which Windows stretched to as much as 15 ms. Now the encoder, the screen and the sound wake it the moment something's ready. The app does the same for what it receives, and for your taps, keys and controllers. While someone is connected to a Windows computer, the agent also asks Windows for its finest timer, keeps Windows from slowing it down to save power, and schedules the threads that carry the picture ahead of other work. With nothing to do it now loops about a quarter as often (measured on Linux: 1,300 times a second down to 350).
+- **Install Controller Support is for admins**, as updating an agent is: it puts a driver on the whole computer.
 - **Detailed logging times each picture:** each second, the agent's log gives how long a picture took from the screen to the encoder, through the encoder and onto the network, with the largest frame sent. The browser viewer and the app add how long they held a picture before decoding it.
+
+### Fixed
+
+- **Installing controller support can't stay stuck:** an approval prompt nobody answers at the computer is given up on after 10 minutes (an answer that comes later is still reported), the computer's page takes an install it hears nothing about for 15 minutes as failed and offers Try Again, an install under way when the agent reconnects shows where it is, and the page says Installed when controllers work but Windows lists no version. The installer is checked again once saved and can't be changed until it has run.
+- The app's computer page stops checking on an install or update while the app is in the background.
+- The browser viewer no longer reloads the picture when the sound starts.
 
 ## [1.0.0-dev09] - 2026-10-04
 

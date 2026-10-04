@@ -2573,6 +2573,7 @@
   "@evControllerSupportFailed": {"placeholders": {"pc": {"type": "String"}, "why": {"type": "String"}}},
   "deviceControllerSupport": "Controller Support",
   "deviceControllerSupportNone": "Not installed",
+  "deviceControllerSupportInstalled": "Installed",
   "deviceControllerSupportVersion": "ViGEmBus {version}",
   "@deviceControllerSupportVersion": {"placeholders": {"version": {"type": "String"}}},
   "deviceControllerSupportInstall": "Install Controller Support",

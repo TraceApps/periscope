@@ -1559,8 +1559,10 @@ function unmute() {
   sound.play().catch(() => {});
 }
 // The picture on the video (always muted), the sound on its own element.
+// Set again only for a new connection: setting it reloads the video, which
+// would stall the picture as the sound track comes in.
 function attach(c) {
-  video.srcObject = c.picture;
+  if (video.srcObject !== c.picture) video.srcObject = c.picture;
   video.play().catch(() => {});
   if (sound.srcObject !== c.sound) sound.srcObject = c.sound;
   sound.play().catch(() => {});

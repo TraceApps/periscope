@@ -6150,6 +6150,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceControllerSupportNone => 'Not installed';
 
   @override
+  String get deviceControllerSupportInstalled => 'Installed';
+
+  @override
   String deviceControllerSupportVersion(String version) {
     return 'ViGEmBus $version';
   }

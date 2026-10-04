@@ -44,6 +44,12 @@ jobs:
           flutter-version: 3.47.2
           cache: false
 
+      # A tag must match the version every part carries (tool/set_version.sh).
+      - name: Check the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: ./tool/set_version.sh --check "${GITHUB_REF_NAME#v}"
+
       - name: Build
         shell: pwsh
         run: |

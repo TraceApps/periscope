@@ -148,11 +148,15 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     // What can be done here, as it is now: a controller driver installed
     // since this started shows on the computer's page from the next hello.
     ws.send(Message::text(
-        json!({ "type": "hello", "about": fresh(about), "agent": agent, "machine": crate::machine::machine() }).to_string(),
+        json!({ "type": "hello", "about": fresh(about, help), "agent": agent, "machine": crate::machine::machine() }).to_string(),
     ))?;
     // Where installing controller support has got to, said as it changes;
     // once it's done, what this computer can do, again.
-    let mut told_controllers = crate::controller_support::progress().revision;
+    // One under way is said again on connecting (the server forgot it).
+    let mut told_controllers = match crate::controller_support::progress() {
+        p if matches!(p.state, "" | "done" | "failed") => p.revision,
+        _ => u64::MAX,
+    };
     let mut told: Option<Option<String>> = None;
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
@@ -193,7 +197,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
                 json!({ "type": "controller_support_status", "state": controllers.state, "detail": controllers.detail }).to_string(),
             ))?;
             if matches!(controllers.state, "done" | "failed") {
-                ws.send(Message::text(json!({ "type": "about", "about": fresh(about) }).to_string()))?;
+                ws.send(Message::text(json!({ "type": "about", "about": fresh(about, help) }).to_string()))?;
             }
             told_controllers = controllers.revision;
         }
@@ -356,11 +360,12 @@ fn handle(
 
 /// What this computer can do, as it is now: a controller driver installed
 /// since this started counts.
-fn fresh(about: &About) -> About {
+fn fresh(about: &About, help: bool) -> About {
     let mut about = about.clone();
     about.gamepads = crate::gamepad::available();
     about.gamepad_driver = crate::controller_support::installed();
-    about.gamepad_driver_action = crate::controller_support::action().map(str::to_owned);
+    // Not offered by a help session's agent, which doesn't take the ask.
+    about.gamepad_driver_action = crate::controller_support::action().filter(|_| !help).map(str::to_owned);
     about.virtual_display = crate::virtual_display::available();
     about
 }
