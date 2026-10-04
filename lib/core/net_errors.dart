@@ -22,6 +22,10 @@ String? describeNetworkError(
   final lower = text.toLowerCase();
   final code = error is SocketException ? error.osError?.errorCode : null;
   final endpoint = '$host:$port';
+  // An agent reached, then cut off: a router on the way drops the rest.
+  if (lower.contains('stopped after its first packets')) {
+    return l.netCutShort(host);
+  }
   if (lower.contains('connection refused') || code == 111 || code == 10061) {
     return l.netRefused(host, '$port');
   }

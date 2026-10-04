@@ -2897,6 +2897,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String netCutShort(String host) {
+    return '$host was reached, but a router on the way drops the rest of the connection. This is often a one-way route between two networks, or a router\'s NAT acceleration.';
+  }
+
+  @override
   String netNotFound(String host) {
     return 'Couldn\'t find $host. Check the name, or use its IP address.';
   }

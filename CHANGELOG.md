@@ -12,9 +12,12 @@
 
 ### Fixed
 
+- **A connection a router cuts short says so:** when a computer is reached but a router on the way drops the rest (a one-way route between two networks, or a router's NAT acceleration), the app and the browser viewer say that, instead of "didn't answer".
+- **The agent says why it can't show the lock or sign-in screen:** an agent installed for one person can't reach them (only the service can), and its log now says so instead of "Access is denied".
 - **A Linux computer joined to a server stays on the server's agent:** opening the app put the agent it carries back in place whenever the two differed, undoing each update from the server (so the computer kept saying it needed one). The app now leaves an agent joined to a server alone, leaves the system service alone, and only puts its own in place when it's newer.
 - The agent's Get Log on Linux works for the system service too.
 - A failure that repeats with every picture or every key (encoding, sending, input to a desktop that's gone) is logged every 10 seconds with a count, not each time.
+- A wake-up signal inside the agent that couldn't be sent no longer leaves that connection waking late for good.
 - **Installing controller support can't stay stuck:** an approval prompt nobody answers at the computer is given up on after 10 minutes (an answer that comes later is still reported), the computer's page takes an install it hears nothing about for 15 minutes as failed and offers Try Again, an install under way when the agent reconnects shows where it is, and the page says Installed when controllers work but Windows lists no version. The installer is checked again once saved and can't be changed until it has run.
 - The app's computer page stops checking on an install or update while the app is in the background.
 - The browser viewer no longer reloads the picture when the sound starts.

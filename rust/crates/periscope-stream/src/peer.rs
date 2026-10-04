@@ -48,8 +48,10 @@ pub struct Waker {
 
 impl Waker {
     pub fn wake(&self) {
-        if !self.pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
-            let _ = self.socket.send(&[0]);
+        // A nudge that couldn't go (the buffer full, say) isn't pending, or
+        // this peer would never be woken early again.
+        if !self.pending.swap(true, std::sync::atomic::Ordering::AcqRel) && self.socket.send(&[0]).is_err() {
+            self.pending.store(false, std::sync::atomic::Ordering::Release);
         }
     }
 }

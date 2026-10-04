@@ -29,6 +29,14 @@ void main() {
     expect(d('connection timed out (os error 110)'), contains("didn't answer"));
   });
 
+  test('an agent reached, then cut off by a router', () {
+    const cut =
+        'the agent at 192.0.2.4:28740 was reached, but the connection stopped '
+        'after its first packets (from 198.51.100.159: Checking, Connected; 51 sent, 21 received)';
+    expect(d(cut), contains('a router on the way drops the rest'));
+    expect(mayBeAsleep(cut), isFalse);
+  });
+
   test('names that do not resolve', () {
     expect(
       d(const SocketException('Failed host lookup: desk.lan')),

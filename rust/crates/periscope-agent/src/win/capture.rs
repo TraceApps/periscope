@@ -194,7 +194,13 @@ fn duplicate(
                 }
             }
             Err(e) => {
-                let e = format!("{e:#}");
+                // Said plainly when it's the lock or sign-in screen (or a
+                // UAC prompt) that a person's own agent can't reach.
+                let e = if !super::paths::service_mode() && super::desktop::input_out_of_reach() {
+                    "the lock screen, sign-in screen or a UAC prompt is up, which only Periscope Agent's service can show and control (periscope-agent install-service)".to_owned()
+                } else {
+                    format!("{e:#}")
+                };
                 if e != said {
                     logln!("can't watch {}: {e}", o.name);
                     said = e;

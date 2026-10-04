@@ -2969,6 +2969,11 @@ async function open(ready) {
   pc.addEventListener('connectionstatechange', () => {
     if (pc.connectionState === 'failed' && pendingPc === pc && !conn && failEarly) failEarly();
   });
+  // Reached at all: a connection that then never gets in was cut off on the
+  // way (said so when it gives up, as the app says it).
+  pc.addEventListener('iceconnectionstatechange', () => {
+    if (['connected', 'completed'].includes(pc.iceConnectionState)) pc.reached = true;
+  });
   await pc.setRemoteDescription({ type: 'answer', sdp: answer });
   const offerSdp = pc.localDescription.sdp;
   const code = await pairingCode(fingerprint(answer), fingerprint(offerSdp), `${ufrag(offerSdp)}|${ufrag(answer)}`);
@@ -3398,12 +3403,15 @@ async function connect() {
     failEarly = null;
     clearTimeout(giveUp);
     clearTimeout(slow);
+    const cutShort = Boolean(pendingPc?.reached);
     try { pendingPc?.close(); } catch {}
     pendingPc = null;
     const blocked = await localNetworkBlocked(lastAnswer);
     say('');
     showEnded(blocked
       ? LOCAL_NETWORK_BLOCKED()
+      : cutShort
+      ? `${COMPUTER} was reached, but a router on the way drops the rest of the connection. This is often a one-way route between two networks, or a router’s NAT acceleration.`
       : `${COMPUTER} didn’t answer. It may be asleep or offline, its firewall may be blocking the connection, or this network may be blocking a direct one.`,
     'Couldn’t Connect', 'Try Again');
   };

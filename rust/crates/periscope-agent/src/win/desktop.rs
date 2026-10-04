@@ -22,6 +22,22 @@ thread_local! {
     static CURRENT: RefCell<Option<(HDESK, String)>> = const { RefCell::new(None) };
 }
 
+/// Whether the input is on a desktop this process can't open: the lock or
+/// sign-in screen, or a UAC prompt, for an agent that isn't the service
+/// (only SYSTEM reaches them).
+pub fn input_out_of_reach() -> bool {
+    // SAFETY: opened and closed at once.
+    unsafe {
+        match OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_ACCESS_FLAGS(0x0001)) {
+            Ok(d) => {
+                let _ = CloseDesktop(d);
+                false
+            }
+            Err(_) => true,
+        }
+    }
+}
+
 /// Moves the calling thread to the desktop that has the input, if it isn't
 /// there. True when it moved (the screen it was watching is now another).
 /// Quietly stays where it is when that desktop can't be opened.

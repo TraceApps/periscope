@@ -921,6 +921,16 @@ fn session(
             (bytes, since) = (0, Instant::now());
         }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {
+            // Reached, then nothing more got through: a router on the way
+            // lets a connection's first packets by and drops the rest.
+            if reached.iter().any(|s| s == "Connected" || s == "Completed") {
+                bail!(
+                    "the agent at {agent} was reached, but the connection stopped after its first packets (from {local_ip}: {}; {} sent, {} received)",
+                    reached.join(", "),
+                    peer.sent,
+                    peer.received,
+                );
+            }
             bail!(
                 "the agent at {agent} didn't answer (from {local_ip}: {}; {} sent, {} received)",
                 if reached.is_empty() { "no ICE".to_owned() } else { reached.join(", ") },

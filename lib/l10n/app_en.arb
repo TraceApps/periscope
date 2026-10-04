@@ -1488,6 +1488,8 @@
   "@netRefused": {"placeholders": {"host": {"type": "String"}, "port": {"type": "String"}}},
   "netTimedOut": "{endpoint} didn't answer. It may be asleep, off, or on a network this device can't reach.",
   "@netTimedOut": {"placeholders": {"endpoint": {"type": "String"}}},
+  "netCutShort": "{host} was reached, but a router on the way drops the rest of the connection. This is often a one-way route between two networks, or a router's NAT acceleration.",
+  "@netCutShort": {"placeholders": {"host": {"type": "String"}}},
   "netNotFound": "Couldn't find {host}. Check the name, or use its IP address.",
   "@netNotFound": {"placeholders": {"host": {"type": "String"}}},
   "netUnreachable": "There's no route to {host} from this network. Is this device on the right network, or VPN?",

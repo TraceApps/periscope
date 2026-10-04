@@ -4918,6 +4918,12 @@ abstract class AppLocalizations {
   /// **'{endpoint} didn\'t answer. It may be asleep, off, or on a network this device can\'t reach.'**
   String netTimedOut(String endpoint);
 
+  /// No description provided for @netCutShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} was reached, but a router on the way drops the rest of the connection. This is often a one-way route between two networks, or a router\'s NAT acceleration.'**
+  String netCutShort(String host);
+
   /// No description provided for @netNotFound.
   ///
   /// In en, this message translates to:
