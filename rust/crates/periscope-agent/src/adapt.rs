@@ -29,6 +29,12 @@ const CALM_FOR: Duration = Duration::from_secs(2);
 const MOST_CALM_FOR: Duration = Duration::from_secs(30);
 const STEP_UP: f64 = 1.25;
 
+/// How long calm before a step up while sending little (a still screen,
+/// which says nothing about whether more would get through): longer, so
+/// a picture held back by a bad moment comes back by itself, and a step
+/// that turns out too far is taken back as any other.
+const IDLE_CALM_FOR: Duration = Duration::from_secs(6);
+
 /// Asked for again, as a share of what's sent, past which the network is
 /// taken to be full: some are expected just after a keyframe's burst,
 /// which the resends make good.
@@ -247,9 +253,10 @@ impl Adapt {
             return false;
         }
         let Some(limit) = self.limit else { return false };
-        // Up only while using most of what's allowed: a still screen sends
-        // little, and says nothing about whether more would get through.
-        if now.duration_since(self.unsettled) < self.calm_for || self.sent < limit as f64 * 0.4 {
+        // Up after a calm spell while using most of what's allowed; while
+        // sending little (a still screen), after a longer one.
+        let calm = if self.sent < limit as f64 * 0.4 { self.calm_for.max(IDLE_CALM_FOR) } else { self.calm_for };
+        if now.duration_since(self.unsettled) < calm {
             return false;
         }
         // The last step up held: steps can come sooner again.
@@ -337,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn a_still_screen_does_not_climb() {
+    fn a_still_screen_climbs_back_slowly() {
         let mut now = Instant::now();
         let mut a = Adapt::new(now);
         let mut r = Report { bytes: 0, packets: 0, nacks: 0, rtt: None, loss: None };
@@ -349,10 +356,17 @@ mod tests {
         }
         let low = a.bitrate(15_000_000);
         assert!(low < 15_000_000);
-        for _ in 0..20 {
+        // Not at the quick pace of a busy screen: nothing in the first seconds.
+        for _ in 0..3 {
             tick(&mut a, &mut r, &mut now, 100_000, 0.0, 20);
         }
         assert_eq!(a.bitrate(15_000_000), low);
+        // But calm for long, it comes back by itself, step by step.
+        for _ in 0..20 {
+            tick(&mut a, &mut r, &mut now, 100_000, 0.0, 20);
+        }
+        let back = a.bitrate(15_000_000);
+        assert!(back > low && back <= (low as f64 * 1.25f64.powi(4)) as i64, "{low} -> {back}");
     }
 
     #[test]

@@ -135,6 +135,13 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
                     .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])),
             );
             let captured = Instant::now();
+            // Nobody listening: counted, not encoded (the samples' clock
+            // keeps going, so the viewer's sound lines up when it starts).
+            if !crate::serve::listening() {
+                state.samples += (state.pending.len() / CHANNELS) as u64;
+                state.pending.clear();
+                return;
+            }
             while state.pending.len() >= PACKET * CHANNELS {
                 let frame: Vec<f32> = state.pending.drain(..PACKET * CHANNELS).collect();
                 let Ok(n) = state.encoder.encode_float(&frame, &mut state.out) else {

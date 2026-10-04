@@ -71,6 +71,12 @@ struct Out {
 
 impl Out {
     fn push(&mut self, captured: Instant) {
+        // Nobody listening: counted, not encoded (as Linux's audio.rs).
+        if !crate::serve::listening() {
+            self.samples += (self.pending.len() / CHANNELS) as u64;
+            self.pending.clear();
+            return;
+        }
         while self.pending.len() >= PACKET * CHANNELS {
             let frame: Vec<f32> = self.pending.drain(..PACKET * CHANNELS).collect();
             let Ok(n) = self.encoder.encode_float(&frame, &mut self.buf) else { continue };

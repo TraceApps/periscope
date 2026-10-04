@@ -302,6 +302,8 @@ impl Viewer {
             place_sent: None,
             virtual_say: None,
             sign_in_told: false,
+            changed_at: None,
+            sharpen_left: 0,
             virtual_job: None,
             chat_acks: Vec::new(),
             game: false,
@@ -407,6 +409,10 @@ pub(crate) struct Viewer {
     pub(crate) virtual_say: Option<String>,
     /// Told the sign-in or lock screen is up where this agent can't show it.
     pub(crate) sign_in_told: bool,
+    /// When the picture last changed, and how many more times the still
+    /// picture is sent to sharpen it (see [SHARPEN_FRAMES]).
+    pub(crate) changed_at: Option<Instant>,
+    pub(crate) sharpen_left: u8,
     /// Its chat messages to acknowledge, by id.
     pub(crate) chat_acks: Vec<String>,
     /// Game Mode (see InputEvent::GameMode).
@@ -584,6 +590,20 @@ fn sign_in_out_of_reach() -> bool {
         false
     }
 }
+
+/// Someone is listening: a viewer watching, with sound on and not paused.
+/// The sound is encoded only then (audio.rs): Opus for nobody costs a core's
+/// slice all day.
+static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn listening() -> bool {
+    LISTENING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// How long the picture stays the same before it's sharpened, and how many
+/// times the still picture is sent for it.
+const SHARPEN_AFTER: Duration = Duration::from_millis(120);
+const SHARPEN_FRAMES: u8 = 6;
 
 fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
     let Some((left, top, _, _)) = capture::bounds(monitors) else {
@@ -980,6 +1000,10 @@ fn stream(
     let mut noted = Instant::now();
     loop {
         crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
+        LISTENING.store(
+            viewer.as_ref().is_some_and(|v| !v.paused && v.sound_on && v.sound.is_some()),
+            std::sync::atomic::Ordering::Relaxed,
+        );
         if let Some(v) = viewer.as_ref()
             && noted.elapsed() > Duration::from_secs(1)
         {
@@ -1663,9 +1687,22 @@ fn stream(
         }
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
-        let frame = paced
-            .then(|| source.next(&cap, view, Duration::ZERO, v.keyframe))
-            .flatten();
+        let frame = match paced.then(|| source.next(&cap, view, Duration::ZERO, v.keyframe)).flatten() {
+            Some(f) => {
+                v.changed_at = Some(Instant::now());
+                v.sharpen_left = SHARPEN_FRAMES;
+                Some(f)
+            }
+            // Still for a moment: the same picture a few more times. At a
+            // constant bitrate each one spends its share on what the last
+            // left soft, so text that was blurred while moving turns sharp,
+            // rather than staying as it was when the screen stopped.
+            None if paced && v.sharpen_left > 0 && v.changed_at.is_some_and(|t| t.elapsed() >= SHARPEN_AFTER) => {
+                v.sharpen_left -= 1;
+                source.next(&cap, view, Duration::ZERO, true)
+            }
+            None => None,
+        };
         if let Some(f) = frame {
             last_sent = Some(Instant::now());
             // To the encoder thread, replacing any frame still waiting there:
