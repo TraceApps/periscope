@@ -197,7 +197,15 @@ fn duplicate(
             Err(e) => {
                 // Said plainly when it's the lock or sign-in screen (or a
                 // UAC prompt) that a person's own agent can't reach.
-                let out_of_reach = !super::paths::service_mode() && super::desktop::input_out_of_reach();
+                // Out of reach for a person's agent: the input on a desktop
+                // it can't open, or Windows refusing it the screen (the lock
+                // screen just after waking, or its session isn't the one on
+                // the monitor), which only the service gets past.
+                let denied = e.chain().any(|c| {
+                    c.downcast_ref::<windows::core::Error>()
+                        .is_some_and(|w| w.code() == windows::Win32::Foundation::E_ACCESSDENIED)
+                });
+                let out_of_reach = !super::paths::service_mode() && (denied || super::desktop::input_out_of_reach());
                 super::desktop::OUT_OF_REACH.store(out_of_reach, Ordering::Relaxed);
                 let e = if out_of_reach {
                     "the lock screen, sign-in screen or a UAC prompt is up, which only Periscope Agent's service can show and control (periscope-agent install-service)".to_owned()
