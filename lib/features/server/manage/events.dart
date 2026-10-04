@@ -226,6 +226,26 @@ EventLine describeEvent(
       );
     case 'agent_update':
       return EventLine(Icons.upload_rounded, l.evAgentUpdate(who, pc));
+    case 'controller_support':
+      return EventLine(
+        Icons.sports_esports_outlined,
+        d['action'] == 'update'
+            ? l.evControllerSupportUpdate(who, pc)
+            : l.evControllerSupport(who, pc),
+      );
+    case 'controller_support_done':
+      return EventLine(
+        Icons.sports_esports_outlined,
+        has('note')
+            ? '${l.evControllerSupportDone(pc)}. ${s('note')}'
+            : l.evControllerSupportDone(pc),
+      );
+    case 'controller_support_failed':
+      return EventLine(
+        Icons.sports_esports_outlined,
+        l.evControllerSupportFailed(pc, s('why')),
+        warn: true,
+      );
     case 'device_rejoined':
       return EventLine(Icons.add_rounded, l.evRejoined(pc, who));
     case 'device_removed':

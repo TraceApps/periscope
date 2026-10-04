@@ -10156,6 +10156,102 @@ abstract class AppLocalizations {
   /// **'The update of {pc} failed: {why}'**
   String evUpdateFailed(String pc, String why);
 
+  /// No description provided for @evControllerSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to install controller support'**
+  String evControllerSupport(String who, String pc);
+
+  /// No description provided for @evControllerSupportUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to update controller support'**
+  String evControllerSupportUpdate(String who, String pc);
+
+  /// No description provided for @evControllerSupportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} installed controller support'**
+  String evControllerSupportDone(String pc);
+
+  /// No description provided for @evControllerSupportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing controller support on {pc} failed: {why}'**
+  String evControllerSupportFailed(String pc, String why);
+
+  /// No description provided for @deviceControllerSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller Support'**
+  String get deviceControllerSupport;
+
+  /// No description provided for @deviceControllerSupportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get deviceControllerSupportNone;
+
+  /// No description provided for @deviceControllerSupportVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'ViGEmBus {version}'**
+  String deviceControllerSupportVersion(String version);
+
+  /// No description provided for @deviceControllerSupportInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Controller Support'**
+  String get deviceControllerSupportInstall;
+
+  /// No description provided for @deviceControllerSupportUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Controller Support'**
+  String get deviceControllerSupportUpdate;
+
+  /// No description provided for @deviceControllerSupportAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked it to install controller support.'**
+  String get deviceControllerSupportAsked;
+
+  /// No description provided for @csSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, waiting for it to start…'**
+  String get csSent;
+
+  /// No description provided for @csDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the driver…'**
+  String get csDownloading;
+
+  /// No description provided for @csApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for an administrator to approve it on {pc}…'**
+  String csApproval(String pc);
+
+  /// No description provided for @csInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the driver…'**
+  String get csInstalling;
+
+  /// No description provided for @csDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Controller support installed'**
+  String get csDone;
+
+  /// No description provided for @csFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t install controller support'**
+  String get csFailed;
+
   /// No description provided for @activityUndo.
   ///
   /// In en, this message translates to:

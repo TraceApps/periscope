@@ -146,6 +146,11 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         about.name.as_deref().unwrap_or("?"),
         about.gpu.as_deref().unwrap_or("no graphics card found")
     );
+    if about.gamepads {
+        eprintln!("game controllers: ready");
+    } else {
+        eprintln!("game controllers: off, {}", gamepad::NEEDS);
+    }
     let page = (port != 0).then(|| format!("{}#chat", settings.url()));
     let terminal = port == 0;
     stream(
@@ -820,6 +825,8 @@ struct Tally {
     input: u32,
     /// Sound packets sent.
     sound: u32,
+    /// Pointer images sent (a new shape, or an animated one's next frame).
+    shapes: u32,
     keyframes: u32,
     bytes: usize,
     encode: Duration,
@@ -833,6 +840,7 @@ impl Default for Tally {
             rate: 0,
             input: 0,
             sound: 0,
+            shapes: 0,
             keyframes: 0,
             bytes: 0,
             encode: Duration::ZERO,
@@ -881,6 +889,8 @@ fn stream(
     let mut slot: Option<capture::Capture> = None;
     let mut idle_since: Option<Instant> = None;
     let mut input: Option<tokio::sync::mpsc::UnboundedSender<InputEvent>> = None;
+    // When the screen was last taken again under a viewer (see below).
+    let mut retaken: Option<Instant> = None;
     let mut source = Source::default();
     let mut view = View::All;
     let start = Instant::now();
@@ -1048,6 +1058,36 @@ fn stream(
             continue;
         };
         idle_since = None;
+        // The screen changed under the one watching (a game switching the
+        // resolution, a monitor plugged in or out, the desktop's session
+        // ended): taken again now, so the picture goes on instead of
+        // stopping on the last frame with input going nowhere. Once a
+        // second at most, and the old capture kept if it can't be.
+        if slot.as_ref().is_some_and(|c| !c.alive()) && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
+            retaken = Some(Instant::now());
+            eprintln!("taking the screen again");
+            match take_screen(pattern) {
+                Ok(c) => {
+                    // A virtual display made for this viewer stays.
+                    if let Some(old) = slot.as_ref()
+                        && let Some(d) = old.virtual_display.lock().unwrap().take()
+                    {
+                        *c.virtual_display.lock().unwrap() = Some(d);
+                    }
+                    if !matches!(view, View::One(i) if i < c.screen_count()) {
+                        view = View::All;
+                    }
+                    *c.view.lock().unwrap() = view;
+                    input = c.input.clone();
+                    slot = Some(c);
+                    source = Source::default();
+                    // The monitors as they are now, and a whole picture.
+                    v.monitors_sent = false;
+                    v.keyframe = true;
+                }
+                Err(e) => eprintln!("couldn't take the screen again: {e:#}"),
+            }
+        }
         let Some(cap) = slot.as_ref() else {
             viewer = None;
             continue;
@@ -1298,6 +1338,9 @@ fn stream(
                     }
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => gone = true,
+                // Closed by the viewer (it hung up): gone now, not after
+                // 30 s of silence while the screen is still being sent.
+                Event::Closed => gone = true,
                 _ => {}
             }
         }
@@ -1327,6 +1370,12 @@ fn stream(
             && let Some(mut ch) = v.peer.rtc.channel(id)
         {
             about.virtual_display = crate::virtual_display::available();
+            // Controllers too: a driver installed since this started counts.
+            let pads = gamepad::available();
+            if pads != about.gamepads {
+                eprintln!("game controllers: {}", if pads { "ready" } else { gamepad::NEEDS });
+                about.gamepads = pads;
+            }
             // Said as it is for this viewer: what it isn't allowed is left out.
             let mut mine = about.clone();
             mine.limits = crate::joining::rights::limits(v.rights);
@@ -1404,6 +1453,7 @@ fn stream(
             && ch.write(true, &input::cursor_message(shape.as_ref())).is_ok()
         {
             v.cursor_sent = count;
+            tally.shapes += 1;
         }
         // And where it is, in what's shown ("p x y" as fractions; "p" alone
         // when it's on a monitor not shown), for a viewer whose mouse is
@@ -1648,7 +1698,7 @@ fn stream(
                     Some((node, x, y)) => format!(", pointer at {x},{y} on node {node}"),
                     None => String::new(),
                 };
-                let pointer = format!(", {} input, {} sound{pointer}", tally.input, tally.sound);
+                let pointer = format!(", {} input, {} sound, {} pointer shapes{pointer}", tally.input, tally.sound, tally.shapes);
                 eprintln!(
                     "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
                     f64::from(tally.frames) / secs,

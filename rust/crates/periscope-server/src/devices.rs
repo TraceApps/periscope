@@ -427,6 +427,8 @@ struct Listed {
     access: String,
     /// Where an update it was told to make has got to (see agents.rs).
     update: Option<Value>,
+    /// Where installing controller support has got to (see agents.rs).
+    controller_support: Option<Value>,
     /// An alert goes out when it's been offline a while (see alerts.rs).
     watch: bool,
     /// When its latest picture was made (see pictures.rs), if it has one.
@@ -536,6 +538,7 @@ fn listed_in(
                 watch: r.get(14)?,
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
+                controller_support: live.and_then(|a| a.controller_support.clone()),
                 wake_via: r.get(16)?,
             })
         })?
@@ -726,6 +729,39 @@ pub async fn disconnect(
         viewer
     };
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "session_ended", Some((id, &name)), json!({ "viewer": viewer }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Installs or updates controller support on computer [id] (the driver game
+/// controllers need on Windows), for whoever manages it: its agent does it
+/// when it says there's something to do, and reports how it goes.
+pub async fn controller_support(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let (name, about): (String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, about FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+    };
+    let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
+    let Some(action) = about["gamepad_driver_action"].as_str().map(str::to_owned) else {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} has controller support already, or its agent can't install it.")));
+    };
+    {
+        let mut agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get_mut(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
+        };
+        if live.controller_support.as_ref().is_some_and(|s| !matches!(s["state"].as_str(), Some("done" | "failed"))) {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("Controller support is being installed on {name} already.")));
+        }
+        live.controller_support = Some(json!({ "state": "sent" }));
+        let _ = live.tx.send(json!({ "type": "controller_support", "by": user.name }).to_string());
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "controller_support", Some((id, &name)), json!({ "action": action }), &ip);
     Ok(Json(json!({ "ok": true })))
 }
 

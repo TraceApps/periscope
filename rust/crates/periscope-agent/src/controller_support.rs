@@ -1,0 +1,157 @@
+//! Controller support on Windows: the ViGEmBus driver, which game
+//! controllers held at a viewer need here (see win/gamepad.rs). Installed or
+//! updated only when someone who manages this computer asks, from its page
+//! on the server; never on its own.
+//!
+//! The installer is ViGEmBus's own (its last release: the project was
+//! retired in 2023, and Sunshine still installs it), downloaded from its
+//! releases and checked against the checksum here before it runs, silently.
+//! An agent running as the Windows service installs it as it is; one running
+//! for a person asks Windows for an administrator's approval at the computer.
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// The version this installs, and its installer's checksum.
+pub const LATEST: &str = "1.22.0";
+#[cfg(windows)]
+const URL: &str = "https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe";
+#[cfg(windows)]
+const SHA256: &str = "89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a";
+
+/// Where an install has got to, for the computer's page: the state
+/// (downloading, waiting for approval, installing, done, failed) and, in
+/// words, why it failed or what's left to do. [revision] says it changed.
+#[derive(Clone, Default)]
+pub struct Progress {
+    pub revision: u64,
+    pub state: &'static str,
+    pub detail: String,
+}
+
+static PROGRESS: Mutex<Progress> = Mutex::new(Progress { revision: 0, state: "", detail: String::new() });
+static UNDER_WAY: AtomicBool = AtomicBool::new(false);
+
+pub fn progress() -> Progress {
+    PROGRESS.lock().unwrap().clone()
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn report(state: &'static str, detail: &str) {
+    let mut p = PROGRESS.lock().unwrap();
+    p.revision += 1;
+    p.state = state;
+    p.detail = detail.to_owned();
+}
+
+/// The installed driver's version, as Windows lists it.
+pub fn installed() -> Option<String> {
+    #[cfg(windows)]
+    {
+        crate::gamepad::driver_version()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// What can be done here: "install" (no driver), "update" (an older one),
+/// or nothing (up to date, or not Windows).
+pub fn action() -> Option<&'static str> {
+    if !cfg!(windows) {
+        return None;
+    }
+    match installed() {
+        None if !crate::gamepad::available() => Some("install"),
+        Some(v) if older(&v, LATEST) => Some("update"),
+        _ => None,
+    }
+}
+
+/// Whether version [a] comes before [b] ("1.17.333" before "1.22.0").
+fn older(a: &str, b: &str) -> bool {
+    let parts = |v: &str| v.split('.').map(|p| p.trim().parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    let (mut a, mut b) = (parts(a), parts(b));
+    let len = a.len().max(b.len());
+    a.resize(len, 0);
+    b.resize(len, 0);
+    a < b
+}
+
+/// Starts installing (or updating) the driver; nothing if it's under way.
+pub fn start() {
+    if UNDER_WAY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("controller-support".into()).spawn(|| {
+        #[cfg(windows)]
+        let result = install();
+        #[cfg(not(windows))]
+        let result: anyhow::Result<&'static str> = Err(anyhow::anyhow!("controller support is installed only on Windows"));
+        match result {
+            Ok(note) => {
+                eprintln!("controller support: ViGEmBus {} installed", installed().unwrap_or_else(|| LATEST.to_owned()));
+                report("done", note);
+            }
+            Err(e) => {
+                eprintln!("controller support: couldn't install: {e:#}");
+                report("failed", &format!("{e:#}"));
+            }
+        }
+        UNDER_WAY.store(false, Ordering::SeqCst);
+    });
+}
+
+#[cfg(windows)]
+fn install() -> anyhow::Result<&'static str> {
+    use anyhow::{Context, bail};
+    use sha2::{Digest, Sha256};
+    use std::io::Read as _;
+
+    eprintln!("controller support: downloading {URL}");
+    report("downloading", "");
+    let mut bytes = Vec::new();
+    ureq::get(URL)
+        .call()
+        .context("couldn't download the driver's installer")?
+        .into_body()
+        .into_reader()
+        .take(64 << 20)
+        .read_to_end(&mut bytes)
+        .context("couldn't download the driver's installer")?;
+    let sum: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if sum != SHA256 {
+        bail!("the downloaded installer isn't the one expected (its checksum differs), so it wasn't run");
+    }
+    // In the agent's own folder (ProgramData for the service, which a
+    // standard user can't change between the check and the run).
+    let dir = crate::os::config_dir();
+    std::fs::create_dir_all(&dir).ok();
+    let path = dir.join(format!("ViGEmBus_{LATEST}.exe"));
+    std::fs::write(&path, &bytes).with_context(|| format!("couldn't save {}", path.display()))?;
+    let elevated = crate::win::system::elevated();
+    report(if elevated { "installing" } else { "approval" }, "");
+    let code = crate::gamepad::run_installer(&path, elevated);
+    let _ = std::fs::remove_file(&path);
+    match code? {
+        0 => Ok(""),
+        3010 => Ok("Restart Windows to finish."),
+        1602 => bail!("the install was canceled at the computer"),
+        code => bail!("the installer ended with code {code}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_compare_by_number() {
+        assert!(older("1.17.333", "1.22.0"));
+        assert!(older("1.21.442.0", "1.22.0"));
+        assert!(!older("1.22.0", "1.22.0"));
+        assert!(!older("1.22", "1.22.0"));
+        assert!(!older("2.0", "1.22.0"));
+    }
+}

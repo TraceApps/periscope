@@ -17,6 +17,8 @@
     <circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 11-4.7M19 14v6M16 17h6" />
   {:else if name === 'deploy' || name === 'upload'}
     <path d="M12 15V4M7 8.5l5-5 5 5" /><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+  {:else if name === 'gamepad'}
+    <path d="M7 7h10a4 4 0 0 1 4 4.5l-.6 4.2a2.5 2.5 0 0 1-4.3 1.3L14 15h-4l-2.1 2a2.5 2.5 0 0 1-4.3-1.3L3 11.5A4 4 0 0 1 7 7z" /><path d="M8 9.8v3.4M6.3 11.5h3.4" /><circle cx="15.5" cy="10.5" r=".5" /><circle cx="17.2" cy="12.4" r=".5" />
   {:else if name === 'download'}
     <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
   {:else if name === 'upload-file'}

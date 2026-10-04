@@ -6124,6 +6124,67 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evControllerSupport(String who, String pc) {
+    return '$who asked $pc to install controller support';
+  }
+
+  @override
+  String evControllerSupportUpdate(String who, String pc) {
+    return '$who asked $pc to update controller support';
+  }
+
+  @override
+  String evControllerSupportDone(String pc) {
+    return '$pc installed controller support';
+  }
+
+  @override
+  String evControllerSupportFailed(String pc, String why) {
+    return 'Installing controller support on $pc failed: $why';
+  }
+
+  @override
+  String get deviceControllerSupport => 'Controller Support';
+
+  @override
+  String get deviceControllerSupportNone => 'Not installed';
+
+  @override
+  String deviceControllerSupportVersion(String version) {
+    return 'ViGEmBus $version';
+  }
+
+  @override
+  String get deviceControllerSupportInstall => 'Install Controller Support';
+
+  @override
+  String get deviceControllerSupportUpdate => 'Update Controller Support';
+
+  @override
+  String get deviceControllerSupportAsked =>
+      'Asked it to install controller support.';
+
+  @override
+  String get csSent => 'Sent, waiting for it to start…';
+
+  @override
+  String get csDownloading => 'Downloading the driver…';
+
+  @override
+  String csApproval(String pc) {
+    return 'Waiting for an administrator to approve it on $pc…';
+  }
+
+  @override
+  String get csInstalling => 'Installing the driver…';
+
+  @override
+  String get csDone => 'Controller support installed';
+
+  @override
+  String get csFailed => 'Couldn\'t install controller support';
+
+  @override
   String get activityUndo => 'Undo';
 
   @override

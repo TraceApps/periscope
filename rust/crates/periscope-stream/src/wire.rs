@@ -454,6 +454,11 @@ pub struct About {
     pub files: bool,
     /// Game controllers held at the viewer can be plugged in here.
     pub gamepads: bool,
+    /// The controller driver installed here, by version (Windows: ViGEmBus).
+    pub gamepad_driver: Option<String>,
+    /// What its agent can do about that driver when asked (its page on the
+    /// server): "install" or "update"; nothing when it's up to date.
+    pub gamepad_driver_action: Option<String>,
     /// A virtual display can be made here for the viewer's screen ("V").
     pub virtual_display: bool,
     /// Chat with whoever's at the computer ("c").

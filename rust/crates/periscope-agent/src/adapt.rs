@@ -70,6 +70,8 @@ pub struct Adapt {
     /// telling the viewer.
     rtt: Option<Duration>,
     loss: f32,
+    /// Reports in a row whose round trip said a queue was filling.
+    queued_streak: u32,
 }
 
 impl Adapt {
@@ -85,6 +87,7 @@ impl Adapt {
             calm_for: CALM_FOR,
             rtt: None,
             loss: 0.0,
+            queued_streak: 0,
         }
     }
 
@@ -203,10 +206,15 @@ impl Adapt {
             if queued < Duration::from_millis(50) + base / 4 {
                 queued = Duration::ZERO;
             }
+            self.queued_streak = if queued.is_zero() { 0 } else { self.queued_streak + 1 };
         }
+        // A long round trip in one report alone is Wi-Fi being Wi-Fi (a
+        // phone's radio waking, a touch keeping it busy): no loss, gone by
+        // the next report. One still there the next time is a queue filling.
+        let queue_filling = self.queued_streak >= 2;
 
         let now_rate = self.bitrate(wanted);
-        if lost > TOO_MUCH_LOSS || resent > TOO_MANY_RESENT || !queued.is_zero() {
+        if lost > TOO_MUCH_LOSS || resent > TOO_MANY_RESENT || queue_filling {
             self.unsettled = now;
             if self.dropped.is_some_and(|t| now.duration_since(t) < AFTER_DROP) {
                 return false;
@@ -234,7 +242,7 @@ impl Adapt {
             self.limit = Some(to);
             return true;
         }
-        if lost > SOME_LOSS || resent > SOME_LOSS {
+        if lost > SOME_LOSS || resent > SOME_LOSS || !queued.is_zero() {
             self.unsettled = now;
             return false;
         }
@@ -309,6 +317,23 @@ mod tests {
             tick(&mut a, &mut r, &mut now, b, 0.0, 20);
         }
         assert_eq!(a.bitrate(15_000_000), 15_000_000);
+    }
+
+    #[test]
+    fn one_long_round_trip_is_not_a_full_network() {
+        let mut now = Instant::now();
+        let mut a = Adapt::new(now);
+        let mut r = Report { bytes: 0, packets: 0, nacks: 0, rtt: None, loss: None };
+        a.report(r, now, 15_000_000);
+        tick(&mut a, &mut r, &mut now, 15_000_000, 0.0, 5);
+        // A phone's Wi-Fi: one report at 135 ms, no loss, then quick again.
+        assert!(!tick(&mut a, &mut r, &mut now, 6_000_000, 0.0, 135));
+        assert!(!tick(&mut a, &mut r, &mut now, 6_000_000, 0.0, 5));
+        assert_eq!(a.bitrate(15_000_000), 15_000_000);
+        // Long twice running: a queue filling, and it backs off.
+        tick(&mut a, &mut r, &mut now, 15_000_000, 0.0, 140);
+        assert!(tick(&mut a, &mut r, &mut now, 15_000_000, 0.0, 150));
+        assert!(a.bitrate(15_000_000) < 15_000_000);
     }
 
     #[test]

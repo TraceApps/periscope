@@ -8,6 +8,9 @@ use std::collections::HashMap;
 
 use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
 
+/// What it takes for controllers to be offered here, for the log.
+pub const NEEDS: &str = "Windows needs the ViGEmBus driver (github.com/nefarius/ViGEmBus/releases); once it's installed they're offered from the next connection";
+
 /// Whether controllers can be made here: the driver is installed.
 pub fn available() -> bool {
     Client::connect().is_ok()
@@ -101,5 +104,90 @@ impl Pads {
             let _ = target.unplug();
             eprintln!("controller {pad} unplugged");
         }
+    }
+}
+
+/// The ViGEmBus driver's version, as Windows lists it among installed
+/// programs ("ViGEm Bus Driver" in either uninstall list).
+pub fn driver_version() -> Option<String> {
+    use windows::Win32::System::Registry::{HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW};
+    use windows::core::{PCWSTR, PWSTR};
+    const LISTS: [&str; 2] = [
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    ];
+    for list in LISTS {
+        let path = super::wide(list);
+        let mut key = HKEY::default();
+        // SAFETY: the key is opened, enumerated and closed here.
+        unsafe {
+            if RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(path.as_ptr()), None, KEY_READ, &mut key).is_err() {
+                continue;
+            }
+            let mut found = None;
+            for index in 0.. {
+                let mut name = [0u16; 256];
+                let mut len = name.len() as u32;
+                if RegEnumKeyExW(key, index, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None).is_err() {
+                    break;
+                }
+                let entry = format!(r"{list}\{}", String::from_utf16_lossy(&name[..len as usize]));
+                if crate::machine::registry(HKEY_LOCAL_MACHINE, &entry, "DisplayName").as_deref() == Some("ViGEm Bus Driver") {
+                    found = crate::machine::registry(HKEY_LOCAL_MACHINE, &entry, "DisplayVersion");
+                    if found.is_some() {
+                        break;
+                    }
+                }
+            }
+            let _ = RegCloseKey(key);
+            if found.is_some() {
+                return found;
+            }
+        }
+    }
+    None
+}
+
+/// Runs ViGEmBus's installer at [path] silently and waits: as it is when
+/// this is elevated (the service), otherwise with Windows asking for an
+/// administrator's approval at the computer. The code it ended with.
+pub fn run_installer(path: &std::path::Path, elevated: bool) -> anyhow::Result<u32> {
+    use anyhow::Context;
+    const ARGS: [&str; 2] = ["/qn", "/norestart"];
+    if elevated {
+        let status = std::process::Command::new(path).args(ARGS).status().context("couldn't run the installer")?;
+        return Ok(status.code().unwrap_or(1) as u32);
+    }
+    use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED};
+    use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+    use windows::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    use windows::core::PCWSTR;
+    let file = super::wide(&path.to_string_lossy());
+    let verb = super::wide("runas");
+    let params = super::wide(&ARGS.join(" "));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    // SAFETY: the strings outlive the call; the process handle is waited on and closed.
+    unsafe {
+        if let Err(e) = ShellExecuteExW(&mut info) {
+            if e.code() == ERROR_CANCELLED.to_hresult() {
+                anyhow::bail!("the administrator approval at the computer was declined");
+            }
+            return Err(e).context("Windows didn't run the installer");
+        }
+        let process = info.hProcess;
+        WaitForSingleObject(process, INFINITE);
+        let mut code = 1u32;
+        let _ = GetExitCodeProcess(process, &mut code);
+        let _ = CloseHandle(process);
+        Ok(code)
     }
 }

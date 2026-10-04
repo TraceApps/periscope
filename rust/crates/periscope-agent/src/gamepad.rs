@@ -16,6 +16,9 @@ use std::collections::HashMap;
 use evdev::uinput::VirtualDevice;
 use evdev::{AbsInfo, AbsoluteAxisCode, AttributeSet, BusType, EventType, InputEvent, InputId, KeyCode, UinputAbsSetup};
 
+/// What it takes for controllers to be offered here, for the log.
+pub const NEEDS: &str = "the agent can't open /dev/uinput: a udev rule or the input group gives the signed-in user that";
+
 /// Whether controllers can be made here.
 pub fn available() -> bool {
     std::fs::OpenOptions::new().write(true).open("/dev/uinput").is_ok()

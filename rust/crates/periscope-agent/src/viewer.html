@@ -95,7 +95,7 @@
   .icon svg, .item svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
   .icon:focus-visible, .item:focus-visible, #tab:focus-visible { outline: 2px solid #45d6c6; outline-offset: 2px; }
   .menu { position: fixed; top: 60px; min-width: 250px; padding: 6px 0; border-radius: 12px; background: #151b24;
-    border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 2; max-height: calc(100vh - 80px);
+    border: 1px solid #2d3745; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5); z-index: 4; max-height: calc(100vh - 80px);
     max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
     padding-bottom: calc(6px + env(safe-area-inset-bottom));
     scrollbar-width: thin; scrollbar-color: #2d3745 transparent;
@@ -232,6 +232,7 @@
 </head>
 <body>
 <video id="video" autoplay muted playsinline></video>
+<audio id="sound" autoplay muted></audio>
 <div id="pointer" hidden></div>
 <textarea id="softkb" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
   aria-label="Keyboard for the computer"></textarea>
@@ -387,6 +388,11 @@ function openMenu(menu, button, rows) {
   const r = button.getBoundingClientRect();
   menu.hidden = false;
   menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  // Above the special keys along the bottom of a touch screen, so its last
+  // rows (Disconnect) can be scrolled to and tapped, not left under them.
+  const keys = document.getElementById('keybar');
+  const floor = keys && !keys.hidden ? keys.getBoundingClientRect().top : innerHeight;
+  menu.style.maxHeight = `${Math.max(120, floor - menu.getBoundingClientRect().top - 8)}px`;
   button.setAttribute('aria-expanded', 'true');
   menu.querySelector('.item')?.focus();
 }
@@ -495,13 +501,25 @@ showStats(statsOn);
 
 // The computer's own pointer, as its image arrives: the browser draws it
 // where the mouse is, with no delay. The picture itself has none in it.
+// At most ten a second, the newest kept: an animated pointer (Windows' busy
+// one, after a click) sends a shape every frame, and each one redrawn cost
+// a phone's browser frames of the picture.
+let cursorPending = null;
 function setCursor(buf) {
+  const first = !cursorPending;
+  cursorPending = buf;
+  if (first) setTimeout(() => { const b = cursorPending; cursorPending = null; applyCursor(b); }, cursorImage ? 100 : 0);
+}
+// A touch screen has no mouse pointer of its own: the video's style is left
+// alone there (changing it was another thing that held its frames back).
+const pointerStyle = value => { if (!touchScreen && video.style.cursor !== value) video.style.cursor = value; };
+function applyCursor(buf) {
   const d = new DataView(buf);
   if (d.byteLength < 9) return;
   const w = d.getUint16(1, true), h = d.getUint16(3, true);
   const hx = d.getUint16(5, true), hy = d.getUint16(7, true);
   cursorNone = !w || !h;
-  if (cursorNone) { video.style.cursor = 'none'; drawPointer(); return; }
+  if (cursorNone) { pointerStyle('none'); drawPointer(); return; }
   if (d.byteLength < 9 + w * h * 4) return;
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -515,7 +533,7 @@ function setCursor(buf) {
     img.getContext('2d').drawImage(src, 0, 0, img.width, img.height);
   }
   const url = img.toDataURL();
-  video.style.cursor = `url(${url}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`;
+  pointerStyle(`url(${url}) ${Math.round(hx * scale)} ${Math.round(hy * scale)}, default`);
   cursorImage = { url, hx: Math.round(hx * scale), hy: Math.round(hy * scale), w: img.width, h: img.height };
   drawPointer();
 }
@@ -1055,6 +1073,7 @@ video.addEventListener('pointermove', e => {
 // has sent one, an arrow until then.
 const pointerEl = document.getElementById('pointer');
 let cursorImage = null;
+let pointerUrl = '';
 // The computer hides its pointer (a game, a video playing).
 let cursorNone = false;
 let cursor = { x: 0.5, y: 0.5 };
@@ -1068,7 +1087,9 @@ function drawPointer() {
   if (!r) return;
   const hx = cursorImage ? cursorImage.hx : 1, hy = cursorImage ? cursorImage.hy : 1;
   pointerEl.hidden = false;
-  if (cursorImage) {
+  // Its image only when it's a new one, not with every move.
+  if (cursorImage && pointerUrl !== cursorImage.url) {
+    pointerUrl = cursorImage.url;
     pointerEl.style.backgroundImage = `url(${cursorImage.url})`;
     pointerEl.style.width = `${cursorImage.w}px`;
     pointerEl.style.height = `${cursorImage.h}px`;
@@ -1310,10 +1331,15 @@ function wireTouch(send) {
     threeFingerTap() { toggleKeyboard(); },
   });
   try { if (localStorage.getItem('periscope-viewer-touch') === 'direct') touch.mode = 'direct'; } catch {}
+  // Trackpad mode's pointer is there from the first picture, not the first
+  // touch: a phone's browser stalls the video for a moment when something
+  // first appears over it, which then looked like the touch froze it.
+  const showPointer = () => { if (touchScreen && touch.mode === 'trackpad' && !pointerShown) { pointerShown = true; drawPointer(); } };
+  video.addEventListener('playing', showPointer);
   touchBtn.addEventListener('click', () => {
     touch.mode = touch.mode === 'trackpad' ? 'direct' : 'trackpad';
     try { localStorage.setItem('periscope-viewer-touch', touch.mode); } catch {}
-    pointerShown = touch.mode === 'trackpad' && pointerShown;
+    pointerShown = touch.mode === 'trackpad';
     drawPointer();
     updateTouchButtons();
   });
@@ -1523,11 +1549,21 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 // Browsers let a page make sound only once it's been used: the sound comes
-// on with the first click, tap or key.
+// on with the first click, tap or key. Sound plays from its own element, so
+// turning it on never touches the picture: on phones, unmuting the video
+// held the picture still for a second or two while it lined up with sound.
+const sound = document.getElementById('sound');
 function unmute() {
-  if (!video.muted) return;
-  video.muted = false;
+  if (!sound.muted) return;
+  sound.muted = false;
+  sound.play().catch(() => {});
+}
+// The picture on the video (always muted), the sound on its own element.
+function attach(c) {
+  video.srcObject = c.picture;
   video.play().catch(() => {});
+  if (sound.srcObject !== c.sound) sound.srcObject = c.sound;
+  sound.play().catch(() => {});
 }
 
 // This screen's refresh rate, from how often it draws: the agent sends up
@@ -1832,9 +1868,9 @@ function wireMore(send, pcNow, files) {
     ...(viewOnly || !about.game_mode ? [] : [{
       label: 'Game Mode', icon: 'sports_esports_outlined', checked: gameMode, act: () => setGameMode(!gameMode, true),
     }]),
-    video.muted
+    sound.muted
       ? { label: 'Unmute', icon: 'volume_up_outlined', act: () => { unmute(); send('a 1'); } }
-      : { label: 'Mute', icon: 'volume_off_outlined', act: () => { video.muted = true; send('a 0'); } },
+      : { label: 'Mute', icon: 'volume_off_outlined', act: () => { sound.muted = true; send('a 0'); } },
     { label: 'Save Screenshot', icon: 'photo_camera_outlined', act: screenshot },
     { label: recorder ? `Stop Recording (${recordedFor()})` : 'Record Session', icon: recorder ? 'stop_outlined' : 'videocam_outlined',
       act: () => (recorder ? stopRecording() : startRecording()) },
@@ -1857,12 +1893,15 @@ function wireMore(send, pcNow, files) {
       // On purpose: the computer needn't keep anything for this tab.
       send('L 1');
       setTimeout(() => pcNow()?.close(), 100);
-      document.getElementById('ended').hidden = false;
+      say('');
+      showEnded(`You disconnected from ${COMPUTER}.`);
     } },
   ]));
   // The tab closed: gone on purpose, too.
   addEventListener('pagehide', e => { if (!e.persisted) send('L 1'); });
-  document.getElementById('again').addEventListener('click', () => reconnect({ asked: true }));
+  // Reconnect is asked for, so it goes ahead even after a Disconnect, or
+  // another device or the server taking the session (they wait for it).
+  document.getElementById('again').addEventListener('click', () => { leaving = false; reconnect({ asked: true }); });
   document.getElementById('infoClose').addEventListener('click', () => { document.getElementById('info').hidden = true; });
 }
 
@@ -2786,7 +2825,7 @@ async function open(ready) {
   // name, so the computer's first picture is of it.
   const dc = pc.createDataChannel(shownScreen >= 0 ? `input?o=${shownScreen}` : 'input', { ordered: true });
   dc.binaryType = 'arraybuffer';
-  const c = { pc, dc, media: new MediaStream(), screenSaid: '' };
+  const c = { pc, dc, media: new MediaStream(), picture: new MediaStream(), sound: new MediaStream(), screenSaid: '' };
   const own = m => { if (dc.readyState === 'open') dc.send(m); };
   let hello = () => {};
   dc.onmessage = e => {
@@ -2846,6 +2885,7 @@ async function open(ready) {
       // What the computer is, for Session Info.
       else if (line.startsWith('i ')) {
         try { about = JSON.parse(line.slice(2)); } catch {}
+        if (typeof sayPads === 'function') sayPads();
         // Shared with less than everything: it's held to that at the
         // computer; here, the page just says so and doesn't offer it.
         limits = new Set(about.limits || []);
@@ -2891,8 +2931,9 @@ async function open(ready) {
   }
   pc.ontrack = e => {
     c.media.addTrack(e.track);
+    (e.track.kind === 'audio' ? c.sound : c.picture).addTrack(e.track);
     // A new connection is a new stream: what was being recorded is saved first.
-    if (conn === c) { if (typeof recorder !== 'undefined' && recorder) stopRecording(); video.srcObject = c.media; }
+    if (conn === c) { if (typeof recorder !== 'undefined' && recorder) stopRecording(); attach(c); }
   };
   await pc.setLocalDescription(await pc.createOffer());
   await new Promise(done => {
@@ -3023,8 +3064,7 @@ async function takeOver(next) {
   }
   const old = conn;
   conn = next;
-  video.srcObject = next.media;
-  video.play().catch(() => {});
+  attach(next);
   old?.pc.close();
   say('');
 }
@@ -3060,7 +3100,8 @@ const recordedFor = () => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 function startRecording() {
-  const stream = video.srcObject;
+  // The whole stream, picture and sound.
+  const stream = conn?.media;
   if (!stream || typeof MediaRecorder === 'undefined') return notice("This browser can't record the session.");
   const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
     .find(t => MediaRecorder.isTypeSupported(t));
@@ -3160,10 +3201,24 @@ function pollPads() {
   padLoop = list.some(Boolean);
   if (padLoop) requestAnimationFrame(pollPads);
 }
+// A controller found here is said once the computer has said whether it
+// takes them (a button pressed while connecting comes before that).
+let padsToSay = [];
+function sayPads() {
+  if (!('gamepads' in about) || !conn || conn.dc.readyState !== 'open') return;
+  for (const gp of padsToSay) {
+    // In the computer's log too: what this browser found, and whether it goes.
+    send(`t controller seen: ${gp.id} (${gp.mapping || 'own'} layout, ${gp.buttons.length} buttons, ${gp.axes.length} axes)${about.gamepads ? '' : ', not offered by the computer'}`);
+    notice(about.gamepads ? `Controller connected: it plays on ${COMPUTER}`
+      : about.id === 'windows' ? `${COMPUTER} can't take controllers until controller support (the ViGEmBus driver) is installed there: its page on the server has Install Controller Support`
+      : `${COMPUTER} can't take controllers: its agent can't make them there`);
+  }
+  padsToSay = [];
+}
 addEventListener('gamepadconnected', e => {
   if (!padLoop) { padLoop = true; requestAnimationFrame(pollPads); }
-  notice(about.gamepads ? `Controller connected: it plays on ${COMPUTER}`
-    : `${COMPUTER} can't take controllers yet`);
+  padsToSay.push(e.gamepad);
+  sayPads();
 });
 
 // A picture that stops being shown while the computer sends it: some
@@ -3173,27 +3228,86 @@ addEventListener('gamepadconnected', e => {
 // again, then if that's not enough, a fresh connection (and decoder).
 let lastCounts = null;
 let stuck = 0;
+// Pictures put on the screen, not only decoded: a phone's browser can go on
+// decoding while what's on the screen stays still (where it can count them).
+let painted = 0;
+let paintHandle = 0;
+let paintedAt = 0;
+const canCountPaints = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+// Asked afresh when nothing's been shown for a moment (a video attached
+// again can leave the old request waiting forever), the old one cancelled
+// so no picture is counted twice.
+function watchPaints() {
+  if (!canCountPaints) return;
+  if (paintHandle && Date.now() - paintedAt < 1500) return;
+  if (paintHandle) video.cancelVideoFrameCallback(paintHandle);
+  paintHandle = video.requestVideoFrameCallback(function shown() {
+    painted++;
+    paintedAt = Date.now();
+    paintHandle = video.requestVideoFrameCallback(shown);
+  });
+}
+// What this browser shows, every two seconds, for the computer's log (as the
+// app says it): frames decoded and shown, decode time, drops and freezes.
+let statsSaidAt = 0;
+let statsWas = null;
 setInterval(async () => {
   const c = conn;
   if (!c || reconnecting || document.hidden || c.pc.connectionState !== 'connected') return;
+  watchPaints();
   let now = null;
   let codecId = '';
   const report0 = await c.pc.getStats();
   report0.forEach(s => {
-    if (s.type === 'inbound-rtp' && s.kind === 'video') { now = { received: s.framesReceived || 0, decoded: s.framesDecoded || 0 }; codecId = s.codecId; }
+    if (s.type === 'inbound-rtp' && s.kind === 'video') {
+      now = {
+        received: s.framesReceived || 0, decoded: s.framesDecoded || 0, painted,
+        dropped: s.framesDropped || 0, freezes: s.freezeCount || 0, bytes: s.bytesReceived || 0,
+        decodeTime: s.totalDecodeTime || 0, w: s.frameWidth || 0, h: s.frameHeight || 0, at: Date.now(),
+      };
+      codecId = s.codecId;
+    }
   });
   c.mime = report0.get(codecId)?.mimeType || c.mime || '';
+  if (now && Date.now() - statsSaidAt >= 2000) {
+    const p = statsWas;
+    statsWas = now;
+    statsSaidAt = Date.now();
+    if (p && p.decoded <= now.decoded) {
+      const secs = Math.max(0.5, (now.at - p.at) / 1000);
+      const frames = now.decoded - p.decoded;
+      const decode = frames ? (now.decodeTime - p.decodeTime) / frames * 1000 : 0;
+      const shown = canCountPaints ? `${Math.round((now.painted - p.painted) / secs)} shown` : 'shown unknown';
+      const codec = (c.mime.split('/')[1] || '').toLowerCase();
+      if (c.dc.readyState === 'open') c.dc.send(`t ${Math.round(frames / secs)} fps decoded, ${shown}, ${now.w}x${now.h} ${codec}, decode ${decode.toFixed(1)} ms, ` +
+        `${now.dropped - p.dropped} dropped, ${now.freezes - p.freezes} freezes, ${Math.round((now.bytes - p.bytes) * 8 / secs / 1000)} kbit/s`);
+    }
+  }
   const was = lastCounts;
   lastCounts = now;
   if (!now || !was || conn !== c) return;
-  const hung = now.received > was.received && now.decoded === was.decoded;
+  // Frames that arrive but aren't decoded, or are decoded but never reach
+  // the screen (seen on phones once the pointer moves over the picture).
+  // Only once this browser has been seen counting what it shows, so one that
+  // never counts can't be taken for a stuck picture.
+  if (now.painted > was.painted) c.paintsSeen = true;
+  const notShown = !!c.paintsSeen && now.decoded > was.decoded + 2 && now.painted === was.painted;
+  if (notShown && !c.repainted) {
+    // First the video attached again, which is usually enough.
+    c.repainted = true;
+    video.srcObject = c.picture;
+    video.play().catch(() => {});
+    return;
+  }
+  if (!notShown && now.painted > was.painted) c.repainted = false;
+  const hung = (now.received > was.received && now.decoded === was.decoded) || notShown;
   const e = c.expected;
   const wrongSize = e && Date.now() - e.at > 1500 && video.videoWidth > 0 &&
     (Math.abs(video.videoWidth - e.w) > 16 || Math.abs(video.videoHeight - e.h) > 16);
   if (wrongSize && !e.refreshed) {
     e.refreshed = true;
     e.at = Date.now() + 500 - 1500;
-    video.srcObject = c.media;
+    video.srcObject = c.picture;
     video.play().catch(() => {});
     return;
   }
@@ -3293,7 +3407,7 @@ async function connect() {
     open(c => { if (!conn && !gaveUp) { clearTimeout(giveUp); failEarly = null; resolve(c); } }).catch(e => { clearTimeout(giveUp); failEarly = null; if (!gaveUp) reject(e); });
   });
   stage('Setting up the connection…');
-  video.srcObject = conn.media;
+  attach(conn);
   video.addEventListener('playing', () => say(''), { once: true });
 }
 

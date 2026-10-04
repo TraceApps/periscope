@@ -145,9 +145,14 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     eprintln!("connected to {}", e.url);
     read_timeout(&mut ws, Duration::from_secs(1));
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true });
+    // What can be done here, as it is now: a controller driver installed
+    // since this started shows on the computer's page from the next hello.
     ws.send(Message::text(
-        json!({ "type": "hello", "about": about, "agent": agent, "machine": crate::machine::machine() }).to_string(),
+        json!({ "type": "hello", "about": fresh(about), "agent": agent, "machine": crate::machine::machine() }).to_string(),
     ))?;
+    // Where installing controller support has got to, said as it changes;
+    // once it's done, what this computer can do, again.
+    let mut told_controllers = crate::controller_support::progress().revision;
     let mut told: Option<Option<String>> = None;
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
@@ -182,6 +187,16 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left, "keep": keep }).to_string()))?;
         }
         told_diagnostics = Some((left, keep));
+        let controllers = crate::controller_support::progress();
+        if controllers.revision != told_controllers {
+            ws.send(Message::text(
+                json!({ "type": "controller_support_status", "state": controllers.state, "detail": controllers.detail }).to_string(),
+            ))?;
+            if matches!(controllers.state, "done" | "failed") {
+                ws.send(Message::text(json!({ "type": "about", "about": fresh(about) }).to_string()))?;
+            }
+            told_controllers = controllers.revision;
+        }
         // Files the server asked for (its web file browser): what the worker
         // has ready goes up, and while one is under way the loop turns quickly.
         let browsing = files_active();
@@ -301,6 +316,13 @@ fn handle(
             DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
             None
         }
+        // Install or update controller support (the driver game controllers
+        // need on Windows), asked for on the computer's page on the server.
+        "controller_support" if !help => {
+            eprintln!("{} asks for controller support", m["by"].as_str().unwrap_or("The server"));
+            crate::controller_support::start();
+            None
+        }
         // Detailed logging on for a while, kept on until turned off, or off
         // (from the computer's page on the server, and as it is there each
         // time the agent connects).
@@ -330,6 +352,17 @@ fn handle(
         }
         _ => None,
     }
+}
+
+/// What this computer can do, as it is now: a controller driver installed
+/// since this started counts.
+fn fresh(about: &About) -> About {
+    let mut about = about.clone();
+    about.gamepads = crate::gamepad::available();
+    about.gamepad_driver = crate::controller_support::installed();
+    about.gamepad_driver_action = crate::controller_support::action().map(str::to_owned);
+    about.virtual_display = crate::virtual_display::available();
+    about
 }
 
 fn read_timeout(ws: &mut WebSocket<MaybeTlsStream<TcpStream>>, t: Duration) {

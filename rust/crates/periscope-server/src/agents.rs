@@ -17,7 +17,13 @@
 //!   "ask":false,"relay":"203.0.113.1:28740","token":"…"}`, someone
 //!   connecting (connect.rs), which the agent answers with
 //!   `{"type":"answer","id":N,"sdp":"…"}` or
-//!   `{"type":"refused","id":N,"error":"…"}`.
+//!   `{"type":"refused","id":N,"error":"…"}`;
+//! * server → agent, from its page: `{"type":"controller_support",
+//!   "by":"Jay"}`, install or update the driver game controllers need,
+//!   which it follows with `{"type":"controller_support_status",
+//!   "state":"downloading","detail":"…"}` as it goes (`approval`,
+//!   `installing`, then `done` or `failed`) and, once done or failed, a
+//!   fresh `{"type":"about","about":{…}}`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -52,6 +58,10 @@ pub struct Live {
     /// Whether it says how an update is going (builds before the progress
     /// reports don't, so all anyone can know is that it was told).
     pub reports_update: bool,
+    /// Where installing controller support has got to, as it last said:
+    /// `{state, detail?}` (state: sent, downloading, approval, installing,
+    /// done, failed).
+    pub controller_support: Option<serde_json::Value>,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
 }
@@ -164,6 +174,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             viewer: None,
             update: None,
             reports_update: false,
+            controller_support: None,
             since: now(),
             tx,
         },
@@ -287,6 +298,30 @@ fn handle(app: &App, id: i64, text: &str) {
                 let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
                 activity::record(&db, Actor::Nobody, "agent_update_failed", Some((id, &name)), serde_json::json!({ "why": message["detail"] }), &ClientIp::default());
             }
+        }
+        // Installing controller support (asked for on its page): how it's
+        // going, and how it ended, for the page and Activity.
+        Some("controller_support_status") => {
+            let state = message["state"].as_str().unwrap_or("").to_owned();
+            let status = serde_json::json!({ "state": state, "detail": message["detail"] });
+            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+                live.controller_support = Some(status);
+            }
+            if matches!(state.as_str(), "done" | "failed") {
+                let db = app.db.lock().unwrap();
+                let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+                let (kind, data) = if state == "done" {
+                    ("controller_support_done", serde_json::json!({ "note": message["detail"] }))
+                } else {
+                    ("controller_support_failed", serde_json::json!({ "why": message["detail"] }))
+                };
+                activity::record(&db, Actor::Nobody, kind, Some((id, &name)), data, &ClientIp::default());
+            }
+        }
+        // What it can do, again (controller support just installed).
+        Some("about") => {
+            let about = message["about"].to_string();
+            let _ = app.db.lock().unwrap().execute("UPDATE devices SET about = ?1 WHERE id = ?2", params![about, id]);
         }
         Some("machine") => {
             let machine = message["machine"].to_string();

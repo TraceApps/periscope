@@ -64,7 +64,7 @@ pub fn installed() -> bool {
 
 /// Whether this process runs elevated (as an administrator, with UAC's
 /// approval): installing a service needs it.
-fn elevated() -> bool {
+pub fn elevated() -> bool {
     // SAFETY: the process's own token, queried and closed.
     unsafe {
         let mut token = HANDLE::default();

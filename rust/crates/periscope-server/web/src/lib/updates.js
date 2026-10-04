@@ -21,3 +21,24 @@ export function updateStatus(u) {
       return null;
   }
 }
+
+/** Where installing controller support on [pc] has got to, in words. */
+export function controllerSupportStatus(c, pc) {
+  if (!c) return null;
+  switch (c.state) {
+    case 'sent':
+      return { text: 'Sent, waiting for it to start…', running: true };
+    case 'downloading':
+      return { text: 'Downloading the driver…', running: true };
+    case 'approval':
+      return { text: `Waiting for an administrator to approve it on ${pc}…`, running: true };
+    case 'installing':
+      return { text: 'Installing the driver…', running: true };
+    case 'done':
+      return { text: 'Controller support installed', detail: c.detail || '' };
+    case 'failed':
+      return { text: "Couldn't install controller support", failed: true, detail: c.detail || '' };
+    default:
+      return null;
+  }
+}

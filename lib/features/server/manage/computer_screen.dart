@@ -35,6 +35,31 @@ class _ComputerScreenState extends State<ComputerScreen>
     with ServerLoader<ComputerScreen, Map<String, Object?>> {
   bool _allHistory = false;
   bool _busy = false;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    // While an update or controller support install is under way, follow it
+    // (the web page does the same).
+    _poll = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _running(data)) unawaited(reload());
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  static bool _running(Map<String, Object?>? d) {
+    if (d == null) return false;
+    final u = d['update'];
+    final c = d['controller_support'];
+    return (u is Map && u['state'] != 'failed' && d['agent'] == 'behind') ||
+        (c is Map && c['state'] != 'done' && c['state'] != 'failed');
+  }
 
   PeriscopeServer get _server => AppScope.of(context).server!;
 
@@ -249,6 +274,20 @@ class _ComputerScreenState extends State<ComputerScreen>
       ),
       done: l.deviceUpdateSent,
     );
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Installs or updates the driver game controllers need on Windows, only
+  /// when asked here.
+  Future<void> _controllerSupport() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api('POST', '/devices/${widget.id}/controller-support'),
+      done: l.deviceControllerSupportAsked,
+    );
+    if (ok) await reload();
     if (mounted) setState(() => _busy = false);
   }
 
@@ -670,6 +709,15 @@ class _ComputerScreenState extends State<ComputerScreen>
             ),
             if (d['update'] is Map && d['agent'] == 'behind')
               _updateRow(l, (d['update'] as Map).cast<String, Object?>()),
+            if (about['id'] == 'windows') ...<Widget>[
+              _controllerSupportRow(l, d, about, manage && online),
+              if (d['controller_support'] is Map)
+                _controllerSupportStatusRow(
+                  l,
+                  (d['controller_support'] as Map).cast<String, Object?>(),
+                  d['name'] as String? ?? '',
+                ),
+            ],
             SettingsRow(
               icon: Icons.extension_outlined,
               title: l.deviceFeatures,
@@ -809,6 +857,72 @@ class _ComputerScreenState extends State<ComputerScreen>
       below: u['state'] == 'downloading' && percent != null
           ? LinearProgressIndicator(value: percent / 100)
           : null,
+    );
+  }
+
+  /// Its controller support driver, with Install or Update when it offers one.
+  Widget _controllerSupportRow(
+    AppLocalizations l,
+    Map<String, Object?> d,
+    Map<String, Object?> about,
+    bool canAsk,
+  ) {
+    final version = about['gamepad_driver'] as String?;
+    final action = about['gamepad_driver_action'] as String?;
+    final c = d['controller_support'];
+    final state = c is Map ? c['state'] : null;
+    final running = state != null && state != 'done' && state != 'failed';
+    return SettingsRow(
+      icon: Icons.sports_esports_outlined,
+      title: l.deviceControllerSupport,
+      subtitle: version == null
+          ? l.deviceControllerSupportNone
+          : l.deviceControllerSupportVersion(version),
+      trailing: action != null && canAsk
+          ? FilledButton.tonal(
+              onPressed: _busy || running
+                  ? null
+                  : () => unawaited(_controllerSupport()),
+              child: Text(
+                state == 'failed'
+                    ? l.manageTryAgain
+                    : action == 'update'
+                    ? l.deviceControllerSupportUpdate
+                    : l.deviceControllerSupportInstall,
+              ),
+            )
+          : null,
+    );
+  }
+
+  /// Where installing controller support has got to.
+  Widget _controllerSupportStatusRow(
+    AppLocalizations l,
+    Map<String, Object?> c,
+    String pc,
+  ) {
+    final failed = c['state'] == 'failed';
+    final detail = '${c['detail'] ?? ''}';
+    final text = switch (c['state']) {
+      'sent' => l.csSent,
+      'downloading' => l.csDownloading,
+      'approval' => l.csApproval(pc),
+      'installing' => l.csInstalling,
+      'done' => l.csDone,
+      'failed' => l.csFailed,
+      _ => '',
+    };
+    final running = c['state'] != 'done' && !failed;
+    return SettingsRow(
+      icon: failed
+          ? Icons.error_outline_rounded
+          : running
+          ? Icons.downloading_rounded
+          : Icons.check_circle_outline_rounded,
+      iconColor: failed ? Theme.of(context).colorScheme.error : null,
+      title: text,
+      subtitle: detail.isEmpty ? null : detail,
+      below: running ? const LinearProgressIndicator() : null,
     );
   }
 

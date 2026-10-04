@@ -79,6 +79,12 @@ export function describe(e) {
       return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
     case 'agent_updated':
       return { icon: 'deploy', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
+    case 'controller_support':
+      return { icon: 'gamepad', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
+    case 'controller_support_done':
+      return { icon: 'gamepad', text: `${pc} installed controller support${d.note ? `. ${d.note}` : ''}` };
+    case 'controller_support_failed':
+      return { icon: 'gamepad', warn: true, text: `Installing controller support on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'agent_update_failed':
       return { icon: 'deploy', warn: true, text: `The update of ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'device_rejoined':

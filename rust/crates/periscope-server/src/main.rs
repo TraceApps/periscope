@@ -222,6 +222,7 @@ async fn main() -> Result<()> {
         .route("/share/{token}/connect", post(share::connect))
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
+        .route("/devices/{id}/controller-support", post(devices::controller_support))
         .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))
         .route("/devices/{id}/logs", get(devices::logs))

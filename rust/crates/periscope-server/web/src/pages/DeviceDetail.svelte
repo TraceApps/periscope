@@ -17,7 +17,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
-  import { updateStatus } from '../lib/updates.js';
+  import { updateStatus, controllerSupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
@@ -55,7 +55,9 @@
   }
 
   // Quicker while an update is under way, so each step shows.
-  const updateRunning = $derived(!!d?.update && d.update.state !== 'failed');
+  const updateRunning = $derived(
+    (!!d?.update && d.update.state !== 'failed') || !!controllerSupportStatus(d?.controller_support, d?.name)?.running,
+  );
   $effect(() => {
     load();
     const every = setInterval(() => {
@@ -196,6 +198,20 @@
     if (updating && d && !d.update && Date.now() - updatingAt > 12000) updating = false;
     if (updating && d && d.agent !== 'behind') updating = false;
   });
+
+  // Controller support (the driver game controllers need on Windows),
+  // installed or updated only when asked here.
+  let askingControllers = $state(false);
+  async function installControllers() {
+    askingControllers = true;
+    try {
+      await api('POST', `/devices/${d.id}/controller-support`);
+      await load();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    askingControllers = false;
+  }
 
   async function update() {
     updating = true;
@@ -401,6 +417,25 @@
               <span>{u.text}</span>
               {#if u.percent != null}<span class="bar" aria-hidden="true"><span style="width: {u.percent}%"></span></span>{/if}
               {#if u.failed && u.detail}<span class="muted small">{u.detail}</span>{/if}
+            </dd>
+          {/if}
+        {/if}
+        {#if d.about?.id === 'windows'}
+          {@const cs = controllerSupportStatus(d.controller_support, d.name)}
+          <dt>Controller Support</dt>
+          <dd>
+            <span>{d.about.gamepad_driver ? `ViGEmBus ${d.about.gamepad_driver}` : 'Not installed'}</span>
+            {#if d.about.gamepad_driver_action && d.manage && d.online}
+              <button class="button small" type="button" disabled={askingControllers || cs?.running} onclick={installControllers}>
+                {cs?.failed ? 'Try Again' : d.about.gamepad_driver_action === 'update' ? 'Update Controller Support' : 'Install Controller Support'}
+              </button>
+            {/if}
+          </dd>
+          {#if cs}
+            <dt></dt>
+            <dd class="upd" class:failed={cs.failed}>
+              <span>{cs.text}</span>
+              {#if cs.detail}<span class="muted small">{cs.detail}</span>{/if}
             </dd>
           {/if}
         {/if}

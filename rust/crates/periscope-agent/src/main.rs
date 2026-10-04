@@ -2,6 +2,7 @@
 //! Periscope app and browser viewer, over WebRTC, on Linux and Windows.
 
 mod about;
+mod controller_support;
 mod access;
 mod adapt;
 mod capture;
