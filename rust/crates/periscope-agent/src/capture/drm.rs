@@ -382,7 +382,9 @@ pub fn start_remote() -> Result<Capture> {
         let mut input = Uinput::new().context("can't make input devices (needs /dev/uinput)")?;
         std::thread::Builder::new().name("drm input".into()).spawn(move || {
             let mut heard = InputTally::default();
-            while let Some(ev) = rx.blocking_recv() {
+            let mut held = None;
+            while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
+                let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
                 if !alive.load(Ordering::Relaxed) {
                     break;
                 }

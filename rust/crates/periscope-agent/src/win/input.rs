@@ -33,7 +33,9 @@ pub fn start(
         let mut keys = Keys::default();
         let mut moved = (0.0f64, 0.0f64);
         let mut desktop_checked = std::time::Instant::now() - std::time::Duration::from_secs(1);
-        while let Some(ev) = rx.blocking_recv() {
+        let mut held = None;
+        while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
+            let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
             if !alive.load(Ordering::Relaxed) {
                 break;
             }

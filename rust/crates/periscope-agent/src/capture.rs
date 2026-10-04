@@ -396,6 +396,45 @@ pub fn bounds(monitors: &[Monitor]) -> Option<(i32, i32, i32, i32)> {
 /// A moving test picture at [fps] frames a second, in place of the screen:
 /// for trying frame rates the monitors here can't make (AGENT_PATTERN=120).
 /// One 1920x1080 "monitor"; input goes nowhere.
+/// A pointer move with the moves queued right behind it folded in: where
+/// the pointer ends up is all that matters for a move to a place, and
+/// movements by an amount add up. A desktop that takes each move in turn
+/// (the portal waits on every call) would otherwise fall behind the viewer's
+/// hand while moves pile up. Whatever came after them is put in [held], to
+/// go next, so nothing is reordered.
+pub fn fold_moves(
+    first: InputEvent,
+    rx: &mut tokio::sync::mpsc::UnboundedReceiver<InputEvent>,
+    held: &mut Option<InputEvent>,
+) -> InputEvent {
+    match first {
+        InputEvent::Move { .. } => {
+            let mut last = first;
+            while let Ok(next) = rx.try_recv() {
+                if matches!(next, InputEvent::Move { .. }) {
+                    last = next;
+                } else {
+                    *held = Some(next);
+                    break;
+                }
+            }
+            last
+        }
+        InputEvent::MoveBy { mut dx, mut dy } => {
+            while let Ok(next) = rx.try_recv() {
+                if let InputEvent::MoveBy { dx: x, dy: y } = next {
+                    (dx, dy) = (dx + x, dy + y);
+                } else {
+                    *held = Some(next);
+                    break;
+                }
+            }
+            InputEvent::MoveBy { dx, dy }
+        }
+        other => other,
+    }
+}
+
 pub fn pattern(fps: u32) -> Result<Capture> {
     let (width, height) = (1920u32, 1080u32);
     let latest = Arc::new(Latest::default());
@@ -570,5 +609,30 @@ mod tests {
         let shown = monitor(90, 3200, 0, 1600, 720);
         assert_eq!(place_in_view(&monitors, Some(&shown), View::One(2), 90, 0.5, 0.5), Some((0.5, 0.5)));
         assert_eq!(place_in_view(&monitors, Some(&shown), View::All, 90, 0.5, 0.5), None);
+    }
+}
+
+#[cfg(test)]
+mod fold_tests {
+    use super::*;
+
+    #[test]
+    fn queued_moves_fold_into_the_last_and_nothing_is_reordered() {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        for i in 1..=4 {
+            tx.send(InputEvent::Move { x: f64::from(i) / 10.0, y: 0.5 }).unwrap();
+        }
+        tx.send(InputEvent::Button { code: 272, down: true }).unwrap();
+        tx.send(InputEvent::MoveBy { dx: 1.0, dy: 2.0 }).unwrap();
+        tx.send(InputEvent::MoveBy { dx: 3.0, dy: -1.0 }).unwrap();
+        let mut held = None;
+        let first = rx.try_recv().unwrap();
+        assert_eq!(fold_moves(first, &mut rx, &mut held), InputEvent::Move { x: 0.4, y: 0.5 });
+        // The click waits its turn, after the moves before it.
+        let next = held.take().unwrap();
+        assert_eq!(fold_moves(next, &mut rx, &mut held), InputEvent::Button { code: 272, down: true });
+        let next = rx.try_recv().unwrap();
+        assert_eq!(fold_moves(next, &mut rx, &mut held), InputEvent::MoveBy { dx: 4.0, dy: 1.0 });
+        assert!(held.is_none());
     }
 }

@@ -224,7 +224,9 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
         std::thread::Builder::new().name("x11 input".into()).spawn(move || {
             let mut keys = Keyboard::new(&input_conn);
             let mut heard = InputTally::default();
-            while let Some(ev) = rx.blocking_recv() {
+            let mut held = None;
+            while let Some(ev) = held.take().or_else(|| rx.blocking_recv()) {
+                let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
                 if !alive.load(Ordering::Relaxed) {
                     break;
                 }

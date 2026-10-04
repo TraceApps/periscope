@@ -331,8 +331,9 @@ pub fn start_remote() -> Result<Capture> {
             Ok(stream) => Some(Box::pin(stream)),
             Err(_) => None,
         };
+        let mut held = None;
         loop {
-            let ev = tokio::select! {
+            let ev = if let Some(ev) = held.take() { ev } else { tokio::select! {
                 ev = rx.recv() => match ev {
                     Some(ev) => ev,
                     None => break,
@@ -348,7 +349,8 @@ pub fn start_remote() -> Result<Capture> {
                     alive_task.store(false, Ordering::Relaxed);
                     break;
                 }
-            };
+            } };
+            let ev = crate::capture::fold_moves(ev, &mut rx, &mut held);
             let result = match ev {
                 InputEvent::Move { x, y } => {
                     let view = *task_view.lock().unwrap();
