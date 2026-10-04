@@ -161,6 +161,9 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     // is on trial: if it keeps failing to stay up, startup_check puts the old
     // one back. Windows won't write over a running program, but will rename it.
     let old = exe.with_extension("old");
+    #[cfg(windows)]
+    clear_old(&old);
+    #[cfg(unix)]
     let _ = std::fs::remove_file(&old);
     #[cfg(windows)]
     std::fs::rename(&exe, &old).with_context(|| format!("can't move {} aside", exe.display()))?;
@@ -242,12 +245,45 @@ fn judge(tries: u32, have_old: bool) -> Trial {
     if tries > 3 && have_old { Trial::GoBack } else { Trial::Continue }
 }
 
+/// Makes room for the build being replaced at [old]. The one there may
+/// still be running: the Windows service's own process stays on the build
+/// it started with, which an update moved to `.old`, so it can't be removed
+/// or written over. A running program can be renamed, though: it's moved
+/// to a name of its own (`.old-<time>`), cleared by a later start once
+/// nothing runs it ([clear_leftovers]).
+#[cfg(windows)]
+fn clear_old(old: &std::path::Path) {
+    if !old.exists() || std::fs::remove_file(old).is_ok() {
+        return;
+    }
+    let aside = old.with_extension(format!("old-{}", crate::access::now()));
+    if let Err(e) = std::fs::rename(old, &aside) {
+        logln!("update: couldn't move {} aside: {e}", old.display());
+    }
+}
+
+/// Builds moved aside while they still ran ([clear_old]), removed now
+/// where nothing runs them any more.
+#[cfg(windows)]
+fn clear_leftovers(exe: &std::path::Path) {
+    let (Some(dir), Some(stem)) = (exe.parent(), exe.file_stem().and_then(|s| s.to_str())) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let prefix = format!("{stem}.old-");
+    for e in entries.flatten() {
+        if e.file_name().to_str().is_some_and(|n| n.starts_with(&prefix)) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// Run first by anything that serves. A build that has just replaced the
 /// one before is on trial: if it is started four times without staying up
 /// for a minute and a half (it crashes, or can't run here), the build
 /// before it is put back and started, so an update can't strand a computer.
 pub fn startup_check() {
     let Ok(exe) = std::env::current_exe() else { return };
+    #[cfg(windows)]
+    clear_leftovers(&exe);
     let marker = trial_marker(&exe);
     let Ok(text) = std::fs::read_to_string(&marker) else { return };
     let tries = text.trim().parse::<u32>().unwrap_or(0) + 1;
