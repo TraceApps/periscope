@@ -13,14 +13,16 @@
 mod audio;
 pub mod files;
 pub mod identity;
+mod pacing;
 pub mod pairing;
 pub mod peer;
+pub mod record;
 pub mod stun;
 pub mod wire;
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -156,6 +158,12 @@ pub enum Control {
     /// The answer to [StreamUpdate::Offer], from the server; or why there's
     /// none.
     Answer(Result<String, String>),
+    /// Record what's received into this (see [record]), or stop: the
+    /// computer is told either way, so whoever is at it knows.
+    Record(Option<record::RecordTap>),
+    /// The video codec preference changed (see [set_video_codec]): the
+    /// computer is told, and changes what it sends where it can.
+    Codec,
 }
 
 /// This device, as the agent knows it: its identity (kept by the app, so
@@ -236,6 +244,7 @@ pub fn run_session(
         pads: Default::default(),
         chat: Vec::new(),
         game: false,
+        recording: None,
     };
     // Since when it's been connecting again in place, after a drop.
     let mut again: Option<Instant> = None;
@@ -331,6 +340,8 @@ struct Asked {
     chat: Vec<(String, String)>,
     /// Game Mode, said again on a connection made again.
     game: bool,
+    /// A recording, fed on a connection made again too.
+    recording: Option<record::RecordTap>,
 }
 
 fn session(
@@ -505,6 +516,13 @@ fn session(
     let mut game = carried.game;
     // Off is how a connection starts: only on needs saying.
     let mut told_game = !game;
+    // A recording, said again on a connection made again (the computer
+    // starts out not knowing).
+    let mut recording = carried.recording.clone();
+    let mut told_recording = recording.is_none();
+    // Frame Pacing: pictures held until they're due (see [pacing]).
+    let mut pacer = pacing::Pacer::new(Instant::now());
+    let mut held: std::collections::VecDeque<(Instant, Arc<[u8]>, Video, u64)> = std::collections::VecDeque::new();
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
@@ -523,6 +541,7 @@ fn session(
             pads: pads.clone(),
             chat: chat.clone(),
             game,
+            recording: recording.clone(),
         };
         if shared.want_keyframe.swap(false, Ordering::Relaxed) {
             owe_keyframe = true;
@@ -569,6 +588,8 @@ fn session(
                     told_rate = None;
                     if let Some(mut ch) = peer.rtc.channel(id) {
                         let _ = ch.write(false, format!("a {}", u8::from(sound_on)).as_bytes());
+                        // The codec preferred, as the browser viewer says it.
+                        let _ = ch.write(false, format!("C {}", video_pref_word()).as_bytes());
                     }
                     if paused && let Some(mut ch) = peer.rtc.channel(id) {
                         let _ = ch.write(false, b"p 1");
@@ -723,22 +744,12 @@ fn session(
                         last_video = video;
                         tracing::info!("agent session: the picture is {}", video.name());
                     }
-                    if skipping && !is_keyframe(&m.data, video) {
-                        skipped += 1;
-                        continue;
-                    }
-                    skipping = false;
-                    match jobs.try_send(Job::Frame(m.data, video)) {
-                        Ok(()) => queued += 1,
-                        // The decoder is behind: skip ahead to a keyframe
-                        // rather than fall further behind.
-                        Err(TrySendError::Full(_)) => {
-                            skipping = true;
-                            skipped += 1;
-                            owe_keyframe = true;
-                        }
-                        Err(TrySendError::Disconnected(_)) => bail!("the decoder stopped"),
-                    }
+                    // Held for its time (Frame Pacing), or not at all; the
+                    // least delay always in Game Mode.
+                    let captured = m.time.as_micros();
+                    let cushion = if game { 0 } else { PACING_MS.load(Ordering::Relaxed) };
+                    let due = pacer.due(m.network_time, captured, Duration::from_millis(u64::from(cushion)));
+                    held.push_back((due, m.data, video, captured));
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                     // Never up: the way to the computer was never found, which is
@@ -757,9 +768,40 @@ fn session(
                 _ => {}
             }
         }
+        // Pictures that are due go to the decoder, and to a recording.
+        while held.front().is_some_and(|f| f.0 <= Instant::now()) {
+            let Some((_, data, video, captured)) = held.pop_front() else { break };
+            if skipping && !is_keyframe(&data, video) {
+                skipped += 1;
+                continue;
+            }
+            skipping = false;
+            match jobs.try_send(Job::Frame(data.clone(), video)) {
+                Ok(()) => {
+                    queued += 1;
+                    if let Some(tap) = &recording {
+                        let codec = match video {
+                            Video::H264 => record::Codec::H264,
+                            Video::H265 => record::Codec::H265,
+                        };
+                        tap.push(&data, codec, captured, shared.shown());
+                    }
+                }
+                // The decoder is behind: skip ahead to a keyframe rather
+                // than fall further behind.
+                Err(TrySendError::Full(_)) => {
+                    skipping = true;
+                    skipped += 1;
+                    owe_keyframe = true;
+                }
+                Err(TrySendError::Disconnected(_)) => bail!("the decoder stopped"),
+            }
+        }
         // Skipping ahead and the keyframe asked for hasn't come (lost, or
-        // the agent missed the ask): ask again.
-        if skipping && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
+        // the agent missed the ask): ask again. A recording starts from one
+        // too.
+        let recording_waits = recording.as_ref().is_some_and(record::RecordTap::waiting);
+        if (skipping || recording_waits) && asked_keyframe.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             owe_keyframe = true;
         }
         // The decoder has work and hasn't finished any for a while: it's
@@ -934,6 +976,7 @@ fn session(
                     // Out of sight is out of earshot, and the output is let go.
                     if p {
                         player = None;
+                        held.clear();
                     }
                     // Back: start again from the keyframe the agent sends,
                     // and the controllers as they are now.
@@ -972,6 +1015,23 @@ fn session(
                     }
                     format!("a {}", u8::from(on))
                 }
+                // Started: said once there's a channel to say it on, and
+                // a keyframe asked for to start from.
+                Control::Record(Some(tap)) => {
+                    recording = Some(tap);
+                    told_recording = false;
+                    owe_keyframe = true;
+                    continue;
+                }
+                Control::Record(None) => {
+                    let was = recording.take().is_some() && told_recording;
+                    told_recording = true;
+                    if !was {
+                        continue;
+                    }
+                    "R 0".to_owned()
+                }
+                Control::Codec => format!("C {}", video_pref_word()),
             };
             if let Some(id) = channel
                 && let Some(mut ch) = peer.rtc.channel(id)
@@ -1006,6 +1066,14 @@ fn session(
             && ch.write(false, format!("f {}", u8::from(game)).as_bytes()).is_ok()
         {
             told_game = true;
+        }
+        // Recording, on a connection made again or as it starts.
+        if !told_recording
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+            && ch.write(false, b"R 1").is_ok()
+        {
+            told_recording = true;
         }
         // Chat messages not yet acknowledged, on a connection made again.
         if !told_chat
@@ -1087,21 +1155,53 @@ impl Video {
 }
 
 /// What the person chose for the video codec: 0 H.264 only, 1 Automatic
-/// (H.265 where this phone and the computer both do it).
+/// (H.265 where this phone and the computer both do it), 2 H.265.
 static VIDEO_PREF: AtomicU8 = AtomicU8::new(0);
+
+/// Frame Pacing's cushion, in milliseconds (see [pacing]); 0 shows each
+/// picture as it comes.
+static PACING_MS: AtomicU32 = AtomicU32::new(0);
+
+/// Sets Frame Pacing for every session, at once: how long a picture may
+/// wait to even out a bumpy network (0 for Lowest Latency).
+pub fn set_frame_pacing(ms: u32) {
+    PACING_MS.store(ms.min(1000), Ordering::Relaxed);
+}
+
+/// The codec preference as the computer is told it ("C h264"): H.264 once
+/// H.265 has failed here.
+fn video_pref_word() -> &'static str {
+    if HEVC_FAILED.load(Ordering::Relaxed) {
+        return "h264";
+    }
+    match VIDEO_PREF.load(Ordering::Relaxed) {
+        1 => "auto",
+        2 => "h265",
+        _ => "h264",
+    }
+}
 
 /// Set when H.265 was sent and wouldn't decode: no more is asked for until
 /// the app is started again.
 static HEVC_FAILED: AtomicBool = AtomicBool::new(false);
 
-/// Sets the video codec to ask for: "h264", or "auto" for H.265 where
-/// possible (Android's hardware decoder, drawing to the screen).
+/// Sets the video codec to ask for: "h264", "auto" for H.265 where
+/// possible (Android's hardware decoder, drawing to the screen), or "h265".
+/// Live sessions are told with [Control::Codec].
 pub fn set_video_codec(pref: &str) {
-    VIDEO_PREF.store(u8::from(pref == "auto" || pref == "h265"), Ordering::Relaxed);
+    let v = match pref {
+        "auto" => 1,
+        "h265" => 2,
+        _ => 0,
+    };
+    VIDEO_PREF.store(v, Ordering::Relaxed);
 }
 
 /// Whether the offer should include H.265: asked for, not failed before,
 /// and a hardware decoder that draws to the screen is there to take it.
+/// Not offered at all with H.264 chosen (the computer would start in H.265
+/// before hearing "C h264"), so a change to H.265 during a session takes
+/// effect from the next; a change to H.264 does at once.
 #[allow(unused_variables)]
 fn offer_h265(hardware_decode: bool, sink: &dyn FrameSink) -> bool {
     #[cfg(target_os = "android")]

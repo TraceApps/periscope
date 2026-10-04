@@ -37,6 +37,17 @@ void setSessionSound({
   enabled: enabled,
 );
 
+/// Sends this device's microphone to an RDP session's remote, or stops,
+/// without reconnecting (the host's Send Microphone set it up). An error
+/// for a session with no microphone channel to switch.
+void setSessionMicrophone({
+  required PlatformInt64 textureId,
+  required bool enabled,
+}) => RustLib.instance.api.crateApiSessionSetSessionMicrophone(
+  textureId: textureId,
+  enabled: enabled,
+);
+
 /// A file or folder copied on an agent's computer.
 class AgentCopiedFile {
   final String path;
@@ -321,6 +332,11 @@ sealed class BridgeEvent with _$BridgeEvent {
   /// A chat message sent from here got there (its id).
   const factory BridgeEvent.agentChatAck({required String id}) =
       BridgeEvent_AgentChatAck;
+
+  /// The remote's microphone channel is taking audio (it asked for the
+  /// microphone and a program there is listening), or stopped.
+  const factory BridgeEvent.microphone({required bool open}) =
+      BridgeEvent_Microphone;
 
   /// A picture copied on the agent's computer, as PNG, for this clipboard.
   const factory BridgeEvent.agentClipboardImage({required Uint8List png}) =

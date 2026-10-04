@@ -101,6 +101,9 @@ pub enum RdpUpdate {
     Platform(ServerOs),
     /// How the session is doing, once a second.
     Stats(LinkStats),
+    /// The microphone channel is taking audio (the remote asked for it and
+    /// a program there is listening), or stopped.
+    Microphone(bool),
 }
 
 /// Input traveling from the UI to the server.
@@ -159,6 +162,9 @@ pub enum RdpInput {
     CancelFiles,
     /// Put these local files on the remote's clipboard.
     OfferFiles(Vec<String>),
+    /// Stop sending the microphone (true), or send it again, without
+    /// reconnecting.
+    MicMuted(bool),
 }
 
 /// Turns queued input into IronRDP operations.
@@ -226,7 +232,8 @@ pub fn to_operations(inputs: &[RdpInput]) -> Vec<ironrdp::input::Operation> {
             | RdpInput::ReleaseAgain { .. }
             | RdpInput::SaveFiles(_)
             | RdpInput::CancelFiles
-            | RdpInput::OfferFiles(_) => {}
+            | RdpInput::OfferFiles(_)
+            | RdpInput::MicMuted(_) => {}
         }
     }
     ops
@@ -912,6 +919,11 @@ where
     // for H.264 means starting over from a key frame.
     let redraw_support = (result.refresh_rect_support, result.suppress_output_support);
     let mut last_redraw: Option<std::time::Instant> = None;
+    // The microphone: muted here (nothing goes), and whether its channel is
+    // taking audio, as last heard.
+    let mut mic_muted = false;
+    let mut mic_heard: Option<std::time::Instant> = None;
+    let mut mic_open = false;
     let mut framed: ActiveFramed = {
         let (tap, leftover) = framed.into_inner();
         let (tap, stream) = tap.replace(());
@@ -1067,6 +1079,7 @@ where
                 Ok(RdpInput::SaveFiles(dir)) => clip.lock().unwrap().start_download(&dir),
                 Ok(RdpInput::CancelFiles) => clip.lock().unwrap().cancel_download(),
                 Ok(RdpInput::OfferFiles(paths)) => clip.lock().unwrap().offer_files(&paths),
+                Ok(RdpInput::MicMuted(muted)) => mic_muted = muted,
                 Ok(RdpInput::Resize {
                     width,
                     height,
@@ -1150,10 +1163,24 @@ where
 
         // Microphone audio, captured on its own thread since the last pass.
         while let Ok(messages) = outgoing.try_recv() {
+            mic_heard = Some(std::time::Instant::now());
+            if !mic_open {
+                mic_open = true;
+                on_update(RdpUpdate::Microphone(true));
+            }
+            // Muted: the remote hears nothing until it's on again.
+            if mic_muted {
+                continue;
+            }
             match active_stage.encode_dvc_messages(messages) {
                 Ok(frame) => framed.write_all(&frame).map_err(write_failed)?,
                 Err(e) => tracing::warn!("microphone data dropped: {e}"),
             }
+        }
+
+        if mic_open && mic_heard.is_some_and(|t| t.elapsed() > std::time::Duration::from_millis(1500)) {
+            mic_open = false;
+            on_update(RdpUpdate::Microphone(false));
         }
 
         if let Some(layout) = monitors.lock().unwrap().take_changed() {

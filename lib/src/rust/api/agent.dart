@@ -9,12 +9,20 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `pads_on`, `set_sound`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `pads_on`, `record`, `set_sound`, `start`, `to_bridge`
 
 /// The video codec to ask for in the next sessions: "h264", or "auto" for
 /// H.265 where this device decodes it in hardware and the computer encodes it.
+/// Live sessions are told too, and the computer changes what it sends
+/// where it can (H.265 only where the session offered it).
 void setVideoCodec({required String pref}) =>
     RustLib.instance.api.crateApiAgentSetVideoCodec(pref: pref);
+
+/// Frame Pacing for every agent session, live and to come: how long a
+/// picture may wait, in milliseconds, to even out a bumpy network (0 shows
+/// each as it comes; Game Mode always does).
+void setFramePacing({required int ms}) =>
+    RustLib.instance.api.crateApiAgentSetFramePacing(ms: ms);
 
 /// Whether the session takes this computer's controllers now: only while
 /// its tab is in front and it isn't View Only, so a controller plays on one

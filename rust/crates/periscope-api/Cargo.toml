@@ -30,6 +30,9 @@ serde_json = "1"
 # The app lock's PIN hash and encrypted backups.
 argon2 = "0.5"
 chacha20poly1305 = "0.10"
+# Record Session for remote desktops: their pictures encoded to H.264
+# (api/recording.rs). Already built into the library for RDP's decoding.
+openh264 = { version = "0.9", features = ["source"] }
 
 [lints.rust]
 # flutter_rust_bridge's attribute macro emits cfgs that belong to the

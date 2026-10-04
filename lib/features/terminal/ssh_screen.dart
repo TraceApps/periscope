@@ -30,6 +30,7 @@ import 'snippets_sheet.dart';
 import 'terminal_key_bar.dart';
 import 'terminal_search.dart';
 import 'terminal_search_bar.dart';
+import 'terminal_tool_bar.dart';
 import '../../core/platform/keep_alive.dart';
 import '../../core/platform/hardware_keyboard_state.dart';
 import '../previews/preview_store.dart';
@@ -521,6 +522,38 @@ class _SshScreenState extends State<SshScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Copy Selection: what's selected in the terminal, to the clipboard.
+  Future<void> _copySelection() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final selection = _controller.selection;
+    final text = selection == null ? '' : _terminal.buffer.getText(selection);
+    if (text.isEmpty) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l.terminalSelectFirst)));
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l.terminalCopied)));
+  }
+
+  /// Paste: the clipboard's text, typed into the shell as a paste.
+  Future<void> _paste() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (!mounted) return;
+    if (text != null && text.isNotEmpty) _terminal.paste(text);
+    _terminalFocus.requestFocus();
+  }
+
+  /// Clear Screen: the screen and what scrolled off it, here.
+  void _clearScreen() {
+    clearTerminal(_terminal);
+    _terminalFocus.requestFocus();
+  }
+
   bool get _touch {
     final p = Theme.of(context).platform;
     return p == TargetPlatform.android || p == TargetPlatform.iOS;
@@ -646,6 +679,25 @@ class _SshScreenState extends State<SshScreen> {
               ),
           ],
         ],
+        // The terminal's own tools, as the web terminal's: text size,
+        // colors, copy, paste and clear.
+        bottom: _failure != null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(44),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TerminalToolBar(
+                    fontSize: settings.terminalFontSize,
+                    onFontSize: settings.setTerminalFontSize,
+                    theme: settings.terminalTheme,
+                    onTheme: settings.setTerminalTheme,
+                    onCopy: _copySelection,
+                    onPaste: _paste,
+                    onClear: _clearScreen,
+                  ),
+                ),
+              ),
       ),
       body: SafeArea(
         // Pinching changes the font size, as it does in any terminal app on a
@@ -655,7 +707,7 @@ class _SshScreenState extends State<SshScreen> {
           onScaleUpdate: (d) {
             if (d.pointerCount < 2) return;
             final size = (_pinchBase * d.scale)
-                .clamp(8.0, 28.0)
+                .clamp(terminalFontMin, terminalFontMax)
                 .roundToDouble();
             if (size != settings.terminalFontSize) {
               unawaited(settings.setTerminalFontSize(size));

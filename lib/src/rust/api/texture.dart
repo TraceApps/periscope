@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `present`, `register`, `registry`, `render_pattern`, `sink_for`
+// These functions are ignored because they are not marked as `pub`: `blank`, `decoded_elsewhere`, `downscale`, `entry`, `frame_if_new`, `present`, `register`, `registry`, `render_pattern`, `shrink`, `sink_for`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `FrameBuffer`, `FrameProvider`, `Output`, `TextureEntry`, `TextureSink`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `blit`, `clone`, `commit`, `copy_rect`, `drop`, `fmt`, `get_payload`, `resize`, `snapshot_wanted`, `video_surface_in_use`, `video_surface`
 

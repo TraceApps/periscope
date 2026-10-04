@@ -6,6 +6,7 @@
 import 'api/agent.dart';
 import 'api/diagnostics.dart';
 import 'api/rdp.dart';
+import 'api/recording.dart';
 import 'api/secrets.dart';
 import 'api/session.dart';
 import 'api/texture.dart';
@@ -166,6 +167,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  RecordingSummary dco_decode_recording_summary(dynamic raw);
 
   @protected
   SessionRequest dco_decode_session_request(dynamic raw);
@@ -350,6 +354,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  RecordingSummary sse_decode_recording_summary(SseDeserializer deserializer);
 
   @protected
   SessionRequest sse_decode_session_request(SseDeserializer deserializer);
@@ -582,6 +589,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recording_summary(
+    RecordingSummary self,
     SseSerializer serializer,
   );
 

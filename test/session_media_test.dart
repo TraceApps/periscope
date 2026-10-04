@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:periscope/core/theme/theme.dart';
+import 'package:periscope/features/session/session_media.dart';
+import 'package:periscope/l10n/l10n.dart';
+
+void main() {
+  final l = lookupAppLocalizations(const Locale('en'));
+
+  test('frame pacing steps through the browser viewer\'s choices', () {
+    expect(FramePacing.parse('lowest').ms, 0);
+    expect(FramePacing.parse('balanced').ms, 30);
+    expect(FramePacing.parse('smooth').ms, 150);
+    expect(FramePacing.parse('nonsense'), FramePacing.lowest);
+    expect(FramePacing.lowest.next, FramePacing.balanced);
+    expect(FramePacing.balanced.next, FramePacing.smooth);
+    expect(FramePacing.smooth.next, FramePacing.lowest);
+    // The viewer's words.
+    expect(
+      l.sessionFramePacing(FramePacing.lowest.label(l)),
+      'Frame Pacing: Lowest Latency',
+    );
+    expect(FramePacing.balanced.label(l), 'Balanced');
+    expect(FramePacing.smooth.label(l), 'Smoothest');
+    expect(
+      FramePacing.balanced.about(l),
+      'A couple of frames of cushion against a bumpy network.',
+    );
+  });
+
+  test('the video preference steps Automatic, H.264, H.265', () {
+    expect(VideoPref.parse('auto'), VideoPref.auto);
+    expect(VideoPref.parse('h265'), VideoPref.h265);
+    expect(VideoPref.parse('av1'), VideoPref.h264);
+    expect(VideoPref.auto.next, VideoPref.h264);
+    expect(VideoPref.h264.next, VideoPref.h265);
+    expect(VideoPref.h265.next, VideoPref.auto);
+    expect(l.sessionVideo(VideoPref.auto.label(l)), 'Video: Automatic');
+    expect(VideoPref.h264.label(l), 'H.264');
+    expect(VideoPref.h265.label(l), 'H.265');
+    expect(VideoPref.h264.about(l), 'Works everywhere.');
+  });
+
+  test('a recording\'s time and file name read as the browser\'s', () {
+    expect(recordedFor(Duration.zero), '0:00');
+    expect(recordedFor(const Duration(seconds: 7)), '0:07');
+    expect(recordedFor(const Duration(minutes: 12, seconds: 30)), '12:30');
+    expect(recordedFor(const Duration(minutes: 75, seconds: 2)), '75:02');
+    expect(
+      recordingName('Office', DateTime(2026, 10, 3, 14, 5, 9)),
+      'Office 2026-10-03-14-05-09.mp4',
+    );
+  });
+
+  test('Send Microphone says whether it is on, muted or waiting', () {
+    expect(
+      microphoneTooltip(l, muted: false, open: true),
+      'Send Microphone (On)',
+    );
+    expect(
+      microphoneTooltip(l, muted: true, open: true),
+      'Send Microphone (Muted)',
+    );
+    expect(
+      microphoneTooltip(l, muted: false, open: false),
+      'Send Microphone (Waiting for the Computer to Ask)',
+    );
+  });
+
+  test('the menu items carry the web\'s labels', () {
+    expect(l.sessionRecordSession, 'Record Session');
+    expect(l.sessionStopRecording, 'Stop Recording');
+    expect(l.sessionCopyRemoteClipboard, "Copy the Computer's Clipboard");
+  });
+
+  testWidgets('the recording badge shows how long it has run', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: RecordingBadge(elapsed: Duration(minutes: 1, seconds: 5)),
+        ),
+      ),
+    );
+    expect(find.text('● REC 1:05'), findsOneWidget);
+  });
+}

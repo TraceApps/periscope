@@ -474,10 +474,29 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setHardwareDecode(bool v) =>
       _set('hardwareDecode', v, hardwareDecode);
 
-  /// The video codec to ask a Periscope computer for (Android): "h264", or
-  /// "auto" for H.265 where this phone's hardware and the computer both do it.
-  String get videoCodec => _get('videoCodec', 'h264');
+  /// The video codec to ask a Periscope computer for (Android): "h264",
+  /// "auto" for H.265 where this phone's hardware and the computer both do
+  /// it, or "h265". This device's own, as the browser viewer keeps it per
+  /// browser.
+  String get videoCodec {
+    final v = _get('videoCodec', 'h264');
+    return const <String>{'h264', 'auto', 'h265'}.contains(v) ? v : 'h264';
+  }
+
   Future<void> setVideoCodec(String v) => _set('videoCodec', v, videoCodec);
+
+  /// Frame Pacing for Periscope computers (see FramePacing): "lowest",
+  /// "balanced" or "smooth". This device's own, as the browser viewer keeps
+  /// it per browser.
+  String get framePacing {
+    final v = _get('framePacing', 'lowest');
+    return const <String>{'lowest', 'balanced', 'smooth'}.contains(v)
+        ? v
+        : 'lowest';
+  }
+
+  Future<void> setFramePacing(String v) =>
+      _set('framePacing', v, framePacing);
 
   /// The version of this person's connections on the server that this
   /// device last pushed or restored (0: none).

@@ -39,6 +39,12 @@ pub(crate) fn set_muted(texture_id: i64, muted: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Mutes or unmutes an RDP session's microphone (see
+/// [RdpInput::MicMuted]).
+pub(crate) fn set_mic_muted(texture_id: i64, muted: bool) -> Result<(), String> {
+    send(texture_id, RdpInput::MicMuted(muted))
+}
+
 /// Sessions paused on a certificate question, waiting for Dart's answer.
 fn prompts() -> &'static Mutex<HashMap<i64, Sender<bool>>> {
     static PROMPTS: OnceLock<Mutex<HashMap<i64, Sender<bool>>>> = OnceLock::new();
@@ -82,6 +88,7 @@ fn to_bridge(update: RdpUpdate) -> BridgeEvent {
             windows_build: os.windows_build.map(u32::from),
         },
         RdpUpdate::Stats(stats) => stats.into(),
+        RdpUpdate::Microphone(open) => BridgeEvent::Microphone { open },
         RdpUpdate::Files(FileClipEvent::Supported(supported)) => {
             BridgeEvent::FilesSupported { supported }
         }

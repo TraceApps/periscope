@@ -26,6 +26,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/widgets/trust_dialog.dart';
 import '../../src/rust/api/agent.dart' as agent;
 import '../../src/rust/api/rdp.dart' as rdp;
+import '../../src/rust/api/recording.dart' as recording;
 import '../../src/rust/api/session.dart' as rust;
 import '../../src/rust/api/texture.dart' as tex;
 import '../../src/rust/api/vnc.dart' as vnc;
@@ -41,6 +42,7 @@ import 'input/modifier_latch.dart';
 import 'input/session_input.dart';
 import 'input/touch_interpreter.dart';
 import 'keysym.dart';
+import 'session_media.dart';
 import 'view/desktop_view.dart';
 import 'widgets/chat_panel.dart';
 import 'widgets/file_clip_card.dart';
@@ -734,6 +736,36 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// A camera flash over the desktop as a screenshot is taken.
   bool _flash = false;
 
+  /// Record Session: when the recording started and the file it goes
+  /// into (null while not recording), and a tick for its badge.
+  DateTime? _recordingSince;
+  String? _recordingPath;
+  int? _recordingTexture;
+  String _recordingHost = '';
+  Timer? _recordingTick;
+  final ValueNotifier<Duration> _recordedFor = ValueNotifier<Duration>(
+    Duration.zero,
+  );
+
+  /// Set as the screen goes, when it can't be rebuilt any more.
+  bool _disposed = false;
+
+  /// Where a recording's notes go, and in which words, kept from when it
+  /// started: it can finish as this screen goes.
+  ScaffoldMessengerState? _recordingMessenger;
+  AppLocalizations? _recordingWords;
+
+  /// The text last copied on the computer, for Copy the Computer's
+  /// Clipboard (whether or not the clipboard is shared).
+  String? _remoteClipboard;
+
+  /// The microphone (RDP, when the host sends it): set up with this
+  /// session, muted here from the bar, and whether the computer is
+  /// listening now.
+  bool _micSent = false;
+  bool _micMuted = false;
+  bool _micOpen = false;
+
   late final ClipboardSync _clip = ClipboardSync(
     read: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
     send: (text) => _input?.clipboard(text),
@@ -991,6 +1023,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   @override
   void dispose() {
+    _disposed = true;
     // Closed on purpose: the agent needn't keep anything (a virtual
     // display) for this session to come back to.
     final leaving = _textureId;
@@ -1040,6 +1073,9 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _touch.dispose();
     _teardown();
     _latch.dispose();
+    // After the teardown, which finishes a recording.
+    _recordingTick?.cancel();
+    _recordedFor.dispose();
     _focus.dispose();
     _imeFocus.dispose();
     _inputLog.dispose();
@@ -1075,6 +1111,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     _latch.sender = null;
     _events?.cancel();
     _events = null;
+    // A recording ends with its session, and is saved.
+    unawaited(_finishRecording());
     final id = _textureId;
     if (id != null) {
       // Closing drops the input channel, which is what ends the session
@@ -1444,7 +1482,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       }
       final input = _isVnc ? SessionInput.vnc(id) : SessionInput.rdp(id);
       final settings = scope.settings;
-      if (_isAgent) agent.setVideoCodec(pref: settings.videoCodec);
+      if (_isAgent) {
+        agent.setVideoCodec(pref: settings.videoCodec);
+        agent.setFramePacing(ms: FramePacing.parse(settings.framePacing).ms);
+      }
       input.unicodeText = () => !settings.typeTextAsKeys;
       input.layout = () => _host.keyboardLayout ?? settings.remoteLayout;
       input.viewOnly = _viewOnly;
@@ -1457,6 +1498,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       final password =
           widget.passwordOverride ?? await scope.vault.password(host.id) ?? '';
       final rdpExtras = _isVnc ? null : await _rdpExtras(host);
+      _micSent = rdpExtras?.microphone ?? false;
+      _micOpen = false;
       await _certificates.load();
       // The texture is this screen's now; teardown releases it.
       if (overtaken()) return;
@@ -1699,6 +1742,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _pictureWatch.signedIn(_noPicture);
         // Switched from the menu before a reconnect: switched still.
         if (_soundChoice != null) _applySound();
+        if (_micMuted) _applyMicrophone();
         setState(() {
           _pendingStage = SessionStage.firstPicture;
           _status = tr.sshConnected;
@@ -1850,6 +1894,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_AgentOffer(:final sdp):
         unawaited(_carryOffer(sdp));
       case rust.BridgeEvent_Clipboard(:final text):
+        // Kept for Copy the Computer's Clipboard.
+        if (text.isNotEmpty) _remoteClipboard = text;
         // Some servers announce an empty clipboard on connect; writing that
         // locally would wipe whatever the user had copied.
         if (_sharingClipboard && text.isNotEmpty) {
@@ -1902,9 +1948,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_FileTransfer(:final progress):
         setState(() => _transfer = progress.finished ? null : progress);
         if (progress.finished) unawaited(_onTransferFinished(progress));
+      case rust.BridgeEvent_Microphone(:final open):
+        setState(() => _micOpen = open);
       case rust.BridgeEvent_Disconnected(:final reason):
         // Why it ended, for the log: what decides whether it reconnects.
         debugPrint('SESSIONEND $reason');
+        // What was recorded is saved, whether or not it connects again.
+        unawaited(_finishRecording());
         _closeAgentAuth();
         // Turned away by the agent's computer: said plainly, and not
         // retried, which would only ask again.
@@ -1974,6 +2024,7 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         });
       case rust.BridgeEvent_Error(:final message):
         _closeAgentAuth();
+        unawaited(_finishRecording());
         if (_retryAfterTrust) {
           _retryAfterTrust = false;
           _reconnect();
@@ -2693,6 +2744,163 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
     }
   }
 
+  /// Sends the microphone or not, as [_micMuted] says.
+  void _applyMicrophone() {
+    final id = _textureId;
+    if (id == null) return;
+    try {
+      rust.setSessionMicrophone(textureId: id, enabled: !_micMuted);
+    } catch (_) {
+      // Not connected yet: Connected applies it.
+    }
+  }
+
+  /// Send Microphone on the bar: off and on again, live, as the web
+  /// desktop page's.
+  void _toggleMicrophone() {
+    setState(() => _micMuted = !_micMuted);
+    _applyMicrophone();
+  }
+
+  bool get _recording => _recordingSince != null;
+
+  /// Record Session: what the session shows, into a video file saved on
+  /// this device when it stops. An agent's computer is told, so whoever is
+  /// at it knows.
+  Future<void> _startRecording() async {
+    final id = _textureId;
+    if (id == null || _recording) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
+    final started = DateTime.now();
+    final dir = await getTemporaryDirectory();
+    final path =
+        '${dir.path}${Platform.pathSeparator}periscope-recording-${started.microsecondsSinceEpoch}.mp4';
+    try {
+      await recording.startSessionRecording(textureId: id, path: path);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.sessionRecordingFailed('$e'))),
+      );
+      return;
+    }
+    _recordingMessenger = messenger;
+    _recordingWords = l;
+    _recordingHost = _host.label;
+    _recordingTexture = id;
+    _recordingPath = path;
+    _recordedFor.value = Duration.zero;
+    _recordingTick = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      _recordedFor.value = DateTime.now().difference(started);
+    });
+    if (!mounted || _disposed) {
+      unawaited(_finishRecording());
+      return;
+    }
+    setState(() => _recordingSince = started);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            _isAgent ? l.sessionRecordingAgent : l.sessionRecording,
+          ),
+        ),
+      );
+  }
+
+  /// Stops a recording and saves the file, as a screenshot is saved: a save
+  /// dialog on a computer, Downloads on a phone. Nothing when not
+  /// recording.
+  Future<void> _finishRecording() async {
+    final id = _recordingTexture;
+    final path = _recordingPath;
+    final started = _recordingSince;
+    if (id == null || path == null || started == null) return;
+    _recordingTexture = null;
+    _recordingPath = null;
+    _recordingSince = null;
+    _recordingTick?.cancel();
+    _recordingTick = null;
+    if (mounted && !_disposed) setState(() {});
+    final messenger = _recordingMessenger;
+    final l = _recordingWords ?? tr;
+    final temp = File(path);
+    try {
+      await recording.stopSessionRecording(textureId: id);
+      final where = await saveDownload(
+        temp,
+        recordingName(_recordingHost, started),
+      );
+      if (where != null) {
+        messenger?.showSnackBar(
+          SnackBar(content: Text(l.sessionRecordingSaved(where))),
+        );
+      }
+    } catch (e) {
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l.sessionRecordingNotSaved('$e'))),
+      );
+    } finally {
+      // Canceled, failed, or copied rather than moved: the temporary copy
+      // goes.
+      if (temp.existsSync()) {
+        unawaited(temp.delete().catchError((Object _) => temp));
+      }
+    }
+  }
+
+  /// Copy the Computer's Clipboard: the text last copied there, onto this
+  /// device's clipboard, as the web desktop page's.
+  Future<void> _copyRemoteClipboard() async {
+    final text = _remoteClipboard;
+    if (text == null || text.isEmpty) return;
+    _clip.remoteChanged(text);
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(context.l10n.sessionCopied)));
+  }
+
+  /// Frame Pacing in the menu, the next of its choices each time, as the
+  /// browser viewer's; remembered on this device.
+  Future<void> _cycleFramePacing() async {
+    final settings = AppScope.of(context).settings;
+    final next = FramePacing.parse(settings.framePacing).next;
+    agent.setFramePacing(ms: next.ms);
+    await settings.setFramePacing(next.name);
+    if (!mounted) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            l.sessionFramePacingNotice(next.label(l), next.about(l)),
+          ),
+        ),
+      );
+  }
+
+  /// Video in the menu: the next codec preference, told to the computer at
+  /// once, as the browser viewer's; remembered on this device.
+  Future<void> _cycleVideo() async {
+    final settings = AppScope.of(context).settings;
+    final next = VideoPref.parse(settings.videoCodec).next;
+    agent.setVideoCodec(pref: next.name);
+    await settings.setVideoCodec(next.name);
+    if (!mounted) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l.sessionVideoNotice(next.label(l), next.about(l))),
+        ),
+      );
+  }
+
   void _disconnectFromPip() {
     if (mounted) closeSession(context);
   }
@@ -2785,6 +2993,14 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         _typeText(text);
       case _SessionAction.screenshot:
         await _saveScreenshot();
+      case _SessionAction.record:
+        await (_recording ? _finishRecording() : _startRecording());
+      case _SessionAction.copyRemoteClipboard:
+        await _copyRemoteClipboard();
+      case _SessionAction.framePacing:
+        await _cycleFramePacing();
+      case _SessionAction.video:
+        await _cycleVideo();
       case _SessionAction.sharedFiles:
         await showSharedFiles(context);
       case _SessionAction.sendFiles:
@@ -3703,6 +3919,19 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         icon: const Icon(Icons.keyboard_command_key),
         onPressed: () => setState(() => _keysVisible = !_keysVisible),
       ),
+      // Sent all session long (the host's Send Microphone); on and off
+      // here, as the web desktop page's.
+      if (!_isVnc && _micSent)
+        IconButton(
+          tooltip: microphoneTooltip(l, muted: _micMuted, open: _micOpen),
+          isSelected: _micOpen && !_micMuted,
+          icon: Icon(
+            _micMuted || !_micOpen
+                ? Icons.mic_off_rounded
+                : Icons.mic_none_rounded,
+          ),
+          onPressed: _toggleMicrophone,
+        ),
       PopupMenuButton<_SessionAction>(
         tooltip: l.commonMore,
         enabled: _hasFrame,
@@ -3757,6 +3986,13 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                   l.sessionTypeClipboard,
                 ),
               ],
+              // While only watching too: it's a copy here, not input there.
+              if (_remoteClipboard?.isNotEmpty ?? false)
+                item(
+                  _SessionAction.copyRemoteClipboard,
+                  Icons.content_copy_rounded,
+                  l.sessionCopyRemoteClipboard,
+                ),
             ],
             <PopupMenuEntry<_SessionAction>>[
               if ((_isAgent ? _agentFiles : !_isVnc && _filesSupported) &&
@@ -3815,6 +4051,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionSaveScreenshot,
               ),
               item(
+                _SessionAction.record,
+                _recording ? Icons.stop_outlined : Icons.videocam_outlined,
+                _recording ? l.sessionStopRecording : l.sessionRecordSession,
+              ),
+              item(
                 _SessionAction.stats,
                 settings.showStats
                     ? Icons.insights_rounded
@@ -3827,6 +4068,26 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                 l.sessionInfoTitle,
               ),
             ],
+            // A Periscope computer's picture: how it's paced and coded, as
+            // the browser viewer's. Only a phone decodes H.265.
+            if (_isAgent)
+              <PopupMenuEntry<_SessionAction>>[
+                item(
+                  _SessionAction.framePacing,
+                  Icons.speed_outlined,
+                  l.sessionFramePacing(
+                    FramePacing.parse(settings.framePacing).label(l),
+                  ),
+                ),
+                if (Platform.isAndroid)
+                  item(
+                    _SessionAction.video,
+                    Icons.movie_outlined,
+                    l.sessionVideo(
+                      VideoPref.parse(settings.videoCodec).label(l),
+                    ),
+                  ),
+              ],
             if (!_host.id.startsWith('quick:'))
               <PopupMenuEntry<_SessionAction>>[
                 item(
@@ -4309,11 +4570,28 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                         ),
                       ),
                     ),
+                    // Recording: a badge in the corner, below the toolbar.
+                    if (_recording)
+                      Positioned(
+                        left: Tk.s3,
+                        top: MediaQuery.paddingOf(context).top + 68,
+                        child: IgnorePointer(
+                          child: ValueListenableBuilder<Duration>(
+                            valueListenable: _recordedFor,
+                            builder: (_, elapsed, _) =>
+                                RecordingBadge(elapsed: elapsed),
+                          ),
+                        ),
+                      ),
                     if (_hasFrame && AppScope.of(context).settings.showStats)
                       Positioned(
                         left: Tk.s3,
-                        // Below the toolbar, which sits below the status bar.
-                        top: MediaQuery.paddingOf(context).top + 68,
+                        // Below the toolbar, which sits below the status
+                        // bar, and below the recording badge.
+                        top:
+                            MediaQuery.paddingOf(context).top +
+                            68 +
+                            (_recording ? 36 : 0),
                         child: IgnorePointer(
                           child: StatsOverlay(history: _stats),
                         ),
@@ -4442,7 +4720,11 @@ enum _SessionAction {
   sound,
   ctrlAltDel,
   typeClipboard,
+  copyRemoteClipboard,
   screenshot,
+  record,
+  framePacing,
+  video,
   sendFiles,
   browseFiles,
   sharedFiles,

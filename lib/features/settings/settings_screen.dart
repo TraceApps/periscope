@@ -1090,6 +1090,7 @@ class _SectionBody extends StatelessWidget {
             options: <String, String>{
               'h264': context.l10n.settingsVideoCodecH264,
               'auto': context.l10n.settingsVideoCodecAuto,
+              'h265': context.l10n.settingsVideoCodecH265,
             },
             onChanged: s.setVideoCodec,
           ),

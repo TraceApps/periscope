@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/theme.dart';
+import '../../core/theme/tokens.dart';
+import '../../l10n/l10n.dart';
+
+/// Frame Pacing for Periscope computers, as the browser viewer's (its More
+/// menu cycles them in this order): how long a picture may wait before it's
+/// shown, to even out a bumpy network. Game Mode always means the least
+/// delay. Kept per device, as the viewer keeps it per browser.
+enum FramePacing {
+  lowest(0),
+  balanced(30),
+  smooth(150);
+
+  const FramePacing(this.ms);
+
+  /// The cushion, in milliseconds.
+  final int ms;
+
+  static FramePacing parse(String name) => FramePacing.values.firstWhere(
+    (p) => p.name == name,
+    orElse: () => FramePacing.lowest,
+  );
+
+  /// The one after this, as the menu item steps through them.
+  FramePacing get next => values[(index + 1) % values.length];
+
+  String label(AppLocalizations l) => switch (this) {
+    FramePacing.lowest => l.pacingLowest,
+    FramePacing.balanced => l.pacingBalanced,
+    FramePacing.smooth => l.pacingSmooth,
+  };
+
+  String about(AppLocalizations l) => switch (this) {
+    FramePacing.lowest => l.pacingLowestAbout,
+    FramePacing.balanced => l.pacingBalancedAbout,
+    FramePacing.smooth => l.pacingSmoothAbout,
+  };
+}
+
+/// The video codec to ask a Periscope computer for, as the browser
+/// viewer's Video item (in its order): Automatic (H.265 where both ends do
+/// it), H.264, or H.265. Stored as the setting's "auto", "h264", "h265".
+enum VideoPref {
+  auto,
+  h264,
+  h265;
+
+  static VideoPref parse(String name) => VideoPref.values.firstWhere(
+    (p) => p.name == name,
+    orElse: () => VideoPref.h264,
+  );
+
+  VideoPref get next => values[(index + 1) % values.length];
+
+  String label(AppLocalizations l) => switch (this) {
+    VideoPref.auto => l.videoAutomatic,
+    VideoPref.h264 => l.settingsVideoCodecH264,
+    VideoPref.h265 => l.settingsVideoCodecH265,
+  };
+
+  String about(AppLocalizations l) => switch (this) {
+    VideoPref.auto => l.videoAutomaticAbout,
+    VideoPref.h264 => l.videoH264About,
+    VideoPref.h265 => l.videoH265About,
+  };
+}
+
+/// How long a recording has run, as the REC badge shows it: "0:07",
+/// "12:30", "75:02".
+String recordedFor(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// A recording's file name: the computer's name and when it started, as the
+/// browser names its recordings ("Office 2026-10-03-14-05-09.mp4").
+String recordingName(String host, DateTime started) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final s = started;
+  return '$host ${s.year}-${two(s.month)}-${two(s.day)}-'
+      '${two(s.hour)}-${two(s.minute)}-${two(s.second)}.mp4';
+}
+
+/// Send Microphone's tooltip, as the web desktop page's: muted here, on
+/// (the computer asked and is listening), or waiting for it to ask.
+String microphoneTooltip(
+  AppLocalizations l, {
+  required bool muted,
+  required bool open,
+}) => muted
+    ? l.sessionMicMuted
+    : open
+    ? l.sessionMicOn
+    : l.sessionMicWaiting;
+
+/// The badge in the corner while a session is being recorded: "● REC 1:05".
+class RecordingBadge extends StatelessWidget {
+  const RecordingBadge({required this.elapsed, super.key});
+
+  final Duration elapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PsColors.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: PsColors.dark.surfaceRaised.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: c.danger.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          AppLocalizations.of(context)
+              .sessionRecordingBadge(recordedFor(elapsed)),
+          style: TextStyle(
+            fontFamily: uiFont,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: c.danger,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}

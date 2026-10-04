@@ -52,4 +52,30 @@ void main() {
     await s.setThemeMode(ThemeMode.light);
     expect(notifications, 1);
   });
+
+  test('frame pacing and the video codec are kept on this device', () async {
+    final a = SettingsStore(directoryOverride: tmp);
+    await a.load();
+    expect(a.framePacing, 'lowest');
+    expect(a.videoCodec, 'h264');
+    await a.setFramePacing('smooth');
+    await a.setVideoCodec('h265');
+
+    final b = SettingsStore(directoryOverride: tmp);
+    await b.load();
+    expect(b.framePacing, 'smooth');
+    expect(b.videoCodec, 'h265');
+    // The browser viewer keeps them per browser; they don't sync.
+    expect(SettingsStore.synced, isNot(contains('framePacing')));
+    expect(SettingsStore.synced, isNot(contains('videoCodec')));
+  });
+
+  test('an unknown frame pacing or codec reads as the default', () async {
+    File('${tmp.path}/settings.json')
+        .writeAsStringSync('{"framePacing": "warp", "videoCodec": "av1"}');
+    final s = SettingsStore(directoryOverride: tmp);
+    await s.load();
+    expect(s.framePacing, 'lowest');
+    expect(s.videoCodec, 'h264');
+  });
 }

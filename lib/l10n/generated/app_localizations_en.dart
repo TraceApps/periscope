@@ -7249,4 +7249,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String mhBlocked(String count) {
     return '$count hosts are gone from the web console, which looks like a server that was reset or restored, not that many deletions. They stay here and go back to it.';
   }
+
+  @override
+  String get sessionRecordSession => 'Record Session';
+
+  @override
+  String get sessionStopRecording => 'Stop Recording';
+
+  @override
+  String get sessionRecordingAgent =>
+      'Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.';
+
+  @override
+  String get sessionRecording =>
+      'Recording. Stop it from the More menu; the file is saved on this device.';
+
+  @override
+  String sessionRecordingFailed(String error) {
+    return 'Couldn\'t start recording ($error).';
+  }
+
+  @override
+  String sessionRecordingSaved(String where) {
+    return 'Recording saved to $where';
+  }
+
+  @override
+  String sessionRecordingNotSaved(String error) {
+    return 'Couldn\'t save the recording: $error';
+  }
+
+  @override
+  String sessionRecordingBadge(String time) {
+    return '● REC $time';
+  }
+
+  @override
+  String sessionFramePacing(String mode) {
+    return 'Frame Pacing: $mode';
+  }
+
+  @override
+  String sessionFramePacingNotice(String mode, String about) {
+    return 'Frame Pacing: $mode. $about';
+  }
+
+  @override
+  String get pacingLowest => 'Lowest Latency';
+
+  @override
+  String get pacingLowestAbout => 'Each frame shows the moment it arrives.';
+
+  @override
+  String get pacingBalanced => 'Balanced';
+
+  @override
+  String get pacingBalancedAbout =>
+      'A couple of frames of cushion against a bumpy network.';
+
+  @override
+  String get pacingSmooth => 'Smoothest';
+
+  @override
+  String get pacingSmoothAbout => 'Smooth motion first, at the cost of delay.';
+
+  @override
+  String sessionVideo(String codec) {
+    return 'Video: $codec';
+  }
+
+  @override
+  String sessionVideoNotice(String codec, String about) {
+    return 'Video: $codec. $about';
+  }
+
+  @override
+  String get videoAutomatic => 'Automatic';
+
+  @override
+  String get videoAutomaticAbout =>
+      'H.265 where this device and the computer both do it, else H.264.';
+
+  @override
+  String get videoH264About => 'Works everywhere.';
+
+  @override
+  String get videoH265About =>
+      'Less bandwidth for the same picture, where this device decodes it.';
+
+  @override
+  String get settingsVideoCodecH265 => 'H.265';
+
+  @override
+  String get sessionCopyRemoteClipboard => 'Copy the Computer\'s Clipboard';
+
+  @override
+  String get sessionCopied => 'Copied.';
+
+  @override
+  String get sessionMicOn => 'Send Microphone (On)';
+
+  @override
+  String get sessionMicMuted => 'Send Microphone (Muted)';
+
+  @override
+  String get sessionMicWaiting =>
+      'Send Microphone (Waiting for the Computer to Ask)';
+
+  @override
+  String get terminalSmallerText => 'Smaller Text';
+
+  @override
+  String get terminalSmallerTextShort => 'A−';
+
+  @override
+  String get terminalLargerText => 'Larger Text';
+
+  @override
+  String get terminalLargerTextShort => 'A+';
+
+  @override
+  String get terminalColorScheme => 'Color Scheme';
+
+  @override
+  String get terminalCopySelection => 'Copy Selection';
+
+  @override
+  String get terminalPaste => 'Paste';
+
+  @override
+  String get terminalClearScreen => 'Clear Screen';
+
+  @override
+  String get terminalSelectFirst => 'Select some text first.';
+
+  @override
+  String get terminalCopied => 'Copied.';
 }

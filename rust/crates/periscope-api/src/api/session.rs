@@ -362,6 +362,9 @@ pub enum BridgeEvent {
     AgentChat { id: String, from: String, text: String, at: i64 },
     /// A chat message sent from here got there (its id).
     AgentChatAck { id: String },
+    /// The remote's microphone channel is taking audio (it asked for the
+    /// microphone and a program there is listening), or stopped.
+    Microphone { open: bool },
     /// A picture copied on the agent's computer, as PNG, for this clipboard.
     AgentClipboardImage { png: Vec<u8> },
     /// Files and folders copied on the agent's computer, to paste or save
@@ -592,6 +595,14 @@ mod tests {
 pub fn set_session_sound(texture_id: i64, enabled: bool) -> Result<(), String> {
     super::agent::set_sound(texture_id, enabled)
         .or_else(|_| super::rdp::set_muted(texture_id, !enabled))
+}
+
+/// Sends this device's microphone to an RDP session's remote, or stops,
+/// without reconnecting (the host's Send Microphone set it up). An error
+/// for a session with no microphone channel to switch.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_session_microphone(texture_id: i64, enabled: bool) -> Result<(), String> {
+    super::rdp::set_mic_muted(texture_id, !enabled)
 }
 
 /// A file or folder copied on an agent's computer.

@@ -4,6 +4,7 @@ pub mod diagnostics;
 mod gamepads;
 pub mod init;
 pub mod rdp;
+pub mod recording;
 pub mod secrets;
 pub mod session;
 pub mod texture;

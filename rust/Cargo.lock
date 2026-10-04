@@ -4838,6 +4838,7 @@ dependencies = [
  "mimalloc",
  "ndk",
  "ndk-context",
+ "openh264",
  "periscope-core",
  "periscope-rdp",
  "periscope-stream",

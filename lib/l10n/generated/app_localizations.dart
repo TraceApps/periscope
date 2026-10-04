@@ -11978,6 +11978,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} hosts are gone from the web console, which looks like a server that was reset or restored, not that many deletions. They stay here and go back to it.'**
   String mhBlocked(String count);
+
+  /// No description provided for @sessionRecordSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Session'**
+  String get sessionRecordSession;
+
+  /// No description provided for @sessionStopRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Recording'**
+  String get sessionStopRecording;
+
+  /// No description provided for @sessionRecordingAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording. The computer shows a notice that you are. Stop it from the More menu; the file is saved on this device.'**
+  String get sessionRecordingAgent;
+
+  /// No description provided for @sessionRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording. Stop it from the More menu; the file is saved on this device.'**
+  String get sessionRecording;
+
+  /// No description provided for @sessionRecordingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start recording ({error}).'**
+  String sessionRecordingFailed(String error);
+
+  /// No description provided for @sessionRecordingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording saved to {where}'**
+  String sessionRecordingSaved(String where);
+
+  /// No description provided for @sessionRecordingNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the recording: {error}'**
+  String sessionRecordingNotSaved(String error);
+
+  /// No description provided for @sessionRecordingBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'● REC {time}'**
+  String sessionRecordingBadge(String time);
+
+  /// No description provided for @sessionFramePacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame Pacing: {mode}'**
+  String sessionFramePacing(String mode);
+
+  /// No description provided for @sessionFramePacingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame Pacing: {mode}. {about}'**
+  String sessionFramePacingNotice(String mode, String about);
+
+  /// No description provided for @pacingLowest.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest Latency'**
+  String get pacingLowest;
+
+  /// No description provided for @pacingLowestAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Each frame shows the moment it arrives.'**
+  String get pacingLowestAbout;
+
+  /// No description provided for @pacingBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get pacingBalanced;
+
+  /// No description provided for @pacingBalancedAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'A couple of frames of cushion against a bumpy network.'**
+  String get pacingBalancedAbout;
+
+  /// No description provided for @pacingSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothest'**
+  String get pacingSmooth;
+
+  /// No description provided for @pacingSmoothAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth motion first, at the cost of delay.'**
+  String get pacingSmoothAbout;
+
+  /// No description provided for @sessionVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video: {codec}'**
+  String sessionVideo(String codec);
+
+  /// No description provided for @sessionVideoNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Video: {codec}. {about}'**
+  String sessionVideoNotice(String codec, String about);
+
+  /// No description provided for @videoAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get videoAutomatic;
+
+  /// No description provided for @videoAutomaticAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'H.265 where this device and the computer both do it, else H.264.'**
+  String get videoAutomaticAbout;
+
+  /// No description provided for @videoH264About.
+  ///
+  /// In en, this message translates to:
+  /// **'Works everywhere.'**
+  String get videoH264About;
+
+  /// No description provided for @videoH265About.
+  ///
+  /// In en, this message translates to:
+  /// **'Less bandwidth for the same picture, where this device decodes it.'**
+  String get videoH265About;
+
+  /// No description provided for @settingsVideoCodecH265.
+  ///
+  /// In en, this message translates to:
+  /// **'H.265'**
+  String get settingsVideoCodecH265;
+
+  /// No description provided for @sessionCopyRemoteClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the Computer\'s Clipboard'**
+  String get sessionCopyRemoteClipboard;
+
+  /// No description provided for @sessionCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get sessionCopied;
+
+  /// No description provided for @sessionMicOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Microphone (On)'**
+  String get sessionMicOn;
+
+  /// No description provided for @sessionMicMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Microphone (Muted)'**
+  String get sessionMicMuted;
+
+  /// No description provided for @sessionMicWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Microphone (Waiting for the Computer to Ask)'**
+  String get sessionMicWaiting;
+
+  /// No description provided for @terminalSmallerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller Text'**
+  String get terminalSmallerText;
+
+  /// No description provided for @terminalSmallerTextShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A−'**
+  String get terminalSmallerTextShort;
+
+  /// No description provided for @terminalLargerText.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger Text'**
+  String get terminalLargerText;
+
+  /// No description provided for @terminalLargerTextShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A+'**
+  String get terminalLargerTextShort;
+
+  /// No description provided for @terminalColorScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Scheme'**
+  String get terminalColorScheme;
+
+  /// No description provided for @terminalCopySelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Selection'**
+  String get terminalCopySelection;
+
+  /// No description provided for @terminalPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get terminalPaste;
+
+  /// No description provided for @terminalClearScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Screen'**
+  String get terminalClearScreen;
+
+  /// No description provided for @terminalSelectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Select some text first.'**
+  String get terminalSelectFirst;
+
+  /// No description provided for @terminalCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied.'**
+  String get terminalCopied;
 }
 
 class _AppLocalizationsDelegate

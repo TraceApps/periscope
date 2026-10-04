@@ -416,6 +416,29 @@ pub fn snapshot_texture(texture_id: i64, max_width: u32) -> Option<TextureSnapsh
     })
 }
 
+/// A copy of the texture's frame when it has changed since `seen` (the
+/// count of frames written, updated here), for a recording. None when it
+/// hasn't, or when a decoder draws straight to the screen (there's nothing
+/// in memory to copy); an error once the texture is gone.
+pub(crate) fn frame_if_new(texture_id: i64, seen: &mut u64) -> Result<Option<(u32, u32, Vec<u8>)>, ()> {
+    let entry = registry().lock().unwrap().get(&texture_id).cloned().ok_or(())?;
+    let produced = entry.produced.load(Ordering::Relaxed);
+    if produced == *seen || entry.decoded_elsewhere() {
+        return Ok(None);
+    }
+    *seen = produced;
+    let frame = entry.provider.frame.lock().unwrap();
+    if frame.width <= 0 || frame.height <= 0 {
+        return Ok(None);
+    }
+    Ok(Some((frame.width as u32, frame.height as u32, frame.data.clone())))
+}
+
+/// [downscale], for a recording's pictures.
+pub(crate) fn shrink(src: &[u8], width: u32, height: u32, max_width: u32) -> (u32, u32, Vec<u8>) {
+    downscale(src, width, height, max_width)
+}
+
 /// Shrinks an RGBA image to at most `max_width` wide by averaging each block
 /// of source pixels, which keeps text as a readable blur rather than the
 /// sparkle nearest-neighbour gives.

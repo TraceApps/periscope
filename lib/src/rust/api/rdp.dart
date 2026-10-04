@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `mutes`, `prompts`, `send`, `sessions`, `set_muted`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `mutes`, `prompts`, `send`, `sessions`, `set_mic_muted`, `set_muted`, `start`, `to_bridge`
 
 /// Opens an RDP session rendering into `texture_id`.
 ///

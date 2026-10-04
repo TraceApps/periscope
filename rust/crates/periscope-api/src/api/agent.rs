@@ -38,9 +38,28 @@ fn pads_on() -> &'static Mutex<HashMap<i64, Arc<std::sync::atomic::AtomicBool>>>
 
 /// The video codec to ask for in the next sessions: "h264", or "auto" for
 /// H.265 where this device decodes it in hardware and the computer encodes it.
+/// Live sessions are told too, and the computer changes what it sends
+/// where it can (H.265 only where the session offered it).
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_video_codec(pref: String) {
     periscope_stream::set_video_codec(&pref);
+    for c in controls().lock().unwrap().values() {
+        let _ = c.send(Control::Codec);
+    }
+}
+
+/// Frame Pacing for every agent session, live and to come: how long a
+/// picture may wait, in milliseconds, to even out a bumpy network (0 shows
+/// each as it comes; Game Mode always does).
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_frame_pacing(ms: u32) {
+    periscope_stream::set_frame_pacing(ms);
+}
+
+/// Starts feeding a recording what an agent session receives, or stops
+/// (None). An error when there's no such session.
+pub(crate) fn record(texture_id: i64, tap: Option<periscope_stream::record::RecordTap>) -> Result<(), String> {
+    control(texture_id, Control::Record(tap))
 }
 
 /// Whether the session takes this computer's controllers now: only while
