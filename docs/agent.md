@@ -28,12 +28,17 @@ hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
 clipboard. Game controllers need the ViGEmBus driver (the one game
 streaming uses); a virtual display isn't offered yet.
 
-The install command (from Add a Computer, the install link's page, or a
-deploy key) is:
+**Add a Computer**, the install link's page and deploy keys (web console and
+app) ask two things: the **platform** (Windows or Linux; the one you're on to
+start with) and who it's **for**: **Whole Computer** (the service) or **Just
+Me** (the signed-in person). Each shows what it means and one command to copy:
 
-```
-irm https://<your server>/join/<link>/install.ps1 | iex
-```
+| | Whole Computer | Just Me |
+|---|---|---|
+| Windows (PowerShell) | `irm <link>/install.ps1 \| iex` (recommended) | `irm <link>/install-user.ps1 \| iex` |
+| Linux (a terminal) | `curl -fsSL <link>/install-service.sh \| sh` | `curl -fsSL <link>/install.sh \| sh` (recommended) |
+
+On Windows, Whole Computer:
 
 It asks for an administrator's approval once, then runs as SYSTEM, started
 with the computer, the way remote access tools install for the computers

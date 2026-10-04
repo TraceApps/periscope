@@ -5143,10 +5143,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addComputerMake => 'Make Link';
 
   @override
-  String get addComputerLinux => 'Linux';
+  String get installWindows => 'Windows';
 
   @override
-  String get addComputerWindows => 'Windows (PowerShell)';
+  String get installLinux => 'Linux';
+
+  @override
+  String get installComputer => 'Whole Computer';
+
+  @override
+  String get installMe => 'Just Me';
+
+  @override
+  String get installRecommended => 'Recommended.';
+
+  @override
+  String get installCommand => 'Install Command';
+
+  @override
+  String get installWindowsComputer =>
+      'From startup, at the sign-in and lock screens and admin prompts. Windows asks for an administrator’s approval once; without it, it installs for you only.';
+
+  @override
+  String get installWindowsMe =>
+      'Only while you’re signed in, with no sign-in screen, lock screen or admin prompts. No administrator needed; upgrade it later from its page.';
+
+  @override
+  String get installLinuxComputer =>
+      'From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.';
+
+  @override
+  String get installLinuxMe =>
+      'Starts with your desktop and shares it (your desktop asks once). No sign-in or lock screen; upgrade later at the computer.';
+
+  @override
+  String get installWhereWindows => 'Paste it into Windows PowerShell.';
+
+  @override
+  String get installWhereLinux => 'Paste it into a terminal.';
 
   @override
   String get addComputerLink => 'Link';
@@ -5741,14 +5775,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deployKeyOff => 'Turned off';
 
   @override
-  String get deployKeyCopyCommand => 'Copy Linux Command';
-
-  @override
-  String get deployKeyCopyWindowsCommand => 'Copy Windows Command';
-
-  @override
   String get deployKeyRunBody =>
-      'Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).';
+      'Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.';
+
+  @override
+  String get deployKeyShowCommand => 'Install Command';
 
   @override
   String get deployKeyRevoke => 'Turn Off';

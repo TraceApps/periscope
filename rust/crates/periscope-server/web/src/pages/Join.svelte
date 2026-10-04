@@ -1,6 +1,7 @@
 <!-- An install link, opened on the computer being added: anyone with the
      link sees it, no sign-in. -->
 <script>
+  import InstallCommand from '../lib/InstallCommand.svelte';
   import Spinner from '../lib/Spinner.svelte';
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
@@ -26,8 +27,6 @@
   const linux = /Linux|X11|CrOS/.test(ua) && !/Android/.test(ua);
   const arm = /aarch64|arm64/i.test(ua);
   const known = windows || linux;
-  // Linux: curl into a shell. Windows: download and run with PowerShell.
-  const command = $derived(windows ? `irm ${url}/install.ps1 | iex` : `curl -fsSL ${url}/install.sh | sh`);
   const expires = $derived(info?.expires ? until(info.expires) : '');
 </script>
 
@@ -60,13 +59,9 @@
       {#if known}
         <div class="step">
           <span class="n">1</span>
-          {#if windows}
-            <p>Open <b>Windows PowerShell</b> and paste this. It downloads the agent, joins, and runs it for the whole computer, from startup and at the sign-in screen: Windows asks for an administrator's approval once. Without it, the agent runs for you only, while you're signed in, and can be upgraded later.</p>
-          {:else}
-            <p>Open a terminal and paste this. It downloads the agent, joins, and starts it with your desktop.</p>
-          {/if}
+          <p>Pick who it's for, then paste the command. It downloads the agent and joins.</p>
         </div>
-        <Copy label="Install Command" value={command} />
+        <InstallCommand {url} platform={windows ? 'windows' : 'linux'} />
         <div class="step">
           <span class="n">2</span>
           {#if windows}

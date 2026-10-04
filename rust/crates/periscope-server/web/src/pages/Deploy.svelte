@@ -3,6 +3,7 @@
 <script>
   import { api } from '../lib/api.js';
   import { until } from '../lib/time.js';
+  import InstallCommand from '../lib/InstallCommand.svelte';
   import Copy from '../lib/Copy.svelte';
   import Icon from '../lib/Icon.svelte';
   import Modal from '../lib/Modal.svelte';
@@ -212,10 +213,7 @@
                 <button class="button small" type="button" disabled={busy} onclick={() => revoke(k)}>Turn Off</button>
               {/if}
             </div>
-            {#if !k.revoked}
-              <Copy label="Linux" value={k.command} />
-              {#if k.windows_command}<Copy label="Windows (PowerShell)" value={k.windows_command} />{/if}
-            {/if}
+            {#if !k.revoked}<InstallCommand url={k.url} />{/if}
           </div>
         {/each}
       </div>
@@ -236,9 +234,8 @@
   <Modal title={made ? 'Deploy Key Ready' : 'New Deploy Key'} onClose={() => (making = false)}>
     {#snippet children()}
       {#if made}
-        <p class="muted">Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).</p>
-        <Copy label="Linux" value={made.command} />
-        {#if made.windows_command}<Copy label="Windows (PowerShell)" value={made.windows_command} />{/if}
+        <p class="muted">Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.</p>
+        <InstallCommand url={made.url} />
         <Copy label="Or Open This Link There" value={made.url} />
       {:else}
         <div class="field">

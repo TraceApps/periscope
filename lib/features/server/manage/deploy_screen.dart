@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../core/theme/theme.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../../files/downloads.dart' show formatBytes;
 import '../periscope_server.dart';
+import 'install_command.dart';
 import 'manage_common.dart';
 
 /// The agent builds the server holds, which computers are behind them (and
@@ -192,18 +192,29 @@ class _DeployScreenState extends State<DeployScreen>
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 IconButton(
-                  tooltip: l.deployKeyCopyCommand,
-                  icon: const Icon(Icons.content_copy_rounded, size: 20),
-                  onPressed: () =>
-                      unawaited(copyText(context, '${k['command']}')),
-                ),
-                if (k['windows_command'] != null)
-                  IconButton(
-                    tooltip: l.deployKeyCopyWindowsCommand,
-                    icon: const Icon(Icons.window_rounded, size: 20),
-                    onPressed: () =>
-                        unawaited(copyText(context, '${k['windows_command']}')),
+                  tooltip: l.deployKeyShowCommand,
+                  icon: const Icon(Icons.terminal_rounded, size: 20),
+                  onPressed: () => unawaited(
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text('${k['name']}'),
+                        content: SizedBox(
+                          width: 440,
+                          child: SingleChildScrollView(
+                            child: InstallCommandPicker(url: '${k['url']}'),
+                          ),
+                        ),
+                        actions: <Widget>[
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(l.manageDone),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                ),
                 IconButton(
                   tooltip: l.deployKeyRevoke,
                   icon: const Icon(Icons.block_rounded, size: 20),
@@ -339,26 +350,8 @@ class _NewKeyState extends State<_NewKey> {
                   l.deployKeyRunBody,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: Tk.s2),
-                Text(
-                  l.addComputerLinux,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                SelectableText(
-                  made['command'] as String,
-                  style: monoStyle(context, size: 12),
-                ),
-                if (made['windows_command'] != null) ...<Widget>[
-                  const SizedBox(height: Tk.s2),
-                  Text(
-                    l.addComputerWindows,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  SelectableText(
-                    made['windows_command'] as String,
-                    style: monoStyle(context, size: 12),
-                  ),
-                ],
+                const SizedBox(height: Tk.s3),
+                InstallCommandPicker(url: made['url'] as String),
               ],
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
@@ -372,20 +365,7 @@ class _NewKeyState extends State<_NewKey> {
         ),
       ),
       actions: <Widget>[
-        if (made != null) ...<Widget>[
-          if (made['windows_command'] != null)
-            TextButton(
-              onPressed: () => unawaited(
-                copyText(context, made['windows_command'] as String),
-              ),
-              child: Text(l.deployKeyCopyWindowsCommand),
-            ),
-          TextButton(
-            onPressed: () =>
-                unawaited(copyText(context, made['command'] as String)),
-            child: Text(l.deployKeyCopyCommand),
-          ),
-        ] else
+        if (made == null)
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),

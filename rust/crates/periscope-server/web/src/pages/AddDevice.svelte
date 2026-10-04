@@ -3,6 +3,7 @@
 <script>
   import { api } from '../lib/api.js';
   import Copy from '../lib/Copy.svelte';
+  import InstallCommand from '../lib/InstallCommand.svelte';
   import Icon from '../lib/Icon.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import { until } from '../lib/time.js';
@@ -73,15 +74,13 @@
   {:else if link}
     <div class="body">
       {#if where === 'this'}
-        <p class="muted">Paste the one for this computer into a terminal (PowerShell on Windows). It downloads the agent and joins this server. On Windows it runs for the whole computer, once an administrator approves.</p>
-        <Copy label="Linux" value={link.command} />
-        {#if link.windows_command}<Copy label="Windows (PowerShell)" value={link.windows_command} />{/if}
+        <p class="muted">Run this on this computer: it downloads the agent and joins this server.</p>
+        <InstallCommand url={link.url} />
         <Copy label="Or Open This Link" value={link.url} />
       {:else}
         <p class="muted">Send this link to the other computer, or open it there. The page it opens walks through the rest.</p>
         <Copy label="Install Link" value={link.url} />
-        <Copy label="Or Run This There: Linux" value={link.command} />
-        {#if link.windows_command}<Copy label="Or Run This There: Windows (PowerShell)" value={link.windows_command} />{/if}
+        <InstallCommand url={link.url} label="Or Run This There" />
       {/if}
       <p class="hint">Works once, for one computer, {expires}.</p>
       <div class="waiting" role="status">

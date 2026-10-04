@@ -1790,7 +1790,52 @@ pub async fn install_ps1(
     headers: HeaderMap,
     Path(token): Path<String>,
 ) -> Response {
-    windows_script(&app, &headers, &token, false)
+    windows_script(&app, &headers, &token, WindowsInstall::Computer)
+}
+
+/// Windows, for the signed-in person only (Add a Computer's Just Me): no
+/// administrator, but no sign-in screen, lock screen or admin prompts.
+pub async fn install_user_ps1(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> Response {
+    windows_script(&app, &headers, &token, WindowsInstall::Person)
+}
+
+/// Linux, for the whole computer (Add a Computer's Whole Computer): the
+/// system service, through sudo (see the agent's hostd.rs).
+pub async fn install_service_sh(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Path(token): Path<String>,
+) -> Response {
+    let script = linux_service_script_text(&base_url(&app, &headers), &token);
+    ([(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")], script).into_response()
+}
+
+/// The Linux system service's install script.
+fn linux_service_script_text(base: &str, token: &str) -> String {
+    format!(
+        r#"#!/bin/sh
+# Periscope Agent for the whole computer: download it, then install it as the
+# system service and join {base} (sudo asks for your password).
+set -eu
+arch=$(uname -m)
+case "$arch" in
+  x86_64|aarch64) ;;
+  *) echo "Periscope Agent runs on x86_64 and aarch64 Linux; this computer is $arch." >&2; exit 1 ;;
+esac
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+echo "[1/2] Downloading Periscope Agent..."
+curl -fSL --progress-bar "{base}/downloads/periscope-agent-linux-$arch?t=$(date +%s)" -o "$dir/periscope-agent"
+chmod +x "$dir/periscope-agent"
+echo "[2/2] Installing it for the whole computer and joining {base}..."
+"$dir/periscope-agent" install-service --join "{base}/join/{token}"
+echo "Done. This computer should show as online on {base} in a moment."
+"#
+    )
 }
 
 /// The same, as a Windows service for the whole computer: it runs before
@@ -1801,19 +1846,50 @@ pub async fn install_service_ps1(
     headers: HeaderMap,
     Path(token): Path<String>,
 ) -> Response {
-    windows_script(&app, &headers, &token, true)
+    windows_script(&app, &headers, &token, WindowsInstall::Service)
 }
 
-fn windows_script(app: &App, headers: &HeaderMap, token: &str, service: bool) -> Response {
-    let script = windows_script_text(&base_url(app, headers), token, service);
+/// Which Windows install a script does.
+#[derive(Clone, Copy, PartialEq)]
+enum WindowsInstall {
+    /// The service, or this person's own when no administrator approves.
+    Computer,
+    /// The service only (install-service.ps1, kept for links made before).
+    Service,
+    /// This person's own only.
+    Person,
+}
+
+fn windows_script(app: &App, headers: &HeaderMap, token: &str, kind: WindowsInstall) -> Response {
+    let script = windows_script_text(&base_url(app, headers), token, kind);
     ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response()
 }
 
-/// The Windows install script: the service only ([service]), or the
-/// service with this person's own install as the fallback.
-fn windows_script_text(base: &str, token: &str, service: bool) -> String {
+/// The Windows install script, as [kind] says.
+fn windows_script_text(base: &str, token: &str, kind: WindowsInstall) -> String {
     let win = crate::deploy::WINDOWS_FILE;
-    if service {
+    if kind == WindowsInstall::Person {
+        return format!(
+            r#"# Periscope Agent for you only: download it, join {base}, and run it while you're signed in
+# (no sign-in screen, lock screen or admin prompts; upgrade it from its page on {base}).
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:TEMP 'periscope-agent-setup'
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+$exe = Join-Path $dir 'periscope-agent.exe'
+Write-Host '[1/3] Downloading Periscope Agent...'
+Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -OutFile $exe
+$ErrorActionPreference = 'Continue'
+Write-Host '[2/3] Joining {base}...'
+& $exe join "{base}/join/{token}"
+if ($LASTEXITCODE -ne 0) {{ Write-Host "Couldn't join {base}; see above."; exit 1 }}
+Write-Host '[3/3] Installing, to run when you sign in...'
+& $exe install
+if ($LASTEXITCODE -ne 0) {{ Write-Host "Couldn't install; see above."; exit 1 }}
+Write-Host 'Done. This computer should show as online on {base} in a moment.'
+"#
+        );
+    }
+    if kind == WindowsInstall::Service {
         let script = format!(
             r#"# Periscope Agent as a service: download it, join {base}, and run it for the whole computer.
 $ErrorActionPreference = 'Stop'
@@ -1992,7 +2068,7 @@ mod tests {
 
     #[test]
     fn windows_installs_the_service_and_falls_back_to_this_person() {
-        let script = windows_script_text("https://p.example", "ABC123", false);
+        let script = windows_script_text("https://p.example", "ABC123", WindowsInstall::Computer);
         let service = script.find("install-service --join \"https://p.example/join/ABC123\"").unwrap();
         let fallback = script.find("if ($LASTEXITCODE -eq 1223) {").unwrap();
         let join = script.find("& $exe join \"https://p.example/join/ABC123\"").unwrap();
@@ -2001,8 +2077,15 @@ mod tests {
         assert!(script.contains("} elseif ($LASTEXITCODE -ne 0) {"));
         // Braces as PowerShell needs them, not format!'s.
         assert!(!script.contains("{{") && !script.contains("}}"));
-        let only = windows_script_text("https://p.example", "ABC123", true);
+        let only = windows_script_text("https://p.example", "ABC123", WindowsInstall::Service);
         assert!(only.contains("install-service --join") && !only.contains("$LASTEXITCODE"));
+        // Just Me: joins and installs for the person, never the service.
+        let me = windows_script_text("https://p.example", "ABC123", WindowsInstall::Person);
+        assert!(me.contains("& $exe join \"https://p.example/join/ABC123\"") && me.contains("& $exe install\n") && !me.contains("install-service"));
+        assert!(!me.contains("{{") && !me.contains("}}"));
+        // Linux's whole computer: the system service, joined.
+        let linux = linux_service_script_text("https://p.example", "ABC123");
+        assert!(linux.contains("install-service --join \"https://p.example/join/ABC123\"") && linux.starts_with("#!/bin/sh"));
     }
 
     #[test]

@@ -10,6 +10,7 @@ import '../../../core/widgets/settings_widgets.dart';
 import '../../../l10n/l10n.dart';
 import '../periscope_server.dart';
 import 'computer_screen.dart';
+import 'install_command.dart';
 import 'manage_common.dart';
 
 /// A computer in the list, as the server describes it.
@@ -522,17 +523,9 @@ class _AddComputerState extends State<_AddComputer> {
                   onSelectionChanged: (v) => setState(() => _access = v.first),
                 ),
               ] else ...<Widget>[
-                _command(
-                  context,
-                  l.addComputerLinux,
-                  link['command'] as String,
-                ),
-                _command(
-                  context,
-                  l.addComputerWindows,
-                  'irm $url/install.ps1 | iex',
-                ),
-                _command(context, l.addComputerLink, url!),
+                InstallCommandPicker(url: url!),
+                const SizedBox(height: Tk.s3),
+                _command(context, l.addComputerLink, url),
                 Text(
                   l.addComputerExpires,
                   style: Theme.of(context).textTheme.bodySmall,

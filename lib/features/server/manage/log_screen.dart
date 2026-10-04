@@ -140,7 +140,8 @@ class _LogScreenState extends State<LogScreen> {
     final l = context.l10n;
     var text = _report;
     var part = false;
-    if ((Platform.isAndroid || Platform.isIOS) && text.length > _clipboardMost) {
+    if ((Platform.isAndroid || Platform.isIOS) &&
+        text.length > _clipboardMost) {
       // The newest lines, from a line's start.
       final from = text.indexOf('\n', text.length - _clipboardMost);
       text = text.substring(from + 1);

@@ -8476,17 +8476,77 @@ abstract class AppLocalizations {
   /// **'Make Link'**
   String get addComputerMake;
 
-  /// No description provided for @addComputerLinux.
+  /// No description provided for @installWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows'**
+  String get installWindows;
+
+  /// No description provided for @installLinux.
   ///
   /// In en, this message translates to:
   /// **'Linux'**
-  String get addComputerLinux;
+  String get installLinux;
 
-  /// No description provided for @addComputerWindows.
+  /// No description provided for @installComputer.
   ///
   /// In en, this message translates to:
-  /// **'Windows (PowerShell)'**
-  String get addComputerWindows;
+  /// **'Whole Computer'**
+  String get installComputer;
+
+  /// No description provided for @installMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Just Me'**
+  String get installMe;
+
+  /// No description provided for @installRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended.'**
+  String get installRecommended;
+
+  /// No description provided for @installCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Command'**
+  String get installCommand;
+
+  /// No description provided for @installWindowsComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'From startup, at the sign-in and lock screens and admin prompts. Windows asks for an administrator’s approval once; without it, it installs for you only.'**
+  String get installWindowsComputer;
+
+  /// No description provided for @installWindowsMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while you’re signed in, with no sign-in screen, lock screen or admin prompts. No administrator needed; upgrade it later from its page.'**
+  String get installWindowsMe;
+
+  /// No description provided for @installLinuxComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'From startup, at the sign-in screen and for every account. Asks for your password (sudo). Not yet: the clipboard, and Wayland is read from the graphics card.'**
+  String get installLinuxComputer;
+
+  /// No description provided for @installLinuxMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts with your desktop and shares it (your desktop asks once). No sign-in or lock screen; upgrade later at the computer.'**
+  String get installLinuxMe;
+
+  /// No description provided for @installWhereWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste it into Windows PowerShell.'**
+  String get installWhereWindows;
+
+  /// No description provided for @installWhereLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste it into a terminal.'**
+  String get installWhereLinux;
 
   /// No description provided for @addComputerLink.
   ///
@@ -9466,23 +9526,17 @@ abstract class AppLocalizations {
   /// **'Turned off'**
   String get deployKeyOff;
 
-  /// No description provided for @deployKeyCopyCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Linux Command'**
-  String get deployKeyCopyCommand;
-
-  /// No description provided for @deployKeyCopyWindowsCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Windows Command'**
-  String get deployKeyCopyWindowsCommand;
-
   /// No description provided for @deployKeyRunBody.
   ///
   /// In en, this message translates to:
-  /// **'Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).'**
+  /// **'Run it on each computer: it installs the agent and joins it here. A management tool runs it as SYSTEM or root, which installs for the whole computer without asking.'**
   String get deployKeyRunBody;
+
+  /// No description provided for @deployKeyShowCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Command'**
+  String get deployKeyShowCommand;
 
   /// No description provided for @deployKeyRevoke.
   ///

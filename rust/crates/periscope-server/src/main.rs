@@ -279,6 +279,8 @@ async fn main() -> Result<()> {
         .route("/join/{token}/install.sh", get(devices::install_script))
         .route("/join/{token}/install.ps1", get(devices::install_ps1))
         .route("/join/{token}/install-service.ps1", get(devices::install_service_ps1))
+        .route("/join/{token}/install-user.ps1", get(devices::install_user_ps1))
+        .route("/join/{token}/install-service.sh", get(devices::install_service_sh))
         .route("/downloads/{file}", get(devices::download))
         .route("/connect/{id}", get(connect::page))
         .route("/share/{token}", get(share::page))
