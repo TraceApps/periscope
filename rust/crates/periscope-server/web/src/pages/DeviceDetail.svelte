@@ -23,6 +23,7 @@
   import OsBadge from '../lib/OsBadge.svelte';
   import ShareDialog from '../lib/ShareDialog.svelte';
   import RemoveDialog from '../lib/RemoveDialog.svelte';
+  import AgentLogDialog from '../lib/AgentLogDialog.svelte';
   import Segmented from '../lib/Segmented.svelte';
   import StatusDot from '../lib/StatusDot.svelte';
   import Spinner from '../lib/Spinner.svelte';
@@ -107,8 +108,9 @@
   }
   const dropTag = (t) => save('tags', (d.tags ?? []).filter((x) => x !== t));
 
-  // Detailed logging, for an hour, and the agent's log.
+  // Detailed logging, for an hour or kept on, and the agent's log.
   let diagnosing = $state(false);
+  const diagnostics = $derived(d?.diagnostics_keep ? 'keep' : d?.diagnostics_until ? 'hour' : 'off');
   // A wake: in WakeFlow's dialog (which signs in to its router if that's
   // needed) until its agent is back; closed early, watched, as on the list.
   let wakeFlow = $state(false);
@@ -170,35 +172,20 @@
     else toast(`${name} hasn't answered yet. It may still be starting, or the wake didn't reach it.`, { ms: 10000, action: { label: 'Wake Again', run: wake } });
   }
 
-  async function setDiagnostics(on) {
+  async function setDiagnostics(choice) {
     diagnosing = true;
     try {
-      const r = await api('POST', `/devices/${id}/diagnostics`, { on });
+      const r = await api('POST', `/devices/${id}/diagnostics`, { on: choice !== 'off', keep: choice === 'keep' });
       d.diagnostics_until = r.until;
+      d.diagnostics_keep = !!r.keep;
       load();
     } catch (e) {
       toast(e.message, { error: true });
     }
     diagnosing = false;
   }
-  let fetchingLogs = $state(false);
-  async function getLogs() {
-    fetchingLogs = true;
-    try {
-      const res = await fetch(`/api/devices/${id}/logs`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `${d.name} didn't send its log.`);
-      const a = Object.assign(document.createElement('a'), {
-        href: URL.createObjectURL(await res.blob()),
-        download: `${d.name}-periscope-agent-${new Date().toLocaleDateString('sv')}.log`,
-      });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      load();
-    } catch (e) {
-      toast(e.message, { error: true });
-    }
-    fetchingLogs = false;
-  }
+  // The agent's log, in a viewer (fetched once there, to copy or download).
+  let readingLog = $state(false);
   const until = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   // "Updating…" until the agent says something, then what it says; if it
@@ -505,18 +492,20 @@
         <dl>
           <dt>Detailed Logging</dt>
           <dd>
-            <Segmented small label="Detailed Logging" value={!!d.diagnostics_until} disabled={diagnosing} onchange={setDiagnostics}
-              options={[{ value: false, label: 'Off' }, { value: true, label: 'On for an Hour' }]} />
-            <span class="muted small">{d.diagnostics_until
-              ? `On until ${until(d.diagnostics_until)}, then off by itself.`
-              : "Each second's numbers (picture, input, sound, network) in its log, for working out a problem."}</span>
+            <Segmented small label="Detailed Logging" value={diagnostics} disabled={diagnosing} onchange={setDiagnostics}
+              options={[{ value: 'off', label: 'Off' }, { value: 'hour', label: 'For an Hour' }, { value: 'keep', label: 'Keep On' }]} />
+            <span class="muted small">{diagnostics === 'keep'
+              ? `On until turned off. ${d.about?.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
+              : diagnostics === 'hour'
+                ? `On until ${until(d.diagnostics_until)}, then off by itself.`
+                : "Each second's numbers (picture, input, sound, network) in its log, for working out a problem."}</span>
           </dd>
           <dt>Log</dt>
           <dd>
-            <button class="button small" type="button" disabled={!d.online || fetchingLogs} onclick={getLogs}>
-              <Icon name="download" size={16} />{fetchingLogs ? 'Getting…' : 'Get Log'}
+            <button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}>
+              <Icon name="article" size={16} />Get Log
             </button>
-            <span class="muted small">{d.online ? 'Its log from the last day, as a file.' : 'It can be fetched when it\'s online.'}</span>
+            <span class="muted small">{d.online ? 'Its log from the last day, to read, copy or download.' : 'It can be fetched when it\'s online.'}</span>
           </dd>
         </dl>
       </section>
@@ -555,6 +544,10 @@
 
 {#if sharing && d}
   <ShareDialog device={d} {user} onClose={(saved) => { sharing = false; if (saved) load(); }} />
+{/if}
+
+{#if readingLog && d}
+  <AgentLogDialog device={d} onClose={() => { readingLog = false; load(); }} />
 {/if}
 
 {#if removing && d}

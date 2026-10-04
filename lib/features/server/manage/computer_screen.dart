@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
-import '../../../core/platform/save_file.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/settings_widgets.dart';
@@ -19,6 +18,7 @@ import '../../wake/wake_job.dart';
 import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
 import 'events.dart';
+import 'log_screen.dart';
 import 'manage_common.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
@@ -252,40 +252,32 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _diagnostics(bool on) async {
+  /// Detailed logging: 'off', for an 'hour', or kept on ('keep').
+  Future<void> _diagnostics(String choice) async {
     setState(() => _busy = true);
     final ok = await attempt(
       context,
       () => _server.api(
         'POST',
         '/devices/${widget.id}/diagnostics',
-        body: <String, Object>{'on': on},
+        body: <String, Object>{'on': choice != 'off', 'keep': choice == 'keep'},
       ),
     );
     if (ok) await reload();
     if (mounted) setState(() => _busy = false);
   }
 
+  /// The agent's log, in a viewer that fetches it once, to read, copy or
+  /// save.
   Future<void> _log() async {
-    final l = context.l10n;
-    setState(() => _busy = true);
-    String? saved;
-    await attempt(context, () async {
-      final bytes = await _server.apiBytes('/devices/${widget.id}/logs');
-      saved = await saveFileAs(
-        Uint8List.fromList(bytes),
-        '${data!['name']}-periscope-agent.log',
-        mime: 'text/plain',
-        typeLabel: l.deviceLogFileType,
-        extension: 'log',
-      );
-    });
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (saved != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.deviceLogSaved(saved!))));
-    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            AgentLogScreen(id: widget.id, name: data!['name'] as String? ?? ''),
+      ),
+    );
+    // Fetching it is in its history.
+    if (mounted) await reload();
   }
 
   Future<void> _share() async {
@@ -392,6 +384,12 @@ class _ComputerScreenState extends State<ComputerScreen>
     final viewer = d['viewer'] as String?;
     final about = (d['about'] as Map?)?.cast<String, Object?>() ?? const {};
     final machine = (d['machine'] as Map?)?.cast<String, Object?>();
+    final windows = about['id'] == 'windows';
+    final diagnostics = d['diagnostics_keep'] == true
+        ? 'keep'
+        : d['diagnostics_until'] != null
+        ? 'hour'
+        : 'off';
     final tags = _tags;
     final shared = (d['shared_names'] as List? ?? const <Object?>[])
         .cast<String>();
@@ -722,21 +720,37 @@ class _ComputerScreenState extends State<ComputerScreen>
             SettingsRow(
               icon: Icons.bug_report_outlined,
               title: l.deviceDiag,
-              subtitle: d['diagnostics_until'] != null
-                  ? l.deviceDiagUntil(
-                      whenText(
-                        context,
-                        (d['diagnostics_until'] as num).toInt(),
-                      ),
-                    )
-                  : l.deviceDiagBody,
-              trailing: Switch(
-                value: d['diagnostics_until'] != null,
-                onChanged: _busy ? null : (v) => unawaited(_diagnostics(v)),
+              subtitle: switch (diagnostics) {
+                'keep' => windows ? l.deviceDiagKept : l.deviceDiagKeptJournal,
+                'hour' => l.deviceDiagUntil(
+                  whenText(context, (d['diagnostics_until'] as num).toInt()),
+                ),
+                _ => l.deviceDiagBody,
+              },
+              below: SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: <ButtonSegment<String>>[
+                  ButtonSegment<String>(
+                    value: 'off',
+                    label: Text(l.deviceDiagOff),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'hour',
+                    label: Text(l.deviceDiagOn),
+                  ),
+                  ButtonSegment<String>(
+                    value: 'keep',
+                    label: Text(l.deviceDiagKeep),
+                  ),
+                ],
+                selected: <String>{diagnostics},
+                onSelectionChanged: _busy
+                    ? null
+                    : (v) => unawaited(_diagnostics(v.first)),
               ),
             ),
             SettingsLink(
-              icon: Icons.download_rounded,
+              icon: Icons.article_outlined,
               title: l.deviceLog,
               subtitle: online ? l.deviceLogBody : l.deviceLogOffline,
               onTap: online && !_busy ? () => unawaited(_log()) : () {},

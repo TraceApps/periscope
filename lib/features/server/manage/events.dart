@@ -286,7 +286,10 @@ EventLine describeEvent(
         warn: true,
       );
     case 'diagnostics_on':
-      return EventLine(Icons.show_chart_rounded, l.evDiagOn(who, pc));
+      return EventLine(
+        Icons.show_chart_rounded,
+        d['keep'] == true ? l.evDiagKeep(who, pc) : l.evDiagOn(who, pc),
+      );
     case 'diagnostics_off':
       return EventLine(Icons.show_chart_rounded, l.evDiagOff(who, pc));
     case 'logs_fetched':

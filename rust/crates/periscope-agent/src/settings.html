@@ -72,6 +72,8 @@
   .bubble.here { align-self: flex-end; background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .bubble small { display: block; font-size: 12px; opacity: 0.75; margin-bottom: 2px; }
   .say { display: flex; gap: 8px; align-items: flex-end; }
+  select { font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); }
   .say textarea { flex: 1; font: inherit; padding: 9px 11px; border-radius: 9px; border: 1px solid var(--line);
     background: var(--bg); color: var(--text); resize: none; min-height: 42px; max-height: 140px; }
 </style>
@@ -143,14 +145,17 @@
     <h2>Diagnostics</h2>
     <div class="row">
       <div class="what"><b>Detailed Logging</b>
-        <span id="diagnosticsState">Each second's numbers (picture, input, sound, network), for working out a problem.
-          Turns itself off after an hour.</span></div>
-      <label class="switch"><input type="checkbox" id="diagnostics"><span></span></label>
+        <span id="diagnosticsState">Each second's numbers (picture, input, sound, network), for working out a problem.</span></div>
+      <select id="diagnostics" aria-label="Detailed Logging">
+        <option value="off">Off</option>
+        <option value="on">For an Hour</option>
+        <option value="keep">Keep On</option>
+      </select>
     </div>
     <div class="row">
       <div class="what"><b>Log</b>
         <span>The agent's log from the last day, to send to whoever's helping you.</span></div>
-      <div class="buttons"><button id="saveLogs">Save Log</button></div>
+      <div class="buttons"><button id="copyLogs">Copy Log</button><button id="saveLogs">Save Log</button></div>
     </div>
   </section>
 
@@ -244,10 +249,12 @@ function show(s) {
   }
 
   $('ask').checked = s.askEveryTime;
-  $('diagnostics').checked = s.diagnosticsMinutes > 0;
-  $('diagnosticsState').textContent = s.diagnosticsMinutes > 0
-    ? `On for ${s.diagnosticsMinutes} more min, then off by itself.`
-    : "Each second's numbers (picture, input, sound, network), for working out a problem. Turns itself off after an hour.";
+  $('diagnostics').value = s.diagnosticsKept ? 'keep' : s.diagnosticsMinutes > 0 ? 'on' : 'off';
+  $('diagnosticsState').textContent = s.diagnosticsKept
+    ? `On until turned off. ${a.id === 'windows' ? 'Kept to the last 10 MB.' : 'The system journal limits its size.'}`
+    : s.diagnosticsMinutes > 0
+      ? `On for ${s.diagnosticsMinutes} more min, then off by itself.`
+      : "Each second's numbers (picture, input, sound, network), for working out a problem.";
   $('passwordState').textContent = s.password
     ? 'Set. A device that knows it gets in without anyone here, and can pair at the same time.'
     : 'Not set. Devices get in by pairing, or by being allowed here.';
@@ -330,7 +337,20 @@ async function refresh() {
 }
 
 $('ask').onchange = async e => show(await api('POST', '/api/ask-every-time', e.target.checked ? 'on' : 'off'));
-$('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.checked ? 'on' : 'off'));
+$('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.value));
+// The log on the clipboard, to paste into a message.
+$('copyLogs').onclick = async () => {
+  const button = $('copyLogs');
+  try {
+    const res = await fetch('/api/logs', { headers: { 'X-Periscope-Token': TOKEN } });
+    if (!res.ok) throw new Error();
+    await navigator.clipboard.writeText(await res.text());
+    button.textContent = 'Copied.';
+  } catch {
+    button.textContent = "Couldn't Copy";
+  }
+  setTimeout(() => (button.textContent = 'Copy Log'), 2000);
+};
 // The log as a file, named for this computer and the day.
 $('saveLogs').onclick = async () => {
   const res = await fetch('/api/logs', { headers: { 'X-Periscope-Token': TOKEN } });

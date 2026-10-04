@@ -287,38 +287,49 @@ pub fn remove(said: &str) {
     println!("{said}");
 }
 
-/// The log the installed agent writes, from the last day; None when it
-/// keeps none (a help session, a test run from a terminal).
+/// The log the installed agent writes (the file before it too, when it
+/// filled); None when it keeps none (a help session, a test run from a
+/// terminal).
 pub fn logs() -> Option<String> {
-    let text = std::fs::read_to_string(paths::log_file()).ok()?;
-    (!text.is_empty()).then_some(text)
+    crate::diagnostics::read_rotated(&paths::log_file())
 }
 
 /// Sends this process's output to the log file (the installed agent has no
-/// terminal), keeping the file from growing without bound.
+/// terminal), kept to the last [crate::diagnostics::LOG_KEPT] bytes: past
+/// half of that it's moved aside (over the one before it) and a new one is
+/// started, checked now and every half minute (detailed logging kept on
+/// writes all day). The service and its worker both write it, so each opens
+/// the file again every time, to follow it when the other moved it aside.
 pub fn log_to_file() {
     let path = paths::log_file();
     let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
-    if let Ok(meta) = std::fs::metadata(&path)
-        && meta.len() > 2 << 20
-        && let Ok(text) = std::fs::read_to_string(&path)
-    {
-        let half = text.len() / 2;
-        let cut = (half..text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(0);
-        let _ = std::fs::write(&path, &text[cut..]);
-    }
-    if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        use std::os::windows::io::AsRawHandle as _;
-        use windows::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
-        let handle = HANDLE(file.as_raw_handle());
-        // SAFETY: a valid file handle, set as this process's output; the
-        // file is leaked so the handle stays open for the run.
-        unsafe {
-            let _ = SetStdHandle(STD_OUTPUT_HANDLE, handle);
-            let _ = SetStdHandle(STD_ERROR_HANDLE, handle);
+    crate::diagnostics::rotate(&path, crate::diagnostics::LOG_KEPT);
+    let mut open = open_log(&path, None);
+    let _ = std::thread::Builder::new().name("log file".into()).spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(30));
+            crate::diagnostics::rotate(&path, crate::diagnostics::LOG_KEPT);
+            open = open_log(&path, open.take());
         }
-        std::mem::forget(file);
+    });
+}
+
+/// Opens the log at [path] for this process's output; the file it wrote to
+/// before ([was]) is closed only on the next turn, so a line being written
+/// to it as it's swapped still lands.
+fn open_log(path: &std::path::Path, was: Option<(std::fs::File, Option<std::fs::File>)>) -> Option<(std::fs::File, Option<std::fs::File>)> {
+    let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return was };
+    use std::os::windows::io::AsRawHandle as _;
+    use windows::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+    let handle = HANDLE(file.as_raw_handle());
+    // SAFETY: a valid file handle, set as this process's output; it's kept
+    // open (returned, and held by the log thread) while it's in use.
+    unsafe {
+        let _ = SetStdHandle(STD_OUTPUT_HANDLE, handle);
+        let _ = SetStdHandle(STD_ERROR_HANDLE, handle);
     }
+    // The one before the last is dropped (closed) here.
+    Some((file, was.map(|(last, _)| last)))
 }
 
 /// Starts the installed agent serving, detached: its own process group, no

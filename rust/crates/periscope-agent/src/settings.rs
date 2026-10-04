@@ -186,7 +186,11 @@ impl Settings {
                 return Some(self.chat_state());
             }
             (tiny_http::Method::Post, "/api/diagnostics") => {
-                crate::diagnostics::set(if body.trim() == "on" { crate::diagnostics::FOR_MINUTES } else { 0 });
+                match body.trim() {
+                    "keep" => crate::diagnostics::keep(),
+                    "on" => crate::diagnostics::set(crate::diagnostics::FOR_MINUTES),
+                    _ => crate::diagnostics::set(0),
+                }
                 false
             }
             // The log, to save as a file.
@@ -304,6 +308,7 @@ impl Settings {
             "version": env!("CARGO_PKG_VERSION"),
             "server": crate::server::load().map(|e| e.url),
             "diagnosticsMinutes": crate::diagnostics::minutes_left(),
+            "diagnosticsKept": crate::diagnostics::kept(),
             "chatRevision": self.chat.lock().unwrap().revision,
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())

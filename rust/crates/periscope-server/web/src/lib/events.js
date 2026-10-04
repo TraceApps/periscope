@@ -122,7 +122,7 @@ export function describe(e) {
     case 'host_power':
       return { icon: 'power', text: `${who} ${{ sleep: 'put', restart: 'restarted', shutdown: 'shut down' }[d.action] ?? 'powered'} ${d.host}${d.action === 'sleep' ? ' to sleep' : ''}`, warn: true };
     case 'diagnostics_on':
-      return { icon: 'chart', text: `${who} turned on detailed logging on ${pc}, for an hour` };
+      return { icon: 'chart', text: `${who} turned on detailed logging on ${pc}, ${d.keep ? 'until turned off' : 'for an hour'}` };
     case 'diagnostics_off':
       return { icon: 'chart', text: `${who} turned off detailed logging on ${pc}` };
     case 'logs_fetched':

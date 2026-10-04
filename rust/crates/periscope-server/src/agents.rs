@@ -8,10 +8,10 @@
 //!   "machine":{…}}` once, then `{"type":"status","viewer":"Pixel 11 Pro
 //!   Fold"}` (or `null`) as it changes, `{"type":"machine",…}` every so
 //!   often (its hardware, disks and addresses, for its page), and
-//!   `{"type":"diagnostics","minutes":N}` when detailed logging goes on or
-//!   off;
-//! * server → agent, for its page: `{"type":"diagnostics","minutes":N}`
-//!   (0: off), and `{"type":"logs","id":N}`, which it answers with
+//!   `{"type":"diagnostics","minutes":N,"keep":false}` when detailed
+//!   logging goes on or off (`keep`: kept on until turned off);
+//! * server → agent, for its page: `{"type":"diagnostics","minutes":N,
+//!   "keep":false}` (0: off), also as soon as it says hello, and `{"type":"logs","id":N}`, which it answers with
 //!   `{"type":"logs","id":N,"text":"…"}`;
 //! * server → agent: `{"type":"connect","id":N,"offer":"…","by":"Jay",
 //!   "ask":false,"relay":"203.0.113.1:28740","token":"…"}`, someone
@@ -252,25 +252,23 @@ fn handle(app: &App, id: i64, text: &str) {
                 db.query_row("SELECT diagnostics_until FROM devices WHERE id = ?1", params![id], |r| r.get(0))
                     .unwrap_or(None)
             };
-            // Diagnostics turned on from its page: on again after a restart,
-            // for what's left of it.
-            if let Some(until) = until.filter(|u| *u > now())
-                && let Some(live) = app.agents.lock().unwrap().get(&id)
-            {
-                let minutes = (until - now() + 59) / 60;
-                let _ = live.tx.send(serde_json::json!({ "type": "diagnostics", "minutes": minutes }).to_string());
+            // Detailed logging as its page has it: on again after a restart,
+            // for what's left of it or kept on, and off if it was turned off
+            // while the agent was away (it keeps Keep On itself).
+            if let Some(live) = app.agents.lock().unwrap().get(&id) {
+                let _ = live.tx.send(crate::devices::diagnostics_message(until, now()).to_string());
             }
         }
         Some("diagnostics") => {
             let minutes = message["minutes"].as_i64().unwrap_or(0);
             // Just back from a restart, it says it's off, then on again once
             // it's heard so (sent above): it settles on what it is.
-            let until = (minutes > 0).then(|| now() + minutes * 60);
-            let _ = app
-                .db
-                .lock()
-                .unwrap()
-                .execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id]);
+            let db = app.db.lock().unwrap();
+            let was: Option<i64> = db
+                .query_row("SELECT diagnostics_until FROM devices WHERE id = ?1", params![id], |r| r.get(0))
+                .unwrap_or(None);
+            let until = crate::devices::diagnostics_reported(minutes, message["keep"].as_bool(), was, now());
+            let _ = db.execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id]);
         }
         Some("files_out") => crate::browse::route(app, &message),
         Some("logs") => {

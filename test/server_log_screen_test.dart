@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:periscope/app/app_scope.dart';
 import 'package:periscope/core/settings/settings_store.dart';
@@ -78,5 +79,28 @@ void main() {
     expect(find.text('2 lines'), findsOneWidget);
     expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
+
+    // Copy takes what's shown.
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    expect(copied, contains('result: sent through Den PC'));
+    expect(copied, isNot(contains('web terminal')));
+    expect(find.text('Copied.'), findsOneWidget);
   });
 }

@@ -5197,7 +5197,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsCopied.
   ///
   /// In en, this message translates to:
-  /// **'Log copied'**
+  /// **'Copied.'**
   String get diagnosticsCopied;
 
   /// No description provided for @diagnosticsEmpty.
@@ -8110,6 +8110,12 @@ abstract class AppLocalizations {
   /// **'{who} turned on detailed logging on {pc}, for an hour'**
   String evDiagOn(String who, String pc);
 
+  /// No description provided for @evDiagKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} turned on detailed logging on {pc}, until turned off'**
+  String evDiagKeep(String who, String pc);
+
   /// No description provided for @evDiagOff.
   ///
   /// In en, this message translates to:
@@ -8953,8 +8959,26 @@ abstract class AppLocalizations {
   /// No description provided for @deviceDiagOn.
   ///
   /// In en, this message translates to:
-  /// **'On for an Hour'**
+  /// **'For an Hour'**
   String get deviceDiagOn;
+
+  /// No description provided for @deviceDiagKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep On'**
+  String get deviceDiagKeep;
+
+  /// No description provided for @deviceDiagKept.
+  ///
+  /// In en, this message translates to:
+  /// **'On until turned off. Kept to the last 10 MB.'**
+  String get deviceDiagKept;
+
+  /// No description provided for @deviceDiagKeptJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'On until turned off. The system journal limits its size.'**
+  String get deviceDiagKeptJournal;
 
   /// No description provided for @deviceDiagUntil.
   ///
@@ -8977,7 +9001,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceLogBody.
   ///
   /// In en, this message translates to:
-  /// **'Its log from the last day, as a file.'**
+  /// **'Its log from the last day, to read, copy or save.'**
   String get deviceLogBody;
 
   /// No description provided for @deviceLogOffline.
@@ -8985,12 +9009,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It can be fetched when it\'s online.'**
   String get deviceLogOffline;
-
-  /// No description provided for @deviceLogSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved as {name}.'**
-  String deviceLogSaved(String name);
 
   /// No description provided for @deviceLogFileType.
   ///
@@ -10491,6 +10509,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 line} other{{count} lines}}'**
   String serverLogLines(int count);
+
+  /// No description provided for @agentLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Log'**
+  String get agentLogTitle;
+
+  /// No description provided for @agentLogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What the agent on {name} logged in the last day, newest at the bottom. Share it with whoever\'s helping you.'**
+  String agentLogIntro(String name);
+
+  /// No description provided for @agentLogNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet.'**
+  String get agentLogNone;
 
   /// No description provided for @evSyncDeleted.
   ///

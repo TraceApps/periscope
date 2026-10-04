@@ -273,12 +273,16 @@ journalctl --user -u periscope-agent
 
 For more detail (each second's numbers: the picture, input, sound and the
 network), turn on **Diagnostics > Detailed Logging** in the agent's
-settings page, or on the computer's page on your server. It stays on for an
-hour, then turns itself off; turned on from the server, it comes back on if
-the agent restarts within that hour. **Save Log** (on the settings page) and
-**Get Log** (on the server) give you the last day's log as a file, to send
-to whoever's helping.
+settings page, or on the computer's page on your server. **For an Hour**
+turns itself off after the hour; turned on from the server, it comes back on
+if the agent restarts within that hour. **Keep On** stays on until you turn
+it off, through restarts and updates. On Windows the log file is kept to the
+last 10 MB (the current file and the one before it); on Linux the system
+journal keeps it within its own size limits. **Copy Log** and **Save Log**
+(on the settings page) and **Get Log** (on the server, which shows it to
+read, filter, copy or download) give you the last day's log, to send to
+whoever's helping.
 
-To keep detailed logging on for good, for testing, put `AGENT_DEBUG=1` in
+To keep detailed logging on for testing without either page, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
 `systemctl --user restart periscope-agent`.

@@ -588,20 +588,62 @@ pub async fn detail(State(app): State<Arc<App>>, user: User, Path(id): Path<i64>
     out["machine"] = serde_json::from_str(&machine).unwrap_or(Value::Null);
     out["address"] = json!(address);
     out["notes"] = json!(notes);
-    out["diagnostics_until"] = json!(diagnostics.filter(|u| *u > now()));
+    let diagnostics = diagnostics.filter(|u| *u > now());
+    out["diagnostics_until"] = json!(diagnostics);
+    out["diagnostics_keep"] = json!(diagnostics == Some(DIAGNOSTICS_KEEP));
     out["shared_names"] = json!(shared_with);
     out["history"] = json!(history);
     Ok(Json(out))
 }
 
-/// How long diagnostics stay on when turned on from a computer's page.
+/// How long diagnostics stay on when turned on from a computer's page for
+/// a while.
 const DIAGNOSTICS_MINUTES: i64 = 60;
 
-/// Detailed logging on a computer's agent, for an hour, or off: from its
-/// page, by whoever manages it.
+/// `diagnostics_until` when detailed logging is kept on until turned off:
+/// the year 3000, so whatever reads it as a time still reads it as on.
+pub(crate) const DIAGNOSTICS_KEEP: i64 = 32_503_680_000;
+
+/// Until when detailed logging is on, turned on (for an hour, or kept on)
+/// or off from a computer's page.
+pub(crate) fn diagnostics_until(on: bool, keep: bool, now: i64) -> Option<i64> {
+    match (on, keep) {
+        (false, _) => None,
+        (true, true) => Some(DIAGNOSTICS_KEEP),
+        (true, false) => Some(now + DIAGNOSTICS_MINUTES * 60),
+    }
+}
+
+/// What's said to a computer's agent of [until]: the minutes left (0:
+/// off), and whether it's kept on (an agent from before Keep On reads the
+/// minutes, a day at most).
+pub(crate) fn diagnostics_message(until: Option<i64>, now: i64) -> Value {
+    let (minutes, keep) = match until.filter(|u| *u > now) {
+        Some(DIAGNOSTICS_KEEP) => (24 * 60, true),
+        Some(u) => ((u - now + 59) / 60, false),
+        None => (0, false),
+    };
+    json!({ "type": "diagnostics", "minutes": minutes, "keep": keep })
+}
+
+/// Until when detailed logging is on, as an agent says it is ([minutes]
+/// left, kept on with [keep]); [was] is what it was. An agent from before
+/// Keep On says no `keep`, and the minutes it was told: kept on stays so.
+pub(crate) fn diagnostics_reported(minutes: i64, keep: Option<bool>, was: Option<i64>, now: i64) -> Option<i64> {
+    if keep == Some(true) || (keep.is_none() && minutes > 0 && was == Some(DIAGNOSTICS_KEEP)) {
+        Some(DIAGNOSTICS_KEEP)
+    } else {
+        (minutes > 0).then(|| now + minutes * 60)
+    }
+}
+
+/// Detailed logging on a computer's agent, for an hour or kept on until
+/// turned off, or off: from its page, by whoever manages it.
 #[derive(Deserialize)]
 pub struct Diagnostics {
     on: bool,
+    #[serde(default)]
+    keep: bool,
 }
 
 pub async fn diagnostics(
@@ -611,21 +653,21 @@ pub async fn diagnostics(
     Path(id): Path<i64>,
     Json(d): Json<Diagnostics>,
 ) -> ApiResult<Json<Value>> {
-    let until = d.on.then(|| now() + DIAGNOSTICS_MINUTES * 60);
+    let until = diagnostics_until(d.on, d.keep, now());
     {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
         db.execute("UPDATE devices SET diagnostics_until = ?1 WHERE id = ?2", params![until, id])?;
         let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0))?;
         let kind = if d.on { "diagnostics_on" } else { "diagnostics_off" };
-        activity::record(&db, Actor::User(&user), kind, Some((id, &name)), json!({}), &ip);
+        let detail = if d.on && d.keep { json!({ "keep": true }) } else { json!({}) };
+        activity::record(&db, Actor::User(&user), kind, Some((id, &name)), detail, &ip);
     }
     // Now, if it's online; when it's next on, otherwise (agents.rs).
     if let Some(live) = app.agents.lock().unwrap().get(&id) {
-        let minutes = if d.on { DIAGNOSTICS_MINUTES } else { 0 };
-        let _ = live.tx.send(json!({ "type": "diagnostics", "minutes": minutes }).to_string());
+        let _ = live.tx.send(diagnostics_message(until, now()).to_string());
     }
-    Ok(Json(json!({ "ok": true, "until": until })))
+    Ok(Json(json!({ "ok": true, "until": until, "keep": until == Some(DIAGNOSTICS_KEEP) })))
 }
 
 /// Who is connected to which computer right now, longest first: every one
@@ -1706,6 +1748,32 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detailed_logging_for_an_hour_or_kept_on_until_turned_off() {
+        let now = 1_790_000_000;
+        assert_eq!(diagnostics_until(false, true, now), None);
+        assert_eq!(diagnostics_until(true, false, now), Some(now + 3600));
+        assert_eq!(diagnostics_until(true, true, now), Some(DIAGNOSTICS_KEEP));
+        // Kept on reads as on to whatever reads it as a time.
+        assert!(DIAGNOSTICS_KEEP > now + 100 * 365 * 86_400);
+
+        // Said to the agent: minutes left, and kept on.
+        let said = |until| diagnostics_message(until, now);
+        assert_eq!(said(None), json!({ "type": "diagnostics", "minutes": 0, "keep": false }));
+        assert_eq!(said(Some(now - 5)), json!({ "type": "diagnostics", "minutes": 0, "keep": false }));
+        assert_eq!(said(Some(now + 30 * 60 + 1)), json!({ "type": "diagnostics", "minutes": 31, "keep": false }));
+        assert_eq!(said(Some(DIAGNOSTICS_KEEP)), json!({ "type": "diagnostics", "minutes": 1440, "keep": true }));
+
+        // Said by the agent.
+        assert_eq!(diagnostics_reported(1440, Some(true), None, now), Some(DIAGNOSTICS_KEEP));
+        assert_eq!(diagnostics_reported(20, Some(false), Some(DIAGNOSTICS_KEEP), now), Some(now + 1200));
+        assert_eq!(diagnostics_reported(0, Some(false), Some(DIAGNOSTICS_KEEP), now), None);
+        // An agent from before Keep On: kept on stays so while it's on.
+        assert_eq!(diagnostics_reported(1440, None, Some(DIAGNOSTICS_KEEP), now), Some(DIAGNOSTICS_KEEP));
+        assert_eq!(diagnostics_reported(0, None, Some(DIAGNOSTICS_KEEP), now), None);
+        assert_eq!(diagnostics_reported(60, None, None, now), Some(now + 3600));
+    }
 
     #[test]
     fn a_router_wakes_a_computer_at_its_first_address_with_that_networks_mac() {

@@ -3056,7 +3056,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnosticsCleared => 'Log cleared';
 
   @override
-  String get diagnosticsCopied => 'Log copied';
+  String get diagnosticsCopied => 'Copied.';
 
   @override
   String get diagnosticsEmpty =>
@@ -4886,6 +4886,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String evDiagKeep(String who, String pc) {
+    return '$who turned on detailed logging on $pc, until turned off';
+  }
+
+  @override
   String evDiagOff(String who, String pc) {
     return '$who turned off detailed logging on $pc';
   }
@@ -5396,7 +5401,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceDiagOff => 'Off';
 
   @override
-  String get deviceDiagOn => 'On for an Hour';
+  String get deviceDiagOn => 'For an Hour';
+
+  @override
+  String get deviceDiagKeep => 'Keep On';
+
+  @override
+  String get deviceDiagKept => 'On until turned off. Kept to the last 10 MB.';
+
+  @override
+  String get deviceDiagKeptJournal =>
+      'On until turned off. The system journal limits its size.';
 
   @override
   String deviceDiagUntil(String when) {
@@ -5411,15 +5426,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceLog => 'Get Log';
 
   @override
-  String get deviceLogBody => 'Its log from the last day, as a file.';
+  String get deviceLogBody =>
+      'Its log from the last day, to read, copy or save.';
 
   @override
   String get deviceLogOffline => 'It can be fetched when it\'s online.';
-
-  @override
-  String deviceLogSaved(String name) {
-    return 'Saved as $name.';
-  }
 
   @override
   String get deviceLogFileType => 'Log';
@@ -6327,6 +6338,17 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get agentLogTitle => 'Agent Log';
+
+  @override
+  String agentLogIntro(String name) {
+    return 'What the agent on $name logged in the last day, newest at the bottom. Share it with whoever\'s helping you.';
+  }
+
+  @override
+  String get agentLogNone => 'Nothing logged yet.';
 
   @override
   String evSyncDeleted(String who) {

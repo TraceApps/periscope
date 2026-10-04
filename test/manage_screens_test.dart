@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -38,6 +39,9 @@ class _Fake {
   /// The server no longer knows this device's session.
   bool unauthorized = false;
   final List<(String, String, String)> changes = <(String, String, String)>[];
+
+  /// Desk's detailed logging is kept on (turned on from its page).
+  bool diagnosticsKeep = false;
 
   static const Map<String, Object?> desk = <String, Object?>{
     'id': 1,
@@ -150,7 +154,8 @@ class _Fake {
           },
           'address': '10.0.0.2',
           'notes': 'Under the desk',
-          'diagnostics_until': null,
+          'diagnostics_until': diagnosticsKeep ? 32503680000 : null,
+          'diagnostics_keep': diagnosticsKeep,
           'shared_names': ['Vic'],
           'history': [
             {
@@ -182,6 +187,24 @@ class _Fake {
         });
       case ('POST', '/api/devices/1/disconnect'):
         return ok({'ok': true});
+      case ('POST', '/api/devices/1/diagnostics'):
+        final b = jsonDecode(r.body) as Map<String, Object?>;
+        diagnosticsKeep = b['on'] == true && b['keep'] == true;
+        return ok({
+          'ok': true,
+          'until': diagnosticsKeep ? 32503680000 : null,
+          'keep': diagnosticsKeep,
+        });
+      case ('GET', '/api/devices/1/logs'):
+        return http.Response(
+          '2026-10-03T14:05:09 agent: connected to http://srv\n'
+          '2026-10-03T14:06:00 agent: Pixel connecting through the server\n'
+          '2026-10-03T14:07:00 agent: detailed logging on until turned off\n',
+          200,
+          headers: <String, String>{
+            'content-type': 'text/plain; charset=utf-8',
+          },
+        );
       case ('GET', '/api/devices/1/shares'):
         return ok({
           'people': [2],
@@ -334,6 +357,16 @@ class _Fake {
       case ('GET', '/api/activity'):
         return ok({
           'events': [
+            {
+              'id': 3,
+              'at': 1790000100,
+              'actor': 'Jay',
+              'kind': 'diagnostics_on',
+              'device_id': 1,
+              'device': 'Desk',
+              'detail': {'keep': true},
+              'ip': '10.0.0.9',
+            },
             {
               'id': 2,
               'at': 1790000000,
@@ -856,6 +889,101 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Wrong password for “root”'), findsOneWidget);
+    expect(
+      find.text('Jay turned on detailed logging on Desk, until turned off'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('detailed logging: for an hour or kept on, from its page', (
+    tester,
+  ) async {
+    final fake = await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Computers'));
+    await settle(tester);
+    await tester.tap(find.text('Desk'));
+    await settle(tester);
+    final keep = find.text('Keep On');
+    await tester.scrollUntilVisible(
+      keep,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Off'), findsWidgets);
+    expect(find.text('For an Hour'), findsOneWidget);
+    await tester.tap(keep);
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/1/diagnostics',
+      '{"on":true,"keep":true}',
+    ));
+    // Desk runs Linux: its journal keeps the size in check.
+    expect(
+      find.text('On until turned off. The system journal limits its size.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('For an Hour'));
+    await settle(tester);
+    expect(fake.changes.last, (
+      'POST',
+      '/api/devices/1/diagnostics',
+      '{"on":true,"keep":false}',
+    ));
+  });
+
+  testWidgets('the agent log opens in a viewer, to filter and copy', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await open(tester, const ManageServerScreen());
+    await tester.tap(find.text('Computers'));
+    await settle(tester);
+    await tester.tap(find.text('Desk'));
+    await settle(tester);
+    final get = find.text('Get Log');
+    await tester.scrollUntilVisible(
+      get,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.text('Its log from the last day, to read, copy or save.'),
+      findsOneWidget,
+    );
+    await tester.tap(get);
+    await settle(tester);
+    expect(find.text('Agent Log'), findsOneWidget);
+    String shown() =>
+        tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    expect(shown(), contains('connected to http://srv'));
+    expect(find.text('3 lines'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'pixel');
+    await tester.pump();
+    expect(find.text('1 line'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    expect(
+      copied,
+      '2026-10-03T14:06:00 agent: Pixel connecting through the server\n',
+    );
+    expect(find.text('Copied.'), findsOneWidget);
   });
 
   testWidgets('server settings: policy, email and providers shown', (

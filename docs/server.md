@@ -359,8 +359,11 @@ address (a Hyper-V external switch that carries the computer's own network still
 counts as wired).
 
 Whoever manages a computer also has **Diagnostics** on its page: turn on
-**Detailed Logging** for an hour (it turns itself off after), and **Get
-Log** downloads its agent's log from the last day, from anywhere. Both are
+**Detailed Logging** **For an Hour** (it turns itself off after) or **Keep
+On** (until you turn it off, through the agent's restarts and updates; the
+log is kept to the last 10 MB on Windows, and within the system journal's
+limits on Linux), and **Get Log** shows its agent's log from the last day,
+from anywhere, to filter, copy or download. Both are
 noted in Activity, since logs name people and addresses. From its row:
 
 - **Connect** opens it in the browser.

@@ -151,7 +151,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     let mut told: Option<Option<String>> = None;
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
-    let mut told_diagnostics: Option<u64> = None;
+    let mut told_diagnostics: Option<(u64, bool)> = None;
     // Where an update has got to, said as it changes.
     let mut told_update = 0u64;
     // The computer's page on the server, kept current (the disks fill, the
@@ -175,12 +175,13 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ))?;
             told_update = progress.revision;
         }
-        let left = crate::diagnostics::minutes_left();
-        // Said when it goes on or off, or is turned on again for longer.
-        if told_diagnostics.is_none_or(|was| (was == 0) != (left == 0) || left > was) {
-            ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left }).to_string()))?;
+        let (left, keep) = crate::diagnostics::state();
+        // Said when it goes on or off, is turned on again for longer, or is
+        // kept on (or not any more).
+        if told_diagnostics.is_none_or(|(was, kept)| kept != keep || (was == 0) != (left == 0) || left > was) {
+            ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left, "keep": keep }).to_string()))?;
         }
-        told_diagnostics = Some(left);
+        told_diagnostics = Some((left, keep));
         // Files the server asked for (its web file browser): what the worker
         // has ready goes up, and while one is under way the loop turns quickly.
         let browsing = files_active();
@@ -300,10 +301,17 @@ fn handle(
             DISCONNECT.store(true, std::sync::atomic::Ordering::SeqCst);
             None
         }
-        // Detailed logging on for a while, or off (from the computer's page
-        // on the server).
+        // Detailed logging on for a while, kept on until turned off, or off
+        // (from the computer's page on the server, and as it is there each
+        // time the agent connects).
         "diagnostics" => {
-            crate::diagnostics::set(m["minutes"].as_u64().unwrap_or(0));
+            if m["keep"].as_bool() == Some(true) && !help {
+                if !crate::diagnostics::kept() {
+                    crate::diagnostics::keep();
+                }
+            } else {
+                crate::diagnostics::set(m["minutes"].as_u64().unwrap_or(0));
+            }
             None
         }
         // The agent's recent log, for the computer's page on the server.
