@@ -486,6 +486,11 @@ fn session(
     let mut moves_channel: Option<ChannelId> = None;
     let mut moves_open = false;
     let mut move_seq = 0u64;
+    // The pointer's place as last said ("m x y"), and when, while the last
+    // move went on the moves channel (and so may be lost, or come late):
+    // said again on input before the next button or key, and once the
+    // pointer stops, so it never rests where a lost move left it.
+    let mut unsettled: Option<(String, Instant)> = None;
     // A message for the files channel it had no room for yet.
     let mut files_held: Option<(bool, Vec<u8>)> = None;
     let mut connected = false;
@@ -1160,6 +1165,16 @@ fn session(
         {
             told_size = display_size;
         }
+        // Stopped a moment: where it stopped, in order.
+        if let Some((place, at)) = &unsettled
+            && at.elapsed() >= Duration::from_millis(120)
+            && let Some(id) = channel
+            && let Some(mut ch) = peer.rtc.channel(id)
+        {
+            move_seq += 1;
+            let _ = ch.write(false, format!("{place} {move_seq}").as_bytes());
+            unsettled = None;
+        }
         loop {
             match input.try_recv() {
                 // Copied here: to the computer's clipboard, whole.
@@ -1177,6 +1192,22 @@ fn session(
                     // A move alone goes on the moves channel; one with a
                     // button change stays on input, in order with it.
                     let lone_move = msgs.len() == 1 && msgs[0].starts_with("m ");
+                    let goes_unordered = lone_move && moves_open && moves_channel.is_some();
+                    // A button or key after an unordered move: the place first,
+                    // in order with it (unless this batch says it anyway).
+                    if !goes_unordered
+                        && !msgs.first().is_some_and(|m| m.starts_with("m "))
+                        && let Some((place, _)) = unsettled.take()
+                        && let Some(mut ch) = peer.rtc.channel(id)
+                    {
+                        move_seq += 1;
+                        let _ = ch.write(false, format!("{place} {move_seq}").as_bytes());
+                    }
+                    if goes_unordered {
+                        unsettled = Some((msgs[0].clone(), Instant::now()));
+                    } else if msgs.iter().any(|m| m.starts_with("m ")) {
+                        unsettled = None;
+                    }
                     for msg in msgs {
                         let msg = if msg.starts_with("m ") {
                             move_seq += 1;

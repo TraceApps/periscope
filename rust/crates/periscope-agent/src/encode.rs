@@ -62,6 +62,10 @@ pub struct Encoder {
     codec: VideoCodec,
 }
 
+/// Whether [Encoder::set_bitrate] is used: not while FFmpeg's nvenc forces
+/// an IDR for it.
+const IN_PLACE_BITRATE: bool = false;
+
 /// The largest picture sent, each way. Every monitor at once (3840×1080
 /// for two side by side) is scaled to fit, about one 1080p screen's worth
 /// of pixels, which a phone decodes as fast as frames come; one monitor
@@ -464,7 +468,11 @@ impl Encoder {
     /// between frames (FFmpeg's nvenc reads these each frame). False where
     /// it can't (VAAPI, AMF, Media Foundation): a new encoder is needed.
     pub fn set_bitrate(&mut self, bitrate: i64, fps: u32, buffered: i64) -> bool {
-        if !self.name.contains("nvenc") {
+        // Off: FFmpeg's nvenc reconfigures by resetting the encoder with a
+        // forced IDR whenever the bitrate changes, so in place is no better
+        // than a new encoder, and skips the tolerance a new one has. Kept for
+        // when an encoder truly takes it without a keyframe.
+        if !IN_PLACE_BITRATE || !self.name.contains("nvenc") {
             return false;
         }
         // SAFETY: the context is this encoder's own, and nothing else uses it now.
@@ -474,6 +482,11 @@ impl Encoder {
             (*self.ctx).rc_buffer_size = (bitrate / i64::from(fps.max(1)) * buffered.max(1)) as i32;
         }
         true
+    }
+
+    /// Whether it takes a new bitrate in place ([set_bitrate]).
+    pub fn changes_bitrate_in_place(&self) -> bool {
+        IN_PLACE_BITRATE && self.name.contains("nvenc")
     }
 
     /// The size of the pictures it makes.

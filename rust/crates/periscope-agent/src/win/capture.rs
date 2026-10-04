@@ -435,7 +435,9 @@ impl Duplication {
     /// the encoder to take as it is; None when all of them are still held
     /// (it goes the memory way then).
     fn on_card(&mut self, texture: &ID3D11Texture2D, captured: Instant) -> Result<Option<Frame>> {
-        const POOL: usize = 4;
+        // Frames held at once: one waiting, one kept as the last picture, one
+        // waiting for the encoder, one being encoded, and room.
+        const POOL: usize = 6;
         // SAFETY: textures on this device, copied on its context, which is
         // made safe across threads first (the encoder uses it too).
         unsafe {
@@ -524,15 +526,25 @@ impl Duplication {
         let Some(resource) = resource else { return Ok(()) };
         let texture: ID3D11Texture2D = resource.cast()?;
         // Left on the card, when the encoder takes it so (see GPU_FRAMES).
-        if self.rotation.0 <= 1
-            && GPU_FRAMES.load(Ordering::Relaxed)
-            && GPU_SINGLE.load(Ordering::Relaxed)
-            && gpu_path_on()
-            && let Some(frame) = self.on_card(&texture, captured)?
-        {
-            latest.put(frame);
-            self.delivered = true;
-            return Ok(());
+        if self.rotation.0 <= 1 && GPU_FRAMES.load(Ordering::Relaxed) && GPU_SINGLE.load(Ordering::Relaxed) && gpu_path_on() {
+            match self.on_card(&texture, captured) {
+                Ok(Some(frame)) => {
+                    latest.put(frame);
+                    self.delivered = true;
+                    return Ok(());
+                }
+                // Every texture still held (the encoder is behind): this
+                // frame is let go, as a newer one replaces a waiting one
+                // anyway; one through memory would make the encoder start
+                // over twice.
+                Ok(None) => return Ok(()),
+                // Gone wrong: through memory, for the rest of the run.
+                Err(e) => {
+                    logln!("frames on the graphics card failed ({e:#}): frames go through memory from now");
+                    GPU_BROKEN.store(true, Ordering::Relaxed);
+                    GPU_FRAMES.store(false, Ordering::Relaxed);
+                }
+            }
         }
         // SAFETY: the frame's texture copied to one the CPU can read, which
         // is mapped while its rows are copied out.

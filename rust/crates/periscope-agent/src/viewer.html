@@ -1308,10 +1308,15 @@ function wireTouch(send) {
       sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
       send(`b ${b} 1`);
     },
-    release(b) { send(`b ${b} 0`); },
+    // The pointer's place goes with the button, in order: the last move on
+    // the moves channel may be lost, or come after it.
+    release(b) {
+      sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
+      send(`b ${b} 0`);
+    },
     click(b, at) {
       if (at) this.pointerAt(at);
-      else sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
+      sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
       send(`b ${b} 1`);
       send(`b ${b} 0`);
     },
@@ -2753,10 +2758,16 @@ const send = m => { if (conn && conn.dc.readyState === 'open') conn.dc.send(m); 
 // that comes after a newer. The move before a click goes with the click,
 // in order ([reliable]). The app does the same.
 let moveSeq = 0;
+let settleMove = null;
 const sendMove = (p, reliable = false) => {
   const line = `m ${p} ${++moveSeq}`;
-  if (!reliable && conn?.moves?.readyState === 'open') conn.moves.send(line);
-  else send(line);
+  clearTimeout(settleMove);
+  if (!reliable && conn?.moves?.readyState === 'open') {
+    conn.moves.send(line);
+    // Once the pointer stops, where it stopped goes in order too, so it
+    // never rests where a lost move left it.
+    settleMove = setTimeout(() => sendMove(p, true), 120);
+  } else send(line);
 };
 const chat = wireChat();
 const files = wireFiles();

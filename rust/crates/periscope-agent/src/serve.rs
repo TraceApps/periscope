@@ -455,6 +455,9 @@ struct Source {
     lasts: Vec<Option<Arc<Frame>>>,
     /// Which had a new one this time (kept, so asking makes no list).
     fresh: Vec<bool>,
+    /// Whether the last picture [Source::next] gave was new (not the same
+    /// one again, for a keyframe on a still screen).
+    was_fresh: bool,
 }
 
 impl Source {
@@ -494,6 +497,7 @@ impl Source {
         if !shown(&self.fresh) && !again {
             return None;
         }
+        self.was_fresh = shown(&self.fresh);
         match view {
             View::One(i) => self.lasts.get(i)?.clone(),
             View::All if count == 1 => self.lasts[0].clone(),
@@ -513,7 +517,7 @@ impl Source {
 
     /// Every monitor's last frame in one picture: on the GPU, each surface
     /// placed where its monitor sits; otherwise its pixels copied there.
-    fn compose(&self, monitors: &[capture::Monitor]) -> Option<Frame> {
+    fn compose(&mut self, monitors: &[capture::Monitor]) -> Option<Frame> {
         let (left, top, right, bottom) = capture::bounds(monitors)?;
         let frames: Vec<&Arc<Frame>> = self.lasts.iter().flatten().collect();
         if !frames.is_empty() && frames.iter().all(|f| f.gpu.is_some()) {
@@ -544,24 +548,20 @@ impl Source {
         let (w, h) = ((right - left) as usize, (bottom - top) as usize);
         let mut data = vec![0u8; w * h * 4];
         let mut captured = None;
+        // One left on the graphics card (just switched to every monitor on a
+        // still screen): read back once, kept in its place, and its texture
+        // let go.
+        #[cfg(windows)]
+        for last in self.lasts.iter_mut() {
+            if let Some(f) = last
+                && let Some(t) = &f.win_gpu
+            {
+                *last = t.to_frame(f.width, f.height, f.captured).ok().map(Arc::new);
+            }
+        }
         for (m, f) in monitors.iter().zip(&self.lasts) {
             let Some(f) = f else { continue };
             let f: &Frame = f;
-            // One left on the graphics card (just switched to every monitor
-            // on a still screen): read back, to be put together here.
-            #[cfg(windows)]
-            let read;
-            #[cfg(windows)]
-            let f: &Frame = match &f.win_gpu {
-                Some(t) => {
-                    read = t.to_frame(f.width, f.height, f.captured).ok();
-                    match &read {
-                        Some(r) => r,
-                        None => continue,
-                    }
-                }
-                None => f,
-            };
             let (ox, oy) = ((m.x - left) as usize, (m.y - top) as usize);
             let cols = (f.width as usize).min(w.saturating_sub(ox));
             for y in 0..(f.height as usize).min(h.saturating_sub(oy)) {
@@ -904,6 +904,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
         .name("encoder".into())
         .spawn(move || {
             boost::picture_thread();
+            DYNAMIC_BITRATE.store(false, std::sync::atomic::Ordering::Relaxed);
             // The encoder, the size it's for, how it's set, and the device of
             // the frames left on the graphics card it takes (0: from memory).
             let mut encoder: Option<(Encoder, u32, u32, Quality, usize)> = None;
@@ -992,7 +993,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         match Encoder::for_textures(&t.device, f.width, f.height, q.rate as i32, q.bitrate, profile, buffered, q.codec) {
                             Ok(e) => {
                                 logln!("encoder: {} (frames on the graphics card)", e.name());
-                                DYNAMIC_BITRATE.store(true, std::sync::atomic::Ordering::Relaxed);
+                                DYNAMIC_BITRATE.store(e.changes_bitrate_in_place(), std::sync::atomic::Ordering::Relaxed);
                                 encoder = Some((e, f.width, f.height, q, key));
                             }
                             // Gone wrong: memory frames for the rest of the
@@ -1017,7 +1018,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
                             logln!("encoder: {}", e.name());
-                            DYNAMIC_BITRATE.store(e.name().contains("nvenc"), std::sync::atomic::Ordering::Relaxed);
+                            DYNAMIC_BITRATE.store(e.changes_bitrate_in_place(), std::sync::atomic::Ordering::Relaxed);
                             // NVIDIA's at the screen's own size: the next
                             // frames can stay on the graphics card.
                             #[cfg(windows)]
@@ -1041,6 +1042,16 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                 }
                 if failed {
                     continue;
+                }
+                // NVIDIA's from memory at the screen's own size: the next
+                // frames can stay on the graphics card (said each frame, so
+                // a stray one read back doesn't leave it off for good).
+                #[cfg(windows)]
+                if let Some((enc, _, _, _, 0)) = encoder.as_ref() {
+                    crate::win::capture::GPU_FRAMES.store(
+                        enc.name().contains("nvenc") && unscaled && crate::win::capture::gpu_path_on(),
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
                 }
                 let f = &*frame;
                 let (enc, _, _, _, _) = encoder.as_mut().unwrap();
@@ -1197,6 +1208,14 @@ fn stream(
     let mut source = Source::default();
     let mut view = View::All;
     let start = Instant::now();
+    // Nobody listens once this returns, whichever way it does.
+    struct Quiet;
+    impl Drop for Quiet {
+        fn drop(&mut self) {
+            LISTENING.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    let _quiet = Quiet;
     let mut viewer: Option<Viewer> = None;
     // Encoding runs on a thread of its own, so capturing, encoding and
     // sending overlap rather than take turns.
@@ -1919,12 +1938,15 @@ fn stream(
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
         let frame = match paced.then(|| source.next(&cap, view, Duration::ZERO, v.keyframe)).flatten() {
-            Some(f) => {
+            // A new picture (not the same one again, for a keyframe on a
+            // still screen): sharpened once it stops, and counted.
+            Some(f) if source.was_fresh => {
                 v.changed_at = Some(Instant::now());
                 v.sharpen_left = SHARPEN_FRAMES;
                 v.changes.push_back(Instant::now());
                 Some(f)
             }
+            Some(f) => Some(f),
             // Still for a moment: the same picture a few more times. At a
             // constant bitrate each one spends its share on what the last
             // left soft, so text that was blurred while moving turns sharp,
