@@ -242,13 +242,15 @@ pub static GPU_SINGLE: AtomicBool = AtomicBool::new(true);
 /// Something went wrong on the card: memory frames for the rest of the run.
 pub static GPU_BROKEN: AtomicBool = AtomicBool::new(false);
 
-/// The GPU path is on: a `gpu-path` file in the agent's settings folder, or
-/// PERISCOPE_GPU_PATH in its environment. Off until it's been tried on
-/// real cards; and off for good once it's gone wrong.
+/// The GPU path is on (it's taken only with NVIDIA's encoder): unless a
+/// `no-gpu-path` file is in the agent's settings folder, or
+/// PERISCOPE_GPU_PATH is 0 in its environment; and off for good once it's
+/// gone wrong.
 pub fn gpu_path_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PERISCOPE_GPU_PATH").is_some() || crate::access::dir().join("gpu-path").exists())
-        && !GPU_BROKEN.load(Ordering::Relaxed)
+    *ON.get_or_init(|| {
+        std::env::var("PERISCOPE_GPU_PATH").map_or(true, |v| v != "0") && !crate::access::dir().join("no-gpu-path").exists()
+    }) && !GPU_BROKEN.load(Ordering::Relaxed)
 }
 
 /// A texture of the capture's pool, reused once nothing holds it.

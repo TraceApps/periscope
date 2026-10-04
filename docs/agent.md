@@ -88,17 +88,17 @@ What it does and doesn't do as SYSTEM:
 It follows the console session only: remote desktop (RDP) sessions to the
 same computer aren't captured.
 
-**Frames on the graphics card (NVIDIA, trial):** normally each frame is copied
-from the graphics card to memory, converted there and sent back to the card to
-be encoded. With an NVIDIA card the agent can leave it on the card (NVENC takes
-the screen's own picture and converts it itself), which saves most of that work
-at high resolutions and frame rates. It's off while it's being tried: turn it
-on by making an empty file named `gpu-path` in the agent's settings folder
+**Frames on the graphics card (NVIDIA):** normally each frame is copied from
+the graphics card to memory, converted there and sent back to the card to be
+encoded. With an NVIDIA card the agent leaves it on the card (NVENC takes the
+screen's own picture and converts it itself), which saves most of that work at
+high resolutions and frame rates. The computer's page then says "on the graphics
+card". Anything it can't do that way (every monitor at once, a smaller picture,
+a turned monitor) goes through memory as before, and if something goes wrong it
+switches back by itself. Other graphics cards always go through memory. To turn
+it off, make an empty file named `no-gpu-path` in the agent's settings folder
 (`C:\ProgramData\Periscope Agent` for the service, `%APPDATA%\Periscope Agent`
-for one person) and restarting it (`Restart-Service PeriscopeAgent`). Its log
-then says "on the graphics card"; anything it can't do that way (every monitor
-at once, a smaller picture, a turned monitor) goes through memory as before, and
-if something goes wrong it switches back by itself.
+for one person) and restart it (`Restart-Service PeriscopeAgent`).
 
 **Linux as a service** (for a computer you need to reach before anyone signs in,
 at the sign-in screen, or after a reboot): `periscope-agent install-service`

@@ -20,10 +20,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use irondash_run_loop::RunLoop;
-use irondash_texture::{
-    BoxedPixelData, PayloadProvider, PixelDataProvider, SendableTexture, SimplePixelData, Texture,
-};
+use irondash_run_loop::util::Capsule;
+use irondash_run_loop::{RunLoop, RunLoopSender};
+#[cfg(target_os = "android")]
+use irondash_texture::SendableTexture;
+use irondash_texture::{BoxedPixelData, PayloadProvider, PixelDataProvider, SimplePixelData, Texture};
 
 /// The most recently decoded frame, plus enough bookkeeping to report how the
 /// pipeline is performing.
@@ -154,7 +155,18 @@ impl Drop for TextureEntry {
         // SAFETY: taken exactly once, here, and never touched again.
         let texture = unsafe { ManuallyDrop::take(&mut self.texture) };
         match RunLoop::sender_for_main_thread() {
-            Ok(sender) => sender.send(move || drop(texture)),
+            Ok(sender) => {
+                let main = sender.clone();
+                sender.send(move || {
+                    // GLib runs it right here when the app is quitting
+                    // (its main loop gone): left for the exit to clear.
+                    if main.is_same_thread() {
+                        drop(texture);
+                    } else {
+                        std::mem::forget(texture);
+                    }
+                });
+            }
             // No platform thread to release it on: leaking one texture is
             // better than a crash.
             Err(_) => std::mem::forget(texture),
@@ -210,7 +222,7 @@ pub fn create_frame_texture(engine_handle: i64, width: i32, height: i32) -> Resu
             let texture = Texture::new_with_provider(engine_handle, provider_for_thread)
                 .map_err(|e| format!("could not create texture: {e:?}"))?;
             let id = texture.id();
-            Ok((id, texture.into_sendable_texture()))
+            Ok((id, SharedTexture::new(texture)))
         });
 
     let (id, texture) = result?;
@@ -526,7 +538,39 @@ fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
 /// input, and a rectangle that overruns the buffer would be a memory-safety
 /// bug in any language that allowed it and a panic in this one, so the bounds
 /// are enforced here rather than trusted from the wire.
-type SharedTexture = Arc<SendableTexture<Box<dyn PixelDataProvider>>>;
+/// A texture made on the platform thread and only touched there; new
+/// frames are told it through the platform's run loop. irondash's
+/// SendableTexture panics when that run loop is gone (the app quitting:
+/// GLib then runs what's sent on the sender's own thread), which aborts
+/// the app; here a frame told from the wrong thread is skipped.
+struct SharedTexture {
+    sender: RunLoopSender,
+    texture: Arc<Mutex<Capsule<Texture<Box<dyn PixelDataProvider>>>>>,
+}
+
+impl SharedTexture {
+    /// Made on the platform thread.
+    fn new(texture: Texture<Box<dyn PixelDataProvider>>) -> Self {
+        Self {
+            sender: RunLoop::current().new_sender(),
+            texture: Arc::new(Mutex::new(Capsule::new(texture))),
+        }
+    }
+
+    fn mark_frame_available(&self) {
+        let texture = self.texture.clone();
+        let tell = move || {
+            if let Ok(texture) = texture.lock().unwrap().get_ref() {
+                let _ = texture.mark_frame_available();
+            }
+        };
+        if self.sender.is_same_thread() {
+            tell();
+        } else {
+            self.sender.send(tell);
+        }
+    }
+}
 
 pub(crate) struct TextureSink {
     entry: Arc<TextureEntry>,
