@@ -74,6 +74,7 @@ impl Out {
             let frame: Vec<f32> = self.pending.drain(..PACKET * CHANNELS).collect();
             let Ok(n) = self.encoder.encode_float(&frame, &mut self.buf) else { continue };
             let _ = self.tx.try_send(Packet { data: self.buf[..n].to_vec(), captured, samples: self.samples });
+            crate::serve::ring();
             self.samples += PACKET as u64;
         }
     }

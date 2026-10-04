@@ -145,6 +145,7 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
                     captured,
                     samples: state.samples,
                 });
+                crate::serve::ring();
                 state.samples += PACKET as u64;
             }
         })

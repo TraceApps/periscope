@@ -3,6 +3,7 @@
 
 mod about;
 mod controller_support;
+mod boost;
 mod access;
 mod adapt;
 mod capture;

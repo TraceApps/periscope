@@ -3264,6 +3264,7 @@ setInterval(async () => {
         received: s.framesReceived || 0, decoded: s.framesDecoded || 0, painted,
         dropped: s.framesDropped || 0, freezes: s.freezeCount || 0, bytes: s.bytesReceived || 0,
         decodeTime: s.totalDecodeTime || 0, w: s.frameWidth || 0, h: s.frameHeight || 0, at: Date.now(),
+        buffer: s.jitterBufferDelay || 0, buffered: s.jitterBufferEmittedCount || 0,
       };
       codecId = s.codecId;
     }
@@ -3277,9 +3278,12 @@ setInterval(async () => {
       const secs = Math.max(0.5, (now.at - p.at) / 1000);
       const frames = now.decoded - p.decoded;
       const decode = frames ? (now.decodeTime - p.decodeTime) / frames * 1000 : 0;
+      // How long a frame waited in the browser before decoding (its jitter
+      // buffer), as the app says how long it held one.
+      const held = now.buffered > p.buffered ? (now.buffer - p.buffer) / (now.buffered - p.buffered) * 1000 : 0;
       const shown = canCountPaints ? `${Math.round((now.painted - p.painted) / secs)} shown` : 'shown unknown';
       const codec = (c.mime.split('/')[1] || '').toLowerCase();
-      if (c.dc.readyState === 'open') c.dc.send(`t ${Math.round(frames / secs)} fps decoded, ${shown}, ${now.w}x${now.h} ${codec}, decode ${decode.toFixed(1)} ms, ` +
+      if (c.dc.readyState === 'open') c.dc.send(`t ${Math.round(frames / secs)} fps decoded, ${shown}, ${now.w}x${now.h} ${codec}, decode ${decode.toFixed(1)} ms, held ${held.toFixed(1)} ms, ` +
         `${now.dropped - p.dropped} dropped, ${now.freezes - p.freezes} freezes, ${Math.round((now.bytes - p.bytes) * 8 / secs / 1000)} kbit/s`);
     }
   }

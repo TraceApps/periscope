@@ -4,6 +4,7 @@
 
 use std::io::ErrorKind;
 use std::net::{SocketAddr, UdpSocket};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -27,6 +28,51 @@ pub struct Peer {
     /// The public address services asked: their late answers (a second
     /// one, after the first was taken) are no packet from the other end.
     stun_servers: Vec<SocketAddr>,
+    /// Another thread's way to cut a wait short (see [Peer::waker]), and
+    /// the address its nudges come from.
+    waker: Option<Waker>,
+}
+
+/// Cuts a [Peer::step] short from another thread (a frame encoded, a sound
+/// packet ready): a datagram to the peer's own socket, which its wait is
+/// already watching, so nothing waits on a timer for it.
+#[derive(Clone)]
+pub struct Waker {
+    socket: Arc<UdpSocket>,
+    from: SocketAddr,
+}
+
+impl Waker {
+    pub fn wake(&self) {
+        let _ = self.socket.send(&[0]);
+    }
+}
+
+/// Where a [Waker] goes once there's a peer to wake: handed to the threads
+/// that ring it before the peer exists (or between peers).
+pub struct Bell(Mutex<Option<Waker>>);
+
+impl Bell {
+    pub const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    pub fn set(&self, waker: Option<Waker>) {
+        *self.0.lock().unwrap() = waker;
+    }
+
+    /// Wakes the peer, if there is one.
+    pub fn ring(&self) {
+        if let Some(w) = self.0.lock().unwrap().as_ref() {
+            w.wake();
+        }
+    }
+}
+
+impl Default for Bell {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// A Periscope Server relaying for this end (see [Peer::relay_through]).
@@ -112,7 +158,35 @@ impl Peer {
             relay: None,
             from: None,
             stun_servers: Vec::new(),
+            waker: None,
         })
+    }
+
+    /// A way for other threads to cut this peer's [step] short.
+    pub fn waker(&mut self) -> Result<Waker> {
+        if let Some(w) = &self.waker {
+            return Ok(w.clone());
+        }
+        // From the same address to it: always on this computer, so no
+        // firewall between. A socket on every address is reached locally.
+        let mut to = self.socket.local_addr()?;
+        if to.ip().is_unspecified() {
+            to.set_ip(match to {
+                SocketAddr::V4(_) => std::net::Ipv4Addr::LOCALHOST.into(),
+                SocketAddr::V6(_) => std::net::Ipv6Addr::LOCALHOST.into(),
+            });
+        }
+        let socket = UdpSocket::bind(SocketAddr::new(to.ip(), 0))?;
+        socket.connect(to)?;
+        socket.set_nonblocking(true)?;
+        let w = Waker { from: socket.local_addr()?, socket: Arc::new(socket) };
+        self.waker = Some(w.clone());
+        Ok(w)
+    }
+
+    /// A datagram from [source] that's this end's own nudge, not the other end's.
+    fn is_nudge(&self, source: SocketAddr) -> bool {
+        self.waker.as_ref().is_some_and(|w| w.from == source)
     }
 
     /// How long nothing at all has come from the other end. A live viewer
@@ -176,6 +250,18 @@ impl Peer {
     /// str0m's own next timer, if sooner), handing it what arrives. Returns
     /// the events that came out.
     pub fn run_until(&mut self, deadline: Instant) -> Result<Vec<Event>> {
+        self.run(deadline, false)
+    }
+
+    /// As [run_until], but back as soon as there's something to act on:
+    /// events out of what arrived, or a nudge from the [waker]. What the
+    /// sending loops use, so a frame or a key press never waits out the rest
+    /// of a timer.
+    pub fn step(&mut self, deadline: Instant) -> Result<Vec<Event>> {
+        self.run(deadline, true)
+    }
+
+    fn run(&mut self, deadline: Instant, early: bool) -> Result<Vec<Event>> {
         let mut events = Vec::new();
         // Packets already here are taken in even when there's no time to
         // wait, or a peer given none would never hear anything.
@@ -205,7 +291,7 @@ impl Peer {
                 r.next = now + RELAY_EVERY;
                 let _ = self.socket.send_to(&r.hello, r.addr);
             }
-            if now >= deadline {
+            if now >= deadline || (early && !events.is_empty()) {
                 if timeout <= now && timers < 16 {
                     timers += 1;
                     self.rtc.handle_input(Input::Timeout(now))?;
@@ -224,12 +310,17 @@ impl Peer {
                 self.rtc.handle_input(Input::Timeout(now))?;
                 continue;
             }
-            self.socket
-                .set_read_timeout(Some(wait.max(Duration::from_micros(100))))?;
-            self.buf.resize(2000, 0);
-            let input = match self.socket.recv_from(&mut self.buf) {
-                Ok((_, source)) if self.stun_servers.contains(&source) => continue,
-                Ok((n, source)) => {
+            let input = match self.recv_within(wait) {
+                Ok(Some((_, source))) if self.stun_servers.contains(&source) => continue,
+                Ok(Some((_, source))) if self.is_nudge(source) => {
+                    if early {
+                        // Back with whatever else is already here.
+                        self.take_waiting(&mut events)?;
+                        return Ok(events);
+                    }
+                    continue;
+                }
+                Ok(Some((n, source))) => {
                     self.note_arrival(source);
                     self.buf.truncate(n);
                     // Anything that isn't WebRTC (a stray datagram) is
@@ -247,12 +338,53 @@ impl Peer {
                         },
                     )
                 }
-                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-                    Input::Timeout(Instant::now())
-                }
+                Ok(None) => Input::Timeout(Instant::now()),
                 Err(e) => return Err(e.into()),
             };
             self.rtc.handle_input(input)?;
+        }
+    }
+
+    /// The next datagram, waiting up to [wait] for one; None when none came.
+    /// Linux and Android wait to the microsecond (a socket's own timeout
+    /// counts in the kernel's ticks, 4 ms on some phones).
+    fn recv_within(&mut self, wait: Duration) -> std::io::Result<Option<(usize, SocketAddr)>> {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        {
+            use std::os::fd::AsRawFd;
+            let mut fd = libc::pollfd { fd: self.socket.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            let wait = wait.max(Duration::from_micros(50));
+            let ts = libc::timespec { tv_sec: wait.as_secs() as libc::time_t, tv_nsec: wait.subsec_nanos() as libc::c_long };
+            // SAFETY: one pollfd that lives across the call, and a timespec.
+            let n = unsafe { libc::ppoll(&mut fd, 1, &ts, std::ptr::null()) };
+            if n < 0 {
+                let e = std::io::Error::last_os_error();
+                return if e.kind() == ErrorKind::Interrupted { Ok(None) } else { Err(e) };
+            }
+            if n == 0 {
+                return Ok(None);
+            }
+            // Without waiting even so: a datagram can be dropped between the
+            // two (a bad checksum), and a blocking read would then hang.
+            self.buf.resize(2000, 0);
+            // SAFETY: u8 and MaybeUninit<u8> share a layout, and a read only
+            // writes into it.
+            let buf = unsafe { &mut *(self.buf.as_mut_slice() as *mut [u8] as *mut [std::mem::MaybeUninit<u8>]) };
+            match socket2::SockRef::from(&self.socket).recv_from_with_flags(buf, libc::MSG_DONTWAIT) {
+                Ok((n, from)) => Ok(from.as_socket().map(|from| (n, from))),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => Ok(None),
+                Err(e) => Err(e),
+            }
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "android")))]
+        {
+            self.socket.set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
+            self.buf.resize(2000, 0);
+            match self.socket.recv_from(&mut self.buf) {
+                Ok(got) => Ok(Some(got)),
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => Ok(None),
+                Err(e) => Err(e),
+            }
         }
     }
 
@@ -305,7 +437,7 @@ impl Peer {
         let result = loop {
             self.buf.resize(2000, 0);
             match self.socket.recv_from(&mut self.buf) {
-                Ok((_, source)) if self.stun_servers.contains(&source) => {}
+                Ok((_, source)) if self.stun_servers.contains(&source) || self.is_nudge(source) => {}
                 Ok((n, source)) => {
                     any = true;
                     self.note_arrival(source);
@@ -333,5 +465,35 @@ impl Peer {
         };
         self.socket.set_nonblocking(false)?;
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_nudge_cuts_a_step_short_but_not_a_run() {
+        let mut peer = Peer::new("127.0.0.1", None).unwrap();
+        let waker = peer.waker().unwrap();
+        // A new peer's own first events, out of the way.
+        peer.run_until(Instant::now() + Duration::from_millis(10)).unwrap();
+        let ringer = waker.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            ringer.wake();
+        });
+        let start = Instant::now();
+        peer.step(start + Duration::from_secs(2)).unwrap();
+        let took = start.elapsed();
+        assert!(took >= Duration::from_millis(15) && took < Duration::from_millis(500), "step took {took:?}");
+
+        // run_until keeps to its deadline; the nudge is no packet.
+        waker.wake();
+        let start = Instant::now();
+        let events = peer.run_until(start + Duration::from_millis(60)).unwrap();
+        assert!(start.elapsed() >= Duration::from_millis(55));
+        assert!(events.is_empty());
+        assert_eq!(peer.received, 0, "a nudge isn't counted as the other end");
     }
 }

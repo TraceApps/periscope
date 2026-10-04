@@ -283,6 +283,12 @@ journal keeps it within its own size limits. **Copy Log** and **Save Log**
 read, filter, copy or download) give you the last day's log, to send to
 whoever's helping.
 
+Each second's `agent:` line also says how long a picture took to get out:
+from the screen to the encoder, in the encoder, and onto the network (the
+middle value and the slowest 1%), with the largest frame sent. The viewer's
+own `viewer says:` lines add how long it took to decode a picture and how
+long it held one before decoding.
+
 To keep detailed logging on for testing without either page, put `AGENT_DEBUG=1` in
 `~/.config/periscope-agent/environment` and restart it with
 `systemctl --user restart periscope-agent`.

@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use gilrs::{Axis, Button, Gilrs};
 use periscope_stream::Control;
-use tokio::sync::mpsc::UnboundedSender;
 
 /// The web's standard layout, by bit, which the agent reads (see its
 /// gamepad.rs).
@@ -35,7 +34,7 @@ const BUTTONS: [(Button, u32); 17] = [
 /// Watches the controllers for as long as the session takes [controls],
 /// sending them while [on] (its tab in front, not View Only): off, they're
 /// unplugged there, and plugged in again, whole, when it's on again.
-pub(crate) fn watch(controls: UnboundedSender<Control>, on: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+pub(crate) fn watch(controls: super::agent::ControlLine, on: std::sync::Arc<std::sync::atomic::AtomicBool>) {
     let _ = std::thread::Builder::new().name("gamepads".into()).spawn(move || {
         let mut gilrs = match Gilrs::new() {
             Ok(g) => g,

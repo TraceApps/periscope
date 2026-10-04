@@ -179,6 +179,9 @@ pub struct Me {
     /// Where the app's file requests come from and their answers go (see
     /// [files]); none, and the session offers no files.
     pub files: Option<Arc<files::FilesLink>>,
+    /// Rung by whatever hands the session input (a tap, a key, a
+    /// controller), so it goes out at once rather than on the loop's next turn.
+    pub bell: Arc<peer::Bell>,
 }
 
 /// File data queued on its channel at most.
@@ -364,6 +367,8 @@ fn session(
     let local_ip = route_ip(agent)?.to_string();
 
     let mut peer = peer::Peer::viewer(&local_ip, me.identity.as_ref(), offer_h265(hardware_decode, &*sink))?;
+    // Input the app hands over wakes this connection's loop (see Me::bell).
+    me.bell.set(peer.waker().ok());
     // From anywhere: this device's public address too, so the two can
     // connect straight across the internet where the routers allow it.
     if me.via_server {
@@ -522,12 +527,15 @@ fn session(
     let mut told_recording = recording.is_none();
     // Frame Pacing: pictures held until they're due (see [pacing]).
     let mut pacer = pacing::Pacer::new(Instant::now());
-    let mut held: std::collections::VecDeque<(Instant, Arc<[u8]>, Video, u64)> = std::collections::VecDeque::new();
+    let mut held: std::collections::VecDeque<(Instant, Arc<[u8]>, Video, u64, Instant)> = std::collections::VecDeque::new();
     // The agent's sound, played from its first packet.
     let mut player: Option<audio::Player> = None;
     let mut no_player = false;
     // Sound packets played in the last second.
     let mut heard = 0u32;
+    // Time pictures waited here before decoding, and how many, this second.
+    let mut held_for = Duration::ZERO;
+    let mut held_count = 0u32;
     let mut last_snapshot = Instant::now();
 
     loop {
@@ -569,7 +577,13 @@ fn session(
             last_snapshot = Instant::now();
         }
         let mut media_mid = None;
-        for e in peer.run_until(Instant::now() + Duration::from_millis(2))? {
+        // Back as soon as anything arrives or the app rings with input, else
+        // when the next held picture is due.
+        let mut until = Instant::now() + Duration::from_millis(2);
+        if let Some((due, ..)) = held.front() {
+            until = until.min((*due).max(Instant::now()));
+        }
+        for e in peer.step(until)? {
             if let Event::IceConnectionStateChange(state) = &e {
                 reached.push(format!("{state:?}"));
             }
@@ -749,7 +763,7 @@ fn session(
                     let captured = m.time.as_micros();
                     let cushion = if game { 0 } else { PACING_MS.load(Ordering::Relaxed) };
                     let due = pacer.due(m.network_time, captured, Duration::from_millis(u64::from(cushion)));
-                    held.push_back((due, m.data, video, captured));
+                    held.push_back((due, m.data, video, captured, m.network_time));
                 }
                 Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
                     // Never up: the way to the computer was never found, which is
@@ -770,7 +784,7 @@ fn session(
         }
         // Pictures that are due go to the decoder, and to a recording.
         while held.front().is_some_and(|f| f.0 <= Instant::now()) {
-            let Some((_, data, video, captured)) = held.pop_front() else { break };
+            let Some((_, data, video, captured, arrived)) = held.pop_front() else { break };
             if skipping && !is_keyframe(&data, video) {
                 skipped += 1;
                 continue;
@@ -779,6 +793,10 @@ fn session(
             match jobs.try_send(Job::Frame(data.clone(), video)) {
                 Ok(()) => {
                     queued += 1;
+                    // How long it waited here before decoding, for the agent's
+                    // log (the browser says its jitter buffer's the same way).
+                    held_for += arrived.elapsed();
+                    held_count += 1;
                     if let Some(tap) = &recording {
                         let codec = match video {
                             Video::H264 => record::Codec::H264,
@@ -864,9 +882,10 @@ fn session(
                     let _ = ch.write(
                         false,
                         format!(
-                            "t {:.0} of {} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {heard} sound, {kbps} kbit/s",
+                            "t {:.0} of {} fps, {w}x{h}, {hardware} decode {per_frame:.1} ms, held {:.1} ms, {gaps} gaps, {asked} keyframes asked, {skipped} skipped, {heard} sound, {kbps} kbit/s",
                             frames as f32 / secs,
                             told_rate.unwrap_or(0),
+                            held_for.as_secs_f32() * 1000.0 / held_count.max(1) as f32,
                         )
                         .as_bytes(),
                     );
@@ -898,6 +917,7 @@ fn session(
                 steady = 0;
             }
             (gaps, asked, skipped, heard) = (0, 0, 0, 0);
+            (held_for, held_count) = (Duration::ZERO, 0);
             (bytes, since) = (0, Instant::now());
         }
         if !connected && started.elapsed() > CONNECT_TIMEOUT {

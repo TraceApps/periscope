@@ -26,7 +26,8 @@ use crate::clipboard::Clip;
 use crate::files::{self, Files};
 use periscope_stream::wire::{self as input, InputEvent};
 use periscope_stream::identity::{Identity, sdp_fingerprint};
-use periscope_stream::peer::Peer;
+use periscope_stream::peer::{Peer, Waker};
+use crate::boost::{self, Boost};
 
 const PAGE: &str = include_str!("viewer.html");
 
@@ -603,6 +604,8 @@ const MAX_RATE: u32 = 240;
 /// frame rate it's part of, the bitrate, and the most pixels to send.
 struct EncodeJob {
     frame: Arc<Frame>,
+    /// When it was handed over, for the log's timings.
+    submitted: Instant,
     keyframe: bool,
     rate: u32,
     bitrate: i64,
@@ -663,6 +666,9 @@ fn quality(v: &Viewer, rate: u32, base: i64) -> Quality {
 struct Encoded {
     data: Vec<u8>,
     captured: Instant,
+    /// When it was handed to the encoder thread, and when that was done.
+    submitted: Instant,
+    finished: Instant,
     width: u32,
     height: u32,
     keyframe: bool,
@@ -684,6 +690,7 @@ impl Encoding {
         let keyframe = keyframe || slot.as_ref().is_some_and(|j| j.keyframe);
         *slot = Some(EncodeJob {
             frame,
+            submitted: Instant::now(),
             keyframe,
             rate: q.rate,
             bitrate: q.bitrate,
@@ -700,6 +707,22 @@ impl Encoding {
         guard.take().unwrap()
     }
 }
+
+/// The watching viewer's [Waker]: the encoder, the capture and the sound
+/// ring it as soon as they have something, so the loop sends it at once
+/// instead of waiting out a timer.
+static BELL: Mutex<Option<Waker>> = Mutex::new(None);
+
+/// Something for the watching viewer is ready (see [BELL]).
+pub(crate) fn ring() {
+    if let Some(w) = BELL.lock().unwrap().as_ref() {
+        w.wake();
+    }
+}
+
+/// How often the loop looks round when nothing rings: viewers joining,
+/// the clipboard, files going out.
+const LOOK_ROUND: Duration = Duration::from_millis(5);
 
 /// Set when an H.265 encoder that probed fine wouldn't open for a real
 /// picture: no viewer is sent H.265 after that.
@@ -731,6 +754,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
     std::thread::Builder::new()
         .name("encoder".into())
         .spawn(move || {
+            boost::picture_thread();
             let mut encoder: Option<(Encoder, u32, u32, Quality)> = None;
             let mut pts = 0i64;
             loop {
@@ -796,6 +820,8 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     Ok(o) => Encoded {
                         data: o.packets.concat(),
                         captured: f.captured,
+                        submitted: job.submitted,
+                        finished: Instant::now(),
                         width: enc.output_size().0,
                         height: enc.output_size().1,
                         keyframe,
@@ -810,6 +836,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                 if out.send(out_frame).is_err() {
                     return;
                 }
+                ring();
             }
         })?;
     Ok((encoding, encoded))
@@ -830,6 +857,23 @@ struct Tally {
     keyframes: u32,
     bytes: usize,
     encode: Duration,
+    /// Each frame sent's time from capture to the encoder, in it (waiting
+    /// included), and from there onto the network.
+    stages: Vec<[Duration; 3]>,
+    /// The largest frame sent (a keyframe, mostly), in bytes.
+    largest: usize,
+    /// Times round the loop.
+    turns: u32,
+}
+
+/// The middle and the 99th percentile of [d], in milliseconds.
+fn spread(mut d: Vec<Duration>) -> (f64, f64) {
+    if d.is_empty() {
+        return (0.0, 0.0);
+    }
+    d.sort_unstable();
+    let ms = |x: Duration| x.as_secs_f64() * 1e3;
+    (ms(d[d.len() / 2]), ms(d[(d.len() * 99 / 100).min(d.len() - 1)]))
 }
 
 impl Default for Tally {
@@ -844,6 +888,9 @@ impl Default for Tally {
             keyframes: 0,
             bytes: 0,
             encode: Duration::ZERO,
+            stages: Vec::new(),
+            largest: 0,
+            turns: 0,
         }
     }
 }
@@ -880,6 +927,9 @@ fn stream(
 ) -> Result<()> {
     about.chat = true;
     about.game_mode = true;
+    boost::picture_thread();
+    // Finer timers and full speed while someone's here (see crate::boost).
+    let mut boosted: Option<Boost> = None;
     // Viewers being let in, beside the one watching (see crate::joining):
     // more than one at a time, so another device connecting (or a browser
     // trying again) doesn't drop one that's halfway in.
@@ -991,6 +1041,7 @@ fn stream(
             *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
             viewer = j.map(|j| j.viewer);
             if let Some(v) = viewer.as_mut() {
+                *BELL.lock().unwrap() = v.peer.waker().map_err(|e| eprintln!("no waker for the viewer: {e:#}")).ok();
                 crate::joining::seen_now(&v.fingerprint);
                 // Its conversation: the one before, if it's the same
                 // viewer back; a new one otherwise.
@@ -1019,6 +1070,8 @@ fn stream(
             }
         }
         let Some(v) = viewer.as_mut() else {
+            *BELL.lock().unwrap() = None;
+            boosted = None;
             // Nobody to hear it, or paste it.
             while sound.as_ref().is_some_and(|s| s.try_recv().is_ok()) {}
             while clipboard.as_ref().is_some_and(|c| c.changes.try_recv().is_ok()) {}
@@ -1058,6 +1111,8 @@ fn stream(
             continue;
         };
         idle_since = None;
+        boosted.get_or_insert_with(Boost::new);
+        tally.turns += 1;
         // The screen changed under the one watching (a game switching the
         // resolution, a monitor plugged in or out, the desktop's session
         // ended): taken again now, so the picture goes on instead of
@@ -1093,13 +1148,20 @@ fn stream(
             continue;
         };
 
-        let until = Instant::now()
-            + if v.connected {
-                Duration::from_micros(500)
-            } else {
-                Duration::from_millis(5)
-            };
-        let events = match v.peer.run_until(until) {
+        // Back as soon as anything arrives or rings (a frame captured or
+        // encoded, sound), and otherwise when the next frame's due or it's
+        // time to look round.
+        let now = Instant::now();
+        let mut until = now + LOOK_ROUND;
+        if v.connected
+            && let Some(at) = last_sent
+        {
+            let due = at + Duration::from_secs_f64(0.9 / f64::from(v.aim.max(1)));
+            if due > now {
+                until = until.min(due);
+            }
+        }
+        let events = match v.peer.step(until) {
             Ok(e) if v.leftover.is_empty() => e,
             Ok(e) => std::mem::take(&mut v.leftover).into_iter().chain(e).collect(),
             Err(e) => {
@@ -1546,7 +1608,7 @@ fn stream(
         let gap = Duration::from_secs_f64(0.9 / f64::from(rate));
         let paced = !v.paused && last_sent.is_none_or(|t: Instant| t.elapsed() >= gap);
         let frame = paced
-            .then(|| source.next(&cap, view, Duration::from_millis(1), v.keyframe))
+            .then(|| source.next(&cap, view, Duration::ZERO, v.keyframe))
             .flatten();
         if let Some(f) = frame {
             last_sent = Some(Instant::now());
@@ -1571,6 +1633,8 @@ fn stream(
             tally.encode += done.took;
             tally.bytes += done.data.len();
             tally.keyframes += u32::from(done.keyframe);
+            tally.largest = tally.largest.max(done.data.len());
+            let encoded = (done.submitted.saturating_duration_since(done.captured), done.finished - done.submitted);
             // The viewer is told the real size: decoders round it up.
             if let Some(id) = v.channel
                 && v.told != Some((done.width, done.height))
@@ -1626,6 +1690,7 @@ fn stream(
             if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data) {
                 eprintln!("send failed: {e}");
             }
+            tally.stages.push([encoded.0, encoded.1, done.finished.elapsed()]);
             let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
         }
 
@@ -1699,8 +1764,16 @@ fn stream(
                     None => String::new(),
                 };
                 let pointer = format!(", {} input, {} sound, {} pointer shapes{pointer}", tally.input, tally.sound, tally.shapes);
+                let stage = |i: usize| spread(tally.stages.iter().map(|s| s[i]).collect());
+                let ((c50, c99), (e50, e99), (n50, n99)) = (stage(0), stage(1), stage(2));
+                let (a50, a99) = spread(tally.stages.iter().map(|s| s[0] + s[1] + s[2]).collect());
+                let timings = format!(
+                    ", ms (middle/99%): to encoder {c50:.1}/{c99:.1}, encoding {e50:.1}/{e99:.1}, to network {n50:.2}/{n99:.2}, all {a50:.1}/{a99:.1}; largest frame {} KB, {} loop turns",
+                    tally.largest / 1024,
+                    tally.turns,
+                );
                 eprintln!(
-                    "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}",
+                    "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}{timings}",
                     f64::from(tally.frames) / secs,
                     tally.rate,
                     captured.join(" + "),
@@ -1717,6 +1790,14 @@ fn stream(
 #[cfg(test)]
 mod codec_tests {
     use super::*;
+
+    #[test]
+    fn spread_gives_the_middle_and_the_99th_percentile() {
+        let ms: Vec<Duration> = (1..=100).map(Duration::from_millis).collect();
+        assert_eq!(spread(ms), (51.0, 100.0));
+        assert_eq!(spread(Vec::new()), (0.0, 0.0));
+        assert_eq!(spread(vec![Duration::from_millis(3)]), (3.0, 3.0));
+    }
 
     #[test]
     fn h264_is_sent_unless_h265_is_wanted_and_offered() {

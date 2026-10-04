@@ -14,6 +14,7 @@ periscope-core = { path = "../periscope-core" }
 periscope-rdp = { path = "../periscope-rdp" }
 periscope-vnc = { path = "../periscope-vnc" }
 socket2 = "0.6"
+libc = "0.2"
 # The agent's sound (src/audio.rs), with the same crates RDP sound uses.
 cpal = "0.17"
 opus2 = { version = "0.4", features = ["bundled"] }

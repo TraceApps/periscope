@@ -18,6 +18,18 @@ use crate::frb_generated::StreamSink;
 
 pub(crate) struct LiveSession {
     pub(crate) input: UnboundedSender<VncInput>,
+    /// An agent session's, rung with each input so it goes at once.
+    pub(crate) bell: Option<Arc<periscope_stream::peer::Bell>>,
+}
+
+impl LiveSession {
+    fn send(&self, ev: VncInput) -> Result<(), String> {
+        self.input.send(ev).map_err(|_| "session has ended".to_owned())?;
+        if let Some(b) = &self.bell {
+            b.ring();
+        }
+        Ok(())
+    }
 }
 
 /// Live sessions by texture. The agent's sessions (see `agent`) are here
@@ -109,7 +121,7 @@ fn start(
     sessions()
         .lock()
         .unwrap()
-        .insert(texture_id, Arc::new(LiveSession { input: tx }));
+        .insert(texture_id, Arc::new(LiveSession { input: tx, bell: None }));
 
     std::thread::Builder::new()
         .name(format!("periscope-vnc-{texture_id}"))
@@ -186,43 +198,27 @@ fn live(texture_id: i64) -> Result<Arc<LiveSession>, String> {
 /// Bits 0 to 2 left, middle, right; 3 to 6 the wheel; 7 back; 8 forward.
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_pointer(texture_id: i64, x: u16, y: u16, buttons: u16) -> Result<(), String> {
-    live(texture_id)?
-        .input
-        .send(VncInput::PointerMove { x, y, buttons })
-        .map_err(|_| "session has ended".to_owned())
+    live(texture_id)?.send(VncInput::PointerMove { x, y, buttons })
 }
 
 /// A key press or release, as an X11 keysym, with the key's XT scancode in
 /// QEMU's form (0 when unknown) for servers that take it.
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_key(texture_id: i64, keysym: u32, down: bool, keycode: u32) -> Result<(), String> {
-    live(texture_id)?
-        .input
-        .send(VncInput::Key {
-            keysym,
-            down,
-            keycode,
-        })
-        .map_err(|_| "session has ended".to_owned())
+    live(texture_id)?.send(VncInput::Key { keysym, down, keycode })
 }
 
 /// Offers local clipboard text to the server.
 #[flutter_rust_bridge::frb(sync)]
 pub fn send_vnc_clipboard(texture_id: i64, text: String) -> Result<(), String> {
-    live(texture_id)?
-        .input
-        .send(VncInput::Clipboard(text))
-        .map_err(|_| "session has ended".to_owned())
+    live(texture_id)?.send(VncInput::Clipboard(text))
 }
 
 /// Asks the server to make the remote desktop this size, where it allows
 /// that (a virtual desktop such as TigerVNC's; a real screen can't change).
 #[flutter_rust_bridge::frb(sync)]
 pub fn resize_vnc_desktop(texture_id: i64, width: u16, height: u16) -> Result<(), String> {
-    live(texture_id)?
-        .input
-        .send(VncInput::Resize { width, height })
-        .map_err(|_| "session has ended".to_owned())
+    live(texture_id)?.send(VncInput::Resize { width, height })
 }
 
 /// The user's decision on a VNC server's certificate (see

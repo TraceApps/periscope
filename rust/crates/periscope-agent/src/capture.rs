@@ -140,6 +140,8 @@ impl Latest {
         *self.slot.lock().unwrap() = Some(frame);
         self.delivered.fetch_add(1, Ordering::Relaxed);
         self.ready.notify_one();
+        // The loop sending it, woken now rather than when it next looks.
+        crate::serve::ring();
     }
 
     /// A frame that came as a GPU buffer, counted but not yet used.

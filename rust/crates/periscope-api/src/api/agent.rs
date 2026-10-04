@@ -21,9 +21,28 @@ use super::texture::sink_for;
 use super::vnc::{LiveSession, sessions};
 use crate::frb_generated::StreamSink;
 
+/// A session's controls, and its bell, rung with each so the session acts
+/// on it at once rather than on its loop's next turn.
+#[derive(Clone)]
+pub(crate) struct ControlLine {
+    tx: UnboundedSender<Control>,
+    bell: Arc<periscope_stream::peer::Bell>,
+}
+
+impl ControlLine {
+    pub(crate) fn send(&self, c: Control) -> Result<(), ()> {
+        self.tx.send(c).map_err(|_| ())?;
+        self.bell.ring();
+        Ok(())
+    }
+    pub(crate) fn is_closed(&self) -> bool {
+        self.tx.is_closed()
+    }
+}
+
 /// Each session's controls (which monitor to show), by texture.
-fn controls() -> &'static Mutex<HashMap<i64, UnboundedSender<Control>>> {
-    static CONTROLS: OnceLock<Mutex<HashMap<i64, UnboundedSender<Control>>>> = OnceLock::new();
+fn controls() -> &'static Mutex<HashMap<i64, ControlLine>> {
+    static CONTROLS: OnceLock<Mutex<HashMap<i64, ControlLine>>> = OnceLock::new();
     CONTROLS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -444,6 +463,7 @@ pub fn open_agent_session(
         name: device_name,
         via_server,
         files: Some(files),
+        bell: Default::default(),
     };
     if let Err(message) = start(request, texture_id, sink.clone(), me) {
         let _ = sink.add(BridgeEvent::Error { message });
@@ -464,6 +484,7 @@ fn start(
     let config = request.to_config();
     let (tx, rx) = unbounded_channel::<VncInput>();
     let (control_tx, control_rx) = unbounded_channel::<Control>();
+    let control_tx = ControlLine { tx: control_tx, bell: me.bell.clone() };
     // This computer's game controllers, to the agent's (Android's come from
     // the app, agent_gamepad), while the app says so (agent_gamepads_on).
     #[cfg(not(target_os = "android"))]
@@ -476,7 +497,7 @@ fn start(
     sessions()
         .lock()
         .unwrap()
-        .insert(texture_id, Arc::new(LiveSession { input: tx }));
+        .insert(texture_id, Arc::new(LiveSession { input: tx, bell: Some(me.bell.clone()) }));
 
     std::thread::Builder::new()
         .name(format!("periscope-agent-{texture_id}"))
