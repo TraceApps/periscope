@@ -75,16 +75,40 @@ class RemoteAccess {
   }
 
   /// After the app updates, the agent it carries may be newer than the one
-  /// running: this puts it in place (and restarts it), once, at start.
+  /// running: this puts it in place (and restarts it), once, at start. Never
+  /// over an agent joined to a Periscope Server (the server keeps it on its
+  /// build, and putting this one back would undo each update), with the
+  /// system service installed (that's the agent then), or over a copy put
+  /// in place after the one carried here was built (an older app's).
   static Future<void> refreshIfOutdated() async {
     final bundled = bundledPath;
     if (!supported || bundled == null || !await enabled()) return;
+    if (joinedToServer || File(systemUnit).existsSync()) return;
     final installed = File(installedPath);
-    if (installed.existsSync() && await _same(File(bundled), installed)) {
-      return;
+    if (installed.existsSync()) {
+      if (await _same(File(bundled), installed)) return;
+      final newer = (await File(
+        bundled,
+      ).lastModified()).isAfter(await installed.lastModified());
+      if (!newer) return;
     }
     await enable();
   }
+
+  /// The agent's own settings folder (its crate::os::config_dir).
+  static String get _configDir {
+    final xdg = Platform.environment['XDG_CONFIG_HOME'];
+    return '${xdg != null && xdg.isNotEmpty ? xdg : '$_home/.config'}'
+        '/periscope-agent';
+  }
+
+  /// Joined to a Periscope Server, which updates it.
+  static bool get joinedToServer =>
+      File('$_configDir/server.json').existsSync();
+
+  /// The Linux system service's unit (the agent's hostd.rs).
+  static const String systemUnit =
+      '/etc/systemd/system/periscope-agent-system.service';
 
   static Future<bool> _same(File a, File b) async {
     if (await a.length() != await b.length()) return false;
