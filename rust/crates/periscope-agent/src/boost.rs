@@ -29,7 +29,14 @@ impl Drop for Boost {
 /// ordinary work for as long as it lives.
 pub fn picture_thread() {
     #[cfg(windows)]
-    win::games_thread();
+    win::task(windows::core::w!("Games"));
+}
+
+/// The calling thread carries the sound: the same, as audio.
+#[cfg(windows)]
+pub fn sound_thread() {
+    #[cfg(windows)]
+    win::task(windows::core::w!("Audio"));
 }
 
 #[cfg(windows)]
@@ -40,7 +47,6 @@ mod win {
         PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
         PROCESS_POWER_THROTTLING_STATE, ProcessPowerThrottling, SetProcessInformation,
     };
-    use windows::core::w;
 
     fn throttling(control: u32) {
         let state = PROCESS_POWER_THROTTLING_STATE {
@@ -61,7 +67,10 @@ mod win {
     }
 
     pub fn begin() {
-        throttling(PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION);
+        // One at a time: Windows 10 doesn't know the timer one, and would
+        // refuse both together.
+        throttling(PROCESS_POWER_THROTTLING_EXECUTION_SPEED);
+        throttling(PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION);
         // SAFETY: paired with timeEndPeriod in end().
         unsafe { timeBeginPeriod(1) };
     }
@@ -73,11 +82,11 @@ mod win {
         throttling(0);
     }
 
-    pub fn games_thread() {
+    pub fn task(name: windows::core::PCWSTR) {
         let mut task = 0u32;
-        // SAFETY: an out value for the task index. The handle is kept for
-        // the thread's life (Windows lets it go when the thread ends).
-        if let Err(e) = unsafe { AvSetMmThreadCharacteristicsW(w!("Games"), &mut task) } {
+        // SAFETY: a task name and an out value for its index. The handle is
+        // kept for the thread's life (Windows lets it go when the thread ends).
+        if let Err(e) = unsafe { AvSetMmThreadCharacteristicsW(name, &mut task) } {
             eprintln!("thread priority: {e}");
         }
     }

@@ -140,12 +140,13 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
                 let Ok(n) = state.encoder.encode_float(&frame, &mut state.out) else {
                     continue;
                 };
-                let _ = state.tx.try_send(Packet {
-                    data: state.out[..n].to_vec(),
-                    captured,
-                    samples: state.samples,
-                });
-                crate::serve::ring();
+                if state
+                    .tx
+                    .try_send(Packet { data: state.out[..n].to_vec(), captured, samples: state.samples })
+                    .is_ok()
+                {
+                    crate::serve::ring();
+                }
                 state.samples += PACKET as u64;
             }
         })

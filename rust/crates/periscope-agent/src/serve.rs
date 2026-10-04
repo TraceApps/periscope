@@ -949,6 +949,8 @@ fn stream(
     // sending overlap rather than take turns.
     let (encoding, encoded) = spawn_encoder()?;
     let mut last_sent: Option<Instant> = None;
+    // The frame rate frames last went at, for when the next is due.
+    let mut last_rate = MAX_RATE;
     // When the watching viewer was last noted as here (joining::seen_now).
     let mut noted = Instant::now();
     loop {
@@ -1156,7 +1158,7 @@ fn stream(
         if v.connected
             && let Some(at) = last_sent
         {
-            let due = at + Duration::from_secs_f64(0.9 / f64::from(v.aim.max(1)));
+            let due = at + Duration::from_secs_f64(0.9 / f64::from(last_rate.max(1)));
             if due > now {
                 until = until.min(due);
             }
@@ -1579,6 +1581,7 @@ fn stream(
         let q = quality(v, v.aim, bitrate);
         let rate = q.rate;
         tally.rate = rate;
+        last_rate = rate;
         // How the connection is doing: whenever the picture changes for it,
         // and every couple of seconds for the round trip.
         let full = wanted(bitrate, v.aim);

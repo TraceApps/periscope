@@ -135,6 +135,7 @@ pub fn start() -> Result<Capture> {
         monitors.push(Monitor { node, x, y, width: w as u32, height: h as u32, latest: latest.clone() });
         let (alive, cursor, pointer) = (alive.clone(), cursor.clone(), pointer.clone());
         std::thread::Builder::new().name(format!("capture {}", i + 1)).spawn(move || {
+            crate::boost::picture_thread();
             duplicate(o, node, (w as u32, h as u32), latest, cursor, pointer, alive);
         })?;
     }

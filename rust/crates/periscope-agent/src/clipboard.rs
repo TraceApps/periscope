@@ -284,6 +284,7 @@ impl State {
                     return;
                 }
                 let _ = changes.send(clip);
+                crate::serve::ring();
             });
     }
 }

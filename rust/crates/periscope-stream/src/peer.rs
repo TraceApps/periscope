@@ -40,11 +40,17 @@ pub struct Peer {
 pub struct Waker {
     socket: Arc<UdpSocket>,
     from: SocketAddr,
+    /// A nudge is on its way and not yet taken: one is enough, however
+    /// many rings (they'd otherwise pile up in the socket while the loop
+    /// is busy, crowding out the other end's packets).
+    pending: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl Waker {
     pub fn wake(&self) {
-        let _ = self.socket.send(&[0]);
+        if !self.pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
+            let _ = self.socket.send(&[0]);
+        }
     }
 }
 
@@ -179,14 +185,17 @@ impl Peer {
         let socket = UdpSocket::bind(SocketAddr::new(to.ip(), 0))?;
         socket.connect(to)?;
         socket.set_nonblocking(true)?;
-        let w = Waker { from: socket.local_addr()?, socket: Arc::new(socket) };
+        let w = Waker { from: socket.local_addr()?, socket: Arc::new(socket), pending: Default::default() };
         self.waker = Some(w.clone());
         Ok(w)
     }
 
-    /// A datagram from [source] that's this end's own nudge, not the other end's.
+    /// A datagram from [source] that's this end's own nudge, not the other
+    /// end's. Taken: the next ring sends another.
     fn is_nudge(&self, source: SocketAddr) -> bool {
-        self.waker.as_ref().is_some_and(|w| w.from == source)
+        let Some(w) = self.waker.as_ref().filter(|w| w.from == source) else { return false };
+        w.pending.store(false, std::sync::atomic::Ordering::Release);
+        true
     }
 
     /// How long nothing at all has come from the other end. A live viewer
@@ -378,7 +387,7 @@ impl Peer {
         }
         #[cfg(not(any(target_os = "linux", target_os = "android")))]
         {
-            self.socket.set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
+            self.socket.set_read_timeout(Some(wait.max(Duration::from_micros(100))))?;
             self.buf.resize(2000, 0);
             match self.socket.recv_from(&mut self.buf) {
                 Ok(got) => Ok(Some(got)),

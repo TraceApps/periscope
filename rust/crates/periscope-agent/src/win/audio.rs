@@ -40,6 +40,7 @@ pub fn start() -> Result<Receiver<Packet>> {
     std::thread::Builder::new().name("sound".into()).spawn(move || {
         // SAFETY: COM for this thread, for as long as it runs.
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        crate::boost::sound_thread();
         let mut out = Out { tx, encoder, pending: Vec::new(), samples: 0, buf: vec![0; 4000] };
         let mut said = false;
         loop {
@@ -73,8 +74,9 @@ impl Out {
         while self.pending.len() >= PACKET * CHANNELS {
             let frame: Vec<f32> = self.pending.drain(..PACKET * CHANNELS).collect();
             let Ok(n) = self.encoder.encode_float(&frame, &mut self.buf) else { continue };
-            let _ = self.tx.try_send(Packet { data: self.buf[..n].to_vec(), captured, samples: self.samples });
-            crate::serve::ring();
+            if self.tx.try_send(Packet { data: self.buf[..n].to_vec(), captured, samples: self.samples }).is_ok() {
+                crate::serve::ring();
+            }
             self.samples += PACKET as u64;
         }
     }

@@ -177,7 +177,7 @@ fn work(
     let mut reading: HashMap<u32, Arc<AtomicBool>> = HashMap::new();
     let answer = |id: u32, mut v: Value| {
         v["id"] = json!(id);
-        out.send(Out::Text(v.to_string())).is_ok()
+        give(&out, Out::Text(v.to_string())).is_ok()
     };
     while let Ok(msg) = requests.recv() {
         match msg {
@@ -187,7 +187,7 @@ fn work(
                         let mut msg = Vec::with_capacity(4 + part.len());
                         msg.extend_from_slice(&id.to_be_bytes());
                         msg.extend_from_slice(part);
-                        out.send(Out::Binary(msg)).is_ok()
+                        give(&out, Out::Binary(msg)).is_ok()
                     })
                     && answer(id, json!({ "done": true }));
                 if !sent {
@@ -432,17 +432,17 @@ fn send_file(id: u32, mut file: File, out: SyncSender<Out>, stop: &AtomicBool) {
                 let mut msg = Vec::with_capacity(4 + n);
                 msg.extend_from_slice(&id.to_be_bytes());
                 msg.extend_from_slice(&buf[..n]);
-                if out.send(Out::Binary(msg)).is_err() {
+                if give(&out, Out::Binary(msg)).is_err() {
                     return;
                 }
             }
             Err(e) => {
-                let _ = out.send(Out::Text(json!({ "id": id, "error": said(&e) }).to_string()));
+                let _ = give(&out, Out::Text(json!({ "id": id, "error": said(&e) }).to_string()));
                 return;
             }
         }
     }
-    let _ = out.send(Out::Text(json!({ "id": id, "done": true }).to_string()));
+    let _ = give(&out, Out::Text(json!({ "id": id, "done": true }).to_string()));
 }
 
 /// A new folder for files sent to paste, in the agent's cache; ones from
@@ -649,4 +649,12 @@ mod tests {
         assert_eq!(told["files"][1]["dir"], true);
         let _ = std::fs::remove_dir_all(&temp);
     }
+}
+
+/// Out to the viewer, and the loop sending it woken (a request waits on
+/// each answer).
+fn give(out: &SyncSender<Out>, o: Out) -> Result<(), std::sync::mpsc::SendError<Out>> {
+    let sent = out.send(o);
+    crate::serve::ring();
+    sent
 }
