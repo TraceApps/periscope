@@ -1445,7 +1445,19 @@ function wireInput(send, backlog, files) {
       }, sent ? PASTE_SETTLE : 0));
       return;
     }
-    if (button === 2 && clip.readable === 'prompt') clip.fresh();
+    // Otherwise it pastes what the computer had: said once, with how to
+    // change it.
+    if (button === 2 && !viewOnly && !clip.toldRightClick) {
+      clip.toldRightClick = true;
+      if (clip.readable === 'prompt') {
+        clip.fresh();
+        notice('Allow clipboard access when the browser asks, so a right click pastes what you copied. Ctrl+V pastes it now.');
+      } else if (clip.readable === 'denied') {
+        notice(`This browser blocks clipboard access here, so a right click pastes what ${COMPUTER} had. Allow it in Site Settings > Clipboard, or use Ctrl+V.`);
+      } else {
+        notice(`This browser doesn't let pages read the clipboard, so a right click pastes what ${COMPUTER} had. Ctrl+V pastes what you copied.`);
+      }
+    }
     press();
   });
   // A right click waiting for the clipboard: buttons pressed and let go
