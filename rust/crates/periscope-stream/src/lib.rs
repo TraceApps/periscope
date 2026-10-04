@@ -480,6 +480,12 @@ fn session(
     let mut last_heard = Instant::now();
     let mut beats = false;
     let mut files_channel: Option<ChannelId> = None;
+    // Pointer moves on a channel of their own, unordered and never resent,
+    // once the agent says it takes one (About::moves); numbered, so it drops
+    // one overtaken by a newer.
+    let mut moves_channel: Option<ChannelId> = None;
+    let mut moves_open = false;
+    let mut move_seq = 0u64;
     // A message for the files channel it had no room for yet.
     let mut files_held: Option<(bool, Vec<u8>)> = None;
     let mut connected = false;
@@ -594,6 +600,7 @@ fn session(
             match e {
                 Event::Connected => connected = true,
                 Event::ChannelOpen(id, label) if label == "files" => files_channel = Some(id),
+                Event::ChannelOpen(id, _) if Some(id) == moves_channel => moves_open = true,
                 Event::ChannelData(d) if Some(d.id) == files_channel => {
                     match me.files.as_ref().and_then(|l| l.incoming(d.binary, &d.data)) {
                         Some(files::Pushed::Copied(list)) => on_update(StreamUpdate::FilesCopied(list)),
@@ -687,6 +694,16 @@ fn session(
                                 // Files go on a channel of their own, so they
                                 // never hold up input: opened now, once the
                                 // agent says it takes one.
+                                if about.moves && moves_channel.is_none() {
+                                    moves_channel = Some(peer.rtc.direct_api().create_data_channel(
+                                        str0m::channel::ChannelConfig {
+                                            label: "moves".to_owned(),
+                                            ordered: false,
+                                            reliability: str0m::channel::Reliability::MaxRetransmits { retransmits: 0 },
+                                            ..Default::default()
+                                        },
+                                    ));
+                                }
                                 if about.files && me.files.is_some() && files_channel.is_none() {
                                     files_channel = Some(peer.rtc.direct_api().create_data_channel(
                                         str0m::channel::ChannelConfig {
@@ -1156,9 +1173,24 @@ fn session(
                 }
                 Ok(ev) => {
                     let (Some(id), Some((w, h))) = (channel, shared.shown()) else { continue };
-                    let Some(mut ch) = peer.rtc.channel(id) else { continue };
-                    for msg in pointer.translate(ev, w, h) {
-                        let _ = ch.write(false, msg.as_bytes());
+                    let msgs = pointer.translate(ev, w, h);
+                    // A move alone goes on the moves channel; one with a
+                    // button change stays on input, in order with it.
+                    let lone_move = msgs.len() == 1 && msgs[0].starts_with("m ");
+                    for msg in msgs {
+                        let msg = if msg.starts_with("m ") {
+                            move_seq += 1;
+                            format!("{msg} {move_seq}")
+                        } else {
+                            msg
+                        };
+                        let to = match moves_channel {
+                            Some(m) if lone_move && moves_open => m,
+                            _ => id,
+                        };
+                        if let Some(mut ch) = peer.rtc.channel(to) {
+                            let _ = ch.write(false, msg.as_bytes());
+                        }
                     }
                 }
                 Err(TryRecvError::Empty) => break,

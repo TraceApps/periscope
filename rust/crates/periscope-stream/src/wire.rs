@@ -467,6 +467,10 @@ pub struct About {
     pub virtual_display: bool,
     /// Chat with whoever's at the computer ("c").
     pub chat: bool,
+    /// Pointer moves taken on a "moves" channel of their own, unordered
+    /// and never resent, each numbered ("m x y n"): a lost one is replaced
+    /// by the next instead of holding up the input behind it.
+    pub moves: bool,
     /// Game Mode ("f").
     pub game_mode: bool,
     /// What this viewer isn't allowed (it's been shared this computer with
@@ -495,6 +499,30 @@ pub fn screen_size(width: u32, height: u32) -> String {
 /// The sign-in or lock screen is up where this agent can't show it, or not.
 pub fn sign_in_screen_message(up: bool) -> String {
     format!("k {}", u8::from(up))
+}
+
+/// A pointer move's number ("m x y n"), when it has one: on the unordered
+/// moves channel one can come after a newer, which is the one that counts.
+pub fn move_number(line: &str) -> Option<u64> {
+    let mut parts = line.split_ascii_whitespace();
+    if parts.next()? != "m" {
+        return None;
+    }
+    parts.nth(2)?.parse().ok()
+}
+
+/// Whether to take [line]: a numbered move only if it's newer than [last]
+/// (which it then becomes); from the moves channel ([from_moves]) nothing
+/// but moves.
+pub fn fresh_input(line: &str, from_moves: bool, last: &mut u64) -> bool {
+    match move_number(line) {
+        Some(n) if n <= *last => false,
+        Some(n) => {
+            *last = n;
+            true
+        }
+        None => !from_moves,
+    }
 }
 
 pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
@@ -798,6 +826,24 @@ mod tests {
         let text = "one\ntwo\r\nthree";
         assert_eq!(parse_clipboard(&clipboard_message(text)).as_deref(), Some(text));
         assert_eq!(parse_clipboard(b"C...."), None);
+    }
+
+    #[test]
+    fn a_move_older_than_the_last_is_dropped() {
+        let mut last = 0;
+        assert!(fresh_input("m 0.1 0.2 5", true, &mut last));
+        assert_eq!(last, 5);
+        // Overtaken on the unordered channel: dropped.
+        assert!(!fresh_input("m 0.1 0.1 4", true, &mut last));
+        // The move before a click, on the input channel, counts too.
+        assert!(fresh_input("m 0.3 0.3 6", false, &mut last));
+        assert!(!fresh_input("m 0.2 0.2 5", true, &mut last));
+        // Only moves come on the moves channel; anything goes on input, and
+        // an unnumbered move (an older viewer) always.
+        assert!(!fresh_input("b 0 1", true, &mut last));
+        assert!(fresh_input("b 0 1", false, &mut last));
+        assert!(fresh_input("m 0.5 0.5", false, &mut last));
+        assert_eq!(parse("m 0.5 0.25 9"), Some(InputEvent::Move { x: 0.5, y: 0.25 }));
     }
 
     #[test]

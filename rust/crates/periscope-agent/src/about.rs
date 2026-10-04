@@ -17,6 +17,7 @@ use std::time::Duration;
 pub fn about() -> About {
     let mut about = system();
     about.files = true;
+    about.moves = true;
     about.gamepads = crate::gamepad::available();
     about.gamepad_driver = crate::controller_support::installed();
     about.gamepad_driver_action = crate::controller_support::action().map(str::to_owned);

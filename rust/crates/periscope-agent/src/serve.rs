@@ -302,6 +302,8 @@ impl Viewer {
             place_sent: None,
             virtual_say: None,
             sign_in_told: false,
+            moves_channel: None,
+            move_seq: 0,
             changed_at: None,
             sharpen_left: 0,
             changes: std::collections::VecDeque::new(),
@@ -413,6 +415,10 @@ pub(crate) struct Viewer {
     pub(crate) virtual_say: Option<String>,
     /// Told the sign-in or lock screen is up where this agent can't show it.
     pub(crate) sign_in_told: bool,
+    /// The unordered channel pointer moves come on, and the newest move's
+    /// number (see wire::fresh_input).
+    pub(crate) moves_channel: Option<str0m::channel::ChannelId>,
+    pub(crate) move_seq: u64,
     /// When the picture last changed, and how many more times the still
     /// picture is sent to sharpen it (see [SHARPEN_FRAMES]).
     pub(crate) changed_at: Option<Instant>,
@@ -1390,6 +1396,7 @@ fn stream(
                     v.keyframe_owed = true;
                 }
                 Event::ChannelOpen(id, label) if label == "files" => v.files_channel = Some(id),
+                Event::ChannelOpen(id, label) if label == "moves" => v.moves_channel = Some(id),
                 // Not for one shared this computer without files: its
                 // messages go unanswered, whatever its page says.
                 Event::ChannelData(d) if Some(d.id) == v.files_channel && v.rights & crate::joining::rights::FILES == 0 => {}
@@ -1419,7 +1426,20 @@ fn stream(
                 }
                 Event::ChannelData(d) => {
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
-                    for ev in text.lines().filter_map(input::parse) {
+                    // Moves come on either channel, numbered: one overtaken
+                    // by a newer is dropped (see wire::fresh_input).
+                    let from_moves = Some(d.id) == v.moves_channel;
+                    let mut last = v.move_seq;
+                    let events: Vec<InputEvent> =
+                        text.lines().filter(|l| input::fresh_input(l, from_moves, &mut last)).filter_map(input::parse).collect();
+                    v.move_seq = last;
+                    // AGENT_TRACE_INPUT=1: each event and its channel, for testing.
+                    if std::env::var_os("AGENT_TRACE_INPUT").is_some() {
+                        for ev in &events {
+                            logln!("input from {}: {ev:?}", if from_moves { "moves" } else { "input" });
+                        }
+                    }
+                    for ev in events {
                         if let InputEvent::ViewerStats(stats) = &ev {
                             // Each second: with detailed logging only.
                             if crate::diagnostics::on() {

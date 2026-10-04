@@ -1287,7 +1287,7 @@ function wireTouch(send) {
       const r = pictureRect();
       if (!r) return;
       cursor = { x: Math.min(1, Math.max(0, (p.x - r.left) / r.w)), y: Math.min(1, Math.max(0, (p.y - r.top) / r.h)) };
-      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
       drawPointer();
     },
     pointerBy(d) {
@@ -1301,17 +1301,17 @@ function wireTouch(send) {
         y: Math.min(1, Math.max(0, cursor.y + d.y * accel / r.h)),
       };
       ensureVisible();
-      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
       drawPointer();
     },
     press(b) {
-      send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
       send(`b ${b} 1`);
     },
     release(b) { send(`b ${b} 0`); },
     click(b, at) {
       if (at) this.pointerAt(at);
-      else send(`m ${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`);
+      else sendMove(`${cursor.x.toFixed(5)} ${cursor.y.toFixed(5)}`, true);
       send(`b ${b} 1`);
       send(`b ${b} 0`);
     },
@@ -1372,7 +1372,7 @@ function wireInput(send, backlog, files) {
   // the computer's pixels, sent as movement rather than a place.
   let relX = 0, relY = 0;
   const flush = () => {
-    if (move) { send(move); move = null; }
+    if (move) { sendMove(move); move = null; }
     if (relX || relY) { send(`d ${relX.toFixed(1)} ${relY.toFixed(1)}`); relX = relY = 0; }
   };
   const tick = () => {
@@ -1408,7 +1408,7 @@ function wireInput(send, backlog, files) {
     } else {
       const p = spot(e);
       if (!p) return;
-      move = `m ${p}`;
+      move = p;
     }
     if (!scheduled) { scheduled = true; requestAnimationFrame(tick); }
   });
@@ -1424,7 +1424,7 @@ function wireInput(send, backlog, files) {
     if (!p) return;
     video.setPointerCapture(e.pointerId);
     move = null;
-    send(`m ${p}`);
+    sendMove(p, true);
     // A finger or pen is the left button.
     send(`b ${e.pointerType === 'mouse' ? e.button : 0} 1`);
     e.preventDefault();
@@ -1434,7 +1434,7 @@ function wireInput(send, backlog, files) {
     if (captured()) { heldButtons(e.buttons); return; }
     const p = spot(e);
     move = null;
-    if (p) send(`m ${p}`);
+    if (p) sendMove(p, true);
     send(`b ${e.pointerType === 'mouse' ? e.button : 0} 0`);
   };
   video.addEventListener('pointerup', up);
@@ -2747,6 +2747,17 @@ async function sessionInfo(pc) {
 let conn = null;
 let leaving = false;
 const send = m => { if (conn && conn.dc.readyState === 'open') conn.dc.send(m); };
+// Pointer moves, numbered: on the moves channel when the agent takes one
+// (about.moves), unordered and never resent, so a lost one is replaced by
+// the next instead of holding up what's behind it; the agent drops one
+// that comes after a newer. The move before a click goes with the click,
+// in order ([reliable]). The app does the same.
+let moveSeq = 0;
+const sendMove = (p, reliable = false) => {
+  const line = `m ${p} ${++moveSeq}`;
+  if (!reliable && conn?.moves?.readyState === 'open') conn.moves.send(line);
+  else send(line);
+};
 const chat = wireChat();
 const files = wireFiles();
 // View Only holds the pointer and keys back.
@@ -2906,6 +2917,7 @@ async function open(ready) {
         showMonitorsBtn();
         chat.show(!!about.chat);
         if (about.files) files.attach(pc);
+        if (about.moves && !c.moves) c.moves = pc.createDataChannel('moves', { ordered: false, maxRetransmits: 0 });
       }
     }
   };

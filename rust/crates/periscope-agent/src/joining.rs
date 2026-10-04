@@ -353,6 +353,9 @@ impl Joining {
             // Files wait until it's let in.
             Event::ChannelOpen(id, label) if label == "files" => self.viewer.files_channel = Some(id),
             Event::ChannelData(d) if Some(d.id) == self.viewer.files_channel => {}
+            // Moves wait too, and are never taken for the input channel.
+            Event::ChannelOpen(id, label) if label == "moves" => self.viewer.moves_channel = Some(id),
+            Event::ChannelData(d) if Some(d.id) == self.viewer.moves_channel => {}
             Event::ChannelOpen(id, label) => {
                 self.viewer.channel = Some(id);
                 // The monitor it had, connecting again ("input?o=1"): the
