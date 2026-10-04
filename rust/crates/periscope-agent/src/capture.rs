@@ -90,6 +90,10 @@ pub struct Frame {
     /// [width] × [height]: one for a monitor, several for every monitor at
     /// once. None when the frame came through shared memory.
     pub gpu: Option<Vec<crate::gpu::Placed>>,
+    /// Windows: the picture left on the graphics card, for an encoder that
+    /// takes it as it is (see win/capture.rs); [data] is empty then.
+    #[cfg(windows)]
+    pub win_gpu: Option<crate::win::capture::WinTexture>,
 }
 
 /// A monitor's newest frame, replaced as new ones come: the encoder always
@@ -466,6 +470,8 @@ pub fn pattern(fps: u32) -> Result<Capture> {
             stride: (w * 4) as i32,
             captured: Instant::now(),
             gpu: None,
+            #[cfg(windows)]
+            win_gpu: None,
         });
         list.push(Monitor {
             node: 1,
@@ -517,6 +523,8 @@ pub fn pattern(fps: u32) -> Result<Capture> {
                     stride: (w * 4) as i32,
                     captured: Instant::now(),
                     gpu: None,
+                    #[cfg(windows)]
+                    win_gpu: None,
                 });
                 next += gap;
                 match next.checked_duration_since(Instant::now()) {

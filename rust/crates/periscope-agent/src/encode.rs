@@ -317,7 +317,7 @@ impl Encoder {
         let mut tried = Vec::new();
         for i in order {
             let (name, options) = list[i];
-            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265) } {
+            match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265, ptr::null_mut()) } {
                 Ok(ctx) => {
                     if worked.swap(i, Ordering::Relaxed) != i {
                         logln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
@@ -343,7 +343,122 @@ impl Encoder {
         bail!("no {} encoder would open ({})", codec.label(), tried.join("; "))
     }
 
-    /// The size of the pictures it makes.
+    /// NVIDIA's encoder for frames left on the graphics card ([device]'s
+    /// BGRA textures, see win/capture.rs), at their own size: it converts
+    /// the colors itself, so nothing crosses to memory and back.
+    #[cfg(windows)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn for_textures(
+        device: &windows::Win32::Graphics::Direct3D11::ID3D11Device,
+        width: u32,
+        height: u32,
+        fps: i32,
+        bitrate: i64,
+        profile: &str,
+        buffered: i64,
+        codec: VideoCodec,
+    ) -> Result<Self> {
+        let h265 = codec == VideoCodec::H265;
+        let (name, options) = if h265 { WINDOWS_HEVC_ENCODERS[0] } else { WINDOWS_ENCODERS[0] };
+        // SAFETY: FFmpeg's device and frames contexts, made for this encoder
+        // and freed with it (Drop); the device given gets a reference of its
+        // own, released with the device context.
+        unsafe {
+            let mut hw_device = av_hwdevice_ctx_alloc(AVHWDeviceType::AV_HWDEVICE_TYPE_D3D11VA);
+            if hw_device.is_null() {
+                bail!("no Direct3D 11 device context");
+            }
+            let dctx = (*hw_device).data as *mut AVHWDeviceContext;
+            let d3d = (*dctx).hwctx as *mut AVD3D11VADeviceContext;
+            (*d3d).device = windows::core::Interface::into_raw(device.clone()) as *mut _;
+            if let Err(e) = check(av_hwdevice_ctx_init(hw_device), "set up the Direct3D device") {
+                av_buffer_unref(&mut hw_device);
+                return Err(e);
+            }
+            let mut hw_frames = av_hwframe_ctx_alloc(hw_device);
+            if hw_frames.is_null() {
+                av_buffer_unref(&mut hw_device);
+                bail!("no Direct3D frames context");
+            }
+            let frames = (*hw_frames).data as *mut AVHWFramesContext;
+            (*frames).format = AVPixelFormat::AV_PIX_FMT_D3D11;
+            (*frames).sw_format = AVPixelFormat::AV_PIX_FMT_BGRA;
+            (*frames).width = width as i32;
+            (*frames).height = height as i32;
+            (*frames).initial_pool_size = 4;
+            // Render targets, as encoders take their input textures.
+            let fctx = (*frames).hwctx as *mut AVD3D11VAFramesContext;
+            (*fctx).BindFlags = 0x20; // D3D11_BIND_RENDER_TARGET
+            if let Err(e) = check(av_hwframe_ctx_init(hw_frames), "set up Direct3D frames") {
+                av_buffer_unref(&mut hw_frames);
+                av_buffer_unref(&mut hw_device);
+                return Err(e);
+            }
+            let ctx = match open_windows(name, options, (width, height), fps, bitrate, profile, buffered, h265, hw_frames) {
+                Ok(ctx) => ctx,
+                Err(e) => {
+                    av_buffer_unref(&mut hw_frames);
+                    av_buffer_unref(&mut hw_device);
+                    return Err(e);
+                }
+            };
+            Ok(Self {
+                ctx,
+                hw_device,
+                hw_frames,
+                sws: ptr::null_mut(),
+                sw_frame: ptr::null_mut(),
+                src_frame: ptr::null_mut(),
+                pkt: av_packet_alloc(),
+                width,
+                out: (width, height),
+                name,
+                codec,
+            })
+        }
+    }
+
+    /// Encodes a frame left on the graphics card ([texture], on [device]):
+    /// copied on the card into one of the encoder's own, and encoded there.
+    #[cfg(windows)]
+    pub fn encode_texture(
+        &mut self,
+        device: &windows::Win32::Graphics::Direct3D11::ID3D11Device,
+        texture: &windows::Win32::Graphics::Direct3D11::ID3D11Texture2D,
+        pts: i64,
+        keyframe: bool,
+    ) -> Result<EncodeStats> {
+        use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
+        use windows::core::Interface as _;
+        // SAFETY: a frame from the encoder's own pool, its texture borrowed
+        // (FFmpeg owns it) while the picture's copied in on the device's
+        // context, which is safe across threads (see win/capture.rs).
+        unsafe {
+            let t0 = Instant::now();
+            let mut hw = av_frame_alloc();
+            if let Err(e) = check(av_hwframe_get_buffer(self.hw_frames, hw, 0), "take a GPU frame") {
+                av_frame_free(&mut hw);
+                return Err(e);
+            }
+            let raw = (*hw).data[0] as *mut std::ffi::c_void;
+            let index = (*hw).data[1] as usize as u32;
+            let Some(target) = ID3D11Texture2D::from_raw_borrowed(&raw) else {
+                av_frame_free(&mut hw);
+                bail!("the GPU frame has no texture");
+            };
+            let context = device.GetImmediateContext()?;
+            context.CopySubresourceRegion(target, index, 0, 0, 0, texture, 0, None);
+            let convert_ms = t0.elapsed().as_secs_f64() * 1e3;
+            self.encode_hw(hw, pts, keyframe, convert_ms)
+        }
+    }
+
+    /// Whether it takes frames left on the graphics card ([for_textures]).
+    #[cfg(windows)]
+    pub fn takes_textures(&self) -> bool {
+        !self.hw_frames.is_null() && self.sws.is_null()
+    }
+
     /// A new bitrate without a new encoder, and so without a keyframe (and
     /// the stutter one brings), where the encoder can: NVENC reconfigures
     /// between frames (FFmpeg's nvenc reads these each frame). False where
@@ -361,6 +476,7 @@ impl Encoder {
         true
     }
 
+    /// The size of the pictures it makes.
     pub fn output_size(&self) -> (u32, u32) {
         self.out
     }
@@ -563,8 +679,10 @@ const WINDOWS_HEVC_ENCODERS: [(&str, &[(&str, &str)]); 3] = [
     ("hevc_mf", &[("hw_encoding", "1"), ("rate_control", "cbr"), ("scenario", "display_remoting")]),
 ];
 
-/// Opens [name] for NV12 frames from memory.
+/// Opens [name] for NV12 frames from memory, or, given [hw_frames], for
+/// Direct3D 11 textures from it.
 #[cfg(windows)]
+#[allow(clippy::too_many_arguments)]
 unsafe fn open_windows(
     name: &str,
     options: &[(&str, &str)],
@@ -574,6 +692,7 @@ unsafe fn open_windows(
     profile: &str,
     buffered: i64,
     h265: bool,
+    hw_frames: *mut AVBufferRef,
 ) -> Result<*mut AVCodecContext> {
     unsafe {
         let cname = CString::new(name)?;
@@ -587,6 +706,10 @@ unsafe fn open_windows(
         (*ctx).time_base = AVRational { num: 1, den: fps };
         (*ctx).framerate = AVRational { num: fps, den: 1 };
         (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_NV12;
+        if !hw_frames.is_null() {
+            (*ctx).pix_fmt = AVPixelFormat::AV_PIX_FMT_D3D11;
+            (*ctx).hw_frames_ctx = av_buffer_ref(hw_frames);
+        }
         (*ctx).bit_rate = bitrate;
         (*ctx).rc_max_rate = bitrate;
         (*ctx).rc_buffer_size = (bitrate / fps as i64 * buffered.max(1)) as i32;

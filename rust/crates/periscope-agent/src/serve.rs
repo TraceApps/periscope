@@ -537,6 +537,8 @@ impl Source {
                 stride: 0,
                 captured: captured?,
                 gpu: Some(placed),
+                #[cfg(windows)]
+                win_gpu: None,
             });
         }
         let (w, h) = ((right - left) as usize, (bottom - top) as usize);
@@ -544,6 +546,22 @@ impl Source {
         let mut captured = None;
         for (m, f) in monitors.iter().zip(&self.lasts) {
             let Some(f) = f else { continue };
+            let f: &Frame = f;
+            // One left on the graphics card (just switched to every monitor
+            // on a still screen): read back, to be put together here.
+            #[cfg(windows)]
+            let read;
+            #[cfg(windows)]
+            let f: &Frame = match &f.win_gpu {
+                Some(t) => {
+                    read = t.to_frame(f.width, f.height, f.captured).ok();
+                    match &read {
+                        Some(r) => r,
+                        None => continue,
+                    }
+                }
+                None => f,
+            };
             let (ox, oy) = ((m.x - left) as usize, (m.y - top) as usize);
             let cols = (f.width as usize).min(w.saturating_sub(ox));
             for y in 0..(f.height as usize).min(h.saturating_sub(oy)) {
@@ -562,6 +580,8 @@ impl Source {
             stride: (w * 4) as i32,
             captured: captured?,
             gpu: None,
+            #[cfg(windows)]
+            win_gpu: None,
         })
     }
 }
@@ -884,11 +904,14 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
         .name("encoder".into())
         .spawn(move || {
             boost::picture_thread();
-            let mut encoder: Option<(Encoder, u32, u32, Quality)> = None;
+            // The encoder, the size it's for, how it's set, and the device of
+            // the frames left on the graphics card it takes (0: from memory).
+            let mut encoder: Option<(Encoder, u32, u32, Quality, usize)> = None;
             let mut pts = 0i64;
             loop {
                 let job = jobs.take();
-                let f = &job.frame;
+                #[cfg_attr(not(windows), allow(unused_mut))]
+                let mut frame = job.frame.clone();
                 let mut keyframe = job.keyframe;
                 // A new rate or bitrate needs an encoder of its own, but a
                 // small change (the viewer settling) isn't worth a keyframe.
@@ -900,26 +923,56 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     codec: job.codec,
                     sends: 0,
                 };
-                // Only the bitrate: changed in place where the encoder can.
                 let buffered = if q.game { 1 } else { 2 };
-                if let Some((enc, w, h, was)) = encoder.as_mut()
-                    && (*w, *h) == (f.width, f.height)
+                #[cfg_attr(not(windows), allow(unused_variables))]
+                let unscaled = crate::encode::fit(frame.width, frame.height, q.max_out) == (frame.width, frame.height);
+                // Windows: a frame left on the graphics card goes to NVIDIA's
+                // encoder as it is, at the screen's own size and while the
+                // GPU path is well; otherwise it's read back, and the capture
+                // goes back to frames in memory.
+                #[cfg(windows)]
+                let mut texture = frame.win_gpu.clone();
+                #[cfg(windows)]
+                if let Some(t) = texture.clone()
+                    && (!unscaled || !crate::win::capture::gpu_path_on())
+                {
+                    crate::win::capture::GPU_FRAMES.store(false, std::sync::atomic::Ordering::Relaxed);
+                    texture = None;
+                    match t.to_frame(frame.width, frame.height, frame.captured) {
+                        Ok(read) => frame = Arc::new(read),
+                        Err(e) => {
+                            logln!("couldn't read a frame back from the graphics card: {e:#}");
+                            continue;
+                        }
+                    }
+                }
+                #[cfg(windows)]
+                let mut key = texture.as_ref().map_or(0, |t| t.device_key());
+                #[cfg(not(windows))]
+                let key = 0usize;
+                // Only the bitrate: changed in place where the encoder can.
+                if let Some((enc, w, h, was, k)) = encoder.as_mut()
+                    && (*w, *h) == (frame.width, frame.height)
+                    && *k == key
                     && q.bitrate != was.bitrate
                     && (Quality { bitrate: was.bitrate, ..q }) == *was
                     && enc.set_bitrate(q.bitrate, q.rate, buffered)
                 {
                     *was = q;
                 }
-                if encoder.as_ref().is_none_or(|(_, w, h, was)| {
-                    (*w, *h) != (f.width, f.height)
+                let mut failed = false;
+                while encoder.as_ref().is_none_or(|(_, w, h, was, k)| {
+                    (*w, *h) != (frame.width, frame.height)
+                        || *k != key
                         || q.rate.abs_diff(was.rate) * 5 > was.rate
                         || q.bitrate.abs_diff(was.bitrate) * 8 > was.bitrate.unsigned_abs()
                         || q.max_out != was.max_out
                         || q.game != was.game
                         || q.codec != was.codec
                 }) {
+                    let f = &*frame;
                     logln!(
-                        "encoding {}x{} at {} fps, {} kbit/s{}{}",
+                        "encoding {}x{} at {} fps, {} kbit/s{}{}{}",
                         f.width,
                         f.height,
                         q.rate,
@@ -929,13 +982,50 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         } else {
                             format!(", within {}x{}", q.max_out.0, q.max_out.1)
                         },
-                        if q.game { ", for games" } else { "" }
+                        if q.game { ", for games" } else { "" },
+                        if key != 0 { ", on the graphics card" } else { "" }
                     );
+                    keyframe = true;
+                    #[cfg(windows)]
+                    if let Some(t) = texture.clone() {
+                        let profile = if q.codec == VideoCodec::H265 { "main" } else { "high" };
+                        match Encoder::for_textures(&t.device, f.width, f.height, q.rate as i32, q.bitrate, profile, buffered, q.codec) {
+                            Ok(e) => {
+                                logln!("encoder: {} (frames on the graphics card)", e.name());
+                                DYNAMIC_BITRATE.store(true, std::sync::atomic::Ordering::Relaxed);
+                                encoder = Some((e, f.width, f.height, q, key));
+                            }
+                            // Gone wrong: memory frames for the rest of the
+                            // run, starting with this one.
+                            Err(e) => {
+                                logln!("no encoder for frames on the graphics card ({e:#}): frames go through memory from now");
+                                crate::win::capture::GPU_BROKEN.store(true, std::sync::atomic::Ordering::Relaxed);
+                                crate::win::capture::GPU_FRAMES.store(false, std::sync::atomic::Ordering::Relaxed);
+                                texture = None;
+                                key = 0;
+                                match t.to_frame(f.width, f.height, f.captured) {
+                                    Ok(read) => frame = Arc::new(read),
+                                    Err(_) => {
+                                        failed = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
                             logln!("encoder: {}", e.name());
                             DYNAMIC_BITRATE.store(e.name().contains("nvenc"), std::sync::atomic::Ordering::Relaxed);
-                            encoder = Some((e, f.width, f.height, q));
+                            // NVIDIA's at the screen's own size: the next
+                            // frames can stay on the graphics card.
+                            #[cfg(windows)]
+                            crate::win::capture::GPU_FRAMES.store(
+                                e.name().contains("nvenc") && unscaled && crate::win::capture::gpu_path_on(),
+                                std::sync::atomic::Ordering::Relaxed,
+                            );
+                            encoder = Some((e, f.width, f.height, q, 0));
                         }
                         Err(e) => {
                             logln!("no {} encoder for {}x{}: {e:#}", q.codec.label(), f.width, f.height);
@@ -944,17 +1034,38 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                             if q.codec == VideoCodec::H265 {
                                 HEVC_BROKEN.store(true, std::sync::atomic::Ordering::Relaxed);
                             }
-                            continue;
+                            failed = true;
+                            break;
                         }
                     }
-                    keyframe = true;
                 }
-                let (enc, _, _, _) = encoder.as_mut().unwrap();
+                if failed {
+                    continue;
+                }
+                let f = &*frame;
+                let (enc, _, _, _, _) = encoder.as_mut().unwrap();
                 let start = Instant::now();
-                let result = match &f.gpu {
-                    Some(placed) => enc.encode_placed(placed, (f.width, f.height), pts, keyframe),
-                    None => enc.encode_bgra_strided(&f.data, f.stride, pts, keyframe),
+                #[cfg(windows)]
+                let on_card = texture.as_ref().filter(|_| enc.takes_textures());
+                #[cfg(not(windows))]
+                let on_card: Option<&()> = None;
+                let result = match (&f.gpu, on_card) {
+                    #[cfg(windows)]
+                    (_, Some(t)) => enc.encode_texture(&t.device, &t.texture.0, pts, keyframe),
+                    #[cfg(not(windows))]
+                    (_, Some(_)) => unreachable!(),
+                    (Some(placed), None) => enc.encode_placed(placed, (f.width, f.height), pts, keyframe),
+                    (None, None) => enc.encode_bgra_strided(&f.data, f.stride, pts, keyframe),
                 };
+                // Gone wrong on the graphics card: memory frames from now.
+                #[cfg(windows)]
+                if on_card.is_some()
+                    && let Err(e) = &result
+                {
+                    logln!("encoding on the graphics card failed ({e:#}): frames go through memory from now");
+                    crate::win::capture::GPU_BROKEN.store(true, std::sync::atomic::Ordering::Relaxed);
+                    crate::win::capture::GPU_FRAMES.store(false, std::sync::atomic::Ordering::Relaxed);
+                }
                 pts += 1;
                 let out_frame = match result {
                     Ok(o) => Encoded {
@@ -1767,6 +1878,13 @@ fn stream(
             }
         }
         update_boost(v);
+        // Frames stay on the graphics card only while one monitor is shown:
+        // every monitor at once is put together in memory.
+        #[cfg(windows)]
+        crate::win::capture::GPU_SINGLE.store(
+            matches!(view, View::One(_)) || cap.monitors.len() == 1,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let q = quality(v, v.aim, bitrate);
         v.sent_rate = q.rate;
         let rate = q.rate;

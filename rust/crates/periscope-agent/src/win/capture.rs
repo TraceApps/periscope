@@ -19,8 +19,9 @@ use periscope_stream::wire::CursorShape;
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_UNKNOWN;
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
-    D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D,
+    D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_FLAG, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION,
+    D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
+    ID3D11Multithread, ID3D11Texture2D,
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_MODE_ROTATION, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
@@ -223,6 +224,93 @@ fn duplicate(
     pointer.visible(node, false, &cursor);
 }
 
+// ---- The picture left on the graphics card ---------------------------------
+//
+// Copied out to memory, converted to NV12 by the processor and sent back to
+// the card for encoding, every frame costs two trips across the bus and a
+// conversion: at 4K 60 fps, most of a core. NVIDIA's encoder takes the
+// screen's own BGRA textures and converts it itself, so with it the frame
+// stays on the card: copied (on the card) into a texture of the capture's
+// pool, and encoded from there (encode.rs, Encoder::for_textures). Only for
+// one monitor at its own size, upright: anything else goes the memory way.
+
+/// The encoder wants textures (it's NVIDIA's, at the screen's own size; the
+/// encoder thread says), and one monitor is shown (the streaming loop says:
+/// every monitor at once is put together in memory).
+pub static GPU_FRAMES: AtomicBool = AtomicBool::new(false);
+pub static GPU_SINGLE: AtomicBool = AtomicBool::new(true);
+/// Something went wrong on the card: memory frames for the rest of the run.
+pub static GPU_BROKEN: AtomicBool = AtomicBool::new(false);
+
+/// The GPU path is on: a `gpu-path` file in the agent's settings folder, or
+/// PERISCOPE_GPU_PATH in its environment. Off until it's been tried on
+/// real cards; and off for good once it's gone wrong.
+pub fn gpu_path_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("PERISCOPE_GPU_PATH").is_some() || crate::access::dir().join("gpu-path").exists())
+        && !GPU_BROKEN.load(Ordering::Relaxed)
+}
+
+/// A texture of the capture's pool, reused once nothing holds it.
+pub struct PoolTexture(pub ID3D11Texture2D);
+
+/// A frame left on the graphics card: its texture, and the device it's on
+/// (the duplication's, shared with the encoder).
+#[derive(Clone)]
+pub struct WinTexture {
+    pub texture: Arc<PoolTexture>,
+    pub device: ID3D11Device,
+}
+
+// SAFETY: Direct3D 11 devices and resources are free-threaded; the device's
+// immediate context is made safe across threads (SetMultithreadProtected)
+// before a texture is handed on.
+unsafe impl Send for PoolTexture {}
+unsafe impl Sync for PoolTexture {}
+unsafe impl Send for WinTexture {}
+unsafe impl Sync for WinTexture {}
+
+impl WinTexture {
+    /// Which device it's on: an encoder made for another (a duplication made
+    /// again) is replaced.
+    pub fn device_key(&self) -> usize {
+        windows::core::Interface::as_raw(&self.device) as usize
+    }
+
+    /// Read back into memory, for when the encoder can't take it on the card.
+    pub fn to_frame(&self, width: u32, height: u32, captured: Instant) -> Result<Frame> {
+        // SAFETY: a staging texture of its own, mapped while its rows are copied.
+        unsafe {
+            let context = self.device.GetImmediateContext()?;
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            self.texture.0.GetDesc(&mut desc);
+            let staging_desc = D3D11_TEXTURE2D_DESC {
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+                ..desc
+            };
+            let mut staging = None;
+            self.device.CreateTexture2D(&staging_desc, None, Some(&mut staging))?;
+            let staging = staging.context("no staging texture")?;
+            context.CopyResource(&staging, &self.texture.0);
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            context.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))?;
+            let (w, h) = (width as usize, height as usize);
+            let pitch = mapped.RowPitch as usize;
+            let src = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * (desc.Height as usize));
+            let mut data = vec![0u8; w * h * 4];
+            for y in 0..h.min(desc.Height as usize) {
+                let n = (w.min(desc.Width as usize)) * 4;
+                data[y * w * 4..y * w * 4 + n].copy_from_slice(&src[y * pitch..y * pitch + n]);
+            }
+            context.Unmap(&staging, 0);
+            Ok(Frame { data, width, height, stride: (w * 4) as i32, captured, gpu: None, win_gpu: None })
+        }
+    }
+}
+
 struct Duplication {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
@@ -237,6 +325,10 @@ struct Duplication {
     /// Whether a frame has been handed on yet (the first is always copied,
     /// even on a still screen that reports no new present).
     delivered: bool,
+    /// Textures for frames left on the card (see [GPU_FRAMES]), and whether
+    /// the device's context is safe across threads yet.
+    pool: Vec<Arc<PoolTexture>>,
+    protected: bool,
 }
 
 impl Duplication {
@@ -247,18 +339,36 @@ impl Duplication {
             let adapter: IDXGIAdapter = o.adapter.cast()?;
             let mut device = None;
             let mut context = None;
-            D3D11CreateDevice(
+            // With the GPU path on, a device the encoder can share (FFmpeg
+            // asks it for its video interface); one without, if that fails.
+            let video = if gpu_path_on() { D3D11_CREATE_DEVICE_VIDEO_SUPPORT } else { D3D11_CREATE_DEVICE_FLAG(0) };
+            let made = D3D11CreateDevice(
                 &adapter,
                 D3D_DRIVER_TYPE_UNKNOWN,
                 HMODULE::default(),
-                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT | video,
                 None,
                 D3D11_SDK_VERSION,
                 Some(&mut device),
                 None,
                 Some(&mut context),
-            )
-            .context("no Direct3D device")?;
+            );
+            if made.is_err() && video.0 != 0 {
+                D3D11CreateDevice(
+                    &adapter,
+                    D3D_DRIVER_TYPE_UNKNOWN,
+                    HMODULE::default(),
+                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    None,
+                    D3D11_SDK_VERSION,
+                    Some(&mut device),
+                    None,
+                    Some(&mut context),
+                )
+                .context("no Direct3D device")?;
+            } else {
+                made.context("no Direct3D device")?;
+            }
             let (device, context) = (device.context("no device")?, context.context("no context")?);
             let output1: IDXGIOutput1 = o.output.cast()?;
             let dup = output1.DuplicateOutput(&device).context("the screen can't be watched")?;
@@ -269,7 +379,7 @@ impl Duplication {
             let size = if rotation.0 == 2 || rotation.0 == 4 { (h, w) } else { (w, h) };
             let r = desc.ModeDesc.RefreshRate;
             let rate = if r.Denominator > 0 { (r.Numerator + r.Denominator / 2) / r.Denominator } else { 60 };
-            Ok(Self { device, context, dup, staging: None, size, rotation, rate, shape_buf: Vec::new(), delivered: false })
+            Ok(Self { device, context, dup, staging: None, size, rotation, rate, shape_buf: Vec::new(), delivered: false, pool: Vec::new(), protected: false })
         }
     }
 
@@ -321,6 +431,65 @@ impl Duplication {
         Ok(())
     }
 
+    /// The frame copied (on the card) into a free texture of the pool, for
+    /// the encoder to take as it is; None when all of them are still held
+    /// (it goes the memory way then).
+    fn on_card(&mut self, texture: &ID3D11Texture2D, captured: Instant) -> Result<Option<Frame>> {
+        const POOL: usize = 4;
+        // SAFETY: textures on this device, copied on its context, which is
+        // made safe across threads first (the encoder uses it too).
+        unsafe {
+            if !self.protected {
+                let multithread: ID3D11Multithread = self.context.cast()?;
+                let _ = multithread.SetMultithreadProtected(true);
+                self.protected = true;
+            }
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            texture.GetDesc(&mut desc);
+            let same = |t: &PoolTexture| {
+                let mut d = D3D11_TEXTURE2D_DESC::default();
+                t.0.GetDesc(&mut d);
+                (d.Width, d.Height) == (desc.Width, desc.Height)
+            };
+            self.pool.retain(|t| same(t));
+            let free = self.pool.iter().find(|t| Arc::strong_count(t) == 1).cloned();
+            let target = match free {
+                Some(t) => t,
+                None if self.pool.len() < POOL => {
+                    let pool_desc = D3D11_TEXTURE2D_DESC {
+                        Width: desc.Width,
+                        Height: desc.Height,
+                        MipLevels: 1,
+                        ArraySize: 1,
+                        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                        Usage: D3D11_USAGE_DEFAULT,
+                        BindFlags: 0,
+                        CPUAccessFlags: 0,
+                        MiscFlags: 0,
+                    };
+                    let mut made = None;
+                    self.device.CreateTexture2D(&pool_desc, None, Some(&mut made))?;
+                    let t = Arc::new(PoolTexture(made.context("no texture")?));
+                    self.pool.push(t.clone());
+                    t
+                }
+                None => return Ok(None),
+            };
+            self.context.CopyResource(&target.0, texture);
+            let (w, h) = (desc.Width, desc.Height);
+            Ok(Some(Frame {
+                data: Vec::new(),
+                width: w,
+                height: h,
+                stride: (w * 4) as i32,
+                captured,
+                gpu: None,
+                win_gpu: Some(WinTexture { texture: target, device: self.device.clone() }),
+            }))
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn frame(
         &mut self,
@@ -354,6 +523,17 @@ impl Duplication {
         }
         let Some(resource) = resource else { return Ok(()) };
         let texture: ID3D11Texture2D = resource.cast()?;
+        // Left on the card, when the encoder takes it so (see GPU_FRAMES).
+        if self.rotation.0 <= 1
+            && GPU_FRAMES.load(Ordering::Relaxed)
+            && GPU_SINGLE.load(Ordering::Relaxed)
+            && gpu_path_on()
+            && let Some(frame) = self.on_card(&texture, captured)?
+        {
+            latest.put(frame);
+            self.delivered = true;
+            return Ok(());
+        }
         // SAFETY: the frame's texture copied to one the CPU can read, which
         // is mapped while its rows are copied out.
         unsafe {
@@ -410,7 +590,7 @@ impl Duplication {
                 }
             }
             self.context.Unmap(staging, 0);
-            latest.put(Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured, gpu: None });
+            latest.put(Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured, gpu: None, win_gpu: None });
             self.delivered = true;
         }
         Ok(())
@@ -536,6 +716,6 @@ fn gdi_grab(rect: (i32, i32, i32, i32)) -> Option<Frame> {
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(mem);
         ReleaseDC(Some(HWND::default()), screen);
-        got.then(|| Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured: Instant::now(), gpu: None })
+        got.then(|| Frame { data, width: w as u32, height: h as u32, stride: (w * 4) as i32, captured: Instant::now(), gpu: None, win_gpu: None })
     }
 }
