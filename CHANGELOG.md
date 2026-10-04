@@ -27,6 +27,7 @@
 ### Fixed
 
 - **A Windows computer running the service can update more than once:** the second update failed with "can't move periscope-agent.exe aside: Access is denied", because the service's own process still ran the build the first update had set aside. That build is now moved out of the way and cleared once nothing runs it.
+- **No more stuck Windows key in the browser viewer:** a key whose release went to another window (the Meta key opening the desktop's launcher, a shortcut that took focus) stayed down on the computer, so every letter typed after it was a shortcut. The viewer now lets go of its keys when it loses focus, and lets go of any modifier the next key says isn't held. (The app already did.)
 - **A connection a router cuts short says so:** when a computer is reached but a router on the way drops the rest (a one-way route between two networks, or a router's NAT acceleration), the app and the browser viewer say that, instead of "didn't answer".
 - **The agent says why it can't show the lock or sign-in screen:** an agent installed for one person can't reach them (only the service can), and its log now says so instead of "Access is denied".
 - **A Linux computer joined to a server stays on the server's agent:** opening the app put the agent it carries back in place whenever the two differed, undoing each update from the server (so the computer kept saying it needed one). The app now leaves an agent joined to a server alone, leaves the system service alone, and only puts its own in place when it's newer.

@@ -1517,10 +1517,24 @@ function wireInput(send, backlog, files) {
       return;
     }
     e.preventDefault();
+    // A modifier that's down there but not here (its release went to
+    // another window: the desktop's launcher on Meta, a shortcut that took
+    // focus) is let go first, or every key after it would be a shortcut.
+    for (const [code, on] of [['MetaLeft', e.metaKey], ['MetaRight', e.metaKey], ['ControlLeft', e.ctrlKey], ['ControlRight', e.ctrlKey],
+      ['AltLeft', e.altKey], ['AltRight', e.altKey], ['ShiftLeft', e.shiftKey], ['ShiftRight', e.shiftKey]]) {
+      if (!on && code !== e.code && keysDown.delete(code)) send(`k ${code} 0`);
+    }
     send(`k ${e.code} ${down ? 1 : 0}`);
+    if (down) keysDown.add(e.code); else keysDown.delete(e.code);
   };
+  // The keys this page has down on the computer, let go when the page is
+  // left (its releases would go to another window), so none stays down.
+  const keysDown = new Set();
+  const letGo = () => { for (const code of keysDown) send(`k ${code} 0`); keysDown.clear(); };
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
+  window.addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
 }
 
 // The mouse captured for games (pointer lock): its movement goes to the
