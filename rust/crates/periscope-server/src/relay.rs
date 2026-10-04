@@ -51,6 +51,12 @@ struct Session {
     created: Instant,
     last: Instant,
     bytes: u64,
+    /// Packets passed each way, and checks from viewer addresses turned
+    /// away (one viewer address at a time): where a session that never
+    /// worked stopped.
+    to_agent: u64,
+    to_viewer: u64,
+    turned_away: u64,
 }
 
 #[derive(Default)]
@@ -59,22 +65,47 @@ struct Table {
     by_addr: HashMap<SocketAddr, (String, Side)>,
     /// Sessions by the agent's ufrag, for a viewer's first check.
     by_ufrag: HashMap<String, String>,
+    /// The server's own address each end sends to: what's passed on to it
+    /// goes out from there, or a firewall that let in the replies to what
+    /// it sent (Windows Firewall, a home router) drops what comes from
+    /// another of the server's addresses (one on a different network).
+    reached_at: HashMap<SocketAddr, std::net::Ipv4Addr>,
 }
 
 impl Table {
     fn remove(&mut self, token: &str) {
         if let Some(s) = self.sessions.remove(token) {
             for addr in [s.agent, s.viewer].into_iter().flatten() {
-                self.by_addr.remove(&addr);
+                self.forget(addr);
             }
             if let Some(u) = s.agent_ufrag {
                 self.by_ufrag.remove(&u);
             }
             crate::log_line!(
-                "relay: session over after {} s, {:.1} MB passed",
+                "relay: session over after {} s, {:.1} MB passed ({} packets to the computer, {} to the viewer; {}{}{})",
                 s.created.elapsed().as_secs(),
-                s.bytes as f64 / 1e6
+                s.bytes as f64 / 1e6,
+                s.to_agent,
+                s.to_viewer,
+                if s.agent.is_some() { "the computer said hello" } else { "never heard from the computer" },
+                if s.viewer.is_some() { ", the viewer checked in" } else { ", never heard from the viewer" },
+                if s.turned_away > 0 { format!(", {} checks from its other addresses unanswered", s.turned_away) } else { String::new() },
             );
+        }
+    }
+
+    fn forget(&mut self, addr: SocketAddr) {
+        self.by_addr.remove(&addr);
+        self.reached_at.remove(&addr);
+    }
+
+    /// [from], an end of a session, sent to the server's address [to]: what
+    /// goes to it goes out from there.
+    fn reached(&mut self, from: SocketAddr, to: Option<std::net::Ipv4Addr>) {
+        if let Some(to) = to
+            && self.by_addr.contains_key(&from)
+        {
+            self.reached_at.insert(from, to);
         }
     }
 
@@ -87,6 +118,7 @@ impl Table {
             if s.agent != Some(from) {
                 if let Some(old) = s.agent.replace(from) {
                     self.by_addr.remove(&old);
+                    self.reached_at.remove(&old);
                 }
                 self.by_addr.insert(from, (token.to_owned(), Side::Agent));
             }
@@ -97,13 +129,20 @@ impl Table {
             let s = self.sessions.get_mut(token)?;
             s.last = now;
             s.bytes += packet.len() as u64;
-            return match side {
+            let to = match side {
                 Side::Agent => s.viewer,
                 Side::Viewer => {
                     s.viewer_heard = now;
                     s.agent
                 }
             };
+            if to.is_some() {
+                match side {
+                    Side::Agent => s.to_viewer += 1,
+                    Side::Viewer => s.to_agent += 1,
+                }
+            }
+            return to;
         }
         // A viewer's first check, from an address not seen yet.
         let (agent_ufrag, viewer_ufrag) = stun_username(packet)?.split_once(':')?;
@@ -115,14 +154,19 @@ impl Table {
         if s.viewer.is_some() && s.viewer_heard.elapsed() < MOVED {
             // One viewer address at a time; its other addresses' checks go
             // unanswered, and the one that works is the one it uses.
+            s.turned_away += 1;
             return None;
         }
         if let Some(old) = s.viewer.replace(from) {
             self.by_addr.remove(&old);
+            self.reached_at.remove(&old);
         }
         s.viewer_heard = now;
         s.last = now;
         self.by_addr.insert(from, (token, Side::Viewer));
+        if s.agent.is_some() {
+            s.to_agent += 1;
+        }
         s.agent
     }
 }
@@ -137,6 +181,12 @@ impl Relay {
     pub async fn start(port: u16) -> Result<Arc<Self>> {
         let socket = std::net::UdpSocket::bind(("0.0.0.0", port))
             .with_context(|| format!("can't relay on UDP port {port}"))?;
+        // Which of the server's addresses each packet came to, so what's
+        // passed on goes out from the one the other end knows.
+        #[cfg(target_os = "linux")]
+        if let Err(e) = pktinfo::enable(&socket) {
+            crate::log_line!("relay: can't tell which address packets come to ({e}); replies go out from the system's choice");
+        }
         // Room for a keyframe's burst from either end, as the ends have:
         // the system's default (200 KB or so) overflows at 1080p.
         let sock = socket2::SockRef::from(&socket);
@@ -154,19 +204,21 @@ impl Relay {
         tokio::spawn(async move {
             let mut buf = vec![0u8; 2048];
             loop {
-                let Ok((n, from)) = socket.recv_from(&mut buf).await else {
+                let Ok((n, from, arrived_at)) = recv(&socket, &mut buf).await else {
                     continue;
                 };
-                let (to, from_agent) = {
+                let (to, from_agent, out_from) = {
                     let mut table = r.table.lock().unwrap();
                     let to = table.route(&buf[..n], from);
-                    (to, table.by_addr.get(&from).is_some_and(|(_, s)| *s == Side::Agent))
+                    table.reached(from, arrived_at);
+                    let out_from = to.and_then(|t| table.reached_at.get(&t).copied());
+                    (to, table.by_addr.get(&from).is_some_and(|(_, s)| *s == Side::Agent), out_from)
                 };
                 let Some(to) = to else { continue };
                 match narrow.as_mut().filter(|_| from_agent) {
-                    Some(narrow) => narrow.pass(&socket, buf[..n].to_vec(), to),
+                    Some(narrow) => narrow.pass(&socket, buf[..n].to_vec(), to, out_from),
                     None => {
-                        let _ = socket.send_to(&buf[..n], to).await;
+                        let _ = send(&socket, &buf[..n], to, out_from).await;
                     }
                 }
             }
@@ -208,6 +260,9 @@ impl Relay {
                 created: now,
                 last: now,
                 bytes: 0,
+                to_agent: 0,
+                to_viewer: 0,
+                turned_away: 0,
             },
         );
         token
@@ -224,6 +279,151 @@ impl Relay {
 
     pub fn close(&self, token: &str) {
         self.table.lock().unwrap().remove(token);
+    }
+}
+
+/// A datagram: its length, who sent it, and (where the system says) which of
+/// the server's addresses it was sent to.
+async fn recv(socket: &UdpSocket, buf: &mut [u8]) -> std::io::Result<(usize, SocketAddr, Option<std::net::Ipv4Addr>)> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd as _;
+        let fd = socket.as_raw_fd();
+        socket.async_io(tokio::io::Interest::READABLE, || pktinfo::recv(fd, buf)).await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let (n, from) = socket.recv_from(buf).await?;
+        Ok((n, from, None))
+    }
+}
+
+/// [data] to [to], from the server's address [from] when known (else the
+/// system's choice).
+async fn send(socket: &UdpSocket, data: &[u8], to: SocketAddr, from: Option<std::net::Ipv4Addr>) -> std::io::Result<usize> {
+    #[cfg(target_os = "linux")]
+    if let (Some(from), SocketAddr::V4(to)) = (from, to) {
+        use std::os::fd::AsRawFd as _;
+        let fd = socket.as_raw_fd();
+        // An address the machine no longer has (its lease changed): sent
+        // from the system's choice instead.
+        if let Ok(n) = socket.async_io(tokio::io::Interest::WRITABLE, || pktinfo::send(fd, data, to, from)).await {
+            return Ok(n);
+        }
+    }
+    let _ = from;
+    socket.send_to(data, to).await
+}
+
+/// IP_PKTINFO (Linux): the address a datagram came to, and sending one from
+/// a chosen address of the machine's, on one socket bound to all of them.
+#[cfg(target_os = "linux")]
+mod pktinfo {
+    use std::io;
+    use std::mem::{size_of, zeroed};
+    use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+    use std::os::fd::{AsRawFd as _, RawFd};
+
+    /// Room for one IP_PKTINFO control message, aligned as cmsghdr wants.
+    #[repr(C, align(8))]
+    struct Control([u8; 64]);
+
+    pub fn enable(socket: &std::net::UdpSocket) -> io::Result<()> {
+        let on: libc::c_int = 1;
+        // SAFETY: a valid socket and a c_int option value of the size given.
+        let r = unsafe {
+            libc::setsockopt(
+                socket.as_raw_fd(),
+                libc::IPPROTO_IP,
+                libc::IP_PKTINFO,
+                (&on as *const libc::c_int).cast(),
+                size_of::<libc::c_int>() as libc::socklen_t,
+            )
+        };
+        if r == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+    }
+
+    pub fn recv(fd: RawFd, buf: &mut [u8]) -> io::Result<(usize, SocketAddr, Option<Ipv4Addr>)> {
+        // SAFETY: recvmsg fills the buffers msghdr points at, all of which
+        // outlive the call and are the sizes given; the control messages are
+        // read with the CMSG macros within msg_controllen.
+        unsafe {
+            let mut name: libc::sockaddr_storage = zeroed();
+            let mut iov = libc::iovec { iov_base: buf.as_mut_ptr().cast(), iov_len: buf.len() };
+            let mut control = Control([0; 64]);
+            let mut msg: libc::msghdr = zeroed();
+            msg.msg_name = (&mut name as *mut libc::sockaddr_storage).cast();
+            msg.msg_namelen = size_of::<libc::sockaddr_storage>() as libc::socklen_t;
+            msg.msg_iov = &mut iov;
+            msg.msg_iovlen = 1;
+            msg.msg_control = control.0.as_mut_ptr().cast();
+            msg.msg_controllen = control.0.len() as _;
+            let n = libc::recvmsg(fd, &mut msg, 0);
+            if n < 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let from = match i32::from(name.ss_family) {
+                libc::AF_INET => {
+                    let sin = &*(&name as *const libc::sockaddr_storage).cast::<libc::sockaddr_in>();
+                    SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr)), u16::from_be(sin.sin_port)))
+                }
+                libc::AF_INET6 => {
+                    let sin6 = &*(&name as *const libc::sockaddr_storage).cast::<libc::sockaddr_in6>();
+                    SocketAddr::V6(std::net::SocketAddrV6::new(
+                        sin6.sin6_addr.s6_addr.into(),
+                        u16::from_be(sin6.sin6_port),
+                        sin6.sin6_flowinfo,
+                        sin6.sin6_scope_id,
+                    ))
+                }
+                _ => return Err(io::Error::other("a datagram from an unknown kind of address")),
+            };
+            let mut to = None;
+            let mut c = libc::CMSG_FIRSTHDR(&msg);
+            while !c.is_null() {
+                if (*c).cmsg_level == libc::IPPROTO_IP && (*c).cmsg_type == libc::IP_PKTINFO {
+                    let info = std::ptr::read_unaligned(libc::CMSG_DATA(c).cast::<libc::in_pktinfo>());
+                    to = Some(Ipv4Addr::from(u32::from_be(info.ipi_addr.s_addr)));
+                }
+                c = libc::CMSG_NXTHDR(&msg, c);
+            }
+            // Only a machine's own unicast address can be sent from.
+            Ok((n as usize, from, to.filter(|a| !a.is_unspecified() && !a.is_broadcast() && !a.is_multicast())))
+        }
+    }
+
+    pub fn send(fd: RawFd, data: &[u8], to: SocketAddrV4, from: Ipv4Addr) -> io::Result<usize> {
+        // SAFETY: sendmsg reads the buffers msghdr points at, all alive and
+        // the sizes given; the one control message is written with the CMSG
+        // macros inside a buffer sized by CMSG_SPACE.
+        unsafe {
+            let mut name: libc::sockaddr_in = zeroed();
+            name.sin_family = libc::AF_INET as libc::sa_family_t;
+            name.sin_port = to.port().to_be();
+            name.sin_addr = libc::in_addr { s_addr: u32::from(*to.ip()).to_be() };
+            let mut iov = libc::iovec { iov_base: data.as_ptr() as *mut _, iov_len: data.len() };
+            let mut control = Control([0; 64]);
+            let space = libc::CMSG_SPACE(size_of::<libc::in_pktinfo>() as u32) as usize;
+            let mut msg: libc::msghdr = zeroed();
+            msg.msg_name = (&mut name as *mut libc::sockaddr_in).cast();
+            msg.msg_namelen = size_of::<libc::sockaddr_in>() as libc::socklen_t;
+            msg.msg_iov = &mut iov;
+            msg.msg_iovlen = 1;
+            msg.msg_control = control.0.as_mut_ptr().cast();
+            msg.msg_controllen = space as _;
+            let c = libc::CMSG_FIRSTHDR(&msg);
+            (*c).cmsg_level = libc::IPPROTO_IP;
+            (*c).cmsg_type = libc::IP_PKTINFO;
+            (*c).cmsg_len = libc::CMSG_LEN(size_of::<libc::in_pktinfo>() as u32) as _;
+            let info = libc::in_pktinfo {
+                ipi_ifindex: 0,
+                ipi_spec_dst: libc::in_addr { s_addr: u32::from(from).to_be() },
+                ipi_addr: libc::in_addr { s_addr: 0 },
+            };
+            std::ptr::write_unaligned(libc::CMSG_DATA(c).cast::<libc::in_pktinfo>(), info);
+            let n = libc::sendmsg(fd, &msg, 0);
+            if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
+        }
     }
 }
 
@@ -327,7 +527,7 @@ impl Narrow {
         })
     }
 
-    fn pass(&mut self, socket: &Arc<UdpSocket>, packet: Vec<u8>, to: SocketAddr) {
+    fn pass(&mut self, socket: &Arc<UdpSocket>, packet: Vec<u8>, to: SocketAddr, from: Option<std::net::Ipv4Addr>) {
         let now = Instant::now();
         let start = self.free.max(now);
         if start - now > NARROW_QUEUE {
@@ -338,7 +538,7 @@ impl Narrow {
         let socket = socket.clone();
         tokio::spawn(async move {
             tokio::time::sleep_until(at).await;
-            let _ = socket.send_to(&packet, to).await;
+            let _ = send(&socket, &packet, to, from).await;
         });
     }
 }
@@ -380,6 +580,9 @@ mod tests {
                 created: now,
                 last: now,
                 bytes: 0,
+                to_agent: 0,
+                to_viewer: 0,
+                turned_away: 0,
             },
         );
         t.by_ufrag.insert("agt".into(), "tok".into());
@@ -396,6 +599,65 @@ mod tests {
         assert_eq!(t.route(&binding("agt:vwr"), stranger), None);
         t.remove("tok");
         assert_eq!(t.route(b"anything", viewer), None);
+    }
+
+    /// What's passed on goes out from the address the other end sent to,
+    /// not whichever the system would pick (on a server with several, the
+    /// one on another network, which a firewall there drops).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn replies_go_out_from_the_address_they_were_sent_to() {
+        let relay = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+        pktinfo::enable(&relay).unwrap();
+        let port = relay.local_addr().unwrap().port();
+        let end = std::net::UdpSocket::bind("127.0.0.5:0").unwrap();
+        end.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        relay.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        use std::os::fd::AsRawFd as _;
+        let mut buf = [0u8; 64];
+        for to in ["127.0.0.2", "127.0.0.3"] {
+            end.send_to(b"hello", (to, port)).unwrap();
+            let (n, from, arrived_at) = pktinfo::recv(relay.as_raw_fd(), &mut buf).unwrap();
+            assert_eq!(&buf[..n], b"hello");
+            assert_eq!(from, end.local_addr().unwrap());
+            assert_eq!(arrived_at, Some(to.parse().unwrap()));
+            let SocketAddr::V4(back) = from else { panic!() };
+            pktinfo::send(relay.as_raw_fd(), b"back", back, arrived_at.unwrap()).unwrap();
+            let (n, source) = end.recv_from(&mut buf).unwrap();
+            assert_eq!(&buf[..n], b"back");
+            assert_eq!(source, format!("{to}:{port}").parse().unwrap());
+        }
+    }
+
+    #[test]
+    fn the_address_each_end_reached_is_kept_while_it_is_in_a_session() {
+        let mut t = Table::default();
+        let agent: SocketAddr = "192.168.122.119:40000".parse().unwrap();
+        let stranger: SocketAddr = "192.0.2.1:1234".parse().unwrap();
+        let now = Instant::now();
+        t.sessions.insert(
+            "tok".into(),
+            Session {
+                agent: None,
+                viewer: None,
+                viewer_heard: now,
+                viewer_ufrag: "vwr".into(),
+                agent_ufrag: Some("agt".into()),
+                created: now,
+                last: now,
+                bytes: 0,
+                to_agent: 0,
+                to_viewer: 0,
+                turned_away: 0,
+            },
+        );
+        t.route(b"\xffPSRtok", agent);
+        t.reached(agent, Some("198.51.100.159".parse().unwrap()));
+        t.reached(stranger, Some("198.51.100.159".parse().unwrap()));
+        assert_eq!(t.reached_at.get(&agent), Some(&"198.51.100.159".parse().unwrap()));
+        assert!(!t.reached_at.contains_key(&stranger));
+        t.remove("tok");
+        assert!(t.reached_at.is_empty());
     }
 
     #[test]

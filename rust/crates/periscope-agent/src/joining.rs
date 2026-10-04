@@ -81,6 +81,12 @@ const TRIES: u32 = 5;
 /// How long a viewer may take to get in.
 const WAIT: Duration = Duration::from_secs(180);
 
+/// How long a joining viewer's connection may stay lost before it's let go.
+/// Lost isn't over: the paths this computer tried ran out, but the viewer's
+/// own checks (late through a relay, or held until someone allowed the
+/// browser onto the local network) bring it back.
+const LOST_FOR: Duration = Duration::from_secs(20);
+
 /// What someone at the computer is being asked about.
 enum Asked {
     Once(String),
@@ -152,6 +158,10 @@ pub struct Joining {
     vouched: Option<Vouched>,
     /// This connection, for its code (identity::session_of).
     session: String,
+    /// When its connection was lost, while it still is.
+    lost: Option<Instant>,
+    /// How far its connection got, and when: "Checking at 2 ms".
+    states: Vec<String>,
 }
 
 pub enum Step {
@@ -179,7 +189,25 @@ impl Joining {
             name: None,
             vouched,
             session,
+            lost: None,
+            states: Vec::new(),
         }
+    }
+
+    /// How far it got, for the log when it doesn't get in: what reached this
+    /// computer from it (and how much of that through the relay), what went
+    /// out, the connection's states, and whether the encrypted link came up.
+    pub fn trail(&self) -> String {
+        let p = &self.viewer.peer;
+        format!(
+            "{} packets from it reached this computer ({} through the relay), {} went out to it; {}; encrypted connection {}; {} s in",
+            p.received,
+            p.received_relayed,
+            p.sent,
+            if self.states.is_empty() { "no connectivity checks".to_owned() } else { self.states.join(", ") },
+            if self.viewer.connected { "up" } else { "never up" },
+            self.since.elapsed().as_secs(),
+        )
     }
 
     fn say(&mut self, hello: &Hello) {
@@ -255,12 +283,20 @@ impl Joining {
             return Step::Gone;
         }
         if self.leaving.is_none() && self.since.elapsed() > WAIT {
+            eprintln!("viewer took too long to get in ({})", self.trail());
             self.turn_away("took too long");
+        }
+        if self.lost.is_some_and(|t| t.elapsed() > LOST_FOR) {
+            // Nothing came from it at all: something between (a firewall, the
+            // router, or the viewer's browser keeping a public page off the
+            // local network) never let its checks through.
+            eprintln!("viewer left while joining: no way through was found ({})", self.trail());
+            return Step::Gone;
         }
         let events = match self.viewer.peer.run_until(Instant::now() + wait) {
             Ok(e) => e,
             Err(e) => {
-                eprintln!("viewer dropped while joining: {e:#}");
+                eprintln!("viewer dropped while joining: {e:#} ({})", self.trail());
                 return Step::Gone;
             }
         };
@@ -387,18 +423,24 @@ impl Joining {
                     }
                 }
             }
-            // How far the connection got, one line each: found a path, up, lost.
-            Event::IceConnectionStateChange(state) if state != IceConnectionState::Disconnected => {
-                eprintln!("viewer connection: {state:?}");
-            }
-            Event::IceConnectionStateChange(IceConnectionState::Disconnected) => {
-                // How much of it ever reached this computer says where it stopped: none,
-                // and something between (a firewall, the router) never let it through.
-                eprintln!(
-                    "viewer left while joining ({} packets from it reached this computer, {} went out to it)",
-                    self.viewer.peer.received, self.viewer.peer.sent
-                );
-                return Some(Step::Gone);
+            // How far the connection got, one line each: found a path, up,
+            // lost (and back).
+            Event::IceConnectionStateChange(state) => {
+                let at = self.since.elapsed().as_millis();
+                self.states.push(format!("{state:?} at {at} ms"));
+                if state == IceConnectionState::Disconnected {
+                    // Every path this computer tried has run out; the viewer's
+                    // own checks may still come, so it's given a while.
+                    eprintln!(
+                        "viewer connection: lost while joining, waiting {} s for it ({})",
+                        LOST_FOR.as_secs(),
+                        self.trail()
+                    );
+                    self.lost.get_or_insert_with(Instant::now);
+                } else {
+                    eprintln!("viewer connection: {state:?} ({at} ms in)");
+                    self.lost = None;
+                }
             }
             _ => {}
         }

@@ -254,6 +254,13 @@ impl Door {
             }
         }
         let answer = peer.rtc.sdp_api().accept_offer(offer)?.to_sdp_string();
+        // Where this computer said it can be reached, and the relay it said
+        // hello to: what the viewer's checks have to get through to.
+        eprintln!(
+            "answered with {}{}",
+            answered_addresses(&answer),
+            relay.map(|(addr, _)| format!("; relay at {addr}")).unwrap_or_default()
+        );
         let session = periscope_stream::identity::session_of(offer_sdp, &answer);
         self.viewers
             .lock()
@@ -847,6 +854,10 @@ fn take_screen(pattern: Option<u32>) -> Result<capture::Capture> {
 /// shared, and krdp can have its one remote session, soon after.
 const LET_GO_AFTER: Duration = Duration::from_secs(60);
 
+/// Viewers getting in at once, at most: past it, the one waiting longest
+/// gives way.
+const MAX_JOINING: usize = 4;
+
 fn stream(
     pattern: Option<u32>,
     viewers: Receiver<Arrival>,
@@ -861,8 +872,10 @@ fn stream(
 ) -> Result<()> {
     about.chat = true;
     about.game_mode = true;
-    // A viewer being let in, beside the one watching (see crate::joining).
-    let mut joining: Option<Joining> = None;
+    // Viewers being let in, beside the one watching (see crate::joining):
+    // more than one at a time, so another device connecting (or a browser
+    // trying again) doesn't drop one that's halfway in.
+    let mut joining: Vec<Joining> = Vec::new();
     let mut tally = Tally::default();
     // The screen, taken only while someone's watching (and a minute after).
     let mut slot: Option<capture::Capture> = None;
@@ -886,89 +899,112 @@ fn stream(
             noted = Instant::now();
         }
         if let Ok(arrival) = viewers.try_recv() {
-            eprintln!("viewer joining");
-            joining = Some(Joining::new(
+            // The same device trying again has given up on its earlier try;
+            // otherwise, past the most at once, the one waiting longest goes.
+            if let Some(i) = joining.iter().position(|j| j.viewer.fingerprint == arrival.fingerprint) {
+                let before = joining.remove(i);
+                eprintln!("viewer trying again: its earlier try gives way ({})", before.trail());
+            } else if joining.len() >= MAX_JOINING {
+                let oldest = joining.remove(0);
+                eprintln!("viewer joining gives way to a newer one ({})", oldest.trail());
+            }
+            joining.push(Joining::new(
                 arrival.peer,
                 arrival.fingerprint,
                 me.clone(),
                 arrival.vouched,
                 arrival.session,
             ));
+            match joining.len() {
+                1 => eprintln!("viewer joining"),
+                n => eprintln!("viewer joining ({n} joining now)"),
+            }
         }
-        if let Some(j) = joining.as_mut() {
-            // Only a moment when someone's watching; the stream goes on.
-            let wait = if viewer.is_some() {
+        // Each joining viewer has its turn; the first let in is taken.
+        let mut admitted: Option<Joining> = None;
+        {
+            // Only a moment when someone's watching, or more than one is
+            // joining; the stream goes on.
+            let wait = if viewer.is_some() || joining.len() > 1 {
                 Duration::ZERO
             } else {
                 Duration::from_millis(2)
             };
-            match j.step(wait, approvals.as_ref()) {
-                Step::Waiting => {}
-                Step::Gone => joining = None,
-                Step::In => {
-                    // The screen, taken now if it isn't (or was taken over
-                    // since, by krdp say), with the permission given before.
-                    if slot.as_ref().is_none_or(|c| !c.alive()) {
-                        eprintln!("taking the screen");
-                        slot = None;
-                        match take_screen(pattern) {
-                            Ok(c) => {
-                                input = c.input.clone();
-                                slot = Some(c);
-                                source = Source::default();
-                                view = View::All;
-                            }
-                            Err(e) => {
-                                eprintln!("couldn't take the screen: {e:#}");
-                                joining = None;
-                                continue;
-                            }
-                        }
+            let mut i = 0;
+            while i < joining.len() {
+                match joining[i].step(wait, approvals.as_ref()) {
+                    Step::Waiting => i += 1,
+                    Step::Gone => {
+                        joining.remove(i);
                     }
-                    // In, and watching now, in place of whoever was. Another
-                    // device is told, so it doesn't connect again and take it
-                    // back; the same one, connecting again, needn't be.
-                    let j = joining.take();
-                    if let Some(old) = viewer.as_mut() {
-                        eprintln!("the viewer before gives way");
-                        if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
-                            && let Some(id) = old.channel
-                            && let Some(mut ch) = old.peer.rtc.channel(id)
-                            && ch.write(false, input::ended_message("replaced").as_bytes()).is_ok()
-                        {
-                            let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
-                        }
+                    Step::In => {
+                        admitted = Some(joining.remove(i));
+                        break;
                     }
-                    let who = j.as_ref().map(Joining::who);
-                    *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
-                    viewer = j.map(|j| j.viewer);
-                    if let Some(v) = viewer.as_mut() {
-                        crate::joining::seen_now(&v.fingerprint);
-                        // Its conversation: the one before, if it's the same
-                        // viewer back; a new one otherwise.
-                        talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
-                        // A virtual display kept for a viewer that dropped
-                        // is theirs, not this one's: it goes.
-                        if let Some(cap) = slot.as_ref() {
-                            let mut kept = cap.virtual_display.lock().unwrap();
-                            if kept.as_ref().is_some_and(|d| d.owner != v.fingerprint)
-                                && let Some(old) = kept.take()
-                            {
-                                eprintln!("a different viewer: the virtual display goes");
-                                std::thread::spawn(move || drop(old));
-                            }
-                        }
-                        // What it asked to see, or every monitor: never what
-                        // the viewer before was looking at.
-                        if let Some(cap) = slot.as_ref() {
-                            view = match v.show.take().flatten() {
-                                Some(i) if usize::from(i) < cap.screen_count() => View::One(usize::from(i)),
-                                _ => View::All,
-                            };
-                            *cap.view.lock().unwrap() = view;
-                            v.keyframe = true;
-                        }
+                }
+            }
+        }
+        if let Some(admitted) = admitted {
+            // The screen, taken now if it isn't (or was taken over
+            // since, by krdp say), with the permission given before.
+            if slot.as_ref().is_none_or(|c| !c.alive()) {
+                eprintln!("taking the screen");
+                slot = None;
+                match take_screen(pattern) {
+                    Ok(c) => {
+                        input = c.input.clone();
+                        slot = Some(c);
+                        source = Source::default();
+                        view = View::All;
                     }
+                    Err(e) => {
+                        eprintln!("couldn't take the screen: {e:#}");
+                        continue;
+                    }
+                }
+            }
+            // In, and watching now, in place of whoever was. Another
+            // device is told, so it doesn't connect again and take it
+            // back; the same one, connecting again, needn't be.
+            let j = Some(admitted);
+            if let Some(old) = viewer.as_mut() {
+                eprintln!("the viewer before gives way");
+                if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
+                    && let Some(id) = old.channel
+                    && let Some(mut ch) = old.peer.rtc.channel(id)
+                    && ch.write(false, input::ended_message("replaced").as_bytes()).is_ok()
+                {
+                    let _ = old.peer.run_until(Instant::now() + Duration::from_millis(50));
+                }
+            }
+            let who = j.as_ref().map(Joining::who);
+            *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
+            viewer = j.map(|j| j.viewer);
+            if let Some(v) = viewer.as_mut() {
+                crate::joining::seen_now(&v.fingerprint);
+                // Its conversation: the one before, if it's the same
+                // viewer back; a new one otherwise.
+                talk.chat.lock().unwrap().begin(&v.fingerprint, who.as_deref().unwrap_or("Viewer"));
+                // A virtual display kept for a viewer that dropped
+                // is theirs, not this one's: it goes.
+                if let Some(cap) = slot.as_ref() {
+                    let mut kept = cap.virtual_display.lock().unwrap();
+                    if kept.as_ref().is_some_and(|d| d.owner != v.fingerprint)
+                        && let Some(old) = kept.take()
+                    {
+                        eprintln!("a different viewer: the virtual display goes");
+                        std::thread::spawn(move || drop(old));
+                    }
+                }
+                // What it asked to see, or every monitor: never what
+                // the viewer before was looking at.
+                if let Some(cap) = slot.as_ref() {
+                    view = match v.show.take().flatten() {
+                        Some(i) if usize::from(i) < cap.screen_count() => View::One(usize::from(i)),
+                        _ => View::All,
+                    };
+                    *cap.view.lock().unwrap() = view;
+                    v.keyframe = true;
                 }
             }
         }
@@ -979,7 +1015,7 @@ fn stream(
             // Nobody watching: keep only the newest frame. A new viewer
             // starts on every monitor.
             view = View::All;
-            let wait = Duration::from_millis(if joining.is_some() { 1 } else { 50 });
+            let wait = Duration::from_millis(if joining.is_empty() { 50 } else { 1 });
             match slot.as_ref() {
                 Some(cap) => {
                     *cap.view.lock().unwrap() = view;
@@ -1672,6 +1708,26 @@ fn offered_addresses(sdp: &str) -> String {
     out
 }
 
+/// The addresses an answer lists, each once: "192.168.1.20:50000 (host),
+/// 203.0.113.7:41000 (public)".
+fn answered_addresses(sdp: &str) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    for line in sdp.lines().map(str::trim).filter(|l| l.starts_with("a=candidate:")) {
+        let f: Vec<&str> = line.split_whitespace().collect();
+        let (Some(addr), Some(port)) = (f.get(4), f.get(5)) else { continue };
+        let kind = match f.iter().position(|x| *x == "typ").and_then(|i| f.get(i + 1)).copied() {
+            Some("srflx") => "public",
+            Some(k) => k,
+            None => "?",
+        };
+        let one = format!("{addr}:{port} ({kind})");
+        if !seen.contains(&one) {
+            seen.push(one);
+        }
+    }
+    if seen.is_empty() { "no addresses".to_owned() } else { seen.join(", ") }
+}
+
 /// How long a connected viewer may send nothing before it is taken to be gone.
 const VIEWER_SILENT_AFTER: Duration = Duration::from_secs(30);
 
@@ -1700,5 +1756,12 @@ mod offer_tests {
         let sdp = "v=0\r\na=candidate:1 1 udp 2113937151 9f1c2d.local 55000 typ host generation 0\r\na=candidate:2 1 udp 2113937151 192.0.2.20 55001 typ host\r\na=candidate:3 1 udp 1677729535 172.59.64.98 55002 typ srflx raddr 0.0.0.0 rport 0\r\n";
         assert_eq!(offered_addresses(sdp), "2 host (1 hidden by the browser as a .local name), 1 public, 0 relayed");
         assert_eq!(offered_addresses("v=0\r\n"), "0 host, 0 public, 0 relayed");
+    }
+
+    #[test]
+    fn an_answers_addresses_are_listed_once() {
+        let sdp = "v=0\r\na=candidate:1 1 udp 2130706175 192.168.1.20 50000 typ host\r\na=candidate:2 1 udp 1686109951 203.0.113.7 41000 typ srflx raddr 0.0.0.0 rport 0\r\nm=audio 9\r\na=candidate:1 1 udp 2130706175 192.168.1.20 50000 typ host\r\n";
+        assert_eq!(answered_addresses(sdp), "192.168.1.20:50000 (host), 203.0.113.7:41000 (public)");
+        assert_eq!(answered_addresses("v=0\r\n"), "no addresses");
     }
 }

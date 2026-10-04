@@ -22,10 +22,20 @@ const WAIT: Duration = Duration::from_millis(800);
 /// ("host:port"); None when none answers in time.
 pub fn public_address(socket: &UdpSocket, servers: &[String]) -> Option<SocketAddr> {
     let local = socket.local_addr().ok()?;
-    let targets: Vec<SocketAddr> = servers
+    ask(socket, &targets(servers, local))
+}
+
+/// Where [servers] ("host:port") are, in [local]'s address family.
+pub fn targets(servers: &[String], local: SocketAddr) -> Vec<SocketAddr> {
+    servers
         .iter()
         .filter_map(|s| s.to_socket_addrs().ok()?.find(|a| a.is_ipv4() == local.is_ipv4()))
-        .collect();
+        .collect()
+}
+
+/// [socket]'s address as the internet sees it, asked of the services at
+/// [targets]; None when none answers in time.
+pub fn ask(socket: &UdpSocket, targets: &[SocketAddr]) -> Option<SocketAddr> {
     if targets.is_empty() {
         return None;
     }
@@ -40,7 +50,7 @@ pub fn public_address(socket: &UdpSocket, servers: &[String]) -> Option<SocketAd
     let found = loop {
         // Again every 250 ms, in case one was lost.
         if sent.is_none_or(|t| t.elapsed() > Duration::from_millis(250)) {
-            for t in &targets {
+            for t in targets {
                 let _ = socket.send_to(&request, t);
             }
             sent = Some(Instant::now());

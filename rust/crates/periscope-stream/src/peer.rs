@@ -17,11 +17,16 @@ pub struct Peer {
     /// Datagrams sent and received, for saying where a connection stalled.
     pub sent: u64,
     pub received: u64,
+    /// Of [received], how many came through a Periscope Server's relay.
+    pub received_relayed: u64,
     /// When a datagram last arrived.
     heard: Instant,
     relay: Option<Relay>,
     /// Where the other end's packets last came from.
     from: Option<SocketAddr>,
+    /// The public address services asked: their late answers (a second
+    /// one, after the first was taken) are no packet from the other end.
+    stun_servers: Vec<SocketAddr>,
 }
 
 /// A Periscope Server relaying for this end (see [Peer::relay_through]).
@@ -102,9 +107,11 @@ impl Peer {
             buf: vec![0; 2000],
             sent: 0,
             received: 0,
+            received_relayed: 0,
             heard: Instant::now(),
             relay: None,
             from: None,
+            stun_servers: Vec::new(),
         })
     }
 
@@ -139,7 +146,8 @@ impl Peer {
     /// no different (no router between).
     pub fn learn_public_address(&mut self, servers: &[String]) -> Option<SocketAddr> {
         let base = self.socket.local_addr().ok()?;
-        let public = crate::stun::public_address(&self.socket, servers)?;
+        self.stun_servers = crate::stun::targets(servers, base);
+        let public = crate::stun::ask(&self.socket, &self.stun_servers)?;
         if public == base {
             return None;
         }
@@ -220,10 +228,9 @@ impl Peer {
                 .set_read_timeout(Some(wait.max(Duration::from_micros(100))))?;
             self.buf.resize(2000, 0);
             let input = match self.socket.recv_from(&mut self.buf) {
+                Ok((_, source)) if self.stun_servers.contains(&source) => continue,
                 Ok((n, source)) => {
-                    self.received += 1;
-                    self.heard = Instant::now();
-                    self.from = Some(source);
+                    self.note_arrival(source);
                     self.buf.truncate(n);
                     // Anything that isn't WebRTC (a stray datagram) is
                     // dropped, not the end of the connection.
@@ -247,6 +254,26 @@ impl Peer {
             };
             self.rtc.handle_input(input)?;
         }
+    }
+
+    /// A datagram from the other end came from [source].
+    fn note_arrival(&mut self, source: SocketAddr) {
+        self.received += 1;
+        if self.relay.as_ref().is_some_and(|r| r.addr == source) {
+            self.received_relayed += 1;
+        }
+        self.heard = Instant::now();
+        self.from = Some(source);
+    }
+
+    /// Where this end's own packets go out from, as offered to the other end.
+    pub fn local_addr(&self) -> Option<SocketAddr> {
+        self.socket.local_addr().ok()
+    }
+
+    /// The relay this end said hello to, if any.
+    pub fn relay_addr(&self) -> Option<SocketAddr> {
+        self.relay.as_ref().map(|r| r.addr)
     }
 
     /// Sends what str0m has to send and keeps its events, up to its next
@@ -278,11 +305,10 @@ impl Peer {
         let result = loop {
             self.buf.resize(2000, 0);
             match self.socket.recv_from(&mut self.buf) {
+                Ok((_, source)) if self.stun_servers.contains(&source) => {}
                 Ok((n, source)) => {
                     any = true;
-                    self.received += 1;
-                    self.heard = Instant::now();
-                    self.from = Some(source);
+                    self.note_arrival(source);
                     self.buf.truncate(n);
                     let destination = self.socket.local_addr()?;
                     let Ok(contents) = self.buf.as_slice().try_into() else {
