@@ -113,6 +113,14 @@ Future<void> main(List<String> args) async {
     keys.load(),
     snippets.load(),
   ]);
+  // The diagnostic logs are kept on this device (the newest sessions, a
+  // few MB at most), so a session that ended with the app can be copied.
+  Diagnostics.instance.keepIn(
+    Directory(
+      '${(await getApplicationSupportDirectory()).path}'
+      '${Platform.pathSeparator}logs',
+    ),
+  );
   applyDiagnosticLogging(settings.diagnosticLogging);
 
   final server = PeriscopeServer(settings: settings, vault: vault);
@@ -134,6 +142,13 @@ Future<void> main(List<String> args) async {
   unawaited(updates.start());
 
   final sessions = SessionManager();
+  // A diagnostic log for each session: from the first tab until a little
+  // after the last one closes.
+  sessions.addListener(
+    () => Diagnostics.instance.sessionsOpen(
+      sessions.sessions.map((s) => s.host.label).toList(),
+    ),
+  );
   final tunnels = TunnelManager();
   SessionKeepAlive(
     sessions: sessions,

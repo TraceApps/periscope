@@ -130,7 +130,7 @@ pub fn start() -> Result<Capture> {
     for (i, o) in list.into_iter().enumerate() {
         let node = i as u32;
         let (x, y, w, h) = o.rect;
-        eprintln!("monitor {}: {w}x{h} at {x},{y} ({})", i + 1, o.name);
+        logln!("monitor {}: {w}x{h} at {x},{y} ({})", i + 1, o.name);
         let latest = Arc::new(Latest::default());
         monitors.push(Monitor { node, x, y, width: w as u32, height: h as u32, latest: latest.clone() });
         let (alive, cursor, pointer) = (alive.clone(), cursor.clone(), pointer.clone());
@@ -180,7 +180,7 @@ fn duplicate(
             Ok(mut d) => {
                 said.clear();
                 if d.size != size {
-                    eprintln!("{} is {}x{} now: taking the screen again", o.name, d.size.0, d.size.1);
+                    logln!("{} is {}x{} now: taking the screen again", o.name, d.size.0, d.size.1);
                     alive.store(false, Ordering::Relaxed);
                     return;
                 }
@@ -189,14 +189,14 @@ fn duplicate(
                     // The desktop was taken for a moment (a UAC prompt,
                     // the lock screen) or the mode changed: started again.
                     if crate::diagnostics::on() {
-                        eprintln!("{}: {e}", o.name);
+                        logln!("{}: {e}", o.name);
                     }
                 }
             }
             Err(e) => {
                 let e = format!("{e:#}");
                 if e != said {
-                    eprintln!("can't watch {}: {e}", o.name);
+                    logln!("can't watch {}: {e}", o.name);
                     said = e;
                 }
                 std::thread::sleep(Duration::from_millis(250));

@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn this_computer_is_described() {
         let m = machine();
-        eprintln!("{m:#}");
+        logln!("{m:#}");
         assert!(m["cores"].as_u64().is_some_and(|n| n > 0));
         assert!(m["memory"].as_u64().is_some_and(|n| n > 0));
         assert!(m["boot"].as_i64().is_some_and(|t| t > 1_000_000_000));

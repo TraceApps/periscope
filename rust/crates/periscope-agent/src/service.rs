@@ -179,12 +179,8 @@ pub fn remove(said: &str) {
     }
 }
 
-/// The service's log from the last day, from the journal; None when it
-/// keeps none (a help session's agent isn't a service).
-pub fn logs() -> Option<String> {
-    let out = std::process::Command::new("journalctl")
-        .args(["--user", "-u", UNIT, "--no-pager", "-o", "short-iso", "--since", "-24h", "-n", "20000"])
-        .output()
-        .ok()?;
-    (out.status.success() && !out.stdout.is_empty()).then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+/// The agent's own output, beside its log: on Linux that's the journal's,
+/// which keeps itself (see crate::logs, which has every line of it).
+pub fn output() -> Option<(String, u64)> {
+    None
 }

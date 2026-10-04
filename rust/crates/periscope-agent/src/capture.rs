@@ -38,7 +38,7 @@ mod sys {
         // PERISCOPE_CAPTURE=drm reads the display's framebuffers whoever this is
         // (as root), for trying that backend out beside a desktop session.
         if std::env::var("PERISCOPE_CAPTURE").is_ok_and(|v| v.eq_ignore_ascii_case("drm")) {
-            eprintln!("capturing through DRM/KMS (PERISCOPE_CAPTURE)");
+            logln!("capturing through DRM/KMS (PERISCOPE_CAPTURE)");
             return drm::start_remote();
         }
         if !crate::hostd::system_mode() {
@@ -51,11 +51,11 @@ mod sys {
             && let Some(display) = crate::hostd::valid_display(&display)
         {
             let auth = std::env::var_os("PERISCOPE_X11_AUTH").map(std::path::PathBuf::from);
-            eprintln!("X11 {display} (set in the service's environment)");
+            logln!("X11 {display} (set in the service's environment)");
             return x11::start_remote(display, auth.as_deref());
         }
         let session = crate::hostd::active_session().ok_or_else(|| anyhow::anyhow!("no graphical session is up on this computer yet"))?;
-        eprintln!(
+        logln!(
             "the session in front: {} ({}, {}{})",
             session.id,
             session.kind,
@@ -65,12 +65,12 @@ mod sys {
         match session.x_display() {
             Some(display) => {
                 let auth = crate::hostd::find_xauthority(&session, &display);
-                eprintln!("X11 {display}, authority {}", auth.as_deref().map_or("none found".into(), |p| p.display().to_string()));
+                logln!("X11 {display}, authority {}", auth.as_deref().map_or("none found".into(), |p| p.display().to_string()));
                 x11::start_remote(&display, auth.as_deref())
             }
             // Wayland sessions and greeters: the kernel's framebuffers.
             None => {
-                eprintln!("this session ({}) isn't on X11: reading the display's framebuffers (DRM/KMS)", session.kind);
+                logln!("this session ({}) isn't on X11: reading the display's framebuffers (DRM/KMS)", session.kind);
                 drm::start_remote()
             }
         }
@@ -331,7 +331,7 @@ impl InputTally {
                 })
                 .unwrap_or_default()
         };
-        eprintln!(
+        logln!(
             "input: {} pointer moves{last}; {} relative, {} clicks, {} keys",
             self.moves, self.nudges, self.clicks, self.keys
         );

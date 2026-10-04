@@ -538,9 +538,9 @@
           <dt>Log</dt>
           <dd>
             <button class="button small" type="button" disabled={!d.online} onclick={() => (readingLog = true)}>
-              <Icon name="article" size={16} />Get Log
+              <Icon name="article" size={16} />Get Logs
             </button>
-            <span class="muted small">{d.online ? 'Its log from the last day, to read, copy or download.' : 'It can be fetched when it\'s online.'}</span>
+            <span class="muted small">{d.online ? 'Its logs, one for each session, to read, copy or download.' : 'It can be fetched when it\'s online.'}</span>
           </dd>
         </dl>
       </section>

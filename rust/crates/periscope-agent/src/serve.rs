@@ -53,6 +53,10 @@ pub enum Mode {
 }
 
 pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
+    // The log, kept for an agent that serves (a help session keeps none).
+    if matches!(mode, Mode::Service { .. }) {
+        crate::logs::start();
+    }
     // AGENT_PATTERN=120 streams a test picture at that many frames a second
     // instead of the screen.
     let pattern: Option<u32> = std::env::var("AGENT_PATTERN").ok().and_then(|f| f.parse().ok());
@@ -63,7 +67,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         Mode::Service { .. } => access::identity()?,
         Mode::Help { identity, .. } => identity.clone(),
     };
-    eprintln!("this computer is {}", identity.fingerprint());
+    logln!("this computer is {}", identity.fingerprint());
     // Installed: its app menu entry is there (an update doesn't run the
     // installer), before it says what it can do: the entry is what lets it
     // make virtual displays.
@@ -71,7 +75,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
         && crate::service::installed()
         && let Err(e) = crate::service::launcher()
     {
-        eprintln!("no app menu entry: {e:#}");
+        logln!("no app menu entry: {e:#}");
     }
     let about = about::about();
     let port = match &mode {
@@ -96,21 +100,21 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             .name("http".into())
             .spawn(move || {
                 if let Err(e) = http(port, &http_door, &http_settings) {
-                    eprintln!("web server stopped: {e:#}");
+                    logln!("web server stopped: {e:#}");
                 }
             })?;
         println!("Open http://{ip}:{port} in a browser on the same network");
     }
     // Without sound (no PipeWire session, say) the picture still goes.
     let sound = audio::start()
-        .inspect_err(|e| eprintln!("no sound: {e:#}"))
+        .inspect_err(|e| logln!("no sound: {e:#}"))
         .ok();
     let clipboard = clipboard::start()
-        .inspect_err(|e| eprintln!("no clipboard: {e:#}"))
+        .inspect_err(|e| logln!("no clipboard: {e:#}"))
         .ok();
     // Asking whoever is at the computer, to pair a device or let one in.
     let approvals = approve::Approvals::start()
-        .inspect_err(|e| eprintln!("can't ask at the computer: {e:#}"))
+        .inspect_err(|e| logln!("can't ask at the computer: {e:#}"))
         .ok();
     match mode {
         Mode::Service { .. } => {
@@ -119,7 +123,7 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             if let Some(enrollment) = server::load() {
                 server::start(enrollment, about.clone(), status.clone(), door.clone(), false);
             }
-            eprintln!("settings: {}", settings.url());
+            logln!("settings: {}", settings.url());
         }
         Mode::Help { enrollment, helper, .. } => {
             if approvals.is_none() {
@@ -142,15 +146,15 @@ pub fn run(mode: Mode, bitrate: i64) -> Result<()> {
             })?;
         }
     }
-    eprintln!(
+    logln!(
         "this is {} on {}",
         about.name.as_deref().unwrap_or("?"),
         about.gpu.as_deref().unwrap_or("no graphics card found")
     );
     if about.gamepads {
-        eprintln!("game controllers: ready");
+        logln!("game controllers: ready");
     } else {
-        eprintln!("game controllers: off, {}", gamepad::NEEDS);
+        logln!("game controllers: off, {}", gamepad::NEEDS);
     }
     let page = (port != 0).then(|| format!("{}#chat", settings.url()));
     let terminal = port == 0;
@@ -199,7 +203,7 @@ fn http(port: u16, door: &Door, settings: &settings::Settings) -> Result<()> {
                 match door.open(&sdp, None, None, &[]) {
                     Ok(answer) => tiny_http::Response::from_string(answer),
                     Err(e) => {
-                        eprintln!("viewer refused: {e:#}");
+                        logln!("viewer refused: {e:#}");
                         tiny_http::Response::from_string(format!("{e:#}")).with_status_code(400)
                     }
                 }
@@ -242,11 +246,12 @@ impl Door {
         relay: Option<(std::net::SocketAddr, &str)>,
         stun: &[String],
     ) -> Result<String> {
+        crate::logs::session_starts();
         let fingerprint = sdp_fingerprint(offer).context("the offer has no fingerprint")?;
         let offer_sdp = offer;
         // What the viewer says it can be reached at: the first thing to look at
         // when a connection never forms.
-        eprintln!("viewer offered {}", offered_addresses(offer_sdp));
+        logln!("viewer offered {}", offered_addresses(offer_sdp));
         let offer = SdpOffer::from_sdp_string(offer).context("not an SDP offer")?;
         // The viewer's reports, for fitting the picture to the network.
         let mut peer = Peer::reporting(&self.ip, Some(&self.identity), Some(Duration::from_millis(250)))?;
@@ -255,19 +260,21 @@ impl Door {
         }
         if !stun.is_empty() {
             match peer.learn_public_address(stun) {
-                Some(public) => eprintln!("public address {public}"),
-                None => eprintln!("no public address learned"),
+                Some(public) => logln!("public address {public}"),
+                None => logln!("no public address learned"),
             }
         }
         let answer = peer.rtc.sdp_api().accept_offer(offer)?.to_sdp_string();
         // Where this computer said it can be reached, and the relay it said
         // hello to: what the viewer's checks have to get through to.
-        eprintln!(
+        logln!(
             "answered with {}{}",
             answered_addresses(&answer),
             relay.map(|(addr, _)| format!("; relay at {addr}")).unwrap_or_default()
         );
         let session = periscope_stream::identity::session_of(offer_sdp, &answer);
+        // Still this session, however long gathering addresses took.
+        crate::logs::session_starts();
         self.viewers
             .lock()
             .unwrap()
@@ -778,7 +785,7 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         || q.game != was.game
                         || q.codec != was.codec
                 }) {
-                    eprintln!(
+                    logln!(
                         "encoding {}x{} at {} fps, {} kbit/s{}{}",
                         f.width,
                         f.height,
@@ -794,11 +801,11 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     let buffered = if q.game { 1 } else { 2 };
                     match Encoder::fitting_codec(f.width, f.height, q.rate as i32, q.bitrate, q.max_out, buffered, q.codec) {
                         Ok(e) => {
-                            eprintln!("encoder: {}", e.name());
+                            logln!("encoder: {}", e.name());
                             encoder = Some((e, f.width, f.height, q));
                         }
                         Err(e) => {
-                            eprintln!("no {} encoder for {}x{}: {e:#}", q.codec.label(), f.width, f.height);
+                            logln!("no {} encoder for {}x{}: {e:#}", q.codec.label(), f.width, f.height);
                             // H.265 that won't open is given up for this run:
                             // viewers go on H.264.
                             if q.codec == VideoCodec::H265 {
@@ -829,7 +836,9 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         codec: enc.codec(),
                     },
                     Err(e) => {
-                        eprintln!("encode failed: {e:#}");
+                        if let Some(skipped) = crate::logs::now_and_then("encode failed", Duration::from_secs(10)) {
+                            logln!("encode failed: {e:#}{}", crate::logs::more(skipped));
+                        }
                         continue;
                     }
                 };
@@ -954,6 +963,7 @@ fn stream(
     // When the watching viewer was last noted as here (joining::seen_now).
     let mut noted = Instant::now();
     loop {
+        crate::logs::viewers(joining.len() + usize::from(viewer.is_some()));
         if let Some(v) = viewer.as_ref()
             && noted.elapsed() > Duration::from_secs(1)
         {
@@ -965,10 +975,10 @@ fn stream(
             // otherwise, past the most at once, the one waiting longest goes.
             if let Some(i) = joining.iter().position(|j| j.viewer.fingerprint == arrival.fingerprint) {
                 let before = joining.remove(i);
-                eprintln!("viewer trying again: its earlier try gives way ({})", before.trail());
+                logln!("viewer trying again: its earlier try gives way ({})", before.trail());
             } else if joining.len() >= MAX_JOINING {
                 let oldest = joining.remove(0);
-                eprintln!("viewer joining gives way to a newer one ({})", oldest.trail());
+                logln!("viewer joining gives way to a newer one ({})", oldest.trail());
             }
             joining.push(Joining::new(
                 arrival.peer,
@@ -978,8 +988,8 @@ fn stream(
                 arrival.session,
             ));
             match joining.len() {
-                1 => eprintln!("viewer joining"),
-                n => eprintln!("viewer joining ({n} joining now)"),
+                1 => logln!("viewer joining"),
+                n => logln!("viewer joining ({n} joining now)"),
             }
         }
         // Each joining viewer has its turn; the first let in is taken.
@@ -1000,6 +1010,7 @@ fn stream(
                         joining.remove(i);
                     }
                     Step::In => {
+                        crate::logs::viewer_named(&joining[i].who());
                         admitted = Some(joining.remove(i));
                         break;
                     }
@@ -1010,7 +1021,7 @@ fn stream(
             // The screen, taken now if it isn't (or was taken over
             // since, by krdp say), with the permission given before.
             if slot.as_ref().is_none_or(|c| !c.alive()) {
-                eprintln!("taking the screen");
+                logln!("taking the screen");
                 slot = None;
                 match take_screen(pattern) {
                     Ok(c) => {
@@ -1020,7 +1031,7 @@ fn stream(
                         view = View::All;
                     }
                     Err(e) => {
-                        eprintln!("couldn't take the screen: {e:#}");
+                        logln!("couldn't take the screen: {e:#}");
                         continue;
                     }
                 }
@@ -1030,7 +1041,7 @@ fn stream(
             // back; the same one, connecting again, needn't be.
             let j = Some(admitted);
             if let Some(old) = viewer.as_mut() {
-                eprintln!("the viewer before gives way");
+                logln!("the viewer before gives way");
                 if j.as_ref().is_some_and(|j| j.viewer.fingerprint != old.fingerprint)
                     && let Some(id) = old.channel
                     && let Some(mut ch) = old.peer.rtc.channel(id)
@@ -1043,7 +1054,7 @@ fn stream(
             *status.lock().unwrap() = settings::Status { viewer: who.clone(), screen: true };
             viewer = j.map(|j| j.viewer);
             if let Some(v) = viewer.as_mut() {
-                *BELL.lock().unwrap() = v.peer.waker().map_err(|e| eprintln!("no waker for the viewer: {e:#}")).ok();
+                *BELL.lock().unwrap() = v.peer.waker().map_err(|e| logln!("no waker for the viewer: {e:#}")).ok();
                 crate::joining::seen_now(&v.fingerprint);
                 // Its conversation: the one before, if it's the same
                 // viewer back; a new one otherwise.
@@ -1055,7 +1066,7 @@ fn stream(
                     if kept.as_ref().is_some_and(|d| d.owner != v.fingerprint)
                         && let Some(old) = kept.take()
                     {
-                        eprintln!("a different viewer: the virtual display goes");
+                        logln!("a different viewer: the virtual display goes");
                         std::thread::spawn(move || drop(old));
                     }
                 }
@@ -1096,7 +1107,7 @@ fn stream(
                         .and_then(|s| s.parse().ok())
                         .map_or(LET_GO_AFTER, Duration::from_secs);
                     if idle_since.get_or_insert_with(Instant::now).elapsed() > after {
-                        eprintln!("letting the screen go: nobody's watching");
+                        logln!("letting the screen go: nobody's watching");
                         status.lock().unwrap().screen = false;
                         talk.chat.lock().unwrap().end();
                         input = None;
@@ -1122,7 +1133,7 @@ fn stream(
         // second at most, and the old capture kept if it can't be.
         if slot.as_ref().is_some_and(|c| !c.alive()) && retaken.is_none_or(|t| t.elapsed() > Duration::from_secs(1)) {
             retaken = Some(Instant::now());
-            eprintln!("taking the screen again");
+            logln!("taking the screen again");
             match take_screen(pattern) {
                 Ok(c) => {
                     // A virtual display made for this viewer stays.
@@ -1142,7 +1153,7 @@ fn stream(
                     v.monitors_sent = false;
                     v.keyframe = true;
                 }
-                Err(e) => eprintln!("couldn't take the screen again: {e:#}"),
+                Err(e) => logln!("couldn't take the screen again: {e:#}"),
             }
         }
         let Some(cap) = slot.as_ref() else {
@@ -1167,7 +1178,7 @@ fn stream(
             Ok(e) if v.leftover.is_empty() => e,
             Ok(e) => std::mem::take(&mut v.leftover).into_iter().chain(e).collect(),
             Err(e) => {
-                eprintln!("viewer dropped: {e:#}");
+                logln!("viewer dropped: {e:#}");
                 viewer = None;
                 continue;
             }
@@ -1177,7 +1188,7 @@ fn stream(
         // the computer must not stay "in use" (and held back from an update)
         // by one that isn't there.
         if v.connected && viewer_silent(v.peer.silent_for()) {
-            eprintln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
+            logln!("viewer silent for {} s: letting it go", v.peer.silent_for().as_secs());
             *status.lock().unwrap() = settings::Status { viewer: None, screen: true };
             viewer = None;
             continue;
@@ -1185,7 +1196,7 @@ fn stream(
         // Told by the server to end this session (an admin or the owner, from
         // the Sessions page): the viewer is let go like one who left.
         if crate::server::DISCONNECT.swap(false, std::sync::atomic::Ordering::SeqCst) {
-            eprintln!("the server ended this session");
+            logln!("the server ended this session");
             // Told, so it doesn't connect again by itself and undo it.
             if let Some(old) = viewer.as_mut()
                 && let Some(id) = old.channel
@@ -1199,16 +1210,26 @@ fn stream(
             continue;
         }
         for e in events {
+            // Not the reports that come several times a second (the
+            // network's numbers are in the per-second line already).
             if crate::diagnostics::on()
-                && !matches!(e, Event::ChannelData(_) | Event::MediaEgressStats(_))
+                && !matches!(
+                    e,
+                    Event::ChannelData(_)
+                        | Event::MediaEgressStats(_)
+                        | Event::MediaIngressStats(_)
+                        | Event::PeerStats(_)
+                        | Event::ChannelBufferedAmountLow(_)
+                        | Event::EgressBitrateEstimate(_)
+                )
             {
-                eprintln!("viewer event {e:?}");
+                logln!("viewer event {e:?}");
             }
             match e {
                 Event::MediaAdded(m) if m.kind == MediaKind::Video => v.mid = Some(m.mid),
                 Event::MediaAdded(m) if m.kind == MediaKind::Audio => v.sound = Some(m.mid),
                 Event::Connected => {
-                    eprintln!("viewer connected");
+                    logln!("viewer connected");
                     v.connected = true;
                     v.keyframe = true;
                 }
@@ -1224,7 +1245,7 @@ fn stream(
                     };
                     if v.adapt.report(report, Instant::now(), wanted(bitrate, v.aim)) {
                         let after = v.adapt.bitrate(wanted(bitrate, v.aim));
-                        eprintln!(
+                        logln!(
                             "network: {} kbit/s, was {} (loss {:.0}%, round trip {} ms)",
                             after / 1000,
                             before / 1000,
@@ -1269,10 +1290,13 @@ fn stream(
                     let Ok(text) = std::str::from_utf8(&d.data) else { continue };
                     for ev in text.lines().filter_map(input::parse) {
                         if let InputEvent::ViewerStats(stats) = &ev {
-                            eprintln!("viewer says: {stats}");
+                            // Each second: with detailed logging only.
+                            if crate::diagnostics::on() {
+                                logln!("viewer says: {stats}");
+                            }
                         } else if let InputEvent::MaxRate(rate) = ev {
                             if rate != v.max_rate {
-                                eprintln!("viewer takes up to {rate} fps");
+                                logln!("viewer takes up to {rate} fps");
                             }
                             v.max_rate = rate;
                         } else if let InputEvent::Sound(on) = ev {
@@ -1307,13 +1331,13 @@ fn stream(
                             }
                         } else if let InputEvent::CodecPref(pref) = ev {
                             if pref != v.codec_pref {
-                                eprintln!("the viewer prefers {pref}");
+                                logln!("the viewer prefers {pref}");
                             }
                             v.codec_pref = pref;
                         } else if let InputEvent::Recording(on) = ev {
                             // Whoever is at the computer is told, either way.
                             let who = status.lock().unwrap().viewer.clone().unwrap_or_else(|| "A viewer".to_owned());
-                            eprintln!("{who} {} recording", if on { "started" } else { "stopped" });
+                            logln!("{who} {} recording", if on { "started" } else { "stopped" });
                             if let Some(a) = &approvals {
                                 a.tell(
                                     if on { "Session Being Recorded".to_owned() } else { "Recording Stopped".to_owned() },
@@ -1326,14 +1350,14 @@ fn stream(
                             }
                         } else if let InputEvent::GameMode(on) = ev {
                             if on != v.game {
-                                eprintln!("game mode {}", if on { "on" } else { "off" });
+                                logln!("game mode {}", if on { "on" } else { "off" });
                             }
                             v.game = on;
                         } else if let InputEvent::Leaving = ev {
                             // Gone on purpose: its virtual display isn't kept
                             // for it to come back to.
                             if let Some(old) = cap.virtual_display.lock().unwrap().take() {
-                                eprintln!("the viewer disconnected");
+                                logln!("the viewer disconnected");
                                 std::thread::spawn(move || drop(old));
                             }
                             if view == View::One(cap.monitors.len()) {
@@ -1368,7 +1392,7 @@ fn stream(
                                 }
                             }
                         } else if let InputEvent::Paused(paused) = ev {
-                            eprintln!("viewer {}", if paused { "paused" } else { "back" });
+                            logln!("viewer {}", if paused { "paused" } else { "back" });
                             v.paused = paused;
                             // Back: a whole picture to start from.
                             v.keyframe |= !paused;
@@ -1382,7 +1406,7 @@ fn stream(
                             *cap.view.lock().unwrap() = view;
                             // A different picture: a keyframe of it, now.
                             v.keyframe = true;
-                            eprintln!(
+                            logln!(
                                 "showing {}",
                                 match view {
                                     View::All => "every monitor".to_owned(),
@@ -1395,8 +1419,10 @@ fn stream(
                             // View only: what's typed or clicked goes nowhere.
                         } else if let Some(tx) = &input {
                             tally.input += 1;
-                            if tx.send(ev).is_err() {
-                                eprintln!("input isn't reaching the desktop: its session has ended");
+                            if tx.send(ev).is_err()
+                                && let Some(skipped) = crate::logs::now_and_then("input lost", Duration::from_secs(10))
+                            {
+                                logln!("input isn't reaching the desktop: its session has ended{}", crate::logs::more(skipped));
                             }
                         }
                     }
@@ -1409,7 +1435,7 @@ fn stream(
             }
         }
         if gone {
-            eprintln!("viewer left");
+            logln!("viewer left");
             viewer = None;
             continue;
         }
@@ -1437,7 +1463,7 @@ fn stream(
             // Controllers too: a driver installed since this started counts.
             let pads = gamepad::available();
             if pads != about.gamepads {
-                eprintln!("game controllers: {}", if pads { "ready" } else { gamepad::NEEDS });
+                logln!("game controllers: {}", if pads { "ready" } else { gamepad::NEEDS });
                 about.gamepads = pads;
             }
             // Said as it is for this viewer: what it isn't allowed is left out.
@@ -1470,7 +1496,7 @@ fn stream(
                     v.virtual_say = Some(format!("v {at}"));
                 }
                 Err(e) => {
-                    eprintln!("no virtual display: {e:#}");
+                    logln!("no virtual display: {e:#}");
                     if view == View::One(at) {
                         view = View::All;
                     }
@@ -1572,7 +1598,7 @@ fn stream(
             let offered: Vec<Codec> = writer.payload_params().map(|p| p.spec().codec).collect();
             let codec = pick_codec(&v.codec_pref, &offered);
             if codec != v.codec {
-                eprintln!("sending {} to this viewer", codec.label());
+                logln!("sending {} to this viewer", codec.label());
                 v.codec = codec;
                 v.keyframe = true;
                 v.started = false;
@@ -1684,14 +1710,16 @@ fn stream(
             };
             formats.sort_by_key(|(profile, _)| std::cmp::Reverse(*profile));
             let Some(&(_, pt)) = formats.get(usize::from(v.other_format)).or(formats.first()) else {
-                eprintln!("the browser didn't offer {}", done.codec.label());
+                logln!("the browser didn't offer {}", done.codec.label());
                 // Back to H.264 for this viewer.
                 v.codec_pref = "h264".to_owned();
                 continue;
             };
             let rtp = (done.captured - start).as_micros() as u64 * 9 / 100;
-            if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data) {
-                eprintln!("send failed: {e}");
+            if let Err(e) = writer.write(pt, done.captured, MediaTime::from_90khz(rtp), done.data)
+                && let Some(skipped) = crate::logs::now_and_then("send failed", Duration::from_secs(10))
+            {
+                logln!("send failed: {e}{}", crate::logs::more(skipped));
             }
             tally.stages.push([encoded.0, encoded.1, done.finished.elapsed()]);
             let _ = v.peer.rtc.handle_input(Input::Timeout(Instant::now()));
@@ -1775,7 +1803,7 @@ fn stream(
                     tally.largest / 1024,
                     tally.turns,
                 );
-                eprintln!(
+                logln!(
                     "agent: {:.0} of {} fps sent (captured {} fps), encode {:.1} ms, {} keyframes, {:.0} kbit/s{pointer}{timings}",
                     f64::from(tally.frames) / secs,
                     tally.rate,

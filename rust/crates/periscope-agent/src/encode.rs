@@ -320,7 +320,7 @@ impl Encoder {
             match unsafe { open_windows(name, options, (ow, oh), fps, bitrate, profile, buffered, h265) } {
                 Ok(ctx) => {
                     if worked.swap(i, Ordering::Relaxed) != i {
-                        eprintln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
+                        logln!("encoding with {name}{}", if options.contains(&("hw_encoding", "0")) { " (software)" } else { "" });
                     }
                     let (sws, sw_frame, src_frame) = unsafe { converter(width, height, ow, oh)? };
                     return Ok(Self {
@@ -684,7 +684,7 @@ pub fn hevc_available() -> bool {
     static HEVC: OnceLock<bool> = OnceLock::new();
     *HEVC.get_or_init(|| {
         let ok = Encoder::fitting_codec(640, 360, 30, 1_000_000, (640, 360), 1, VideoCodec::H265).is_ok();
-        eprintln!("H.265 encoding: {}", if ok { "available" } else { "not available" });
+        logln!("H.265 encoding: {}", if ok { "available" } else { "not available" });
         ok
     })
 }

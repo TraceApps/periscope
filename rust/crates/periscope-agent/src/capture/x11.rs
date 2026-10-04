@@ -201,7 +201,7 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
     let cursor = Arc::new(CursorSlot::default());
     let mut monitors = Vec::new();
     for (i, (x, y, w, h)) in screen.monitors.iter().enumerate() {
-        eprintln!("monitor {}: {w}x{h} at {x},{y} (X11 {display})", i + 1);
+        logln!("monitor {}: {w}x{h} at {x},{y} (X11 {display})", i + 1);
         monitors.push(Monitor { node: i as u32, x: *x, y: *y, width: *w, height: *h, latest: Arc::new(Latest::default()) });
     }
     let monitors = Arc::new(monitors);
@@ -210,7 +210,7 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
         let (monitors, cursor, alive) = (monitors.clone(), cursor.clone(), alive.clone());
         std::thread::Builder::new().name("x11 capture".into()).spawn(move || {
             if let Err(e) = grab(screen, &monitors, &cursor, &alive) {
-                eprintln!("x11 capture ended: {e:#}");
+                logln!("x11 capture ended: {e:#}");
             }
             alive.store(false, Ordering::Relaxed);
         })?;
@@ -229,7 +229,7 @@ pub fn start_remote(display: &str, auth: Option<&Path>) -> Result<Capture> {
                     break;
                 }
                 if let Err(e) = drive(&input_conn, root, &mut keys, &monitors, &view, &mut heard, ev) {
-                    eprintln!("x11 input: {e:#}");
+                    logln!("x11 input: {e:#}");
                 }
                 heard.report(&monitors);
             }

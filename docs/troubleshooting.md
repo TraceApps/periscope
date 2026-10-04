@@ -6,12 +6,17 @@ Most problems are quickest to solve from a log:
 
 1. **Settings > About > Diagnostics**, turn on **Diagnostic Logging**.
 2. Make the problem happen again.
-3. Back in Diagnostics, **Share Log** (by email, message or any app),
-   **Copy Log**, or **Save Log**.
+3. Back in Diagnostics, under **Logs**, open the session it happened in
+   and **Copy**, **Save** or **Share** it (by email, message or any app).
 
-The log records each step of every connection. It holds host addresses but
-never passwords or keys, stays on your device until you share it, and is
-cleared when Periscope closes.
+Each session gets its own log (from the first tab you open until a little
+after the last one closes), and the time between sessions gets one too.
+Each is at most 256 KB: past that, its start and its newest lines are kept,
+so a log is always small enough to paste whole into a message or an AI
+assistant. The logs record each step of every connection. They hold host
+addresses but never passwords or keys, and stay on your device (the newest
+20 sessions, a few MB at most) unless you share one. **Clear Logs** deletes
+them.
 
 ## RDP
 
@@ -42,7 +47,7 @@ on the server, or connect through SSH (Edit Host > Network).
 
 **Something's wrong and you're not at the computer.** On your server, open
 the computer's page: turn on **Diagnostics > Detailed Logging**, try again,
-then **Get Log**. The log says what reached the computer (every few
+then **Get Logs** and open the session it happened in. The log says what reached the computer (every few
 seconds: how much input, and where the pointer went) and how the picture
 and the network were doing.
 

@@ -148,7 +148,7 @@ pub fn start() -> Result<Clipboard> {
         .name("clipboard".into())
         .spawn(move || {
             if let Err(e) = run(conn, queue, state, manager, device, set_rx) {
-                eprintln!("clipboard stopped: {e:#}");
+                logln!("clipboard stopped: {e:#}");
             }
         })?;
     Ok(Clipboard {

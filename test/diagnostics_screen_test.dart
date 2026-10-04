@@ -22,13 +22,13 @@ void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('periscope-diag'));
   tearDown(() {
-    Diagnostics.instance
-      ..clear()
-      ..enabled = false;
+    Diagnostics.instance.reset();
     dir.deleteSync(recursive: true);
   });
 
-  testWidgets('Copy Log puts the report on the clipboard', (tester) async {
+  testWidgets('lists the logs, and Copy puts one on the clipboard', (
+    tester,
+  ) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -69,22 +69,49 @@ void main() {
     );
     await tester.pump();
 
-    // Nothing recorded: says so, copies nothing.
-    await tester.tap(find.text('Copy Log'));
-    await tester.pump();
-    expect(copied, isNull);
+    // Nothing recorded: says so.
     expect(find.textContaining('Nothing recorded yet'), findsOneWidget);
+    expect(find.text('Clear Logs'), findsNothing);
 
     Diagnostics.instance
       ..enabled = true
       ..add('rust', 'rdp: connecting to 192.168.1.5');
-    ScaffoldMessenger.of(
-      tester.element(find.byType(DiagnosticsScreen)),
-    ).clearSnackBars();
+    // Opened again: the log is listed.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      AppScope(
+        hosts: HostStore(directoryOverride: dir),
+        settings: SettingsStore(directoryOverride: dir),
+        vault: Vault(),
+        probe: const ReachabilityProbe(),
+        wake: const WakeService(),
+        keys: KeyStore(vault: Vault(), directoryOverride: dir),
+        tunnels: TunnelManager(),
+        sessions: SessionManager(),
+        previews: PreviewStore(directoryOverride: dir),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: buildTheme(Brightness.dark),
+          home: const DiagnosticsScreen(),
+        ),
+      ),
+    );
     await tester.pump();
-    await tester.tap(find.text('Copy Log'));
+    expect(find.text('Between Sessions'), findsOneWidget);
+    expect(find.text('Clear Logs'), findsOneWidget);
+    await tester.tap(find.text('Between Sessions'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('rdp: connecting to 192.168.1.5'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Copy'));
     await tester.pump();
     expect(copied, contains('[rust] rdp: connecting to 192.168.1.5'));
+    expect(copied, contains('=== Periscope diagnostics ==='));
     expect(find.text('Copied.'), findsOneWidget);
+    // Its writing-down timer stops before the test ends.
+    Diagnostics.instance.reset();
   });
 }

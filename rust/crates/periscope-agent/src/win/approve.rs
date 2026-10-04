@@ -119,7 +119,7 @@ fn message(title: &str, body: &str, style: MESSAGEBOX_STYLE, timeout: u32, wait:
         )
     };
     if let Err(e) = shown {
-        eprintln!("couldn't ask at the computer: {e}");
+        logln!("couldn't ask at the computer: {e}");
         return MESSAGEBOX_RESULT(0);
     }
     response

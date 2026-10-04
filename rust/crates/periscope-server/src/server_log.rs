@@ -19,12 +19,15 @@ use serde_json::{Value, json};
 
 use crate::auth::{ApiError, ApiResult, User};
 
-/// How many lines are kept.
+/// How many lines are kept, and how many bytes at most: small enough to
+/// read whole (the same as an agent's log, see the agent's logs.rs).
 const KEEP: usize = 2000;
+const KEEP_BYTES: usize = 256 << 10;
 
-fn lines() -> &'static Mutex<VecDeque<String>> {
-    static LINES: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
-    LINES.get_or_init(|| Mutex::new(VecDeque::with_capacity(KEEP)))
+/// The kept lines, and their bytes.
+fn lines() -> &'static Mutex<(VecDeque<String>, usize)> {
+    static LINES: OnceLock<Mutex<(VecDeque<String>, usize)>> = OnceLock::new();
+    LINES.get_or_init(|| Mutex::new((VecDeque::with_capacity(KEEP), 0)))
 }
 
 /// `2026-10-03T14:05:09Z`, for a Unix time.
@@ -38,11 +41,15 @@ fn timestamp(at: i64) -> String {
 pub fn push(line: impl Into<String>) {
     let line = line.into();
     eprintln!("{line}");
+    let line = format!("{} {line}", timestamp(crate::auth::now()));
     let mut kept = lines().lock().unwrap_or_else(|e| e.into_inner());
-    if kept.len() >= KEEP {
-        kept.pop_front();
+    let (lines, bytes) = &mut *kept;
+    *bytes += line.len() + 1;
+    lines.push_back(line);
+    // The oldest go past [KEEP] lines or [KEEP_BYTES].
+    while lines.len() > KEEP || (*bytes > KEEP_BYTES && lines.len() > 1) {
+        *bytes -= lines.pop_front().map_or(0, |l| l.len() + 1);
     }
-    kept.push_back(format!("{} {line}", timestamp(crate::auth::now())));
 }
 
 /// A line for the server's log, as `format!` writes it: to its output, and
@@ -59,7 +66,7 @@ macro_rules! log_line {
 pub fn recent(filter: &str) -> Vec<String> {
     let filter = filter.trim().to_lowercase();
     let kept = lines().lock().unwrap_or_else(|e| e.into_inner());
-    kept.iter().filter(|l| filter.is_empty() || l.to_lowercase().contains(&filter)).cloned().collect()
+    kept.0.iter().filter(|l| filter.is_empty() || l.to_lowercase().contains(&filter)).cloned().collect()
 }
 
 #[derive(Deserialize, Default)]
@@ -186,6 +193,18 @@ mod tests {
         let wake = recent("WAKE: ring-test-pc");
         assert_eq!(wake.len(), 1);
         assert!(wake[0].contains("wake: RING-TEST-PC: asked by a"));
+    }
+
+    #[test]
+    fn long_lines_are_kept_to_a_size() {
+        let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        for i in 0..400 {
+            push(format!("size test {i} {}", "x".repeat(2000)));
+        }
+        let all = recent("");
+        assert!(all.iter().map(|l| l.len() + 1).sum::<usize>() <= KEEP_BYTES);
+        assert!(all.last().is_some_and(|l| l.contains("size test 399 ")));
+        assert!(!all.iter().any(|l| l.contains("size test 0 ")));
     }
 
     #[test]

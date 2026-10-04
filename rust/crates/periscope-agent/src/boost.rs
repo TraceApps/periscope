@@ -87,7 +87,7 @@ mod win {
         // SAFETY: a task name and an out value for its index. The handle is
         // kept for the thread's life (Windows lets it go when the thread ends).
         if let Err(e) = unsafe { AvSetMmThreadCharacteristicsW(name, &mut task) } {
-            eprintln!("thread priority: {e}");
+            logln!("thread priority: {e}");
         }
     }
 }

@@ -45,7 +45,7 @@ pub fn start() -> Result<Receiver<Packet>> {
         .spawn(move || {
             if !crate::hostd::system_mode() {
                 if let Err(e) = run(tx, first) {
-                    eprintln!("no sound: {e:#}");
+                    logln!("no sound: {e:#}");
                 }
                 return;
             }
@@ -61,7 +61,7 @@ pub fn start() -> Result<Receiver<Packet>> {
                 if let Err(e) = run(tx.clone(), enc) {
                     let e = format!("{e:#}");
                     if e != said {
-                        eprintln!("no sound: {e}");
+                        logln!("no sound: {e}");
                         said = e;
                     }
                 }
@@ -94,7 +94,7 @@ fn run(tx: SyncSender<Packet>, encoder: opus2::Encoder) -> Result<()> {
         .map(|uid| format!("/run/user/{uid}/pipewire-0"));
     let core = match remote {
         Some(path) => {
-            eprintln!("sound: through {path}");
+            logln!("sound: through {path}");
             context.connect_rc(Some(pw::properties::properties! { *pw::keys::REMOTE_NAME => path.as_str() }))?
         }
         None => context.connect_rc(None)?,

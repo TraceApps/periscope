@@ -360,10 +360,10 @@ counts as wired).
 
 Whoever manages a computer also has **Diagnostics** on its page: turn on
 **Detailed Logging** **For an Hour** (it turns itself off after) or **Keep
-On** (until you turn it off, through the agent's restarts and updates; the
-log is kept to the last 10 MB on Windows, and within the system journal's
-limits on Linux), and **Get Log** shows its agent's log from the last day,
-from anywhere, to filter, copy or download. Both are
+On** (until you turn it off, through the agent's restarts and updates), and
+**Get Logs** lists its agent's logs, one for each session and one for the
+time between them (256 KB at most each), from anywhere, each to filter,
+copy or download. Both are
 noted in Activity, since logs name people and addresses. From its row:
 
 - **Connect** opens it in the browser.
@@ -622,8 +622,9 @@ Filter it by kind.
 ## Server Log
 
 **Settings > Diagnostics > Server Log** in the web console, and **Manage Server >
-Server Settings > Server Log** in the app (admins): the latest 2,000 lines the server
-wrote to its output, newest at the bottom, with a filter, **Wake Only**, **Copy**,
+Server Settings > Server Log** in the app (admins): the latest lines the server
+wrote to its output (2,000 at most, and 256 KB at most, so it can be read whole),
+newest at the bottom, with a filter, **Wake Only**, **Copy**,
 **Download** (Save or Share in the app) and **Refresh**. It's kept in memory only,
 so a restart starts it empty, and `docker logs` has the same lines.
 

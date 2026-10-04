@@ -1,6 +1,8 @@
 //! Periscope's host agent: this computer's screen, sound and input for the
 //! Periscope app and browser viewer, over WebRTC, on Linux and Windows.
 
+#[macro_use]
+mod logs;
 mod about;
 mod controller_support;
 mod boost;
@@ -414,7 +416,7 @@ fn bench_stream(
             };
             for e in agent.run_until(until)? {
                 if crate::diagnostics::on() {
-                    eprintln!("agent event {e:?}");
+                    logln!("agent event {e:?}");
                 }
                 match e {
                     Event::Connected => connected = true,
@@ -506,7 +508,7 @@ fn bench_stream(
     }
     let agent_result = agent_thread.join();
     if total_ms.is_empty() {
-        eprintln!("agent: {:?}; received {received}", agent_result.map(|r| r.map_err(|e| e.to_string())));
+        logln!("agent: {:?}; received {received}", agent_result.map(|r| r.map_err(|e| e.to_string())));
         anyhow::bail!("no frames arrived");
     }
     let show = |name: &str, v: &[f64]| {

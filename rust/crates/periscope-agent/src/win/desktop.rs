@@ -56,9 +56,9 @@ pub fn follow_input() -> bool {
         let moved = first.is_some();
         if let Some((old, old_name)) = first {
             let _ = CloseDesktop(old);
-            eprintln!("desktop: {old_name} -> {name}");
+            logln!("desktop: {old_name} -> {name}");
         } else {
-            eprintln!("desktop: on {name}");
+            logln!("desktop: on {name}");
         }
         moved
     }

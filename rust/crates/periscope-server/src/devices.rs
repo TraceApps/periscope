@@ -1177,10 +1177,25 @@ pub(crate) fn parse_mac(mac: &str) -> Result<[u8; 6], ()> {
     Ok(bytes)
 }
 
-/// A computer's agent's recent log (the last day's, up to 2 MB), fetched
-/// from it while it's online: by whoever manages it, and noted in Activity,
-/// since it names people and addresses.
-pub async fn logs(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Response> {
+/// Which of a computer's logs: the list (`?list=true`), one of them by
+/// its id (`?log=`), or with neither the newest (what an older app asks).
+#[derive(Deserialize, Default)]
+pub struct LogAsk {
+    list: Option<bool>,
+    log: Option<String>,
+}
+
+/// A computer's agent's logs, fetched from it while it's online, by
+/// whoever manages it: the list (a session, or a run of the agent, each),
+/// or one of them, which is noted in Activity, since it names people and
+/// addresses. An agent from before keeps one log: listed as "newest".
+pub async fn logs(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+    axum::extract::Query(ask): axum::extract::Query<LogAsk>,
+) -> ApiResult<Response> {
     let name: String = {
         let db = app.db.lock().unwrap();
         manageable(&db, &user, id)?;
@@ -1193,27 +1208,86 @@ pub async fn logs(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id
         .get(&id)
         .map(|a| a.tx.clone())
         .ok_or_else(|| ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")))?;
+    let list = ask.list == Some(true);
+    let log = ask.log.filter(|l| !l.is_empty() && l != "newest");
+    if log.as_ref().is_some_and(|l| l.len() > 64 || !l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')) {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "That isn't a log's name."));
+    }
     let asked = crate::connect::SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.waiting.lock().unwrap().insert(asked, tx);
-    let _ = agent.send(json!({ "type": "logs", "id": asked }).to_string());
+    let mut message = json!({ "type": "logs", "id": asked });
+    if list {
+        message["list"] = json!(true);
+    } else if let Some(log) = &log {
+        message["log"] = json!(log);
+    }
+    let _ = agent.send(message.to_string());
     let answer = tokio::time::timeout(std::time::Duration::from_secs(20), rx).await;
     app.waiting.lock().unwrap().remove(&asked);
-    let text = match answer {
-        Ok(Ok(Ok(text))) => text,
+    let answer: Value = match answer {
+        Ok(Ok(Ok(text))) => serde_json::from_str(&text).unwrap_or_default(),
         _ => return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't send its log."))),
     };
-    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "logs_fetched", Some((id, &name)), json!({}), &ip);
+    if let Some(error) = answer["error"].as_str() {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, error.to_owned()));
+    }
+    if list {
+        let logs = match answer["logs"].as_array() {
+            Some(logs) => logs.clone(),
+            // An agent from before answers with its one log.
+            None => {
+                let bytes = answer["text"].as_str().map_or(0, str::len).min(LOG_MOST);
+                vec![json!({ "id": "newest", "kind": "older", "started": null, "ended": null, "viewers": [], "bytes": bytes })]
+            }
+        };
+        return Ok(Json(json!({ "logs": logs })).into_response());
+    }
+    let Some(text) = answer["text"].as_str() else {
+        return Err(ApiError::new(StatusCode::GATEWAY_TIMEOUT, format!("{name} didn't send its log.")));
+    };
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "logs_fetched", Some((id, &name)), json!({ "log": log }), &ip);
     let file: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let which = log.as_deref().unwrap_or("periscope-agent");
     Ok((
         [
             (header::CONTENT_TYPE, "text/plain; charset=utf-8".to_owned()),
-            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{file}-periscope-agent.log\"")),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{file}-{which}.log\"")),
             (header::CACHE_CONTROL, "no-store".to_owned()),
         ],
-        text,
+        cap_log(text).into_owned(),
     )
         .into_response())
+}
+
+/// One log at most, as the agent keeps them: small enough to read whole.
+const LOG_MOST: usize = 256 << 10;
+
+/// [text] cut to [LOG_MOST] bytes, its start and its end kept, for an agent
+/// from before (whose one log could be 2 MB) or one that sent more.
+fn cap_log(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.len() <= LOG_MOST {
+        return text.into();
+    }
+    let boundary = |mut i: usize| {
+        while !text.is_char_boundary(i) {
+            i += 1;
+        }
+        i
+    };
+    let head_end = boundary(LOG_MOST / 4);
+    let head_end = text[..head_end].rfind('\n').map_or(head_end, |i| i + 1);
+    let tail_start = boundary(text.len() - (LOG_MOST - head_end - 160));
+    let tail_start = text[tail_start..].find('\n').map_or(tail_start, |i| tail_start + i + 1);
+    let dropped = text[head_end..tail_start].lines().count();
+    format!(
+        "{}... {dropped} line{} dropped here, to keep this log under {} KB ...\n{}",
+        &text[..head_end],
+        if dropped == 1 { "" } else { "s" },
+        LOG_MOST >> 10,
+        &text[tail_start..]
+    )
+    .into()
 }
 
 /// Changes to a computer from its page: its name, group, notes, and
@@ -1809,6 +1883,17 @@ pub async fn download(State(app): State<Arc<App>>, Path(file): Path<String>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_log_is_cut_to_its_start_and_end() {
+        let text: String = (0..60_000).map(|i| format!("line {i}\n")).collect();
+        let cut = cap_log(&text);
+        assert!(cut.len() <= LOG_MOST);
+        assert!(cut.starts_with("line 0\n") && cut.ends_with("line 59999\n"));
+        let dropped: usize = cut.split("... ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        assert_eq!(cut.lines().count() - 1 + dropped, 60_000);
+        assert_eq!(cap_log("short\n"), "short\n");
+    }
 
     #[test]
     fn detailed_logging_for_an_hour_or_kept_on_until_turned_off() {

@@ -157,6 +157,18 @@ impl Settings {
         let mut body = String::new();
         let _ = req.as_reader().take(16 * 1024).read_to_string(&mut body);
         let mut access = Access::load();
+        // One log, to copy or save as a file.
+        if *req.method() == tiny_http::Method::Get
+            && let Some(id) = url.strip_prefix("/api/log?id=")
+        {
+            return Some(match crate::logs::read(id) {
+                Some(log) => tiny_http::Response::from_data(log.into_bytes())
+                    .with_header(header("Content-Type", "text/plain; charset=utf-8"))
+                    .with_header(header("Content-Disposition", &format!("attachment; filename=\"periscope-agent-{id}.log\"")))
+                    .with_header(header("Cache-Control", "no-store")),
+                None => text(404, "That log is gone."),
+            });
+        }
         let changed = match (req.method(), url.as_str()) {
             (tiny_http::Method::Get, "/api/state") => false,
             (tiny_http::Method::Post, "/api/ask-every-time") => {
@@ -193,12 +205,11 @@ impl Settings {
                 }
                 false
             }
-            // The log, to save as a file.
+            // The logs kept: a session or a run of the agent each.
             (tiny_http::Method::Get, "/api/logs") => {
                 return Some(
-                    tiny_http::Response::from_data(crate::diagnostics::logs().into_bytes())
-                        .with_header(header("Content-Type", "text/plain; charset=utf-8"))
-                        .with_header(header("Content-Disposition", "attachment; filename=\"periscope-agent.log\""))
+                    tiny_http::Response::from_data(serde_json::Value::from(crate::logs::list()).to_string().into_bytes())
+                        .with_header(header("Content-Type", "application/json"))
                         .with_header(header("Cache-Control", "no-store")),
                 );
             }
@@ -226,7 +237,7 @@ impl Settings {
                         return;
                     }
                     crate::uninstall::uninstall(forget, crate::uninstall::By::Here);
-                    std::process::exit(0);
+                    crate::logs::exit(0);
                 });
                 return Some(
                     tiny_http::Response::from_data(b"{\"ok\":true}".to_vec())

@@ -195,7 +195,30 @@ class _Fake {
           'until': diagnosticsKeep ? 32503680000 : null,
           'keep': diagnosticsKeep,
         });
+      case ('GET', '/api/devices/1/logs')
+          when r.url.queryParameters['list'] == 'true':
+        return ok(<String, Object?>{
+          'logs': <Object?>[
+            <String, Object?>{
+              'id': '2026-10-03-140600-session',
+              'kind': 'session',
+              'started': 1791036360,
+              'ended': 1791036420,
+              'viewers': <String>['Pixel'],
+              'bytes': 2048,
+            },
+            <String, Object?>{
+              'id': '2026-10-03-140000-agent',
+              'kind': 'agent',
+              'started': 1791036000,
+              'ended': null,
+              'viewers': <String>[],
+              'bytes': 1024,
+            },
+          ],
+        });
       case ('GET', '/api/devices/1/logs'):
+        expect(r.url.queryParameters['log'], '2026-10-03-140600-session');
         return http.Response(
           '2026-10-03T14:05:09 agent: connected to http://srv\n'
           '2026-10-03T14:06:00 agent: Pixel connecting through the server\n'
@@ -883,9 +906,7 @@ void main() {
     await tester.tap(find.text('Activity'));
     await settle(tester);
     expect(
-      find.text(
-        'Jay woke Laptop, through a computer on its network',
-      ),
+      find.text('Jay woke Laptop, through a computer on its network'),
       findsOneWidget,
     );
     expect(find.text('Wrong password for “root”'), findsOneWidget);
@@ -932,7 +953,7 @@ void main() {
     ));
   });
 
-  testWidgets('the agent log opens in a viewer, to filter and copy', (
+  testWidgets('the agent logs are listed, and one opens in a viewer', (
     tester,
   ) async {
     String? copied;
@@ -956,23 +977,30 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Desk'));
     await settle(tester);
-    final get = find.text('Get Log');
+    final get = find.text('Get Logs');
     await tester.scrollUntilVisible(
       get,
       300,
       scrollable: find.byType(Scrollable).first,
     );
     expect(
-      find.text('Its log from the last day, to read, copy or save.'),
+      find.text('Its logs, one for each session, to read, copy or save.'),
       findsOneWidget,
     );
     await tester.tap(get);
     await settle(tester);
-    expect(find.text('Agent Log'), findsOneWidget);
+    expect(find.text('Agent Logs'), findsOneWidget);
+    expect(find.text('Between Sessions'), findsOneWidget);
+    await tester.tap(find.text('Session with Pixel'));
+    await settle(tester);
+    expect(find.text('Session with Pixel'), findsOneWidget);
     // The lines laid out in the log's list.
     String shown() => tester
         .widgetList<Text>(
-          find.descendant(of: find.byType(ListView), matching: find.byType(Text)),
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Text),
+          ),
         )
         .map((t) => t.data)
         .join('\n');

@@ -35,7 +35,7 @@ pub fn uninstall(forget: bool, by: By) -> String {
                 .build()
                 .call();
             if let Err(err) = told {
-                eprintln!("couldn't tell {} this computer is leaving: {err}", e.url);
+                logln!("couldn't tell {} this computer is leaving: {err}", e.url);
             }
         }
         left = Some(e.url);
@@ -43,6 +43,8 @@ pub fn uninstall(forget: bool, by: By) -> String {
     }
     if forget {
         let _ = std::fs::remove_dir_all(access::dir());
+        // The logs too: they name people and addresses.
+        let _ = std::fs::remove_dir_all(crate::logs::dir());
     }
     let mut said = String::from("Periscope Agent is uninstalled: nobody can connect to this computer with it now.");
     if let Some(url) = left {

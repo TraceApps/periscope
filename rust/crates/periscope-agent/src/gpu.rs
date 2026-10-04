@@ -37,7 +37,7 @@ pub fn gpu() -> Option<&'static Gpu> {
     GPU.get_or_init(|| match Gpu::open() {
         Ok(g) => Some(g),
         Err(e) => {
-            eprintln!("no GPU path: {e:#}");
+            logln!("no GPU path: {e:#}");
             None
         }
     })

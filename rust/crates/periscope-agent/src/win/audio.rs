@@ -48,7 +48,7 @@ pub fn start() -> Result<Receiver<Packet>> {
             // default, after a moment.
             if let Err(e) = run(&mut out) {
                 if !said {
-                    eprintln!("sound: {e:#}");
+                    logln!("sound: {e:#}");
                     said = true;
                 }
             } else {
@@ -131,7 +131,7 @@ fn run(out: &mut Out) -> Result<()> {
         init.context("the output wouldn't be recorded")?;
         let capture: IAudioCaptureClient = client.GetService()?;
         client.Start()?;
-        eprintln!("sound: {channels} channels at {rate} Hz");
+        logln!("sound: {channels} channels at {rate} Hz");
         let mut resample = Resampler::new(rate);
         let mut checked = Instant::now();
         loop {

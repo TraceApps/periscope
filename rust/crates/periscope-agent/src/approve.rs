@@ -66,7 +66,7 @@ impl Approvals {
                     let conn = match zbus::Connection::session().await {
                         Ok(c) => c,
                         Err(e) => {
-                            eprintln!("no desktop session to ask in: {e}");
+                            logln!("no desktop session to ask in: {e}");
                             // Every question is a no.
                             while let Some(q) = rx.recv().await {
                                 if let Some(a) = q.answer {
@@ -81,19 +81,19 @@ impl Approvals {
                         tokio::spawn(async move {
                             if let Some(note) = q.chat {
                                 if let Err(e) = chat(&conn, &q.title, &q.body, note).await {
-                                    eprintln!("couldn't show a chat message: {e:#}");
+                                    logln!("couldn't show a chat message: {e:#}");
                                 }
                                 return;
                             }
                             let Some(answer) = q.answer else {
                                 if let Err(e) = tell(&conn, &q.title, &q.body, q.stays).await {
-                                    eprintln!("couldn't tell the computer: {e:#}");
+                                    logln!("couldn't tell the computer: {e:#}");
                                 }
                                 return;
                             };
                             let body = with_code(&conn, &q.body, q.code.as_deref()).await;
                             let said = ask(&conn, &q.title, &body).await.unwrap_or_else(|e| {
-                                eprintln!("couldn't ask at the computer: {e:#}");
+                                logln!("couldn't ask at the computer: {e:#}");
                                 Answer::No
                             });
                             let _ = answer.send(said);

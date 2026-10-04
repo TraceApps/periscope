@@ -3018,7 +3018,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsIntro =>
-      'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging, make it happen again, then copy or save the log and attach it to a bug report.';
+      'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging and make it happen again. Each session gets its own log: open it to copy or save it for a bug report.';
 
   @override
   String get diagnosticsLogging => 'Diagnostic Logging';
@@ -3029,46 +3029,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get diagnosticsPrivacy =>
-      'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.';
+      'The logs hold host addresses and what happened, never passwords or keys. They stay on this device (the newest 20 sessions, a few MB at most) unless you copy, share or save one.';
 
   @override
-  String get diagnosticsShare => 'Share Log';
+  String get diagnosticsLogs => 'Logs';
 
   @override
-  String get diagnosticsShareBody => 'By email, message or any app';
+  String get diagnosticsClear => 'Clear Logs';
 
   @override
-  String get diagnosticsShareSubject => 'Periscope diagnostics';
+  String get diagnosticsClearTitle => 'Clear Every Log?';
 
   @override
-  String get diagnosticsCopy => 'Copy Log';
+  String get diagnosticsClearBody =>
+      'Every diagnostic log kept on this device is deleted.';
 
   @override
-  String get diagnosticsCopyBody => 'To paste into a bug report';
+  String get diagnosticsClearAction => 'Clear';
 
   @override
-  String get diagnosticsSave => 'Save Log';
-
-  @override
-  String get diagnosticsClear => 'Clear Log';
-
-  @override
-  String get diagnosticsCleared => 'Log cleared';
-
-  @override
-  String get diagnosticsCopied => 'Copied.';
+  String get diagnosticsCleared => 'Logs cleared.';
 
   @override
   String get diagnosticsEmpty =>
       'Nothing recorded yet. Turn on Diagnostic Logging and try again.';
-
-  @override
-  String diagnosticsSaved(String name) {
-    return 'Log saved: $name';
-  }
-
-  @override
-  String get diagnosticsSaveFailed => 'Couldn\'t save the log.';
 
   @override
   String get diagnosticsFileType => 'Text File';
@@ -5423,11 +5407,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each second\'s numbers (picture, input, sound, network) in its log, for working out a problem.';
 
   @override
-  String get deviceLog => 'Get Log';
+  String get deviceLog => 'Get Logs';
 
   @override
   String get deviceLogBody =>
-      'Its log from the last day, to read, copy or save.';
+      'Its logs, one for each session, to read, copy or save.';
 
   @override
   String get deviceLogOffline => 'It can be fetched when it\'s online.';
@@ -6418,12 +6402,81 @@ class AppLocalizationsEn extends AppLocalizations {
   String get agentLogTitle => 'Agent Log';
 
   @override
-  String agentLogIntro(String name) {
-    return 'What the agent on $name logged in the last day, newest at the bottom. Share it with whoever\'s helping you.';
+  String get agentLogNone => 'Nothing logged yet.';
+
+  @override
+  String get agentLogsTitle => 'Agent Logs';
+
+  @override
+  String agentLogsIntro(String name) {
+    return 'What the agent on $name logged: one log for each session, and one for the time between them. Pick one to read it.';
   }
 
   @override
-  String get agentLogNone => 'Nothing logged yet.';
+  String get agentLogsNone => 'No logs yet.';
+
+  @override
+  String agentLogReadIntro(String detail) {
+    return '$detail. Newest at the bottom. Share it with whoever\'s helping you.';
+  }
+
+  @override
+  String get agentLogSession => 'Session';
+
+  @override
+  String agentLogSessionWith(String names) {
+    return 'Session with $names';
+  }
+
+  @override
+  String get agentLogBetween => 'Between Sessions';
+
+  @override
+  String get agentLogOutput => 'Other Output';
+
+  @override
+  String agentLogToday(String time) {
+    return 'Today $time';
+  }
+
+  @override
+  String agentLogYesterday(String time) {
+    return 'Yesterday $time';
+  }
+
+  @override
+  String get agentLogUnderMinute => 'Under 1 min';
+
+  @override
+  String agentLogMinutes(int n) {
+    return '$n min';
+  }
+
+  @override
+  String agentLogHours(int h) {
+    return '$h h';
+  }
+
+  @override
+  String agentLogHoursMinutes(int h, int m) {
+    return '$h h $m min';
+  }
+
+  @override
+  String agentLogSoFar(String length) {
+    return '$length so far';
+  }
+
+  @override
+  String agentLogKb(int n) {
+    return '$n KB';
+  }
+
+  @override
+  String get agentLogDetailed => 'Detailed';
+
+  @override
+  String get agentLogNow => 'Now';
 
   @override
   String evSyncDeleted(String who) {

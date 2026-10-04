@@ -108,11 +108,11 @@ pub fn start() {
         let result: anyhow::Result<&'static str> = Err(anyhow::anyhow!("controller support is installed only on Windows"));
         match result {
             Ok(note) => {
-                eprintln!("controller support: ViGEmBus {} installed", installed().unwrap_or_else(|| LATEST.to_owned()));
+                logln!("controller support: ViGEmBus {} installed", installed().unwrap_or_else(|| LATEST.to_owned()));
                 report("done", note);
             }
             Err(e) => {
-                eprintln!("controller support: couldn't install: {e:#}");
+                logln!("controller support: couldn't install: {e:#}");
                 report("failed", &format!("{e:#}"));
             }
         }
@@ -126,7 +126,7 @@ fn install() -> anyhow::Result<&'static str> {
     use sha2::{Digest, Sha256};
     use std::io::Read as _;
 
-    eprintln!("controller support: downloading {URL}");
+    logln!("controller support: downloading {URL}");
     report("downloading", "");
     let mut bytes = Vec::new();
     ureq::get(URL)

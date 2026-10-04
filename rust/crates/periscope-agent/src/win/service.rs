@@ -195,7 +195,7 @@ pub fn watch_for_quit() {
             unsafe {
                 let Ok(event) = CreateEventW(None, true, false, PCWSTR(name.as_ptr())) else { return };
                 if WaitForSingleObject(event, INFINITE) == WAIT_OBJECT_0 {
-                    std::process::exit(0);
+                    crate::logs::exit(0);
                 }
                 let _ = CloseHandle(event);
             }
@@ -287,11 +287,15 @@ pub fn remove(said: &str) {
     println!("{said}");
 }
 
-/// The log the installed agent writes (the file before it too, when it
-/// filled); None when it keeps none (a help session, a test run from a
-/// terminal).
-pub fn logs() -> Option<String> {
-    crate::diagnostics::read_rotated(&paths::log_file())
+/// The installed agent's own output, newest last (the file before it too,
+/// when it filled), and when it was last written: what didn't go through
+/// the log (crate::logs), such as a crash. None when there's none (a help
+/// session, a test run from a terminal).
+pub fn output() -> Option<(String, u64)> {
+    let path = paths::log_file();
+    let when = std::fs::metadata(&path).and_then(|m| m.modified()).ok()?;
+    let text = crate::diagnostics::read_rotated(&path)?;
+    Some((text, when.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)))
 }
 
 /// Sends this process's output to the log file (the installed agent has no
@@ -301,6 +305,7 @@ pub fn logs() -> Option<String> {
 /// writes all day). The service and its worker both write it, so each opens
 /// the file again every time, to follow it when the other moved it aside.
 pub fn log_to_file() {
+    crate::logs::output_is_file();
     let path = paths::log_file();
     let _ = std::fs::create_dir_all(path.parent().unwrap_or(&path));
     crate::diagnostics::rotate(&path, crate::diagnostics::LOG_KEPT);

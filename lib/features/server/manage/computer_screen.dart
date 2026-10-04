@@ -18,7 +18,7 @@ import '../../wake/wake_job.dart';
 import '../../wake/wake_via_picker.dart';
 import '../periscope_server.dart';
 import 'events.dart';
-import 'log_screen.dart';
+import 'agent_logs.dart';
 import 'manage_common.dart';
 
 /// One computer: what it is, who can reach it and how, and what its owner
@@ -309,13 +309,13 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
-  /// The agent's log, in a viewer that fetches it once, to read, copy or
-  /// save.
+  /// The agent's logs (one for each session), each in a viewer that
+  /// fetches it once, to read, copy or save.
   Future<void> _log() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
-            AgentLogScreen(id: widget.id, name: data!['name'] as String? ?? ''),
+            AgentLogsScreen(id: widget.id, name: data!['name'] as String? ?? ''),
       ),
     );
     // Fetching it is in its history.

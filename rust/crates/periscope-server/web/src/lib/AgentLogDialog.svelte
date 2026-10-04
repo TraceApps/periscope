@@ -1,7 +1,9 @@
-<!-- A computer's agent log (Diagnostics on its page): fetched once when
-     it opens (and again with Refresh), newest at the bottom, with a filter
-     box, Copy and Download from the same text, as the Server Log has them
-     and the app's computer page shows them. -->
+<!-- A computer's agent logs (Diagnostics on its page): the list (one for each
+     session, one for the time between sessions), fetched once when it opens
+     (and again with Refresh); picking one reads it, newest at the bottom,
+     with a filter box, Copy and Download from the same text, as the Server
+     Log has them and the app's computer page shows them. Each log is small
+     enough to read whole (256 KB at most). -->
 <script>
   import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
@@ -9,33 +11,79 @@
   import Spinner from './Spinner.svelte';
   import LoadError from './LoadError.svelte';
   import { toast } from './toast.svelte.js';
+  import { logTitle, logDetail, logFileName } from './logs.js';
 
   let { device, onClose } = $props();
 
+  let logs = $state(null);
+  let listError = $state('');
+  // The log being read, and its text.
+  let log = $state(null);
   let text = $state(null);
   let loadError = $state('');
   let busy = $state(false);
   let query = $state('');
   let box = $state(null);
+  // Each fetch's number: an answer to one superseded (another log opened,
+  // or back to the list) is dropped.
+  let asked = 0;
 
-  async function load() {
+  async function fail(res) {
+    throw new Error((await res.json().catch(() => null))?.error ?? `${device.name} didn't send its log.`);
+  }
+
+  async function loadList() {
+    const mine = ++asked;
+    busy = true;
+    listError = '';
+    try {
+      const res = await fetch(`/api/devices/${device.id}/logs?list=true`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) await fail(res);
+      const listed = (await res.json()).logs ?? [];
+      if (mine === asked) logs = listed;
+    } catch (e) {
+      if (mine === asked) listError = e.message;
+    }
+    if (mine === asked) busy = false;
+  }
+
+  async function loadLog() {
+    const mine = ++asked;
     busy = true;
     loadError = '';
     try {
-      const res = await fetch(`/api/devices/${device.id}/logs`, { credentials: 'same-origin', cache: 'no-store' });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `${device.name} didn't send its log.`);
-      text = await res.text();
+      const res = await fetch(`/api/devices/${device.id}/logs?log=${encodeURIComponent(log.id)}`, { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) await fail(res);
+      const read = await res.text();
+      if (mine !== asked) return;
+      text = read;
       // Newest at the bottom, in view.
       await tick();
       if (box) box.scrollTop = box.scrollHeight;
     } catch (e) {
-      loadError = e.message;
+      if (mine === asked) loadError = e.message;
     }
+    if (mine === asked) busy = false;
+  }
+
+  function open(which) {
+    log = which;
+    text = null;
+    query = '';
+    loadLog();
+  }
+
+  function back() {
+    asked++;
+    log = null;
+    text = null;
+    loadError = '';
     busy = false;
   }
+
   // Once on opening, not on every refresh of the page behind (which hands
   // the dialog a new device every few seconds).
-  onMount(load);
+  onMount(loadList);
 
   // Split and lowered once per log, not on every key in the filter.
   const lines = $derived((text ?? '').split('\n').filter((l) => l !== ''));
@@ -57,35 +105,63 @@
   function download() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([shown.join('\n') + '\n'], { type: 'text/plain' }));
-    a.download = `${device.name}-periscope-agent-${new Date().toLocaleDateString('sv')}.log`;
+    a.download = logFileName(device.name, log);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 </script>
 
-<Modal title="Agent Log" wide onClose={() => onClose()}>
+<Modal title={log ? logTitle(log) : 'Agent Logs'} wide onClose={() => onClose()}>
   {#snippet children()}
-    <p class="muted">What the agent on {device.name} logged in the last day, newest at the bottom. Share it with whoever's helping you.</p>
-    <label class="search">
-      <span class="visually-hidden">Filter the log</span>
-      <Icon name="search" size={18} />
-      <input type="search" placeholder="Filter" bind:value={query}>
-    </label>
-    {#if loadError}
-      <LoadError error={loadError} onRetry={load} {busy} />
-    {:else if text === null}
-      <Spinner />
+    {#if !log}
+      <p class="muted">What the agent on {device.name} logged: one log for each session, and one for the time between them. Pick one to read it.</p>
+      {#if listError}
+        <LoadError error={listError} onRetry={loadList} {busy} />
+      {:else if logs === null}
+        <Spinner />
+      {:else if !logs.length}
+        <p class="none">No logs yet.</p>
+      {:else}
+        <ul class="logs">
+          {#each logs as l (l.id)}
+            <li>
+              <button type="button" onclick={() => open(l)}>
+                <Icon name={l.kind === 'session' ? 'desktop' : 'article'} size={20} />
+                <span class="what"><b>{logTitle(l)}</b><span>{logDetail(l)}</span></span>
+                {#if l.kind === 'session' && !l.ended}<span class="now">Now</span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {:else}
-      <!-- Focusable so it scrolls from the keyboard. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <pre class="log" bind:this={box} tabindex="0" aria-label="Agent log">{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? 'No lines match.' : 'Nothing logged yet.'}</span>{/if}</pre>
-      <span class="hint">{shown.length === 1 ? '1 line' : `${shown.length} lines`}</span>
+      <p class="muted">{logDetail(log)}. Newest at the bottom. Share it with whoever's helping you.</p>
+      <label class="search">
+        <span class="visually-hidden">Filter the log</span>
+        <Icon name="search" size={18} />
+        <input type="search" placeholder="Filter" bind:value={query}>
+      </label>
+      {#if loadError}
+        <LoadError error={loadError} onRetry={loadLog} {busy} />
+      {:else if text === null}
+        <Spinner />
+      {:else}
+        <!-- Focusable so it scrolls from the keyboard. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <pre class="log" bind:this={box} tabindex="0" aria-label="Agent log">{#if shown.length}{shown.join('\n')}{:else}<span class="none">{query.trim() ? 'No lines match.' : 'Nothing logged yet.'}</span>{/if}</pre>
+        <span class="hint">{shown.length === 1 ? '1 line' : `${shown.length} lines`}</span>
+      {/if}
     {/if}
   {/snippet}
   {#snippet footer()}
-    <button class="button text" type="button" disabled={busy} onclick={load}><Icon name="refresh" size={18} />Refresh</button>
-    <button class="button" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
-    <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+    {#if !log}
+      <button class="button text" type="button" disabled={busy} onclick={loadList}><Icon name="refresh" size={18} />Refresh</button>
+    {:else}
+      <button class="button text back" type="button" onclick={back}><Icon name="back" size={18} />All Logs</button>
+      <button class="button text" type="button" disabled={busy} onclick={loadLog}><Icon name="refresh" size={18} />Refresh</button>
+      <button class="button" type="button" disabled={!shown.length} onclick={copy}><Icon name="copy" size={18} />Copy</button>
+      <button class="button primary" type="button" disabled={!shown.length} onclick={download}><Icon name="download" size={18} />Download</button>
+    {/if}
   {/snippet}
 </Modal>
 
@@ -98,4 +174,15 @@
   .log:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .none { color: var(--text-3); }
   .hint { font-size: 13px; color: var(--text-3); margin-top: -8px; }
+  .logs { list-style: none; margin: 0; padding: 0; max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .logs li + li { border-top: 1px solid var(--border); }
+  .logs button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: transparent;
+    color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
+  .logs button:hover { background: var(--high); }
+  .logs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1; }
+  .what b { color: var(--text); font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what span { font-size: 13px; color: var(--text-3); }
+  .now { font-size: 12px; font-weight: 600; color: var(--accent); }
+  .back { margin-right: auto; }
 </style>

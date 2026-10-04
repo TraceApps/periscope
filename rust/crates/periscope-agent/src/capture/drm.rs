@@ -352,7 +352,7 @@ pub fn start_remote() -> Result<Capture> {
     let mut left = 0;
     for (ci, card) in cards.iter().enumerate() {
         for s in card.scanouts().unwrap_or_default() {
-            eprintln!("monitor {}: {}x{} at {left},0 ({} controller {}, DRM/KMS)", monitors.len() + 1, s.width, s.height, card.path, s.crtc);
+            logln!("monitor {}: {}x{} at {left},0 ({} controller {}, DRM/KMS)", monitors.len() + 1, s.width, s.height, card.path, s.crtc);
             let latest = Arc::new(Latest::default());
             latest.rate.store(s.refresh, Ordering::Relaxed);
             monitors.push(Monitor { node: s.crtc, x: left, y: 0, width: s.width, height: s.height, latest });
@@ -371,7 +371,7 @@ pub fn start_remote() -> Result<Capture> {
         let (monitors, alive) = (monitors.clone(), alive.clone());
         std::thread::Builder::new().name("drm capture".into()).spawn(move || {
             if let Err(e) = grab(gpu, cards, watched, &monitors, &alive) {
-                eprintln!("DRM capture ended: {e:#}");
+                logln!("DRM capture ended: {e:#}");
             }
             alive.store(false, Ordering::Relaxed);
         })?;
@@ -387,7 +387,7 @@ pub fn start_remote() -> Result<Capture> {
                     break;
                 }
                 if let Err(e) = input.drive(ev, &monitors, &view, &mut heard) {
-                    eprintln!("drm input: {e:#}");
+                    logln!("drm input: {e:#}");
                 }
                 heard.report(&monitors);
             }
@@ -447,7 +447,7 @@ fn grab(
                         Err(e) => {
                             failures += 1;
                             if failures <= 3 {
-                                eprintln!("DRM capture: {e:#}");
+                                logln!("DRM capture: {e:#}");
                             }
                             continue;
                         }
@@ -457,7 +457,7 @@ fn grab(
                         Err(e) => {
                             failures += 1;
                             if failures <= 3 {
-                                eprintln!("DRM capture: the GPU can't take this buffer ({} modifier {:#x}): {e:#}", fourcc(fb.format), fb.modifier);
+                                logln!("DRM capture: the GPU can't take this buffer ({} modifier {:#x}): {e:#}", fourcc(fb.format), fb.modifier);
                             }
                             continue;
                         }

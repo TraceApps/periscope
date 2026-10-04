@@ -108,22 +108,22 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
                 Ok(()) => wait = Duration::from_secs(1),
                 Err(e) if help && e.to_string().contains("401") => {
                     println!("The help session is over. You can close this window.");
-                    std::process::exit(0);
+                    crate::logs::exit(0);
                 }
                 // Removed there, and to be uninstalled when it next came.
                 Err(e) if !help && e.to_string().contains("410") => {
-                    eprintln!("{} removed this computer, and asks it to uninstall", enrollment.url);
+                    logln!("{} removed this computer, and asks it to uninstall", enrollment.url);
                     crate::uninstall::uninstall(true, crate::uninstall::By::Server);
-                    std::process::exit(0);
+                    crate::logs::exit(0);
                 }
                 Err(e) if e.to_string().contains("401") => {
-                    eprintln!(
+                    logln!(
                         "{} doesn't know this computer any more (removed there?); not connecting again",
                         enrollment.url
                     );
                     return;
                 }
-                Err(e) => eprintln!("server: {e:#}"),
+                Err(e) => logln!("server: {e:#}"),
             }
             std::thread::sleep(wait);
             wait = (wait * 2).min(Duration::from_secs(60));
@@ -142,7 +142,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         tungstenite::Error::Http(r) => anyhow::anyhow!("the server answered {}", r.status().as_u16()),
         other => anyhow::anyhow!("couldn't connect to {}: {other}", e.url),
     })?;
-    eprintln!("connected to {}", e.url);
+    logln!("connected to {}", e.url);
     read_timeout(&mut ws, Duration::from_secs(1));
     let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true });
     // What can be done here, as it is now: a controller driver installed
@@ -280,7 +280,9 @@ fn handle(
                 .as_array()
                 .map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect())
                 .unwrap_or_default();
-            eprintln!("{by} connecting through the server");
+            crate::logs::session_starts();
+            crate::logs::viewer_named(&by);
+            logln!("{by} connecting through the server");
             Some(match door.open(m["offer"].as_str()?, Some(vouched), relay, &stun) {
                 Ok(sdp) => json!({ "type": "answer", "id": id, "sdp": sdp }),
                 Err(e) => json!({ "type": "refused", "id": id, "error": format!("{e:#}") }),
@@ -288,9 +290,9 @@ fn handle(
         }
         // Removed there by an admin, uninstalling it too.
         "uninstall" if !help => {
-            eprintln!("{} asks this computer to uninstall", e.url);
+            logln!("{} asks this computer to uninstall", e.url);
             crate::uninstall::uninstall(true, crate::uninstall::By::Server);
-            std::process::exit(0);
+            crate::logs::exit(0);
         }
         // A newer build on the server: its path there, and its checksum.
         // Not for a help session's agent, which is gone soon anyway.
@@ -323,7 +325,7 @@ fn handle(
         // Install or update controller support (the driver game controllers
         // need on Windows), asked for on the computer's page on the server.
         "controller_support" if !help => {
-            eprintln!("{} asks for controller support", m["by"].as_str().unwrap_or("The server"));
+            logln!("{} asks for controller support", m["by"].as_str().unwrap_or("The server"));
             crate::controller_support::start();
             None
         }
@@ -340,16 +342,26 @@ fn handle(
             }
             None
         }
-        // The agent's recent log, for the computer's page on the server.
-        "logs" => Some(json!({ "type": "logs", "id": m["id"], "text": crate::diagnostics::logs() })),
+        // The logs kept, for the computer's page on the server, or one of
+        // them; a server from before asks for "the log", the newest.
+        "logs" => Some(if m["list"].as_bool() == Some(true) {
+            json!({ "type": "logs", "id": m["id"], "logs": crate::logs::list() })
+        } else if let Some(log) = m["log"].as_str() {
+            match crate::logs::read(log) {
+                Some(text) => json!({ "type": "logs", "id": m["id"], "text": text }),
+                None => json!({ "type": "logs", "id": m["id"], "error": "That log is gone." }),
+            }
+        } else {
+            json!({ "type": "logs", "id": m["id"], "text": crate::logs::newest() })
+        }),
         // Wake a sleeping computer on this one's network: the server asks an
         // online agent that shares the LAN to send the magic packet, since
         // the server itself usually can't reach that network.
         "wake" => {
             if let Some(mac) = m["mac"].as_str() {
                 match crate::wol::wake(mac) {
-                    Ok(()) => eprintln!("sent a wake packet to {mac}"),
-                    Err(e) => eprintln!("couldn't wake {mac}: {e:#}"),
+                    Ok(()) => logln!("sent a wake packet to {mac}"),
+                    Err(e) => logln!("couldn't wake {mac}: {e:#}"),
                 }
             }
             None

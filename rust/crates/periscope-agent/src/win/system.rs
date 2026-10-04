@@ -165,7 +165,7 @@ pub fn install(join: Option<&str>) -> Result<()> {
     start_service()?;
     // The tray icon for whoever signs in (it follows the service).
     if let Err(e) = super::service::set_tray_run(Some(&exe)) {
-        eprintln!("the tray icon won't start at sign-in: {e:#}");
+        logln!("the tray icon won't start at sign-in: {e:#}");
     }
     println!(
         "Periscope Agent runs as a service now: it starts with the computer.\n\
@@ -413,10 +413,10 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     report(SERVICE_START_PENDING, 0);
     paths::set_service_mode();
     super::service::log_to_file();
-    eprintln!("service: starting (v{})", env!("CARGO_PKG_VERSION"));
+    logln!("service: starting (v{})", env!("CARGO_PKG_VERSION"));
     report(SERVICE_RUNNING, SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SESSIONCHANGE | 0x100 /* PRESHUTDOWN */);
     supervise();
-    eprintln!("service: stopped");
+    logln!("service: stopped");
     report(SERVICE_STOPPED, 0);
 }
 
@@ -442,12 +442,12 @@ fn supervise() {
                 }
             }
             if changed && worker.is_some() && now != session {
-                eprintln!("service: console session {session} -> {now}");
+                logln!("service: console session {session} -> {now}");
                 worker = None; // dropping ends it
             }
             if worker.is_none() || exited {
                 if exited && worker.is_some() {
-                    eprintln!("service: the worker ended; starting another");
+                    logln!("service: the worker ended; starting another");
                 }
                 // A worker that keeps dying immediately is slowed down.
                 if failures > 0 {
@@ -458,7 +458,7 @@ fn supervise() {
                     Ok(w) => worker = Some(w),
                     Err(e) => {
                         failures += 1;
-                        eprintln!("service: couldn't start the worker in session {now}: {e:#}");
+                        logln!("service: couldn't start the worker in session {now}: {e:#}");
                         worker = None;
                     }
                 }
@@ -524,7 +524,7 @@ impl Worker {
                     let _ = DestroyEnvironmentBlock(env);
                 }
                 made.context("couldn't start the worker")?;
-                eprintln!("service: worker {} started in session {session}", pi.dwProcessId);
+                logln!("service: worker {} started in session {session}", pi.dwProcessId);
                 Ok(Worker { process: pi.hProcess, thread: pi.hThread, started: std::time::Instant::now() })
             })();
             let _ = CloseHandle(token);

@@ -153,10 +153,11 @@
       </select>
     </div>
     <div class="row">
-      <div class="what"><b>Log</b>
-        <span>The agent's log from the last day, to send to whoever's helping you.</span></div>
-      <div class="buttons"><button id="copyLogs">Copy Log</button><button id="saveLogs">Save Log</button></div>
+      <div class="what"><b>Logs</b>
+        <span>One for each session, and one for the time between them, to send to whoever's helping you.</span></div>
+      <div class="buttons"><button id="refreshLogs">Refresh</button></div>
     </div>
+    <div id="logs"></div>
   </section>
 
   <section>
@@ -338,30 +339,92 @@ async function refresh() {
 
 $('ask').onchange = async e => show(await api('POST', '/api/ask-every-time', e.target.checked ? 'on' : 'off'));
 $('diagnostics').onchange = async e => show(await api('POST', '/api/diagnostics', e.target.value));
-// The log on the clipboard, to paste into a message.
-$('copyLogs').onclick = async () => {
-  const button = $('copyLogs');
-  try {
-    const res = await fetch('/api/logs', { headers: { 'X-Periscope-Token': TOKEN } });
-    if (!res.ok) throw new Error();
-    await navigator.clipboard.writeText(await res.text());
-    button.textContent = 'Copied.';
-  } catch {
-    button.textContent = "Couldn't Copy";
+// The logs, each to copy or save; the same words as the server's page and
+// the app (the web console's lib/logs.js).
+function logTitle(l) {
+  if (l.kind === 'session') return l.viewers?.length ? `Session with ${l.viewers.join(', ')}` : 'Session';
+  if (l.kind === 'agent') return 'Between Sessions';
+  if (l.kind === 'output') return 'Other Output';
+  return 'Agent Log';
+}
+function logWhen(t) {
+  const when = new Date(t * 1000);
+  const time = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  return `${when.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+}
+function logLength(s) {
+  if (s < 60) return 'Under 1 min';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  const m = Math.floor(s / 60) % 60;
+  return m ? `${Math.floor(s / 3600)} h ${m} min` : `${Math.floor(s / 3600)} h`;
+}
+function logDetail(l) {
+  const parts = [];
+  if (l.started) parts.push(logWhen(l.started));
+  if (l.started && (l.kind === 'session' || l.kind === 'agent')) {
+    const end = l.ended ?? Math.floor(Date.now() / 1000);
+    parts.push(logLength(Math.max(0, end - l.started)) + (l.ended ? '' : ' so far'));
   }
-  setTimeout(() => (button.textContent = 'Copy Log'), 2000);
-};
-// The log as a file, named for this computer and the day.
-$('saveLogs').onclick = async () => {
-  const res = await fetch('/api/logs', { headers: { 'X-Periscope-Token': TOKEN } });
-  if (!res.ok) return;
-  const a = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(await res.blob()),
-    download: `periscope-agent-${new Date().toLocaleDateString('sv')}.log`,
-  });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+  if (l.bytes != null) parts.push(`${Math.max(1, Math.round(l.bytes / 1024))} KB`);
+  if (l.detailed) parts.push('Detailed');
+  return parts.join(' · ');
+}
+async function logText(id) {
+  const res = await fetch(`/api/log?id=${encodeURIComponent(id)}`, { headers: { 'X-Periscope-Token': TOKEN } });
+  if (!res.ok) throw new Error();
+  return res.text();
+}
+async function showLogs() {
+  const box = $('logs');
+  let logs = [];
+  try { logs = await api('GET', '/api/logs'); } catch { box.textContent = "Couldn't read the logs."; return; }
+  box.replaceChildren();
+  if (!logs.length) { box.textContent = 'No logs yet.'; return; }
+  for (const l of logs) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const what = document.createElement('div');
+    what.className = 'what';
+    const b = document.createElement('b');
+    b.textContent = logTitle(l) + (l.kind === 'session' && !l.ended ? ' · Now' : '');
+    const span = document.createElement('span');
+    span.textContent = logDetail(l);
+    what.append(b, span);
+    const buttons = document.createElement('div');
+    buttons.className = 'buttons';
+    const copy = document.createElement('button');
+    copy.textContent = 'Copy';
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(await logText(l.id));
+        copy.textContent = 'Copied.';
+      } catch {
+        copy.textContent = "Couldn't Copy";
+      }
+      setTimeout(() => (copy.textContent = 'Copy'), 2000);
+    };
+    const save = document.createElement('button');
+    save.textContent = 'Save';
+    save.onclick = async () => {
+      let text;
+      try { text = await logText(l.id); } catch { return; }
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })),
+        download: `periscope-agent-${l.id}.log`,
+      });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    buttons.append(copy, save);
+    row.append(what, buttons);
+    box.append(row);
+  }
+}
+$('refreshLogs').onclick = showLogs;
+showLogs();
 $('setPassword').onclick = () => { $('passwordForm').hidden = false; $('password1').focus(); };
 $('cancelPassword').onclick = () => { $('passwordForm').hidden = true; $('passwordForm').reset(); $('passwordError').textContent = ''; };
 $('passwordForm').onsubmit = async e => {

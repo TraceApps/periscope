@@ -1,22 +1,18 @@
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_scope.dart';
 import '../../core/widgets/adaptive.dart';
 import '../../core/diagnostics.dart';
-import '../../core/platform/save_file.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/settings_widgets.dart';
 import '../../l10n/l10n.dart';
 import '../../src/rust/api/diagnostics.dart' as rust;
 import '../hosts/model/host.dart';
-import '../lock/app_lock.dart';
+import '../server/manage/agent_logs.dart';
+import '../server/manage/log_screen.dart';
+import '../server/manage/manage_common.dart';
 import '../settings/settings_screen.dart';
 
 /// Keeps the Rust core's detail level in step with the setting.
@@ -25,18 +21,37 @@ void applyDiagnosticLogging(bool on) {
   rust.setDiagnosticLogging(enabled: on);
 }
 
-/// Troubleshooting: turns on Diagnostic Logging, and copies or saves what it
-/// recorded for a bug report.
-class DiagnosticsScreen extends StatelessWidget {
+/// Troubleshooting: turns on Diagnostic Logging, and lists what it
+/// recorded (a log for each session, one for the time between them), each
+/// to read, copy, share or save for a bug report, as a computer's Agent
+/// Logs are.
+class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({super.key});
 
+  @override
+  State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();
+}
+
+class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final settings = AppScope.of(context).settings;
     final c = PsColors.of(context);
+    final locale = Localizations.localeOf(context).toString();
+    final now = DateTime.now();
+    final logs = Diagnostics.instance.logs;
     return Scaffold(
-      appBar: AppBar(title: Text(l.diagnosticsTitle)),
+      appBar: AppBar(
+        title: Text(l.diagnosticsTitle),
+        actions: <Widget>[
+          IconButton(
+            tooltip: l.serverLogRefresh,
+            onPressed: () => setState(() {}),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       body: ListenableBuilder(
         listenable: settings,
         builder: (context, _) => AdaptivePage(
@@ -59,36 +74,34 @@ class DiagnosticsScreen extends StatelessWidget {
                     settings.setDiagnosticLogging(v);
                   },
                 ),
-                // A phone's share sheet reaches email, messages and the
-                // rest; a computer has Save and Copy for those.
-                if (Platform.isAndroid || Platform.isIOS)
-                  SettingsRow(
-                    icon: Icons.share_outlined,
-                    title: l.diagnosticsShare,
-                    subtitle: l.diagnosticsShareBody,
-                    onTap: () => _share(context),
+              ],
+            ),
+            SettingsGroup(
+              title: l.diagnosticsLogs,
+              children: <Widget>[
+                if (logs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(Tk.s4),
+                    child: Text(
+                      l.diagnosticsEmpty,
+                      style: TextStyle(color: c.textSecondary),
+                    ),
                   ),
-                SettingsRow(
-                  icon: Icons.content_copy_rounded,
-                  title: l.diagnosticsCopy,
-                  subtitle: l.diagnosticsCopyBody,
-                  onTap: () => _copy(context),
-                ),
-                SettingsRow(
-                  icon: Icons.save_alt_outlined,
-                  title: l.diagnosticsSave,
-                  onTap: () => _save(context),
-                ),
-                SettingsRow(
-                  icon: Icons.delete_outline_rounded,
-                  title: l.diagnosticsClear,
-                  onTap: () {
-                    Diagnostics.instance.clear();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l.diagnosticsCleared)),
-                    );
-                  },
-                ),
+                for (final log in logs)
+                  SettingsRow(
+                    icon: log.kind == 'session'
+                        ? Icons.desktop_windows_rounded
+                        : Icons.article_outlined,
+                    title: agentLogTitle(l, _asAgentLog(log)),
+                    subtitle: agentLogDetail(l, _asAgentLog(log), now, locale),
+                    onTap: () => _open(log),
+                  ),
+                if (logs.isNotEmpty)
+                  SettingsRow(
+                    icon: Icons.delete_outline_rounded,
+                    title: l.diagnosticsClear,
+                    onTap: _clear,
+                  ),
               ],
             ),
             SettingsGroup(
@@ -113,7 +126,16 @@ class DiagnosticsScreen extends StatelessWidget {
     );
   }
 
-  String _report(BuildContext context) {
+  AgentLog _asAgentLog(DiagnosticLog log) => AgentLog(
+    id: log.id,
+    kind: log.kind,
+    started: log.started.millisecondsSinceEpoch ~/ 1000,
+    ended: log.ended == null ? null : log.ended!.millisecondsSinceEpoch ~/ 1000,
+    viewers: log.names,
+    bytes: log.bytes,
+  );
+
+  String _report(String id) {
     final scope = AppScope.of(context);
     final hosts = scope.hosts.hosts;
     int count(Protocol p) => hosts.where((h) => h.protocol == p).length;
@@ -122,71 +144,45 @@ class DiagnosticsScreen extends StatelessWidget {
       'Hosts':
           'RDP ${count(Protocol.rdp)}, VNC ${count(Protocol.vnc)}, '
           'SSH ${count(Protocol.ssh)}, SFTP ${count(Protocol.sftp)}',
-    });
+    }, id: id);
   }
 
-  Future<void> _copy(BuildContext context) async {
+  /// One log, in the viewer the Server Log and Agent Logs use (Copy,
+  /// Share and Save are there).
+  Future<void> _open(DiagnosticLog log) async {
     final l = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    if (Diagnostics.instance.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
-      return;
-    }
-    await Clipboard.setData(ClipboardData(text: _report(context)));
-    messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsCopied)));
-  }
-
-  String _fileName() =>
-      'periscope-diagnostics-'
-      '${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.txt';
-
-  /// Shares the log as a text file, so it arrives whole even where a
-  /// message would cut it short.
-  Future<void> _share(BuildContext context) async {
-    final l = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    if (Diagnostics.instance.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
-      return;
-    }
-    final report = _report(context);
-    final file = File(
-      '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}'
-      '${_fileName()}',
-    );
-    await file.writeAsString(report, flush: true);
-    await leavingBriefly(
-      () => SharePlus.instance.share(
-        ShareParams(
-          files: <XFile>[XFile(file.path, mimeType: 'text/plain')],
-          subject: l.diagnosticsShareSubject,
+    final locale = Localizations.localeOf(context).toString();
+    final agentLog = _asAgentLog(log);
+    unawaited(Diagnostics.instance.flush());
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LogScreen(
+          title: agentLogTitle(l, agentLog),
+          intro: l.agentLogReadIntro(
+            agentLogDetail(l, agentLog, DateTime.now(), locale),
+          ),
+          fetch: (_) async => _report(log.id),
+          fileName: () => 'periscope-${log.id}',
+          fileType: l.diagnosticsFileType,
+          empty: (_) => l.diagnosticsEmpty,
         ),
       ),
     );
+    if (mounted) setState(() {});
   }
 
-  Future<void> _save(BuildContext context) async {
+  Future<void> _clear() async {
     final l = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    if (Diagnostics.instance.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsEmpty)));
-      return;
-    }
-    final name = _fileName();
-    try {
-      final saved = await saveFileAs(
-        utf8.encode(_report(context)),
-        name,
-        mime: 'text/plain',
-        typeLabel: l.diagnosticsFileType,
-        extension: 'txt',
-      );
-      if (saved == null) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.diagnosticsSaved(saved))),
-      );
-    } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsSaveFailed)));
-    }
+    final go = await confirmAction(
+      context,
+      title: l.diagnosticsClearTitle,
+      body: l.diagnosticsClearBody,
+      action: l.diagnosticsClearAction,
+    );
+    if (!go || !mounted) return;
+    Diagnostics.instance.clear();
+    setState(() {});
+    messenger.showSnackBar(SnackBar(content: Text(l.diagnosticsCleared)));
   }
 }

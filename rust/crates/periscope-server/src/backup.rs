@@ -379,7 +379,7 @@ pub fn apply_pending(data: &FsPath) {
     }
     let db = data.join("periscope.db");
     if let Err(why) = check_db(&restore) {
-        println!("Not restoring: {why}");
+        crate::log_line!("Not restoring: {why}");
         let _ = std::fs::rename(&restore, data.join("periscope.db.restore-refused"));
         return;
     }
@@ -389,7 +389,7 @@ pub fn apply_pending(data: &FsPath) {
     let _ = std::fs::remove_file(&old);
     let _ = std::fs::remove_file(&old_wal);
     if db.exists() && std::fs::rename(&db, &old).is_err() {
-        println!("Not restoring: couldn't move the current database aside.");
+        crate::log_line!("Not restoring: couldn't move the current database aside.");
         return;
     }
     // The old database's journal is its own: left beside the new file it would
@@ -402,12 +402,12 @@ pub fn apply_pending(data: &FsPath) {
         if had_wal {
             let _ = std::fs::rename(&old_wal, &wal);
         }
-        println!("Not restoring: couldn't put the backup in place.");
+        crate::log_line!("Not restoring: couldn't put the backup in place.");
         return;
     }
     let _ = std::fs::remove_file(&old);
     let _ = std::fs::remove_file(&old_wal);
-    println!("Restored the database from a backup.");
+    crate::log_line!("Restored the database from a backup.");
 }
 
 /// The server leaves so its restart policy starts it again on the restored
@@ -415,7 +415,7 @@ pub fn apply_pending(data: &FsPath) {
 fn restart_soon() {
     tokio::spawn(async {
         tokio::time::sleep(Duration::from_millis(1500)).await;
-        println!("Restarting to finish restoring a backup.");
+        crate::log_line!("Restarting to finish restoring a backup.");
         std::process::exit(0);
     });
 }

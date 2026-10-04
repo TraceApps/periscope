@@ -291,7 +291,8 @@ fn handle(app: &App, id: i64, text: &str) {
         Some("logs") => {
             let Some(id) = message["id"].as_u64() else { return };
             let Some(waiting) = app.waiting.lock().unwrap().remove(&id) else { return };
-            let _ = waiting.send(message["text"].as_str().map(str::to_owned).ok_or_else(|| "no log".to_owned()));
+            // The whole answer: a list of logs, one log, or why not.
+            let _ = waiting.send(Ok(message.to_string()));
         }
         Some("update_status") => {
             let state = message["state"].as_str().unwrap_or("").to_owned();

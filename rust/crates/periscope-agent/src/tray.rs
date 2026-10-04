@@ -149,7 +149,7 @@ impl ksni::Tray for Tray {
                         );
                         std::thread::sleep(Duration::from_millis(400));
                     }
-                    std::process::exit(0)
+                    crate::logs::exit(0)
                 }),
                 ..Default::default()
             }
@@ -223,7 +223,7 @@ pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approval
     let _ = std::thread::Builder::new().name("tray".into()).spawn(move || {
         let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
             Ok(r) => r,
-            Err(e) => return eprintln!("no tray icon: {e}"),
+            Err(e) => return logln!("no tray icon: {e}"),
         };
         runtime.block_on(async move {
             let tray = Tray {
@@ -233,7 +233,7 @@ pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approval
             };
             let handle = match tray.spawn().await {
                 Ok(h) => h,
-                Err(e) => return eprintln!("no tray icon: {e}"),
+                Err(e) => return logln!("no tray icon: {e}"),
             };
             let mut shown = status.lock().unwrap().clone();
             loop {

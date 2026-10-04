@@ -265,23 +265,34 @@ are removed, and the computer leaves the server's list.
 
 ## Logs
 
-The agent runs as a user service. Its log:
+The agent keeps **one log for each session** (from a viewer's first try
+until 30 seconds after the last one leaves, so a try and its retries are one
+session) and one for the time between sessions, each with the time on every
+line. Each log is at most 256 KB, small enough to read whole or to paste
+into a message or an AI assistant: past that, its start (how the session
+began) and its newest lines are kept, with a line saying how many were
+dropped between them. A line repeated straight after itself is counted
+("the line before, 340 more times") rather than written again. The newest
+20 sessions are kept, 5 MB at most altogether, in:
 
-```sh
-journalctl --user -u periscope-agent
-```
+- Windows: `C:\ProgramData\Periscope Agent\logs` (the service) or
+  `%LOCALAPPDATA%\Periscope Agent\logs`;
+- Linux: `/var/lib/periscope-agent/logs` (the system service) or
+  `~/.local/state/periscope-agent/logs`.
+
+On Linux each line goes to the journal too (`journalctl --user -u
+periscope-agent`).
 
 For more detail (each second's numbers: the picture, input, sound and the
 network), turn on **Diagnostics > Detailed Logging** in the agent's
 settings page, or on the computer's page on your server. **For an Hour**
 turns itself off after the hour; turned on from the server, it comes back on
 if the agent restarts within that hour. **Keep On** stays on until you turn
-it off, through restarts and updates. On Windows the log file is kept to the
-last 10 MB (the current file and the one before it); on Linux the system
-journal keeps it within its own size limits. **Copy Log** and **Save Log**
-(on the settings page) and **Get Log** (on the server, which shows it to
-read, filter, copy or download) give you the newest part of the log (up to
-2 MB, a few hours with detailed logging on), to send to whoever's helping.
+it off, through restarts and updates. The settings page lists the logs,
+each with **Copy** and **Save**, and **Get Logs** on the server lists them
+too (**Session with Sam**, **Between Sessions**: when, how long, how big),
+each to read, filter, copy or download, to send to whoever's helping. On
+Windows, **Other Output** is what didn't go through the log (a crash, say).
 
 Each second's `agent:` line also says how long a picture took to get out:
 from the screen to the encoder, in the encoder, and onto the network (the

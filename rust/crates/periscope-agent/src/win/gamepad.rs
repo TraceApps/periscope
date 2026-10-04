@@ -84,11 +84,11 @@ impl Pads {
             });
             match made {
                 Ok(target) => {
-                    eprintln!("controller {pad} plugged in");
+                    logln!("controller {pad} plugged in");
                     self.pads.insert(pad, target);
                 }
                 Err(e) => {
-                    eprintln!("no controller: {e} (Windows needs the ViGEmBus driver for game controllers)");
+                    logln!("no controller: {e} (Windows needs the ViGEmBus driver for game controllers)");
                     self.refused = true;
                     return;
                 }
@@ -102,7 +102,7 @@ impl Pads {
     pub fn unplug(&mut self, pad: u8) {
         if let Some(mut target) = self.pads.remove(&pad) {
             let _ = target.unplug();
-            eprintln!("controller {pad} unplugged");
+            logln!("controller {pad} unplugged");
         }
     }
 }

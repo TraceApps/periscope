@@ -238,12 +238,12 @@ impl Joining {
             format!("Type {code} on it to pair it with this computer. The code works for a minute."),
             Duration::from_secs(60),
         );
-        eprintln!("pairing {name}: code shown at the computer");
+        logln!("pairing {name}: code shown at the computer");
         // For testing from a script, which can't read the notification;
         // never with diagnostics turned on from the server, whose logs an
         // admin can fetch (the code is for the person at the computer).
         if crate::diagnostics::from_environment() {
-            eprintln!("pairing code: {code}");
+            logln!("pairing code: {code}");
         }
         self.pairing = Some(Pairing {
             code,
@@ -268,7 +268,7 @@ impl Joining {
     }
 
     fn turn_away(&mut self, why: &str) {
-        eprintln!("viewer turned away: {why}");
+        logln!("viewer turned away: {why}");
         self.say(&Hello::Denied);
         self.leaving = Some(Instant::now());
     }
@@ -283,20 +283,20 @@ impl Joining {
             return Step::Gone;
         }
         if self.leaving.is_none() && self.since.elapsed() > WAIT {
-            eprintln!("viewer took too long to get in ({})", self.trail());
+            logln!("viewer took too long to get in ({})", self.trail());
             self.turn_away("took too long");
         }
         if self.lost.is_some_and(|t| t.elapsed() > LOST_FOR) {
             // Nothing came from it at all: something between (a firewall, the
             // router, or the viewer's browser keeping a public page off the
             // local network) never let its checks through.
-            eprintln!("viewer left while joining: no way through was found ({})", self.trail());
+            logln!("viewer left while joining: no way through was found ({})", self.trail());
             return Step::Gone;
         }
         let events = match self.viewer.peer.run_until(Instant::now() + wait) {
             Ok(e) => e,
             Err(e) => {
-                eprintln!("viewer dropped while joining: {e:#} ({})", self.trail());
+                logln!("viewer dropped while joining: {e:#} ({})", self.trail());
                 return Step::Gone;
             }
         };
@@ -318,14 +318,14 @@ impl Joining {
                     let (_, Asked::Once(name) | Asked::Server(name)) = self.asked.take().unwrap();
                     match answer {
                         Answer::ViewOnly => {
-                            eprintln!("viewer let in to watch only: {name}");
+                            logln!("viewer let in to watch only: {name}");
                             self.viewer.rights = 0;
                         }
                         Answer::TenMinutes => {
-                            eprintln!("viewer let in, and for ten minutes: {name}");
+                            logln!("viewer let in, and for ten minutes: {name}");
                             accepted().lock().unwrap().insert(self.who(), Instant::now() + ACCEPTED_FOR);
                         }
-                        _ => eprintln!("viewer let in this once: {name}"),
+                        _ => logln!("viewer let in this once: {name}"),
                     }
                     self.say(&Hello::Ok);
                     return Step::In;
@@ -347,7 +347,7 @@ impl Joining {
             Event::MediaAdded(m) if m.kind == MediaKind::Video => self.viewer.mid = Some(m.mid),
             Event::MediaAdded(m) if m.kind == MediaKind::Audio => self.viewer.sound = Some(m.mid),
             Event::Connected => {
-                eprintln!("viewer: the encrypted connection is up");
+                logln!("viewer: the encrypted connection is up");
                 self.viewer.connected = true;
             }
             // Files wait until it's let in.
@@ -364,13 +364,13 @@ impl Joining {
                 // Back within moments of its session dropping (another
                 // network, say): in again, as it was.
                 if back_again(&self.fingerprint) {
-                    eprintln!("viewer back: {}", self.who());
+                    logln!("viewer back: {}", self.who());
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
                 // Told "10 minutes" a moment ago: in again without asking.
                 if self.vouched.is_some() && accepted_now(&self.who()) {
-                    eprintln!("viewer let in: {} (accepted for ten minutes)", self.who());
+                    logln!("viewer let in: {} (accepted for ten minutes)", self.who());
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
@@ -381,14 +381,14 @@ impl Joining {
                         self.ask_at_computer(Asked::Server(by), approvals);
                         return None;
                     }
-                    eprintln!("viewer let in: {} (through the server)", v.by);
+                    logln!("viewer let in: {} (through the server)", v.by);
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
                 if access.device(&self.fingerprint).is_some() && !access.ask_every_time {
                     access.seen(&self.fingerprint);
                     let _ = access.save();
-                    eprintln!("viewer let in: paired");
+                    logln!("viewer let in: paired");
                     self.say(&Hello::Ok);
                     return Some(Step::In);
                 }
@@ -431,14 +431,14 @@ impl Joining {
                 if state == IceConnectionState::Disconnected {
                     // Every path this computer tried has run out; the viewer's
                     // own checks may still come, so it's given a while.
-                    eprintln!(
+                    logln!(
                         "viewer connection: lost while joining, waiting {} s for it ({})",
                         LOST_FOR.as_secs(),
                         self.trail()
                     );
                     self.lost.get_or_insert_with(Instant::now);
                 } else {
-                    eprintln!("viewer connection: {state:?} ({at} ms in)");
+                    logln!("viewer connection: {state:?} ({at} ms in)");
                     self.lost = None;
                 }
             }
@@ -498,7 +498,7 @@ impl Joining {
                 let mut access = Access::load();
                 access.pair(&self.fingerprint, &name);
                 let _ = access.save();
-                eprintln!("viewer paired: {name}");
+                logln!("viewer paired: {name}");
                 if let Some(a) = approvals {
                     a.tell(format!("Paired \u{201c}{name}\u{201d}"), format!("{name} connects to this computer on its own now."));
                 }
@@ -517,9 +517,9 @@ impl Joining {
                 if remember {
                     access.pair(&self.fingerprint, &name);
                     let _ = access.save();
-                    eprintln!("viewer paired with the password: {name}");
+                    logln!("viewer paired with the password: {name}");
                 } else {
-                    eprintln!("viewer let in with the password");
+                    logln!("viewer let in with the password");
                 }
                 self.say(&Hello::Ok);
                 Some(Step::In)
@@ -530,7 +530,7 @@ impl Joining {
                     return self.wrong();
                 }
                 let _ = access.save();
-                eprintln!("viewer let in with the one-time code");
+                logln!("viewer let in with the one-time code");
                 self.say(&Hello::Ok);
                 Some(Step::In)
             }

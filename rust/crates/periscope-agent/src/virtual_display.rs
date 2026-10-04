@@ -157,12 +157,12 @@ impl VirtualDisplay {
         let (quit, quit_rx) = pipewire::channel::channel::<()>();
         std::thread::Builder::new().name("pipewire virtual".into()).spawn(move || {
             if let Err(e) = crate::capture::run_pipewire(None, vec![(node, latest)], cursor, quit_rx) {
-                eprintln!("virtual display capture stopped: {e:#}");
+                logln!("virtual display capture stopped: {e:#}");
             }
         })?;
         display.quit = Some(quit);
         let m = &display.monitor;
-        eprintln!(
+        logln!(
             "virtual display: {w}x{h} at {}x{}, up to {rate} Hz, {}x{} on the desktop at {},{}, node {node}",
             shape.scale,
             if shape.upright { ", upright" } else { "" },
@@ -181,7 +181,7 @@ impl VirtualDisplay {
         let output = format!("output.Virtual-{NAME}");
         // A rate over 60 is a mode of its own (KWin makes it at 60 Hz).
         if self.rate > 61 && !doctor(&[format!("{output}.addCustomMode.{width}.{height}.{}.full", self.rate * 1000)]) {
-            eprintln!("virtual display stays at 60 Hz");
+            logln!("virtual display stays at 60 Hz");
         }
         let mut settings = vec![
             format!("{output}.scale.{scale}"),
@@ -189,7 +189,7 @@ impl VirtualDisplay {
         ];
         match mode_id(width, height, self.rate) {
             Some(id) => settings.insert(0, format!("{output}.mode.{id}")),
-            None => eprintln!("virtual display: no {width}x{height} mode to pick"),
+            None => logln!("virtual display: no {width}x{height} mode to pick"),
         }
         doctor(&settings);
         let (tx, rx) = channel();
@@ -217,7 +217,7 @@ impl VirtualDisplay {
         (self.shape, self.rate) = (shape, rate);
         self.set_up();
         self.asked = (width, height, rate);
-        eprintln!(
+        logln!(
             "virtual display now {}x{} on the desktop{}, up to {rate} Hz",
             self.monitor.width,
             self.monitor.height,
@@ -270,7 +270,7 @@ impl Drop for VirtualDisplay {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        eprintln!("virtual display removed");
+        logln!("virtual display removed");
     }
 }
 
@@ -283,13 +283,13 @@ fn primary(shown: bool) {
     let first = order.first().map(String::as_str);
     if shown {
         if first != Some(ours.as_str()) && doctor(&[format!("output.{ours}.priority.1")]) {
-            eprintln!("virtual display is the primary display");
+            logln!("virtual display is the primary display");
         }
     } else if first == Some(ours.as_str())
         && let Some(next) = order.iter().find(|name| **name != ours)
         && doctor(&[format!("output.{next}.priority.1")])
     {
-        eprintln!("{next} is the primary display again");
+        logln!("{next} is the primary display again");
     }
 }
 
@@ -359,7 +359,7 @@ fn run(
         queue.dispatch_pending(&mut state)?;
         conn.flush()?;
         if state.closed {
-            eprintln!("the desktop closed the virtual display");
+            logln!("the desktop closed the virtual display");
             break;
         }
     }
@@ -400,12 +400,12 @@ fn doctor(settings: &[String]) -> bool {
             let said = String::from_utf8_lossy(&o.stderr);
             let said = said.trim();
             if !said.is_empty() {
-                eprintln!("kscreen-doctor {}: {said}", settings.join(" "));
+                logln!("kscreen-doctor {}: {said}", settings.join(" "));
             }
             o.status.success()
         }
         Err(e) => {
-            eprintln!("no kscreen-doctor ({e})");
+            logln!("no kscreen-doctor ({e})");
             false
         }
     }

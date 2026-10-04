@@ -83,7 +83,7 @@ static UNDER_WAY: AtomicBool = AtomicBool::new(false);
 /// [sha256]; nothing if it's this build already, or an update is under way.
 pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     if sha256.eq_ignore_ascii_case(build()) {
-        eprintln!("update: this is that build already");
+        logln!("update: this is that build already");
         report("failed", None, "It already runs the build the server has, so there was nothing to install.");
         return;
     }
@@ -92,7 +92,7 @@ pub fn start(url: String, sha256: String, status: Arc<Mutex<Status>>) {
     }
     let _ = std::thread::Builder::new().name("update".into()).spawn(move || {
         if let Err(e) = update(&url, &sha256, &status) {
-            eprintln!("update failed: {e:#}");
+            logln!("update failed: {e:#}");
             report("failed", None, &format!("{e:#}"));
             UNDER_WAY.store(false, Ordering::SeqCst);
         }
@@ -105,7 +105,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     // Cloudflare tunnel keeps .exe files for hours) must not hand back an
     // older copy under the same address.
     let url = &format!("{url}{}v={sha256}", if url.contains('?') { '&' } else { '?' });
-    eprintln!("update: downloading {url}");
+    logln!("update: downloading {url}");
     report("downloading", Some(0), "");
     let mut body = Vec::new();
     let response = ureq::get(url).call().with_context(|| format!("couldn't download {url}"))?;
@@ -151,7 +151,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     let mut said = false;
     while status.lock().unwrap().viewer.is_some() {
         if !said {
-            eprintln!("update: waiting until nobody's connected");
+            logln!("update: waiting until nobody's connected");
             report("waiting", None, "until nobody is connected");
             said = true;
         }
@@ -169,7 +169,7 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
     report("installing", None, "");
     let _ = std::fs::write(trial_marker(&exe), "0");
     std::fs::rename(&new, &exe).with_context(|| format!("can't replace {}", exe.display()))?;
-    eprintln!("update: in place, starting again");
+    logln!("update: in place, starting again");
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt as _;
@@ -181,14 +181,14 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
         // The service's worker just ends: the service starts the new build
         // (and puts the old one back if that keeps failing).
         if crate::win::paths::service_mode() {
-            std::process::exit(0);
+            crate::logs::exit(0);
         }
         // Otherwise the new build is started beside this one and told to wait
         // for it to end (it holds the single-instance lock and the settings
         // page's port); one that dies at once is put right back.
         let args: Vec<_> = std::env::args_os().skip(1).collect();
         let put_back = |why: String| -> Result<()> {
-            eprintln!("update: {why}; going back to the one before");
+            logln!("update: {why}; going back to the one before");
             let bad = exe.with_extension("bad");
             let _ = std::fs::remove_file(&bad);
             std::fs::rename(&exe, &bad)?;
@@ -201,18 +201,18 @@ fn update(url: &str, sha256: &str, status: &Mutex<Status>) -> Result<()> {
             Ok(child) => child,
             Err(e) => {
                 put_back(format!("couldn't start the new build: {e}"))?;
-                std::process::exit(0);
+                crate::logs::exit(0);
             }
         };
         for _ in 0..10 {
             std::thread::sleep(Duration::from_millis(300));
             if let Ok(Some(code)) = child.try_wait() {
                 put_back(format!("the new build ended at once ({code})"))?;
-                std::process::exit(0);
+                crate::logs::exit(0);
             }
         }
         // It's waiting for this one to end, which frees what it needs.
-        std::process::exit(0)
+        crate::logs::exit(0)
     }
 }
 
@@ -253,7 +253,7 @@ pub fn startup_check() {
     let tries = text.trim().parse::<u32>().unwrap_or(0) + 1;
     let old = exe.with_extension("old");
     if judge(tries, old.exists()) == Trial::GoBack {
-        eprintln!("update: this build failed to stay up {tries} times; going back to the one before");
+        logln!("update: this build failed to stay up {tries} times; going back to the one before");
         let _ = std::fs::remove_file(&marker);
         let bad = exe.with_extension("bad");
         let _ = std::fs::remove_file(&bad);
@@ -267,7 +267,7 @@ pub fn startup_check() {
     let _ = std::thread::Builder::new().name("trial".into()).spawn(move || {
         std::thread::sleep(Duration::from_secs(90));
         if std::fs::remove_file(&marker).is_ok() {
-            eprintln!("update: this build has stayed up; it's kept");
+            logln!("update: this build has stayed up; it's kept");
         }
     });
 }
@@ -279,13 +279,13 @@ fn relaunch(exe: &std::path::Path) {
     {
         use std::os::unix::process::CommandExt as _;
         let err = std::process::Command::new(exe).args(std::env::args_os().skip(1)).exec();
-        eprintln!("update: couldn't start the build before: {err}");
+        logln!("update: couldn't start the build before: {err}");
     }
     #[cfg(windows)]
     {
         let args: Vec<_> = std::env::args_os().skip(1).collect();
         let _ = crate::win::service::start_detached(exe, args, Some(std::process::id()));
-        std::process::exit(0);
+        crate::logs::exit(0);
     }
 }
 

@@ -345,8 +345,8 @@ pub fn seed_from_env(db: &rusqlite::Connection) {
         ),
     };
     match done {
-        Ok(_) => println!("Single sign-on: {} ({}), from the environment", p.name, p.issuer),
-        Err(e) => eprintln!("Single sign-on from the environment didn't save: {e}"),
+        Ok(_) => crate::log_line!("Single sign-on: {} ({}), from the environment", p.name, p.issuer),
+        Err(e) => crate::log_line!("Single sign-on from the environment didn't save: {e}"),
     }
 }
 
@@ -476,7 +476,7 @@ pub async fn start(
     match begin(&p, &redirect, for_app, ret.clone(), challenge, link).await {
         Ok(url) => Redirect::to(&url).into_response(),
         Err(e) => {
-            eprintln!("sso: couldn't start {}: {e:#}", p.name);
+            crate::log_line!("sso: couldn't start {}: {e:#}", p.name);
             failed(for_app, ret.as_deref(), &format!("{} didn't answer. Check its address in Settings.", p.name))
         }
     }
@@ -587,7 +587,7 @@ pub async fn callback(
     let who = match exchange(&p, &redirect, code, &wait).await {
         Ok(w) => w,
         Err(e) => {
-            eprintln!("sso: {} sign-in failed: {e:#}", p.name);
+            crate::log_line!("sso: {} sign-in failed: {e:#}", p.name);
             app.limits.failed(&ip, Guess::SignIn);
             return failed(for_app, ret, &format!("{} sign-in didn't check out.", p.name));
         }
@@ -614,7 +614,7 @@ pub async fn callback(
     let token = match start_session(&app, uid) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("sso: no session: {e:#}");
+            crate::log_line!("sso: no session: {e:#}");
             return failed(for_app, ret, "Couldn't sign you in.");
         }
     };
@@ -766,7 +766,7 @@ fn username_from(who: &Who) -> String {
 fn resolve(app: &App, p: &Provider, who: &Who) -> Result<(i64, String, &'static str), String> {
     let db = app.db.lock().unwrap();
     let sql_err = |e: rusqlite::Error| {
-        eprintln!("sso: {e}");
+        crate::log_line!("sso: {e}");
         "Couldn't sign you in.".to_owned()
     };
     // Promote by a claim, never demote.
@@ -1021,7 +1021,7 @@ async fn checked(app: &App, headers: &HeaderMap, e: &Edit, secret: &str, id: i64
     }
     .await;
     if let Err(err) = tried {
-        eprintln!("sso: {} didn't check out: {err:#}", p.name);
+        crate::log_line!("sso: {} didn't check out: {err:#}", p.name);
         return Err(ApiError::new(
             StatusCode::BAD_REQUEST,
             "The server couldn't reach that Issuer Address (it looks for /.well-known/openid-configuration there). Check the address, and that this server can reach it.",

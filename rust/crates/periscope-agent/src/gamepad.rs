@@ -143,11 +143,11 @@ impl Pads {
             }
             match make(pad) {
                 Ok(device) => {
-                    eprintln!("controller {pad} plugged in");
+                    logln!("controller {pad} plugged in");
                     self.pads.insert(pad, (device, State::default()));
                 }
                 Err(e) => {
-                    eprintln!(
+                    logln!(
                         "no controller: {e} (games need write access to /dev/uinput, which Steam's \
                          or KDE Connect's device rules give)"
                     );
@@ -165,7 +165,7 @@ impl Pads {
 
     pub fn unplug(&mut self, pad: u8) {
         if self.pads.remove(&pad).is_some() {
-            eprintln!("controller {pad} unplugged");
+            logln!("controller {pad} unplugged");
         }
     }
 }

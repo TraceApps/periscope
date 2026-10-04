@@ -4,11 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../app/app_scope.dart';
 import '../../../core/file_names.dart';
 import '../../../core/platform/save_file.dart';
 import '../../../core/theme/theme.dart';
@@ -55,45 +53,6 @@ class LogScreen extends StatefulWidget {
 
   @override
   State<LogScreen> createState() => _LogScreenState();
-}
-
-/// A computer's agent log (its page, Diagnostics): what its agent logged in
-/// the last day, fetched from it through the server while it's online.
-class AgentLogScreen extends StatelessWidget {
-  const AgentLogScreen({
-    required this.id,
-    required this.name,
-    this.fetch,
-    super.key,
-  });
-
-  final int id;
-  final String name;
-
-  /// Reads the log; the server's, unless a test stands in.
-  final Future<String> Function()? fetch;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final server = AppScope.of(context).server;
-    return LogScreen(
-      title: l.agentLogTitle,
-      intro: l.agentLogIntro(name),
-      fetch: (_) async {
-        final read = fetch;
-        if (read != null) return read();
-        final bytes = await server!.apiBytes('/devices/$id/logs');
-        return utf8.decode(bytes, allowMalformed: true);
-      },
-      fileName: () =>
-          '$name-periscope-agent-'
-          '${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
-      extension: 'log',
-      fileType: l.deviceLogFileType,
-      empty: (_) => l.agentLogNone,
-    );
-  }
 }
 
 class _LogScreenState extends State<LogScreen> {

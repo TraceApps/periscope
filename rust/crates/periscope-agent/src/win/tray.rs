@@ -106,7 +106,7 @@ pub fn run_client(port: u16) -> windows::core::Result<()> {
             }
             Err(_) => {
                 if !said {
-                    eprintln!("the service isn't answering on port {port}");
+                    logln!("the service isn't answering on port {port}");
                     said = true;
                 }
                 *status.lock().unwrap() = Status::default();
@@ -166,7 +166,7 @@ pub fn start(status: Arc<Mutex<Status>>, url: String, approvals: Option<Approval
     }
     let _ = std::thread::Builder::new().name("tray".into()).spawn(|| {
         if let Err(e) = run() {
-            eprintln!("no tray icon: {e}");
+            logln!("no tray icon: {e}");
         }
     });
 }
@@ -353,7 +353,7 @@ fn command(id: usize) {
         ID_QUIT => {
             if CLIENT.load(std::sync::atomic::Ordering::Relaxed) {
                 remove();
-                std::process::exit(0)
+                crate::logs::exit(0)
             }
             if let Some(a) = &tray.approvals {
                 a.tell(
@@ -365,7 +365,7 @@ fn command(id: usize) {
                 std::thread::sleep(Duration::from_millis(600));
             }
             remove();
-            std::process::exit(0)
+            crate::logs::exit(0)
         }
         _ => {}
     }

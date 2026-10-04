@@ -220,7 +220,7 @@ fn spawn_pipewire(
         .name("pipewire".into())
         .spawn(move || {
             if let Err(e) = run_pipewire(Some(fd), sinks, cursor_sink, quit_rx) {
-                eprintln!("capture stopped: {e:#}");
+                logln!("capture stopped: {e:#}");
             }
         })?;
     Ok((Arc::new(monitors), cursor, quit))
@@ -310,7 +310,7 @@ pub fn start_remote() -> Result<Capture> {
     })??;
 
     for (i, (node, (x, y), (w, h))) in streams.iter().enumerate() {
-        eprintln!("monitor {}: {w}x{h} at {x},{y} (node {node})", i + 1);
+        logln!("monitor {}: {w}x{h} at {x},{y} (node {node})", i + 1);
     }
     let (monitors, cursor, quit) = spawn_pipewire(fd, streams)?;
     let view = Arc::new(Mutex::new(View::All));
@@ -344,7 +344,7 @@ pub fn start_remote() -> Result<Capture> {
                         None => std::future::pending::<()>().await,
                     }
                 } => {
-                    eprintln!("the desktop ended the remote session");
+                    logln!("the desktop ended the remote session");
                     alive_task.store(false, Ordering::Relaxed);
                     break;
                 }
@@ -426,7 +426,7 @@ pub fn start_remote() -> Result<Capture> {
             };
             heard.report(&task_monitors);
             if let Err(e) = result {
-                eprintln!("input refused: {e}");
+                logln!("input refused: {e}");
                 if e.to_string().contains("Invalid session") {
                     alive_task.store(false, Ordering::Relaxed);
                     break;
@@ -718,14 +718,14 @@ fn connect_stream<'c>(
             let mut params = pods;
             let _ = stream.update_params(&mut params);
             if dmabuf {
-                eprintln!("GPU buffers, modifier {:#x}", state.format.modifier());
+                logln!("GPU buffers, modifier {:#x}", state.format.modifier());
             }
             if parsed {
                 let max = state.format.max_framerate();
                 let rate = if max.denom > 0 { max.num.div_ceil(max.denom) } else { 0 };
                 state.sink.rate.store(rate, Ordering::Relaxed);
                 let size = state.format.size();
-                eprintln!(
+                logln!(
                     "capturing {}x{} {:?} at up to {}/{} fps",
                     size.width,
                     size.height,
@@ -775,7 +775,7 @@ fn connect_stream<'c>(
                     match GpuCapture::new(gpu) {
                         Ok(g) => state.gpu = Some(g),
                         Err(e) => {
-                            eprintln!("no GPU capture: {e:#}");
+                            logln!("no GPU capture: {e:#}");
                             return;
                         }
                     }
@@ -799,7 +799,7 @@ fn connect_stream<'c>(
                             at: (0, 0),
                         }]),
                     }),
-                    Err(e) => eprintln!("GPU frame failed: {e:#}"),
+                    Err(e) => logln!("GPU frame failed: {e:#}"),
                 }
                 return;
             }

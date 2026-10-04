@@ -5125,7 +5125,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsIntro.
   ///
   /// In en, this message translates to:
-  /// **'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging, make it happen again, then copy or save the log and attach it to a bug report.'**
+  /// **'When something goes wrong, such as a connection that gets stuck, turn on Diagnostic Logging and make it happen again. Each session gets its own log: open it to copy or save it for a bug report.'**
   String get diagnosticsIntro;
 
   /// No description provided for @diagnosticsLogging.
@@ -5143,80 +5143,50 @@ abstract class AppLocalizations {
   /// No description provided for @diagnosticsPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'The log holds host addresses and what happened, never passwords or keys. It stays on this device until you copy or save it, and is cleared when Periscope closes.'**
+  /// **'The logs hold host addresses and what happened, never passwords or keys. They stay on this device (the newest 20 sessions, a few MB at most) unless you copy, share or save one.'**
   String get diagnosticsPrivacy;
 
-  /// No description provided for @diagnosticsShare.
+  /// No description provided for @diagnosticsLogs.
   ///
   /// In en, this message translates to:
-  /// **'Share Log'**
-  String get diagnosticsShare;
-
-  /// No description provided for @diagnosticsShareBody.
-  ///
-  /// In en, this message translates to:
-  /// **'By email, message or any app'**
-  String get diagnosticsShareBody;
-
-  /// No description provided for @diagnosticsShareSubject.
-  ///
-  /// In en, this message translates to:
-  /// **'Periscope diagnostics'**
-  String get diagnosticsShareSubject;
-
-  /// No description provided for @diagnosticsCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy Log'**
-  String get diagnosticsCopy;
-
-  /// No description provided for @diagnosticsCopyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'To paste into a bug report'**
-  String get diagnosticsCopyBody;
-
-  /// No description provided for @diagnosticsSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Log'**
-  String get diagnosticsSave;
+  /// **'Logs'**
+  String get diagnosticsLogs;
 
   /// No description provided for @diagnosticsClear.
   ///
   /// In en, this message translates to:
-  /// **'Clear Log'**
+  /// **'Clear Logs'**
   String get diagnosticsClear;
+
+  /// No description provided for @diagnosticsClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Every Log?'**
+  String get diagnosticsClearTitle;
+
+  /// No description provided for @diagnosticsClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every diagnostic log kept on this device is deleted.'**
+  String get diagnosticsClearBody;
+
+  /// No description provided for @diagnosticsClearAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get diagnosticsClearAction;
 
   /// No description provided for @diagnosticsCleared.
   ///
   /// In en, this message translates to:
-  /// **'Log cleared'**
+  /// **'Logs cleared.'**
   String get diagnosticsCleared;
-
-  /// No description provided for @diagnosticsCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Copied.'**
-  String get diagnosticsCopied;
 
   /// No description provided for @diagnosticsEmpty.
   ///
   /// In en, this message translates to:
   /// **'Nothing recorded yet. Turn on Diagnostic Logging and try again.'**
   String get diagnosticsEmpty;
-
-  /// No description provided for @diagnosticsSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Log saved: {name}'**
-  String diagnosticsSaved(String name);
-
-  /// No description provided for @diagnosticsSaveFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t save the log.'**
-  String get diagnosticsSaveFailed;
 
   /// No description provided for @diagnosticsFileType.
   ///
@@ -8995,13 +8965,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceLog.
   ///
   /// In en, this message translates to:
-  /// **'Get Log'**
+  /// **'Get Logs'**
   String get deviceLog;
 
   /// No description provided for @deviceLogBody.
   ///
   /// In en, this message translates to:
-  /// **'Its log from the last day, to read, copy or save.'**
+  /// **'Its logs, one for each session, to read, copy or save.'**
   String get deviceLogBody;
 
   /// No description provided for @deviceLogOffline.
@@ -10636,17 +10606,119 @@ abstract class AppLocalizations {
   /// **'Agent Log'**
   String get agentLogTitle;
 
-  /// No description provided for @agentLogIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'What the agent on {name} logged in the last day, newest at the bottom. Share it with whoever\'s helping you.'**
-  String agentLogIntro(String name);
-
   /// No description provided for @agentLogNone.
   ///
   /// In en, this message translates to:
   /// **'Nothing logged yet.'**
   String get agentLogNone;
+
+  /// No description provided for @agentLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Logs'**
+  String get agentLogsTitle;
+
+  /// No description provided for @agentLogsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'What the agent on {name} logged: one log for each session, and one for the time between them. Pick one to read it.'**
+  String agentLogsIntro(String name);
+
+  /// No description provided for @agentLogsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No logs yet.'**
+  String get agentLogsNone;
+
+  /// No description provided for @agentLogReadIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}. Newest at the bottom. Share it with whoever\'s helping you.'**
+  String agentLogReadIntro(String detail);
+
+  /// No description provided for @agentLogSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Session'**
+  String get agentLogSession;
+
+  /// No description provided for @agentLogSessionWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Session with {names}'**
+  String agentLogSessionWith(String names);
+
+  /// No description provided for @agentLogBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'Between Sessions'**
+  String get agentLogBetween;
+
+  /// No description provided for @agentLogOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Output'**
+  String get agentLogOutput;
+
+  /// No description provided for @agentLogToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today {time}'**
+  String agentLogToday(String time);
+
+  /// No description provided for @agentLogYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday {time}'**
+  String agentLogYesterday(String time);
+
+  /// No description provided for @agentLogUnderMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Under 1 min'**
+  String get agentLogUnderMinute;
+
+  /// No description provided for @agentLogMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} min'**
+  String agentLogMinutes(int n);
+
+  /// No description provided for @agentLogHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h'**
+  String agentLogHours(int h);
+
+  /// No description provided for @agentLogHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h {m} min'**
+  String agentLogHoursMinutes(int h, int m);
+
+  /// No description provided for @agentLogSoFar.
+  ///
+  /// In en, this message translates to:
+  /// **'{length} so far'**
+  String agentLogSoFar(String length);
+
+  /// No description provided for @agentLogKb.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} KB'**
+  String agentLogKb(int n);
+
+  /// No description provided for @agentLogDetailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed'**
+  String get agentLogDetailed;
+
+  /// No description provided for @agentLogNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get agentLogNow;
 
   /// No description provided for @evSyncDeleted.
   ///

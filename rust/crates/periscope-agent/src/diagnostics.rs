@@ -7,10 +7,11 @@
 //! in the agent's settings folder says so). AGENT_DEBUG=1 in the agent's
 //! environment keeps it on too, for testing.
 //!
-//! The log itself is the journal's on Linux (the agent runs as a service,
-//! and the journal keeps itself to its own size limits), and a file on
-//! Windows kept to the last [LOG_KEPT] bytes (two files of half that, see
-//! [rotate]); [logs] reads it back for the settings page and the server.
+//! The log itself is crate::logs: a file per session and per run, each
+//! kept small enough to read whole. The installed Windows agent's own
+//! output (what doesn't go through the log: a crash, a library's words)
+//! is a file kept to the last [LOG_KEPT] bytes (two files of half that,
+//! see [rotate]).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -54,7 +55,7 @@ pub fn kept() -> bool {
     KEEP_READ.call_once(|| {
         if keep_file().exists() {
             KEEP.store(true, Ordering::Relaxed);
-            eprintln!("detailed logging on until turned off (version {})", env!("CARGO_PKG_VERSION"));
+            logln!("detailed logging on until turned off (version {})", env!("CARGO_PKG_VERSION"));
         }
     });
     KEEP.load(Ordering::Relaxed)
@@ -83,9 +84,9 @@ pub fn set(minutes: u64) {
     keep_off();
     UNTIL.store(if minutes == 0 { 0 } else { now() + minutes * 60 }, Ordering::Relaxed);
     if minutes == 0 && was {
-        eprintln!("detailed logging off");
+        logln!("detailed logging off");
     } else if minutes > 0 {
-        eprintln!("detailed logging on for {minutes} min (version {})", env!("CARGO_PKG_VERSION"));
+        logln!("detailed logging on for {minutes} min (version {})", env!("CARGO_PKG_VERSION"));
     }
 }
 
@@ -97,10 +98,10 @@ pub fn keep() {
     let file = keep_file();
     let _ = std::fs::create_dir_all(file.parent().unwrap_or(&file));
     if let Err(e) = std::fs::write(&file, b"on\n") {
-        eprintln!("couldn't keep detailed logging on after a restart: {e}");
+        logln!("couldn't keep detailed logging on after a restart: {e}");
     }
     if !was {
-        eprintln!("detailed logging on until turned off (version {})", env!("CARGO_PKG_VERSION"));
+        logln!("detailed logging on until turned off (version {})", env!("CARGO_PKG_VERSION"));
     }
 }
 
@@ -114,7 +115,7 @@ fn keep_off() {
 /// How much of the log a file-kept log holds: two files of half this each,
 /// the one being written and the one before.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub const LOG_KEPT: u64 = 10 << 20;
+pub const LOG_KEPT: u64 = 1 << 20;
 
 /// The log before [path]'s, moved aside when it filled (agent.log.1).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -142,24 +143,6 @@ pub fn read_rotated(path: &Path) -> Option<String> {
     let read = |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     let text = read(&previous(path)) + &read(path);
     (!text.is_empty()).then_some(text)
-}
-
-/// The agent's recent log, newest last: what the journal (or its file) has
-/// of it, up to [MOST] bytes. A help session's agent isn't a service, and
-/// has none kept.
-pub fn logs() -> String {
-    const MOST: usize = 2 << 20;
-    match crate::service::logs() {
-        Some(text) => newest(&text, MOST).to_owned(),
-        None => "No log is kept for this agent (it isn't running as a service).\n".to_owned(),
-    }
-}
-
-/// The last [most] bytes of [text], from a character's start.
-fn newest(text: &str, most: usize) -> &str {
-    let start = text.len().saturating_sub(most);
-    let start = (start..text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(text.len());
-    &text[start..]
 }
 
 #[cfg(test)]
@@ -199,14 +182,6 @@ mod tests {
         assert!(!text.contains("first") && text.starts_with("second\n") && text.ends_with("third\n"));
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_newest_part_starts_at_a_character() {
-        assert_eq!(newest("abcdef", 3), "def");
-        assert_eq!(newest("ab", 10), "ab");
-        // "é" is two bytes: never cut in half.
-        assert_eq!(newest("aéb", 2), "b");
     }
 
     #[test]
