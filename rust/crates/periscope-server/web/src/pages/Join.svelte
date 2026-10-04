@@ -61,7 +61,7 @@
         <div class="step">
           <span class="n">1</span>
           {#if windows}
-            <p>Open <b>Windows PowerShell</b> and paste this. It downloads the agent, joins, and runs it at sign-in.</p>
+            <p>Open <b>Windows PowerShell</b> and paste this. It downloads the agent, joins, and runs it for the whole computer, from startup and at the sign-in screen: Windows asks for an administrator's approval once. Without it, the agent runs for you only, while you're signed in, and can be upgraded later.</p>
           {:else}
             <p>Open a terminal and paste this. It downloads the agent, joins, and starts it with your desktop.</p>
           {/if}
@@ -75,18 +75,6 @@
             <p>When your desktop asks to share the screen, allow it. That's all.</p>
           {/if}
         </div>
-        {#if windows}
-          <details>
-            <summary>Needed before anyone signs in, or at the lock screen?</summary>
-            <div class="manual">
-              <p class="muted">
-                This installs it as a Windows service for the whole computer: reachable at the sign-in screen and
-                through administrator prompts (UAC), for every account. It needs an administrator's approval once.
-              </p>
-              <Copy label="Service Install Command" value={`irm ${url}/install-service.ps1 | iex`} />
-            </div>
-          </details>
-        {/if}
       {:else}
         <div class="note">
           <Icon name="terminal" />
@@ -104,7 +92,9 @@
               <a class="button primary" href="/downloads/periscope-agent-windows-x64.exe" download>
                 <Icon name="download" size={18} />Windows (x64)</a>
             </div>
-            <p class="muted">Then, in the folder it's in, join and install (PowerShell):</p>
+            <p class="muted">Then, in the folder it's in, install it for the whole computer and join (PowerShell; Windows asks for an administrator):</p>
+            <pre>.\periscope-agent-windows-x64.exe install-service --join {url}</pre>
+            <p class="muted">Or, without an administrator, for you only:</p>
             <pre>.\periscope-agent-windows-x64.exe join {url}
 .\periscope-agent-windows-x64.exe install</pre>
           {:else}

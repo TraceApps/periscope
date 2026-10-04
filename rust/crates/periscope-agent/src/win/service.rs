@@ -90,6 +90,24 @@ pub fn stand_down() {
     signal_quit();
 }
 
+/// This person's copy gives way to the service for good, once the service
+/// has its identity (crate::carry): stopped, not started at sign-in, and
+/// out of the Start menu and Settings > Apps. Its program file stays (this
+/// process may be running from it); the service never starts it.
+pub fn give_way() {
+    stand_down();
+    remove_entries();
+}
+
+/// Out of sign-in, the Start menu and Settings > Apps.
+fn remove_entries() {
+    let _ = set_run(None);
+    delete_key(UNINSTALL_KEY);
+    if let Some(p) = super::known_folder(&windows::Win32::UI::Shell::FOLDERID_Programs) {
+        let _ = std::fs::remove_file(p.join("Periscope Agent.lnk"));
+    }
+}
+
 /// On again (the Start menu's Periscope Agent, or `start`): the installed
 /// program run if it isn't already, and said so at the computer either way.
 pub fn start() -> Result<()> {
@@ -195,6 +213,15 @@ pub fn watch_for_quit() {
             unsafe {
                 let Ok(event) = CreateEventW(None, true, false, PCWSTR(name.as_ptr())) else { return };
                 if WaitForSingleObject(event, INFINITE) == WAIT_OBJECT_0 {
+                    // Told by the service's install, upgraded from the
+                    // computer's page: this person's copy is cleared and its
+                    // entries go (as this person, whose they are), so a
+                    // leftover can't sign in to the server or be uninstalled
+                    // in the service's name.
+                    if crate::upgrade::under_way() && super::system::installed() {
+                        crate::carry::forget(&crate::access::dir());
+                        remove_entries();
+                    }
                     crate::logs::exit(0);
                 }
                 let _ = CloseHandle(event);

@@ -197,6 +197,12 @@ impl Settings {
                 self.chat.lock().unwrap().from_here(&body);
                 return Some(self.chat_state());
             }
+            // Upgrade to Full Access, from here (the computer's page on the
+            // server has it too).
+            (tiny_http::Method::Post, "/api/upgrade") => {
+                crate::upgrade::start("Someone at this computer");
+                false
+            }
             (tiny_http::Method::Post, "/api/diagnostics") => {
                 match body.trim() {
                     "keep" => crate::diagnostics::keep(),
@@ -228,7 +234,7 @@ impl Settings {
                     std::thread::sleep(std::time::Duration::from_millis(800));
                     #[cfg(target_os = "linux")]
                     if crate::hostd::system_mode() {
-                        let _ = crate::hostd::uninstall(forget);
+                        let _ = crate::hostd::uninstall_detached(forget);
                         return;
                     }
                     #[cfg(windows)]
@@ -321,6 +327,9 @@ impl Settings {
             "diagnosticsMinutes": crate::diagnostics::minutes_left(),
             "diagnosticsKept": crate::diagnostics::kept(),
             "chatRevision": self.chat.lock().unwrap().revision,
+            "runsAs": crate::server::runs_as(false),
+            "upgradeState": crate::upgrade::progress().state,
+            "upgradeDetail": crate::upgrade::progress().detail,
         });
         tiny_http::Response::from_data(body.to_string().into_bytes())
             .with_header(header("Content-Type", "application/json"))

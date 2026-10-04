@@ -22,6 +22,10 @@ thread_local! {
     static CURRENT: RefCell<Option<(HDESK, String)>> = const { RefCell::new(None) };
 }
 
+/// The screen being watched is a desktop this agent can't reach (the
+/// sign-in or lock screen, or an admin prompt), said to the viewer.
+pub static OUT_OF_REACH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Whether the input is on a desktop this process can't open: the lock or
 /// sign-in screen, or a UAC prompt, for an agent that isn't the service
 /// (only SYSTEM reaches them).

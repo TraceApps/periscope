@@ -178,6 +178,7 @@ pub async fn overview(State(app): State<Arc<App>>, user: User, headers: HeaderMa
                 "revoked": r.get::<_, Option<i64>>(9)?.is_some(),
                 "url": format!("{base}/join/{token}"),
                 "command": format!("curl -fsSL {base}/join/{token}/install.sh | sh"),
+                "windows_command": format!("irm {base}/join/{token}/install.ps1 | iex"),
             }))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -235,6 +236,7 @@ pub async fn new_key(
         "token": token,
         "url": format!("{base}/join/{token}"),
         "command": format!("curl -fsSL {base}/join/{token}/install.sh | sh"),
+        "windows_command": format!("irm {base}/join/{token}/install.ps1 | iex"),
     })))
 }
 

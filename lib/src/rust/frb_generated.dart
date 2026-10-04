@@ -3118,25 +3118,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           screen: dco_decode_opt_box_autoadd_u_16(raw[1]),
         );
       case 31:
+        return BridgeEvent_AgentSignInScreen(up: dco_decode_bool(raw[1]));
+      case 32:
         return BridgeEvent_AgentChat(
           id: dco_decode_String(raw[1]),
           from: dco_decode_String(raw[2]),
           text: dco_decode_String(raw[3]),
           at: dco_decode_i_64(raw[4]),
         );
-      case 32:
-        return BridgeEvent_AgentChatAck(id: dco_decode_String(raw[1]));
       case 33:
-        return BridgeEvent_Microphone(open: dco_decode_bool(raw[1]));
+        return BridgeEvent_AgentChatAck(id: dco_decode_String(raw[1]));
       case 34:
+        return BridgeEvent_Microphone(open: dco_decode_bool(raw[1]));
+      case 35:
         return BridgeEvent_AgentClipboardImage(
           png: dco_decode_list_prim_u_8_strict(raw[1]),
         );
-      case 35:
+      case 36:
         return BridgeEvent_AgentFilesCopied(
           files: dco_decode_list_agent_copied_file(raw[1]),
         );
-      case 36:
+      case 37:
         return BridgeEvent_AgentAbout(
           osId: dco_decode_opt_String(raw[1]),
           osName: dco_decode_opt_String(raw[2]),
@@ -3772,6 +3774,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_screen = sse_decode_opt_box_autoadd_u_16(deserializer);
         return BridgeEvent_AgentVirtualDisplay(screen: var_screen);
       case 31:
+        var var_up = sse_decode_bool(deserializer);
+        return BridgeEvent_AgentSignInScreen(up: var_up);
+      case 32:
         var var_id = sse_decode_String(deserializer);
         var var_from = sse_decode_String(deserializer);
         var var_text = sse_decode_String(deserializer);
@@ -3782,19 +3787,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           text: var_text,
           at: var_at,
         );
-      case 32:
+      case 33:
         var var_id = sse_decode_String(deserializer);
         return BridgeEvent_AgentChatAck(id: var_id);
-      case 33:
+      case 34:
         var var_open = sse_decode_bool(deserializer);
         return BridgeEvent_Microphone(open: var_open);
-      case 34:
+      case 35:
         var var_png = sse_decode_list_prim_u_8_strict(deserializer);
         return BridgeEvent_AgentClipboardImage(png: var_png);
-      case 35:
+      case 36:
         var var_files = sse_decode_list_agent_copied_file(deserializer);
         return BridgeEvent_AgentFilesCopied(files: var_files);
-      case 36:
+      case 37:
         var var_osId = sse_decode_opt_String(deserializer);
         var var_osName = sse_decode_opt_String(deserializer);
         var var_osVersion = sse_decode_opt_String(deserializer);
@@ -4577,28 +4582,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case BridgeEvent_AgentVirtualDisplay(screen: final screen):
         sse_encode_i_32(30, serializer);
         sse_encode_opt_box_autoadd_u_16(screen, serializer);
+      case BridgeEvent_AgentSignInScreen(up: final up):
+        sse_encode_i_32(31, serializer);
+        sse_encode_bool(up, serializer);
       case BridgeEvent_AgentChat(
         id: final id,
         from: final from,
         text: final text,
         at: final at,
       ):
-        sse_encode_i_32(31, serializer);
+        sse_encode_i_32(32, serializer);
         sse_encode_String(id, serializer);
         sse_encode_String(from, serializer);
         sse_encode_String(text, serializer);
         sse_encode_i_64(at, serializer);
       case BridgeEvent_AgentChatAck(id: final id):
-        sse_encode_i_32(32, serializer);
+        sse_encode_i_32(33, serializer);
         sse_encode_String(id, serializer);
       case BridgeEvent_Microphone(open: final open):
-        sse_encode_i_32(33, serializer);
+        sse_encode_i_32(34, serializer);
         sse_encode_bool(open, serializer);
       case BridgeEvent_AgentClipboardImage(png: final png):
-        sse_encode_i_32(34, serializer);
+        sse_encode_i_32(35, serializer);
         sse_encode_list_prim_u_8_strict(png, serializer);
       case BridgeEvent_AgentFilesCopied(files: final files):
-        sse_encode_i_32(35, serializer);
+        sse_encode_i_32(36, serializer);
         sse_encode_list_agent_copied_file(files, serializer);
       case BridgeEvent_AgentAbout(
         osId: final osId,
@@ -4617,7 +4625,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         chat: final chat,
         gameMode: final gameMode,
       ):
-        sse_encode_i_32(36, serializer);
+        sse_encode_i_32(37, serializer);
         sse_encode_opt_String(osId, serializer);
         sse_encode_opt_String(osName, serializer);
         sse_encode_opt_String(osVersion, serializer);

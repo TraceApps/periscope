@@ -35,6 +35,7 @@
   .row .what { min-width: 0; }
   .row .what b { display: block; font-weight: 600; }
   .row .what span { color: var(--muted); font-size: 14px; }
+  #upgradeState:not(:empty) { display: block; margin-top: 4px; }
   .muted { color: var(--muted); }
   button { font: inherit; font-weight: 600; border-radius: 9px; padding: 7px 14px; cursor: pointer;
     border: 1px solid var(--line); background: transparent; color: var(--text); white-space: nowrap; }
@@ -162,6 +163,12 @@
 
   <section>
     <h2>This Computer</h2>
+    <div class="row" id="runsAsRow" hidden>
+      <div class="what"><b>Runs As</b>
+        <span id="runsAs"></span>
+        <span id="upgradeState"></span></div>
+      <div class="buttons"><button id="upgrade" hidden>Upgrade to Full Access</button></div>
+    </div>
     <dl id="about"></dl>
   </section>
 
@@ -223,6 +230,23 @@ function row(name, detail, button) {
 let codeUntil = 0;
 
 function show(s) {
+  // Service or this person, and Upgrade to Full Access (the computer's page
+  // on the server says the same).
+  if (s.runsAs === 'service' || s.runsAs === 'person') {
+    $('runsAsRow').hidden = false;
+    $('runsAs').textContent = s.runsAs === 'service'
+      ? 'Service: from startup, including the sign-in and lock screens and admin prompts.'
+      : 'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.';
+    const windows = s.about?.id === 'windows';
+    const asking = s.upgradeState === 'asking';
+    $('upgrade').hidden = !(s.runsAs === 'person' && windows);
+    $('upgrade').disabled = asking;
+    $('upgrade').textContent = asking ? 'Waiting for Approval…' : s.upgradeState === 'failed' ? 'Try Again' : 'Upgrade to Full Access';
+    $('upgradeState').textContent = s.runsAs !== 'person' ? ''
+      : !windows ? 'To upgrade, run periscope-agent install-service in a terminal here.'
+      : asking ? "Approve it in Windows' prompt. The agent then restarts as the service."
+      : s.upgradeState === 'failed' ? `Couldn't upgrade${s.upgradeDetail ? `: ${s.upgradeDetail}` : ''}.` : '';
+  }
   const a = s.about || {};
   $('uninstallWhat').textContent = 'Takes Periscope Agent off this computer: nobody can connect to it with Periscope any more.'
     + (s.server ? ` It also leaves ${s.server}, which drops it from its list.` : '');
@@ -424,6 +448,7 @@ async function showLogs() {
   }
 }
 $('refreshLogs').onclick = showLogs;
+$('upgrade').onclick = async () => show(await api('POST', '/api/upgrade'));
 showLogs();
 $('setPassword').onclick = () => { $('passwordForm').hidden = false; $('password1').focus(); };
 $('cancelPassword').onclick = () => { $('passwordForm').hidden = true; $('passwordForm').reset(); $('passwordError').textContent = ''; };

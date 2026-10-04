@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static SYSTEM_MODE: AtomicBool = AtomicBool::new(false);
@@ -277,14 +277,31 @@ fn again_as_root(args: &[String]) -> Result<()> {
 /// it. With [join], the server's install link, joined as the service. The
 /// person's own user service, if there is one, is turned off: one agent at a
 /// time.
-pub fn install(join: Option<&str>) -> Result<()> {
+pub fn install(join: Option<&str>, from: Option<&Path>) -> Result<()> {
     if !is_root() {
         let mut args = vec!["install-service".to_owned()];
         if let Some(link) = join {
             args.extend(["--join".to_owned(), link.to_owned()]);
         }
-        return again_as_root(&args);
+        // This person's agent goes with it, as the same computer (see
+        // crate::carry), to a service not installed yet.
+        let mine = crate::access::dir();
+        let carried = (!installed() && crate::carry::has_identity(&mine)).then_some(mine);
+        if let Some(dir) = &carried {
+            args.extend(["--from".to_owned(), dir.display().to_string()]);
+        }
+        again_as_root(&args)?;
+        if let Some(dir) = carried {
+            crate::carry::forget(&dir);
+        }
+        crate::service::give_way();
+        return Ok(());
     }
+    // A person's agent, carried over to a service not installed before:
+    // the one said (`--from`), or, run with sudo or pkexec already, the
+    // agent of whoever ran it.
+    let fresh = !installed();
+    let from = from.map(Path::to_path_buf).or_else(crate::carry::invoker_dir).filter(|_| fresh);
     anyhow::ensure!(Path::new("/run/systemd/system").exists(), "this computer doesn't run systemd, which the service needs");
     std::fs::create_dir_all(LIBEXEC)?;
     let bin = Path::new(LIBEXEC).join("periscope-agent");
@@ -302,14 +319,29 @@ pub fn install(join: Option<&str>) -> Result<()> {
         std::fs::create_dir_all(DATA)?;
         std::fs::set_permissions(DATA, std::fs::Permissions::from_mode(0o700))?;
     }
+    set_system_mode();
+    let carried = match &from {
+        Some(dir) if crate::carry::has_identity(dir) => {
+            crate::carry::carry(dir, &crate::access::dir())?;
+            println!("Kept this computer's identity, its place on its server and its paired devices.");
+            true
+        }
+        _ => false,
+    };
+    // Carried over, it's the same computer to the server (same identity,
+    // same owner), so a link is still joined: it may be another server's,
+    // or mend a removed one.
     if let Some(link) = join {
-        set_system_mode();
         let identity = crate::access::identity()?;
         let e = crate::server::join(link, &identity, &crate::about::about())?;
         println!("This computer joined {} (as device {}).", e.url, e.device);
     }
     // The person who ran sudo: their own agent gives way.
-    if let Ok(user) = std::env::var("SUDO_USER")
+    let user = std::env::var("SUDO_USER").ok().or_else(|| {
+        let uid: u32 = std::env::var("PKEXEC_UID").ok()?.parse().ok()?;
+        passwd_of(uid).map(|(name, _, _)| name)
+    });
+    if let Some(user) = user
         && user != "root"
     {
         let _ = Command::new("systemctl").args(["--user", "--machine", &format!("{user}@.host"), "disable", "--now", crate::service::UNIT]).status();
@@ -318,11 +350,35 @@ pub fn install(join: Option<&str>) -> Result<()> {
     systemctl(&["daemon-reload"])?;
     systemctl(&["enable", UNIT])?;
     systemctl(&["restart", UNIT])?;
+    // Running now: the person's copy cleared, so two agents never share
+    // one identity, and their user service's unit gone (stopped above).
+    if carried && let Some(dir) = &from {
+        crate::carry::forget(dir);
+        if let Some(home) = dir.parent().and_then(Path::parent) {
+            let _ = std::fs::remove_file(home.join(".config/systemd/user").join(crate::service::UNIT));
+        }
+    }
     println!(
         "Periscope Agent runs as a service now: it starts with the computer.\n\
          Its data: {DATA}\nIts log: journalctl -u {UNIT}\n\
          Settings (administrators only): http://127.0.0.1:8740/settings"
     );
+    Ok(())
+}
+
+/// Takes the service off from inside it (its settings page, or its
+/// server removing it): in a unit of its own, since stopping the service
+/// ends every process in it, this one too, and the service may not change
+/// /etc or /usr (ProtectSystem).
+pub fn uninstall_detached(forget: bool) -> Result<()> {
+    let exe = std::env::current_exe()?;
+    let mut cmd = Command::new("systemd-run");
+    cmd.args(["--no-block", "--collect", "--unit", "periscope-agent-uninstall"]).arg(&exe).arg("uninstall-service");
+    if forget {
+        cmd.arg("--forget");
+    }
+    let status = cmd.status().context("couldn't run systemd-run")?;
+    anyhow::ensure!(status.success(), "systemd-run didn't start the uninstall");
     Ok(())
 }
 

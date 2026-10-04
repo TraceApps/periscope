@@ -357,6 +357,10 @@ pub enum BridgeEvent {
     /// The virtual display asked for is made, and is this screen (after the
     /// monitors); or it's gone, or couldn't be made (None).
     AgentVirtualDisplay { screen: Option<u16> },
+    /// The sign-in screen, lock screen or an admin prompt is up on an agent
+    /// computer (or gone), which its agent can't show: it runs for one
+    /// person, and only the service reaches those.
+    AgentSignInScreen { up: bool },
     /// A chat message from whoever's at the agent's computer: its id, their
     /// name, the text, and when (seconds since 1970).
     AgentChat { id: String, from: String, text: String, at: i64 },

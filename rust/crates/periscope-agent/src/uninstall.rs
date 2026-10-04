@@ -56,6 +56,22 @@ pub fn uninstall(forget: bool, by: By) -> String {
             access::dir().display()
         ));
     }
+    // The service, when that's what this is: a person's own uninstall
+    // would leave it running, unjoined.
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        if let Err(e) = crate::hostd::uninstall_detached(forget) {
+            logln!("couldn't remove the service: {e:#}");
+        }
+        return said;
+    }
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        if let Err(e) = crate::win::system::uninstall_detached(forget) {
+            logln!("couldn't remove the service: {e:#}");
+        }
+        return said;
+    }
     crate::service::remove(&said);
     said
 }

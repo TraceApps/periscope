@@ -79,6 +79,12 @@ export function describe(e) {
       return { icon: 'deploy', text: `${who} told ${pc} to update its agent` };
     case 'agent_updated':
       return { icon: 'deploy', text: `${pc} updated its agent${d.build ? ` (build ${d.build})` : ''}` };
+    case 'upgrade_asked':
+      return { icon: 'deploy', text: `${who} asked ${pc} to upgrade to full access` };
+    case 'upgrade_done':
+      return { icon: 'deploy', text: `${pc} upgraded to full access: its agent runs as the service now` };
+    case 'upgrade_failed':
+      return { icon: 'deploy', warn: true, text: `Upgrading ${pc} to full access failed${d.why ? `: ${d.why}` : ''}` };
     case 'controller_support':
       return { icon: 'gamepad', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
     case 'controller_support_done':

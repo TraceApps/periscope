@@ -105,9 +105,16 @@ fn relaunch_elevated(args: &str) -> Result<u32> {
     };
     // SAFETY: strings outlive the call; the process handle is waited on and closed.
     unsafe {
-        ShellExecuteExW(&mut info).context("Windows didn't allow it (it needs an administrator's approval)")?;
+        if let Err(e) = ShellExecuteExW(&mut info) {
+            if e.code() == windows::Win32::Foundation::ERROR_CANCELLED.to_hresult() {
+                return Err(Declined.into());
+            }
+            return Err(anyhow::Error::new(e).context("Windows didn't allow it (it needs an administrator's approval)"));
+        }
         let process = info.hProcess;
-        WaitForSingleObject(process, 120_000);
+        // Approved: the install itself takes moments; a while, to be safe,
+        // so a slow one isn't read as failed while it's still going.
+        WaitForSingleObject(process, 15 * 60_000);
         let mut code = 1u32;
         let _ = GetExitCodeProcess(process, &mut code);
         let _ = CloseHandle(process);
@@ -118,21 +125,48 @@ fn relaunch_elevated(args: &str) -> Result<u32> {
 /// Installs the service: the program into Program Files, the data folder with
 /// its access list, the service itself, and starts it. Asks Windows for
 /// administrator approval when this isn't elevated.
-pub fn install(join: Option<&str>) -> Result<()> {
+pub fn install(join: Option<&str>, from: Option<&std::path::Path>) -> Result<()> {
     if !elevated() {
         println!("Installing the service needs an administrator's approval; Windows will ask.");
-        let args = match join {
+        let mut args = match join {
             // Quoted for the command line it goes on.
             Some(link) => format!("install-service --join \"{}\"", link.replace('"', "")),
             None => "install-service".to_owned(),
         };
-        let code = relaunch_elevated(&args)?;
+        // This person's agent goes with it, as the same computer (see
+        // crate::carry), to a service not installed yet. Its folder is
+        // said: the elevated process may be an administrator's account.
+        let mine = crate::access::dir();
+        let carried = (!installed() && crate::carry::has_identity(&mine)).then_some(mine);
+        if let Some(dir) = &carried {
+            args.push_str(&format!(" --from \"{}\"", dir.display().to_string().trim_end_matches('\\').replace('"', "")));
+        }
+        let code = match relaunch_elevated(&args) {
+            Ok(code) => code,
+            // Said apart, so the install script knows to install for this
+            // person instead (and an upgrade says it was declined).
+            Err(e) if e.is::<Declined>() => {
+                println!("No administrator approved it, so nothing changed.");
+                std::process::exit(DECLINED);
+            }
+            Err(e) => return Err(e),
+        };
         anyhow::ensure!(code == 0, "the elevated install didn't finish (exit {code}); see its window");
+        if let Some(dir) = carried {
+            crate::carry::forget(&dir);
+        }
+        super::service::give_way();
         println!("Periscope Agent now runs as a service, from before anyone signs in.");
         return Ok(());
     }
+    // A person's agent, carried over to a service not installed before:
+    // the one said (`--from`), or, run elevated already (an administrator's
+    // PowerShell), this account's own.
+    let fresh = !installed();
+    let invoker = crate::carry::invoker_dir();
+    let from = from.map(std::path::Path::to_path_buf).or_else(|| invoker.clone()).filter(|_| fresh);
     // Stop an older copy first, so its file can be replaced.
-    if installed() {
+    if !fresh {
         let _ = stop_service();
     }
     let dir = paths::system_dir();
@@ -150,10 +184,20 @@ pub fn install(join: Option<&str>) -> Result<()> {
         std::fs::rename(&tmp, &exe)?;
     }
     lock_down(&paths::program_data())?;
+    let carried = match &from {
+        Some(dir) if crate::carry::has_identity(dir) => {
+            crate::carry::carry(dir, &paths::program_data())?;
+            println!("Kept this computer's identity, its place on its server and its paired devices.");
+            true
+        }
+        _ => false,
+    };
     // Joining a Periscope Server, as the service (its settings are the
-    // service's, in ProgramData).
+    // service's, in ProgramData). Carried over, it's the same computer to
+    // the server (same identity, same owner), so a link is still joined:
+    // it may be another server's, or mend a removed one.
+    paths::set_service_mode();
     if let Some(link) = join {
-        paths::set_service_mode();
         let identity = crate::access::identity()?;
         let e = crate::server::join(link, &identity, &crate::about::about())?;
         println!("This computer joined {} (as device {}).", e.url, e.device);
@@ -163,6 +207,16 @@ pub fn install(join: Option<&str>) -> Result<()> {
     std::thread::sleep(Duration::from_millis(600));
     create_or_update(&exe)?;
     start_service()?;
+    // Running now: the person's copy cleared here too (an upgrade from the
+    // computer's page quits the person's agent before it can), and, when
+    // the account running this is that person, out of sign-in, the Start
+    // menu and Settings > Apps.
+    if carried && let Some(dir) = &from {
+        crate::carry::forget(dir);
+        if invoker.as_deref() == Some(dir.as_path()) {
+            super::service::give_way();
+        }
+    }
     // The tray icon for whoever signs in (it follows the service).
     if let Err(e) = super::service::set_tray_run(Some(&exe)) {
         logln!("the tray icon won't start at sign-in: {e:#}");
@@ -176,10 +230,36 @@ pub fn install(join: Option<&str>) -> Result<()> {
     Ok(())
 }
 
+/// The exit code of an install no administrator approved (Windows'
+/// ERROR_CANCELLED): the install script installs for the person instead.
+pub const DECLINED: i32 = 1223;
+
+/// No administrator approved the elevation.
+#[derive(Debug)]
+pub struct Declined;
+
+impl std::fmt::Display for Declined {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("no administrator approved it")
+    }
+}
+
+impl std::error::Error for Declined {}
+
 /// A folder only SYSTEM and Administrators can open: no inheritance, so
 /// nothing a standard user can do reaches the device's secret.
 pub(crate) fn lock_down(dir: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    // Administrators own it, whoever made it first: an owner keeps the
+    // right to change who may open it, so a standard user who made the
+    // folder before the install could open it again.
+    let owned = std::process::Command::new("icacls")
+        .arg(dir)
+        .args(["/setowner", "*S-1-5-32-544", "/T", "/C", "/Q"])
+        .stdout(std::process::Stdio::null())
+        .status()
+        .context("couldn't run icacls")?;
+    anyhow::ensure!(owned.success(), "couldn't give {} to administrators", dir.display());
     // By SID, so a localized Windows reads it the same: S-1-5-18 is SYSTEM,
     // S-1-5-32-544 the Administrators group.
     let status = std::process::Command::new("icacls")
@@ -341,8 +421,22 @@ pub fn uninstall(forget: bool) -> Result<()> {
 /// worker and can remove the program's own folder.
 pub fn uninstall_detached(forget: bool) -> Result<()> {
     use std::os::windows::process::CommandExt as _;
-    let copy = std::env::temp_dir().join("periscope-agent-uninstall.exe");
-    std::fs::copy(std::env::current_exe()?, &copy)?;
+    // A folder of its own, made new under a name nobody can guess, locked to
+    // SYSTEM and administrators before anything goes in, and found empty:
+    // SYSTEM's temp folder is one standard users can write to, and a copy
+    // they could swap before it runs would run as SYSTEM.
+    let mut nonce = [0u8; 16];
+    getrandom::getrandom(&mut nonce).context("couldn't make a name")?;
+    let name: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+    let dir = std::env::temp_dir().join(format!("periscope-agent-uninstall-{name}"));
+    std::fs::create_dir(&dir).context("couldn't make a folder for the uninstall")?;
+    lock_down(&dir)?;
+    anyhow::ensure!(std::fs::read_dir(&dir)?.next().is_none(), "the uninstall's folder isn't empty");
+    let copy = dir.join("periscope-agent.exe");
+    {
+        let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(&copy)?;
+        std::io::copy(&mut std::fs::File::open(std::env::current_exe()?)?, &mut out)?;
+    }
     let mut cmd = std::process::Command::new(&copy);
     cmd.arg("uninstall-service");
     if forget {

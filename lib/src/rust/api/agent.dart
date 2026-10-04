@@ -9,7 +9,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `link`, `links`, `pads_on`, `record`, `set_sound`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `control`, `controls`, `is_closed`, `link`, `links`, `pads_on`, `record`, `send`, `set_sound`, `start`, `to_bridge`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ControlLine`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 
 /// The video codec to ask for in the next sessions: "h264", or "auto" for
 /// H.265 where this device decodes it in hardware and the computer encodes it.

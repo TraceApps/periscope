@@ -107,6 +107,10 @@ pub enum StreamUpdate {
     Trusted(String),
     Disconnected(Option<String>),
     Error(String),
+    /// The sign-in screen, lock screen or an admin prompt is up on the
+    /// computer (or gone), and its agent can't show it: it runs for one
+    /// person, and only the service reaches those.
+    SignInScreen(bool),
 }
 
 /// What the app asks of a session, beyond input.
@@ -660,6 +664,7 @@ fn session(
                             }
                             wire::AgentMessage::Pointer(at) => on_update(StreamUpdate::Pointer(at)),
                             wire::AgentMessage::VirtualDisplay(at) => on_update(StreamUpdate::VirtualDisplay(at)),
+                            wire::AgentMessage::SignInScreen(up) => on_update(StreamUpdate::SignInScreen(up)),
                             wire::AgentMessage::Chat(m) => on_update(StreamUpdate::Chat(m)),
                             wire::AgentMessage::ChatAck(id) => {
                                 chat.retain(|(sent, _)| *sent != id);

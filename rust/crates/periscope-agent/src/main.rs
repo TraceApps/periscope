@@ -9,6 +9,7 @@ mod boost;
 mod access;
 mod adapt;
 mod capture;
+mod carry;
 mod chat;
 mod decode;
 mod diagnostics;
@@ -23,6 +24,7 @@ mod server;
 mod settings;
 mod uninstall;
 mod update;
+mod upgrade;
 mod wol;
 
 // Each system's own: Linux's here, Windows' in win/ under the same names.
@@ -118,7 +120,8 @@ fn main() -> Result<()> {
         #[cfg(windows)]
         Some("install-service") => {
             let join = args.iter().position(|a| a == "--join").and_then(|i| args.get(i + 1)).map(String::as_str);
-            win::system::install(join)?
+            let from = args.iter().position(|a| a == "--from").and_then(|i| args.get(i + 1)).map(std::path::Path::new);
+            win::system::install(join, from)?
         }
         #[cfg(windows)]
         Some("uninstall-service") => win::system::uninstall(args.iter().any(|a| a == "--forget"))?,
@@ -138,7 +141,8 @@ fn main() -> Result<()> {
         #[cfg(target_os = "linux")]
         Some("install-service") => {
             let join = args.iter().position(|a| a == "--join").and_then(|i| args.get(i + 1)).map(String::as_str);
-            hostd::install(join)?
+            let from = args.iter().position(|a| a == "--from").and_then(|i| args.get(i + 1)).map(std::path::Path::new);
+            hostd::install(join, from)?
         }
         #[cfg(target_os = "linux")]
         Some("uninstall-service") => hostd::uninstall(args.iter().any(|a| a == "--forget"))?,

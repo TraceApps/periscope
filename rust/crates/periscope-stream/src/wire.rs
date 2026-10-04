@@ -362,6 +362,10 @@ pub enum AgentMessage {
     Chat(ChatMessage),
     /// A chat message from the viewer got there (its id).
     ChatAck(String),
+    /// The sign-in screen, the lock screen or an admin prompt is up (or
+    /// gone again), and this agent can't show it: it runs for one person,
+    /// and only the service reaches those ("k 1", "k 0").
+    SignInScreen(bool),
 }
 
 /// A chat message, as the agent sends it to the viewer ("c" and this).
@@ -488,6 +492,11 @@ pub fn screen_size(width: u32, height: u32) -> String {
     format!("s {width} {height}")
 }
 
+/// The sign-in or lock screen is up where this agent can't show it, or not.
+pub fn sign_in_screen_message(up: bool) -> String {
+    format!("k {}", u8::from(up))
+}
+
 pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
     let mut parts = msg.split_ascii_whitespace();
     match parts.next()? {
@@ -501,6 +510,7 @@ pub fn parse_agent(msg: &str) -> Option<AgentMessage> {
                 None => serde_json::from_value(v).ok().map(AgentMessage::Chat),
             }
         }
+        "k" => Some(AgentMessage::SignInScreen(parts.next()? == "1")),
         "v" => Some(AgentMessage::VirtualDisplay(match parts.next() {
             Some(n) => Some(n.parse().ok()?),
             None => None,
@@ -801,6 +811,9 @@ mod tests {
         assert_eq!(parse_agent("p"), Some(AgentMessage::Pointer(None)));
         assert_eq!(parse_agent("v 2"), Some(AgentMessage::VirtualDisplay(Some(2))));
         assert_eq!(parse_agent("v"), Some(AgentMessage::VirtualDisplay(None)));
+        assert_eq!(parse_agent(&sign_in_screen_message(true)), Some(AgentMessage::SignInScreen(true)));
+        assert_eq!(parse_agent(&sign_in_screen_message(false)), Some(AgentMessage::SignInScreen(false)));
+        assert_eq!(parse_agent("k"), None);
         let m = ChatMessage { id: "b2".into(), from: "Ann".into(), text: "hi\nyou".into(), at: 5 };
         assert_eq!(parse_agent(&chat_message(&m)), Some(AgentMessage::Chat(m)));
         assert_eq!(parse_agent(&chat_ack("a1")), Some(AgentMessage::ChatAck("a1".into())));

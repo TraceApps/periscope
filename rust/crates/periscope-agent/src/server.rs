@@ -132,6 +132,25 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
 }
 
 /// One connection, until it drops.
+/// How this agent runs, for the computer's page: "service" (for the whole
+/// computer, from startup, reaching the sign-in and lock screens and admin
+/// prompts), "person" (installed for whoever is signed in, which can't), or
+/// "help" (a help session, gone when it ends).
+pub fn runs_as(help: bool) -> &'static str {
+    if help {
+        return "help";
+    }
+    #[cfg(windows)]
+    if crate::win::paths::service_mode() {
+        return "service";
+    }
+    #[cfg(target_os = "linux")]
+    if crate::hostd::system_mode() {
+        return "service";
+    }
+    "person"
+}
+
 fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, help: bool) -> Result<()> {
     let ws_url = format!("{}/api/agent", e.url.replacen("http", "ws", 1));
     let mut request = ws_url.into_client_request()?;
@@ -144,7 +163,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
     })?;
     logln!("connected to {}", e.url);
     read_timeout(&mut ws, Duration::from_secs(1));
-    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true });
+    let agent = json!({ "version": env!("CARGO_PKG_VERSION"), "build": crate::update::build(), "reports_update": true, "runs_as": runs_as(help) });
     // What can be done here, as it is now: a controller driver installed
     // since this started shows on the computer's page from the next hello.
     ws.send(Message::text(
@@ -158,6 +177,7 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         _ => u64::MAX,
     };
     let mut told: Option<Option<String>> = None;
+    let mut told_upgrade = crate::upgrade::progress().revision;
     // Detailed logging as last said, so the server's page shows it as it
     // is (it may be turned on here, too).
     let mut told_diagnostics: Option<(u64, bool)> = None;
@@ -191,6 +211,11 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
             ws.send(Message::text(json!({ "type": "diagnostics", "minutes": left, "keep": keep }).to_string()))?;
         }
         told_diagnostics = Some((left, keep));
+        let upgrade = crate::upgrade::progress();
+        if upgrade.revision != told_upgrade {
+            ws.send(Message::text(json!({ "type": "upgrade_status", "state": upgrade.state, "detail": upgrade.detail }).to_string()))?;
+            told_upgrade = upgrade.revision;
+        }
         let controllers = crate::controller_support::progress();
         if controllers.revision != told_controllers {
             ws.send(Message::text(
@@ -324,6 +349,12 @@ fn handle(
         }
         // Install or update controller support (the driver game controllers
         // need on Windows), asked for on the computer's page on the server.
+        // Upgrade to Full Access (the service for the whole computer),
+        // asked for on the computer's page on the server.
+        "upgrade" if !help => {
+            crate::upgrade::start(m["by"].as_str().unwrap_or("The server"));
+            None
+        }
         "controller_support" if !help => {
             logln!("{} asks for controller support", m["by"].as_str().unwrap_or("The server"));
             crate::controller_support::start();

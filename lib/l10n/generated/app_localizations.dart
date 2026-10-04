@@ -8764,6 +8764,90 @@ abstract class AppLocalizations {
   /// **'Build'**
   String get deviceAgentBuild;
 
+  /// No description provided for @deviceRunsAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs As'**
+  String get deviceRunsAs;
+
+  /// No description provided for @deviceRunsAsService.
+  ///
+  /// In en, this message translates to:
+  /// **'Service: from startup, including the sign-in and lock screens and admin prompts.'**
+  String get deviceRunsAsService;
+
+  /// No description provided for @sessionSignInOutOfReach.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in screen, lock screen or an admin prompt is up on {host}, and its agent can\'t show it: it runs for one person. An admin can upgrade it to full access on its page.'**
+  String sessionSignInOutOfReach(String host);
+
+  /// No description provided for @deviceUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Full Access'**
+  String get deviceUpgrade;
+
+  /// No description provided for @deviceUpgradeWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Approval…'**
+  String get deviceUpgradeWaiting;
+
+  /// No description provided for @deviceUpgradeAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked it to upgrade to full access.'**
+  String get deviceUpgradeAsked;
+
+  /// No description provided for @deviceUpgradeApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone at {name} approves it in Windows\' prompt. The computer then reconnects as the service.'**
+  String deviceUpgradeApproval(String name);
+
+  /// No description provided for @deviceUpgradeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t upgrade: {why}.'**
+  String deviceUpgradeFailed(String why);
+
+  /// No description provided for @deviceUpgradeFailedPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t upgrade.'**
+  String get deviceUpgradeFailedPlain;
+
+  /// No description provided for @deviceUpgradeLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'To upgrade, run this in a terminal at the computer'**
+  String get deviceUpgradeLinux;
+
+  /// No description provided for @evUpgradeAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to upgrade to full access'**
+  String evUpgradeAsked(String who, String pc);
+
+  /// No description provided for @evUpgradeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} upgraded to full access: its agent runs as the service now'**
+  String evUpgradeDone(String pc);
+
+  /// No description provided for @evUpgradeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrading {pc} to full access failed: {why}'**
+  String evUpgradeFailed(String pc, String why);
+
+  /// No description provided for @deviceRunsAsPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.'**
+  String get deviceRunsAsPerson;
+
   /// No description provided for @agentCurrent.
   ///
   /// In en, this message translates to:
@@ -9358,12 +9442,6 @@ abstract class AppLocalizations {
   /// **'Deploy Key'**
   String get deployKeyReady;
 
-  /// No description provided for @deployKeyCommand.
-  ///
-  /// In en, this message translates to:
-  /// **'Command'**
-  String get deployKeyCommand;
-
   /// No description provided for @deployKeyUsesOf.
   ///
   /// In en, this message translates to:
@@ -9391,8 +9469,20 @@ abstract class AppLocalizations {
   /// No description provided for @deployKeyCopyCommand.
   ///
   /// In en, this message translates to:
-  /// **'Copy Command'**
+  /// **'Copy Linux Command'**
   String get deployKeyCopyCommand;
+
+  /// No description provided for @deployKeyCopyWindowsCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Windows Command'**
+  String get deployKeyCopyWindowsCommand;
+
+  /// No description provided for @deployKeyRunBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).'**
+  String get deployKeyRunBody;
 
   /// No description provided for @deployKeyRevoke.
   ///
@@ -9885,12 +9975,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Going through the relay: a direct path would be faster.'**
   String get statsWhyRelay;
-
-  /// No description provided for @addComputerWindowsService.
-  ///
-  /// In en, this message translates to:
-  /// **'Windows service (for every account, and the sign-in screen)'**
-  String get addComputerWindowsService;
 
   /// No description provided for @evSessionEnded.
   ///

@@ -143,11 +143,13 @@ class _ComputersScreenState extends State<ComputersScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(l.bulkResultTitle(
+        title: Text(
+          l.bulkResultTitle(
             (result!['ok'] as num).toInt(),
             (result!['ok'] as num).toInt() + failed,
             failed,
-          )),
+          ),
+        ),
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(
@@ -529,11 +531,6 @@ class _AddComputerState extends State<_AddComputer> {
                   context,
                   l.addComputerWindows,
                   'irm $url/install.ps1 | iex',
-                ),
-                _command(
-                  context,
-                  l.addComputerWindowsService,
-                  'irm $url/install-service.ps1 | iex',
                 ),
                 _command(context, l.addComputerLink, url!),
                 Text(

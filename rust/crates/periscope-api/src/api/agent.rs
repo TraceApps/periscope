@@ -354,6 +354,7 @@ fn to_bridge(update: StreamUpdate) -> BridgeEvent {
             gaps: Some(gaps),
         },
         StreamUpdate::VirtualDisplay(screen) => BridgeEvent::AgentVirtualDisplay { screen },
+        StreamUpdate::SignInScreen(up) => BridgeEvent::AgentSignInScreen { up },
         StreamUpdate::Chat(m) => BridgeEvent::AgentChat { id: m.id, from: m.from, text: m.text, at: m.at as i64 },
         StreamUpdate::ChatAck(id) => BridgeEvent::AgentChatAck { id },
         StreamUpdate::Pointer(at) => {

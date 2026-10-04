@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'session.dart';
 
-// These functions are ignored because they are not marked as `pub`: `live`, `prompts`, `sessions`, `start`, `to_bridge`
+// These functions are ignored because they are not marked as `pub`: `live`, `prompts`, `send`, `sessions`, `start`, `to_bridge`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `LiveSession`
 
 /// Opens a VNC session, rendering into `texture_id` and streaming lifecycle

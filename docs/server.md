@@ -244,8 +244,10 @@ Each computer shows as online or offline, who's using it, and its system.
 Its name opens **its page**: the system, desktop, who's signed in, how
 long it's been on and a laptop's battery; its maker and model, processor,
 graphics, memory and disks (and how full they are); its networks, wired or
-Wi-Fi, with their addresses and MAC addresses; its agent's version and
-what it can do; who can reach it and
+Wi-Fi, with their addresses and MAC addresses; its agent's version, what
+it can do and how it runs (**Runs As: Service**, from startup and at the
+sign-in and lock screens, or **This Person**, limited, with **Upgrade to
+Full Access** for admins on Windows; see [the agent](agent.md)); who can reach it and
 whether someone at it is asked first; notes about it; and, for its owner
 and admins, its history (connections, updates, changes). Rename it, move it
 to another group or change how it's reached from there.

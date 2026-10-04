@@ -280,6 +280,26 @@ class _ComputerScreenState extends State<ComputerScreen>
     if (mounted) setState(() => _busy = false);
   }
 
+  bool _upgradeUnderWay(Map<String, dynamic> d) => const <String>{
+    'sent',
+    'asking',
+  }.contains((d['upgrade'] as Map?)?['state']);
+
+  /// Upgrade to Full Access: the person's agent becomes the service, once
+  /// someone at the computer approves Windows' prompt (the web console's
+  /// computer page has the same).
+  Future<void> _upgrade() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api('POST', '/devices/${widget.id}/upgrade'),
+      done: l.deviceUpgradeAsked,
+    );
+    if (ok) await reload();
+    if (mounted) setState(() => _busy = false);
+  }
+
   /// Installs or updates the driver game controllers need on Windows, only
   /// when asked here.
   Future<void> _controllerSupport() async {
@@ -314,8 +334,10 @@ class _ComputerScreenState extends State<ComputerScreen>
   Future<void> _log() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            AgentLogsScreen(id: widget.id, name: data!['name'] as String? ?? ''),
+        builder: (_) => AgentLogsScreen(
+          id: widget.id,
+          name: data!['name'] as String? ?? '',
+        ),
       ),
     );
     // Fetching it is in its history.
@@ -677,9 +699,7 @@ class _ComputerScreenState extends State<ComputerScreen>
                   none: l.deviceWakeThroughAutomatic,
                   helper: l.deviceWakeThroughHelp,
                   stale: l.deviceWakeThroughGone,
-                  onChanged: _busy
-                      ? null
-                      : (v) => unawaited(_setWakeVia(v)),
+                  onChanged: _busy ? null : (v) => unawaited(_setWakeVia(v)),
                 ),
               ),
           ],
@@ -695,6 +715,60 @@ class _ComputerScreenState extends State<ComputerScreen>
                 icon: Icons.tag_rounded,
                 title: l.deviceAgentVersion,
                 subtitle: '${d['agent_version']}',
+              ),
+            // Service or this person (the web console's Runs As).
+            if (d['runs_as'] == 'service' || d['runs_as'] == 'person')
+              SettingsRow(
+                icon: d['runs_as'] == 'service'
+                    ? Icons.verified_user_outlined
+                    : Icons.person_outline_rounded,
+                iconColor: d['runs_as'] == 'person' ? colors.sleeping : null,
+                title: l.deviceRunsAs,
+                subtitle: d['runs_as'] == 'service'
+                    ? l.deviceRunsAsService
+                    : l.deviceRunsAsPerson,
+                trailing:
+                    d['runs_as'] == 'person' &&
+                        about['id'] == 'windows' &&
+                        admin &&
+                        online
+                    ? FilledButton.tonal(
+                        onPressed: _busy || _upgradeUnderWay(d)
+                            ? null
+                            : () => unawaited(_upgrade()),
+                        child: Text(
+                          _upgradeUnderWay(d)
+                              ? l.deviceUpgradeWaiting
+                              : (d['upgrade'] as Map?)?['state'] == 'failed'
+                              ? l.commonTryAgain
+                              : l.deviceUpgrade,
+                        ),
+                      )
+                    : null,
+              ),
+            if (d['runs_as'] == 'person' &&
+                about['id'] != null &&
+                about['id'] != 'windows')
+              SettingsRow(
+                icon: Icons.terminal_rounded,
+                title: l.deviceUpgradeLinux,
+                subtitle: 'periscope-agent install-service',
+              ),
+            if (d['runs_as'] == 'person' && _upgradeUnderWay(d))
+              SettingsRow(
+                icon: Icons.hourglass_top_rounded,
+                title: l.deviceUpgradeApproval('${d['name']}'),
+              ),
+            if (d['runs_as'] == 'person' &&
+                (d['upgrade'] as Map?)?['state'] == 'failed')
+              SettingsRow(
+                icon: Icons.error_outline_rounded,
+                iconColor: colors.unreachable,
+                title: '${(d['upgrade'] as Map)['detail'] ?? ''}'.isEmpty
+                    ? l.deviceUpgradeFailedPlain
+                    : l.deviceUpgradeFailed(
+                        '${(d['upgrade'] as Map)['detail']}',
+                      ),
               ),
             SettingsRow(
               icon: d['agent'] == 'behind'

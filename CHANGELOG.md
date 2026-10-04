@@ -2,7 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Upgrade to Full Access:** a Windows computer whose agent runs for one person can become the service from its page (admins, app and web console) or from the agent's settings page at the computer, once someone there approves Windows' prompt. It keeps its identity, its place on the server and its paired devices, so it stays the same computer, with no second entry and nothing to pair again. The same goes for `periscope-agent install-service` from a terminal, on Windows and Linux.
+- **Runs As** on a computer's page and the agent's settings page: **Service** (from startup, at the sign-in and lock screens and admin prompts) or **This Person** (limited). Upgrading shows in Activity.
+- **The sign-in screen is said, not frozen:** when the sign-in screen, lock screen or an admin prompt comes up on a computer whose agent runs for one person (so it can't show them), the app and the browser viewer say so over the picture.
+
 ### Changed
+
+- **Windows installs the service by default:** the install command (Add a Computer, the install link's page, deploy keys) installs Periscope Agent for the whole computer, asking for an administrator's approval once, the way remote access tools install for the computers people reach. Without that approval it installs for the signed-in person, as before. Add a Computer on the web console and deploy keys show the Windows command beside the Linux one, as the app does, and the separate service command is gone. Linux still installs per person by default, until its service does everything the per-person agent does.
 
 - **Logs come one per session, small enough to read whole:** a computer's agent keeps a log for each session (from a viewer's first try until 30 seconds after the last one leaves) and one for the time between sessions, each at most 256 KB (its start and newest lines kept when it fills), with the time on every line. A line repeated straight after itself is counted instead of written again, and the per-second network reports and buffer notices that filled most of a detailed log are left out. The newest 20 sessions are kept, 5 MB at most. **Get Logs** on the computer's page (web console and app) and the agent's settings page list them by session, with who, when, how long and how big, each to read, filter, copy or download. The app's Diagnostics does the same for its own log, now kept on the device so a session that ended with the app can still be copied, and the Server Log is kept to 256 KB too.
 
@@ -15,6 +23,7 @@
 - **A connection a router cuts short says so:** when a computer is reached but a router on the way drops the rest (a one-way route between two networks, or a router's NAT acceleration), the app and the browser viewer say that, instead of "didn't answer".
 - **The agent says why it can't show the lock or sign-in screen:** an agent installed for one person can't reach them (only the service can), and its log now says so instead of "Access is denied".
 - **A Linux computer joined to a server stays on the server's agent:** opening the app put the agent it carries back in place whenever the two differed, undoing each update from the server (so the computer kept saying it needed one). The app now leaves an agent joined to a server alone, leaves the system service alone, and only puts its own in place when it's newer.
+- **Removing a computer that runs the service, uninstalling it too, removes the service:** it used to remove a per-person install only, leaving the service running and unjoined.
 - The agent's Get Log on Linux works for the system service too.
 - A failure that repeats with every picture or every key (encoding, sending, input to a desktop that's gone) is logged every 10 seconds with a count, not each time.
 - A wake-up signal inside the agent that couldn't be sent no longer leaves that connection waking late for good.

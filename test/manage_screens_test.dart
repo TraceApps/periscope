@@ -69,6 +69,7 @@ class _Fake {
     'temporary': false,
     'agent': 'behind',
     'agent_version': '0.1.0',
+    'runs_as': 'person',
     'online': true,
     'viewer': null,
     'last_seen': 1790000000,
@@ -381,6 +382,16 @@ class _Fake {
         return ok({
           'events': [
             {
+              'id': 4,
+              'at': 1790000200,
+              'actor': null,
+              'kind': 'upgrade_failed',
+              'device_id': 1,
+              'device': 'Desk',
+              'detail': {'why': 'nobody approved it at the computer'},
+              'ip': '',
+            },
+            {
               'id': 3,
               'at': 1790000100,
               'actor': 'Jay',
@@ -599,6 +610,11 @@ void main() {
     expect(find.text('Ryzen 9, 16 cores'), findsOneWidget);
     expect(find.text('Update available'), findsOneWidget);
     expect(find.text('Update Agent'), findsOneWidget);
+    expect(find.text('Runs As'), findsOneWidget);
+    expect(find.textContaining('This Person: limited'), findsOneWidget);
+    // Linux: upgraded at the computer, so the command, not a button.
+    expect(find.text('periscope-agent install-service'), findsOneWidget);
+    expect(find.text('Upgrade to Full Access'), findsNothing);
     expect(find.text('Vic'), findsOneWidget);
     await tester.tap(find.text('Add a Tag'));
     await tester.pumpAndSettle();
@@ -912,6 +928,12 @@ void main() {
     expect(find.text('Wrong password for “root”'), findsOneWidget);
     expect(
       find.text('Jay turned on detailed logging on Desk, until turned off'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Upgrading Desk to full access failed: nobody approved it at the computer',
+      ),
       findsOneWidget,
     );
   });

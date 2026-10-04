@@ -235,6 +235,19 @@ fn handle(app: &App, id: i64, text: &str) {
             if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
                 live.reports_update = message["agent"]["reports_update"].as_bool() == Some(true);
             }
+            // Back as the service after an upgrade was asked for: done.
+            // A failed one is forgotten once it's back: Try Again isn't
+            // offered for good.
+            let upgraded = {
+                let mut upgrades = app.upgrades.lock().unwrap();
+                let pending = upgrades.get(&id).is_some_and(|s| !matches!(s["state"].as_str(), Some("done" | "failed")));
+                if message["agent"]["runs_as"] == "service" && pending {
+                    upgrades.insert(id, serde_json::json!({ "state": "done", "at": crate::auth::now() }));
+                } else if upgrades.get(&id).is_some_and(|s| s["state"] == "failed") {
+                    upgrades.remove(&id);
+                }
+                message["agent"]["runs_as"] == "service" && pending
+            };
             let until: Option<i64> = {
                 let db = app.db.lock().unwrap();
                 // Back on a different build than it last said: it updated.
@@ -260,6 +273,9 @@ fn handle(app: &App, id: i64, text: &str) {
                     "UPDATE devices SET about = ?1, agent = ?2, machine = ?3, last_seen = ?4 WHERE id = ?5",
                     params![about, agent, machine, now(), id],
                 );
+                if upgraded {
+                    activity::record(&db, Actor::Nobody, "upgrade_done", Some((id, &name)), serde_json::json!({}), &ClientIp::default());
+                }
                 db.query_row("SELECT diagnostics_until FROM devices WHERE id = ?1", params![id], |r| r.get(0))
                     .unwrap_or(None)
             };
@@ -304,6 +320,21 @@ fn handle(app: &App, id: i64, text: &str) {
                 let db = app.db.lock().unwrap();
                 let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
                 activity::record(&db, Actor::Nobody, "agent_update_failed", Some((id, &name)), serde_json::json!({ "why": message["detail"] }), &ClientIp::default());
+            }
+        }
+        // Upgrading to full access (asked for on its page): waiting for
+        // approval at the computer, or why it couldn't. Done is seen when
+        // it comes back as the service (hello).
+        Some("upgrade_status") => {
+            let state = message["state"].as_str().unwrap_or("").to_owned();
+            if state == "done" || state.is_empty() {
+                return;
+            }
+            app.upgrades.lock().unwrap().insert(id, serde_json::json!({ "state": state, "detail": message["detail"], "at": crate::auth::now() }));
+            if state == "failed" {
+                let db = app.db.lock().unwrap();
+                let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+                activity::record(&db, Actor::Nobody, "upgrade_failed", Some((id, &name)), serde_json::json!({ "why": message["detail"] }), &ClientIp::default());
             }
         }
         // Installing controller support (asked for on its page): how it's

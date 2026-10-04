@@ -693,6 +693,10 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
   /// How the connection to the agent is doing, as it last said.
   rust.BridgeEvent_AgentQuality? _quality;
 
+  /// The sign-in or lock screen (or an admin prompt) is up on an agent
+  /// computer whose agent runs for one person, so it can't show it.
+  bool _signInOutOfReach = false;
+
   /// The agent takes files over the session (it says so; one from before
   /// doesn't): Browse Files, Send Files and a drop go there, with no SSH.
   bool _agentFiles = false;
@@ -2089,6 +2093,8 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
         if (_mouseCaptured) _drawAgentPointer();
       case rust.BridgeEvent_AgentVirtualDisplay(:final screen):
         _virtualSaid(screen);
+      case rust.BridgeEvent_AgentSignInScreen(:final up):
+        setState(() => _signInOutOfReach = up);
       case rust.BridgeEvent_AgentChat(
         :final id,
         :final from,
@@ -2099,7 +2105,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
       case rust.BridgeEvent_AgentChatAck(:final id):
         _chatAcked(id);
       case rust.BridgeEvent_AgentReconnecting():
-        setState(() => _resuming = true);
+        // Said again by the agent if it's still up once back.
+        setState(() {
+          _resuming = true;
+          _signInOutOfReach = false;
+        });
       case final rust.BridgeEvent_AgentQuality q:
         final was = _quality;
         setState(() => _quality = q);
@@ -4280,6 +4290,41 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
                                   hostLabel: _host.label,
                                   live: _hasFrame,
                                   actions: _toolbarActions(context, touchMode),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Said in the middle of the picture, which is frozen on
+                  // what was there before (the browser viewer says the same).
+                  if (stage == SessionStage.live && _signInOutOfReach)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(Tk.s4),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(Tk.s4),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      const Icon(Icons.lock_outline_rounded),
+                                      const SizedBox(width: Tk.s3),
+                                      Expanded(
+                                        child: Text(
+                                          tr.sessionSignInOutOfReach(
+                                            _host.label,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

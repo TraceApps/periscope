@@ -19,26 +19,43 @@ Use it instead of RDP or VNC when you want:
 
 Linux and Windows (macOS is next).
 
-**Windows** (10 and 11, x64): installs for the signed-in person with no
-administrator needed, and starts at sign-in. It captures the screen with
+**Windows** (10 and 11, x64): installs as a **Windows service** for the
+whole computer, asking for an administrator's approval once; without that
+approval it installs for the signed-in person instead (see below). It captures the screen with
 Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
 AMF, or Media Foundation, falling back to software where there's no
 hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
 clipboard. Game controllers need the ViGEmBus driver (the one game
 streaming uses); a virtual display isn't offered yet.
 
-The per-user install runs once someone is signed in. For a computer you
-need to reach at any time, install it as a **Windows service** instead:
+The install command (from Add a Computer, the install link's page, or a
+deploy key) is:
 
 ```
-irm https://<your server>/join/<link>/install-service.ps1 | iex
+irm https://<your server>/join/<link>/install.ps1 | iex
 ```
 
-(the Add a Computer page and the app show it beside the usual command). It
-asks for an administrator's approval once, then runs as SYSTEM, started with
-the computer. You can reach the computer **before anyone signs in, at the
-sign-in and lock screens, through UAC prompts**, and across people signing
-in and out. What it does and doesn't do as SYSTEM:
+It asks for an administrator's approval once, then runs as SYSTEM, started
+with the computer, the way remote access tools install for the computers
+people reach. You can reach the computer **before anyone signs in, at the
+sign-in and lock screens, through admin prompts (UAC)**, and across people
+signing in and out. The computer's page says **Runs As: Service**.
+
+**Without an administrator's approval** (declined, or a standard account
+with no administrator to ask), it installs for the signed-in person instead:
+it starts at sign-in and works while someone is signed in, but it can't show
+or control the sign-in screen, the lock screen or admin prompts (Windows
+keeps those from any program that isn't SYSTEM). The computer's page says
+**Runs As: This Person** (limited), and a viewer sees a note instead of a
+frozen picture when one of those screens comes up. **Upgrade to Full Access**
+(an admin, on the computer's page in the app or the web console, or anyone on
+the agent's settings page at the computer) asks for an administrator's
+approval at the computer and makes it the service. The upgrade keeps its
+identity, its place on the server and its paired devices, so it stays the
+same computer (no second entry, nothing to pair again). From a terminal:
+`periscope-agent install-service`.
+
+What it does and doesn't do as SYSTEM:
 
 - It's two parts: a small service that only keeps the agent running in the
   console session, and the agent itself. The program is in Program Files and
@@ -57,7 +74,9 @@ in and out. What it does and doesn't do as SYSTEM:
   notices appear as its notifications, and **Settings** opens the service's
   page (administrators only). Without it, notices are message boxes.
 - The service replaces a per-user install of the same computer: installing
-  it stops that copy and its start at sign-in.
+  it carries over that copy's identity, server membership, paired devices
+  and password, stops it and takes it out of sign-in, the Start menu and
+  Settings > Apps.
 - Remove it with `periscope-agent uninstall-service` (`--forget` to drop its
   identity too), or from the agent's settings page.
 
@@ -65,9 +84,14 @@ It follows the console session only: remote desktop (RDP) sessions to the
 same computer aren't captured.
 
 **Linux as a service** (for a computer you need to reach before anyone signs in,
-at the sign-in screen, or after a reboot): `sudo periscope-agent install-service`
-(add `--join <install link>` to join a server at the same time). It runs as
-root from systemd, and takes the place of the per-user service. What it
+at the sign-in screen, or after a reboot): `periscope-agent install-service`
+in a terminal at the computer (it asks for your password through sudo; add
+`--join <install link>` to join a server at the same time). Linux still
+installs per person by default, until the service does everything the
+per-person agent does (the clipboard, Wayland desktops beyond the kernel's
+display buffers). It runs as root from systemd, and takes the place of the
+per-user service, keeping its identity, server membership and paired
+devices. What it
 captures is whatever logind says is in front on the seat: today an **X11**
 session or greeter, which covers LightDM (XFCE, MATE, Cinnamon, Budgie), SDDM's
 default X11 greeter, GDM on Xorg and any X11 desktop, with the screen, the

@@ -226,6 +226,16 @@ EventLine describeEvent(
       );
     case 'agent_update':
       return EventLine(Icons.upload_rounded, l.evAgentUpdate(who, pc));
+    case 'upgrade_asked':
+      return EventLine(Icons.upload_rounded, l.evUpgradeAsked(who, pc));
+    case 'upgrade_done':
+      return EventLine(Icons.upload_rounded, l.evUpgradeDone(pc));
+    case 'upgrade_failed':
+      return EventLine(
+        Icons.upload_rounded,
+        l.evUpgradeFailed(pc, s('why')),
+        warn: true,
+      );
     case 'controller_support':
       return EventLine(
         Icons.sports_esports_outlined,
@@ -296,15 +306,11 @@ EventLine describeEvent(
         l.evWake(who, s('host'), _wakeExtra(l, d)),
       );
     case 'host_power':
-      return EventLine(
-        Icons.power_settings_new_rounded,
-        switch (s('action')) {
-          'sleep' => l.evPowerSleep(who, s('host')),
-          'restart' => l.evPowerRestart(who, s('host')),
-          _ => l.evPowerShutDown(who, s('host')),
-        },
-        warn: true,
-      );
+      return EventLine(Icons.power_settings_new_rounded, switch (s('action')) {
+        'sleep' => l.evPowerSleep(who, s('host')),
+        'restart' => l.evPowerRestart(who, s('host')),
+        _ => l.evPowerShutDown(who, s('host')),
+      }, warn: true);
     case 'diagnostics_on':
       return EventLine(
         Icons.show_chart_rounded,

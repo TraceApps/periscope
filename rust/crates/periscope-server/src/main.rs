@@ -105,6 +105,10 @@ pub struct App {
     /// Computers whose detailed logging was changed on their page while they
     /// were away: told when they're next on (agents.rs).
     pub diagnostics_pending: Mutex<std::collections::HashSet<i64>>,
+    /// Upgrades to full access asked for on computers' pages, by computer:
+    /// where each has got to. Kept here, not with the connection: the
+    /// person's agent goes, and the service that replaces it connects anew.
+    pub upgrades: Mutex<HashMap<i64, serde_json::Value>>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -148,6 +152,7 @@ async fn main() -> Result<()> {
         drives: Default::default(),
         terminals: Default::default(),
         diagnostics_pending: Default::default(),
+        upgrades: Default::default(),
     });
     gateway::forget_temporary(&app.db.lock().unwrap());
     alerts::start(app.clone());
@@ -227,6 +232,7 @@ async fn main() -> Result<()> {
         .route("/devices/{id}/picture", get(pictures::get).put(pictures::put))
         .route("/devices/{id}/disconnect", post(devices::disconnect))
         .route("/devices/{id}/controller-support", post(devices::controller_support))
+        .route("/devices/{id}/upgrade", post(devices::upgrade))
         .route("/sessions", get(devices::sessions))
         .route("/devices/bulk", post(devices::bulk))
         .route("/devices/{id}/logs", get(devices::logs))

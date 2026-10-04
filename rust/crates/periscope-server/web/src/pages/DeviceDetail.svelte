@@ -202,6 +202,23 @@
   // Controller support (the driver game controllers need on Windows),
   // installed or updated only when asked here.
   let askingControllers = $state(false);
+  let askingUpgrade = $state(false);
+
+  // Upgrade to Full Access: this person's agent becomes the service, once
+  // someone at the computer approves Windows' prompt (the app's computer
+  // page has the same).
+  async function upgradeAgent() {
+    askingUpgrade = true;
+    try {
+      await api('POST', `/devices/${d.id}/upgrade`);
+      toast('Asked it to upgrade to full access.');
+      await load();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    askingUpgrade = false;
+  }
+  const upgradeUnderWay = $derived(['sent', 'asking'].includes(d?.upgrade?.state));
   async function installControllers() {
     askingControllers = true;
     try {
@@ -400,6 +417,27 @@
       <h2>Periscope Agent</h2>
       <dl>
         {#if d.agent_version}<dt>Version</dt><dd>{d.agent_version}</dd>{/if}
+        {#if d.runs_as === 'service' || d.runs_as === 'person'}
+          <!-- The app's computer page says the same (deviceRunsAs). -->
+          <dt>Runs As</dt>
+          <dd class="upd">
+            <span class:behind={d.runs_as === 'person'}>{d.runs_as === 'service' ? 'Service: from startup, including the sign-in and lock screens and admin prompts.' : 'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.'}</span>
+            {#if d.runs_as === 'person'}
+              {#if d.about?.id === 'windows' && user.role === 'admin' && d.online}
+                <button class="button small" type="button" disabled={askingUpgrade || upgradeUnderWay} onclick={upgradeAgent}>
+                  {upgradeUnderWay ? 'Waiting for Approval…' : d.upgrade?.state === 'failed' ? 'Try Again' : 'Upgrade to Full Access'}
+                </button>
+              {:else if d.about?.id && d.about.id !== 'windows'}
+                <span class="muted small">To upgrade, run <code>periscope-agent install-service</code> in a terminal at the computer.</span>
+              {/if}
+              {#if upgradeUnderWay}
+                <span class="muted small">Someone at {d.name} approves it in Windows' prompt. The computer then reconnects as the service.</span>
+              {:else if d.upgrade?.state === 'failed'}
+                <span class="muted small">Couldn't upgrade{d.upgrade.detail ? `: ${d.upgrade.detail}` : ''}.</span>
+              {/if}
+            {/if}
+          </dd>
+        {/if}
         {#if d.agent}
           <dt>Build</dt>
           <dd>

@@ -212,7 +212,10 @@
                 <button class="button small" type="button" disabled={busy} onclick={() => revoke(k)}>Turn Off</button>
               {/if}
             </div>
-            {#if !k.revoked}<Copy label="Install Command" value={k.command} />{/if}
+            {#if !k.revoked}
+              <Copy label="Linux" value={k.command} />
+              {#if k.windows_command}<Copy label="Windows (PowerShell)" value={k.windows_command} />{/if}
+            {/if}
           </div>
         {/each}
       </div>
@@ -233,8 +236,9 @@
   <Modal title={made ? 'Deploy Key Ready' : 'New Deploy Key'} onClose={() => (making = false)}>
     {#snippet children()}
       {#if made}
-        <p class="muted">Run this on each computer, as the person who uses it (not as root): it installs the agent and joins it here.</p>
-        <Copy label="Install Command" value={made.command} />
+        <p class="muted">Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).</p>
+        <Copy label="Linux" value={made.command} />
+        {#if made.windows_command}<Copy label="Windows (PowerShell)" value={made.windows_command} />{/if}
         <Copy label="Or Open This Link There" value={made.url} />
       {:else}
         <div class="field">

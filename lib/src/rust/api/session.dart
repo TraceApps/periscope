@@ -320,6 +320,12 @@ sealed class BridgeEvent with _$BridgeEvent {
   const factory BridgeEvent.agentVirtualDisplay({int? screen}) =
       BridgeEvent_AgentVirtualDisplay;
 
+  /// The sign-in screen, lock screen or an admin prompt is up on an agent
+  /// computer (or gone), which its agent can't show: it runs for one
+  /// person, and only the service reaches those.
+  const factory BridgeEvent.agentSignInScreen({required bool up}) =
+      BridgeEvent_AgentSignInScreen;
+
   /// A chat message from whoever's at the agent's computer: its id, their
   /// name, the text, and when (seconds since 1970).
   const factory BridgeEvent.agentChat({

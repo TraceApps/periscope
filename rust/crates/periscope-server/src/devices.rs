@@ -130,6 +130,9 @@ pub async fn new_link(
         "token": token,
         "url": format!("{base}/{page}/{token}"),
         "command": format!("curl -fsSL {base}/{page}/{token}/{script} | sh"),
+        // Windows: the service for the whole computer, or this person's
+        // own install when no administrator approves (see windows_script).
+        "windows_command": (!l.help).then(|| format!("irm {base}/join/{token}/install.ps1 | iex")),
         "expires": expires,
         // For a help link: the code to read out, and where it's typed.
         "code": code,
@@ -429,6 +432,9 @@ struct Listed {
     update: Option<Value>,
     /// Where installing controller support has got to (see agents.rs).
     controller_support: Option<Value>,
+    /// Where an upgrade to full access has got to, while it's under way or
+    /// after it failed (see [upgrade]).
+    upgrade: Option<Value>,
     /// An alert goes out when it's been offline a while (see alerts.rs).
     watch: bool,
     /// When its latest picture was made (see pictures.rs), if it has one.
@@ -450,6 +456,10 @@ struct Listed {
     agent: Option<&'static str>,
     /// The agent's version, as it says.
     agent_version: Option<String>,
+    /// How its agent runs: "service", "person" (installed for whoever is
+    /// signed in: no sign-in screen, lock screen or admin prompts) or
+    /// "help"; none from an agent before it said.
+    runs_as: Option<String>,
     online: bool,
     viewer: Option<String>,
     last_seen: i64,
@@ -482,7 +492,8 @@ fn listed(app: &App, user: &User, only: Option<i64>) -> ApiResult<Vec<Listed>> {
     let builds: Builds = crate::deploy::ARCHES.iter().map(|a| (*a, app.builds.get(app, a))).collect();
     let db = app.db.lock().unwrap();
     let agents = app.agents.lock().unwrap();
-    listed_in(&db, &agents, &builds, user, only)
+    let upgrades = app.upgrades.lock().unwrap();
+    listed_in(&db, &agents, &upgrades, &builds, user, only)
 }
 
 /// The server's agent builds, by platform.
@@ -492,6 +503,7 @@ type Builds = std::collections::HashMap<&'static str, Option<crate::deploy::Buil
 fn listed_in(
     db: &rusqlite::Connection,
     agents: &std::collections::HashMap<i64, crate::agents::Live>,
+    upgrades: &std::collections::HashMap<i64, Value>,
     builds: &Builds,
     user: &User,
     only: Option<i64>,
@@ -529,6 +541,7 @@ fn listed_in(
                 temporary,
                 agent: (!temporary).then(|| crate::deploy::agent_state(build, running)),
                 agent_version: agent["version"].as_str().map(str::to_owned),
+                runs_as: agent["runs_as"].as_str().map(str::to_owned),
                 online: live.is_some(),
                 viewer: live.and_then(|a| a.viewer.clone()),
                 last_seen: if live.is_some() { now() } else { r.get(6)? },
@@ -539,6 +552,7 @@ fn listed_in(
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
                 controller_support: live.and_then(|a| a.controller_support.as_ref()).map(controller_status),
+                upgrade: upgrades.get(&id).map(upgrade_status).filter(|s| s["state"] != "done"),
                 wake_via: r.get(16)?,
             })
         })?
@@ -773,6 +787,63 @@ pub async fn controller_support(
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "controller_support", Some((id, &name)), json!({ "action": action }), &ip);
     Ok(Json(json!({ "ok": true })))
+}
+
+/// Upgrade to Full Access: a Windows computer's agent, installed for the
+/// person signed in, becomes the service for the whole computer (from
+/// startup, at the sign-in and lock screens, through admin prompts),
+/// keeping its identity, so it stays this computer. Windows asks for an
+/// administrator's approval at the computer. An admin's call, as
+/// installing controller support is. Done when the computer comes back as
+/// the service (agents.rs).
+pub async fn upgrade(State(app): State<Arc<App>>, user: User, ip: ClientIp, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let (name, about, agent): (String, String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, about, agent FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    };
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
+    let agent: Value = serde_json::from_str(&agent).unwrap_or(Value::Null);
+    if agent["runs_as"] != "person" {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name}'s agent can't be upgraded from here.")));
+    }
+    if about["id"] != "windows" {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            format!("On Linux, run {} in a terminal at {name}.", "periscope-agent install-service"),
+        ));
+    }
+    // Agents before upgrades, as listing computers takes them.
+    {
+        let agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
+        };
+        let mut upgrades = app.upgrades.lock().unwrap();
+        if upgrades.get(&id).is_some_and(|s| !matches!(upgrade_status(s)["state"].as_str(), Some("done" | "failed"))) {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is being upgraded already.")));
+        }
+        upgrades.insert(id, json!({ "state": "sent", "at": crate::auth::now() }));
+        let _ = live.tx.send(json!({ "type": "upgrade", "by": user.name }).to_string());
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "upgrade_asked", Some((id, &name)), json!({}), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// How long an upgrade can go without the computer coming back as the
+/// service: its agent's wait for an approval gives up after 10 minutes.
+const UPGRADE_GIVE_UP: i64 = 15 * 60;
+
+/// Where an upgrade has got to; one with no word for too long, failed.
+pub(crate) fn upgrade_status(s: &Value) -> Value {
+    let under_way = !matches!(s["state"].as_str(), Some("done" | "failed"));
+    if under_way && crate::auth::now() - s["at"].as_i64().unwrap_or(0) > UPGRADE_GIVE_UP {
+        return json!({ "state": "failed", "detail": "the computer didn't come back as the service" });
+    }
+    s.clone()
 }
 
 /// How long an install can go without word from the agent before it's
@@ -1734,7 +1805,13 @@ pub async fn install_service_ps1(
 }
 
 fn windows_script(app: &App, headers: &HeaderMap, token: &str, service: bool) -> Response {
-    let base = base_url(app, headers);
+    let script = windows_script_text(&base_url(app, headers), token, service);
+    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response()
+}
+
+/// The Windows install script: the service only ([service]), or the
+/// service with this person's own install as the fallback.
+fn windows_script_text(base: &str, token: &str, service: bool) -> String {
     let win = crate::deploy::WINDOWS_FILE;
     if service {
         let script = format!(
@@ -1750,24 +1827,41 @@ Write-Host '[2/2] Installing the service and joining {base} (Windows asks for an
 Write-Host 'Done. This computer should show as online on {base} in a moment.'
 "#
         );
-        return ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response();
+        return script;
     }
+    // The service by default, as remote access tools install for the
+    // computers people reach: from startup, at the sign-in and lock screens
+    // and through admin prompts. Declined (exit 1223, the agent's DECLINED),
+    // this person's own install instead (limited; upgraded later from the
+    // computer's page or the agent's settings page); any other failure is
+    // said, and nothing else is tried (the link may be used already). The
+    // agent's own errors don't stop the script: their exit codes decide.
     let script = format!(
-        r#"# Periscope Agent: download it, join {base}, and run it at sign-in.
+        r#"# Periscope Agent: download it, join {base}, and run it for the whole computer
+# (or, without an administrator's approval, for you only).
 $ErrorActionPreference = 'Stop'
 $dir = Join-Path $env:TEMP 'periscope-agent-setup'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $exe = Join-Path $dir 'periscope-agent.exe'
-Write-Host '[1/3] Downloading Periscope Agent...'
+Write-Host '[1/2] Downloading Periscope Agent...'
 Invoke-WebRequest -UseBasicParsing "{base}/downloads/{win}?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -OutFile $exe
-Write-Host '[2/3] Joining {base}...'
-& $exe join "{base}/join/{token}"
-Write-Host '[3/3] Installing, to run when you sign in...'
-& $exe install
+$ErrorActionPreference = 'Continue'
+Write-Host '[2/2] Installing for the whole computer and joining {base} (Windows asks for an administrator once)...'
+& $exe install-service --join "{base}/join/{token}"
+if ($LASTEXITCODE -eq 1223) {{
+    Write-Host 'No administrator approval, so it installs for you only: it runs while you are signed in, without the sign-in screen, lock screen or admin prompts. Upgrade it to full access any time from its page on {base}.'
+    & $exe join "{base}/join/{token}"
+    if ($LASTEXITCODE -ne 0) {{ Write-Host "Couldn't join {base}; see above."; exit 1 }}
+    & $exe install
+    if ($LASTEXITCODE -ne 0) {{ Write-Host "Couldn't install; see above."; exit 1 }}
+}} elseif ($LASTEXITCODE -ne 0) {{
+    Write-Host "Couldn't install; see above. If this link was used, make a new one on {base}."
+    exit 1
+}}
 Write-Host 'Done. This computer should show as online on {base} in a moment.'
 "#
     );
-    ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], script).into_response()
+    script
 }
 
 /// Being helped, from a help link: the agent, fetched into a folder of its
@@ -1885,6 +1979,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_upgrade_with_no_word_for_too_long_has_failed() {
+        let now = crate::auth::now();
+        let fresh = json!({ "state": "asking", "at": now });
+        assert_eq!(upgrade_status(&fresh)["state"], "asking");
+        let stale = json!({ "state": "sent", "at": now - UPGRADE_GIVE_UP - 1 });
+        assert_eq!(upgrade_status(&stale)["state"], "failed");
+        // Ended ones stay as they ended.
+        let failed = json!({ "state": "failed", "detail": "declined", "at": 0 });
+        assert_eq!(upgrade_status(&failed)["detail"], "declined");
+    }
+
+    #[test]
+    fn windows_installs_the_service_and_falls_back_to_this_person() {
+        let script = windows_script_text("https://p.example", "ABC123", false);
+        let service = script.find("install-service --join \"https://p.example/join/ABC123\"").unwrap();
+        let fallback = script.find("if ($LASTEXITCODE -eq 1223) {").unwrap();
+        let join = script.find("& $exe join \"https://p.example/join/ABC123\"").unwrap();
+        assert!(service < fallback && fallback < join && script.contains("& $exe install\n"));
+        // Any other failure stops, rather than joining with a used link.
+        assert!(script.contains("} elseif ($LASTEXITCODE -ne 0) {"));
+        // Braces as PowerShell needs them, not format!'s.
+        assert!(!script.contains("{{") && !script.contains("}}"));
+        let only = windows_script_text("https://p.example", "ABC123", true);
+        assert!(only.contains("install-service --join") && !only.contains("$LASTEXITCODE"));
+    }
+
+    #[test]
     fn a_long_log_is_cut_to_its_start_and_end() {
         let text: String = (0..60_000).map(|i| format!("line {i}\n")).collect();
         let cut = cap_log(&text);
@@ -1988,7 +2109,7 @@ mod tests {
         let (dir, db, alice, carol) = wake_via_db("wake-via-people");
         assert!(put_wake_via(&db, &alice, 1, Some("r1")).is_ok());
         assert!(put_wake_via(&db, &carol, 1, Some("c1")).is_ok());
-        let json = |u: &User| serde_json::to_value(listed_in(&db, &Default::default(), &Default::default(), u, Some(1)).ok().unwrap()).unwrap()[0]["wake_via"].clone();
+        let json = |u: &User| serde_json::to_value(listed_in(&db, &Default::default(), &Default::default(), &Default::default(), u, Some(1)).ok().unwrap()).unwrap()[0]["wake_via"].clone();
         assert_eq!(json(&alice), json!("r1"));
         assert_eq!(json(&carol), json!("c1"));
         // Clearing one's leaves the other's.

@@ -301,6 +301,7 @@ impl Viewer {
             cursor_sent: 0,
             place_sent: None,
             virtual_say: None,
+            sign_in_told: false,
             virtual_job: None,
             chat_acks: Vec::new(),
             game: false,
@@ -404,6 +405,8 @@ pub(crate) struct Viewer {
     /// What to tell it of its virtual display: "v" and the screen it is,
     /// or "v" alone, none.
     pub(crate) virtual_say: Option<String>,
+    /// Told the sign-in or lock screen is up where this agent can't show it.
+    pub(crate) sign_in_told: bool,
     /// Its chat messages to acknowledge, by id.
     pub(crate) chat_acks: Vec<String>,
     /// Game Mode (see InputEvent::GameMode).
@@ -569,6 +572,19 @@ fn virtual_job(
 }
 
 /// The monitors as the viewer is told them: in the every-monitor picture.
+/// Whether the screen is a desktop this agent can't reach (Windows' sign-in
+/// and lock screens and admin prompts, for an agent that isn't the service).
+fn sign_in_out_of_reach() -> bool {
+    #[cfg(windows)]
+    {
+        crate::win::desktop::OUT_OF_REACH.load(std::sync::atomic::Ordering::Relaxed)
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
     let Some((left, top, _, _)) = capture::bounds(monitors) else {
         return Vec::new();
@@ -1528,6 +1544,17 @@ fn stream(
                     break;
                 }
             }
+        }
+        // The sign-in or lock screen up where this agent can't show it (it
+        // runs for one person), or gone: said, rather than a frozen picture.
+        let sign_in = sign_in_out_of_reach();
+        if sign_in != v.sign_in_told
+            && let Some(id) = v.channel
+            && let Some(mut ch) = v.peer.rtc.channel(id)
+            && ch.write(false, input::sign_in_screen_message(sign_in).as_bytes()).is_ok()
+        {
+            v.sign_in_told = sign_in;
+            logln!("told the viewer the sign-in or lock screen is {}", if sign_in { "up, out of reach" } else { "gone" });
         }
         // Its virtual display, made or gone.
         if let Some(say) = v.virtual_say.take()

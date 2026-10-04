@@ -67,19 +67,21 @@
     <div class="done">
       <span class="tick"><Icon name="check" size={28} /></span>
       <p><strong>{joined}</strong> joined and is in your computers now.</p>
-      <p class="muted">Its agent starts with the desktop from now on, so it's there whenever the computer is on.</p>
+      <p class="muted">Its agent starts on its own from now on, so it's there whenever the computer is on.</p>
     </div>
     <footer><button class="button primary" type="button" onclick={() => dialog.close()}>Done</button></footer>
   {:else if link}
     <div class="body">
       {#if where === 'this'}
-        <p class="muted">Paste this into a terminal on this computer. It downloads the agent, joins this server and starts it with your desktop.</p>
-        <Copy label="Install Command" value={link.command} />
+        <p class="muted">Paste the one for this computer into a terminal (PowerShell on Windows). It downloads the agent and joins this server. On Windows it runs for the whole computer, once an administrator approves.</p>
+        <Copy label="Linux" value={link.command} />
+        {#if link.windows_command}<Copy label="Windows (PowerShell)" value={link.windows_command} />{/if}
         <Copy label="Or Open This Link" value={link.url} />
       {:else}
         <p class="muted">Send this link to the other computer, or open it there. The page it opens walks through the rest.</p>
         <Copy label="Install Link" value={link.url} />
-        <Copy label="Or Run This There" value={link.command} />
+        <Copy label="Or Run This There: Linux" value={link.command} />
+        {#if link.windows_command}<Copy label="Or Run This There: Windows (PowerShell)" value={link.windows_command} />{/if}
       {/if}
       <p class="hint">Works once, for one computer, {expires}.</p>
       <div class="waiting" role="status">

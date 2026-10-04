@@ -179,6 +179,7 @@ fn duplicate(
         match Duplication::new(&o) {
             Ok(mut d) => {
                 said.clear();
+                super::desktop::OUT_OF_REACH.store(false, Ordering::Relaxed);
                 if d.size != size {
                     logln!("{} is {}x{} now: taking the screen again", o.name, d.size.0, d.size.1);
                     alive.store(false, Ordering::Relaxed);
@@ -196,7 +197,9 @@ fn duplicate(
             Err(e) => {
                 // Said plainly when it's the lock or sign-in screen (or a
                 // UAC prompt) that a person's own agent can't reach.
-                let e = if !super::paths::service_mode() && super::desktop::input_out_of_reach() {
+                let out_of_reach = !super::paths::service_mode() && super::desktop::input_out_of_reach();
+                super::desktop::OUT_OF_REACH.store(out_of_reach, Ordering::Relaxed);
+                let e = if out_of_reach {
                     "the lock screen, sign-in screen or a UAC prompt is up, which only Periscope Agent's service can show and control (periscope-agent install-service)".to_owned()
                 } else {
                     format!("{e:#}")

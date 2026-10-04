@@ -197,6 +197,13 @@ class _DeployScreenState extends State<DeployScreen>
                   onPressed: () =>
                       unawaited(copyText(context, '${k['command']}')),
                 ),
+                if (k['windows_command'] != null)
+                  IconButton(
+                    tooltip: l.deployKeyCopyWindowsCommand,
+                    icon: const Icon(Icons.window_rounded, size: 20),
+                    onPressed: () =>
+                        unawaited(copyText(context, '${k['windows_command']}')),
+                  ),
                 IconButton(
                   tooltip: l.deployKeyRevoke,
                   icon: const Icon(Icons.block_rounded, size: 20),
@@ -329,13 +336,29 @@ class _NewKeyState extends State<_NewKey> {
                 ),
               ] else ...<Widget>[
                 Text(
-                  l.deployKeyCommand,
+                  l.deployKeyRunBody,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: Tk.s2),
+                Text(
+                  l.addComputerLinux,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 SelectableText(
                   made['command'] as String,
                   style: monoStyle(context, size: 12),
                 ),
+                if (made['windows_command'] != null) ...<Widget>[
+                  const SizedBox(height: Tk.s2),
+                  Text(
+                    l.addComputerWindows,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  SelectableText(
+                    made['windows_command'] as String,
+                    style: monoStyle(context, size: 12),
+                  ),
+                ],
               ],
               if (_error != null) ...<Widget>[
                 const SizedBox(height: Tk.s3),
@@ -349,13 +372,20 @@ class _NewKeyState extends State<_NewKey> {
         ),
       ),
       actions: <Widget>[
-        if (made != null)
+        if (made != null) ...<Widget>[
+          if (made['windows_command'] != null)
+            TextButton(
+              onPressed: () => unawaited(
+                copyText(context, made['windows_command'] as String),
+              ),
+              child: Text(l.deployKeyCopyWindowsCommand),
+            ),
           TextButton(
             onPressed: () =>
                 unawaited(copyText(context, made['command'] as String)),
-            child: Text(l.manageCopy),
-          )
-        else
+            child: Text(l.deployKeyCopyCommand),
+          ),
+        ] else
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(l.commonCancel),

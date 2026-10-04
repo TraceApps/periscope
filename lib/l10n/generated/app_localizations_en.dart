@@ -5300,6 +5300,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceAgentBuild => 'Build';
 
   @override
+  String get deviceRunsAs => 'Runs As';
+
+  @override
+  String get deviceRunsAsService =>
+      'Service: from startup, including the sign-in and lock screens and admin prompts.';
+
+  @override
+  String sessionSignInOutOfReach(String host) {
+    return 'The sign-in screen, lock screen or an admin prompt is up on $host, and its agent can\'t show it: it runs for one person. An admin can upgrade it to full access on its page.';
+  }
+
+  @override
+  String get deviceUpgrade => 'Upgrade to Full Access';
+
+  @override
+  String get deviceUpgradeWaiting => 'Waiting for Approval…';
+
+  @override
+  String get deviceUpgradeAsked => 'Asked it to upgrade to full access.';
+
+  @override
+  String deviceUpgradeApproval(String name) {
+    return 'Someone at $name approves it in Windows\' prompt. The computer then reconnects as the service.';
+  }
+
+  @override
+  String deviceUpgradeFailed(String why) {
+    return 'Couldn\'t upgrade: $why.';
+  }
+
+  @override
+  String get deviceUpgradeFailedPlain => 'Couldn\'t upgrade.';
+
+  @override
+  String get deviceUpgradeLinux =>
+      'To upgrade, run this in a terminal at the computer';
+
+  @override
+  String evUpgradeAsked(String who, String pc) {
+    return '$who asked $pc to upgrade to full access';
+  }
+
+  @override
+  String evUpgradeDone(String pc) {
+    return '$pc upgraded to full access: its agent runs as the service now';
+  }
+
+  @override
+  String evUpgradeFailed(String pc, String why) {
+    return 'Upgrading $pc to full access failed: $why';
+  }
+
+  @override
+  String get deviceRunsAsPerson =>
+      'This Person: limited, only while someone is signed in, with no sign-in screen, lock screen or admin prompts.';
+
+  @override
   String get agentCurrent => 'Up to date';
 
   @override
@@ -5666,9 +5723,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deployKeyReady => 'Deploy Key';
 
   @override
-  String get deployKeyCommand => 'Command';
-
-  @override
   String deployKeyUsesOf(int uses, int max) {
     return '$uses of $max uses';
   }
@@ -5687,7 +5741,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deployKeyOff => 'Turned off';
 
   @override
-  String get deployKeyCopyCommand => 'Copy Command';
+  String get deployKeyCopyCommand => 'Copy Linux Command';
+
+  @override
+  String get deployKeyCopyWindowsCommand => 'Copy Windows Command';
+
+  @override
+  String get deployKeyRunBody =>
+      'Run the one for each computer: it installs the agent and joins it here. On Linux, run it as the person who uses the computer (not as root). On Windows it installs for the whole computer, so run it as an administrator (or from a management tool, which runs it as SYSTEM).';
 
   @override
   String get deployKeyRevoke => 'Turn Off';
@@ -5963,10 +6024,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get statsWhyRelay =>
       'Going through the relay: a direct path would be faster.';
-
-  @override
-  String get addComputerWindowsService =>
-      'Windows service (for every account, and the sign-in screen)';
 
   @override
   String evSessionEnded(String who, String viewer, String pc) {

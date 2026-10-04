@@ -321,6 +321,8 @@ const tab = document.getElementById('tab');
 const bar = document.getElementById('bar');
 
 // What went wrong, or how far connecting has got; gone once the picture is.
+const SIGN_IN_OUT_OF_REACH = () => `The sign-in screen, lock screen or an admin prompt is up on ${COMPUTER}, and its agent can’t show it: it runs for one person. An admin can upgrade it to full access on its page.`;
+
 function say(text) {
   status.textContent = text;
   status.hidden = !text;
@@ -2873,6 +2875,12 @@ async function open(ready) {
       }
       // Where the computer's pointer is.
       else if (line === 'p' || line.startsWith('p ')) place(line);
+      // The sign-in or lock screen (or an admin prompt) up where this
+      // agent can't show it (it runs for one person), or gone: said over
+      // the frozen picture, as the app says it.
+      else if (line === 'k 1') say(SIGN_IN_OUT_OF_REACH());
+      // Gone: cleared, unless something else has been said since.
+      else if (line === 'k 0' && status.textContent === SIGN_IN_OUT_OF_REACH()) say('');
       // Its virtual display, made or gone.
       else if (line === 'v' || line.startsWith('v ')) virtualSaid(line);
       // A chat message from whoever's at the computer, or one of ours there.

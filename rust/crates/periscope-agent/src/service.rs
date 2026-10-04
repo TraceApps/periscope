@@ -155,6 +155,18 @@ pub fn joined() {
     }
 }
 
+/// This person's user service gives way to the system service for good,
+/// once that has its identity (crate::carry): stopped, off, and its unit
+/// gone. Its program stays in ~/.local/bin; nothing starts it.
+pub fn give_way() {
+    let unit = home().join(".config/systemd/user").join(UNIT);
+    let _ = std::process::Command::new("systemctl").args(["--user", "disable", "--now", UNIT]).status();
+    if unit.exists() {
+        let _ = std::fs::remove_file(&unit);
+        let _ = std::process::Command::new("systemctl").args(["--user", "daemon-reload"]).status();
+    }
+}
+
 /// Everything [install] put down gone, and the service stopped last (when
 /// this runs in it, that ends this process too); [said] is printed before.
 pub fn remove(said: &str) {
