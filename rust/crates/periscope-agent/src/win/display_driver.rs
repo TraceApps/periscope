@@ -20,7 +20,7 @@ use anyhow::{Context, Result, bail};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_DEVNODE_STATUS_FLAGS, CM_Get_DevNode_Status, CM_PROB, CM_PROB_DISABLED, CR_SUCCESS, DICD_GENERATE_ID, DICS_DISABLE,
     DICS_ENABLE, DICS_FLAG_GLOBAL, DIF_PROPERTYCHANGE, DIF_REGISTERDEVICE, DIF_REMOVE, DIGCF_PRESENT, GUID_DEVCLASS_DISPLAY, HDEVINFO,
-    INSTALLFLAG_FORCE, SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA, SP_PROPCHANGE_PARAMS, SPDRP_DRIVER, SPDRP_HARDWAREID,
+    INSTALLFLAG_FORCE, INSTALLFLAG_NONINTERACTIVE, SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA, SP_PROPCHANGE_PARAMS, SPDRP_DRIVER, SPDRP_HARDWAREID,
     SetupDiCallClassInstaller, SetupDiCreateDeviceInfoList, SetupDiCreateDeviceInfoW, SetupDiDestroyDeviceInfoList,
     SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceRegistryPropertyW, SetupDiSetClassInstallParamsW,
     SetupDiSetDeviceRegistryPropertyW, UpdateDriverForPlugAndPlayDevicesW,
@@ -140,7 +140,9 @@ fn change_state(list: &DeviceList, info: &SP_DEVINFO_DATA, on: bool) -> Result<(
 }
 
 /// What Windows says when it would ask whoever installs the driver whether
-/// to trust its publisher, and nobody's there to (a service).
+/// to trust its publisher, and mustn't (the install is told to ask nothing:
+/// the service's worker is in the signed-in person's session, where Windows
+/// would otherwise put its question in front of them).
 const TRUST_NOT_ESTABLISHED: u32 = 0xE000_0242;
 
 /// Installs the driver whose INF is at [inf] (its catalog beside it): its
@@ -188,12 +190,21 @@ pub fn install(inf: &Path) -> Result<bool> {
     Ok(reboot)
 }
 
-/// The driver at [inf] put on its device: whether a restart is needed.
+/// The driver at [inf] put on its device, asking nobody anything (it fails
+/// instead): whether a restart is needed.
 fn put_driver(inf: &Path) -> windows::core::Result<bool> {
     let mut reboot = windows::core::BOOL(0);
     let path = wide(&inf.to_string_lossy());
     // SAFETY: strings that outlive the call.
-    unsafe { UpdateDriverForPlugAndPlayDevicesW(None, PCWSTR(wide(HARDWARE_ID).as_ptr()), PCWSTR(path.as_ptr()), INSTALLFLAG_FORCE, Some(&mut reboot))? };
+    unsafe {
+        UpdateDriverForPlugAndPlayDevicesW(
+            None,
+            PCWSTR(wide(HARDWARE_ID).as_ptr()),
+            PCWSTR(path.as_ptr()),
+            INSTALLFLAG_FORCE | INSTALLFLAG_NONINTERACTIVE,
+            Some(&mut reboot),
+        )?
+    };
     Ok(reboot.as_bool())
 }
 
