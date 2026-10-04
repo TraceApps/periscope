@@ -26,7 +26,9 @@ Desktop Duplication, encodes H.264 on the graphics card (NVIDIA NVENC, AMD
 AMF, or Media Foundation, falling back to software where there's no
 hardware encoder), and takes mouse, keyboard, sound (WASAPI) and the
 clipboard. Game controllers need the ViGEmBus driver (the one game
-streaming uses); a virtual display isn't offered yet.
+streaming uses) and virtual displays the Virtual Display Driver; an admin
+installs either from the computer's page (see
+[Drivers on Windows](#drivers-on-windows)).
 
 **Add a Computer**, the install link's page and deploy keys (web console and
 app) ask two things: the **platform** (Windows or Linux; the one you're on to
@@ -99,6 +101,34 @@ switches back by itself. Other graphics cards always go through memory. To turn
 it off, make an empty file named `no-gpu-path` in the agent's settings folder
 (`C:\ProgramData\Periscope Agent` for the service, `%APPDATA%\Periscope Agent`
 for one person) and restart it (`Restart-Service PeriscopeAgent`).
+
+### Drivers on Windows
+
+Two features need a driver Windows doesn't come with. An admin installs
+each from the computer's page (web console and app), and the agent offers
+**Update** when there's a newer one; neither is ever installed on its own.
+
+- **Controller Support** (ViGEmBus 1.22.0, the driver game streaming
+  uses): game controllers held at the viewer plug in on the computer as
+  Xbox controllers. A person's agent asks for an administrator's approval
+  at the computer.
+- **Virtual Display** (the [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver),
+  MIT licensed, signed through the SignPath Foundation): **Monitors >
+  Virtual Display** in a session adds a display the size of your screen
+  (see [In a Browser](browser.md#virtual-display)). Only the service can
+  install and use it, since it turns a device on and off; a person's agent
+  says **Needs Full Access**. Windows asks before installing a driver from
+  a publisher it hasn't seen, and a service has nobody to ask, so the first
+  install adds the SignPath Foundation to the computer's Trusted Publishers
+  (as choosing "Always trust" would). The driver's display is off except
+  while a viewer uses it, and the computer's monitors keep their layout. A
+  computer with no monitor plugged in gets one at 1920x1080 for as long as
+  it has none, so there's a desktop to show. If you set the driver up
+  yourself and keep its display on, it's one of your monitors and Periscope
+  leaves it alone.
+
+Each driver is pinned to one release, checked against its checksum before
+it's installed, and checked for newer releases every week.
 
 **Linux as a service** (for a computer you need to reach before anyone signs in,
 at the sign-in screen, or after a reboot): `periscope-agent install-service`
@@ -233,8 +263,9 @@ In a session:
   to full quality.
 - **Monitors:** show one monitor or all of them, from the Monitors button.
   The agent sends only as many pixels as your screen can show, and more
-  when you zoom in. On KDE Plasma 6, **Virtual Display** adds a display the
-  size of your screen and shows it alone (see [In a Browser](browser.md#virtual-display)).
+  when you zoom in. On KDE Plasma 6, and on Windows with its Virtual Display
+  driver, **Virtual Display** adds a display the size of your screen and
+  shows it alone (see [In a Browser](browser.md#virtual-display)).
 - **Files:** **Browse Files** opens the computer's folders over the same
   connection (no SSH needed): download, upload, new folder, rename, delete.
   **Send Files** puts files in the computer's Downloads folder, or in the

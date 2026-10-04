@@ -98,7 +98,7 @@ pub fn start(
 }
 
 /// The pointer to [x], [y] on the desktop (its pixels).
-fn move_to(x: f64, y: f64) {
+pub(crate) fn move_to(x: f64, y: f64) {
     // SAFETY: plain metrics.
     let (vx, vy, vw, vh) = unsafe {
         (

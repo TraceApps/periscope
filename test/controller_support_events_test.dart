@@ -18,4 +18,12 @@ void main() {
     expect(line('controller_support_failed', {'why': 'the administrator approval at the computer was declined'}),
         'Installing controller support on WIN-DESKTOP failed: the administrator approval at the computer was declined');
   });
+
+  test('virtual display driver events read the same as the web console', () {
+    expect(line('display_support', {'action': 'install'}), 'Jay asked WIN-DESKTOP to install its virtual display');
+    expect(line('display_support', {'action': 'update'}), 'Jay asked WIN-DESKTOP to update its virtual display');
+    expect(line('display_support_done', {'note': 'Restart Windows to finish.'}), 'WIN-DESKTOP installed its virtual display. Restart Windows to finish.');
+    expect(line('display_support_failed', {'why': 'a virtual display is in use: try again once its viewer has left'}),
+        'Installing the virtual display on WIN-DESKTOP failed: a virtual display is in use: try again once its viewer has left');
+  });
 }

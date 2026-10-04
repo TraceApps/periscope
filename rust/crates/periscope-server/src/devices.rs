@@ -432,6 +432,8 @@ struct Listed {
     update: Option<Value>,
     /// Where installing controller support has got to (see agents.rs).
     controller_support: Option<Value>,
+    /// Where installing the virtual display driver has got to.
+    display_support: Option<Value>,
     /// Where an upgrade to full access has got to, while it's under way or
     /// after it failed (see [upgrade]).
     upgrade: Option<Value>,
@@ -552,6 +554,7 @@ fn listed_in(
                 picture: r.get(15)?,
                 update: live.and_then(|a| a.update.clone()).filter(|_| crate::deploy::agent_state(build, running) == "behind"),
                 controller_support: live.and_then(|a| a.controller_support.as_ref()).map(controller_status),
+                display_support: live.and_then(|a| a.display_support.as_ref()).map(controller_status),
                 upgrade: upgrades.get(&id).map(upgrade_status).filter(|s| s["state"] != "done"),
                 wake_via: r.get(16)?,
             })
@@ -786,6 +789,43 @@ pub async fn controller_support(
         let _ = live.tx.send(json!({ "type": "controller_support", "by": user.name }).to_string());
     }
     activity::record(&app.db.lock().unwrap(), Actor::User(&user), "controller_support", Some((id, &name)), json!({ "action": action }), &ip);
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Installs or updates the virtual display driver on computer [id]
+/// (Windows: the Virtual Display Driver, which a viewer's display needs),
+/// for an admin, as controller support is: its agent (the service, which
+/// alone can) does it when it says there's something to do.
+pub async fn display_support(
+    State(app): State<Arc<App>>,
+    user: User,
+    ip: ClientIp,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Value>> {
+    let (name, about): (String, String) = {
+        let db = app.db.lock().unwrap();
+        manageable(&db, &user, id)?;
+        db.query_row("SELECT name, about FROM devices WHERE id = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?)))?
+    };
+    if !user.admin() {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "Only an admin can do that."));
+    }
+    let about: Value = serde_json::from_str(&about).unwrap_or(Value::Null);
+    let Some(action) = about["display_driver_action"].as_str().map(str::to_owned) else {
+        return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} has virtual displays already, or its agent can't install them.")));
+    };
+    {
+        let mut agents = app.agents.lock().unwrap();
+        let Some(live) = agents.get_mut(&id) else {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("{name} is offline.")));
+        };
+        if live.display_support.as_ref().is_some_and(|s| !matches!(controller_status(s)["state"].as_str(), Some("done" | "failed"))) {
+            return Err(ApiError::new(StatusCode::CONFLICT, format!("Virtual displays are being installed on {name} already.")));
+        }
+        live.display_support = Some(json!({ "state": "sent", "at": crate::auth::now() }));
+        let _ = live.tx.send(json!({ "type": "display_support", "by": user.name }).to_string());
+    }
+    activity::record(&app.db.lock().unwrap(), Actor::User(&user), "display_support", Some((id, &name)), json!({ "action": action }), &ip);
     Ok(Json(json!({ "ok": true })))
 }
 

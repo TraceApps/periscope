@@ -85,6 +85,12 @@ export function describe(e) {
       return { icon: 'deploy', text: `${pc} upgraded to full access: its agent runs as the service now` };
     case 'upgrade_failed':
       return { icon: 'deploy', warn: true, text: `Upgrading ${pc} to full access failed${d.why ? `: ${d.why}` : ''}` };
+    case 'display_support':
+      return { icon: 'fit-screen', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} its virtual display` };
+    case 'display_support_done':
+      return { icon: 'fit-screen', text: `${pc} installed its virtual display${d.note ? `. ${d.note}` : ''}` };
+    case 'display_support_failed':
+      return { icon: 'fit-screen', warn: true, text: `Installing the virtual display on ${pc} failed${d.why ? `: ${d.why}` : ''}` };
     case 'controller_support':
       return { icon: 'gamepad', text: `${who} asked ${pc} to ${d.action === 'update' ? 'update' : 'install'} controller support` };
     case 'controller_support_done':

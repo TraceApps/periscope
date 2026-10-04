@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Virtual displays on Windows:** an admin installs **Virtual Display** from a Windows computer's page (app and web console), and **Monitors > Virtual Display** in a session then adds a display the size of your screen, beside the computer's own (which keep their layout), and the primary display in Game Mode while you look at it. A computer with no monitor plugged in gets one, so there's a desktop to show. It uses the Virtual Display Driver (MIT licensed, signed), needs the service, and shows in Activity.
+- **Driver updates are watched:** the drivers the Windows agent installs (ViGEmBus for controllers, the Virtual Display Driver) are each pinned to a release and checked for newer ones every week, and the computer's page offers Update when one's out.
 - **Upgrade to Full Access:** a Windows computer whose agent runs for one person can become the service from its page (admins, app and web console) or from the agent's settings page at the computer, once someone there approves Windows' prompt. It keeps its identity, its place on the server and its paired devices, so it stays the same computer, with no second entry and nothing to pair again. The same goes for `periscope-agent install-service` from a terminal, on Windows and Linux.
 - **Runs As** on a computer's page and the agent's settings page: **Service** (from startup, at the sign-in and lock screens and admin prompts) or **This Person** (limited). Upgrading shows in Activity.
 - **The sign-in screen is said, not frozen:** when the sign-in screen, lock screen or an admin prompt comes up on a computer whose agent runs for one person (so it can't show them), the app and the browser viewer say so over the picture.

@@ -72,7 +72,9 @@ drops goes when it's back, once. Nothing's kept after you disconnect.
 
 ## Virtual display
 
-On KDE Plasma 6, **Monitors > Virtual Display** has the computer add a
+On KDE Plasma 6, and on Windows computers with the Virtual Display Driver
+(installed from the computer's page, see [Drivers on Windows](agent.md#drivers-on-windows)),
+**Monitors > Virtual Display** has the computer add a
 display the size and shape of your screen, at its refresh rate, and shows
 it alone: a phone gets a wide desktop that fills it, rather than a monitor
 squeezed to fit, and a game plays at your screen's own resolution.
@@ -85,6 +87,9 @@ when you look elsewhere or disconnect. It's made at your screen's full
 resolution, at the scale your own apps use (never smaller
 than a 1280x720 desktop). Turn your phone and the display turns with it,
 its windows staying put.
+
+On Windows it sits to the right of the computer's monitors, which keep their
+layout, at 100% scale; turning your phone makes it again at the new shape.
 
 It stays while you're connected, even when you look at another monitor,
 and goes as soon as you disconnect (Disconnect, or closing the tab); its

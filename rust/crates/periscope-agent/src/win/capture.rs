@@ -43,9 +43,14 @@ struct Output {
 // The DXGI objects are free-threaded.
 unsafe impl Send for Output {}
 
+/// The monitors made for viewers (virtual_display.rs), by name: shown on
+/// their own, never among the monitors.
+pub(crate) static VIRTUAL_OUTPUTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// Every monitor showing part of the desktop, left to right then top to
 /// bottom (Monitor 1 is the leftmost, as on Linux).
 fn outputs() -> Result<Vec<Output>> {
+    let virtual_outputs = VIRTUAL_OUTPUTS.lock().unwrap().clone();
     let mut list = Vec::new();
     // SAFETY: DXGI enumeration, which ends with an error past the last.
     unsafe {
@@ -61,10 +66,14 @@ fn outputs() -> Result<Vec<Output>> {
                     continue;
                 }
                 let r = desc.DesktopCoordinates;
+                let name = super::from_wide(&desc.DeviceName);
+                if virtual_outputs.contains(&name) {
+                    continue;
+                }
                 list.push(Output {
                     adapter: adapter.clone(),
                     output,
-                    name: super::from_wide(&desc.DeviceName),
+                    name,
                     rect: (r.left, r.top, r.right - r.left, r.bottom - r.top),
                 });
             }
@@ -122,8 +131,21 @@ pub fn start_remote() -> Result<Capture> {
 }
 
 /// The screen, watched: each monitor's frames in its [Monitor::latest].
+/// With no monitor at all (none plugged in), the Virtual Display Driver's,
+/// where it's installed.
 pub fn start() -> Result<Capture> {
-    let list = outputs()?;
+    let list = match outputs() {
+        Ok(list) => {
+            super::virtual_display::headless_done(&list.iter().map(|o| o.name.clone()).collect::<Vec<_>>());
+            list
+        }
+        Err(e) => {
+            if !super::virtual_display::headless()? {
+                return Err(e);
+            }
+            outputs()?
+        }
+    };
     let alive = Arc::new(AtomicBool::new(true));
     let cursor = Arc::new(CursorSlot::default());
     let pointer = Arc::new(Pointer::default());
@@ -219,6 +241,52 @@ fn duplicate(
                 }
                 std::thread::sleep(Duration::from_millis(250));
             }
+        }
+    }
+    pointer.visible(node, false, &cursor);
+}
+
+/// The monitor named [name] watched as [node] (a virtual display's), its
+/// frames in [latest], until [alive] goes false: found again each time
+/// it's taken, as it can move on the desktop.
+pub(crate) fn watch_named(name: String, node: u32, latest: Arc<Latest>, cursor: Arc<CursorSlot>, alive: Arc<AtomicBool>) {
+    let pointer = Pointer::default();
+    let mut said = String::new();
+    while alive.load(Ordering::Relaxed) {
+        super::desktop::follow_input();
+        let found = (|| -> Result<Output> {
+            // SAFETY: DXGI enumeration, which ends with an error past the last.
+            unsafe {
+                let factory: IDXGIFactory1 = CreateDXGIFactory1().context("no DXGI")?;
+                let mut a = 0;
+                while let Ok(adapter) = factory.EnumAdapters1(a) {
+                    a += 1;
+                    let mut o = 0;
+                    while let Ok(output) = adapter.EnumOutputs(o) {
+                        o += 1;
+                        let Ok(desc) = output.GetDesc() else { continue };
+                        if desc.AttachedToDesktop.as_bool() && super::from_wide(&desc.DeviceName) == name {
+                            let r = desc.DesktopCoordinates;
+                            return Ok(Output { adapter: adapter.clone(), output, name: name.clone(), rect: (r.left, r.top, r.right - r.left, r.bottom - r.top) });
+                        }
+                    }
+                }
+            }
+            bail!("{name} isn't on the desktop")
+        })();
+        let result = found.and_then(|o| {
+            let mut d = Duplication::new(&o)?;
+            said.clear();
+            latest.rate.store(d.rate, Ordering::Relaxed);
+            d.run(node, o.rect, &latest, &cursor, &pointer, &alive)
+        });
+        if let Err(e) = result {
+            let e = format!("{e:#}");
+            if e != said && crate::diagnostics::on() {
+                logln!("virtual display: {e}");
+            }
+            said = e;
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
     pointer.visible(node, false, &cursor);

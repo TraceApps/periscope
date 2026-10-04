@@ -6265,6 +6265,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csFailed => 'Couldn\'t install controller support';
 
   @override
+  String evDisplaySupport(String who, String pc) {
+    return '$who asked $pc to install its virtual display';
+  }
+
+  @override
+  String evDisplaySupportUpdate(String who, String pc) {
+    return '$who asked $pc to update its virtual display';
+  }
+
+  @override
+  String evDisplaySupportDone(String pc) {
+    return '$pc installed its virtual display';
+  }
+
+  @override
+  String evDisplaySupportFailed(String pc, String why) {
+    return 'Installing the virtual display on $pc failed: $why';
+  }
+
+  @override
+  String get deviceVirtualDisplay => 'Virtual Display';
+
+  @override
+  String get deviceVirtualDisplayNone => 'Not installed';
+
+  @override
+  String get deviceVirtualDisplayNeedsFullAccess => 'Needs Full Access';
+
+  @override
+  String deviceVirtualDisplayVersion(String version) {
+    return 'Virtual Display Driver $version';
+  }
+
+  @override
+  String get deviceVirtualDisplayInstall => 'Install Virtual Display';
+
+  @override
+  String get deviceVirtualDisplayUpdate => 'Update Virtual Display';
+
+  @override
+  String get deviceVirtualDisplayAsked =>
+      'Asked it to install the virtual display.';
+
+  @override
+  String get vdDone => 'Virtual display installed';
+
+  @override
+  String get vdFailed => 'Couldn\'t install the virtual display';
+
+  @override
   String get activityUndo => 'Undo';
 
   @override

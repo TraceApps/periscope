@@ -10372,6 +10372,84 @@ abstract class AppLocalizations {
   /// **'Couldn\'t install controller support'**
   String get csFailed;
 
+  /// No description provided for @evDisplaySupport.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to install its virtual display'**
+  String evDisplaySupport(String who, String pc);
+
+  /// No description provided for @evDisplaySupportUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'{who} asked {pc} to update its virtual display'**
+  String evDisplaySupportUpdate(String who, String pc);
+
+  /// No description provided for @evDisplaySupportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{pc} installed its virtual display'**
+  String evDisplaySupportDone(String pc);
+
+  /// No description provided for @evDisplaySupportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the virtual display on {pc} failed: {why}'**
+  String evDisplaySupportFailed(String pc, String why);
+
+  /// No description provided for @deviceVirtualDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual Display'**
+  String get deviceVirtualDisplay;
+
+  /// No description provided for @deviceVirtualDisplayNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get deviceVirtualDisplayNone;
+
+  /// No description provided for @deviceVirtualDisplayNeedsFullAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Full Access'**
+  String get deviceVirtualDisplayNeedsFullAccess;
+
+  /// No description provided for @deviceVirtualDisplayVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual Display Driver {version}'**
+  String deviceVirtualDisplayVersion(String version);
+
+  /// No description provided for @deviceVirtualDisplayInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Virtual Display'**
+  String get deviceVirtualDisplayInstall;
+
+  /// No description provided for @deviceVirtualDisplayUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Virtual Display'**
+  String get deviceVirtualDisplayUpdate;
+
+  /// No description provided for @deviceVirtualDisplayAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked it to install the virtual display.'**
+  String get deviceVirtualDisplayAsked;
+
+  /// No description provided for @vdDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual display installed'**
+  String get vdDone;
+
+  /// No description provided for @vdFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t install the virtual display'**
+  String get vdFailed;
+
   /// No description provided for @activityUndo.
   ///
   /// In en, this message translates to:

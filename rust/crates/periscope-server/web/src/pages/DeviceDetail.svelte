@@ -17,7 +17,7 @@
   import { ago } from '../lib/time.js';
   import { describe } from '../lib/events.js';
   import Icon from '../lib/Icon.svelte';
-  import { updateStatus, controllerSupportStatus } from '../lib/updates.js';
+  import { updateStatus, controllerSupportStatus, displaySupportStatus } from '../lib/updates.js';
   import ShareLinks from '../lib/ShareLinks.svelte';
   import FileBrowser from '../lib/FileBrowser.svelte';
   import OsBadge from '../lib/OsBadge.svelte';
@@ -56,7 +56,9 @@
 
   // Quicker while an update is under way, so each step shows.
   const updateRunning = $derived(
-    (!!d?.update && d.update.state !== 'failed') || !!controllerSupportStatus(d?.controller_support, d?.name)?.running,
+    (!!d?.update && d.update.state !== 'failed') ||
+      !!controllerSupportStatus(d?.controller_support, d?.name)?.running ||
+      !!displaySupportStatus(d?.display_support)?.running,
   );
   $effect(() => {
     load();
@@ -202,6 +204,7 @@
   // Controller support (the driver game controllers need on Windows),
   // installed or updated only when asked here.
   let askingControllers = $state(false);
+  let askingDisplays = $state(false);
   let askingUpgrade = $state(false);
 
   // Upgrade to Full Access: this person's agent becomes the service, once
@@ -228,6 +231,18 @@
       toast(e.message, { error: true });
     }
     askingControllers = false;
+  }
+
+  // The virtual display driver (Windows), the same way.
+  async function installDisplays() {
+    askingDisplays = true;
+    try {
+      await api('POST', `/devices/${d.id}/display-support`);
+      await load();
+    } catch (e) {
+      toast(e.message, { error: true });
+    }
+    askingDisplays = false;
   }
 
   async function update() {
@@ -474,6 +489,23 @@
             <dd class="upd" class:failed={cs.failed}>
               <span>{cs.text}</span>
               {#if cs.detail}<span class="muted small">{cs.detail}</span>{/if}
+            </dd>
+          {/if}
+          {@const ds = displaySupportStatus(d.display_support)}
+          <dt>Virtual Display</dt>
+          <dd>
+            <span class:behind={!d.about.display_driver && d.runs_as === 'person'}>{d.about.display_driver ? `Virtual Display Driver ${d.about.display_driver}` : d.runs_as === 'person' ? 'Needs Full Access' : 'Not installed'}</span>
+            {#if d.about.display_driver_action && user.role === 'admin' && d.online}
+              <button class="button small" type="button" disabled={askingDisplays || ds?.running} onclick={installDisplays}>
+                {ds?.failed ? 'Try Again' : d.about.display_driver_action === 'update' ? 'Update Virtual Display' : 'Install Virtual Display'}
+              </button>
+            {/if}
+          </dd>
+          {#if ds}
+            <dt></dt>
+            <dd class="upd" class:failed={ds.failed}>
+              <span>{ds.text}</span>
+              {#if ds.detail}<span class="muted small">{ds.detail}</span>{/if}
             </dd>
           {/if}
         {/if}

@@ -1,0 +1,123 @@
+name: Driver update check
+
+# The Windows agent installs two third-party drivers when a computer's admin
+# asks (see rust/crates/periscope-agent/src): ViGEmBus for game controllers
+# (controller_support.rs) and the Virtual Display Driver for virtual displays
+# (display_support.rs), each pinned to one release by version, download and
+# SHA-256. Once a week, look for a newer release of each and, if there is
+# one, propose moving the pin: a branch with the new version and hash, and a
+# pull request against dev. Nothing changes until it's reviewed and merged.
+#
+# The hash comes from GitHub's own record of the release file when it has
+# one, and is checked here against a real download either way, so a proposal
+# can't carry a typo or a repackaged file.
+on:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the proposal branch
+  pull-requests: write # open the pull request
+  issues: write # fallback when pull requests from Actions are disallowed
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+
+      - name: Propose newer drivers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          agent=rust/crates/periscope-agent/src
+
+          # The SHA-256 of a release file: GitHub's record of it, checked
+          # against a download (or the download's own when there's none).
+          # Leaves the file at $2.
+          checked_sha() {
+            local repo=$1 out=$2 tag=$3 asset=$4 digest sum
+            digest=$(gh api "repos/$repo/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset\") | .digest // empty")
+            curl -fsSL -o "$out" "https://github.com/$repo/releases/download/$tag/$asset"
+            sum=$(sha256sum "$out" | cut -d' ' -f1)
+            if [[ "$digest" == sha256:* ]] && [ "${digest#sha256:}" != "$sum" ]; then
+              echo "::error::$asset doesn't match the SHA-256 GitHub published"; exit 1
+            fi
+            echo "$sum"
+          }
+
+          # Opens the proposal: commits what's changed on branch $1, then a
+          # pull request (or an issue, where Actions may not open one).
+          propose() {
+            local branch=$1 title=$2 body=$3
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+              echo "$branch already proposed"; git checkout -- .; return
+            fi
+            git switch -c "$branch"
+            git commit -am "$title"
+            git push origin "$branch"
+            if gh pr create --base dev --head "$branch" --title "$title" --body "$body"; then
+              echo "Pull request opened"
+            else
+              gh issue create --title "$title" --body "$body
+
+          Actions could not open the pull request itself, so the change is on the \`$branch\` branch: https://github.com/${{ github.repository }}/compare/dev...$branch"
+            fi
+            git switch dev
+          }
+
+          # Whether release $2 is newer than $1 (plain version numbers only).
+          newer() {
+            [[ "$2" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "Newest tag '$2' isn't a release number, skipping" >&2; return 1; }
+            [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$2" ]
+          }
+
+          # ---- ViGEmBus (controller support) ----
+          file=$agent/controller_support.rs
+          current=$(sed -n 's/^pub const LATEST: &str = "\(.*\)";/\1/p' "$file")
+          tag=$(gh api repos/nefarius/ViGEmBus/releases/latest --jq .tag_name)
+          latest=${tag#v}
+          echo "ViGEmBus: pinned $current, newest $latest"
+          if newer "$current" "$latest"; then
+            asset="ViGEmBus_${latest}_x64_x86_arm64.exe"
+            sha=$(checked_sha nefarius/ViGEmBus vigem.exe "$tag" "$asset")
+            rm vigem.exe
+            sed -i "s|^pub const LATEST: &str = \".*\";|pub const LATEST: \&str = \"$latest\";|; s|^const URL: &str = \".*ViGEmBus.*\";|const URL: \&str = \"https://github.com/nefarius/ViGEmBus/releases/download/$tag/$asset\";|; s|^const SHA256: &str = \".*\";|const SHA256: \&str = \"$sha\";|" "$file"
+            propose "vigembus-$latest" "Install ViGEmBus $latest for controller support" "ViGEmBus $latest is out, replacing $current.
+
+          - Release: https://github.com/nefarius/ViGEmBus/releases/tag/$tag
+          - SHA-256: \`$sha\` (checked against a download)
+
+          Before merging: build the Windows agent (\`tool/build_agent_windows.sh\`), install controller support from a Windows computer's page, and plug in a controller from the app."
+          fi
+
+          # ---- Virtual Display Driver (virtual displays) ----
+          file=$agent/display_support.rs
+          current=$(sed -n 's/^pub const RELEASE: &str = "\(.*\)";/\1/p' "$file")
+          latest=$(gh api repos/VirtualDrivers/Virtual-Display-Driver/releases/latest --jq .tag_name)
+          echo "Virtual Display Driver: pinned $current, newest $latest"
+          if newer "$current" "$latest"; then
+            asset="VirtualDisplayDriver-x86.Driver.Only.zip"
+            sha=$(checked_sha VirtualDrivers/Virtual-Display-Driver vdd.zip "$latest" "$asset")
+            # The agent installs MttVDD.inf from it; its DriverVer is what
+            # Windows lists once installed (the INF is UTF-16).
+            unzip -o -q vdd.zip -d vdd
+            inf=$(find vdd -iname MttVDD.inf | head -1)
+            [ -n "$inf" ] || { echo "::error::$asset has no MttVDD.inf"; exit 1; }
+            driver=$(iconv -f UTF-16 -t UTF-8 "$inf" | tr -d '\r' | sed -n 's/^DriverVer *= *[^,]*, *\([0-9.]*\).*/\1/p' | head -1)
+            [ -n "$driver" ] || { echo "::error::No DriverVer in MttVDD.inf"; exit 1; }
+            rm -rf vdd vdd.zip
+            sed -i "s|^pub const RELEASE: &str = \".*\";|pub const RELEASE: \&str = \"$latest\";|; s|^pub const DRIVER_VERSION: &str = \".*\";|pub const DRIVER_VERSION: \&str = \"$driver\";|; s|^const URL: &str = \".*Virtual-Display-Driver.*\";|const URL: \&str = \"https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/$latest/$asset\";|; s|^const SHA256: &str = \".*\";|const SHA256: \&str = \"$sha\";|" "$file"
+            propose "virtual-display-driver-$latest" "Install Virtual Display Driver $latest for virtual displays" "Virtual Display Driver $latest is out (driver $driver), replacing $current.
+
+          - Release: https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/$latest
+          - SHA-256: \`$sha\` (checked against a download)
+
+          Before merging: build the Windows agent, install the virtual display from a Windows computer's page (it updates the driver in place), then pick Virtual Display in a session. Check the release notes for changes to its settings file (vdd_settings.xml) or control pipe."
+          fi

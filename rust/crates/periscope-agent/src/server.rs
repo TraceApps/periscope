@@ -176,6 +176,11 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
         p if matches!(p.state, "" | "done" | "failed") => p.revision,
         _ => u64::MAX,
     };
+    // And the virtual display driver, as controller support.
+    let mut told_displays = match crate::display_support::progress() {
+        p if matches!(p.state, "" | "done" | "failed") => p.revision,
+        _ => u64::MAX,
+    };
     let mut told: Option<Option<String>> = None;
     let mut told_upgrade = crate::upgrade::progress().revision;
     // Detailed logging as last said, so the server's page shows it as it
@@ -225,6 +230,14 @@ fn run(e: &Enrollment, about: &About, status: &Arc<Mutex<Status>>, door: &Door, 
                 ws.send(Message::text(json!({ "type": "about", "about": fresh(about, help) }).to_string()))?;
             }
             told_controllers = controllers.revision;
+        }
+        let displays = crate::display_support::progress();
+        if displays.revision != told_displays {
+            ws.send(Message::text(json!({ "type": "display_support_status", "state": displays.state, "detail": displays.detail }).to_string()))?;
+            if matches!(displays.state, "done" | "failed") {
+                ws.send(Message::text(json!({ "type": "about", "about": fresh(about, help) }).to_string()))?;
+            }
+            told_displays = displays.revision;
         }
         // Files the server asked for (its web file browser): what the worker
         // has ready goes up, and while one is under way the loop turns quickly.
@@ -360,6 +373,13 @@ fn handle(
             crate::controller_support::start();
             None
         }
+        // Install or update the virtual display driver (Windows), asked
+        // for on the computer's page on the server.
+        "display_support" if !help => {
+            logln!("{} asks for virtual displays", m["by"].as_str().unwrap_or("The server"));
+            crate::display_support::start();
+            None
+        }
         // Detailed logging on for a while, kept on until turned off, or off
         // (from the computer's page on the server, and as it is there each
         // time the agent connects).
@@ -409,6 +429,8 @@ fn fresh(about: &About, help: bool) -> About {
     about.gamepad_driver = crate::controller_support::installed();
     // Not offered by a help session's agent, which doesn't take the ask.
     about.gamepad_driver_action = crate::controller_support::action().filter(|_| !help).map(str::to_owned);
+    about.display_driver = crate::display_support::installed();
+    about.display_driver_action = crate::display_support::action().filter(|_| !help).map(str::to_owned);
     about.virtual_display = crate::virtual_display::available();
     about
 }

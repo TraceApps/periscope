@@ -22,6 +22,25 @@ export function updateStatus(u) {
   }
 }
 
+/** Where installing the virtual display driver on [pc] has got to, in words. */
+export function displaySupportStatus(c) {
+  if (!c) return null;
+  switch (c.state) {
+    case 'sent':
+      return { text: 'Sent, waiting for it to start…', running: true };
+    case 'downloading':
+      return { text: 'Downloading the driver…', running: true };
+    case 'installing':
+      return { text: 'Installing the driver…', running: true };
+    case 'done':
+      return { text: 'Virtual display installed', detail: c.detail || '' };
+    case 'failed':
+      return { text: "Couldn't install the virtual display", failed: true, detail: c.detail || '' };
+    default:
+      return null;
+  }
+}
+
 /** Where installing controller support on [pc] has got to, in words. */
 export function controllerSupportStatus(c, pc) {
   if (!c) return null;

@@ -11,6 +11,7 @@ pub mod audio;
 pub mod capture;
 pub mod clipboard;
 pub mod desktop;
+pub mod display_driver;
 pub mod gamepad;
 pub mod gpu;
 pub mod input;

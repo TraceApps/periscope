@@ -23,7 +23,10 @@
 //!   which it follows with `{"type":"controller_support_status",
 //!   "state":"downloading","detail":"…"}` as it goes (`approval`,
 //!   `installing`, then `done` or `failed`) and, once done or failed, a
-//!   fresh `{"type":"about","about":{…}}`.
+//!   fresh `{"type":"about","about":{…}}`;
+//! * server → agent, from its page: `{"type":"display_support","by":"Jay"}`,
+//!   install or update the virtual display driver (Windows), followed in
+//!   the same way by `{"type":"display_support_status",…}` and `about`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -62,6 +65,9 @@ pub struct Live {
     /// `{state, detail?}` (state: sent, downloading, approval, installing,
     /// done, failed).
     pub controller_support: Option<serde_json::Value>,
+    /// The same for the virtual display driver: `{state, detail?}` (sent,
+    /// downloading, installing, done, failed).
+    pub display_support: Option<serde_json::Value>,
     /// Messages for it.
     pub tx: mpsc::UnboundedSender<String>,
 }
@@ -175,6 +181,7 @@ async fn session(app: Arc<App>, id: i64, socket: WebSocket) {
             update: None,
             reports_update: false,
             controller_support: None,
+            display_support: None,
             since: now(),
             tx,
         },
@@ -352,6 +359,25 @@ fn handle(app: &App, id: i64, text: &str) {
                     ("controller_support_done", serde_json::json!({ "note": message["detail"] }))
                 } else {
                     ("controller_support_failed", serde_json::json!({ "why": message["detail"] }))
+                };
+                activity::record(&db, Actor::Nobody, kind, Some((id, &name)), data, &ClientIp::default());
+            }
+        }
+        // Installing the virtual display driver: the same, for its page and
+        // Activity.
+        Some("display_support_status") => {
+            let state = message["state"].as_str().unwrap_or("").to_owned();
+            let status = serde_json::json!({ "state": state, "detail": message["detail"], "at": crate::auth::now() });
+            if let Some(live) = app.agents.lock().unwrap().get_mut(&id) {
+                live.display_support = Some(status);
+            }
+            if matches!(state.as_str(), "done" | "failed") {
+                let db = app.db.lock().unwrap();
+                let name: String = db.query_row("SELECT name FROM devices WHERE id = ?1", params![id], |r| r.get(0)).unwrap_or_default();
+                let (kind, data) = if state == "done" {
+                    ("display_support_done", serde_json::json!({ "note": message["detail"] }))
+                } else {
+                    ("display_support_failed", serde_json::json!({ "why": message["detail"] }))
                 };
                 activity::record(&db, Actor::Nobody, kind, Some((id, &name)), data, &ClientIp::default());
             }

@@ -236,6 +236,26 @@ EventLine describeEvent(
         l.evUpgradeFailed(pc, s('why')),
         warn: true,
       );
+    case 'display_support':
+      return EventLine(
+        Icons.fit_screen_outlined,
+        d['action'] == 'update'
+            ? l.evDisplaySupportUpdate(who, pc)
+            : l.evDisplaySupport(who, pc),
+      );
+    case 'display_support_done':
+      return EventLine(
+        Icons.fit_screen_outlined,
+        has('note')
+            ? '${l.evDisplaySupportDone(pc)}. ${s('note')}'
+            : l.evDisplaySupportDone(pc),
+      );
+    case 'display_support_failed':
+      return EventLine(
+        Icons.fit_screen_outlined,
+        l.evDisplaySupportFailed(pc, s('why')),
+        warn: true,
+      );
     case 'controller_support':
       return EventLine(
         Icons.sports_esports_outlined,

@@ -61,6 +61,8 @@ evdev = "0.13.2"
 # Microsoft's own bindings.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Display",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
     "Win32_Graphics_Direct3D",
@@ -77,6 +79,7 @@ windows = { version = "0.62", features = [
     "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
@@ -110,6 +113,8 @@ vigem-client = "0.1"
 # Pictures on the clipboard go between PNG (what viewers send) and the
 # bitmaps Windows programs copy.
 png = "0.18"
+# The Virtual Display Driver comes as a zip (display_support.rs).
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 bindgen = "0.72"

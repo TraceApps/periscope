@@ -40,8 +40,8 @@ class _ComputerScreenState extends State<ComputerScreen>
   @override
   void initState() {
     super.initState();
-    // While an update or controller support install is under way, follow it
-    // (the web page does the same).
+    // While an update or a driver install is under way, follow it (the web
+    // page does the same).
     _poll = Timer.periodic(const Duration(seconds: 1), (_) {
       // Not while the app is in the background (the web page waits too).
       final shown =
@@ -59,9 +59,11 @@ class _ComputerScreenState extends State<ComputerScreen>
   static bool _running(Map<String, Object?>? d) {
     if (d == null) return false;
     final u = d['update'];
-    final c = d['controller_support'];
+    bool installing(Object? c) =>
+        c is Map && c['state'] != 'done' && c['state'] != 'failed';
     return (u is Map && u['state'] != 'failed' && d['agent'] == 'behind') ||
-        (c is Map && c['state'] != 'done' && c['state'] != 'failed');
+        installing(d['controller_support']) ||
+        installing(d['display_support']);
   }
 
   PeriscopeServer get _server => AppScope.of(context).server!;
@@ -309,6 +311,19 @@ class _ComputerScreenState extends State<ComputerScreen>
       context,
       () => _server.api('POST', '/devices/${widget.id}/controller-support'),
       done: l.deviceControllerSupportAsked,
+    );
+    if (ok) await reload();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Installs or updates the virtual display driver on Windows, the same way.
+  Future<void> _displaySupport() async {
+    final l = context.l10n;
+    setState(() => _busy = true);
+    final ok = await attempt(
+      context,
+      () => _server.api('POST', '/devices/${widget.id}/display-support'),
+      done: l.deviceVirtualDisplayAsked,
     );
     if (ok) await reload();
     if (mounted) setState(() => _busy = false);
@@ -794,6 +809,14 @@ class _ComputerScreenState extends State<ComputerScreen>
                   (d['controller_support'] as Map).cast<String, Object?>(),
                   d['name'] as String? ?? '',
                 ),
+              _displaySupportRow(l, d, about, admin && online),
+              if (d['display_support'] is Map)
+                _controllerSupportStatusRow(
+                  l,
+                  (d['display_support'] as Map).cast<String, Object?>(),
+                  d['name'] as String? ?? '',
+                  display: true,
+                ),
             ],
             SettingsRow(
               icon: Icons.extension_outlined,
@@ -974,12 +997,52 @@ class _ComputerScreenState extends State<ComputerScreen>
     );
   }
 
-  /// Where installing controller support has got to.
+  /// Its virtual display driver, with Install or Update when it offers one
+  /// (only the service can; a person's agent needs Full Access first).
+  Widget _displaySupportRow(
+    AppLocalizations l,
+    Map<String, Object?> d,
+    Map<String, Object?> about,
+    bool canAsk,
+  ) {
+    final version = about['display_driver'] as String?;
+    final action = about['display_driver_action'] as String?;
+    final c = d['display_support'];
+    final state = c is Map ? c['state'] : null;
+    final running = state != null && state != 'done' && state != 'failed';
+    return SettingsRow(
+      icon: Icons.fit_screen_outlined,
+      title: l.deviceVirtualDisplay,
+      subtitle: version != null
+          ? l.deviceVirtualDisplayVersion(version)
+          : d['runs_as'] == 'person'
+          ? l.deviceVirtualDisplayNeedsFullAccess
+          : l.deviceVirtualDisplayNone,
+      trailing: action != null && canAsk
+          ? FilledButton.tonal(
+              onPressed: _busy || running
+                  ? null
+                  : () => unawaited(_displaySupport()),
+              child: Text(
+                state == 'failed'
+                    ? l.manageTryAgain
+                    : action == 'update'
+                    ? l.deviceVirtualDisplayUpdate
+                    : l.deviceVirtualDisplayInstall,
+              ),
+            )
+          : null,
+    );
+  }
+
+  /// Where installing a driver has got to: controller support, or the
+  /// virtual display's ([display]).
   Widget _controllerSupportStatusRow(
     AppLocalizations l,
     Map<String, Object?> c,
-    String pc,
-  ) {
+    String pc, {
+    bool display = false,
+  }) {
     final failed = c['state'] == 'failed';
     final detail = '${c['detail'] ?? ''}';
     final text = switch (c['state']) {
@@ -987,8 +1050,8 @@ class _ComputerScreenState extends State<ComputerScreen>
       'downloading' => l.csDownloading,
       'approval' => l.csApproval(pc),
       'installing' => l.csInstalling,
-      'done' => l.csDone,
-      'failed' => l.csFailed,
+      'done' => display ? l.vdDone : l.csDone,
+      'failed' => display ? l.vdFailed : l.csFailed,
       _ => '',
     };
     final running = c['state'] != 'done' && !failed;

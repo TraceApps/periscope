@@ -5,6 +5,7 @@
 mod logs;
 mod about;
 mod controller_support;
+mod display_support;
 mod boost;
 mod access;
 mod adapt;
@@ -306,6 +307,46 @@ fn main() -> Result<()> {
                 },
                 15_000_000,
             )?;
+        }
+        // The Virtual Display Driver, step by step, for trying it at the
+        // computer as an administrator (the service does all this itself).
+        #[cfg(windows)]
+        Some("display-driver") => {
+            win::paths::set_service_mode();
+            match args.get(2).map(String::as_str) {
+                Some("install") => {
+                    display_support::start();
+                    loop {
+                        std::thread::sleep(Duration::from_millis(500));
+                        let p = display_support::progress();
+                        if matches!(p.state, "done" | "failed") {
+                            println!("{} {}", p.state, p.detail);
+                            break;
+                        }
+                    }
+                }
+                Some("on") => {
+                    let size = args.get(3).map_or("1920x1080", String::as_str);
+                    let (w, h) = size.split_once('x').context("a size, as 1920x1080")?;
+                    let d = virtual_display::VirtualDisplay::new(w.parse()?, h.parse()?, 1.0, 60, Arc::default())?;
+                    println!("on: {}x{} at {},{}", d.monitor.width, d.monitor.height, d.monitor.x, d.monitor.y);
+                    // For so many seconds, or till Enter.
+                    if let Some(secs) = args.get(4).and_then(|s| s.parse().ok()) {
+                        std::thread::sleep(Duration::from_secs(secs));
+                    } else {
+                        let mut line = String::new();
+                        std::io::stdin().read_line(&mut line)?;
+                    }
+                    drop(d);
+                }
+                Some("off") => win::display_driver::set_enabled(false)?,
+                _ => println!(
+                    "installed: {:?}, on: {}, offered: {}",
+                    display_support::installed(),
+                    win::display_driver::enabled(),
+                    virtual_display::available()
+                ),
+            }
         }
         // What the display devices show and whether the GPU can take it (run
         // as root for the buffers; reads nothing of the picture).
