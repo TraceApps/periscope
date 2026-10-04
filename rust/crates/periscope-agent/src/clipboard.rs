@@ -121,6 +121,11 @@ impl Clipboard {
         let _ = self.set.send(clip);
     }
 
+    /// As [set]: here the clipboard is offered at once.
+    pub fn set_now(&self, clip: Clip) {
+        self.set(clip);
+    }
+
     /// For setting it from another thread.
     pub fn setter(&self) -> Sender<Clip> {
         self.set.clone()

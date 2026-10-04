@@ -947,6 +947,17 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                         }
                     }
                 }
+                // A frame in memory while the encoder takes them on the card
+                // (the first after a still screen, say): let go, rather than
+                // starting the encoder over twice; the card's come next.
+                #[cfg(windows)]
+                if texture.is_none()
+                    && frame.gpu.is_none()
+                    && crate::win::capture::GPU_FRAMES.load(std::sync::atomic::Ordering::Relaxed)
+                    && encoder.as_ref().is_some_and(|(_, _, _, _, k)| *k != 0)
+                {
+                    continue;
+                }
                 #[cfg(windows)]
                 let mut key = texture.as_ref().map_or(0, |t| t.device_key());
                 #[cfg(not(windows))]
@@ -1554,7 +1565,8 @@ fn stream(
                             if crate::diagnostics::on() {
                                 logln!("clipboard from the viewer: {} characters, for this computer's", text.chars().count());
                             }
-                            c.set(Clip::Text(text));
+                            // Set before what comes next (a Ctrl+V right behind it).
+                            c.set_now(Clip::Text(text));
                         } else {
                             logln!("clipboard from the viewer not taken: this computer's clipboard couldn't be reached at start");
                         }
@@ -1947,9 +1959,14 @@ fn stream(
             // A new picture (not the same one again, for a keyframe on a
             // still screen): sharpened once it stops, and counted.
             Some(f) if source.was_fresh => {
-                v.changed_at = Some(Instant::now());
-                v.sharpen_left = SHARPEN_FRAMES;
-                v.changes.push_back(Instant::now());
+                let now = Instant::now();
+                v.changed_at = Some(now);
+                v.changes.push_back(now);
+                // Only after motion (scrolling, a window dragged), which is
+                // what leaves a picture soft: a lone change (a blinking
+                // caret, a clock) went at the full bitrate, and is sharp.
+                let moving = v.changes.iter().filter(|t| now.duration_since(**t) <= Duration::from_millis(500)).count() >= 3;
+                v.sharpen_left = if moving { SHARPEN_FRAMES } else { 0 };
                 Some(f)
             }
             Some(f) => Some(f),

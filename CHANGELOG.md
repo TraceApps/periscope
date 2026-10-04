@@ -10,7 +10,7 @@
 
 ### Changed
 
-- **A still screen turns sharp:** once the picture stops changing, the agent sends it a few more times, and each one fixes up what was blurred while it moved (text after scrolling, a window after dragging), instead of leaving it soft until the next change. A picture held back by a bad moment on the network now climbs back by itself on a still screen too, more slowly than on a busy one.
+- **A still screen turns sharp:** once the picture stops changing after motion (scrolling, a dragged window), the agent sends it a few more times, and each one fixes up what was blurred while it moved (text after scrolling, a window after dragging), instead of leaving it soft until the next change. A picture held back by a bad moment on the network now climbs back by itself on a still screen too, more slowly than on a busy one.
 - **Frames can stay on the graphics card (NVIDIA on Windows, trial, off by default):** the screen goes straight from the card to its encoder, instead of to memory, converted there and back again. Turned on with a `gpu-path` file in the agent's settings folder; see the agent's docs.
 - **A lost packet no longer holds up the pointer:** pointer moves go on a channel of their own, unordered and never resent, from the browser viewer and the app alike, so on Wi-Fi or a phone network a lost one is simply replaced by the next instead of stalling everything behind it. Clicks and keys stay in order, each with the pointer where it was. Older agents get moves as before.
 - **The pointer keeps up with your hand:** pointer moves that pile up while the computer's desktop is still taking the last one are folded into the newest (and a captured mouse's movements added up), so the pointer doesn't trail behind on a busy desktop.
@@ -27,6 +27,7 @@
 ### Fixed
 
 - **A Windows computer running the service can update more than once:** the second update failed with "can't move periscope-agent.exe aside: Access is denied", because the service's own process still ran the build the first update had set aside. That build is now moved out of the way and cleared once nothing runs it.
+- **Pasting into a Windows computer from the browser viewer pastes what you copied:** the viewer hands over your text as you press Ctrl+V, and Windows pasted before the agent had put it on the computer's clipboard, so the old text came out. The agent now sets the clipboard before the next key. (The app sends a copy as it's made, so it wasn't affected.)
 - **No more stuck Windows key in the browser viewer:** a key whose release went to another window (the Meta key opening the desktop's launcher, a shortcut that took focus) stayed down on the computer, so every letter typed after it was a shortcut. The viewer now lets go of its keys when it loses focus, and lets go of any modifier the next key says isn't held. (The app already did.)
 - **A connection a router cuts short says so:** when a computer is reached but a router on the way drops the rest (a one-way route between two networks, or a router's NAT acceleration), the app and the browser viewer say that, instead of "didn't answer".
 - **The agent says why it can't show the lock or sign-in screen:** an agent installed for one person can't reach them (only the service can), and its log now says so instead of "Access is denied".

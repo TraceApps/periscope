@@ -43,11 +43,29 @@ pub enum Clip {
 pub struct Clipboard {
     set: Sender<Clip>,
     pub changes: Receiver<Clip>,
+    /// The clipboard thread's window, to wake it at once ([Clipboard::set_now]).
+    hwnd: isize,
+    /// Said by the clipboard thread each time it has set the clipboard.
+    done: Receiver<()>,
 }
 
 impl Clipboard {
+    #[allow(dead_code)]
     pub fn set(&self, clip: Clip) {
         let _ = self.set.send(clip);
+    }
+
+    /// Sets it and waits (a moment at most) until it's set: what's pasted
+    /// next (the viewer's Ctrl+V right behind its text) gets the new text,
+    /// not the old.
+    pub fn set_now(&self, clip: Clip) {
+        while self.done.try_recv().is_ok() {}
+        let _ = self.set.send(clip);
+        // SAFETY: a message to the clipboard thread's own window.
+        unsafe {
+            let _ = PostMessageW(Some(HWND(self.hwnd as *mut _)), WM_APP, WPARAM(0), LPARAM(0));
+        }
+        let _ = self.done.recv_timeout(std::time::Duration::from_millis(300));
     }
 
     pub fn setter(&self) -> Sender<Clip> {
@@ -63,14 +81,15 @@ const CF_DIBV5: u32 = 17;
 pub fn start() -> Result<Clipboard> {
     let (set, to_set) = channel::<Clip>();
     let (changed, changes) = channel::<Clip>();
-    let (ready, started) = channel::<Result<(), String>>();
+    let (ready, started) = channel::<Result<isize, String>>();
+    let (set_done, done) = channel::<()>();
     std::thread::Builder::new().name("clipboard".into()).spawn(move || {
-        if let Err(e) = run(to_set, changed, &ready) {
+        if let Err(e) = run(to_set, changed, &ready, set_done) {
             let _ = ready.send(Err(e.to_string()));
         }
     })?;
     match started.recv() {
-        Ok(Ok(())) => Ok(Clipboard { set, changes }),
+        Ok(Ok(hwnd)) => Ok(Clipboard { set, changes, hwnd, done }),
         Ok(Err(e)) => anyhow::bail!("no clipboard: {e}"),
         Err(_) => anyhow::bail!("no clipboard"),
     }
@@ -81,7 +100,7 @@ struct Formats {
     drop_effect: u32,
 }
 
-fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<(), String>>) -> windows::core::Result<()> {
+fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<isize, String>>, set_done: Sender<()>) -> windows::core::Result<()> {
     // SAFETY: a message-only window of this thread's, and its loop.
     unsafe {
         let instance = GetModuleHandleW(None)?;
@@ -114,7 +133,7 @@ fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<(), 
         };
         // What this set itself, so it isn't sent back as the computer's.
         let mut own = 0u32;
-        let _ = ready.send(Ok(()));
+        let _ = ready.send(Ok(hwnd.0 as isize));
         SetTimer(Some(hwnd), 1, 50, None);
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -129,7 +148,8 @@ fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<(), 
                         return Ok(());
                     }
                 }
-                WM_TIMER => loop {
+                // Woken at once (set_now), or each 50 ms.
+                WM_TIMER | WM_APP => loop {
                     match to_set.try_recv() {
                         Ok(clip) => {
                             if write(hwnd, &formats, &clip) {
@@ -140,6 +160,7 @@ fn run(to_set: Receiver<Clip>, changed: Sender<Clip>, ready: &Sender<Result<(), 
                             } else {
                                 logln!("clipboard: couldn't set it here (another program held it)");
                             }
+                            let _ = set_done.send(());
                         }
                         Err(TryRecvError::Empty) => break,
                         Err(TryRecvError::Disconnected) => return Ok(()),

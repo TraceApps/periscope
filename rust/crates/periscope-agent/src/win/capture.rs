@@ -397,9 +397,21 @@ impl Duplication {
             }
             let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
             let mut resource: Option<IDXGIResource> = None;
+            // With frames left on the card the device is shared with the
+            // encoder, behind its lock, which Windows holds for as long as
+            // it waits for a frame here: asked without waiting, and waited
+            // for out here, so the encoder never queues behind it.
+            let wait = if self.protected { 0 } else { 100 };
             // SAFETY: each frame acquired is released before the next.
-            match unsafe { self.dup.AcquireNextFrame(100, &mut info, &mut resource) } {
+            match unsafe { self.dup.AcquireNextFrame(wait, &mut info, &mut resource) } {
                 Ok(()) => {}
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT && wait == 0 => {
+                    // On the card, the last frame is kept there for the
+                    // viewer; a plain grab (in memory) would only make the
+                    // encoder start over.
+                    std::thread::sleep(Duration::from_millis(2));
+                    continue;
+                }
                 Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {
                     // Desktop duplication gives a frame only as the screen
                     // changes, so a still screen (and the first frame on
