@@ -112,7 +112,7 @@ pub(crate) fn same_origin(headers: &HeaderMap) -> ApiResult<()> {
 fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> rusqlite::Result<Vec<Value>> {
     let hosts = db
         .prepare(
-            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key
+            "SELECT h.id, h.label, h.protocol, h.address, h.port, h.username, h.host_key IS NOT NULL, h.user_id, u.name, h.shared, h.grp, h.auth, h.options, h.updated, h.client_id, h.last_used, h.host_key, h.temp
              FROM saved_hosts h JOIN users u ON u.id = h.user_id
              WHERE (h.temp = 0 OR h.id = ?2) AND (?2 < 0 OR h.id = ?2) AND (h.user_id = ?1 OR h.shared = 1 OR EXISTS (SELECT 1 FROM saved_host_shares s WHERE s.host_id = h.id AND s.user_id = ?1)
                 OR (h.grp != '' AND EXISTS (SELECT 1 FROM saved_folders f WHERE f.user_id = h.user_id AND f.name = h.grp AND (f.shared = 1 OR EXISTS (
@@ -121,7 +121,9 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
         )?
         .query_map(params![user.id, only.unwrap_or(-1)], |r| {
             let id: i64 = r.get(0)?;
-            Ok((id, r.get::<_, i64>(7)?, r.get::<_, Option<String>>(16)?, json!({
+            // A host opened once (Quick Connect), which has no power menu, as the app's.
+            let temp: bool = r.get(17)?;
+            Ok((id, r.get::<_, i64>(7)?, r.get::<_, Option<String>>(16)?, temp, json!({
                 "id": id, "label": r.get::<_, String>(1)?, "protocol": r.get::<_, String>(2)?, "address": r.get::<_, String>(3)?,
                 "port": r.get::<_, i64>(4)?, "username": r.get::<_, String>(5)?, "trusted": r.get::<_, bool>(6)?,
                 "owner": r.get::<_, String>(8)?, "shared": r.get::<_, bool>(9)?, "group": r.get::<_, String>(10)?, "auth": r.get::<_, String>(11)?,
@@ -133,8 +135,11 @@ fn visible_hosts(db: &rusqlite::Connection, user: &User, only: Option<i64>) -> r
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut out = Vec::new();
-    for (id, owner, key, mut v) in hosts {
+    for (id, owner, key, temp, mut v) in hosts {
         v["mine"] = json!(owner == user.id);
+        if temp {
+            v["temporary"] = json!(true);
+        }
         // The key or certificate trusted for it (not a secret), for its owner
         // to check and forget in Edit; each person a host is shared with
         // confirms their own.
@@ -1162,12 +1167,14 @@ pub async fn files(State(app): State<Arc<App>>, user: User, ip: ClientIp, header
     let Some(row) = usable_host(&app, &user, id)? else {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "That host isn't there."));
     };
-    if row.protocol != "ssh" {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "Files open on an SSH host."));
-    }
-    let keeps = row.owner == user.id;
+    // A remote desktop host's files, as the app's Browse Files there: over
+    // SSH on port 22 of the same machine. Its saved key is the desktop's
+    // certificate, so the SSH key is confirmed each time instead of kept.
+    let desktop = row.protocol != "ssh";
+    let keeps = row.owner == user.id && !desktop;
     let os = serde_json::from_str::<Value>(&row.options).ok().and_then(|o| o["os"]["id"].as_str().map(str::to_owned));
-    let saved = (row.label, row.address, row.port, row.username, row.host_key, keeps, os);
+    let (port, known) = if desktop { (22, None) } else { (row.port, row.host_key) };
+    let saved = (row.label, row.address, port, row.username, known, keeps, os);
     Ok(ws.on_upgrade(move |socket| async move {
         if let Err(e) = run_files(app, user, ip, id, saved, socket).await {
             crate::log_line!("web files: {e:#}");
@@ -1765,7 +1772,7 @@ mod tests {
 
 #[cfg(test)]
 mod options_merge_tests {
-    use super::{Mirrored, forget_temporary, merge_app_options, mirrored_list, options_of, write_mirrored};
+    use super::{Mirrored, forget_temporary, merge_app_options, mirrored_list, options_of, visible_hosts, write_mirrored};
     use rusqlite::params;
     use serde_json::json;
 
@@ -1851,6 +1858,11 @@ mod options_merge_tests {
         }
         // Not in what the app mirrors.
         assert_eq!(mirrored_list(&db, 1).unwrap().len(), 1);
+        // Opened by itself, it says so (the desktop page leaves Power out for it).
+        let me = crate::auth::User { id: 1, name: "a".into(), username: "a".into(), role: "member".into(), two_step: false };
+        let fresh: i64 = db.query_row("SELECT id FROM saved_hosts WHERE label = 'fresh'", [], |r| r.get(0)).unwrap();
+        assert_eq!(visible_hosts(&db, &me, Some(fresh)).unwrap()[0]["temporary"], true);
+        assert!(visible_hosts(&db, &me, None).unwrap()[0].get("temporary").is_none());
         forget_temporary(&db);
         let left: Vec<String> = db.prepare("SELECT label FROM saved_hosts ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
         assert_eq!(left, vec!["kept", "fresh"]);

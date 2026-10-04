@@ -170,6 +170,15 @@
     <rect x="3" y="6.5" width="13" height="11" rx="1.5" /><path d="M16 10.5l5-3.5v10l-5-3.5" />
   {:else if name === 'stop'}
     <rect x="6" y="6" width="12" height="12" rx="1" />
+  {:else if name === 'insights'}
+    <path d="M3.5 17.5l5-5 4 4 7.5-7.5" /><circle cx="3.5" cy="17.5" r="1.2" /><circle cx="8.5" cy="12.5" r="1.2" /><circle cx="12.5" cy="16.5" r="1.2" /><circle cx="20" cy="9" r="1.2" />
+    <path d="M15.5 3l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" />
+  {:else if name === 'center-focus'}
+    <path d="M4 8.5V5a1 1 0 0 1 1-1h3.5M15.5 4H19a1 1 0 0 1 1 1v3.5M20 15.5V19a1 1 0 0 1-1 1h-3.5M8.5 20H5a1 1 0 0 1-1-1v-3.5" /><circle cx="12" cy="12" r="3.5" />
+  {:else if name === 'bedtime'}
+    <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />
+  {:else if name === 'restart'}
+    <path d="M5 13a7 7 0 1 0 2.3-5.2" /><path d="M7 3.5V8h4.5" />
   {:else if name === 'settings-power'}
     <path d="M12 2.5v7M8 5.5a6 6 0 1 0 8 0" /><path d="M8 21h.01M12 21h.01M16 21h.01" />
   {/if}

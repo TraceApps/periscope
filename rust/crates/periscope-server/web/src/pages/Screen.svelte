@@ -15,6 +15,9 @@
   import { capture as captureKeyboard } from '../lib/soft-keyboard.js';
   import { LAYOUTS, guessLayout, strokeFor, ALT_GR, SHIFT } from '../lib/keyboard-layouts.js';
   import { keyPacer } from '../lib/key-pacer.js';
+  import PowerDialog from '../lib/PowerDialog.svelte';
+  import { filesHostFor } from '../lib/power.js';
+  import { toast } from '../lib/toast.svelte.js';
 
   let { id, onBack } = $props();
   let host = $state(null);
@@ -119,6 +122,32 @@
   let loupeCanvas = $state(null);
   let stats = $state({ fps: 0, kbps: 0 });
   let frames = 0, received = 0, statTimer = null, barTimer = null, noticeTimer = null;
+  // Performance, as the app's overlay: the last half minute, newest last.
+  // On or off is this browser's, the same choice as the agent viewer's.
+  let statsHistory = $state([]);
+  let statsOn = $state(false);
+  try { statsOn = localStorage.getItem('periscope-viewer-stats') === '1'; } catch {}
+  function showStats(on) {
+    statsOn = on;
+    try { localStorage.setItem('periscope-viewer-stats', on ? '1' : '0'); } catch {}
+  }
+  const kbpsText = (k) => (k >= 1000 ? `${(k / 1000).toFixed(k >= 10000 ? 0 : 1)} Mb/s` : `${k} kb/s`);
+  // The frames-a-second trace, as the app's: a line with a soft fill.
+  const spark = $derived.by(() => {
+    const v = statsHistory.map((s) => s.fps);
+    if (v.length < 2) return null;
+    const top = Math.max(30, ...v), W = 64, H = 22, step = W / 29, start = W - step * (v.length - 1);
+    const pts = v.map((f, i) => `${(start + step * i).toFixed(1)},${(H - Math.min(1, f / top) * H).toFixed(1)}`);
+    return { line: `M${pts.join('L')}`, fill: `M${pts.join('L')}L${W},${H}L${start.toFixed(1)},${H}Z` };
+  });
+  // The mouse captured (pointer lock): it moves the computer's pointer by how
+  // far it goes, and can't leave the session; Esc lets it go.
+  const canCapture = typeof document !== 'undefined' && 'requestPointerLock' in Element.prototype
+    && typeof matchMedia === 'function' && matchMedia('(any-pointer: fine)').matches;
+  let mouseCaptured = $state(false);
+  // Power and Browse Files go through SSH to the same machine.
+  let powerOpen = $state(false);
+  let sendInput = $state(null);
 
   $effect(() => {
     api('GET', `/hosts/${id}`).then((r) => {
@@ -217,6 +246,7 @@
     try { pipVideo?.srcObject && document.pictureInPictureElement === pipVideo && document.exitPictureInPicture(); } catch {}
     clearInterval(statTimer);
     clearTimeout(barTimer);
+    releaseMouse();
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     try { socket?.close(); } catch {}
     socket = null;
@@ -228,6 +258,7 @@
     observer?.disconnect();
     observer = null;
     pacer.cancel();
+    sendQueue = [];
     interp.dispose();
     loupe = null;
     try { kbEl?.blur(); } catch {}
@@ -281,7 +312,13 @@
             // The toolbar folds into its tab a few seconds after connecting.
             barTimer = setTimeout(() => { if (!menuOpen) barOpen = false; }, 4000);
             frames = 0; received = 0;
-            statTimer = setInterval(() => { stats = { fps: frames, kbps: Math.round((received * 8) / 1000) }; frames = 0; received = 0; }, 1000);
+            statsHistory = [];
+            if (!hostList) loadHostList();
+            statTimer = setInterval(() => {
+              stats = { fps: frames, kbps: Math.round((received * 8) / 1000) };
+              statsHistory = [...statsHistory.slice(-29), stats];
+              frames = 0; received = 0;
+            }, 1000);
             queueMicrotask(() => { if (!touchy) canvas?.focus(); watchSize(); });
           }
           resizeTo(m.width, m.height);
@@ -437,7 +474,8 @@
     clearInterval(driveTimer);
     if (filesOpen) { loadFiles(); driveTimer = setInterval(loadFiles, 3000); }
   }
-  function sendFile(list) {
+  // [then(ok)]: called once it's over, for the next one.
+  function sendFile(list, then = () => {}) {
     const file = list?.[0];
     if (!file || !drive) return;
     sending = { name: file.name, done: 0, total: file.size };
@@ -446,10 +484,12 @@
     xhr.upload.onprogress = (e) => { sending = { ...sending, done: e.loaded }; };
     xhr.onload = () => {
       sending = null;
-      if (xhr.status !== 200) { try { driveError = JSON.parse(xhr.responseText).error; } catch { driveError = 'The upload failed.'; } }
+      const ok = xhr.status === 200;
+      if (!ok) { try { driveError = JSON.parse(xhr.responseText).error; } catch { driveError = 'The upload failed.'; } }
       loadFiles();
+      then(ok);
     };
-    xhr.onerror = () => { sending = null; driveError = 'The upload broke off.'; };
+    xhr.onerror = () => { sending = null; driveError = 'The upload broke off.'; then(false); };
     xhr.send(file);
   }
   async function removeFile(name) {
@@ -502,6 +542,16 @@
   // The mouse (and a pen) as before: where it is, with its buttons. A zoomed
   // desktop pans to follow it, as the app's does.
   function mouse(e) {
+    if (mouseCaptured) {
+      // Captured: by how far it moved, one to one with what is on screen.
+      if (viewOnly) return;
+      const s = view.scale || 1;
+      virtual = { x: clamp(virtual.x + (e.movementX || 0) / s, 0, Math.max(0, size.width - 1)), y: clamp(virtual.y + (e.movementY || 0) / s, 0, Math.max(0, size.height - 1)) };
+      if (!view.isFitted) { view.ensureVisible(virtual.x, virtual.y); applyView(); }
+      buttons = e.buttons;
+      sendPointer();
+      return;
+    }
     if (!view.isFitted) {
       const p = local(e);
       view.followPointer(p.x, p.y);
@@ -509,7 +559,10 @@
     }
     if (viewOnly) return;
     buttons = e.buttons;
-    send({ t: 'p', ...at(e), b: e.buttons });
+    // Where a captured mouse starts from.
+    const p = at(e);
+    virtual = p;
+    send({ t: 'p', ...p, b: e.buttons });
   }
   function pointerDown(e) {
     menuOpen = false;
@@ -523,7 +576,7 @@
     }
     if (e.target !== canvas) return;
     canvas.focus();
-    canvas.setPointerCapture(e.pointerId);
+    if (!mouseCaptured) canvas.setPointerCapture(e.pointerId);
     mouse(e);
   }
   function pointerMove(e) {
@@ -712,8 +765,36 @@
   function wheel(e) {
     e.preventDefault();
     if (viewOnly) return;
-    send({ t: 'w', ...at(e), dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) });
+    const where = mouseCaptured ? { x: Math.round(virtual.x), y: Math.round(virtual.y) } : at(e);
+    send({ t: 'w', ...where, dx: Math.sign(e.deltaX), dy: Math.sign(e.deltaY) });
   }
+
+  // Capture Mouse, as the app's: the browser's pointer lock on the desktop.
+  // The pointer is drawn where the computer has it, starting where the
+  // mouse was.
+  function captureMouse() {
+    if (!canvas || viewOnly) return;
+    try {
+      const ask = canvas.requestPointerLock({ unadjustedMovement: true });
+      // Raw movement isn't everywhere; the plain kind is.
+      ask?.catch?.(() => { try { canvas.requestPointerLock()?.catch?.(() => say("The browser didn't capture the mouse.")); } catch {} });
+    } catch { say("The browser didn't capture the mouse."); }
+  }
+  function releaseMouse() {
+    if (document.pointerLockElement && document.pointerLockElement === canvas) document.exitPointerLock?.();
+  }
+  $effect(() => {
+    const changed = () => {
+      const now = !!canvas && document.pointerLockElement === canvas;
+      if (now === mouseCaptured) return;
+      mouseCaptured = now;
+      if (now) say('Mouse captured. Press Esc to let it go.');
+      // Let go with a button held: the button too.
+      else if (buttons) { buttons = 0; sendPointer(); }
+    };
+    document.addEventListener('pointerlockchange', changed);
+    return () => document.removeEventListener('pointerlockchange', changed);
+  });
   function key(e, down) {
     // The page's own shortcuts stay with the page only when it isn't focused.
     e.preventDefault();
@@ -900,6 +981,49 @@
       else say('Your clipboard has no text.');
     } catch { say("The browser didn't allow reading your clipboard."); }
   }
+  // Type Clipboard Text, as the app's: for places the clipboard can't reach
+  // (a sign-in screen, a password prompt), the text is typed, not pasted.
+  async function typeClipboard() {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch { say("The browser didn't allow reading your clipboard."); return; }
+    if (!text) { say('The clipboard has no text to type.'); return; }
+    mods = { ctrl: false, alt: false, shift: false, meta: false };
+    for (const part of text.replace(/\r/g, '').split(/(\n)/)) {
+      if (part === '\n') press('Enter', 'Enter');
+      else if (part) typeText(part);
+    }
+  }
+  // Browse Files, as the app's: the machine's files over SSH (its saved SSH
+  // host, else SSH on the same address), in a tab of their own beside this
+  // one, the desktop staying as it is.
+  // The saved hosts, asked for once the desktop is up, so the new tab opens
+  // in the click (a browser blocks one opened later).
+  let hostList = null;
+  const loadHostList = () => api('GET', '/hosts').then((r) => (hostList = r.hosts ?? [])).catch(() => []);
+  async function browseFiles() {
+    const hosts = hostList ?? (await loadHostList());
+    const target = filesHostFor(hosts, host);
+    window.open(`/hosts/${target.id}/files`, '_blank', 'noopener');
+  }
+  // Send Files: to the session's shared drive (the Periscope drive on the
+  // computer), one after another, the panel showing them arrive.
+  let sendQueue = [];
+  function sendFiles(list) {
+    const picked = [...(list ?? [])];
+    if (!picked.length || !drive) return;
+    const idle = !sending && !sendQueue.length;
+    sendQueue.push(...picked);
+    if (!filesOpen) toggleFiles();
+    if (idle) sendNext(0);
+  }
+  function sendNext(done) {
+    const file = sendQueue.shift();
+    if (!file) {
+      if (done) say(done === 1 ? 'Sent to the Periscope drive on the computer.' : `${done} files sent to the Periscope drive on the computer.`);
+      return;
+    }
+    sendFile([file], (ok) => sendNext(done + (ok ? 1 : 0)));
+  }
   async function copyRemote() {
     try { await navigator.clipboard.writeText(clipboardText); say('Copied.'); } catch { say("The browser didn't allow that."); }
   }
@@ -1004,6 +1128,7 @@
 <div class="viewer" class:on={stage === 'screen' || stage === 'connecting'} bind:this={viewerEl} role="presentation"
   style:top={kbTop ? `${kbTop}px` : null} style:bottom={kbOverlay ? `${kbOverlay}px` : null}>
   <!-- Takes the phone's keyboard: in the viewer, but not seen or touched. -->
+  <input type="file" multiple hidden bind:this={sendInput} onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}>
   <textarea class="kb-capture" bind:this={kbEl} aria-label="Type on the computer" tabindex="-1" rows="1"
     inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send"
     onfocus={() => kbFocus(true)} onblur={() => kbFocus(false)}
@@ -1023,8 +1148,9 @@
       onkeyup={(e) => key(e, false)}
       onpaste={paste}
     ></canvas>
-    {#if stage === 'screen' && touchy && touchMode === 'trackpad' && size.width}
-      <!-- The trackpad cursor: the computer's pointer picture, or an arrow. -->
+    {#if stage === 'screen' && size.width && ((touchy && touchMode === 'trackpad') || mouseCaptured)}
+      <!-- The trackpad cursor, and a captured mouse's: the computer's
+           pointer picture, or an arrow. -->
       {#if cursorShape}
         <img class="cursor" src={cursorShape.url} alt="" width={cursorShape.w} height={cursorShape.h}
           style:left="{cursorAt.x - cursorShape.hx}px" style:top="{cursorAt.y - cursorShape.hy}px">
@@ -1091,17 +1217,32 @@
       </div>
       {#if menuOpen}
         <div class="menu" role="menu">
-          <!-- In the app's groups: keys, files, what you see, and leaving. -->
-          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
+          <!-- In the app's groups: keys, files, what you see, the machine,
+               and leaving. -->
+          <button class="item" role="menuitem" type="button" onclick={() => { viewOnly = !viewOnly; if (viewOnly) releaseMouse(); menuOpen = false; say(viewOnly ? 'View only: your mouse, keyboard and clipboard are not sent.' : 'Your mouse, keyboard and clipboard reach the computer again.'); }}>
             <Icon name={viewOnly ? 'mouse' : 'eye-view'} size={20} />{viewOnly ? 'Take Control' : 'View Only'}</button>
+          {#if canCapture && !viewOnly}
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; mouseCaptured ? releaseMouse() : captureMouse(); }}>
+              <Icon name="center-focus" size={20} />{mouseCaptured ? 'Release Mouse' : 'Capture Mouse'}</button>
+          {/if}
           <!-- Keys that would go nowhere while only watching. -->
           {#if !viewOnly}
             <button class="item" role="menuitem" type="button" onclick={() => { ctrlAltDel(); menuOpen = false; }}><Icon name="keyboard-alt" size={20} />Send Ctrl+Alt+Del</button>
-            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="content-paste-go" size={20} />Send My Clipboard</button>
+            <!-- Reading the clipboard needs a secure page (HTTPS). -->
+            {#if navigator.clipboard?.readText}
+              <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; typeClipboard(); }}><Icon name="content-paste-go" size={20} />Type Clipboard Text</button>
+            {/if}
+            <button class="item" role="menuitem" type="button" onclick={() => { sendMyClipboard(); menuOpen = false; }}><Icon name="clipboard" size={20} />Send My Clipboard</button>
           {/if}
           {#if clipboardText}<button class="item" role="menuitem" type="button" onclick={() => { copyRemote(); menuOpen = false; }}><Icon name="copy" size={20} />Copy the Computer's Clipboard</button>{/if}
+          <hr>
+          <!-- Send Files where the computer has the session's drive to take
+               them; the machine's files over SSH; the drive itself. -->
+          {#if drive && !viewOnly}
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; sendInput?.click(); }}><Icon name="upload-file" size={20} />Send Files</button>
+          {/if}
+          <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; browseFiles(); }}><Icon name="folder-open" size={20} />Browse Files</button>
           {#if drive}
-            <hr>
             <button class="item" role="menuitem" type="button" onclick={() => { toggleFiles(); menuOpen = false; }}><Icon name="folder-shared" size={20} />Shared Files</button>
           {/if}
           <hr>
@@ -1112,14 +1253,39 @@
           {/if}
           <button class="item" role="menuitem" type="button" onclick={() => { screenshot(); menuOpen = false; }}><Icon name="camera" size={20} />Save Screenshot</button>
           <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; recording ? stopRecording() : startRecording(); }}><Icon name={recording ? 'stop' : 'videocam'} size={20} />{recording ? 'Stop Recording' : 'Record Session'}</button>
+          <button class="item" role="menuitem" type="button" onclick={() => { showStats(!statsOn); menuOpen = false; }}><Icon name="insights" size={20} />{statsOn ? 'Hide Performance' : 'Show Performance'}</button>
           <button class="item" role="menuitem" type="button" onclick={() => { info = true; menuOpen = false; }}><Icon name="article" size={20} />Session Info</button>
           <hr>
+          {#if !host?.temporary}
+            <!-- Sleep, Restart, Shut Down: over SSH to the same machine. -->
+            <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; releaseMouse(); powerOpen = true; }}><Icon name="settings-power" size={20} />Power</button>
+            <hr>
+          {/if}
           <!-- As the app's: the session ends and the computers are back. -->
           <button class="item" role="menuitem" type="button" onclick={() => { menuOpen = false; close(); onBack(); }}><Icon name="logout" size={20} />Disconnect</button>
         </div>
       {/if}
     {/if}
     {#if recording}<div class="rec" role="status">● REC {recElapsed}</div>{/if}
+    {#if statsOn && size.width}
+      {@const now = statsHistory.at(-1)}
+      <!-- Performance, as the app's overlay: frames a second with a half
+           minute's trace, bandwidth, the round trip, and the picture's size. -->
+      <div class="perf" role="group" aria-label="Performance">
+        <div class="perf-row">
+          <div class="cell"><span class="k">FPS</span><span class="v">{now ? now.fps : '–'}</span></div>
+          <svg class="spark" width="64" height="22" viewBox="0 0 64 22" aria-hidden="true">
+            {#if spark}<path d={spark.fill} fill="rgba(69, 214, 198, 0.18)" /><path d={spark.line} fill="none" stroke="#45d6c6" stroke-width="1.5" stroke-linejoin="round" />{/if}
+          </svg>
+        </div>
+        <div class="perf-row">
+          <div class="cell"><span class="k">Bandwidth</span><span class="v">{now ? kbpsText(now.kbps) : '–'}</span></div>
+          <!-- Through the server, the connection reports no round trip. -->
+          <div class="cell"><span class="k">Round Trip</span><span class="v"><i class="dot" aria-hidden="true"></i>–</span></div>
+        </div>
+        <span class="k">{size.width}×{size.height}</span>
+      </div>
+    {/if}
     {#if reconnecting}<div class="reconnecting" role="status"><span class="spinner small" aria-hidden="true"></span>Connection lost. Reconnecting ({attempts} of 3)…</div>{/if}
     {#if notice}<div class="notice" role="status">{notice}</div>{/if}
     {#if keysOpen}
@@ -1149,7 +1315,7 @@
       <b>Shared Files</b>
       <span class="muted small">On the computer this is the drive "Periscope". It's deleted when you disconnect.</span>
     </div>
-    <label class="button small">Send a File<input type="file" hidden onchange={(e) => { sendFile(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
+    <label class="button small">Send Files<input type="file" multiple hidden onchange={(e) => { sendFiles(e.currentTarget.files); e.currentTarget.value = ''; }}></label>
     {#if sending}<span class="small">Sending {sending.name}: {bytes(sending.done)} of {bytes(sending.total)}</span>{/if}
     {#if driveError}<span class="error small" role="alert">{driveError}</span>{/if}
     <ul>
@@ -1183,6 +1349,13 @@
 
 {#if waking}
   <WakeFlow {host} mode="connect" ask={false} onDone={(r) => { waking = false; if (r === 'up' || r === 'anyway') connect(null); }} />
+{/if}
+
+{#if powerOpen && host}
+  <!-- The session closes before the machine is asked (it would only drop). -->
+  <PowerDialog {host} onClose={() => (powerOpen = false)}
+    onBeforeRun={() => { if (stage === 'screen' || stage === 'connecting') { close(); stage = 'ended'; error = ''; } }}
+    onDone={(_, text) => { powerOpen = false; close(); toast(text); onBack(); }} />
 {/if}
 
 <style>
@@ -1256,6 +1429,15 @@
   .item:hover:not(:disabled) { background: #1c2430; }
   .item:disabled { opacity: 0.4; cursor: default; }
   .menu hr { margin: 6px 0; border: 0; border-top: 1px solid #1f2732; }
+  /* Performance: frosted, so it reads over a white window as well as a
+     dark one, below the toolbar at the left, as the app's. */
+  .perf { position: absolute; left: 12px; top: 74px; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 10px;
+    background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 255, 255, 0.12); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); pointer-events: none; }
+  .perf-row { display: flex; align-items: flex-end; gap: 12px; }
+  .perf .cell { display: flex; flex-direction: column; gap: 1px; }
+  .perf .k { font: 500 10.5px system-ui, sans-serif; letter-spacing: 0.2px; color: rgba(255, 255, 255, 0.62); }
+  .perf .v { display: inline-flex; align-items: center; gap: 4px; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff; }
+  .perf .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.54); }
   .notice { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 10px;
     background: rgba(21, 27, 36, 0.94); border: 1px solid #2d3745; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 2; font-size: 14px; text-align: center; }
   .keybar { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: rgba(16, 21, 28, 0.94);

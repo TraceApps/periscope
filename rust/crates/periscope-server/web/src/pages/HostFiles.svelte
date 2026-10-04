@@ -1,4 +1,5 @@
-<!-- A saved SSH host's files with no terminal, as the app's Browse Files:
+<!-- A saved SSH host's files with no terminal (or a remote desktop host's,
+     over SSH on the same machine), as the app's Browse Files:
      signs in the way the terminal does (the same card, host key and sign-in
      questions), then browses, downloads and sends files over SFTP. The server
      holds the connection only while this page is open (and ends it after half
@@ -130,14 +131,15 @@
   <h1>{host?.label ?? 'Files'}</h1>
   {#if host && stage === 'files'}
     <span class="end">
-      <button class="button small" type="button" onclick={() => onTerminal(host)}><Icon name="terminal" size={16} />Open Terminal</button>
+      {#if host.protocol === 'ssh'}<button class="button small" type="button" onclick={() => onTerminal(host)}><Icon name="terminal" size={16} />Open Terminal</button>{/if}
       <button class="button small" type="button" onclick={() => { close(); stage = 'ended'; error = ''; }}>Disconnect</button>
     </span>
   {/if}
 </header>
 
 {#if host && stage !== 'files'}
-  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.port !== 22 ? `:${host.port}` : ''}</p>
+  <!-- A remote desktop host's files come over SSH on port 22 of the same machine. -->
+  <p class="where muted">{host.username ? `${host.username}@` : ''}{host.address}{host.protocol === 'ssh' && host.port !== 22 ? `:${host.port}` : ''}{host.protocol !== 'ssh' ? ' · SSH' : ''}</p>
 {/if}
 {#if !host}
   {#if error}<p class="error" role="alert">{error}</p>{:else}<Spinner />{/if}
