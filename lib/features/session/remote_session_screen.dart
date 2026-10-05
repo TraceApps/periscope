@@ -786,11 +786,11 @@ class _RemoteSessionScreenState extends State<RemoteSessionScreen>
 
   /// Puts files copied on this computer on the remote's clipboard, as a
   /// copy of text goes there: ready for Ctrl+V.
-  void _offerClipboardFiles(List<String> paths) {
+  Future<void> _offerClipboardFiles(List<String> paths) async {
     final id = _textureId;
     if (id == null || paths.isEmpty) return;
     if (_isAgent) {
-      unawaited(_agentCopy(id, paths));
+      await _agentCopy(id, paths);
       return;
     }
     debugPrint('FILES offering ${paths.length} copied here');

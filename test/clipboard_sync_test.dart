@@ -55,7 +55,7 @@ void main() {
         read: () async => local,
         send: sent.add,
         readFiles: () async => localFiles,
-        sendFiles: sentFiles.add,
+        sendFiles: (paths) async => sentFiles.add(paths),
         fromRemote: (p) => p.startsWith('/run/user/1000/periscope/'),
       );
     });

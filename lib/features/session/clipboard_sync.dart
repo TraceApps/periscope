@@ -24,7 +24,9 @@ class ClipboardSync {
   /// The paths of the files on the local clipboard, empty for none; null
   /// where files don't go (VNC, a server without them, a phone).
   final Future<List<String>> Function()? readFiles;
-  final void Function(List<String> paths)? sendFiles;
+  /// Done once they're on the remote's clipboard (an agent's take a moment
+  /// to send), so a paste waits for them.
+  final Future<void> Function(List<String> paths)? sendFiles;
 
   /// Whether [path] is one of the remote's own files, as this device serves
   /// them for pasting here.
@@ -55,7 +57,7 @@ class ClipboardSync {
         if (files.any(fromRemote ?? (_) => false)) return false;
         // What the remote pastes now is these, not text offered before.
         _lastSent = null;
-        sendFiles(files);
+        await sendFiles(files);
         return true;
       }
       _lastFiles = null;

@@ -1511,7 +1511,7 @@ function wireInput(send, backlog, files) {
     // The browser never handed over what's copied here: said, rather than
     // the computer quietly pasting what it had.
     if (!pasting.heard) notice(`This browser didn't share what you copied, so ${COMPUTER} pastes what it had. Type Clipboard Text (in the menu) types it instead.`);
-    send('k KeyV 1');
+    sendKey('KeyV', true);
     for (const [code, down] of pasting.later) sendKey(code, down);
     if (pasting.up) pasting = null;
   };
@@ -1551,7 +1551,7 @@ function wireInput(send, backlog, files) {
       e.preventDefault();
       pasting.up = true;
       if (!pasting.sent) { pasting.later.push(['KeyV', false]); return; }
-      send('k KeyV 0');
+      sendKey('KeyV', false);
       pasting = null;
       return;
     }
@@ -1561,14 +1561,17 @@ function wireInput(send, backlog, files) {
     // another window: the desktop's launcher on Meta, a shortcut that took
     // focus) is let go first, or every key after it would be a shortcut.
     for (const [code, on] of [['MetaLeft', e.metaKey], ['MetaRight', e.metaKey], ['ControlLeft', e.ctrlKey], ['ControlRight', e.ctrlKey],
-      ['AltLeft', e.altKey], ['AltRight', e.altKey], ['ShiftLeft', e.shiftKey], ['ShiftRight', e.shiftKey]]) {
+      // AltGr is its own modifier where layouts have it (Linux reports it
+      // as AltGraph, with altKey false): held, not let go before its key.
+      ['AltLeft', e.altKey], ['AltRight', e.altKey || e.getModifierState?.('AltGraph')], ['ShiftLeft', e.shiftKey], ['ShiftRight', e.shiftKey]]) {
       if (!on && code !== e.code && keysDown.delete(code)) send(`k ${code} 0`);
     }
     sendKey(e.code, down);
   };
+  // Sent, and kept track of (V pressed for a paste too), so leaving the
+  // page lets go of it (letGo).
   const sendKey = (code, down) => {
     send(`k ${code} ${down ? 1 : 0}`);
-    if (code === 'KeyV' && pasting) return;
     if (down) keysDown.add(code); else keysDown.delete(code);
   };
   // The keys this page has down on the computer, let go when the page is

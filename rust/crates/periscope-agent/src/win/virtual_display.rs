@@ -42,6 +42,7 @@ static HEADLESS: AtomicBool = AtomicBool::new(false);
 pub fn available() -> bool {
     super::paths::service_mode()
         && !HEADLESS.load(Ordering::Relaxed)
+        && !crate::display_support::under_way()
         && display_driver::version().is_some()
         && (OURS.load(Ordering::Relaxed) || !display_driver::enabled())
 }

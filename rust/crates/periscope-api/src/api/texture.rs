@@ -545,7 +545,22 @@ fn render_pattern(data: &mut [u8], width: i32, height: i32, tick: u32) {
 /// the app; here a frame told from the wrong thread is skipped.
 struct SharedTexture {
     sender: RunLoopSender,
-    texture: Arc<Mutex<Capsule<Texture<Box<dyn PixelDataProvider>>>>>,
+    texture: Arc<Mutex<MainOnly>>,
+}
+
+/// The texture, let go only on the platform thread. The last frame's notice
+/// can be the one to let it go, run on the decoder's thread as the app
+/// quits; dropping it there would panic (irondash's Capsule), so it's left
+/// for the exit to clear instead.
+struct MainOnly(ManuallyDrop<Capsule<Texture<Box<dyn PixelDataProvider>>>>);
+
+impl Drop for MainOnly {
+    fn drop(&mut self) {
+        if self.0.get_ref().is_ok() {
+            // SAFETY: dropped once, here, on its own thread.
+            unsafe { ManuallyDrop::drop(&mut self.0) };
+        }
+    }
 }
 
 impl SharedTexture {
@@ -553,14 +568,14 @@ impl SharedTexture {
     fn new(texture: Texture<Box<dyn PixelDataProvider>>) -> Self {
         Self {
             sender: RunLoop::current().new_sender(),
-            texture: Arc::new(Mutex::new(Capsule::new(texture))),
+            texture: Arc::new(Mutex::new(MainOnly(ManuallyDrop::new(Capsule::new(texture))))),
         }
     }
 
     fn mark_frame_available(&self) {
         let texture = self.texture.clone();
         let tell = move || {
-            if let Ok(texture) = texture.lock().unwrap().get_ref() {
+            if let Ok(texture) = texture.lock().unwrap().0.get_ref() {
                 let _ = texture.mark_frame_available();
             }
         };

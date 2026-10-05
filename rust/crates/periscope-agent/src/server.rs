@@ -104,7 +104,12 @@ pub fn start(enrollment: Enrollment, about: About, status: Arc<Mutex<Status>>, d
     let _ = std::thread::Builder::new().name("server".into()).spawn(move || {
         let mut wait = Duration::from_secs(1);
         loop {
-            match run(&enrollment, &about, &status, &door, help) {
+            let result = run(&enrollment, &about, &status, &door, help);
+            // Not reached (from the start too, before ever connecting).
+            if result.is_err() {
+                status.lock().unwrap().server = Some(false);
+            }
+            match result {
                 Ok(()) => wait = Duration::from_secs(1),
                 Err(e) if help && e.to_string().contains("401") => {
                     println!("The help session is over. You can close this window.");

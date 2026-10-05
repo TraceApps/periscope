@@ -471,7 +471,8 @@ impl Duplication {
             // encoder, behind its lock, which Windows holds for as long as
             // it waits for a frame here: asked without waiting, and waited
             // for out here, so the encoder never queues behind it.
-            let wait = if self.protected { 0 } else { 100 };
+            let on_card = self.protected && GPU_FRAMES.load(Ordering::Relaxed) && GPU_SINGLE.load(Ordering::Relaxed) && gpu_path_on();
+            let wait = if on_card { 0 } else { 100 };
             // SAFETY: each frame acquired is released before the next.
             match unsafe { self.dup.AcquireNextFrame(wait, &mut info, &mut resource) } {
                 Ok(()) => {}

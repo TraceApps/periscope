@@ -38,6 +38,13 @@ pub struct Progress {
 static PROGRESS: Mutex<Progress> = Mutex::new(Progress { revision: 0, state: "", detail: String::new() });
 static UNDER_WAY: AtomicBool = AtomicBool::new(false);
 
+/// An install is under way: no virtual display is made meanwhile, as the
+/// install turns the driver's device off (and Windows restarts it).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn under_way() -> bool {
+    UNDER_WAY.load(Ordering::SeqCst)
+}
+
 pub fn progress() -> Progress {
     PROGRESS.lock().unwrap().clone()
 }
@@ -173,6 +180,11 @@ fn install() -> anyhow::Result<&'static str> {
     }
     let inf = inf.context("the driver's zip has no MttVDD.inf")?;
     report("installing", "");
+    // One may have started while it downloaded (one asked for just before).
+    if crate::win::virtual_display::in_use() {
+        let _ = std::fs::remove_dir_all(&dir);
+        bail!("a virtual display is in use: try again once its viewer has left");
+    }
     crate::win::display_driver::adopt_settings()?;
     let was_on = crate::win::display_driver::enabled();
     let reboot = crate::win::display_driver::install(&inf);

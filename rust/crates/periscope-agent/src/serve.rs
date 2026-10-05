@@ -306,6 +306,7 @@ impl Viewer {
             move_seq: 0,
             changed_at: None,
             sharpen_left: 0,
+            sharpened_for: None,
             changes: std::collections::VecDeque::new(),
             boost: 1.0,
             boost_since: None,
@@ -423,6 +424,9 @@ pub(crate) struct Viewer {
     /// picture is sent to sharpen it (see [SHARPEN_FRAMES]).
     pub(crate) changed_at: Option<Instant>,
     pub(crate) sharpen_left: u8,
+    /// The change sharpening was last started for by a large frame (see
+    /// [BIG_FRAME]), so it's started once for it.
+    pub(crate) sharpened_for: Option<Instant>,
     /// When the picture changed, over the last second: the content's own
     /// frame rate (a video's 24 on a 60 Hz screen), for [Viewer::boost].
     pub(crate) changes: std::collections::VecDeque<Instant>,
@@ -647,6 +651,10 @@ pub fn listening() -> bool {
 /// times the still picture is sent for it.
 const SHARPEN_AFTER: Duration = Duration::from_millis(120);
 const SHARPEN_FRAMES: u8 = 6;
+/// A frame this big (bytes) is a large change (a window switched, a page
+/// loaded): the frame that comes out softest at a steady bitrate, so it's
+/// sharpened as motion is. A blinking cursor or a keystroke is a few KB.
+const BIG_FRAME: usize = 32 * 1024;
 
 fn monitor_rects(monitors: &[capture::Monitor]) -> Vec<input::MonitorRect> {
     let Some((left, top, _, _)) = capture::bounds(monitors) else {
@@ -964,6 +972,10 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
             // the frames left on the graphics card it takes (0: from memory).
             let mut encoder: Option<(Encoder, u32, u32, Quality, usize)> = None;
             let mut pts = 0i64;
+            // Since when only memory frames have come while the encoder took
+            // them on the card (see below).
+            #[cfg(windows)]
+            let mut memory_since: Option<Instant> = None;
             loop {
                 let job = jobs.take();
                 #[cfg_attr(not(windows), allow(unused_mut))]
@@ -1003,15 +1015,25 @@ fn spawn_encoder() -> Result<(Arc<Encoding>, Receiver<Encoded>)> {
                     }
                 }
                 // A frame in memory while the encoder takes them on the card
-                // (the first after a still screen, say): let go, rather than
-                // starting the encoder over twice; the card's come next.
+                // (a stray one): let go, rather than starting the encoder
+                // over twice; the card's come next. Not when memory is all
+                // there will be (every monitor at once, a turned monitor):
+                // after a moment of only those, the encoder goes to memory.
                 #[cfg(windows)]
                 if texture.is_none()
                     && frame.gpu.is_none()
                     && crate::win::capture::GPU_FRAMES.load(std::sync::atomic::Ordering::Relaxed)
+                    && crate::win::capture::GPU_SINGLE.load(std::sync::atomic::Ordering::Relaxed)
                     && encoder.as_ref().is_some_and(|(_, _, _, _, k)| *k != 0)
                 {
-                    continue;
+                    if memory_since.get_or_insert_with(Instant::now).elapsed() < Duration::from_millis(300) {
+                        continue;
+                    }
+                    crate::win::capture::GPU_FRAMES.store(false, std::sync::atomic::Ordering::Relaxed);
+                }
+                #[cfg(windows)]
+                if texture.is_some() || frame.gpu.is_some() {
+                    memory_since = None;
                 }
                 #[cfg(windows)]
                 let mut key = texture.as_ref().map_or(0, |t| t.device_key());
@@ -2078,6 +2100,11 @@ fn stream(
             tally.bytes += done.data.len();
             tally.keyframes += u32::from(done.keyframe);
             tally.largest = tally.largest.max(done.data.len());
+            // One large change, not motion: sharpened all the same.
+            if !done.keyframe && done.data.len() >= BIG_FRAME && v.sharpen_left == 0 && v.changed_at.is_some() && v.sharpened_for != v.changed_at {
+                v.sharpened_for = v.changed_at;
+                v.sharpen_left = SHARPEN_FRAMES;
+            }
             let encoded = (done.submitted.saturating_duration_since(done.captured), done.finished - done.submitted);
             // The viewer is told the real size: decoders round it up.
             if let Some(id) = v.channel
