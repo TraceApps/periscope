@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0-dev10] - 2026-10-04
+
 ### Added
 
 - **The tray icon says what's going on:** a dot at its bottom right, green while someone's connected, red while they're recording, amber while someone's asking to connect, and the icon faded when the agent can't reach its server; pointing at it says the same in words. Windows 11 keeps it on the taskbar rather than under the arrow, unless you hide it.

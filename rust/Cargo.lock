@@ -4670,7 +4670,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "periscope-agent"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4710,7 +4710,7 @@ dependencies = [
 
 [[package]]
 name = "periscope-core"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -4723,7 +4723,7 @@ dependencies = [
 
 [[package]]
 name = "periscope-rdp"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4764,7 +4764,7 @@ dependencies = [
 
 [[package]]
 name = "periscope-server"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4798,7 +4798,7 @@ dependencies = [
 
 [[package]]
 name = "periscope-stream"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4823,7 +4823,7 @@ dependencies = [
 
 [[package]]
 name = "periscope-vnc"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -4840,7 +4840,7 @@ dependencies = [
 
 [[package]]
 name = "periscope_api"
-version = "1.0.0-dev09"
+version = "1.0.0-dev10"
 dependencies = [
  "anyhow",
  "argon2",
