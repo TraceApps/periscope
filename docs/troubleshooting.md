@@ -102,6 +102,17 @@ the server and set `PERISCOPE_RELAY_ADDRESS`, then **Settings >
 Connections** should show the relay as on. A Cloudflare Tunnel carries the
 web page but not UDP, which is why the relay needs the port forward.
 
+**"Through the server's relay" on the same network as the computer.** The
+relay is your Periscope Server's own (not a third party's), and a session
+uses it only when no direct path works; the stats say so, and that a direct
+path would be faster. A browser hides its own address on the local network,
+so the computer can't reach out to it first, and Windows Firewall drops what
+comes in unasked: the service adds rules for its program each time it starts
+(**Periscope Agent (UDP)** on any network, **(TCP)** on private and work
+networks). An agent from before 2026-10-04 doesn't: update it, or restart
+the service. A firewall of your own (a security suite) needs the same: let
+`C:\Program Files\Periscope Agent\periscope-agent.exe` take incoming UDP.
+
 **Pulling the image fails with "unauthorized".** The image is a private
 package for now: sign in to the registry on the server once (`docker login
 ghcr.io`).

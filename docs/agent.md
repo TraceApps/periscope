@@ -102,6 +102,13 @@ it off, make an empty file named `no-gpu-path` in the agent's settings folder
 (`C:\ProgramData\Periscope Agent` for the service, `%APPDATA%\Periscope Agent`
 for one person) and restart it (`Restart-Service PeriscopeAgent`).
 
+**Windows Firewall:** the service lets viewers in through it, with rules for
+its program it sets each time it starts: **Periscope Agent (UDP)**, the
+connection itself, on any network, and **Periscope Agent (TCP)**, this
+computer's own page, on private and work networks only. Uninstalling removes
+them. Without them, a browser on the same network goes through the server's
+relay instead of straight across.
+
 ### Drivers on Windows
 
 Two features need a driver Windows doesn't come with. An admin installs

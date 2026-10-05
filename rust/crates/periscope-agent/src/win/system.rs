@@ -403,6 +403,7 @@ pub fn uninstall(forget: bool) -> Result<()> {
         })?;
     }
     let _ = super::service::set_tray_run(None);
+    remove_firewall_rules();
     // Its program: this process may be running from there, so a leftover
     // is cleared when the next one starts. Best effort.
     let dir = paths::system_dir();
@@ -508,10 +509,53 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     paths::set_service_mode();
     super::service::log_to_file();
     logln!("service: starting (v{})", env!("CARGO_PKG_VERSION"));
+    if let Err(e) = allow_through_firewall(&paths::system_exe()) {
+        logln!("service: couldn't let viewers in through Windows Firewall: {e:#}");
+    }
     report(SERVICE_RUNNING, SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SESSIONCHANGE | 0x100 /* PRESHUTDOWN */);
     supervise();
     logln!("service: stopped");
     report(SERVICE_STOPPED, 0);
+}
+
+/// Windows Firewall's rules for the service's program, by name.
+const FIREWALL_UDP: &str = "Periscope Agent (UDP)";
+const FIREWALL_TCP: &str = "Periscope Agent (TCP)";
+
+/// Viewers let in through Windows Firewall, which otherwise drops what they
+/// send before the agent has sent them anything: a browser on the same
+/// network (which hides its own address, so the agent can't go first) would
+/// go through the server's relay instead of straight across. UDP (the
+/// connection itself, encrypted and tied to the session it was offered for)
+/// on any network; TCP (this computer's own page, for a viewer on the local
+/// network) on private and work networks only, never public Wi-Fi. Set each
+/// time the service starts, so it follows the program and covers computers
+/// installed before it.
+fn allow_through_firewall(exe: &std::path::Path) -> Result<()> {
+    remove_firewall_rules();
+    let program = format!("program={}", exe.display());
+    for (name, protocol, profile) in [(FIREWALL_UDP, "UDP", "any"), (FIREWALL_TCP, "TCP", "private,domain")] {
+        let status = std::process::Command::new("netsh")
+            .args(["advfirewall", "firewall", "add", "rule", &format!("name={name}"), "dir=in", "action=allow"])
+            .arg(&program)
+            .args([&format!("protocol={protocol}"), &format!("profile={profile}"), "enable=yes"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .context("couldn't run netsh")?;
+        anyhow::ensure!(status.success(), "netsh couldn't add the rule {name}");
+    }
+    Ok(())
+}
+
+fn remove_firewall_rules() {
+    for name in [FIREWALL_UDP, FIREWALL_TCP] {
+        let _ = std::process::Command::new("netsh")
+            .args(["advfirewall", "firewall", "delete", "rule", &format!("name={name}")])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
 }
 
 /// Keeps a worker in the console session until told to stop.

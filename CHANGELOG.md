@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **A browser on the same network as a Windows computer connects straight across, not through the server's relay:** Windows Firewall dropped what the browser sent before the agent had sent it anything, and a browser hides its own address from the computer. The service now lets viewers in through Windows Firewall (UDP on any network; its page over TCP on private and work networks only), and takes the rules away when it's uninstalled.
 - **The Linux app no longer crashes when it's quit with a session open:** a picture arriving as it closed aborted it.
 - **A Windows computer running the service can update more than once:** the second update failed with "can't move periscope-agent.exe aside: Access is denied", because the service's own process still ran the build the first update had set aside. That build is now moved out of the way and cleared once nothing runs it.
 - **Pasting on a Windows computer pastes what you just copied:** in the browser viewer, Ctrl+V into programs that read the clipboard straight away (Windows Terminal) pasted the computer's old clipboard and a right click always did, and the app did the same within 2 seconds of copying. Ctrl+V and right clicks now send what you copied first. For right clicks the browser asks once to let the viewer read the clipboard.
